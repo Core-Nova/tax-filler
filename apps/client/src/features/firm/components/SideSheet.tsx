@@ -4,7 +4,7 @@ import { Tap, type TapRef, Text } from '../../../components/ui';
 import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 
 const WIDTH = 480;
 

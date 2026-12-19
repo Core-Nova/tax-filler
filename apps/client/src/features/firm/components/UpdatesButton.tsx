@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 
 /** The Updates opener in the wide frame's top bar, with the unread count; the count is spoken in its label. */
 export function UpdatesButton({

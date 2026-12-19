@@ -1,5 +1,5 @@
 import { createDefaultAdapters } from '../../../platform/defaultAdapters';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { ENTITY_CHOICE_KEY, parseRecentEntities } from '../model/entities';
 
 /** Browser storage when the page has it (entity ids are not personal data); otherwise the app's keystore storage. */

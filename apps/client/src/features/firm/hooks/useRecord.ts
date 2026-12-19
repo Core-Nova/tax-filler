@@ -4,7 +4,7 @@ import { useI18n } from '../../../providers';
 import { type Outcome, type Patch } from '../../records';
 import { outcomeOf } from '../api/firmApi';
 import { useFirm } from './FirmProvider';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 
 /** One record with its history, and the save and action calls the record panel makes (each reloads on success). */
 export function useRecord(type: RecordType, id: string, onDeleted: () => void) {

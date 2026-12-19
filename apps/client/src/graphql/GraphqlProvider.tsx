@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useContext, useMemo, useRef } from 'react';
-import type { BearerSource } from '../api/client';
+import type { BearerSource, Me } from '../api/client';
+import type { Language } from '../i18n/messages';
 import { clientInfo } from '../features/update/model/clientInfo';
-import { useAuth, useI18n } from '../providers';
 import type { GraphqlClientOptions } from './client';
 import type { GraphqlRuntime } from './runtime';
 
@@ -38,18 +38,20 @@ export function useGraphqlClient(): LazyGraphqlClient {
 export function GraphqlProvider({
   baseUrl,
   bearer,
+  me,
+  lang,
   children,
 }: {
   baseUrl: string;
+  /** The person signed in now, or null; the providers above hand it down. */
+  me: Me | null;
+  lang: Language;
   bearer?: BearerSource | null;
   children: ReactNode;
 }) {
-  const { state } = useAuth();
-  const { lang } = useI18n();
   const csrf = useRef<string | undefined>(undefined);
   const language = useRef(lang);
   language.current = lang;
-  const me = state.status === 'signedIn' ? state.me : null;
   csrf.current = me?.csrfToken ?? undefined;
   const scope = me ? `${me.id}:${me.acting?.clientUserId ?? ''}` : 'signedOut';
 

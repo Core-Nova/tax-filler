@@ -3,7 +3,7 @@ import { DangerAction } from '../../../components/ConfirmDialog';
 import { Card, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { MethodKind, SavedMethod, SavedMethodList } from '../api/paymentMethodsApi';
 import { usePaymentMethods, useInvoicePayment } from '../hooks/usePaymentMethods';
 import { usePortal } from '../hooks/PortalProvider';

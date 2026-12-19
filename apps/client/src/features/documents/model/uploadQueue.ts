@@ -14,7 +14,7 @@
  */
 import type { Api } from '../../../api/client';
 import type { PickedFile } from '../../../documents/io';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { type DropItem, dropReducer, itemsFor } from './dropQueue';
 import { codeOf } from './uploadErrors';
 import { isRetryable, retryDelay, retryReason, UPLOAD_RETRY } from './uploadRetry';

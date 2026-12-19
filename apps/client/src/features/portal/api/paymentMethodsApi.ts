@@ -2,19 +2,19 @@ import { createContext, useContext, useMemo } from 'react';
 import type { BffFirmApi } from '@taxfiller/api-types';
 import type { Api } from '../../../api/client';
 import type { RelayedAttempt } from '../model/relayedAttempt';
+import type { MethodKind, SavedMethod } from '../model/methodTypes';
 import { useAuth } from '../../../providers';
 
 type Schemas = BffFirmApi.components['schemas'];
 
 /** AF40: a saved card or direct-debit mandate (display hints only), the list with the kinds on offer, an attempt. */
-export type SavedMethod = Schemas['SavedMethod'];
+export type { SavedMethod, MethodKind };
 export type SavedMethodList = Schemas['SavedMethodList'];
 export type SavedMethodSetup = Schemas['SavedMethodSetup'];
 export type PaymentAttempt = RelayedAttempt;
 export type PaymentAttemptList = Omit<Schemas['PaymentAttemptList'], 'items'> & {
   items: RelayedAttempt[];
 };
-export type MethodKind = SavedMethod['kind'];
 
 /**
  * The portal's saved payment methods and payments with them (`/api/portal/v1/payment-methods`,

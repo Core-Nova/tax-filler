@@ -23,7 +23,7 @@ import {
 } from '../src/features/portal/model/paymentMethods';
 import { openCheckout } from '../src/features/portal/model/open';
 import type { RelayedAttempt } from '../src/features/portal/model/relayedAttempt';
-import { copy } from '../src/features/records/model/copy';
+import { copy } from '../src/i18n/copy';
 import { Providers } from '../src/providers';
 import { renderDom } from './dom';
 import {

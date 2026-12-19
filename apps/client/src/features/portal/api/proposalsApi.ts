@@ -1,13 +1,10 @@
 import { createContext, useContext, useMemo } from 'react';
-import type { BffFirmApi } from '@taxfiller/api-types';
 import type { Api } from '../../../api/client';
 import { useAuth } from '../../../providers';
 
-type Schemas = BffFirmApi.components['schemas'];
+import type { PortalProposal, PortalProposalPage } from '../model/proposalTypes';
 
-/** AF32: a proposal as the contact reads it, and the page of them. */
-export type PortalProposal = Schemas['PortalProposal'];
-export type PortalProposalPage = Schemas['PortalProposalPage'];
+export type { PortalProposal, PortalProposalPage };
 
 /** What the client types when accepting: the tick, the name as the signature and the hash of the text read. */
 export interface AcceptBody {

@@ -1,7 +1,7 @@
 import type { Language } from '../../../i18n/messages';
-import { formatMoney } from '../../finish/model/money';
-import { formatDate } from '../../firm/model/dates';
-import type { PortalProposal } from '../api/proposalsApi';
+import { formatMoney } from '../../finish';
+import { formatDate } from '../../../i18n/dates';
+import type { PortalProposal } from './proposalTypes';
 
 export interface ProposalLineRow {
   key: string;

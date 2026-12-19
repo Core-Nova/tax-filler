@@ -8,7 +8,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { FirmApi } from '../api/firmApi';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import {
   type CallNotice,
   itemsOfLoad,
@@ -16,7 +16,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate } from '../model/dates';
+import { formatDate } from '../../../i18n/dates';
 import { can } from '../model/more';
 import {
   PORTAL_RIGHTS,

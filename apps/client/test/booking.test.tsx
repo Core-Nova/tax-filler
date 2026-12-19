@@ -19,7 +19,7 @@ import {
   slotDays,
   sofiaDay,
 } from '../src/features/booking/model/booking';
-import { copy } from '../src/features/records/model/copy';
+import { copy } from '../src/i18n/copy';
 import { fakeApi, me, renderFirm } from './firmFixtures';
 import { fakePortalApi, renderPortal } from './portalFixtures';
 

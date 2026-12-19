@@ -12,7 +12,7 @@ import {
   updatesHref,
   updatesOf,
 } from '../src/features/firm/model/updates';
-import { copy } from '../src/features/records/model/copy';
+import { copy } from '../src/i18n/copy';
 import { fakeApi, record, renderFirm } from './firmFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));

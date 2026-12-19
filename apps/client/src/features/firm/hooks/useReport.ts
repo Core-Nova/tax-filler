@@ -2,7 +2,7 @@ import type { FirmScreen } from '@taxfiller/api-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { useI18n } from '../../../providers';
-import { addDays, isoDay } from '../model/dates';
+import { addDays, isoDay } from '../../../i18n/dates';
 import { type ReportName, usesClient, usesMember, usesPeriod, validDay } from '../model/reports';
 import { useFirm } from './FirmProvider';
 import { useLiveRefresh } from './FirmLive';

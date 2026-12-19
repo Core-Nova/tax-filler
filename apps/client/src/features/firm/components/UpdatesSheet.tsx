@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { Updates } from '../hooks/useUpdates';
 import { momentText } from '../model/settings';
 import { UPDATE_TABS, type UpdateTab, isUnread, updatesOf } from '../model/updates';

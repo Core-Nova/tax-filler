@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useTemplate, useTemplateFields, useTemplatePreview } from '../hooks/useTemplateLibrary';
 import { useTemplateSave } from '../hooks/useTemplateSave';
 import {

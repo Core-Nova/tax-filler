@@ -1,6 +1,6 @@
 import type { Language } from '../../../i18n/messages';
-import { formatMoney } from '../../finish/model/money';
-import { formatDate } from '../../firm/model/dates';
+import { formatMoney } from '../../finish';
+import { formatDate } from '../../../i18n/dates';
 import type { RecordEnvelope } from './types';
 
 /** Invoice statuses that leave something to pay (the BFF's own list, shown here only to offer the button). */

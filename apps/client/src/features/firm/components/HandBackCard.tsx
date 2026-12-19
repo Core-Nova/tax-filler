@@ -3,9 +3,9 @@ import { View } from 'react-native';
 import { Card, SecondaryButton, Text } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useHandBack } from '../hooks/useHandBack';
-import { formatDate } from '../model/dates';
+import { formatDate } from '../../../i18n/dates';
 
 /**
  * "While you were away" (AF05): what the cover took of the returning member's tasks and inbox, as counts, with a way

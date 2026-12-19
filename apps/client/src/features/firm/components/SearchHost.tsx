@@ -6,7 +6,7 @@ import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFocusTrap } from '../../../web/focusTrap';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { type PaletteGroup, remember } from '../model/palette';
 import { SearchOverlay } from './SearchOverlay';
 

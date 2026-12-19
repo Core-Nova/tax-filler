@@ -3,7 +3,7 @@ import { Field, Text, Tap } from '../../../components/ui';
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
 import { radius, size, space } from '../../../theme/tokens';
-import { copy } from '../model/copy';
+import { copy } from '../../../i18n/copy';
 import { type FieldRow, fieldRows } from '../model/fields';
 import type { FieldSpec } from '../model/types';
 

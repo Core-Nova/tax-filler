@@ -1,7 +1,7 @@
 import { createDefaultAdapters } from '../../platform/defaultAdapters';
 import { createDefaultOAuth } from '../../platform/defaultOAuth';
 import type { OAuthSettings } from '../../platform';
-import { APP_SCHEME } from '../links/model/deepLink';
+import { APP_SCHEME } from '../links';
 import { TokenSession } from './model/tokenSession';
 
 /** identity's public client for the phone app (registered in identity's `ClientsConfig`, G10). */

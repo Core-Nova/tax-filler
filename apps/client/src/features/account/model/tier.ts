@@ -1,4 +1,4 @@
-import { type AccountantProfile, canEdit } from '../../accountantProfile/model/accountantProfile';
+import { type AccountantProfile, canEdit } from '../../accountantProfile';
 
 /** The account tiers (identity `AccountTierName`, AC02). */
 export type AccountTierName = 'personal' | 'accountant';

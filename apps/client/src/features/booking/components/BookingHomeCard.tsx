@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { Card, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../../firm/hooks/useCopy';
-import { useLoad } from '../../firm/hooks/useLoad';
-import { formatDate, formatTime } from '../../firm/model/dates';
-import { usePortal } from '../../portal/hooks/PortalProvider';
+import { useCopy } from '../../../i18n/useCopy';
+import { useLoad } from '../../../api/query/useLoad';
+import { formatDate, formatTime } from '../../../i18n/dates';
+import { usePortal } from '../../portal';
 import { useBookingApi } from '../api/bookingApi';
 
 /**

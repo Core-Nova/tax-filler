@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '../model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 
 /** The slice of Web Crypto the cipher uses; `globalThis.crypto` has it where AES-GCM is installed. */
 export interface CryptoLike {

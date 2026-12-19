@@ -1,4 +1,4 @@
-import { addDays } from './dates';
+import { addDays } from '../../../i18n/dates';
 
 export type CalendarLayer = 'meetings' | 'deadlines' | 'absences';
 export type CalendarScope = 'firm' | 'me';

@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { itemsOfLoad, useRecords } from '../hooks/useRecordCalls';
 import {
@@ -23,7 +23,7 @@ import {
   stageCounts,
   stepOverdue,
 } from '../model/crm';
-import { formatDate } from '../model/dates';
+import { formatDate } from '../../../i18n/dates';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';

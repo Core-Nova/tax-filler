@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { focusComment } from '../model/focusComment';
 import type { SheetTab, SheetTarget } from '../model/recordSheet';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { RecordTabBar, RecordTabsBody } from './RecordSheetTabs';
 import { SideSheet } from './SideSheet';
 

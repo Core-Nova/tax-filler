@@ -5,7 +5,7 @@ import type { Api } from '../../../api/client';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { codeOf } from '../../documents/model/uploadErrors';
+import { codeOf } from '../../documents';
 import {
   askForDocuments,
   dismissItem,

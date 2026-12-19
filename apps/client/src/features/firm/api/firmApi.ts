@@ -1,4 +1,4 @@
-import type { PlannerMoveResult, PlannerWeek } from './plannerTypes';
+import type { PlannerMoveResult, PlannerWeek } from '../model/plannerTypes';
 import type {
   AccessLogPage,
   AmlAnswers,

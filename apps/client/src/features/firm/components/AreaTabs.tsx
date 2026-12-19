@@ -4,7 +4,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { Card, LinkButton, Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints, radius, space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { AREA_TABS, type Area, areaHref, firstTab, tabHref } from '../model/tabAreas';
 import { FirmFrame } from './FirmParts';
 

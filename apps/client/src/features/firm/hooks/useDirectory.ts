@@ -5,7 +5,7 @@ import { inactiveMemberIds } from '../model/clientFile';
 import { type MemberName, memberNames } from '../model/jobReview';
 import { titleOf } from '../model/rows';
 import { useFirm } from './FirmProvider';
-import { useCopy } from './useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 
 export interface ClientName {
   id: string;

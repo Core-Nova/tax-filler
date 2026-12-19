@@ -6,7 +6,7 @@ import { Announcement } from '../../../components/announcer';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCapacitySettings } from '../hooks/useCapacitySettings';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { MemberName } from '../model/jobReview';
 import { parseWeeklyHours } from '../model/reports';
 

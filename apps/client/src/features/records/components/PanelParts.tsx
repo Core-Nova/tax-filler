@@ -7,9 +7,9 @@ import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../.
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { formatWhen } from '../../account/model/format';
+import { formatWhen } from '../../account';
 import type { ActionButton } from '../model/actions';
-import { copy, copyOrUndefined } from '../model/copy';
+import { copy, copyOrUndefined } from '../../../i18n/copy';
 import { lockText } from '../model/lock';
 import { toneColor } from '../model/tone';
 import type { FieldSpec } from '../model/types';

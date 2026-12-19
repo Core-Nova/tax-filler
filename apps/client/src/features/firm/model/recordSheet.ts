@@ -1,7 +1,7 @@
 import type { RecordAction, RecordEnvelope, RecordType } from '@taxfiller/api-types';
 import { itemRef } from './inbox';
 import { jobRef } from './jobReview';
-import { openableType } from './recordFields';
+import { openableType } from '../../../api/openableTypes';
 
 /** The search parameter that carries the open record of the side sheet: `record=<type>:<id>` (AF45). */
 export const SHEET_PARAM = 'record';

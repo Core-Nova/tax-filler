@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useI18n } from '../../../providers';
-import { useCopy } from '../../firm/hooks/useCopy';
-import { formatDate } from '../../firm/model/dates';
+import { useCopy } from '../../../i18n/useCopy';
+import { formatDate } from '../../../i18n/dates';
 import { useAway } from '../hooks/useAway';
 
 /** "Your accountant is away until 10.12, a colleague replies" above the chat; nothing while nobody is away. */

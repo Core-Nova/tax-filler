@@ -4,9 +4,9 @@ import { ScrollView, View } from 'react-native';
 import { Card, Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
-import type { Load } from '../hooks/useLoad';
-import { formatDate } from '../model/dates';
+import { useCopy } from '../../../i18n/useCopy';
+import type { Load } from '../../../api/query/useLoad';
+import { formatDate } from '../../../i18n/dates';
 import {
   type BoardColumn,
   type BoardFilters,
@@ -20,7 +20,7 @@ import { ChipButton, PartialNote } from './FirmParts';
 import type { ClientName } from '../hooks/useDirectory';
 import type { MemberName } from '../model/jobReview';
 import { StatusChip } from '../../records/components/PanelParts';
-import { copyOrUndefined } from '../../records/model/copy';
+import { copyOrUndefined } from '../../../i18n/copy';
 
 const COLUMN_WIDTH = 250;
 

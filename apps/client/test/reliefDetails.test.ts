@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { loadForm, toPutBody } from '../src/features/finish/model/details';
-import type { DetailsResponse } from '../src/features/finish/model/types';
+import type { DetailsResponse } from '../src/api/finishTypes';
 import type { LocalText } from '../src/interview/types';
 import { CASE } from './finishFixtures';
 

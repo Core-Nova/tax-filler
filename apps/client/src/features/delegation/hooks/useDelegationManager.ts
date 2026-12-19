@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../../providers';
 import type { MessageKey } from '../../../i18n/messages';
-import { attempt } from '../api/attempt';
+import { attempt } from '../../../api/attempt';
 import {
   type InviteErrors,
   type InviteForm,

@@ -1,6 +1,6 @@
 import { ApiError } from '../../../api/client';
 import { ackRequired } from '../model/review';
-import type { PrepareResult, Review } from '../model/types';
+import type { PrepareResult, Review } from '../../../api/finishTypes';
 
 /** The one call of `Api` that preparing needs, so tests can pass a fake. */
 export interface Preparer {

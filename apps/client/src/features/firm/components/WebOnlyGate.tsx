@@ -4,7 +4,7 @@ import { Card, LinkButton, Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useNarrow } from '../hooks/useNarrow';
 import { webAddress } from '../model/webLink';
 import { FirmFrame } from './FirmParts';

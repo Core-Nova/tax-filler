@@ -4,8 +4,8 @@ import { Card, Field, PrimaryButton, SecondaryButton, Text } from '../../../comp
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ChipButton, FirmFrame, PartialNote } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
-import { formatDate, formatTime, weekdayName } from '../../firm/model/dates';
+import { useCopy } from '../../../i18n/useCopy';
+import { formatDate, formatTime, weekdayName } from '../../../i18n/dates';
 import { usePortalBooking } from '../hooks/usePortalBooking';
 import {
   type Booking,

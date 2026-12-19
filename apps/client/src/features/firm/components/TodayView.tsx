@@ -3,7 +3,7 @@ import { FlatList, View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { rowOf } from '../model/rows';
 import { type TodayBlock, todayBlocks } from '../model/today';
 import { PartialNote, RowCard } from './FirmParts';

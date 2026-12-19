@@ -6,9 +6,9 @@ import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { BrandBar } from '../../portal/components/PortalHeader';
-import { onColourFor } from '../../portal/model/branding';
-import type { PortalBranding } from '../../portal/model/types';
-import { useCopy } from '../hooks/useCopy';
+import { onColourFor } from '../../portal';
+import type { PortalBranding } from '../../portal';
+import { useCopy } from '../../../i18n/useCopy';
 import { ChipButton } from './FirmParts';
 import {
   type BrandingChange,

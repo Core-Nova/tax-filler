@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
+import type { UploadState } from '../model/uploadLine';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import { usePlatform } from '../../../platform';
 import type { PickedFile } from '../../../platform/types';
-import { codeOf, isFinalCode } from '../../documents/model/uploadErrors';
+import { codeOf, isFinalCode } from '../../documents';
 import { fileProblem } from '../model/documents';
 import { usePortal } from './PortalProvider';
 
@@ -24,7 +25,7 @@ function settle(
   setReasons((prev) => ({ ...prev, [itemId]: code }));
 }
 
-export type UploadState = 'uploading' | 'done' | 'failed' | 'refused';
+export type { UploadState };
 
 /**
  * Uploads one file to a requested item: asks the BFF for the pre-signed address, then PUTs the bytes there and completes the upload (card or

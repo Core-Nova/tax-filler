@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Card, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { type TimerHandle, useTimer } from '../hooks/useTimer';
 import { clockText, isOn, type TimerTarget } from '../model/timer';
 import { ChipButton } from './FirmParts';

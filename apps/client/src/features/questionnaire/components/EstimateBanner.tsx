@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { formatMoney } from '../../finish/model/money';
+import { formatMoney } from '../../finish';
 import type { ProvisionalAmount } from '../model/reliefs';
 
 /**

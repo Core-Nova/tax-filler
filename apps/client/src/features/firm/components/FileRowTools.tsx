@@ -6,9 +6,9 @@ import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import {
   FILE_KINDS,
   UPLOAD_TYPES,
@@ -25,7 +25,7 @@ import {
   revisionOf,
   versionTitle,
 } from '../model/documentStore';
-import { isoDay } from '../model/dates';
+import { isoDay } from '../../../i18n/dates';
 import { useDragSource } from './dragDrop';
 import { Caption, ChoiceRow } from './FileParts';
 import { ChipButton } from './FirmParts';

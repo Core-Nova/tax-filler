@@ -2,7 +2,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useAuth, useI18n } from '../../../providers';
 import { useHome } from '../hooks/useHome';
 import { useReturns } from '../hooks/useReturns';
-import { chooseCase, unchooseCase } from '../../questionnaire/model/stepMemory';
+import { chooseCase, unchooseCase } from '../../questionnaire';
 import { hrefForNext } from '../model/home';
 import { HomeBody } from './HomeBody';
 

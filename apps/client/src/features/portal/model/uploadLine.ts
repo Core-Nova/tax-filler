@@ -1,4 +1,4 @@
-import type { UploadState } from '../hooks/useUpload';
+export type UploadState = 'uploading' | 'done' | 'failed' | 'refused';
 
 /** Codes that carry no more than "it did not work": the portal's own failed line says that already. */
 const PLAIN = new Set(['generic', 'upload_failed']);

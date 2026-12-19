@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { useFirm } from '../hooks/FirmProvider';
 import { type ReportParams, defaultParams, useReport } from '../hooks/useReport';

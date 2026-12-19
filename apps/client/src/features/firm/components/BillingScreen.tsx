@@ -3,9 +3,9 @@ import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { formatDate, isoDay } from '../model/dates';
+import { formatDate, isoDay } from '../../../i18n/dates';
 import { invoiceRow } from '../model/billing';
 import { titleOf } from '../model/rows';
 import {

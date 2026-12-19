@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { useI18n } from '../../../providers';
 import { useFirm } from './FirmProvider';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { commandBody, quickRequest } from '../model/triage';
 
 export type InboxNotice = 'failed' | 'changed' | null;

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useColors } from '../../../providers';
 import { useHttpFirmApi } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
 
 /**

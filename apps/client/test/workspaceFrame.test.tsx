@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceFrame } from '../src/features/firm/components/WorkspaceFrame';
 import { navGroups, showsSidebar } from '../src/features/firm/model/workspaceNav';
 import { triageLists, unassignedCount } from '../src/features/firm/model/triage';
-import { copy } from '../src/features/records/model/copy';
+import { copy } from '../src/i18n/copy';
 import { breakpoints } from '../src/theme/tokens';
 import { fakeApi, me, record, renderFirm, screen } from './firmFixtures';
 

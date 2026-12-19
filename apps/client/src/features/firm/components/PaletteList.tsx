@@ -2,7 +2,7 @@ import { Platform, type ViewProps, View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { PaletteEntry, PaletteGroup } from '../model/palette';
 
 /** `listbox` is a web role that React Native's `Role` type leaves out; the DOM gets it as is. */

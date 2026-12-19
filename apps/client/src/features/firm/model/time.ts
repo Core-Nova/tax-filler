@@ -1,5 +1,5 @@
 import type { RecordEnvelope, TimeEntryData, TimesheetData } from '@taxfiller/api-types';
-import { addDays, isoWeekOf, mondayOf } from './dates';
+import { addDays, isoWeekOf, mondayOf } from '../../../i18n/dates';
 
 /** The seven days of the ISO week that holds `day`, Monday first. */
 export function weekDays(day: string): string[] {

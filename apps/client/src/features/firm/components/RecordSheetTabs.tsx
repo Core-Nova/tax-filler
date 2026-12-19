@@ -9,7 +9,7 @@ import { HistoryList, LockBanner, StatusChip } from '../../records/components/Pa
 import { useDirectory } from '../hooks/useDirectory';
 import { useFirm } from '../hooks/FirmProvider';
 import { useComments } from '../hooks/useJobReview';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { REVIEW_MOVES } from '../model/jobReview';
 import { commentRef, nextSteps } from '../model/recordSheet';
 import type { RecordAction, HistoryLine } from '@taxfiller/api-types';
@@ -23,7 +23,7 @@ import { fieldsFor } from '../model/recordFields';
 import { eventTypeOf, isAbout } from '../model/live';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useRecord } from '../hooks/useRecord';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { kindOf } from '../model/workflows';
 import { WorkflowKindHow } from './WorkflowKindHow';
 import { SHEET_TABS, type SheetTab } from '../model/recordSheet';

@@ -2,9 +2,9 @@ import { FlatList, View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
 import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { ClientList } from '../hooks/useClientList';
-import type { Load } from '../hooks/useLoad';
+import type { Load } from '../../../api/query/useLoad';
 import { rowOf } from '../model/rows';
 import { LoadGate, RowCard } from './FirmParts';
 

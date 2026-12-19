@@ -6,7 +6,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { FirmFrame } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { usePortal } from '../hooks/PortalProvider';
 import { useProposal, useProposalList } from '../hooks/useProposals';
 import { canAccept, proposalRow, type ProposalRow } from '../model/proposals';

@@ -8,7 +8,7 @@ import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { useFrameMode } from '../hooks/useFrameMode';
-import { useInterviewFrame } from '../hooks/useInterviewFrame';
+import { useInterviewFrame } from './useInterviewFrame';
 import { focusTarget, hasPreviousBlock, isPageComplete } from '../model/blockPage';
 import { stageLine, stageOf } from '../model/stage';
 import { FRAME_MAX } from '../model/frameLayout';

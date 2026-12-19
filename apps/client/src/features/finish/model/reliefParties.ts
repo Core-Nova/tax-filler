@@ -1,6 +1,6 @@
 import { checkIdentifier } from '../../../interview/identifiers';
 import type { AnswerValue } from '../../../interview/types';
-import type { HomeAddressFields, SpouseFields } from './types';
+import type { HomeAddressFields, SpouseFields } from '../../../api/finishTypes';
 
 /** Who signed the mortgage contract (Appendix 10 Part V т. 3; `loanSignedBy` of `Spouse` in filing.yaml). */
 export const LOAN_SIGNERS = ['self', 'spouse', 'both'] as const;

@@ -1,6 +1,6 @@
 import type { Api } from '../../api/client';
 import { createDefaultAdapters } from '../../platform/defaultAdapters';
-import { HttpNotificationsApi } from '../notifications/api/notificationsApi';
+import { HttpNotificationsApi } from '../notifications';
 import { disablePush } from './pushRegistration';
 
 /**

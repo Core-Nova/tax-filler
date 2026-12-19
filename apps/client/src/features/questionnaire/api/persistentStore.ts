@@ -1,6 +1,6 @@
 import { createDefaultAdapters } from '../../../platform/defaultAdapters';
 import type { SecureStorage } from '../../../platform';
-import { createMemoryStore, type KeyValueStore } from '../model/keyValueStore';
+import { createMemoryStore, type KeyValueStore } from '../../../platform/keyValueStore';
 import { type CryptoLike, createEncryptedStore, runtimeCrypto } from './encryptedStore';
 
 const asStore = (storage: SecureStorage): KeyValueStore => ({

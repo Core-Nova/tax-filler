@@ -5,7 +5,7 @@ import { ActivityIndicator, Linking, ScrollView, View } from 'react-native';
 import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import type { FirmApi } from '../api/firmApi';
 import { useFirm } from '../hooks/FirmProvider';

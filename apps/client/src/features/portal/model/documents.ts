@@ -1,5 +1,5 @@
 import type { Language } from '../../../i18n/messages';
-import { formatDate } from '../../firm/model/dates';
+import { formatDate } from '../../../i18n/dates';
 import type { RecordEnvelope } from './types';
 
 export interface DocumentRow {

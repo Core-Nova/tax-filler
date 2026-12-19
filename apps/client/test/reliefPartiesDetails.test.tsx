@@ -17,7 +17,7 @@ import {
   validateHome,
   validateSpouse,
 } from '../src/features/finish/model/reliefParties';
-import type { HomeAddressFields, SpouseFields } from '../src/features/finish/model/types';
+import type { HomeAddressFields, SpouseFields } from '../src/api/finishTypes';
 import { messages } from '../src/i18n/messages';
 import { lnchCheckDigit } from '../src/interview/identifiers';
 import { CASE } from './finishFixtures';

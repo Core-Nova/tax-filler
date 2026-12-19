@@ -10,7 +10,7 @@ import {
   type QueuedMessage,
 } from '../src/features/chat/model/chatOutbox';
 import { byteLength, type ChunkDiagnostic } from '../src/features/questionnaire/model/chunkedStore';
-import type { KeyValueStore } from '../src/features/questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../src/platform/keyValueStore';
 
 const LIMIT = 2048;
 

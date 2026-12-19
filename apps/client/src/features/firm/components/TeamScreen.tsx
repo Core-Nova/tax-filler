@@ -5,7 +5,7 @@ import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import {
   type CallNotice,
   itemsOfLoad,
@@ -13,7 +13,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate, isoDay } from '../model/dates';
+import { formatDate, isoDay } from '../../../i18n/dates';
 import {
   FIRM_ROLES,
   type AbsenceRow,

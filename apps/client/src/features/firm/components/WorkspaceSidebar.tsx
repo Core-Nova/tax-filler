@@ -3,7 +3,7 @@ import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { type NavBadges, useNavBadges } from '../hooks/useNavBadges';
 import { type NavItem, hrefOf, isCurrent, navGroups } from '../model/workspaceNav';
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAnswerQueue } from '../src/features/questionnaire/api/answerQueueInstance';
 import { AnswerQueue } from '../src/features/questionnaire/model/answerQueue';
 import { isCaseAccessLost } from '../src/features/questionnaire/model/caseAccess';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import {
   forgetCase,
   rememberCase,

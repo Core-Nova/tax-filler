@@ -76,3 +76,6 @@ export function newIdempotencyKey(): string {
   else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** A save call that takes longer than this counts as a timeout and is queued. */
+export const SAVE_TIMEOUT_MS = 15000;

@@ -14,7 +14,7 @@ import {
   QueueFullError,
   type PendingAnswer,
 } from '../src/features/questionnaire/model/answerQueue';
-import type { KeyValueStore } from '../src/features/questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../src/platform/keyValueStore';
 import {
   createEncryptedStore,
   runtimeCrypto,

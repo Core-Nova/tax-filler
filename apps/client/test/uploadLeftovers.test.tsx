@@ -15,7 +15,7 @@ import {
 import { retryReason } from '../src/features/documents/model/uploadRetry';
 import { uploadLine } from '../src/features/portal/model/uploadLine';
 import { errorText } from '../src/i18n/messages';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { createWebFiles } from '../src/platform/web/files';
 import { html } from './render';
 

@@ -5,7 +5,7 @@ import { Area } from '../../../components/buttons';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, size, space, stroke } from '../../../theme/tokens';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { COOKIE_NOTICE_HREF } from '../model/links';
 import { type CookieConsentController, useCookieConsent } from '../hooks/useCookieConsent';
 import {

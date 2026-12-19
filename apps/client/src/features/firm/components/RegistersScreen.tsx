@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import {
   type CallNotice,
@@ -12,7 +12,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate, isoDay } from '../model/dates';
+import { formatDate, isoDay } from '../../../i18n/dates';
 import { nameIn } from '../model/rows';
 import { EXPIRY_CHOICES, type RegisterRow, byExpiry, registerRow } from '../model/registers';
 import { CallNoticeLine, Caption, MoveButtons, Section } from './FileParts';

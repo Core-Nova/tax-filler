@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Api, ApiError } from '../../../api/client';
 import { useAuth } from '../../../providers';
-import { chosenCase } from '../../questionnaire/model/stepMemory';
+import { chosenCase } from '../../questionnaire';
 
 export type Load<T> =
   { status: 'loading' } | { status: 'error'; code: string } | { status: 'ready'; data: T };

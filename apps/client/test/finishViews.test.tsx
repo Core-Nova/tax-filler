@@ -4,7 +4,7 @@ import { FinishView } from '../src/features/finish/components/FinishView';
 import { PreparedView } from '../src/features/finish/components/PreparedView';
 import { ReviewView, type ReviewViewProps } from '../src/features/finish/components/ReviewView';
 import { loadForm } from '../src/features/finish/model/details';
-import type { MissingItem, Review } from '../src/features/finish/model/types';
+import type { MissingItem, Review } from '../src/api/finishTypes';
 import { CASE, reviewOf } from './finishFixtures';
 import { count, html } from './render';
 

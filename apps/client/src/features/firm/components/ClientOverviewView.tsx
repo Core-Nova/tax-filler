@@ -4,7 +4,7 @@ import { FlatList, View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { type OverviewSection, overviewSections } from '../model/overview';
 import { rowOf } from '../model/rows';
 import { PartialNote, RowCard } from './FirmParts';

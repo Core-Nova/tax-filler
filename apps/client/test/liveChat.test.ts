@@ -9,7 +9,7 @@ import {
   OUTBOX_STORAGE_KEY,
   type QueuedMessage,
 } from '../src/features/chat/model/chatOutbox';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 
 const queued = (n: number, over: Partial<QueuedMessage> = {}): QueuedMessage => ({
   localId: `local-${n}`,

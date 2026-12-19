@@ -2,13 +2,7 @@ import type { RecordAction } from '@taxfiller/api-types';
 import { describe, expect, it, vi } from 'vitest';
 import { Api, ApiError } from '../src/api/client';
 import { HttpFirmApi, outcomeOf } from '../src/features/firm/api/firmApi';
-import {
-  addDays,
-  formatDate,
-  isoWeekOf,
-  mondayOf,
-  tomorrowMorning,
-} from '../src/features/firm/model/dates';
+import { addDays, formatDate, isoWeekOf, mondayOf, tomorrowMorning } from '../src/i18n/dates';
 import {
   NO_ACCESS_FILTER,
   actionsIn,
@@ -20,7 +14,8 @@ import type { AccessRow } from '../src/features/firm/model/settings';
 import { canSeeSettings } from '../src/features/firm/model/more';
 import { overviewSections } from '../src/features/firm/model/overview';
 import { agenda, capacityOf, weekAt } from '../src/features/firm/model/planner';
-import { fieldsFor, openableType } from '../src/features/firm/model/recordFields';
+import { fieldsFor } from '../src/features/firm/model/recordFields';
+import { openableType } from '../src/api/openableTypes';
 import { rowOf, titleOf } from '../src/features/firm/model/rows';
 import { isPartial } from '../src/features/firm/model/screens';
 import { todayBlocks } from '../src/features/firm/model/today';

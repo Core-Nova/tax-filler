@@ -1,5 +1,5 @@
 import type { FirmScreen } from '@taxfiller/api-types';
-import { addDays, isoWeekOf, mondayOf } from './dates';
+import { addDays, isoWeekOf, mondayOf } from '../../../i18n/dates';
 import { itemsOf, str } from './screens';
 
 export interface AgendaItem {

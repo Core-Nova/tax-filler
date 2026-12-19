@@ -6,7 +6,7 @@ import { Announcement } from '../../../components/announcer';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import type { useCopy } from '../hooks/useCopy';
+import type { useCopy } from '../../../i18n/useCopy';
 import {
   type ClientRetention,
   type EntityErasure,

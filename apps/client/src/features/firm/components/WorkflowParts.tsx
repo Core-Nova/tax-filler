@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import {
   AUTOMATION_COMMANDS,
   AUTOMATION_EVENTS,

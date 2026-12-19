@@ -11,7 +11,7 @@ import {
 } from '../../../components/ui';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { BrandBar } from '../../portal/components/PortalHeader';
 import { type JoinPortalState, useJoinPortal } from '../hooks/useJoinPortal';
 import { usePublicBranding } from '../hooks/usePublicBranding';

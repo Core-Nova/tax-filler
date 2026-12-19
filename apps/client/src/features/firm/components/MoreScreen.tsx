@@ -1,9 +1,9 @@
 import { type Href, useRouter } from 'expo-router';
 import { useAuth, useI18n } from '../../../providers';
 import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { can, canSeeSettings, recordLinks } from '../model/more';
 import { BillingSettingsCard } from './BillingSettingsCard';
 import { FirmMailCard } from './FirmMailCard';

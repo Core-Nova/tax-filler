@@ -6,8 +6,8 @@ import { LinkButton, Text } from '../../../components/ui';
 import { space } from '../../../theme/tokens';
 import { SheetFrameContext } from '../hooks/useOpenRecord';
 import { type SheetTab, sheetHref } from '../model/recordSheet';
-import { useCopy } from '../hooks/useCopy';
-import { openableType } from '../model/recordFields';
+import { useCopy } from '../../../i18n/useCopy';
+import { openableType } from '../../../api/openableTypes';
 import { FirmFrame } from './FirmParts';
 import { RecordTabBar, RecordTabsBody } from './RecordSheetTabs';
 

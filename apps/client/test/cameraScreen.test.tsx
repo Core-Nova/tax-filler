@@ -6,7 +6,7 @@ import { CaptureSheet } from '../src/documents/CaptureSheet';
 import { CameraScreen } from '../src/features/capture/components/CameraScreen';
 import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
 import { UploadQueue, createBlobHolder } from '../src/features/documents/model/uploadQueue';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { encodeJpeg } from '../src/features/capture/model/imaging';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { PlatformProvider } from '../src/platform';

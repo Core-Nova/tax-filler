@@ -1,6 +1,6 @@
 import { useFirm } from './FirmProvider';
 import { useLiveRefresh } from './FirmLive';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { unassignedCount } from '../model/triage';
 import type { BadgeKind } from '../model/workspaceNav';
 

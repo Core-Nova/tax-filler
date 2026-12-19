@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../api/attempt';
+import { attempt } from '../../../api/attempt';
 import type { Grant } from '../model/delegation';
 
 export type AcceptState =

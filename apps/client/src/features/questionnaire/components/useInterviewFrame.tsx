@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import type { TapRef } from '../../../components/ui';
 import type { Step } from '../../../interview/types';
-import { SidePanel } from '../components/SidePanel';
-import { StageDrawer } from '../components/StageDrawer';
-import { StageList } from '../components/StageList';
+import { SidePanel } from './SidePanel';
+import { StageDrawer } from './StageDrawer';
+import { StageList } from './StageList';
 import type { StageEntry } from '../model/frameLayout';
-import { useFrameMode } from './useFrameMode';
-import { useFrameSide } from './useFrameSide';
+import { useFrameMode } from '../hooks/useFrameMode';
+import { useFrameSide } from '../hooks/useFrameSide';
 
 /**
  * Everything a questionnaire screen hands to `InterviewFrame`: the layout mode, the stage list,

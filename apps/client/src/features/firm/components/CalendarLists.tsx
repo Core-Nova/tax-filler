@@ -3,10 +3,10 @@ import { Card, Tap, Text } from '../../../components/ui';
 import type { Language } from '../../../i18n/messages';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { useDirectory } from '../hooks/useDirectory';
 import { type CalendarItem, daysWithItems, itemsOfDay } from '../model/calendar';
-import { formatDate, formatTime, weekdayName } from '../model/dates';
+import { formatDate, formatTime, weekdayName } from '../../../i18n/dates';
 
 export interface ListProps {
   items: CalendarItem[];

@@ -5,9 +5,9 @@ import { Card, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints, space } from '../../../theme/tokens';
 import { useDirectory } from '../hooks/useDirectory';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
-import type { Load } from '../hooks/useLoad';
+import type { Load } from '../../../api/query/useLoad';
 import { isPartialPart, moneyText, railActions } from '../model/rail';
 import { ChipButton, PartialNote } from './FirmParts';
 

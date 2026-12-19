@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ThemeSection } from '../src/features/settings/components/ThemeSection';
 import { useColors, useTheme } from '../src/providers';
 import { parseThemeMode, resolveScheme } from '../src/theme/themeMode';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { loadThemeMode, saveThemeMode } from '../src/theme/themePreference';
 import { palette } from '../src/theme/tokens';
 import { renderDom } from './dom';

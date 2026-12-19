@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import {
   defaultEntityChoiceStore,
   loadRecentEntities,

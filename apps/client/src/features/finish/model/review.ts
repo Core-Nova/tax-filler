@@ -1,4 +1,4 @@
-import type { Review, ReviewWarning } from './types';
+import type { Review, ReviewWarning } from '../../../api/finishTypes';
 
 /** Warnings the person must tick before preparing. */
 export function ackRequired(review: Pick<Review, 'warnings'>): ReviewWarning[] {

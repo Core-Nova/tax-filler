@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { itemsOfLoad, useRecords } from '../hooks/useRecordCalls';
 import {
   TEMPLATE_CATEGORIES,

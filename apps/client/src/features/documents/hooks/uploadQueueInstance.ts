@@ -1,5 +1,5 @@
 import { sendDocument } from '../../../documents/io';
-import { createPersistentStore } from '../../questionnaire/api/persistentStore';
+import { createPersistentStore } from '../../questionnaire';
 import { UploadQueue, type Uploader, createBlobHolder } from '../model/uploadQueue';
 
 /**

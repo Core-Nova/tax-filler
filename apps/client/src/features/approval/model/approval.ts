@@ -1,6 +1,6 @@
 import type { MessageKey } from '../../../i18n/messages';
-import type { Review } from '../../finish/model/types';
-import { formatDate } from '../../firm/model/dates';
+import type { Review } from '../../finish';
+import { formatDate } from '../../../i18n/dates';
 import type { Language } from '../../../i18n/messages';
 
 /** The longest note the BFF takes (`send-back`, bff.yaml). */

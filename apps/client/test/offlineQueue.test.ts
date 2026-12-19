@@ -6,7 +6,7 @@ import {
   type PendingAnswer,
   isRetryable,
 } from '../src/features/questionnaire/model/answerQueue';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import type { InterviewResponse } from '../src/interview/types';
 
 const item = (key: string, value: PendingAnswer['value'], version = 4): PendingAnswer => ({

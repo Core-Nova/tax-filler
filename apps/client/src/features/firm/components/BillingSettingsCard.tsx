@@ -3,7 +3,7 @@ import { Card, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { type BillingSettings, useBillingSettings } from '../hooks/useBillingSettings';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { ChipButton } from './FirmParts';
 
 /** Days past the due date offered for the pause (the service takes 0 to 365; other values show as they are). */

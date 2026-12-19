@@ -9,7 +9,7 @@ import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 import { localText } from '../../../interview/logic';
 import { useFlag } from '../../flags/useFlag';
-import { useInterviewFrame } from '../hooks/useInterviewFrame';
+import { useInterviewFrame } from './useInterviewFrame';
 import type { SaveState } from '../model/saveStatus';
 import { guideLineFor, isNewReturn, stageLine, stageOf } from '../model/stage';
 import { FRAME_MAX } from '../model/frameLayout';

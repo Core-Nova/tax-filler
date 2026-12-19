@@ -3,13 +3,16 @@ import type { MessageKey } from '../../../i18n/messages';
 
 type Schemas = components['schemas'];
 
-/** Shapes of the delegation routes (bff.yaml): ids only, the BFF sends no names. */
-export type Grant = Schemas['Grant'];
-export type Invitation = Schemas['Invitation'];
-export type InvitationCreate = Schemas['InvitationCreate'];
-export type MyDelegations = Schemas['MyDelegations'];
-export type ClientEntry = Schemas['ClientEntry'];
-export type Acting = Schemas['Acting'];
+import type {
+  Acting,
+  ClientEntry,
+  Grant,
+  Invitation,
+  InvitationCreate,
+  MyDelegations,
+} from '../../../api/delegationTypes';
+
+export type { Acting, ClientEntry, Grant, Invitation, InvitationCreate, MyDelegations };
 type Jurisdictions = Schemas['Jurisdictions'];
 
 /** The country a grant covers when the form offers no choice (identity's default). */

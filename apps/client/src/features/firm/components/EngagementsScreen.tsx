@@ -5,7 +5,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { lockText } from '../../records';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import {
   type CallNotice,
@@ -14,7 +14,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate } from '../model/dates';
+import { formatDate } from '../../../i18n/dates';
 import { moneyLine, proposalSummary } from '../model/engagements';
 import { nameIn, titleOf } from '../model/rows';
 import { EngagementFormView, ProposalFormView, ServiceFormView } from './EngagementForms';

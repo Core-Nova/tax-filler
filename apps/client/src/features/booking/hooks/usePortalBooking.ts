@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useLoad } from '../../firm/hooks/useLoad';
-import { usePortal } from '../../portal/hooks/PortalProvider';
+import { useLoad } from '../../../api/query/useLoad';
+import { usePortal } from '../../portal';
 import { useBookingApi } from '../api/bookingApi';
 import { bookingProblemKey } from '../model/booking';
 

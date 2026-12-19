@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { subscribeConnection } from '../../questionnaire/api/connectivity';
+import { subscribeConnection } from '../../questionnaire';
 import { setOnline, useOnline } from '../model/connectionStore';
 
 /**

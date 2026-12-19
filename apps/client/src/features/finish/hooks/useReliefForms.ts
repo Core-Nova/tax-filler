@@ -17,7 +17,7 @@ import {
   validateHome,
   validateSpouse,
 } from '../model/reliefParties';
-import type { HomeAddressFields, SpouseFields } from '../model/types';
+import type { HomeAddressFields, SpouseFields } from '../../../api/finishTypes';
 
 /** The mask the server stored for the spouse's number: the only one that may stay in the field. */
 const storedMask = (s: SpouseFields | null) => (s?.personalId?.includes('*') ? s.personalId : null);

@@ -11,7 +11,7 @@ import {
 } from '../src/features/documents/model/uploadQueue';
 import { parseQueue, serializeQueue } from '../src/features/documents/model/uploadPersist';
 import { isRetryable, retryDelay } from '../src/features/documents/model/uploadRetry';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { html } from './render';
 
 const api = {} as Api;

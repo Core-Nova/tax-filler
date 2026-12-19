@@ -1,4 +1,4 @@
-import type { PlannerMember } from '../api/plannerTypes';
+import type { PlannerMember } from './plannerTypes';
 
 const DAY_MS = 86_400_000;
 

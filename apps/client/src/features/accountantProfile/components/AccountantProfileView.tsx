@@ -11,7 +11,7 @@ import {
 import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { formatWhen } from '../../account/model/format';
+import { formatWhen } from '../../account';
 import type { ProfileState } from '../hooks/useAccountantProfile';
 import {
   type AccountantProfile,

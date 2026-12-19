@@ -1,5 +1,5 @@
 import type { FirmSearchResult } from '@taxfiller/api-types';
-import { openableType } from './recordFields';
+import { openableType } from '../../../api/openableTypes';
 
 /** The search needs at least two characters (the contract's `minLength`). */
 export const MIN_QUERY = 2;

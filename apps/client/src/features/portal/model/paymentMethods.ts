@@ -1,7 +1,7 @@
 import type { Language } from '../../../i18n/messages';
-import { formatMoney } from '../../finish/model/money';
-import { formatDate } from '../../firm/model/dates';
-import type { MethodKind, SavedMethod } from '../api/paymentMethodsApi';
+import { formatMoney } from '../../finish';
+import { formatDate } from '../../../i18n/dates';
+import type { MethodKind, SavedMethod } from './methodTypes';
 import type { RelayedAttempt } from './relayedAttempt';
 
 /** How a saved method reads on a card: brand and last four digits (or the mandate's reference), never more. */

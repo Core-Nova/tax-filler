@@ -5,7 +5,7 @@ import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
-import { isAccountantTier } from '../../accountantWorkspace/model/accountantWorkspace';
+import { isAccountantTier } from '../../accountantWorkspace';
 import { useAccountTier } from '../hooks/useAccountTier';
 import { useConsents } from '../hooks/useConsents';
 import { useDataExport } from '../hooks/useDataExport';

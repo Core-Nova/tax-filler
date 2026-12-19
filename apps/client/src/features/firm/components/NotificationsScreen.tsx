@@ -9,8 +9,8 @@ import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
-import { useLoad } from '../hooks/useLoad';
+import { useCopy } from '../../../i18n/useCopy';
+import { useLoad } from '../../../api/query/useLoad';
 import { type CallNotice, useCalls } from '../hooks/useRecordCalls';
 import {
   CHANNELS,

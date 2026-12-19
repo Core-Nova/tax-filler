@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import { setChatOutbox } from '../src/features/chat/api/chatOutboxInstance';
 import { ChatOutbox } from '../src/features/chat/model/chatOutbox';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { AccountScreen } from '../src/features/portal/components/AccountScreen';
 import { DocumentsScreen } from '../src/features/portal/components/DocumentsScreen';
 import { HomeScreen } from '../src/features/portal/components/HomeScreen';

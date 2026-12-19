@@ -4,7 +4,7 @@ import { failureCode } from '../../../graphql/errors';
 import { FirmTodayDocument } from '../../../graphql/generated';
 import { useGraphqlQuery } from '../../../graphql/useGraphqlQuery';
 import { screenFromGraphql } from '../model/todayGraphql';
-import type { Load } from './useLoad';
+import type { Load } from '../../../api/query/useLoad';
 
 /**
  * The firm Today screen read through GraphQL (GQ04, flag `bff.graphql`), in the shape `useLoad` gives the REST read:

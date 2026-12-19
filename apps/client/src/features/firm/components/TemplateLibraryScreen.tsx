@@ -7,7 +7,7 @@ import { Announcement } from '../../../components/announcer';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useTemplateChanges, useTemplateList } from '../hooks/useTemplateLibrary';
 import { can } from '../model/more';
 import { TEMPLATE_KINDS, type TemplateKind, errorKeyOf } from '../model/templateLibrary';

@@ -1,5 +1,5 @@
 import type { Checklist, ChecklistItem, RecordAction, RecordEnvelope } from '@taxfiller/api-types';
-import { isoDay } from './dates';
+import { isoDay } from '../../../i18n/dates';
 
 /** The review moves of a job, by action key (work-service): the order of the buttons. */
 export const REVIEW_MOVES = [

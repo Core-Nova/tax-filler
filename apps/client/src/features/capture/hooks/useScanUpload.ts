@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { usePlatform } from '../../../platform';
-import { getUploadQueue } from '../../documents/hooks/uploadQueueInstance';
+import { getUploadQueue } from '../../documents';
 import type { ScanPage } from '../model/pages';
 import { ScanError, buildScan } from '../model/scan';
 

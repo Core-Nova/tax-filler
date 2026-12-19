@@ -4,7 +4,7 @@ import { PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCalendarView } from '../hooks/useCalendarView';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useNarrow } from '../hooks/useNarrow';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useFirm } from '../hooks/FirmProvider';
@@ -18,14 +18,14 @@ import {
   toggleLayer,
   weekDays,
 } from '../model/calendar';
-import { addDays, isoWeekOf, mondayOf } from '../model/dates';
+import { addDays, isoWeekOf, mondayOf } from '../../../i18n/dates';
 import { AgendaList, WeekGrid } from './CalendarLists';
 import { ChipButton } from './FirmParts';
 import { MeetingPanel } from './MeetingPanel';
+import type { Panel } from '../model/calendarPanel';
 
 type Mode = 'week' | 'agenda';
 /** What the side panel shows: nothing, a new meeting form on a day, or one meeting. */
-export type Panel = { kind: 'new'; day: string } | { kind: 'meeting'; id: string } | null;
 
 function Switches(props: {
   mode: Mode;

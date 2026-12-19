@@ -4,11 +4,11 @@ import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { FirmFrame, LoadGate } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../../firm/hooks/useDirectory';
 import { useFirm } from '../../firm/hooks/FirmProvider';
-import { useLoad } from '../../firm/hooks/useLoad';
-import { canSeeSettings } from '../../firm/model/more';
+import { useLoad } from '../../../api/query/useLoad';
+import { canSeeSettings } from '../../firm';
 import { useBookingApi } from '../api/bookingApi';
 import {
   type BookingRules,

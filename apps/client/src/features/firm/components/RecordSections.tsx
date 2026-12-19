@@ -5,7 +5,7 @@ import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useLiveRefresh } from '../hooks/FirmLive';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import {
   type CallNotice,
   itemsOfLoad,

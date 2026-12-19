@@ -1,5 +1,5 @@
 import { createDefaultAdapters } from '../platform/defaultAdapters';
-import type { KeyValueStore } from '../features/questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../platform/keyValueStore';
 import { THEME_STORAGE_KEY, type ThemeMode, parseThemeMode } from './themeMode';
 
 /** Browser storage when the page has it (a theme choice is not personal data); otherwise the app's keystore storage. */

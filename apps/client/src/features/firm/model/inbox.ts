@@ -1,5 +1,5 @@
 import type { RecordAction, RecordEnvelope } from '@taxfiller/api-types';
-import { addDays, isoDay, mondayOf } from './dates';
+import { addDays, isoDay, mondayOf } from '../../../i18n/dates';
 
 /** The reference of the internal notes of a triage item: its comment thread in conversation-service. */
 export function itemRef(itemId: string): string {

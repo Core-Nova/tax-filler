@@ -1,5 +1,3 @@
-import type { FirmApi } from '../firm/api/firmApi';
-import type { NotificationsApi } from '../notifications/api/notificationsApi';
 import type { Push, SecureStorage } from '../../platform';
 
 /** The device id the notification service gave this phone; kept in the keystore so sign-out can remove it. */
@@ -7,8 +5,14 @@ export const DEVICE_ID_KEY = 'push.deviceId';
 
 export type EnableResult = 'enabled' | 'denied' | 'unavailable' | 'failed';
 
-type Registrar = Pick<FirmApi | NotificationsApi, 'registerDevice'>;
-type Remover = Pick<FirmApi | NotificationsApi, 'removeDevice'>;
+/** What registering needs of an api: the firm and the account notification apis both fit. */
+type Registrar = {
+  registerDevice(body: {
+    token: string;
+    platform: 'ios' | 'android' | 'web';
+  }): Promise<{ id: string }>;
+};
+type Remover = { removeDevice(id: string): Promise<void> };
 
 /**
  * Turns push on for this phone. Run it from a tap only: it is what shows the system permission

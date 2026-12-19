@@ -1,5 +1,5 @@
 import type { AmlFileData, RecordEnvelope } from '@taxfiller/api-types';
-import { addDays } from './dates';
+import { addDays } from '../../../i18n/dates';
 
 /** The checks of an AML file in the order of the demo; `partner` is added for a high rating. */
 export const AML_CHECKS = ['id', 'reg', 'ubo', 'funds', 'pep', 'rating'] as const;

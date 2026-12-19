@@ -11,7 +11,7 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ResultCard } from '../../finish/components/ReviewView';
-import type { Review } from '../../finish/model/types';
+import type { Review } from '../../finish';
 import { type ApprovalMode, NOTE_MAX } from '../model/approval';
 
 export type ApprovalDone = 'approved' | 'sentBack';

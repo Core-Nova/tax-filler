@@ -5,10 +5,10 @@ import { PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
-import { useLoad } from '../hooks/useLoad';
+import { useCopy } from '../../../i18n/useCopy';
+import { useLoad } from '../../../api/query/useLoad';
 import { itemsOfLoad, useCalls, useRecords, useRecordWrites } from '../hooks/useRecordCalls';
-import { isoDay } from '../model/dates';
+import { isoDay } from '../../../i18n/dates';
 import { can } from '../model/more';
 import {
   EMPTY_FORM,

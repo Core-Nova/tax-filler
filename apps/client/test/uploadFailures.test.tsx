@@ -7,7 +7,7 @@ import { MAX_UPLOAD_BYTES } from '../src/documents/logic';
 import { DocumentDropZone } from '../src/features/documents/components/DocumentDropZone';
 import { setUploadQueue } from '../src/features/documents/hooks/uploadQueueInstance';
 import { UploadQueue, createBlobHolder } from '../src/features/documents/model/uploadQueue';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { PlatformProvider } from '../src/platform';
 import { createFakePlatform } from '../src/platform/testing';
 import { errorText } from '../src/i18n/messages';

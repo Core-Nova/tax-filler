@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useTimeSettings } from '../hooks/useTimeSettings';
 import type { MemberName } from '../model/jobReview';
 import { parseRate, ROUNDING_MODES, ROUNDING_STEPS, type TimeSettings } from '../model/timer';

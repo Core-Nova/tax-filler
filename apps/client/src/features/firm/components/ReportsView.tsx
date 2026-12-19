@@ -3,10 +3,10 @@ import { ScrollView, View } from 'react-native';
 import { Card, Field, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { ClientName } from '../hooks/useDirectory';
 import type { ReportParams } from '../hooks/useReport';
-import { formatDate } from '../model/dates';
+import { formatDate } from '../../../i18n/dates';
 import type { MemberName } from '../model/jobReview';
 import {
   type Cell,

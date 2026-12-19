@@ -21,7 +21,7 @@ import { parseUpdates } from '../model/updates';
 import { useFlag } from '../../flags/useFlag';
 import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
 import { RunningTimerBar } from './RunningTimerBar';
 import { SearchHost } from './SearchHost';

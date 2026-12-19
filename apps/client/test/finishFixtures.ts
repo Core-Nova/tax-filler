@@ -1,5 +1,5 @@
 import type { CaseInfo } from '../src/interview/types';
-import type { Review } from '../src/features/finish/model/types';
+import type { Review } from '../src/api/finishTypes';
 
 export const CASE: CaseInfo = {
   id: 'c1',

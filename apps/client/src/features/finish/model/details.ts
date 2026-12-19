@@ -6,7 +6,7 @@ import type {
   HomeAddressFields,
   PutDetailsBody,
   SpouseFields,
-} from './types';
+} from '../../../api/finishTypes';
 import { type ChildrenContext, childrenContext } from './children';
 import { type ReliefContext, reliefContext } from './reliefParties';
 import { isBulgarianIban, isValidEgn, isValidIban } from './validators';

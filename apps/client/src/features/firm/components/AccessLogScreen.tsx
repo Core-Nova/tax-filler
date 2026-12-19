@@ -6,7 +6,7 @@ import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ApiError } from '../../../api/client';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import {
   type AccessFilter,

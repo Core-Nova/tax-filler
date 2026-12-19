@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Card, Field, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { useDirectory } from '../hooks/useDirectory';
 import { useMeeting } from '../hooks/useMeeting';
 import {
@@ -15,8 +15,8 @@ import {
   formOf,
   sofiaParts,
 } from '../model/calendar';
-import { formatDate } from '../model/dates';
-import type { Panel } from './CalendarBoard';
+import { formatDate } from '../../../i18n/dates';
+import type { Panel } from '../model/calendarPanel';
 import { ChipButton } from './FirmParts';
 
 type Directory = ReturnType<typeof useDirectory>;

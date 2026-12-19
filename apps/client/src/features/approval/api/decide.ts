@@ -1,5 +1,5 @@
-import { attempt } from '../../delegation/api/attempt';
-import type { Review } from '../../finish/model/types';
+import { attempt } from '../../../api/attempt';
+import type { Review } from '../../finish';
 
 /** The one call of `Api` that sending back needs, so tests can pass a fake. */
 export interface Returner {

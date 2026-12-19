@@ -1,4 +1,4 @@
-import { type Language, messages } from '../../../i18n/messages';
+import { type Language, messages } from './messages';
 
 /** Text for a key built at run time (`record.action.<key>`); undefined when there is no copy for it. */
 export function copyOrUndefined(lang: Language, key: string): string | undefined {

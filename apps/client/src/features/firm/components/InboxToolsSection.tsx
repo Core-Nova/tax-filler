@@ -4,13 +4,13 @@ import { View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { useFirm } from '../hooks/FirmProvider';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useComments } from '../hooks/useJobReview';
 import { useCannedReplies, useInboxSettings, useItemTools } from '../hooks/useInboxTools';
-import { formatDate, formatTime } from '../model/dates';
+import { formatDate, formatTime } from '../../../i18n/dates';
 import {
   SNOOZE_CHOICES,
   clockOf,

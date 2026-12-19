@@ -7,7 +7,7 @@ import { isDestructiveAction, needsReason } from '../../../components/destructiv
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { CallNotice } from '../hooks/useRecordCalls';
 import { plainMoves } from '../hooks/useRecordCalls';
 import { ChipButton, PartialNote } from './FirmParts';

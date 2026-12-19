@@ -3,8 +3,8 @@ import { Card, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { formatMoney } from '../../finish/model/money';
-import type { ReviewCard } from '../../finish/model/types';
+import { formatMoney } from '../../finish';
+import type { ReviewCard } from '../../finish';
 
 /**
  * "The reliefs we found": the lines of the engine's reliefs card, each with its label and amount.

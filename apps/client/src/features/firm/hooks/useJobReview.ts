@@ -15,15 +15,16 @@ import {
   sendBackInput,
   toggled,
 } from '../model/jobReview';
-import { isoDay } from '../model/dates';
-import type { MoveForm } from '../components/JobReview';
+import { isoDay } from '../../../i18n/dates';
+import type { MoveForm } from '../model/moveForm';
+import type { CallNotice } from '../model/callNotice';
 import type { Outcome } from '../../records';
 import { guardKey } from '../model/pipeline';
 import { useFirm } from './FirmProvider';
 import { useLiveRefresh } from './FirmLive';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 
-export type Notice = { key: string; reload: boolean } | null;
+export type Notice = CallNotice;
 
 /** The checklist of a job: tick a step and save the whole list with the version read. */
 export function useChecklist(jobId: string) {

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../api/attempt';
+import { attempt } from '../../../api/attempt';
 import { clientsQuery } from '../api/delegationQueries';
 import type { ClientEntry } from '../model/delegation';
 

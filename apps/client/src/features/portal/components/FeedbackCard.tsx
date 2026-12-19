@@ -5,8 +5,8 @@ import { Card, Field, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
-import { formatDate } from '../../firm/model/dates';
+import { useCopy } from '../../../i18n/useCopy';
+import { formatDate } from '../../../i18n/dates';
 import { useFeedback } from '../hooks/useFeedback';
 import { SCORES, titleKey } from '../model/feedback';
 

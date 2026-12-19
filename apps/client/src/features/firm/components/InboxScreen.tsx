@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useInbox } from '../hooks/useInbox';
 import { useInboxSettings } from '../hooks/useInboxTools';
 import { useLiveRefresh } from '../hooks/FirmLive';

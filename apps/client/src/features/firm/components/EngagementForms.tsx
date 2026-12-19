@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Field, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import {
   type EngagementForm,
   type ProposalForm,

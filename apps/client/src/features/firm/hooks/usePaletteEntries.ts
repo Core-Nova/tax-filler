@@ -11,7 +11,7 @@ import {
   recordEntry,
 } from '../model/palette';
 import { canSearch } from '../model/search';
-import { useCopy } from './useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from './FirmProvider';
 
 /**

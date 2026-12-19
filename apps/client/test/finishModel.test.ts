@@ -13,7 +13,7 @@ import {
 import { formatMoney } from '../src/features/finish/model/money';
 import { allAcknowledged, canSubmit, toggleTicked } from '../src/features/finish/model/review';
 import { finishRoute, hrefFor } from '../src/features/finish/model/targets';
-import type { DetailsResponse, PrepareResult } from '../src/features/finish/model/types';
+import type { DetailsResponse, PrepareResult } from '../src/api/finishTypes';
 import { isBulgarianIban, isValidEgn, isValidIban } from '../src/features/finish/model/validators';
 import { messages } from '../src/i18n/messages';
 import { CASE, reviewOf } from './finishFixtures';

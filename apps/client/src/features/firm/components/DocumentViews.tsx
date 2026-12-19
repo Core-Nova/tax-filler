@@ -5,7 +5,7 @@ import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useBulkUpload } from '../hooks/useBulkUpload';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { UPLOAD_TYPES, type Folder, folderKey } from '../model/documents';
 import {
   DOC_STATUSES,

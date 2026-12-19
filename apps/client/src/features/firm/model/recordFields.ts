@@ -172,35 +172,3 @@ function generic(data: Record<string, unknown>): FieldSpec[] {
 export function fieldsFor(type: RecordType, record: RecordEnvelope): FieldSpec[] {
   return KNOWN[type] ?? generic(record.data);
 }
-
-/** The record types the phone opens on its own screen (the ones its lists and the planner link to). */
-export const OPENABLE: RecordType[] = [
-  'clients',
-  'entities',
-  'contacts',
-  'jobs',
-  'requests',
-  'invoices',
-  'triage-items',
-  'deadlines',
-  'meetings',
-  'absences',
-  'members',
-  'services',
-  'engagements',
-  'proposals',
-  'poas',
-  'keps',
-  'files',
-  'aml-files',
-  'intake-forms',
-  'extra-work',
-  'time-entries',
-  'nra-letters',
-  'templates',
-];
-
-/** The route parameter as a record type, or undefined when the phone has no screen for it. */
-export function openableType(value: string | undefined): RecordType | undefined {
-  return OPENABLE.find((type) => type === value);
-}

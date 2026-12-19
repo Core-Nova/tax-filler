@@ -19,7 +19,7 @@ import {
 } from '../src/features/cookieConsent/model/consent';
 import { isAllowed, resetConsent } from '../src/features/cookieConsent/model/consentStore';
 import { setFlagOverride } from '../src/features/flags/useFlag';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { messages } from '../src/i18n/messages';
 import { renderDom } from './dom';
 

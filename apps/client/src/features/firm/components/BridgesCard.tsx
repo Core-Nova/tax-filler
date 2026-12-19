@@ -7,7 +7,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useCalls } from '../hooks/useRecordCalls';
 import {
   EMPTY_SAFT_FORM,

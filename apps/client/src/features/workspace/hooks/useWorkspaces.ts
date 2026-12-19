@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../../delegation/api/attempt';
+import { attempt } from '../../../api/attempt';
 import { workspacesQuery } from '../api/workspaceQueries';
 import { bumpWorkspaceEpoch, routeOf } from '../model/workspaces';
 

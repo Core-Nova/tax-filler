@@ -8,7 +8,7 @@ import { space } from '../../../theme/tokens';
 import { useRecordPanel } from '../hooks/useRecordPanel';
 import { actionButtons, canEdit } from '../model/actions';
 import { conflictMessage } from '../model/conflict';
-import { copy } from '../model/copy';
+import { copy } from '../../../i18n/copy';
 import { diff, fromDraft } from '../model/diff';
 import { fieldRows } from '../model/fields';
 import type { FieldSpec, Outcome, Patch } from '../model/types';

@@ -5,8 +5,8 @@ import { Card, PrimaryButton, Screen, Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, size, space } from '../../../theme/tokens';
 import { StatusChip } from '../../records/components/PanelParts';
-import { useCopy } from '../hooks/useCopy';
-import type { Load } from '../hooks/useLoad';
+import { useCopy } from '../../../i18n/useCopy';
+import type { Load } from '../../../api/query/useLoad';
 import type { RecordRow } from '../model/rows';
 
 /** Page frame of a firm screen: a heading and the body, full width on a desktop browser. */

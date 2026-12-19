@@ -5,7 +5,7 @@ import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { can } from '../model/more';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import type { useInboxSettings } from '../hooks/useInboxTools';
 import { ChipButton } from './FirmParts';
 

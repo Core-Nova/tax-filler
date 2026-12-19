@@ -3,7 +3,7 @@ import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
-import type { PlannerWeek } from '../src/features/firm/api/plannerTypes';
+import type { PlannerWeek } from '../src/features/firm/model/plannerTypes';
 import { ReportsScreen } from '../src/features/firm/components/ReportsScreen';
 import {
   loadPercent,

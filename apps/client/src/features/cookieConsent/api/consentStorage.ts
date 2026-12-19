@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { CONSENT_STORAGE_KEY, type ConsentRecord, parseConsent } from '../model/consent';
 
 /**

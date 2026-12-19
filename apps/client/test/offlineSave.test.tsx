@@ -5,7 +5,7 @@ import { setAnswerQueue } from '../src/features/questionnaire/api/answerQueueIns
 import { QuestionPerScreenProbe } from './offlineProbe';
 import { AnswerQueue, QueueFullError } from '../src/features/questionnaire/model/answerQueue';
 import { RETRY_EVERY_MS } from '../src/features/questionnaire/model/saveStatus';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { forgetCase } from '../src/features/questionnaire/model/stepMemory';
 import type { InterviewResponse } from '../src/interview/types';
 import { renderDom } from './dom';

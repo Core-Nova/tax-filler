@@ -12,14 +12,14 @@ import {
 } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
-import type { Load } from '../hooks/useLoad';
-import type { Notice } from '../hooks/useJobReview';
-import { formatDate } from '../model/dates';
+import { useCopy } from '../../../i18n/useCopy';
+import type { Load } from '../../../api/query/useLoad';
+import type { MoveForm } from '../model/moveForm';
+import type { CallNotice as Notice } from '../model/callNotice';
+import { formatDate } from '../../../i18n/dates';
 import {
   type MemberName,
   type ReviewAction,
-  type ReviewMove,
   asksForFiling,
   asksForNote,
   withMention,
@@ -216,14 +216,6 @@ export function CommentsCard({
       </View>
     </Card>
   );
-}
-
-export interface MoveForm {
-  open: ReviewMove | null;
-  note: string;
-  nra: string;
-  day: string;
-  error: 'nraNumber' | 'filedAt' | null;
 }
 
 /** The review moves the job offers; "Send back" asks for a note and "File" for the NRA number and the date. */

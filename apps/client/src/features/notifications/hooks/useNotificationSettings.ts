@@ -1,7 +1,7 @@
 import type { AccountNotificationPreferences } from '@taxfiller/api-types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth, useI18n } from '../../../providers';
-import { attempt } from '../../delegation/api/attempt';
+import { attempt } from '../../../api/attempt';
 import { HttpNotificationsApi, type NotificationsApi } from '../api/notificationsApi';
 import { type Audience, type Edits, audiencesOf, changesOf, editKey } from '../model/grid';
 import {

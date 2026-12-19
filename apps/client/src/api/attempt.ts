@@ -1,4 +1,4 @@
-import { ApiError } from '../../../api/client';
+import { ApiError } from './client';
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; code: string };
 

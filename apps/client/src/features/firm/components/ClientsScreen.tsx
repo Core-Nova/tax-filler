@@ -1,5 +1,5 @@
 import { type Href, useRouter } from 'expo-router';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useClientList } from '../hooks/useClientList';
 import { ClientsView } from './ClientsView';
 import { FirmFrame } from './FirmParts';

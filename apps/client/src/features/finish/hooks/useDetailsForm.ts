@@ -20,7 +20,7 @@ import {
   toPutBody,
   validateForm,
 } from '../model/details';
-import type { ChildFields, DetailsResponse } from '../model/types';
+import type { ChildFields, DetailsResponse } from '../../../api/finishTypes';
 import { serverReliefErrors } from '../model/reliefParties';
 import { useChildForms } from './useChildForms';
 import { useReliefForms } from './useReliefForms';

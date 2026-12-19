@@ -48,7 +48,8 @@ import {
   variablesOf,
 } from '../src/features/firm/model/letters';
 import { recordLinks } from '../src/features/firm/model/more';
-import { fieldsFor, openableType } from '../src/features/firm/model/recordFields';
+import { fieldsFor } from '../src/features/firm/model/recordFields';
+import { openableType } from '../src/api/openableTypes';
 import {
   accessRows,
   gridRows,

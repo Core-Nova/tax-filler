@@ -11,7 +11,7 @@ import {
 } from '../model/pipeline';
 import { useFirm } from './FirmProvider';
 import { useLiveRefresh } from './FirmLive';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 
 const BOARD_LIMIT = 100;
 const RULES_LIMIT = 50;

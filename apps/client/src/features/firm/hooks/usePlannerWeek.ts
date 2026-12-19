@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { PlannerItem, PlannerWeek } from '../api/plannerTypes';
+import type { PlannerItem, PlannerWeek } from '../model/plannerTypes';
 import { isoWeekOf, shiftWeek } from '../model/plannerWeek';
 import { useFirm } from './FirmProvider';
 

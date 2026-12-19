@@ -4,7 +4,7 @@ import type {
   RecordEnvelope,
   TransitionRequest,
 } from '@taxfiller/api-types';
-import { tomorrowMorning } from './dates';
+import { tomorrowMorning } from '../../../i18n/dates';
 import { countOf, envelopesOf, isPartial } from './screens';
 
 export type TriageList = 'new' | 'assigned-to-me' | 'snoozed' | 'waiting' | 'overdue';

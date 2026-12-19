@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { saveTextFile } from '../../account/api/saveFile';
+import { saveTextFile } from '../../account';
 import { useFirm } from './FirmProvider';
 import type { ReportParams } from './useReport';
 import { type ReportName, usesClient, usesMember, usesPeriod } from '../model/reports';

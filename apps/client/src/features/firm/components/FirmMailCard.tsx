@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Card, Field, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
 import { type MailboxChoice, useFirmMail } from '../hooks/useFirmMail';
 import {

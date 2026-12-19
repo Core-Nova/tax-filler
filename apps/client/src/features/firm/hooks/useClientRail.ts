@@ -1,7 +1,7 @@
 import { useI18n } from '../../../providers';
 import { useFirm } from './FirmProvider';
 import { useLiveRefresh } from './FirmLive';
-import { useLoad } from './useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 
 /** The rail of a client page (one BFF read); it follows the live events of the things it shows. */
 export function useClientRail(clientId: string) {

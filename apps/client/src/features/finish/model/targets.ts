@@ -1,4 +1,4 @@
-import type { EditTarget } from './types';
+import type { EditTarget } from '../../../api/finishTypes';
 
 /** The route behind an edit target: the exact place to fix. */
 export function hrefFor(target: EditTarget): string {

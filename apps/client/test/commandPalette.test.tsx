@@ -14,7 +14,7 @@ import {
   recentFirst,
   remember,
 } from '../src/features/firm/model/palette';
-import { copy } from '../src/features/records/model/copy';
+import { copy } from '../src/i18n/copy';
 import { fakeApi, me, renderFirm } from './firmFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));

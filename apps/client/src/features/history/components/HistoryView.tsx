@@ -11,7 +11,7 @@ import {
 } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import type { MessageKey } from '../../../i18n/messages';
-import { formatWhen } from '../../account/model/format';
+import { formatWhen } from '../../account';
 import type { Load } from '../../finish/hooks/useCaseData';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';

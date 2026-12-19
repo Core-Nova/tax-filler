@@ -5,9 +5,10 @@ import type { PanelProblem } from '../../records';
 import { type ListParams, outcomeOf } from '../api/firmApi';
 import { guardKey } from '../model/pipeline';
 import { useFirm } from './FirmProvider';
-import { type Load, useLoad } from './useLoad';
+import { type Load, useLoad } from '../../../api/query/useLoad';
+import type { CallNotice } from '../model/callNotice';
 
-export type CallNotice = { key: string; reload: boolean } | null;
+export type { CallNotice };
 
 /** One list of records of a type, read again when the language, the type or the filter `key` changes. */
 export function useRecords(type: RecordType, params: ListParams, key = '') {

@@ -1,8 +1,8 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../../delegation/api/attempt';
-import { bumpWorkspaceEpoch } from '../../workspace/model/workspaces';
+import { attempt } from '../../../api/attempt';
+import { bumpWorkspaceEpoch } from '../../workspace';
 import { type JoinedView, NOT_YET, viewOf } from '../model/joined';
 
 export type JoinPortalState =

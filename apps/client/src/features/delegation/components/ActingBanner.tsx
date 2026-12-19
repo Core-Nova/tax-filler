@@ -1,9 +1,9 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { switchBack } from '../../accountantWorkspace/api/accountantWorkspaces';
-import { WORKSPACE_ROUTE } from '../../accountantWorkspace/model/accountantWorkspace';
-import { attempt } from '../api/attempt';
+import { switchBack } from '../../accountantWorkspace';
+import { WORKSPACE_ROUTE } from '../../accountantWorkspace';
+import { attempt } from '../../../api/attempt';
 import { ActingBannerView } from './ActingBannerView';
 
 /** Where an accountant goes after leaving a client. */

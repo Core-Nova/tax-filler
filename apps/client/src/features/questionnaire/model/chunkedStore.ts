@@ -1,4 +1,4 @@
-import type { KeyValueStore } from './keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 
 /**
  * One text value kept in a `KeyValueStore` whose values are small (expo-secure-store allows about 2 KB per

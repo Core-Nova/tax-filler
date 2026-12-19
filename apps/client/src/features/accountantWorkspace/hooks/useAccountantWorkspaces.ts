@@ -1,7 +1,7 @@
 import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../../delegation/api/attempt';
+import { attempt } from '../../../api/attempt';
 import { fetchAccountantWorkspaces, fetchSlots, switchToClient } from '../api/accountantWorkspaces';
 import {
   type AccountantWorkspace,

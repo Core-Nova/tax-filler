@@ -9,7 +9,7 @@ import {
   MAX_OUTBOX_MESSAGES,
   type QueuedMessage,
 } from '../src/features/chat/model/chatOutbox';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 
 const filler = (n: number): QueuedMessage => ({
   localId: `old-${n}`,

@@ -16,7 +16,7 @@ import { NraScreen } from '../src/features/firm/components/NraScreen';
 import { PenaltiesScreen } from '../src/features/firm/components/PenaltiesScreen';
 import { TemplatesScreen } from '../src/features/firm/components/TemplatesScreen';
 import { TimeScreen } from '../src/features/firm/components/TimeScreen';
-import { isoDay } from '../src/features/firm/model/dates';
+import { isoDay } from '../src/i18n/dates';
 import { isoWeekOf, weekDays } from '../src/features/firm/model/time';
 import { PlatformProvider } from '../src/platform';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';

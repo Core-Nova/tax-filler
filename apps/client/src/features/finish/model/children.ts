@@ -1,6 +1,6 @@
 import { checkIdentifier, isValidEgn } from '../../../interview/identifiers';
 import type { AnswerValue } from '../../../interview/types';
-import type { ChildFields } from './types';
+import type { ChildFields } from '../../../api/finishTypes';
 
 /** The six roles of the declarant on form 2005, Part II т. 1 to 6 (`role` of `Child` in filing.yaml). */
 export const CHILD_ROLES = [

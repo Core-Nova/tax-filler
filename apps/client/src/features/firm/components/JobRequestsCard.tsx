@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useJobRequests } from '../hooks/useJobRequests';
 import { LINE_KINDS, type RequestView } from '../model/jobRequests';
 import { Section } from './FileParts';

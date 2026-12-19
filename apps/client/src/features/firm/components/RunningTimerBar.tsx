@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useTimer } from '../hooks/useTimer';
 import { clockText } from '../model/timer';
 import { ChipButton } from './FirmParts';

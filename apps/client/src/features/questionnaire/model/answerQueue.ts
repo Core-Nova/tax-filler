@@ -1,7 +1,7 @@
 import { ApiError } from '../../../api/client';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
 import { ChunkedText, type ChunkDiagnostic, byteLength } from './chunkedStore';
-import type { KeyValueStore } from './keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 
 /** What is kept for an answer that could not be saved yet: nothing more than this. */
 export interface PendingAnswer {

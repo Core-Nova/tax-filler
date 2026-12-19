@@ -15,7 +15,7 @@ import {
   withWholeNumbers,
 } from '../src/features/finish/model/children';
 import { lnchCheckDigit } from '../src/interview/identifiers';
-import type { ChildFields } from '../src/features/finish/model/types';
+import type { ChildFields } from '../src/api/finishTypes';
 import { messages } from '../src/i18n/messages';
 import { CASE } from './finishFixtures';
 import { renderDom } from './dom';

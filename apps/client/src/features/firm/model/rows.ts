@@ -1,6 +1,6 @@
 import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
 import type { Language } from '../../../i18n/messages';
-import { formatDate } from './dates';
+import { formatDate } from '../../../i18n/dates';
 
 /** One line of a list: what a card row on the phone shows. */
 export interface RecordRow {

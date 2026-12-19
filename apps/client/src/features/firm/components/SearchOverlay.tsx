@@ -6,7 +6,7 @@ import { Field, LinkButton, Screen, Text } from '../../../components/ui';
 import { consume, isOtherControl, isPlainEnter, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useOpenRecord } from '../hooks/useOpenRecord';
 import { usePaletteEntries } from '../hooks/usePaletteEntries';
 import { useSearch } from '../hooks/useSearch';

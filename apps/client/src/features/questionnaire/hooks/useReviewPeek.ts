@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../providers';
-import type { Review } from '../../finish/model/types';
+import type { Review } from '../../finish';
 
 export type Peek =
   | { status: 'idle' }

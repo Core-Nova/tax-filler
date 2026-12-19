@@ -4,7 +4,7 @@ import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { InboxNotice } from '../hooks/useInbox';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { rowOf } from '../model/rows';
 import type { useInboxSettings } from '../hooks/useInboxTools';
 import { clockOf } from '../model/inbox';

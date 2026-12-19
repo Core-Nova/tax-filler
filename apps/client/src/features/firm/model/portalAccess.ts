@@ -1,6 +1,6 @@
 import type { PracticeApi, RecordEnvelope } from '@taxfiller/api-types';
 import type { PanelProblem } from '../../records';
-import type { CallNotice } from '../hooks/useRecordCalls';
+import type { CallNotice } from './callNotice';
 
 type AccessData = PracticeApi.components['schemas']['PortalAccessData'];
 

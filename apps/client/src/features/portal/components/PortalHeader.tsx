@@ -3,7 +3,7 @@ import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { usePortal } from '../hooks/PortalProvider';
 import { headerColours, hasBranding, logoUri } from '../model/branding';
 import type { PortalBranding } from '../model/types';

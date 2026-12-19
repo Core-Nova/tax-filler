@@ -4,7 +4,7 @@ import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { StatusChip } from '../../records/components/PanelParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { ChipButton } from '../../firm/components/FirmParts';
 import type { UploadState } from '../hooks/useUpload';
 import { documentRow } from '../model/documents';

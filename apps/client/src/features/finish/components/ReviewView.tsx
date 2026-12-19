@@ -23,7 +23,7 @@ import type {
   ReviewCard,
   ReviewLine,
   ReviewWarning,
-} from '../model/types';
+} from '../../../api/finishTypes';
 import { AckCheckbox } from './AckCheckbox';
 
 export interface ReviewViewProps {

@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { useFirm } from '../hooks/FirmProvider';
-import { useCopy } from '../hooks/useCopy';
-import { useLoad } from '../hooks/useLoad';
+import { useCopy } from '../../../i18n/useCopy';
+import { useLoad } from '../../../api/query/useLoad';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { CALENDAR_LAYERS } from '../model/calendar';
-import { addDays, isoDay, mondayOf } from '../model/dates';
+import { addDays, isoDay, mondayOf } from '../../../i18n/dates';
 import { weekAt } from '../model/planner';
 import { CalendarBoard } from './CalendarBoard';
 import { CalendarView } from './CalendarView';

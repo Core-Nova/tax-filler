@@ -1,6 +1,6 @@
 import type { Api } from '../../../api/client';
 import { finishRoute } from '../model/targets';
-import type { DetailsResponse } from '../model/types';
+import type { DetailsResponse } from '../../../api/finishTypes';
 
 export const fetchMissing = (api: Api, caseId: string) => api.missing(caseId);
 export const fetchReview = (api: Api, caseId: string) => api.review(caseId);

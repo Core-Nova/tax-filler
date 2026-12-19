@@ -5,7 +5,7 @@ import type { MessageKey } from '../../../i18n/messages';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import type { EditTarget, MissingItem } from '../model/types';
+import type { EditTarget, MissingItem } from '../../../api/finishTypes';
 
 const TITLE: Record<MissingItem['kind'], MessageKey> = {
   QUESTION: 'finish.missingAnswer',

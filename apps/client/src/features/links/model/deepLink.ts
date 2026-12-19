@@ -1,4 +1,4 @@
-import { openableType } from '../../firm/model/recordFields';
+import { openableType } from '../../../api/openableTypes';
 
 /**
  * Turns an address the app was opened with into one of its own routes (AX14, R03). Addresses come

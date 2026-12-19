@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { useFlag } from '../../flags/useFlag';
 import { defaultConsentStore, loadConsent, saveConsent } from '../api/consentStorage';
 import {

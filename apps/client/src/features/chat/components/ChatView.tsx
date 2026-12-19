@@ -2,7 +2,8 @@ import { FlatList, View } from 'react-native';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { formatDate, formatTime, useCopy } from '../../firm';
+import { useCopy } from '../../../i18n/useCopy';
+import { formatDate, formatTime } from '../../../i18n/dates';
 import { type ChatLine, sendable } from '../model/chatLines';
 
 export interface ChatViewProps {

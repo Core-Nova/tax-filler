@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { attempt } from '../../delegation/api/attempt';
+import { attempt } from '../../../api/attempt';
 import { ChipButton } from '../../firm/components/FirmParts';
 import { shortId } from '../model/schedule';
 

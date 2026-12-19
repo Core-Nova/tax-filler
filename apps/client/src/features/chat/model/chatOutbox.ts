@@ -1,11 +1,6 @@
 import { ApiError } from '../../../api/client';
-import {
-  ChunkedText,
-  byteLength,
-  isRetryable,
-  type ChunkDiagnostic,
-  type KeyValueStore,
-} from '../../questionnaire';
+import { ChunkedText, byteLength, isRetryable, type ChunkDiagnostic } from '../../questionnaire';
+import { type KeyValueStore } from '../../../platform/keyValueStore';
 
 /**
  * One chat message written but not yet accepted by the server (AF15). `key` is its idempotency key, kept from the first

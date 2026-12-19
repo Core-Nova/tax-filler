@@ -4,8 +4,8 @@ import { View } from 'react-native';
 import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
-import type { Load } from '../hooks/useLoad';
+import { useCopy } from '../../../i18n/useCopy';
+import type { Load } from '../../../api/query/useLoad';
 import { PartialNote } from './FirmParts';
 
 function SettingRow({ label, value }: { label: string; value: string | undefined }) {

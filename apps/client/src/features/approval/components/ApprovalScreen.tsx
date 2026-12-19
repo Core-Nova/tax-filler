@@ -6,7 +6,7 @@ import { runApprove } from '../../finish/api/prepare';
 import { fetchReview } from '../../finish/api/loaders';
 import { ErrorView, LoadingView } from '../../finish/components/LoadStates';
 import { useCaseData } from '../../finish/hooks/useCaseData';
-import type { Review } from '../../finish/model/types';
+import type { Review } from '../../finish';
 import { SignedInGate } from '../../delegation/components/SignedInGate';
 import { confirmInPerson, runSendBack } from '../api/decide';
 import { approvalMode, noteProblem, preparedOn } from '../model/approval';

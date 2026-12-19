@@ -14,7 +14,7 @@ import {
   emptyChild,
   validateChildren,
 } from '../model/children';
-import type { ChildFields } from '../model/types';
+import type { ChildFields } from '../../../api/finishTypes';
 
 /** Fields of a child that clear their own error (and the ones that depend on them) when edited. */
 const CLEARS: Partial<Record<keyof ChildForm, string[]>> = {

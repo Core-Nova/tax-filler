@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth, useI18n } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+import type { KeyValueStore } from '../../../platform/keyValueStore';
 import { HttpPortalApi, type PortalApi } from '../api/portalApi';
 import { clientOf, currentEntity, needsChoice, needsEntityChoice } from '../model/entities';
 import type { PortalEntity, PortalView } from '../model/types';

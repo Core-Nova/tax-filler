@@ -5,11 +5,7 @@
 import type { components } from '@taxfiller/api-types';
 import { describe, expect, it } from 'vitest';
 import type { DocItem, DocumentValues, Proposal, RequiredDoc } from '../src/documents/types';
-import type {
-  DetailsFields,
-  DetailsResponse,
-  PutDetailsBody,
-} from '../src/features/finish/model/types';
+import type { DetailsFields, DetailsResponse, PutDetailsBody } from '../src/api/finishTypes';
 import type { InterviewResponse, Step } from '../src/interview/types';
 
 /** `true` when A is assignable to B, else `never` (so a `const x: Fits<..> = true` stops compiling). */

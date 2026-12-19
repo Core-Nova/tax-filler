@@ -1,4 +1,4 @@
-import type { Language } from '../../../i18n/messages';
+import type { Language } from './messages';
 
 const DAY_MS = 86_400_000;
 

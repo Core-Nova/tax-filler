@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { errorCodeOf, hasStatus } from '../../../api/query/apiError';
 import { contextOf, errorKeyOf } from '../model/templateLibrary';
 import { useFirm } from './FirmProvider';
-import { useCopy } from './useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useTemplateList, useTemplateUse, useTemplateUses } from './useTemplateLibrary';
 
 /** The name of a client group from its record, for `{client.name}`; empty until it is read or when it cannot be. */

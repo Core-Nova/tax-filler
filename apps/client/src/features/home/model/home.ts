@@ -1,6 +1,6 @@
 /** Shapes and helpers of `GET /api/v1/home` (contracts/openapi/bff.yaml, tag finish). */
 import type { HomeView } from '@taxfiller/api-types';
-import { hrefFor } from '../../finish/model/targets';
+import { hrefFor } from '../../finish';
 
 export type HomeData = HomeView;
 export type StageId = HomeData['stages'][number]['id'];

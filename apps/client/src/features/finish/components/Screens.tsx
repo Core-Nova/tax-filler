@@ -11,7 +11,7 @@ import { useDetailsForm } from '../hooks/useDetailsForm';
 import { fieldForKey } from '../model/details';
 import { toggleTicked } from '../model/review';
 import { hrefFor } from '../model/targets';
-import type { DetailsResponse, EditTarget } from '../model/types';
+import type { DetailsResponse, EditTarget } from '../../../api/finishTypes';
 import { DetailsView } from './DetailsView';
 import { FinishView } from './FinishView';
 import { ErrorView, LoadingView } from './LoadStates';

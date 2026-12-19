@@ -8,13 +8,13 @@ import { Announcement } from '../../../components/announcer';
 import { usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { useFileUpload } from '../hooks/useFileUpload';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { itemsOfLoad, useRecords } from '../hooks/useRecordCalls';
 import { useFirm } from '../hooks/FirmProvider';
-import { isoDay } from '../model/dates';
+import { isoDay } from '../../../i18n/dates';
 import {
   FILE_KINDS,
   UPLOAD_TYPES,

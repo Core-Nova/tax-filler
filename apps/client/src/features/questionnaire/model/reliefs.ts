@@ -3,7 +3,7 @@
  * reliefs card the engine produced and a provisional amount. Nothing is calculated here; amounts
  * stay decimal strings.
  */
-import type { Review, ReviewCard } from '../../finish/model/types';
+import type { Review, ReviewCard } from '../../finish';
 
 /** The BFF's id of the card that lists the reliefs (bff.yaml, getReview). */
 const RELIEFS_CARD_ID = 'reliefs';

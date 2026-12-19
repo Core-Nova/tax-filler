@@ -2,7 +2,7 @@ import { type Href, Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useColors } from '../../../providers';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useHttpPortalApi } from '../hooks/PortalProvider';
 import { usePortalAccess } from '../hooks/usePortalAccess';
 

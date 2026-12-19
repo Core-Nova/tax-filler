@@ -6,7 +6,7 @@ import { CookieConsent } from '../src/features/cookieConsent/components/CookieCo
 import { LegalFooter } from '../src/features/legal/components/LegalFooter';
 import { resetConsent } from '../src/features/cookieConsent/model/consentStore';
 import { setFlagOverride } from '../src/features/flags/useFlag';
-import { createMemoryStore } from '../src/features/questionnaire/model/keyValueStore';
+import { createMemoryStore } from '../src/platform/keyValueStore';
 import { contrast, palette } from '../src/theme/tokens';
 import { renderDom } from './dom';
 import { auditClient } from './support/a11yAudit';

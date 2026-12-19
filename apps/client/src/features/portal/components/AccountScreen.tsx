@@ -3,9 +3,9 @@ import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui'
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { FirmFrame } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
-import { useLoad } from '../../firm/hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
 import { PaymentMethodsSection } from './PaymentMethodsSection';
 import { ComingSoon, PortalGate } from './PortalParts';

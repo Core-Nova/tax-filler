@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { attempt } from '../../delegation/api/attempt';
+import { attempt } from '../../../api/attempt';
 
 export type JoinState =
   | { status: 'form'; busy: boolean; errorCode: string | null }

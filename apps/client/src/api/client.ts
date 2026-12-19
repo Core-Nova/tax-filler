@@ -4,7 +4,10 @@
  * `/me` returned.
  */
 import type {
+  AccountSessions as SessionList,
   ClientFlags,
+  DataAccessPage,
+  HomeView as HomeData,
   ConsentDecisionRequest,
   Consents,
   CreateDocument,
@@ -25,8 +28,6 @@ import type {
   Proposal,
   UploadTicket,
 } from '../documents/types';
-import type { ExportDownload, SessionList } from '../features/account/model/types';
-import type { DataAccessPage } from '../features/account/model/dataAccess';
 import type {
   Acting,
   ClientEntry,
@@ -34,7 +35,7 @@ import type {
   Invitation,
   InvitationCreate,
   MyDelegations,
-} from '../features/delegation/model/delegation';
+} from './delegationTypes';
 import type {
   DetailsResponse,
   FieldError,
@@ -42,11 +43,15 @@ import type {
   PrepareResult,
   PutDetailsBody,
   Review,
-} from '../features/finish/model/types';
-import type { HomeData } from '../features/home/model/home';
+} from './finishTypes';
 import type { AnswerValue, CaseInfo, InterviewResponse } from '../interview/types';
-import { SAVE_TIMEOUT_MS } from '../features/questionnaire/model/saveStatus';
-import { backoffDelay, newIdempotencyKey, parseRetryAfter, shouldRetry } from './retryPolicy';
+import {
+  SAVE_TIMEOUT_MS,
+  backoffDelay,
+  newIdempotencyKey,
+  parseRetryAfter,
+  shouldRetry,
+} from './retryPolicy';
 
 export type Me = ApiMe;
 
@@ -56,6 +61,12 @@ export interface PortalJoined {
   ready: boolean;
   active: boolean;
   tokenRefreshed: boolean;
+}
+
+/** The finished export: the text of the JSON file and the name to save it under. */
+export interface ExportDownload {
+  text: string;
+  fileName: string;
 }
 
 export class ApiError extends Error {

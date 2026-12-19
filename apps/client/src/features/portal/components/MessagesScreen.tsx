@@ -1,5 +1,5 @@
 import { FirmFrame } from '../../firm/components/FirmParts';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../../i18n/useCopy';
 import { useChat } from '../hooks/useChat';
 import { AwayBanner } from './AwayBanner';
 import { FeedbackCard } from './FeedbackCard';

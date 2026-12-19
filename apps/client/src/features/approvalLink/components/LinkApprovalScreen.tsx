@@ -11,7 +11,7 @@ import {
 } from '../../../components/ui';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { formatMoney } from '../../finish/model/money';
+import { formatMoney } from '../../finish';
 import { type LinkApproval, useLinkApproval } from '../hooks/useLinkApproval';
 import {
   type LinkCase,
