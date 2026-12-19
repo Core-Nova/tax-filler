@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { bffEnv, javaOptions, mergeFlags, serviceEnv } from './lib/dev-stack-env.mjs';
+
+test('mergeFlags keeps what the shell set and adds each flag once', () => {
+  assert.equal(mergeFlags(undefined, ['a', 'b']), 'a,b');
+  assert.equal(mergeFlags('x, a', ['a', 'b']), 'x,a,b');
+});
+
+test('without --e2e no service gets extra environment', () => {
+  assert.deepEqual(serviceEnv('work', false), {});
+});
+
+test('--e2e turns on the flags the specs need', () => {
+  assert.equal(serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED, 'identity.phone_number');
+  assert.equal(serviceEnv('identity', true).TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT, '1000');
+  assert.equal(
+    serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED,
+    'firm.work,firm.document_requests',
+  );
+  const n = serviceEnv('notification', true);
+  assert.equal(n.NOTIFICATION_FLAGS_ENABLED, 'notifications.sms,admin.email_templates');
+  assert.equal(n.NOTIFICATION_SMS_PROVIDER, 'http');
+  assert.equal(serviceEnv('billing', true).BILLING_FLAGS_ENABLED, undefined);
+});
+
+test('the shell may override the SMS provider settings', () => {
+  const n = serviceEnv('notification', true, { NOTIFICATION_SMS_URL: 'http://x/y' });
+  assert.equal(n.NOTIFICATION_SMS_URL, 'http://x/y');
+});
+
+test('java options name the local host for JavaMail', () => {
+  assert.ok(javaOptions().includes('-Dspring.mail.properties.mail.smtp.localhost=localhost'));
+});
+
+test('the BFF connect timeout is 3 s unless set', () => {
+  assert.equal(bffEnv().DOWNSTREAM_CONNECT_TIMEOUT_MS, '3000');
+  assert.equal(
+    bffEnv({ DOWNSTREAM_CONNECT_TIMEOUT_MS: '500' }).DOWNSTREAM_CONNECT_TIMEOUT_MS,
+    '500',
+  );
+});

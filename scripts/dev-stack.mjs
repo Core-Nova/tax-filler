@@ -2,7 +2,9 @@
 // The containers (PostgreSQL, Redis, NATS, S3, Mailpit) must already run: pnpm infra:up.
 //   pnpm dev:stack                         every service, the BFF and the web app
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
-//   pnpm dev:stack -- --e2e                raises identity's password-reset limit for repeated e2e runs
+//   pnpm dev:stack -- --e2e                raises identity's password-reset limit and turns on the flags the e2e specs need
+//                                          (identity.phone_number, notifications.sms with the http text sink, admin.email_templates,
+//                                          firm.work, firm.document_requests); flags already set in the shell stay
 //   pnpm dev:stack -- --skip web           leave these out (CI serves the exported web build itself, S04)
 //   pnpm dev:stack -- --ready-file <path>  write the file once every port above accepts connections (CI waits for it)
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)
@@ -19,6 +21,7 @@ import { createWriteStream, existsSync, mkdirSync, readdirSync, writeFileSync } 
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bffEnv, javaOptions, serviceEnv } from './lib/dev-stack-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isWindows = process.platform === 'win32';
@@ -133,14 +136,11 @@ function stopAll() {
 const kotlinNames = Object.keys(KOTLIN).filter(wanted);
 buildKotlin(kotlinNames);
 for (const n of kotlinNames) {
-  const env =
-    n === 'identity' && args.includes('--e2e')
-      ? { TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT: '1000' }
-      : {};
-  start(n, 'java', ['-jar', jarOf(KOTLIN[n][0])], root, env);
+  const env = serviceEnv(n, args.includes('--e2e'), process.env);
+  start(n, 'java', [...javaOptions(), '-jar', jarOf(KOTLIN[n][0])], root, env);
 }
 for (const [n, o] of Object.entries(OTHER).filter(([n]) => wanted(n)))
-  start(n, o.cmd, o.args, o.cwd);
+  start(n, o.cmd, o.args, o.cwd, n === 'bff' ? bffEnv(process.env) : {});
 
 const portList = [
   ...kotlinNames.map((n) => [n, KOTLIN[n][1]]),

@@ -1,0 +1,53 @@
+// Environment and JVM options dev-stack gives each child it starts (pure functions, tests in scripts/dev-stack-env.test.mjs).
+
+/** Merges flag names into a comma-separated `*_FLAGS_ENABLED` value; flags the shell already set stay. */
+export function mergeFlags(current, add) {
+  const list = (current ?? '')
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean);
+  for (const flag of add) if (!list.includes(flag)) list.push(flag);
+  return list.join(',');
+}
+
+// --e2e: the flags and settings the Playwright specs need (packages/e2e/README.md), per service name of dev-stack.
+const E2E_FLAGS = {
+  identity: ['IDENTITY_FLAGS_ENABLED', ['identity.phone_number']],
+  notification: ['NOTIFICATION_FLAGS_ENABLED', ['notifications.sms', 'admin.email_templates']],
+  work: ['WORK_FLAGS_ENABLED', ['firm.work', 'firm.document_requests']],
+};
+
+/** Extra environment of one Kotlin service. `base` is the environment the child inherits. */
+export function serviceEnv(name, e2e, base = {}) {
+  if (!e2e) return {};
+  const env = {};
+  if (name === 'identity') env.TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT = '1000';
+  const entry = E2E_FLAGS[name];
+  if (entry) env[entry[0]] = mergeFlags(base[entry[0]], entry[1]);
+  if (name === 'notification') {
+    // the specs play the text vendor on 127.0.0.1:18099 (packages/e2e/tests/text-sink.ts)
+    env.NOTIFICATION_SMS_PROVIDER = base.NOTIFICATION_SMS_PROVIDER ?? 'http';
+    env.NOTIFICATION_SMS_URL = base.NOTIFICATION_SMS_URL ?? 'http://127.0.0.1:18099/texts';
+    env.NOTIFICATION_ADDRESS_HASH_KEY =
+      base.NOTIFICATION_ADDRESS_HASH_KEY ?? 'dev-stack-address-hash-key';
+  }
+  return env;
+}
+
+/**
+ * JVM options of a service. On some hosts the reverse lookup of the local host name takes about 5 s, and JavaMail
+ * does it twice per mail and the health checks wait for it; naming the host avoids the lookup. Development only.
+ */
+export function javaOptions() {
+  return [
+    '-Dspring.mail.properties.mail.smtp.localhost=localhost',
+    '-Dspring.mail.properties.mail.host=localhost',
+    '-Dmail.smtp.localhost=localhost',
+    '-Dmail.host=localhost',
+  ];
+}
+
+/** Extra environment of the BFF: a cold JVM behind it needs more than the 1 s connect default for its first call. */
+export function bffEnv(base = {}) {
+  return { DOWNSTREAM_CONNECT_TIMEOUT_MS: base.DOWNSTREAM_CONNECT_TIMEOUT_MS ?? '3000' };
+}

@@ -8,3 +8,5 @@ nodeLinker: hoisted
 # Packages allowed to run install scripts. Everything else is blocked.
 allowBuilds:
   esbuild: true
+  # Pulled in by @redocly/cli; its postinstall only prints a donation notice.
+  core-js: false
