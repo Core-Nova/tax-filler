@@ -5,7 +5,8 @@ import { Card, LinkButton, Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { breakpoints, radius, space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
-import { AREA_TABS, type Area, areaHref, firstTab, tabHref } from '../model/tabAreas';
+import { useFlag } from '../../flags/useFlag';
+import { AREA_TABS, type Area, TAB_FLAGS, areaHref, firstTab, tabHref } from '../model/tabAreas';
 import { FirmFrame } from './FirmParts';
 
 /** Below the tablet width the tabs of an area become a list that opens each page (AF49). */
@@ -13,11 +14,18 @@ export function useIsPhone(): boolean {
   return useWindowDimensions().width < breakpoints.tablet;
 }
 
+/** The tabs of an area that are on: a tab of a flag that is off is left out. */
+function useTabs(area: Area): readonly string[] {
+  const matches = useFlag('billing.statement_matching');
+  return AREA_TABS[area].filter((key) => TAB_FLAGS[key] === undefined || matches);
+}
+
 /** The tabs side by side, each a link to its own address; the current one is marked. */
 function TabStrip({ area, tab }: { area: Area; tab: string }) {
   const colors = useColors();
   const copyOf = useCopy();
   const router = useRouter();
+  const tabs = useTabs(area);
   return (
     <View
       accessibilityRole="navigation"
@@ -25,7 +33,7 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
       testID={`area-tabs-${area}`}
       style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
     >
-      {AREA_TABS[area].map((key) => {
+      {tabs.map((key) => {
         const current = key === tab;
         return (
           <Tap
@@ -57,9 +65,10 @@ function PageList({ area, children }: { area: Area; children?: ReactNode }) {
   const colors = useColors();
   const copyOf = useCopy();
   const router = useRouter();
+  const tabs = useTabs(area);
   return (
     <View style={{ gap: space.sm }} accessibilityRole="list" testID={`area-list-${area}`}>
-      {AREA_TABS[area].map((key) => (
+      {tabs.map((key) => (
         <Tap
           key={key}
           testID={`area-row-${key}`}

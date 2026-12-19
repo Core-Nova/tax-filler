@@ -19,6 +19,7 @@ import {
 import { CreditBox, ExtraFormView, InvoiceFormView, PaymentBox } from './BillingForms';
 import { ChipButton } from './FirmParts';
 import { AreaPage } from './AreaTabs';
+import { StatementMatchesView } from './StatementMatchesView';
 import { BillingSettingsCard } from './BillingSettingsCard';
 import { RecordList, type RowInfo } from './RecordSections';
 
@@ -157,7 +158,7 @@ function ExtraWork({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   );
 }
 
-/** One tab of billing, at `/firm/billing/<tab>`: invoices with status totals as filters, unbilled work, payment rules (AF49). */
+/** One tab of billing, at `/firm/billing/<tab>`: invoices with status totals as filters, unbilled work, bank matches (AF41d), payment rules (AF49). */
 export function BillingScreen({
   onOpen,
   tab = 'invoices',
@@ -173,6 +174,7 @@ export function BillingScreen({
       >
         {tab === 'invoices' ? <Invoices onOpen={onOpen} /> : null}
         {tab === 'unbilled' ? <ExtraWork onOpen={onOpen} /> : null}
+        {tab === 'matches' ? <StatementMatchesView /> : null}
         {tab === 'rules' ? <BillingSettingsCard /> : null}
       </ScrollView>
     </AreaPage>

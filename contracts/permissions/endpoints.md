@@ -155,6 +155,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/requests/{id}/remind` | `firm.read`; work-service decides (`job.write`); a request that is not open is 409 `transition_not_allowed`. | not compared |
 | GET | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`invoice.read`); its flag `firm.billing` off is 404. | not compared |
 | PUT | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`firm.manage`). Fields left out keep their value; the first invoice number is fixed once a number was given (422 `series_started`). | not compared |
+| GET | `/api/firm/v1/statement-matching/settings` | `firm.read`; billing-service decides (`invoice.read`); its flag `billing.statement_matching` off is 404. | not compared |
+| PUT | `/api/firm/v1/statement-matching/settings` | `firm.read`; billing-service decides (`firm.manage`). Null stops matching new statements. | not compared |
+| GET | `/api/firm/v1/statement-imports` | `firm.read`; billing-service decides (`invoice.read`): newest first, at most 100; ids, format and counts only. | not compared |
+| POST | `/api/firm/v1/statement-imports/{id}/proposals` | `firm.read`; billing-service decides (`invoice.issue`). | not compared |
+| GET | `/api/firm/v1/statement-matches` | `firm.read`; billing-service decides (`invoice.read`); matches of restricted clients the member is not assigned to are left out. | not compared |
+| POST | `/api/firm/v1/statement-matches/{id}/confirm` | `firm.read`; billing-service decides (`invoice.issue`). An ambiguous match needs `invoiceId`, one of its candidates (400 `validation_failed`, code `not_candidate`); 409 `transition_not_allowed` when the invoice no longer takes payments or the match is rejected; 422 `overpayment`. | not compared |
+| POST | `/api/firm/v1/statement-matches/{id}/reject` | `firm.read`; billing-service decides (`invoice.issue`); a confirmed match is 409 `transition_not_allowed`. | not compared |
 | GET | `/api/firm/v1/notifications/preferences` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |
 | PUT | `/api/firm/v1/notifications/preferences` | `firm.read`; What is left out stays as it is. A locked key, a channel the key does not allow or an unknown key is 400 from notification-service, relayed unchanged. | not compared |
 | GET | `/api/firm/v1/notifications/controls` | `firm.read`; notification-service answers for the caller only (`account.manage` on the caller's own settings). | not compared |

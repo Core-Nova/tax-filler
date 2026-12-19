@@ -446,7 +446,7 @@ flags:
   # Firm workspace (AF41c): billing-service takes `document.statement_imported` for the firm's own bank statements (the
   # client group named in /v1/statement-matching/settings) and, when a partner asks, proposes matches between the
   # statement's credit lines and the firm's open invoices (same amount and currency, the invoice number or the client's
-  # name in the line); a confirmed match records the payment. Off: the events are not taken and the routes answer 404.
+  # name in the line); a confirmed match records the payment. Off: the events are not taken and the routes answer 404. Also read by the client (AF41d): the Bank matches tab, the Find matches button and the setting of the firm's own client group show only while it is on.
   # Needs `firm.billing` (and `firm.bank_import` for statements to arrive). Read by billing-service
   # (BILLING_FLAGS_ENABLED). Targeting key is the firm.
   billing.statement_matching:
@@ -454,7 +454,7 @@ flags:
     owner: firm
     type: boolean
     default: false
-    client: false
+    client: true
     removeBy: '2027-12-31'
 
   # Firm workspace (AX11): notification-service's catalogue path; off, `notify.requested` commands are acknowledged and

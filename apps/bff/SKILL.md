@@ -864,3 +864,16 @@ GraphQL Yoga at `GET|POST /api/graphql`, registered with the flag service and an
   strings) and drops other query parameters. CSV answers are sent as attachments with `Cache-Control: private, no-store`;
   the `X-Export-Layout` header is not forwarded (the layout is in the file's header row). Nothing of a statement or of the
   facts is logged. Contract: `contracts/openapi/bff-firm.yaml`. Tests: `test/firmBridges.test.ts`.
+
+## Bank matches (AF41d, `routes/firmStatementMatching.ts`)
+
+- Seven routes under `/api/firm/v1`, passed to billing-service with the member's token (no new call edge):
+  `GET|PUT /statement-matching/settings` (`{ ownClientId: uuid|null }`), `GET /statement-imports?status=`,
+  `POST /statement-imports/{id}/proposals`, `GET /statement-matches?document=&status=`, `POST /statement-matches/{id}/confirm`
+  (optional `{ invoiceId }`, which an ambiguous match needs) and `POST /statement-matches/{id}/reject`. Billing decides
+  the permission (`invoice.read`, `invoice.issue`, `firm.manage` for the settings) and its flag `billing.statement_matching`
+  (404 while off); its problems (400 `validation_failed`/`not_candidate`, 409, 422 `overpayment`) come back unchanged.
+- The BFF bounds ids, enums and strict bodies and drops other query parameters. `503 document_unavailable` is relayed with
+  its code (added to the relayed 503 codes in `problem.ts`); other 5xx are 502. No reference, name or account is handled:
+  billing never returns them. The flag is `client: true`. Contract: `contracts/openapi/bff-firm.yaml`.
+  Tests: `test/firmStatementMatching.test.ts`.

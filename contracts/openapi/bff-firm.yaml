@@ -2420,6 +2420,161 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-matching/settings:
+    get:
+      tags: [firm-records]
+      operationId: getFirmStatementMatchingSettings
+      summary: "Which client group holds the firm's own bank statements (AF41d)"
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.read`); its flag `billing.statement_matching` off is 404.'
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatchingSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-records]
+      operationId: setFirmStatementMatchingSettings
+      summary: "Name the client group that holds the firm's own bank statements (AF41d)"
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`firm.manage`). Null stops matching new statements.'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatementMatchingSettings' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatchingSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-imports:
+    get:
+      tags: [firm-records]
+      operationId: listFirmStatementImports
+      summary: "The firm's own bank statements imported in document-service (AF41d)"
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.read`): newest first, at most 100; ids, format and counts only.'
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, proposed] } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementImportList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-imports/{id}/proposals:
+    post:
+      tags: [firm-records]
+      operationId: proposeFirmStatementMatches
+      summary: "Propose matches between a statement's credit lines and the firm's open invoices (AF41d)"
+      description: |
+        The id is the statement file in document-service. billing-service reads the statement with the member's token
+        (document-service decides: 404 when it cannot be read; 503 `document_unavailable` when it cannot be reached) and
+        stores the proposals; later calls answer the stored ones. No reference, name or account is kept or returned.
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.issue`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatchList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-matches:
+    get:
+      tags: [firm-records]
+      operationId: listFirmStatementMatches
+      summary: 'The proposed, confirmed and rejected matches of one statement (AF41d)'
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.read`); matches of restricted clients the member is not assigned to are left out.'
+      parameters:
+        - { name: document, in: query, required: true, description: The statement file, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [proposed, ambiguous, confirmed, rejected] } }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatchList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-matches/{id}/confirm:
+    post:
+      tags: [firm-records]
+      operationId: confirmFirmStatementMatch
+      summary: 'Confirm a match, which records the payment (AF41d)'
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.issue`). An ambiguous match needs `invoiceId`, one of its candidates (400 `validation_failed`, code `not_candidate`); 409 `transition_not_allowed` when the invoice no longer takes payments or the match is rejected; 422 `overpayment`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatementMatchConfirm' }
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatch' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/statement-matches/{id}/reject:
+    post:
+      tags: [firm-records]
+      operationId: rejectFirmStatementMatch
+      summary: 'Reject a proposed match; nothing is recorded (AF41d)'
+      x-permission: firm.read
+      x-permission-note: 'billing-service decides (`invoice.issue`); a confirmed match is 409 `transition_not_allowed`.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementMatch' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/notifications/preferences:
     get:
       tags: [firm-records]
@@ -5623,6 +5778,62 @@ components:
         firstInvoiceNumber: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
         seriesStarted: { type: boolean, readOnly: true }
         debitNoticeDays: { type: integer, minimum: 1, maximum: 30, description: "Days between a direct debit's pre-notification and the collection `[verify]`" }
+    StatementMatchingSettings:
+      type: object
+      required: [ownClientId]
+      properties:
+        ownClientId: { type: [string, 'null'], format: uuid, description: "The client group under which the firm files its own bank statements; null: none is matched" }
+    StatementImport:
+      type: object
+      required: [documentId, clientId, format, transactionCount, status, receivedAt]
+      properties:
+        documentId: { type: string, format: uuid, description: The statement file in document-service }
+        clientId: { type: string, format: uuid }
+        format: { type: string, enum: [camt.053, mt940] }
+        transactionCount: { type: integer, minimum: 0 }
+        status: { type: string, enum: [pending, proposed] }
+        receivedAt: { type: string, format: date-time }
+        proposedAt: { type: [string, 'null'], format: date-time }
+        proposedBy: { type: [string, 'null'], description: Member id of whoever asked for the proposals }
+    StatementImportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StatementImport' }
+    StatementMatch:
+      type: object
+      description: One credit line of a statement and the invoice it may pay; only positions, amounts and dates of the line are kept
+      required: [id, documentId, statement, entry, amount, bookedOn, status, candidates, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        documentId: { type: string, format: uuid }
+        statement: { type: integer, minimum: 1 }
+        entry: { type: integer, minimum: 1 }
+        amount: { $ref: '#/components/schemas/Money' }
+        bookedOn: { type: string, format: date }
+        status: { type: string, enum: [proposed, ambiguous, confirmed, rejected] }
+        basis: { type: [string, 'null'], enum: [number, client_name, null], description: What else besides the amount matched }
+        invoiceId: { type: [string, 'null'], format: uuid, description: The proposed invoice, or the one confirmed; null while ambiguous }
+        candidates:
+          type: array
+          description: The invoices with the same evidence (one for `proposed`)
+          items: { type: string, format: uuid }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+    StatementMatchList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StatementMatch' }
+    StatementMatchConfirm:
+      type: object
+      properties:
+        invoiceId: { type: string, format: uuid, description: Required for an ambiguous match (one of its candidates) }
     SavedMethod:
       type: object
       description: A saved card or direct-debit mandate (AF40); display hints only

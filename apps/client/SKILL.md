@@ -1321,3 +1321,20 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
 ## Error reports (OP01b, ADR 0005)
 
 `features/errorReporting` sends unexpected JavaScript errors to the self-hosted GlitchTip with an own sender (no SDK). Off unless `EXPO_PUBLIC_ERROR_TRACKING_DSN` holds a public DSN (a key, never a secret; a DSN with a password is refused). `ops.error_reporting` is a server-side flag (`client: false`), so the app gates on configuration and on the person's `analytics` cookie consent (assumption, ADR 0005; phones have no consent record and send nothing). `installErrorReporting()` runs in `app/_layout.tsx`: web `error` and `unhandledrejection`, native `ErrorUtils` global handler (the previous handler still runs); `AppErrorBoundary` reports render errors and shows an apology with a retry; `RouteTracker` keeps the route template (`/documents/[id]`, groups left out). Expected errors (`ApiError`, failed or aborted requests) are never reported; one error object is reported once. Scrubbing (`model/scrubber.ts`) mirrors the BFF: the log patterns (generated into `model/patterns.generated.ts` by `node scripts/error-patterns-gen.mjs`, then prettier; a test compares them with the JSON) plus names, Cyrillic, UUIDs and digit runs; an event that still matches is dropped. The event has no URL, user, request, breadcrumbs or component stack. At most 10 a minute, 2 s timeout, no retry, a failed send is dropped, `report` never throws. Tests: `test/errorReporting.test.ts`, `test/errorReportingBoundary.test.tsx`.
+
+## Bank matches (AF41d, flag `billing.statement_matching`, `client: true`)
+
+- **Billing, Bank matches** (`StatementMatchesView`, tab `matches` of `AREA_TABS.billing`; the tab, its link and its phone
+  list row exist only while the flag is on, `TAB_FLAGS`): the firm's own imported statements as chips, then per statement
+  its credit lines with amount (`formatMoney`, decimal strings), booking date, status and basis, and the proposed invoice
+  or the candidates of an unclear match (labels from the invoice list: number, client, total; an id not in the list is
+  "not in the list"). Confirm is a secondary chip (an unclear match needs a chosen candidate first); Reject is the red
+  `DangerAction`, asked first (AF48). A statement with no proposals yet shows "Find matches". Only what billing returns is
+  shown: never a reference, counterparty name or account of the line.
+- **Settings, Firm** (`StatementMatchingSetting`, in the profile tab): chips to choose the client group that holds the
+  firm's own statements, or none (`firm.manage` decided by billing; a refusal is a line of text; a failed read hides it).
+- **Find matches** (`FindMatchesButton`) next to the Statement chip of a `bank_statements` file in `FileRowTools`
+  (needs `firm.bank_import` and this flag): proposes and shows the count; the list is in Billing.
+- Refusals become lines through `matchNotice` (404 off, 403, 503 `document_unavailable`, 409 with reload, 422
+  `overpayment`, 400 choose an invoice). Text: `i18n/statementMatchingMessages.ts`. Tests: `test/statementMatches.test.tsx`,
+  `test/areaTabs.test.tsx`.

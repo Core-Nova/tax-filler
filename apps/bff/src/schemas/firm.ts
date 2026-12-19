@@ -288,6 +288,25 @@ export const BillingSettingsBody = z
   .partial()
   .strict();
 
+/** The client group that holds the firm's own bank statements (AF41d); null stops matching new statements. */
+export const StatementMatchingSettingsBody = z.object({ ownClientId: Uuid.nullable() }).strict();
+
+/** `?document=` (required) and `?status=` of the matches of one statement (AF41d). */
+export const StatementMatchesQuery = z
+  .object({
+    document: Uuid,
+    status: z.enum(['proposed', 'ambiguous', 'confirmed', 'rejected']).optional(),
+  })
+  .strict();
+
+/** `?status=` of the firm's imported statements (AF41d). */
+export const StatementImportsQuery = z
+  .object({ status: z.enum(['pending', 'proposed']).optional() })
+  .strict();
+
+/** Confirming a match: an ambiguous one names one of its candidates (billing-service checks which). */
+export const StatementMatchConfirmBody = z.object({ invoiceId: Uuid.optional() }).strict();
+
 const QuietHours = z
   .object({
     enabled: z.boolean(),

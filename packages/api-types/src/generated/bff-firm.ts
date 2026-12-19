@@ -1497,6 +1497,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/statement-matching/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which client group holds the firm's own bank statements (AF41d) */
+        get: operations["getFirmStatementMatchingSettings"];
+        /** Name the client group that holds the firm's own bank statements (AF41d) */
+        put: operations["setFirmStatementMatchingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/statement-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's own bank statements imported in document-service (AF41d) */
+        get: operations["listFirmStatementImports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/statement-imports/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose matches between a statement's credit lines and the firm's open invoices (AF41d)
+         * @description The id is the statement file in document-service. billing-service reads the statement with the member's token
+         *     (document-service decides: 404 when it cannot be read; 503 `document_unavailable` when it cannot be reached) and
+         *     stores the proposals; later calls answer the stored ones. No reference, name or account is kept or returned.
+         */
+        post: operations["proposeFirmStatementMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/statement-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The proposed, confirmed and rejected matches of one statement (AF41d) */
+        get: operations["listFirmStatementMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/statement-matches/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a match, which records the payment (AF41d) */
+        post: operations["confirmFirmStatementMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/statement-matches/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposed match; nothing is recorded (AF41d) */
+        post: operations["rejectFirmStatementMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/notifications/preferences": {
         parameters: {
             query?: never;
@@ -4053,6 +4161,77 @@ export interface components {
             readonly seriesStarted?: boolean;
             /** @description Days between a direct debit's pre-notification and the collection `[verify]` */
             debitNoticeDays?: number;
+        };
+        StatementMatchingSettings: {
+            /**
+             * Format: uuid
+             * @description The client group under which the firm files its own bank statements; null: none is matched
+             */
+            ownClientId: string | null;
+        };
+        StatementImport: {
+            /**
+             * Format: uuid
+             * @description The statement file in document-service
+             */
+            documentId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @enum {string} */
+            format: "camt.053" | "mt940";
+            transactionCount: number;
+            /** @enum {string} */
+            status: "pending" | "proposed";
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            proposedAt?: string | null;
+            /** @description Member id of whoever asked for the proposals */
+            proposedBy?: string | null;
+        };
+        StatementImportList: {
+            items: components["schemas"]["StatementImport"][];
+        };
+        /** @description One credit line of a statement and the invoice it may pay; only positions, amounts and dates of the line are kept */
+        StatementMatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            documentId: string;
+            statement: number;
+            entry: number;
+            amount: components["schemas"]["Money"];
+            /** Format: date */
+            bookedOn: string;
+            /** @enum {string} */
+            status: "proposed" | "ambiguous" | "confirmed" | "rejected";
+            /**
+             * @description What else besides the amount matched
+             * @enum {string|null}
+             */
+            basis?: "number" | "client_name" | null;
+            /**
+             * Format: uuid
+             * @description The proposed invoice
+             */
+            invoiceId?: string | null;
+            /** @description The invoices with the same evidence (one for `proposed`) */
+            candidates: string[];
+            decidedBy?: string | null;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StatementMatchList: {
+            items: components["schemas"]["StatementMatch"][];
+        };
+        StatementMatchConfirm: {
+            /**
+             * Format: uuid
+             * @description Required for an ambiguous match (one of its candidates)
+             */
+            invoiceId?: string;
         };
         /** @description A saved card or direct-debit mandate (AF40); display hints only */
         SavedMethod: {
@@ -7609,6 +7788,225 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmStatementMatchingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchingSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    setFirmStatementMatchingSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementMatchingSettings"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmStatementImports: {
+        parameters: {
+            query?: {
+                status?: "pending" | "proposed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementImportList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    proposeFirmStatementMatches: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmStatementMatches: {
+        parameters: {
+            query: {
+                /** @description The statement file */
+                document: string;
+                status?: "proposed" | "ambiguous" | "confirmed" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatchList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmFirmStatementMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StatementMatchConfirm"];
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatch"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rejectFirmStatementMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementMatch"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -15,6 +15,7 @@ import { CapacitySettings } from './CapacitySettings';
 import { FirmDefaults } from './FirmDefaults';
 import { FirmMailCard } from './FirmMailCard';
 import { SettingsCard } from './MoreView';
+import { StatementMatchingSetting } from './StatementMatchingSetting';
 import { PortalBrandingCard } from './PortalBrandingCard';
 import { TimeSettingsCard } from './TimeSettingsCard';
 
@@ -52,7 +53,12 @@ function Profile() {
   const { api } = useFirm();
   const { lang } = useI18n();
   const { state, reload } = useLoad(() => api.firm(), lang);
-  return <SettingsCard settings={state} onRetry={reload} />;
+  return (
+    <>
+      <SettingsCard settings={state} onRetry={reload} />
+      <StatementMatchingSetting />
+    </>
+  );
 }
 
 function Team() {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { RecordEnvelope } from '@taxfiller/api-types';
-import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { Dimensions } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ import {
   tabHref,
   totalText,
 } from '../src/features/firm/model/tabAreas';
+import { setFlagOverride } from '../src/features/flags/useFlag';
 import { fakeApi, me, record, renderFirm } from './firmFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
@@ -79,7 +80,7 @@ const partner = me({ permissions: ['firm.read', 'firm.manage', 'invoice.read'] }
 describe('tab addresses (AF49)', () => {
   it('each tab has an address, and only the listed names resolve', () => {
     expect(AREA_TABS.settings).toHaveLength(7);
-    expect(AREA_TABS.billing).toEqual(['invoices', 'unbilled', 'rules']);
+    expect(AREA_TABS.billing).toEqual(['invoices', 'unbilled', 'matches', 'rules']);
     expect(tabHref('settings', 'portal')).toBe('/firm/settings/portal');
     expect(parseTab('billing', 'rules')).toBe('rules');
     expect(parseTab('billing', 'timesheets')).toBeNull();
@@ -195,9 +196,14 @@ describe('billing tabs and invoice totals (AF49)', () => {
     expect(dom.queryByTestId('inv-filter-all')).toBeNull();
   });
 
-  it('phone: the billing address is a list of the three pages', () => {
+  it('phone: the billing address is a list of the pages; Bank matches only with its flag', () => {
     setWidth(400);
     renderFirm(createElement(FirmBillingIndex), api(), partner);
+    expect(dom.queryByTestId('area-row-matches')).toBeNull();
+    cleanup();
+    setFlagOverride('billing.statement_matching', true);
+    renderFirm(createElement(FirmBillingIndex), api(), partner);
+    setFlagOverride('billing.statement_matching', undefined);
     for (const key of AREA_TABS.billing) expect(dom.getByTestId(`area-row-${key}`)).toBeTruthy();
     fireEvent.click(dom.getByTestId('area-row-rules'));
     expect(router.push).toHaveBeenCalledWith('/firm/billing/rules');

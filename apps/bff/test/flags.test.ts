@@ -107,6 +107,7 @@ describe('GET /api/v1/flags without admin-service', () => {
         'portal.entity_switcher': false,
         'firm.workspace_frame': false,
         'firm.bank_import': false,
+        'billing.statement_matching': false,
         'firm.bookkeeping_bridges': false,
         'support.help_center': false,
         'identity.phone_number': false,

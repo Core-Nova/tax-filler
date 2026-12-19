@@ -28,6 +28,7 @@ import {
 import { isoDay } from '../../../i18n/dates';
 import { useDragSource } from './dragDrop';
 import { Caption, ChoiceRow } from './FileParts';
+import { FindMatchesButton } from './FindMatchesButton';
 import { ChipButton } from './FirmParts';
 import type { ListContext } from './RecordSections';
 import { StatementPanel } from './StatementPanel';
@@ -252,6 +253,7 @@ export function FileRowTools({
   const { api } = useFirm();
   const [open, setOpen] = useState<OpenPanel>(null);
   const importOn = useFlag('firm.bank_import');
+  const matchingOn = useFlag('billing.statement_matching');
   const isStatement = (record.data as { kind?: string }).kind === 'bank_statements';
   const may = record.actions.some((a) => a.key === 'edit');
   const archived = docStatusOf(record) === 'archived';
@@ -283,6 +285,7 @@ export function FileRowTools({
             onPress={() => setOpen(toggled('statement'))}
           />
         ) : null}
+        {matchingOn && isStatement ? <FindMatchesButton fileId={record.id} /> : null}
         <ChipButton
           testID={`file-versions-${record.id}`}
           label={`${copyOf('firm.doc.versions')} (${revisionOf(record)})`}

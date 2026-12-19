@@ -33,6 +33,10 @@ import type {
   RecordType,
   SaftReadiness,
   SaftReadinessRequest,
+  StatementImportList,
+  StatementMatch,
+  StatementMatchList,
+  StatementMatchingSettings,
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FilingAuthority } from '../model/authorities';
@@ -204,6 +208,20 @@ export interface FirmApi {
   ): Promise<{ blob: Blob; fileName: string }>;
   /** The SAF-T readiness of an entity from facts the member enters (`POST /bookkeeping/saft-readiness`, AF41). */
   saftReadiness(body: SaftReadinessRequest): Promise<SaftReadiness>;
+  /** The client group of the firm's own bank statements (`GET /statement-matching/settings`, AF41d, flag `billing.statement_matching`). */
+  statementMatchingSettings(): Promise<StatementMatchingSettings>;
+  /** Names that client group, or none (`PUT /statement-matching/settings`, `firm.manage`). */
+  setStatementMatchingSettings(ownClientId: string | null): Promise<StatementMatchingSettings>;
+  /** The firm's own statements imported in document-service (`GET /statement-imports`). */
+  statementImports(): Promise<StatementImportList>;
+  /** Asks for the matches of a statement file; later calls answer the stored ones (`POST /statement-imports/{id}/proposals`). */
+  proposeStatementMatches(documentId: string): Promise<StatementMatchList>;
+  /** The matches of one statement file (`GET /statement-matches?document=`). */
+  statementMatches(documentId: string): Promise<StatementMatchList>;
+  /** Confirms a match, which records the payment; an ambiguous one names a candidate (`POST /statement-matches/{id}/confirm`). */
+  confirmStatementMatch(id: string, invoiceId?: string): Promise<StatementMatch>;
+  /** Rejects a proposed match; nothing is recorded (`POST /statement-matches/{id}/reject`). */
+  rejectStatementMatch(id: string): Promise<StatementMatch>;
   /** One member's week (`GET /timesheets/{memberId}/{week}`). */
   timesheet(memberId: string, week: string): Promise<RecordEnvelope>;
   timesheetAction(
@@ -644,6 +662,54 @@ export class HttpFirmApi implements FirmApi {
     return this.api.request<SaftReadiness>('POST', `${BASE}/bookkeeping/saft-readiness`, body, {
       language: this.language(),
     });
+  }
+
+  statementMatchingSettings() {
+    return this.read<StatementMatchingSettings>('/statement-matching/settings');
+  }
+
+  setStatementMatchingSettings(ownClientId: string | null) {
+    return this.api.request<StatementMatchingSettings>(
+      'PUT',
+      `${BASE}/statement-matching/settings`,
+      { ownClientId },
+      { language: this.language() },
+    );
+  }
+
+  statementImports() {
+    return this.read<StatementImportList>('/statement-imports');
+  }
+
+  proposeStatementMatches(documentId: string) {
+    return this.api.request<StatementMatchList>(
+      'POST',
+      `${BASE}/statement-imports/${seg(documentId)}/proposals`,
+      undefined,
+      { language: this.language() },
+    );
+  }
+
+  statementMatches(documentId: string) {
+    return this.read<StatementMatchList>(`/statement-matches?document=${seg(documentId)}`);
+  }
+
+  confirmStatementMatch(id: string, invoiceId?: string) {
+    return this.api.request<StatementMatch>(
+      'POST',
+      `${BASE}/statement-matches/${seg(id)}/confirm`,
+      invoiceId ? { invoiceId } : undefined,
+      { language: this.language() },
+    );
+  }
+
+  rejectStatementMatch(id: string) {
+    return this.api.request<StatementMatch>(
+      'POST',
+      `${BASE}/statement-matches/${seg(id)}/reject`,
+      undefined,
+      { language: this.language() },
+    );
   }
 
   timesheet(memberId: string, week: string) {

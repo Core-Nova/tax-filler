@@ -6,8 +6,13 @@ export type Area = 'settings' | 'billing';
 
 export const AREA_TABS = {
   settings: ['profile', 'team', 'timesheets', 'inboxes', 'notifications', 'automations', 'portal'],
-  billing: ['invoices', 'unbilled', 'rules'],
+  billing: ['invoices', 'unbilled', 'matches', 'rules'],
 } as const satisfies Record<Area, readonly string[]>;
+
+/** Tabs that exist only while a flag is on (AF41d): the tab, its link and its list row are left out otherwise. */
+export const TAB_FLAGS: Readonly<Record<string, string>> = {
+  matches: 'billing.statement_matching',
+};
 
 export type SettingsTab = (typeof AREA_TABS.settings)[number];
 export type BillingTab = (typeof AREA_TABS.billing)[number];

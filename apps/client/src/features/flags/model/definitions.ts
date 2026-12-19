@@ -99,6 +99,13 @@ export const FLAG_DEFINITIONS = {
       "document-service imports bank statement files (camt.053, MT940) uploaded to a firm's bank statements folder into a reconciled statement model",
     removeBy: '2027-12-31',
   },
+  'billing.statement_matching': {
+    default: false,
+    owner: 'firm',
+    description:
+      "billing-service proposes matches between the firm's own imported bank statement lines and its open invoices, to confirm as payments",
+    removeBy: '2027-12-31',
+  },
   'firm.bookkeeping_bridges': {
     default: false,
     owner: 'firm',

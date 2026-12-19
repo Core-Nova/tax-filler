@@ -97,6 +97,7 @@ function versionTag(body: unknown): string | undefined {
 
 /** The 503 answers relayed as they are; `address_unavailable` is notification-service without identity's answer (AF21). */
 const UNAVAILABLE_CODES = new Set([
+  'document_unavailable',
   'audit_unavailable',
   'identity_unavailable',
   'address_unavailable',

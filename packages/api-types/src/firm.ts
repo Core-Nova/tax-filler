@@ -113,6 +113,12 @@ export type BankTransaction = Firm['BankTransaction'];
 export type SaftReadinessRequest = Firm['SaftReadinessRequest'];
 export type SaftReadiness = Firm['SaftReadiness'];
 export type SaftPhase = Firm['SaftPhase'];
+/** AF41d: matches between the firm's own bank statement lines and its open invoices (flag billing.statement_matching). */
+export type StatementMatch = Firm['StatementMatch'];
+export type StatementMatchList = Firm['StatementMatchList'];
+export type StatementImport = Firm['StatementImport'];
+export type StatementImportList = Firm['StatementImportList'];
+export type StatementMatchingSettings = Firm['StatementMatchingSettings'];
 export type NraLetterData = Work['schemas']['NraLetterData'];
 export type IntakeFormData = Practice['schemas']['IntakeFormData'];
 export type InvoiceData = Billing['schemas']['InvoiceData'];
