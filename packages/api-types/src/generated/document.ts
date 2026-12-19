@@ -359,6 +359,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/firm-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's last 20 exports, newest first (AF27) */
+        get: operations["listFirmExports"];
+        put?: never;
+        /**
+         * Start an export of every client's firm files (AF27)
+         * @description Flags `firm.files` and `firm.firm_export` (targeting key the firm; either off: 404). Decided as
+         *     `client.offboard` (partners; another role 403 `partner_only`) on the export as a firm record, a recorded
+         *     decision. The firm is the token's; nothing is read from a body. The same permission is then decided on each client that holds files: a restricted client the
+         *     partner may not see is left out and only counted (`clientsLeftOut`). The export is `queued`; the worker builds
+         *     it one client at a time (`running`, `clientsDone` of `clientsTotal`), then it is `ready` until `expiresAt`
+         *     (7 days), when the archive is deleted (`expired`). The archive holds `clients/<clientId>/files/<entity or
+         *     group>/<year>/<id8>-<name>` (the current version of each file not in the bin, as the client export) and
+         *     `manifest.json` (ids, counts, SHA-256 of each file, the export time, how many clients were left out). Over the
+         *     configured size or file cap it is `failed` (`too_large`); past the configured run time `failed` (`timed_out`); a
+         *     build that cannot finish is `failed` (`build_failed`). One export per firm at a time: 409 `export_running`
+         *     with the running one's `exportId`.
+         */
+        post: operations["startFirmExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm-exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One firm export and its progress (AF27)
+         * @description A recorded decision (`client.offboard`); another firm's export is 404.
+         */
+        get: operations["getFirmExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm-exports/{exportId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A short-lived download link of a ready firm export (AF27)
+         * @description A pre-signed GET of the archive, valid 15 minutes, saved as an attachment. Any partner of the firm may ask (the
+         *     starter or another); each link is a recorded decision (`client.offboard` on the export). Not ready is 409
+         *     `export_<status>`.
+         */
+        post: operations["linkFirmExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/entity-retention": {
         parameters: {
             query?: never;
@@ -1410,6 +1483,51 @@ export interface components {
             expiresInSeconds: number;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description An export of every client's firm files (AF27). Ids, codes, counts, times and sizes only. */
+        FirmExport: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed" | "expired";
+            /** @description The partner who started it (token `sub`) */
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            readyAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the archive is deleted
+             */
+            expiresAt?: string | null;
+            /** @description Clients the archive covers */
+            clientsTotal: number;
+            /** @description Clients built so far */
+            clientsDone: number;
+            /** @description Restricted clients the starter may not see (never named) */
+            clientsLeftOut: number;
+            fileCount?: number | null;
+            /** @description Bytes of the archive */
+            size?: number | null;
+            /** @description SHA-256 of the archive (hex) */
+            sha256?: string | null;
+            /** @enum {string|null} */
+            failure?: "too_large" | "timed_out" | "build_failed" | null;
+        };
+        FirmExportList: {
+            items: components["schemas"]["FirmExport"][];
+        };
+        FirmExportRunningProblem: components["schemas"]["Problem"] & {
+            /**
+             * Format: uuid
+             * @description The export already queued or running
+             */
+            exportId?: string;
         };
         EntityRetentionPut: {
             /** Format: uuid */
@@ -2594,6 +2712,116 @@ export interface operations {
         };
     };
     linkClientExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientExportLink"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExportList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startFirmExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `export_running`: another export of the firm is queued or running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["FirmExportRunningProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    linkFirmExport: {
         parameters: {
             query?: never;
             header?: never;

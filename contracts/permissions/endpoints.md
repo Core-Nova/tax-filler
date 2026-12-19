@@ -593,6 +593,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/v1/client-exports/{exportId}/parts/{part}` | `client.offboard` | not compared |
 | POST | `/v1/client-exports/{exportId}/build` | `client.offboard` | not compared |
 | POST | `/v1/client-exports/{exportId}/link` | `client.offboard` | not compared |
+| GET | `/v1/firm-exports` | `client.offboard` | not compared |
+| POST | `/v1/firm-exports` | `client.offboard` | not compared |
+| GET | `/v1/firm-exports/{exportId}` | `client.offboard` | not compared |
+| POST | `/v1/firm-exports/{exportId}/link` | `client.offboard` | not compared |
 | GET | `/v1/entity-retention` | `client.offboard` | not compared |
 | PUT | `/v1/entity-retention/{entityId}` | `client.offboard` | not compared |
 | GET | `/v1/entity-retention/{entityId}/erasures` | `client.offboard` | not compared |

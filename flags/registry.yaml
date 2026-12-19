@@ -530,6 +530,19 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm-wide export (AF27): a partner exports every client's firm files in one archive (document-service
+  # `/v1/firm-exports`; the worker builds it one client at a time, capped by FIRM_EXPORT_MAX_FILES, FIRM_EXPORT_MAX_BYTES
+  # and FIRM_EXPORT_MAX_RUN_SECONDS; a signed link of 15 minutes, the archive gone after 7 days). Needs `firm.files`.
+  # Off: the export routes are 404; an export already asked for is still built and expired. Read by document-service
+  # (DOCUMENT_FLAGS_ENABLED). Targeting key is the firm (token `ws`).
+  firm.firm_export:
+    description: Partners export every client's firm files in one archive with a manifest, built in the background and kept for 7 days
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Documents (K09): document-service reads barcodes and QR codes of uploaded pages before OCR. Off, the step does not
   # run and no result has a barcode field. Targeting key is the document id.
   document.barcodes:

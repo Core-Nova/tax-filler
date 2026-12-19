@@ -193,6 +193,16 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "firm-wide export (AF27): controller > worker side > service > repository"
+type = "layers"
+layers = [
+    "docscan.firm.firm_export_controller",
+    "docscan.firm.firm_export_build",
+    "docscan.firm.firm_export",
+    "docscan.firm.firm_export_repository",
+]
+
+[[tool.importlinter.contracts]]
 name = "retention per entity (AF28): controller > service > repository"
 type = "layers"
 layers = [

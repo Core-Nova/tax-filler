@@ -106,6 +106,7 @@ class FileService:
         self.ingest: Any = None  # IngestService (AF14a, e-mail attachments), set by the wiring
         self.retention: RetentionRules = EMPTY  # AF11: the country's rules, set by the wiring
         self.exports: Any = None  # ClientExportService (AF28), set by the wiring
+        self.firm_exports: Any = None  # FirmExportService (AF27), set by the wiring
         self.entity_settings: Any = None  # EntityRetentionRepository (AF28), set by the wiring
         self.entity_retention: Any = None  # EntityRetentionService (AF28), set by the wiring
         self.bridges: Any = None  # BridgeService (AF41 phase 2), set by the wiring

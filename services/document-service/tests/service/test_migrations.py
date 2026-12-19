@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import uuid
+from functools import partial
 
 import psycopg
 import pytest
+from alembic import command
 from psycopg import sql
+from sqlalchemy import create_engine, text
 
 from docscan.config import Settings
-from docscan.migrations.runner import InvalidSchemaNameError, upgrade
+from docscan.migrations.runner import InvalidSchemaNameError, _config, upgrade
 
 LEGACY_V1 = """
 create table document (
@@ -110,13 +113,42 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     assert {"actor_id", "files", "versions", "bytes", "kept", "failed"} <= _columns(
         conninfo, schema, "entity_erasure"
     )
-    assert _version(conninfo, schema) == ["0011"]
+    # AF27 (0012): the firm-wide export and the clients it covers
+    assert {"requested_by", "status", "clients_total", "clients_done", "left_out"} <= _columns(
+        conninfo, schema, "firm_export"
+    )
+    assert {"export_id", "client_id", "position", "done_at"} <= _columns(
+        conninfo, schema, "firm_export_client"
+    )
+    assert _version(conninfo, schema) == ["0012"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0012"]
+
+
+def _downgrade(conninfo: str, schema: str, revision: str) -> None:
+    engine = create_engine("postgresql+psycopg://", creator=partial(psycopg.connect, conninfo))
+    try:
+        with engine.begin() as conn:
+            quoted = conn.dialect.identifier_preparer.quote_identifier(schema)
+            conn.execute(text("select set_config('search_path', :p, true)"), {"p": quoted})
+            command.downgrade(_config(conn, schema), revision)
+    finally:
+        engine.dispose()
+
+
+def test_0012_downgrades_to_0011_and_upgrades_again(conninfo, schema):
+    upgrade(conninfo, schema)
+    _downgrade(conninfo, schema, "0011")
     assert _version(conninfo, schema) == ["0011"]
+    assert _columns(conninfo, schema, "firm_export") == set()
+    assert _columns(conninfo, schema, "firm_export_client") == set()
+    upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0012"]
+    assert "lease_token" in _columns(conninfo, schema, "firm_export")
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -130,7 +162,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0011"]
+    assert _version(conninfo, schema) == ["0012"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(_count(schema, "document")).fetchone()[0] == 1
         assert c.execute(_count(schema, "schema_migrations")).fetchone()[0] == 2

@@ -206,7 +206,7 @@ Barcode decoding (K09) is off unless the flag `document.barcodes` is on (`DOCUME
 environment; SKILL.md, Pipeline). zxing-cpp is a wheel for Windows, macOS and manylinux (x86-64 and arm64), so the image needs no
 extra package; segno and python-barcode (dev only) draw the synthetic codes of `tests/test_barcodes.py`.
 Document store (AF11): `BIN_RETENTION_DAYS` (30), `BIN_PURGE_INTERVAL_SECONDS` (86400) for the worker's bin purge, which runs only for firms with the flag `firm.bin_purge` (SKILL.md, "Document store"); retention rules live in `src/docscan/firmretention/rules/<CC>/v<N>.yaml`.
-Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files"). Sorting arriving files by template rules (the sort queue) is off unless `firm.document_sorting` is on too (SKILL.md, "Firm document sorting"); `SCAN_ISOLATION=inline` reads their text in the API process (tests and tools only).
+Firm files (`/v1/files`) are off unless the flag `firm.files` is on for the firm (SKILL.md, "Firm files"); the firm-wide export (`/v1/firm-exports`, AF27) needs `firm.firm_export` on top and is capped by `FIRM_EXPORT_MAX_FILES` (50000), `FIRM_EXPORT_MAX_BYTES` (20 GiB) and `FIRM_EXPORT_MAX_RUN_SECONDS` (21600) (SKILL.md, "Firm-wide export"). Sorting arriving files by template rules (the sort queue) is off unless `firm.document_sorting` is on too (SKILL.md, "Firm document sorting"); `SCAN_ISOLATION=inline` reads their text in the API process (tests and tools only).
 Malware scan (P08): `CLAMD_HOST` (`localhost`), `CLAMD_PORT` (3310), `CLAMD_TIMEOUT_SECONDS` (30), used while the flag
 `document.malware_scan` is on (`DOCUMENT_FLAGS_ENABLED=document.malware_scan`; on in every cluster environment, off in local
 development); `UPLOAD_MAX_BYTES` (20 MB). Locally: `pnpm vm vm-clamav.sh up` starts clamd from docker-compose (profile
@@ -335,7 +335,7 @@ tests, not here.
 
 ## Database migrations
 
-Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0008_bank_statement_import.py`; `0004`, `0007` and `0008` have forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
+Alembic, in `src/docscan/migrations/` (`versions/0001_*.py` to `0012_firm_export.py`; `0004`, `0007`, `0008`, `0009`, `0011` and `0012` have forced row-level security on the firm tables; no `alembic.ini`). `Database.open()` runs
 `docscan.migrations.runner.upgrade` at start of the API and the worker, under a PostgreSQL advisory lock, in the
 schema named by `DOCUMENT_DB_SCHEMA`. A database made by the earlier home-grown runner (it has `schema_migrations`
 but no `alembic_version`) is stamped at the matching revision instead of being recreated; `schema_migrations` is

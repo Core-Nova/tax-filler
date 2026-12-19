@@ -22,6 +22,9 @@ from .erasure import EntityRetentionService
 from .export import ClientExportService
 from .export_build import ExportBuilder
 from .export_store import ExportStore
+from .firm_export import FirmExportService
+from .firm_export_build import ArchiveWriter, FirmExportBuilder
+from .firm_export_repository import FirmExportRepository
 from .ingest import IngestService
 from .kinds import RecordKindService
 from .model import KINDS
@@ -67,6 +70,9 @@ def build_file_service(
     service.exports = ClientExportService(  # AF28, flag firm.data_protection
         settings, ExportStore(storage, firm_db), (access, deps.flags)
     )
+    service.firm_exports = FirmExportService(  # AF27, flags firm.files and firm.firm_export
+        settings, FirmExportRepository(firm_db), (access, storage, deps.flags)
+    )
     service.bridges = BridgeService(  # AF41 phase 2, flag firm.bookkeeping_bridges
         settings.scan_country, BridgeRepository(firm_db), (access, deps.flags, service.statements)
     )
@@ -78,6 +84,15 @@ def build_file_service(
 def build_export_builder(settings: Settings, db: Database, storage: Storage) -> ExportBuilder:
     """AF28: builds, expires and gives up clients' exports, for the worker."""
     return ExportBuilder(settings, ExportStore(storage, FirmDatabase(db)))
+
+
+def build_firm_export_builder(
+    settings: Settings, db: Database, storage: Storage
+) -> FirmExportBuilder:
+    """AF27: runs and expires firm-wide exports, for the worker."""
+    firm_db = FirmDatabase(db)
+    stores = (ExportStore(storage, firm_db), ArchiveWriter(storage))
+    return FirmExportBuilder(settings, FirmExportRepository(firm_db), stores)
 
 
 def build_bin_purge(

@@ -49,7 +49,12 @@ from docscan.errortracking import (
     report_error,
 )
 from docscan.events.metrics import record_stop, serve_metrics
-from docscan.firm.config import build_access_follower, build_bin_purge, build_export_builder
+from docscan.firm.config import (
+    build_access_follower,
+    build_bin_purge,
+    build_export_builder,
+    build_firm_export_builder,
+)
 from docscan.firm.consumer import AccessConsumer
 from docscan.flags import BARCODES, ERROR_REPORTING, FlagClient, FlagStore
 from docscan.logs import configure as configure_logging
@@ -255,11 +260,15 @@ class Worker:
             await asyncio.sleep(self.s.bin_purge_interval_seconds)
 
     async def sweep_exports(self) -> int:
-        """AF28: one pass over the clients' exports (build, expire, give up); returns how many
-        changed. Runs whatever the flag says now: an export asked for is still built and expired."""
+        """AF28: one pass over the clients' exports (build, expire, give up), then AF27: over the
+        firm-wide exports (run, expire); returns how many changed. Runs whatever the flag says now:
+        an export asked for is still built and expired."""
         builder = build_export_builder(self.s, self.db, self.storage)
         result = await to_thread.run_sync(builder.sweep)
-        return result.built + result.failed + result.expired
+        firm = build_firm_export_builder(self.s, self.db, self.storage)
+        whole = await to_thread.run_sync(firm.sweep)
+        return sum((result.built, result.failed, result.expired, whole.built, whole.failed,
+                    whole.expired))  # fmt: skip
 
     async def _export_loop(self) -> None:
         while not self._stop.is_set():

@@ -99,6 +99,22 @@ class Settings:
     client_export_link_ttl: int = 900
     client_export_collect_minutes: int = 60
     client_export_part_max_bytes: int = 25 * MB
+    # AF27 (flag firm.firm_export): the firm-wide export runs in the same worker loop and keeps
+    # the client export's ttl and link_ttl. A run over max_files or max_bytes fails too_large; one
+    # still unfinished max_run_seconds after it first started fails timed_out; a run holds its job
+    # for lease_seconds after each client (a crashed run is taken over after that); after
+    # max_attempts runs that did not finish it fails build_failed.
+    firm_export_max_files: int = field(
+        default_factory=lambda: int(_env("FIRM_EXPORT_MAX_FILES", "50000"))
+    )
+    firm_export_max_bytes: int = field(
+        default_factory=lambda: int(_env("FIRM_EXPORT_MAX_BYTES", "21474836480"))
+    )
+    firm_export_max_run_seconds: int = field(
+        default_factory=lambda: int(_env("FIRM_EXPORT_MAX_RUN_SECONDS", "21600"))
+    )
+    firm_export_lease_seconds: int = 1800
+    firm_export_max_attempts: int = 3
     # K24: every scan runs in a child process (pipeline.sandbox). Wall-clock limit for one file (a
     # 30-page scan: 36 to 50 s on 1 to 12 CPUs, 202 s on 0.2 CPU; the worker keeps the job alive
     # meanwhile, so the queue's ack wait and the sweeper's age do not limit it), address-space limit

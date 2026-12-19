@@ -79,6 +79,11 @@ keys:
   CLIENT_EXPORT_INTERVAL_SECONDS:
     { type: int, default: '30', binding: env, reader: docscan/config.py }
   CLIENT_EXPORT_TTL_DAYS: { type: int, default: '7', binding: env, reader: docscan/config.py }
+  FIRM_EXPORT_MAX_FILES: { type: int, default: '50000', binding: env, reader: docscan/config.py }
+  FIRM_EXPORT_MAX_BYTES:
+    { type: int, default: '21474836480', binding: env, reader: docscan/config.py }
+  FIRM_EXPORT_MAX_RUN_SECONDS:
+    { type: int, default: '21600', binding: env, reader: docscan/config.py }
   SCAN_TIMEOUT_SECONDS: { type: string, default: '600', binding: env, reader: docscan/config.py }
   SCAN_MEMORY_LIMIT_MB: { type: int, default: '8192', binding: env, reader: docscan/config.py }
   SCAN_CHILD_MAX_SCANS: { type: int, default: '50', binding: env, reader: docscan/config.py }

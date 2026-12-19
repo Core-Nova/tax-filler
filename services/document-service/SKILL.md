@@ -348,6 +348,35 @@ No migration: an export lives in the object store only, under `client-exports/<f
 - Every call is decided and recorded on the client group (resource `client`, `firmId`, `clientId`); responses are
   `private, no-store`. Off, every route is 404. Tests: `tests/service/test_client_export.py`.
 
+## Firm-wide export (AF27, flag `firm.firm_export`, needs `firm.files`)
+
+A partner's export of every client's firm files in one archive. Either flag off (targeting key the firm), every route
+is 404; an export already asked for is still built and expired by the worker. Code: `firm/firm_export_controller.py`
+(`/v1/firm-exports`), `firm/firm_export.py` (use cases), `firm/firm_export_build.py` (the worker side),
+`firm/firm_export_repository.py`; tables `firm_export` and `firm_export_client` (migration 0012, forced row-level
+security per firm; the worker finds due jobs across firms with `app.sweep = 'firm_export'`, ids only).
+
+- **Start.** `POST /v1/firm-exports` (202, `queued`): decided as `client.offboard` (the partner-only permission the client
+  export uses; no firm-level export permission exists in the catalogue) on resource `firm_export`, recorded. The firm comes
+  from the token. The same permission is decided (unrecorded) on each client holding files, with the access projection's
+  restrictions: a client the partner may not see is left out and counted (`clientsLeftOut`, never named). One export per
+  firm queued or running (partial unique index): 409 `export_running` with `exportId`.
+- **Run** (the client export's worker loop, `sweep_exports`): a lease (token, `firm_export_lease_seconds`, renewed after
+  each client) so one worker runs a job; one client at a time staged as `clients/<id>.zip` and `clients/<id>.json` (SHA-256
+  per file), then marked done; a crashed run is taken over when the lease ends, skipping done clients and overwriting the
+  one it was on. Then `export.zip`: `clients/<clientId>/files/<entity or group>/<year>/<id8>-<name>` (the client export's
+  selection: not binned, erased, uploading or rejected) and `manifest.json` (ids, counts, checksums, `generatedAt`,
+  `clientsLeftOut`). Spooled temporary files (8 MB in memory) and 1 MB chunked copies only. Over `FIRM_EXPORT_MAX_FILES`
+  (50000) or `FIRM_EXPORT_MAX_BYTES` (20 GiB): `failed`, `too_large`; still unfinished `FIRM_EXPORT_MAX_RUN_SECONDS`
+  (21600, 6 hours) after it first started: `failed`, `timed_out`; after `firm_export_max_attempts` (3) unfinished runs:
+  `failed`, `build_failed`. Staged objects are deleted when ready or failed.
+- **Poll and download.** `GET /v1/firm-exports`, `GET /{id}` (`clientsDone` of `clientsTotal`), `POST /{id}/link`
+  (pre-signed GET of `client_export_link_ttl`, 15 minutes); any partner of the firm, each a recorded decision; another firm
+  404. Object keys are `firm-exports/<firm>/<export>/` with a random export id, reached only through a pre-signed link.
+  No event is published; logs and decision records carry ids and counts only. Migration 0012 has a downgrade (drops both
+  tables). Ready for `CLIENT_EXPORT_TTL_DAYS` (7), then the archive is deleted (`expired`). Tests:
+  `tests/service/test_firm_export.py`, `tests/test_firm_export_stream.py`.
+
 ## Retention and deletion per entity (AF28, flag `firm.data_protection`)
 
 A partner's own retention period and legal hold for one entity of a client group, and the deletion of the entity's files
