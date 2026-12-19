@@ -150,7 +150,7 @@ its mark inside the 66 percent safe zone; the splash plugin is added in `release
 ## Performance (R09)
 
 Measured 2026-12-18 with `expo export --platform web` (output outside the repository), gzip level default.
-`pnpm budget:startup` (MB09, `startup-budget.json`) keeps watching the entry size.
+`pnpm budget:startup` (MB09, `startup-budget.json`) keeps watching the entry size; `pnpm budget:hermes` (MB07) does the same for the Android Hermes bundle.
 
 **Start time (web bundle, before any R09 change; no change made to the bundle in R09).**
 

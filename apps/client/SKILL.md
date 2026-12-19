@@ -843,9 +843,16 @@ button appears only when something is due and nothing blocks it and needs a seco
   and the capture sheet (which caps scans at 2000 px) are not covered. Tests `downscale.test.ts`, `documentDrop.test.tsx`.
 - **Start-up budget.** `pnpm --filter @taxfiller/client budget:startup` (`scripts/startup-budget.mjs`) exports the web
   build and compares gzipped sizes with `startup-budget.json` (`--no-build`, `--update`). Measured 2026-12-18: entry
-  bundle 1102 KB raw, 291 KB gzip; all JS 749 KB gzip in 81 files; budget = measured + 10% (321 KB, 825 KB). Not in CI
-  yet: `scripts/ci-affected.mjs` runs only `typecheck` and `test` per package, so it needs its own job. Do not run it
-  with `CI` set to an empty string.
+  bundle 1102 KB raw, 291 KB gzip; all JS 749 KB gzip in 81 files; budget = measured + 10% (321 KB, 825 KB). Run by
+  the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
+- **Hermes budget (MB07).** `pnpm --filter @taxfiller/client budget:hermes` (`scripts/hermes-budget.mjs`, pure parts and
+  their test in `scripts/lib/bundleBudget.*`, run by `test:scripts`) exports `--platform android` (the Hermes bytecode
+  `.hbc`; no Android SDK needed, 20 s on Windows), and compares its size and gzip with `hermesBytes` and
+  `hermesGzipBytes` in `startup-budget.json` (`--no-build`, `--out`, `--update`; output defaults to `dist/android`).
+  Measured 2026-12-19: 5700 KB, 2494 KB gzip; budget = measured + 10%. The same `budget` CI job runs it after the web
+  check. Every native module the platform adapters `require` must be in `package.json`, or the export fails: it found
+  six that were missing (`expo-local-authentication`, `-document-picker`, `-file-system`, `-haptics`, `-image-picker`,
+  `-sharing`).
 
 ## Accessibility pass R08
 

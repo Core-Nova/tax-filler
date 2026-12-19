@@ -1,4 +1,6 @@
 {
   "entryGzipBytes": 328704,
-  "totalGzipBytes": 844800
+  "totalGzipBytes": 844800,
+  "hermesBytes": 6420480,
+  "hermesGzipBytes": 2809856
 }

@@ -441,6 +441,7 @@ test('MB09: the budget job is generic, runs the package script and never sets CI
   assert.deepEqual(job.strategy.matrix.include, '${{ fromJSON(needs.changes.outputs.budget) }}');
   const steps = JSON.stringify(job.steps);
   assert.ok(steps.includes('budget:startup'), 'runs the budget:startup script');
+  assert.ok(steps.includes('budget:hermes'), 'runs the Hermes bundle budget next to it (MB07)');
   assert.ok(steps.includes('setup-node'), 'sets up Node like the other TS jobs');
   assert.ok(!/@taxfiller\/client/.test(JSON.stringify(job)), 'no package named in the job');
   assert.ok(!/CI:\s*['"]{2}/.test(text), 'CI is never set to an empty string');

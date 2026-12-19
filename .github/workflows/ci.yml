@@ -156,6 +156,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Web bundle size against the budget
         run: pnpm --filter "${{ matrix.name }}" run budget:startup
+      # MB07: the Android export compiles the Hermes bytecode bundle; no Android SDK is needed. Only a package with a budget:hermes script runs it.
+      - name: Hermes bundle size against the budget
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.name }}" run --if-present budget:hermes
 
   python:
     name: python ${{ matrix.name }}

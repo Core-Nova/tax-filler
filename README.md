@@ -420,7 +420,7 @@ pnpm ci:affected --base origin/main        # or --all, or file names; add nothin
 pnpm ci:test                               # the script's tests
 ```
 
-A `budget` job (MB09) runs the `budget:startup` script of every affected workspace package that defines one (today the client's web start-up size budget, `apps/client/startup-budget.json`); `ci-affected` derives it from the package scripts like `typecheck` and `test`, so no package is named in the workflow.
+A `budget` job (MB09) runs the `budget:startup` script of every affected workspace package that defines one (today the client's web start-up size budget and, in the same job, its Android Hermes bundle budget, `apps/client/startup-budget.json`); `ci-affected` derives it from the package scripts like `typecheck` and `test`, so no package is named in the workflow.
 
 Accepted scan findings: Trivy's YAML ignore format in the reviewed `.trivyignore.yaml` at the repository root (`id`, `paths`/`purls`, `statement`, `expired_at` at most 90 days ahead; a test enforces it), read by `scripts/scan.mjs` for both scanners and passed to Trivy by `scripts/vm-scan-image.sh`; package-wide acceptances (no advisory id, so not expressible in that format) stay in `config/security/scan-allowlist.yaml`. The scans fail on HIGH and CRITICAL with a fix. The dependency scan is the existing `scan-deps` job (osv-scanner over the lock files); a second `trivy fs` job over the same files would find the same advisories, so there is none.
 

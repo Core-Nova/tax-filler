@@ -59,6 +59,7 @@ process.stdout.write(
 if (flag('--update')) {
   const pad = (n) => Math.ceil((n * 1.1) / 1024) * 1024;
   const budget = {
+    ...JSON.parse(readFileSync(budgetFile, 'utf8')), // keeps the Hermes figures (scripts/hermes-budget.mjs)
     entryGzipBytes: pad(got.entryGzipBytes),
     totalGzipBytes: pad(got.totalGzipBytes),
   };
@@ -66,7 +67,7 @@ if (flag('--update')) {
   process.stdout.write(`budget written: ${JSON.stringify(budget)}\n`);
 } else {
   const budget = JSON.parse(readFileSync(budgetFile, 'utf8'));
-  const over = Object.keys(budget).filter((k) => got[k] > budget[k]);
+  const over = ['entryGzipBytes', 'totalGzipBytes'].filter((k) => got[k] > budget[k]);
   for (const k of over) console.error(`OVER BUDGET ${k}: ${got[k]} > ${budget[k]}`);
   if (over.length > 0) process.exit(1);
   process.stdout.write('within budget\n');
