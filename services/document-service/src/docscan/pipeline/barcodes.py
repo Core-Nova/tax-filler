@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypeGuard, runtime_checkable
 
 import cv2
 import numpy as np
@@ -146,5 +146,5 @@ def interpret(
     return results, fields
 
 
-def _can_parse(parser: object) -> bool:
+def _can_parse(parser: object) -> TypeGuard[BarcodeParser]:
     return isinstance(parser, BarcodeParser)

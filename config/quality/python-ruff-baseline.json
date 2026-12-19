@@ -21,7 +21,7 @@
     "rule": "S104",
     "path": "services/document-service/src/docscan/api/__main__.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: container entrypoint of the API; the pod network and ingress are the boundary, the port comes from settings"
   },
   {
     "rule": "N815",
@@ -69,7 +69,7 @@
     "rule": "S104",
     "path": "services/document-service/src/docscan/events/metrics.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: worker metrics listener in the container (scraped in-cluster), port from settings"
   },
   {
     "rule": "TRY400",
@@ -87,12 +87,6 @@
     "rule": "N815",
     "path": "services/document-service/src/docscan/firm/bridges_controller.py",
     "count": 7,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "S608",
-    "path": "services/document-service/src/docscan/firm/bridges_repository.py",
-    "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -144,12 +138,6 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "S608",
-    "path": "services/document-service/src/docscan/firm/repository.py",
-    "count": 7,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "TRY003",
     "path": "services/document-service/src/docscan/firm/repository.py",
     "count": 1,
@@ -192,18 +180,6 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "S608",
-    "path": "services/document-service/src/docscan/firm/store_repository.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "TRY003",
-    "path": "services/document-service/src/docscan/firm/store_repository.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "TRY003",
     "path": "services/document-service/src/docscan/firmretention/rules.py",
     "count": 2,
@@ -219,12 +195,6 @@
     "rule": "TRY003",
     "path": "services/document-service/src/docscan/firmsort/rules.py",
     "count": 10,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "S608",
-    "path": "services/document-service/src/docscan/migrations/runner.py",
-    "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -297,7 +267,7 @@
     "rule": "S603",
     "path": "services/document-service/src/docscan/pipeline/ocr.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: fixed argument list, no shell; executable from TESSERACT_CMD (operator) or a PATH lookup; -l/--psm/whitelist come from the adapter and shipped templates, the document goes through stdin only"
   },
   {
     "rule": "TRY003",
@@ -327,13 +297,7 @@
     "rule": "S603",
     "path": "services/document-service/src/docscan/pipeline/sandbox.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "S607",
-    "path": "services/document-service/src/docscan/pipeline/sandbox.py",
-    "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: Windows taskkill by absolute path under SYSTEMROOT, fixed arguments plus the child's integer pid, no shell"
   },
   {
     "rule": "TRY003",
@@ -378,15 +342,9 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "S608",
-    "path": "services/document-service/src/docscan/repositories/db.py",
-    "count": 2,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "TRY003",
     "path": "services/document-service/src/docscan/repositories/db.py",
-    "count": 2,
+    "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
@@ -465,7 +423,7 @@
     "rule": "S607",
     "path": "services/document-service/tests/sandbox_targets.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: deliberate: proves the sandbox audit hook refuses any program but Tesseract (the call never starts)"
   },
   {
     "rule": "TRY003",
@@ -498,12 +456,6 @@
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
-    "rule": "S608",
-    "path": "services/document-service/tests/service/test_migrations.py",
-    "count": 4,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
     "rule": "TRY003",
     "path": "services/document-service/tests/service/test_scan_limits.py",
     "count": 1,
@@ -531,7 +483,7 @@
     "rule": "S603",
     "path": "services/document-service/tests/test_determinism.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: sys.executable with a constant script and fixture paths, no shell"
   },
   {
     "rule": "S311",
@@ -578,14 +530,8 @@
   {
     "rule": "S603",
     "path": "services/document-service/tests/test_sandbox.py",
-    "count": 2,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
-  },
-  {
-    "rule": "S607",
-    "path": "services/document-service/tests/test_sandbox.py",
     "count": 1,
-    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+    "reason": "reviewed CE11 2026-12-19: sys.executable with a constant script and a pytest tmp path, no shell"
   },
   {
     "rule": "TRY003",

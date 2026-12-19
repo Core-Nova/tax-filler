@@ -3,6 +3,7 @@ transitions, delete to the bin, history. Ids, keys and counts only in logs."""
 
 from __future__ import annotations
 
+import builtins
 import hashlib
 import json
 import logging
@@ -70,6 +71,17 @@ def _target(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _hidden_from(principal: Principal, row: dict[str, Any]) -> bool:
+    """Someone else's upload still in progress; for a portal contact also a binned file and one
+    neither shared nor their own."""
+    if row["status"] == UPLOADING and row["uploaded_by"] != principal.subject:
+        return True
+    return is_contact(principal) and (
+        row["deleted_at"] is not None
+        or not (row["shared"] or row["uploaded_by"] == principal.subject)
+    )
+
+
 class FileService:
     def __init__(
         self,
@@ -102,14 +114,7 @@ class FileService:
         """The file if the caller may know it exists (and do ``action``); else 404 or 403."""
         firm = self.access.firm_of(principal)
         row = self.files.get(firm, _uuid(file_id))
-        hidden = row is None or (
-            row["status"] == UPLOADING and row["uploaded_by"] != principal.subject
-        )
-        if not hidden and is_contact(principal):
-            hidden = row["deleted_at"] is not None or not (
-                row["shared"] or row["uploaded_by"] == principal.subject
-            )
-        if hidden:
+        if row is None or _hidden_from(principal, row):
             self.access.refuse_unseen(principal, action, file_id)
         self.access.require(principal, action, _target(row))
         return row
@@ -387,7 +392,9 @@ class FileService:
             raise ProblemError(503, "queue_unavailable", "Try again shortly") from exc
 
     # ---------------------------------------------------------------- search feed (AX12)
-    def _search_payload(self, principal: Principal, row: dict[str, Any], removed: bool) -> dict:
+    def _search_payload(
+        self, principal: Principal, row: dict[str, Any], removed: bool
+    ) -> dict[str, Any]:
         """What the search may know of a file: type, id, client group, state and its name as the
         file list shows it (never the note, the storage key or the bytes' contents)."""
         payload: dict[str, Any] = {
@@ -429,7 +436,7 @@ class FileService:
             log.warning("search feed skipped", extra=ctx(fileId=str(row["id"])))
 
     def _save(
-        self, row: dict[str, Any], changes: dict[str, Any], lines: list[Activity]
+        self, row: dict[str, Any], changes: dict[str, Any], lines: builtins.list[Activity]
     ) -> dict[str, Any]:
         saved = self.files.update(str(row["firm_id"]), row["id"], row["version"], changes, lines)
         if saved is None:

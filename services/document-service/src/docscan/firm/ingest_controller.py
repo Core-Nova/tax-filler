@@ -44,7 +44,7 @@ class IngestParams(BaseModel):
 
 def _ingest(request: Request) -> IngestService:
     files = getattr(request.app.state.c, "files", None)
-    service = getattr(files, "ingest", None)
+    service: IngestService | None = getattr(files, "ingest", None)
     if service is None:
         raise not_found("not_found")
     return service

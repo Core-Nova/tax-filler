@@ -11,11 +11,13 @@ import nats
 from nats.js.api import (
     AckPolicy,
     ConsumerConfig,
+    ConsumerInfo,
     DeliverPolicy,
     RetentionPolicy,
     StorageType,
     StreamConfig,
 )
+from nats.js.client import JetStreamContext
 from nats.js.errors import NotFoundError
 
 from docscan.config import Settings
@@ -103,8 +105,8 @@ class Bus:
         durable: str,
         ack_wait: float = 120,
         max_deliver: int = -1,
-    ):
-        return await self.js.pull_subscribe(
+    ) -> JetStreamContext.PullSubscription:
+        sub: JetStreamContext.PullSubscription = await self.js.pull_subscribe(
             subject,
             durable=durable,
             stream=stream,
@@ -117,10 +119,12 @@ class Bus:
                 max_deliver=max_deliver,
             ),
         )
+        return sub
 
-    async def consumer_info(self, stream: str, durable: str):
+    async def consumer_info(self, stream: str, durable: str) -> ConsumerInfo:
         """The server's counters of a durable consumer (``num_pending``, ``num_ack_pending``)."""
-        return await self.js.consumer_info(stream, durable)
+        info: ConsumerInfo = await self.js.consumer_info(stream, durable)
+        return info
 
     async def follow_from(
         self,
@@ -129,10 +133,10 @@ class Bus:
         subject: str,
         start: datetime,
         cb: Callable[[Any], Awaitable[None]],
-    ):
+    ) -> JetStreamContext.PushSubscription:
         """An ordered (ephemeral, per instance) consumer from ``start`` on; no acknowledgement."""
         await self.ensure_stream(stream, stream_subjects, max_age=30 * DAY)
-        return await self.js.subscribe(
+        sub: JetStreamContext.PushSubscription = await self.js.subscribe(
             subject,
             stream=stream,
             cb=cb,
@@ -143,3 +147,4 @@ class Bus:
                 opt_start_time=start.astimezone(UTC).isoformat().replace("+00:00", "Z"),
             ),
         )
+        return sub

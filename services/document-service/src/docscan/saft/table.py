@@ -119,7 +119,8 @@ def parse(text: str) -> SaftTable:
     if not re.fullmatch(r"[A-Z]{3}", currency):
         raise SaftTableError("currency must be an ISO 4217 code")
     phases = tuple(_phase(p, n) for n, p in enumerate(raw["phases"]))
-    undetermined = raw.get("undetermined") if isinstance(raw.get("undetermined"), dict) else {}
+    found = raw.get("undetermined")
+    undetermined: dict[str, Any] = found if isinstance(found, dict) else {}
     return SaftTable(str(raw.get("country", "")), int(raw.get("edition", 0)), currency, phases,
                      undetermined)  # fmt: skip
 

@@ -40,7 +40,7 @@ class ErasureRequest(BaseModel):
 
 def _service(request: Request) -> EntityRetentionService:
     files = getattr(request.app.state.c, "files", None)
-    service = getattr(files, "entity_retention", None)
+    service: EntityRetentionService | None = getattr(files, "entity_retention", None)
     if service is None:
         raise not_found("not_found")
     return service

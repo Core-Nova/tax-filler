@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 from psycopg import Connection
+from psycopg.rows import DictRow
 
 from docscan.firmretention import EntityRetention
 
@@ -127,7 +128,7 @@ class EntityRetentionRepository:
             ).fetchall()
 
 
-def _drop_dependents(c: Connection, firm_id: str, file_id: uuid.UUID) -> None:
+def _drop_dependents(c: Connection[DictRow], firm_id: str, file_id: uuid.UUID) -> None:
     for sql in (
         "delete from firm_file_version where firm_id = %s and file_id = %s",
         "delete from bank_statement where firm_id = %s and file_id = %s",

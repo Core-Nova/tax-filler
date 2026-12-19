@@ -193,11 +193,15 @@ def _amount(rng: random.Random, lo: int, hi: int) -> Decimal:
 # --------------------------------------------------------------------------- page drawing
 
 
+# a text: kind "t", x, y, text, size, bold and align; a line: kind "l", x1, y and x2
+type SheetItem = tuple[str, float, float, str, float, bool, str] | tuple[str, float, float, float]
+
+
 @dataclass
 class Sheet:
     """A page as drawing primitives in millimetres from the top-left corner."""
 
-    items: list[tuple] = field(default_factory=list)
+    items: list[SheetItem] = field(default_factory=list)
 
     def text(self, x: float, y: float, s: str, size: float = 10.5, bold: bool = False,
              align: str = "l") -> None:  # fmt: skip
@@ -225,7 +229,7 @@ def render_pdf(sheet: Sheet) -> bytes:
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(PAGE_W_MM * mm, PAGE_H_MM * mm), invariant=1)
     for it in sheet.items:
-        if it[0] == "t":
+        if len(it) == 7:  # a text ("t"); the only other kind is a line ("l")
             _, x, y, s, size, is_bold, align = it
             c.setFont("DocscanSans-Bold" if is_bold else "DocscanSans", size)
             py = (PAGE_H_MM - y) * mm
@@ -1059,7 +1063,7 @@ def make_unknown(kind: str, seed: int, index: int) -> SampleDoc:
     s = Sheet()
     if kind == "prose":
         s.text(105, 25, "ПРОТОКОЛ ОТ ОБЩО СЪБРАНИЕ", 15, True, "c")
-        y = 45
+        y: float = 45
         for _ in range(28):
             line = " ".join(rng.choice(_PROSE) for _ in range(rng.randint(10, 14)))
             s.text(20, y, line[:95], 10)
@@ -1112,7 +1116,8 @@ def rotate_photo(img: np.ndarray, angle: float) -> np.ndarray:
 
 
 def blur(img: np.ndarray, sigma: float = 1.3) -> np.ndarray:
-    return cv2.GaussianBlur(img, (0, 0), sigma)
+    blurred: np.ndarray = cv2.GaussianBlur(img, (0, 0), sigma)
+    return blurred
 
 
 def shadow(img: np.ndarray, strength: float = 0.5) -> np.ndarray:
@@ -1122,7 +1127,8 @@ def shadow(img: np.ndarray, strength: float = 0.5) -> np.ndarray:
     t = (xx / w + yy / h) / 2
     gain = 1.0 - strength * t
     out = img.astype(np.float32) * (gain if img.ndim == 2 else gain[..., None])
-    return np.clip(out, 0, 255).astype(np.uint8)
+    shaded: np.ndarray = np.clip(out, 0, 255).astype(np.uint8)
+    return shaded
 
 
 def noisy(img: np.ndarray, rng: np.random.Generator, sigma: float = 10.0) -> np.ndarray:
@@ -1134,8 +1140,8 @@ def perspective(img: np.ndarray, rng: np.random.Generator, max_shift: float = 0.
     """Phone photo taken from an angle, page on a dark surface."""
     padded = with_margin(_to_bgr(img), 0.09)
     h, w = padded.shape[:2]
-    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
-    shifts = rng.uniform(-max_shift, max_shift, (4, 2)) * np.float32([w, h])
+    src = np.array([[0, 0], [w, 0], [w, h], [0, h]], dtype=np.float32)
+    shifts = rng.uniform(-max_shift, max_shift, (4, 2)) * np.array([w, h], dtype=np.float32)
     dst = (src + shifts).astype(np.float32)
     m = cv2.getPerspectiveTransform(src, dst)
     return cv2.warpPerspective(padded, m, (w, h), flags=cv2.INTER_CUBIC, borderValue=(_BG,) * 3)
@@ -1317,7 +1323,9 @@ def _write_set(
         )
         (out / f"{stem}.pdf").write_bytes(doc.pdf)
         manifest.append(_entry(stem, doc, f"{stem}.pdf", "pdf", "clean"))
-        base = render_image(doc.pdf) if variants else None
+        if not variants:
+            continue
+        base = render_image(doc.pdf)
         for variant in variants:
             data, ext = make_variant(base, variant, f"{seed}:{stem}:{variant}")
             name = f"{stem}.{variant}.{ext}"

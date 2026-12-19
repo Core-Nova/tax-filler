@@ -8,6 +8,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from psycopg import Connection
+from psycopg.rows import DictRow
+
+from docscan.repositories.db import one
+
 from .repository import FirmDatabase
 
 
@@ -29,7 +34,7 @@ class SortRepository:
             row = c.execute(
                 "select count(*) n from sort_keyword where firm_id = %s", (firm_id,)
             ).fetchone()
-        return row["n"]  # type: ignore[index]
+        return int(one(row)["n"])
 
     def add_keyword(self, firm_id: str, row: dict[str, Any]) -> dict[str, Any]:
         """The stored keyword; a phrase the firm already taught for the kind is returned as it
@@ -76,7 +81,7 @@ class SortRepository:
             ).fetchall()
 
 
-def _insert_keyword(c: Any, firm_id: str, row: dict[str, Any]) -> dict[str, Any]:
+def _insert_keyword(c: Connection[DictRow], firm_id: str, row: dict[str, Any]) -> dict[str, Any]:
     stored = c.execute(
         "insert into sort_keyword (id, firm_id, kind, keyword, weight, example_id, created_by) "
         "values (%s,%s,%s,%s,%s,%s,%s) on conflict (firm_id, kind, keyword) do nothing "
@@ -86,8 +91,9 @@ def _insert_keyword(c: Any, firm_id: str, row: dict[str, Any]) -> dict[str, Any]
     ).fetchone()  # fmt: skip
     if stored is not None:
         return stored
-    return c.execute(
+    existing = c.execute(
         "select id, kind, keyword, weight, created_by, created_at from sort_keyword "
         "where firm_id = %s and kind = %s and keyword = %s",
         (firm_id, row["kind"], row["keyword"]),
     ).fetchone()
+    return one(existing)

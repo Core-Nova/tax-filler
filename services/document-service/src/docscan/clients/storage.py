@@ -5,8 +5,9 @@ and, for the owner's data export, a short-lived pre-signed GET bound to one key 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
-from typing import BinaryIO
+from typing import IO, Any, Protocol, cast
 from urllib.parse import quote
 
 import boto3
@@ -20,6 +21,33 @@ EXPORT_COPIES = "export-copies"
 
 class ObjectMissingError(Exception):
     pass
+
+
+class Paginator(Protocol):
+    def paginate(self, **kwargs: Any) -> Iterable[dict[str, Any]]: ...
+
+
+class S3Client(Protocol):
+    """The part of boto3's S3 client this module calls (boto3 ships no type information)."""
+
+    def generate_presigned_url(self, client_method: str, /, **kwargs: Any) -> str: ...
+    def head_object(self, **kwargs: Any) -> dict[str, Any]: ...
+    def get_object(self, **kwargs: Any) -> dict[str, Any]: ...
+    def put_object(self, **kwargs: Any) -> dict[str, Any]: ...
+    def delete_object(self, **kwargs: Any) -> dict[str, Any]: ...
+    def list_objects_v2(self, **kwargs: Any) -> dict[str, Any]: ...
+    def head_bucket(self, **kwargs: Any) -> dict[str, Any]: ...
+    def get_paginator(self, operation_name: str) -> Paginator: ...
+    def upload_fileobj(
+        self, fileobj: IO[bytes], bucket: str, key: str, /, **kwargs: Any
+    ) -> None: ...
+    def download_fileobj(self, bucket: str, key: str, fileobj: IO[bytes], /) -> None: ...
+
+
+def _body(response: dict[str, Any]) -> bytes:
+    """The bytes of a ``get_object`` answer."""
+    data: bytes = response["Body"].read()
+    return data
 
 
 class Storage:
@@ -36,8 +64,8 @@ class Storage:
         )
 
     @staticmethod
-    def _make_client(settings: Settings, endpoint: str):
-        return boto3.client(
+    def _make_client(settings: Settings, endpoint: str) -> S3Client:
+        client = boto3.client(
             "s3",
             endpoint_url=endpoint,
             aws_access_key_id=settings.s3_access_key,
@@ -51,6 +79,7 @@ class Storage:
                 read_timeout=30,
             ),
         )
+        return cast(S3Client, client)
 
     # keys --------------------------------------------------------------------------
     def document_prefix(self, owner_id: str, doc_id: uuid.UUID | str) -> str:
@@ -119,7 +148,7 @@ class Storage:
             HttpMethod="GET",
         )
 
-    def head(self, key: str) -> dict:
+    def head(self, key: str) -> dict[str, Any]:
         try:
             return self.client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as e:
@@ -129,7 +158,7 @@ class Storage:
 
     def get(self, key: str) -> bytes:
         try:
-            return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+            return _body(self.client.get_object(Bucket=self.bucket, Key=key))
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
                 raise ObjectMissingError(key) from None
@@ -138,7 +167,7 @@ class Storage:
     def get_head_bytes(self, key: str, n: int = 16) -> bytes:
         try:
             r = self.client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes=0-{n - 1}")
-            return r["Body"].read()
+            return _body(r)
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
                 raise ObjectMissingError(key) from None
@@ -147,13 +176,13 @@ class Storage:
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
 
-    def put_stream(self, key: str, stream: BinaryIO, content_type: str) -> None:
+    def put_stream(self, key: str, stream: IO[bytes], content_type: str) -> None:
         """A large object from a file (multipart when it needs it): a client's export zip (AF28)."""
         self.client.upload_fileobj(
             stream, self.bucket, key, ExtraArgs={"ContentType": content_type}
         )
 
-    def get_stream(self, key: str, sink: BinaryIO) -> None:
+    def get_stream(self, key: str, sink: IO[bytes]) -> None:
         """Copies one object into ``sink`` without holding it in memory (AF28)."""
         try:
             self.client.download_fileobj(self.bucket, key, sink)

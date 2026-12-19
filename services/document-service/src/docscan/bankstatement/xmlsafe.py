@@ -9,6 +9,7 @@ with the declaration handlers raising, plus limits on depth and element count. O
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NoReturn
 from xml.parsers import expat
 
 from .model import StatementError
@@ -43,7 +44,7 @@ class Node:
         return text or None
 
 
-def _refuse(*_args: object) -> None:
+def _refuse(*_args: object) -> NoReturn:
     raise StatementError("statement_forbidden_xml")
 
 

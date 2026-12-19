@@ -30,11 +30,12 @@ import functools
 import logging
 import signal
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from anyio import to_thread
+from nats.aio.msg import Msg
 from nats.errors import TimeoutError as NatsTimeout
 
 from docscan.clients.bus import Bus
@@ -57,7 +58,7 @@ from docscan.pipeline import ocr
 from docscan.pipeline.engine import ScanError, ScanResult, scan
 from docscan.pipeline.pagepng import array_to_png
 from docscan.pipeline.sandbox import ScanKilled, ScanSandbox
-from docscan.repositories.db import FINAL_STATUSES, Database
+from docscan.repositories.db import FINAL_STATUSES, Database, one
 from docscan.schemas.events import decode
 from docscan.services.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
 from docscan.services.documents import requeue_if_stuck, template_set_version
@@ -161,13 +162,18 @@ class Worker:
         """Jobs of this country not yet done: not delivered plus delivered and not acknowledged
         (the figure KEDA scales on, see ``docscan.events.metrics``)."""
         info = await self.bus.consumer_info(self.s.stream, self.scan_durable)
-        return int(info.num_pending) + int(info.num_ack_pending)
+        pending, in_flight = info.num_pending, info.num_ack_pending
+        if pending is None or in_flight is None:
+            raise TypeError  # as int(None) did: the server always sends both counters
+        return int(pending) + int(in_flight)
 
     async def poll_user_deleted(self, timeout: float = 1.0, batch: int = 10) -> int:
         return await self._poll(self._user_sub, self.handle_user_deleted, timeout, batch)
 
     @staticmethod
-    async def _poll(sub: Any, handler: Callable, timeout: float, batch: int) -> int:
+    async def _poll(
+        sub: Any, handler: Callable[[Msg], Awaitable[None]], timeout: float, batch: int
+    ) -> int:
         try:
             msgs = await sub.fetch(batch, timeout=timeout)
         except (NatsTimeout, TimeoutError):
@@ -205,7 +211,7 @@ class Worker:
         if self.sandbox is not None:
             await to_thread.run_sync(self.sandbox.close)
 
-    async def _loop(self, poll: Callable) -> None:
+    async def _loop(self, poll: Callable[..., Awaitable[int]]) -> None:
         while not self._stop.is_set():
             try:
                 await poll(timeout=2.0)
@@ -403,7 +409,7 @@ class Worker:
             ),
         )
         await self._publish_outcome(
-            await to_thread.run_sync(self.db.get_document, doc["id"]), payload
+            one(await to_thread.run_sync(self.db.get_document, doc["id"])), payload
         )
         return "scanned"
 
@@ -424,7 +430,8 @@ class Worker:
                 failure_reason=reason,
             )
         )
-        await self._publish_outcome(await to_thread.run_sync(self.db.get_document, doc["id"]), None)
+        stored = one(await to_thread.run_sync(self.db.get_document, doc["id"]))
+        await self._publish_outcome(stored, None)
 
     async def _reject_unscannable(self, doc: dict[str, Any], exc: ScanKilled, tsv: str) -> None:
         """The scan child hung or died on this file: rejected (the contract's ``unreadable_file``),
@@ -448,7 +455,8 @@ class Worker:
             await to_thread.run_sync(self.storage.delete_prefix, prefix)
         except Exception as err:  # the retention cleanup removes what is left
             log.error("object not removed", extra=ctx(error=type(err).__name__))
-        await self._publish_outcome(await to_thread.run_sync(self.db.get_document, doc["id"]), None)
+        stored = one(await to_thread.run_sync(self.db.get_document, doc["id"]))
+        await self._publish_outcome(stored, None)
 
     async def _give_up(self, doc_id: str | None) -> None:
         if doc_id is None:

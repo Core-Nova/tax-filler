@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from psycopg import sql
+
 from .repository import FirmDatabase
 
 
@@ -19,19 +21,18 @@ class BridgeRepository:
         """The client's stored files (not in the bin, not refused, not still uploading), at most
         ``limit``, oldest year first. ``filters``: ``entity`` and ``year``, each optional."""
         where = [
-            "firm_id = %s", "client_id = %s", "deleted_at is null",
-            "status not in ('uploading', 'rejected')",
+            sql.SQL("firm_id = %s"), sql.SQL("client_id = %s"), sql.SQL("deleted_at is null"),
+            sql.SQL("status not in ('uploading', 'rejected')"),
         ]  # fmt: skip
         args: list[Any] = [firm_id, client_id]
-        for column, key in (("entity_id", "entity"), ("year", "year")):
+        for condition, key in (("entity_id = %s", "entity"), ("year = %s", "year")):
             if filters.get(key) is not None:
-                where.append(f"{column} = %s")
+                where.append(sql.SQL(condition))
                 args.append(filters[key])
-        sql = (
+        statement = sql.SQL(
             "select id, entity_id, year, period, kind, status, doc_status, source, name, "
-            "content_type, size, page_count, created_at from firm_file "
-            f"where {' and '.join(where)} "
+            "content_type, size, page_count, created_at from firm_file where {} "
             "order by year, period nulls first, created_at, id limit %s"
-        )
+        ).format(sql.SQL(" and ").join(where))
         with self.fdb.bound(firm_id) as c:
-            return c.execute(sql, [*args, limit]).fetchall()
+            return c.execute(statement, [*args, limit]).fetchall()

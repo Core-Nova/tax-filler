@@ -174,7 +174,7 @@ def _transaction(line: str, info: str, cur: str, where: str) -> Transaction:
 def _party(info: str) -> tuple[str | None, str | None]:
     """Name and IBAN from an ``:86:`` field (structured ``?NN`` form, else any IBAN in the text)."""
     if "?" in info:
-        subs = {}
+        subs: dict[str, str] = {}
         for part in info.replace("\n", "").split("?")[1:]:
             subs.setdefault(part[:2], "")
             subs[part[:2]] += part[2:]

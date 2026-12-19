@@ -27,7 +27,7 @@ import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, BinaryIO
+from typing import IO, Any
 
 from docscan.clients.storage import ObjectMissingError
 from docscan.config import Settings
@@ -171,7 +171,7 @@ class ExportBuilder:
         self.store.save(job)
         return READY
 
-    def _write_zip(self, job: dict[str, Any], sink: BinaryIO) -> dict[str, Any]:
+    def _write_zip(self, job: dict[str, Any], sink: IO[bytes]) -> dict[str, Any]:
         manifest: dict[str, Any] = {
             "exportVersion": 1, "clientId": job["clientId"], "purpose": job["purpose"],
             "generatedAt": stamp(self._now()), "records": {}, "files": [],

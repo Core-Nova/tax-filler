@@ -21,7 +21,7 @@ def _principal(request: Request) -> Principal:
     if scheme.lower() != "bearer" or not token.strip():
         raise unauthenticated()
     try:
-        who = request.app.state.c.verifier.verify(token.strip())
+        who: Principal = request.app.state.c.verifier.verify(token.strip())
     except InvalidTokenError:
         raise unauthenticated("invalid_token") from None
     actor_var.set(who.audit_actor)

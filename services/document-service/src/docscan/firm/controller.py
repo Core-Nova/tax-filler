@@ -65,7 +65,7 @@ class TransitionRequest(BaseModel):
 
 
 def _service(request: Request) -> FileService:
-    service = getattr(request.app.state.c, "files", None)
+    service: FileService | None = getattr(request.app.state.c, "files", None)
     if service is None:
         raise not_found("not_found")
     return service

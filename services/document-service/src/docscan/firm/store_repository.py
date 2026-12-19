@@ -7,10 +7,13 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from psycopg import Connection
+from psycopg import Connection, sql
+from psycopg.rows import DictRow
+
+from docscan.repositories.db import one
 
 from .model import Activity
-from .repository import NIL, FirmDatabase, add_activity
+from .repository import NIL, FirmDatabase, add_activity, assignments
 
 VERSION_COLUMNS = frozenset(
     {"storage_key", "content_type", "size", "page_count", "revision", "revision_by", "revision_at"}
@@ -55,13 +58,14 @@ class StoreRepository:
                 "and status in ('uploading', 'rejected')",
                 (firm_id, row["file_id"]),
             )
-            return c.execute(
+            created = c.execute(
                 """insert into firm_file_version (firm_id, file_id, number, status, name,
                    content_type, size, storage_key, uploaded_by)
                    values (%(firm_id)s, %(file_id)s, %(number)s, 'uploading', %(name)s,
                    %(content_type)s, %(size)s, %(storage_key)s, %(uploaded_by)s) returning *""",
                 {**row, "firm_id": firm_id},
-            ).fetchone()  # type: ignore[return-value]
+            ).fetchone()
+        return one(created)
 
     def reject_version(self, firm_id: str, file_id: uuid.UUID, number: int) -> None:
         with self.fdb.bound(firm_id) as c:
@@ -81,14 +85,12 @@ class StoreRepository:
     ) -> dict[str, Any] | None:
         """One transaction: the file row's own bytes become a replaced version, the pending version
         becomes the file's (compare-and-set on ``version``; None when stale, nothing changed)."""
-        if not set(changes) <= VERSION_COLUMNS:
-            raise ValueError("unknown column")
-        sets = ["version = version + 1", "updated_at = now()"] + [f"{k} = %s" for k in changes]
+        statement = sql.SQL(
+            "update firm_file set {} where firm_id = %s and id = %s and version = %s returning *"
+        ).format(assignments(changes, VERSION_COLUMNS))
         with self.fdb.bound(firm_id) as c:
             row = c.execute(
-                f"update firm_file set {', '.join(sets)} "
-                "where firm_id = %s and id = %s and version = %s returning *",
-                [*changes.values(), firm_id, current["id"], current["version"]],
+                statement, [*changes.values(), firm_id, current["id"], current["version"]]
             ).fetchone()
             if row is None:
                 return None
@@ -158,7 +160,7 @@ class StoreRepository:
         return bool(gone)
 
 
-def _archive_current(c: Connection, firm_id: str, current: dict[str, Any]) -> None:
+def _archive_current(c: Connection[DictRow], firm_id: str, current: dict[str, Any]) -> None:
     c.execute(
         """insert into firm_file_version (firm_id, file_id, number, status, name, content_type,
            size, page_count, storage_key, uploaded_by, created_at, replaced_at)

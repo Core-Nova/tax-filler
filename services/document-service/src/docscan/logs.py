@@ -51,6 +51,6 @@ def configure(level: str = "INFO") -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
-def ctx(**kw) -> dict:
+def ctx(**kw: object) -> dict[str, dict[str, object]]:
     """``log.info("msg", extra=ctx(documentId=...))``"""
     return {"ctx": kw}

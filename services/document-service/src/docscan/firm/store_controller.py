@@ -37,7 +37,7 @@ class VisitBody(BaseModel):
 
 def _store(request: Request) -> StoreService:
     files = getattr(request.app.state.c, "files", None)
-    store = getattr(files, "store", None)
+    store: StoreService | None = getattr(files, "store", None)
     if store is None:
         raise not_found("not_found")
     return store

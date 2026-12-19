@@ -15,6 +15,7 @@ import random
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 from anyio import from_thread
 
@@ -77,7 +78,7 @@ class DecisionAuditor:
             return
         self.counts["recorded"] += 1
 
-    async def _publish(self, record: dict) -> None:
+    async def _publish(self, record: dict[str, Any]) -> None:
         if self.bus is None or not self.bus.connected:
             raise ConnectionError("nats not connected")
         await self.bus.publish(self.s.decision_subject, record, msg_id=record["decisionId"])

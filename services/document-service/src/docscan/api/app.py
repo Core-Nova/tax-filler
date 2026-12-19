@@ -4,12 +4,13 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
 from anyio import to_thread
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Response
 
 from docscan.api.documents import API_PREFIX
 from docscan.api.documents import router as documents_router
@@ -93,7 +94,9 @@ _ROUTERS: tuple[APIRouter, ...] = (
 )
 
 
-async def request_context(request: Request, call_next):
+async def request_context(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     rid = request.headers.get("x-request-id", "")
     rid = rid if _REQUEST_ID_RE.match(rid) else uuid.uuid4().hex
     request.state.request_id = rid
@@ -118,7 +121,7 @@ async def request_context(request: Request, call_next):
 
 
 @asynccontextmanager
-async def _lifespan(app: FastAPI):
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     c: Components = app.state.c
     own: bool = app.state.own_components
     if own:

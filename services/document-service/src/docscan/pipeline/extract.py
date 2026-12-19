@@ -237,8 +237,13 @@ def _numeric_fix(text: str) -> tuple[str, bool]:
     return "".join(out), changed
 
 
-def _join(words: list[Word]) -> tuple[str, list[tuple[int, int, Word]]]:
-    text, spans = "", []
+# where each word sits in the joined text: (start, end, word)
+type Spans = list[tuple[int, int, Word]]
+
+
+def _join(words: list[Word]) -> tuple[str, Spans]:
+    text = ""
+    spans: Spans = []
     for w in words:
         if text:
             text += " "
@@ -247,7 +252,7 @@ def _join(words: list[Word]) -> tuple[str, list[tuple[int, int, Word]]]:
     return text, spans
 
 
-def _span_words(spans: list[tuple[int, int, Word]], start: int, end: int) -> list[Word]:
+def _span_words(spans: Spans, start: int, end: int) -> list[Word]:
     return [w for s, e, w in spans if s < end and e > start]
 
 
@@ -287,7 +292,8 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
             return None
         p.value = v
     elif t == "year":
-        y = int(re.search(r"\d{4}", raw).group(0)) if re.search(r"\d{4}", raw) else 0
+        year = re.search(r"\d{4}", raw)
+        y = int(year.group(0)) if year else 0
         p.value = str(y)
         ok = 1990 <= y <= 2100
         p.checks.append({"name": "year_range", "status": "passed" if ok else "failed"})
@@ -306,7 +312,7 @@ def parse_value(spec: FieldSpec, words: list[Word]) -> _Parsed | None:
     return p
 
 
-def _parse_text(spec: FieldSpec, text: str, spans) -> _Parsed | None:
+def _parse_text(spec: FieldSpec, text: str, spans: Spans) -> _Parsed | None:
     if spec.regex:
         m = spec.regex.search(text)
         if not m:
@@ -333,7 +339,7 @@ def _parse_checkbox(text: str, words: list[Word]) -> _Parsed | None:
     return p
 
 
-def _id_candidates(spec: FieldSpec, text: str, spans) -> list[tuple[str, list[Word]]]:
+def _id_candidates(spec: FieldSpec, text: str, spans: Spans) -> list[tuple[str, list[Word]]]:
     adapter = current_adapter()
     rule = adapter.identifiers[spec.type]
     pattern = spec.regex or rule.pattern
@@ -350,7 +356,7 @@ def _id_candidates(spec: FieldSpec, text: str, spans) -> list[tuple[str, list[Wo
     return loose
 
 
-def _parse_id(spec: FieldSpec, text: str, spans) -> _Parsed | None:
+def _parse_id(spec: FieldSpec, text: str, spans: Spans) -> _Parsed | None:
     cands = _id_candidates(spec, text, spans)
     if not cands:
         return None
@@ -376,7 +382,7 @@ def _parse_id(spec: FieldSpec, text: str, spans) -> _Parsed | None:
     return p
 
 
-def _parse_iban(spec: FieldSpec, text: str, spans) -> _Parsed | None:
+def _parse_iban(spec: FieldSpec, text: str, spans: Spans) -> _Parsed | None:
     """Raw text first; then the adapter's lookalike folds (for BG, Cyrillic to Latin); then its
     digit-position lookalike repair. A repaired value is accepted only if mod-97 passes."""
     adapter = current_adapter()

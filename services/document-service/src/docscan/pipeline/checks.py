@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from docscan.pipeline.expr import ExprError
 from docscan.pipeline.extract import FieldResult
-from docscan.pipeline.templates import Template
+from docscan.pipeline.templates import CheckSpec, Template
 
 F_CHECK_FAILED = 0.6
 
@@ -47,13 +48,13 @@ def run_checks(template: Template, fields: dict[str, FieldResult]) -> list[Check
     return outcomes
 
 
-def _skipped(chk, message: str) -> CheckOutcome:
+def _skipped(chk: CheckSpec, message: str) -> CheckOutcome:
     return CheckOutcome(
         chk.name, "skipped", chk.expr.names, chk.on_fail, chk.expr.op == "==", message=message
     )
 
 
-def _numeric_values(names, fields: dict[str, FieldResult]) -> dict[str, Decimal]:
+def _numeric_values(names: Iterable[str], fields: dict[str, FieldResult]) -> dict[str, Decimal]:
     """The decimal value of each named field, up to the first one that has none."""
     values: dict[str, Decimal] = {}
     for n in names:
@@ -67,7 +68,7 @@ def _numeric_values(names, fields: dict[str, FieldResult]) -> dict[str, Decimal]
     return values
 
 
-def _evaluate(chk, fields: dict[str, FieldResult]) -> CheckOutcome:
+def _evaluate(chk: CheckSpec, fields: dict[str, FieldResult]) -> CheckOutcome:
     names = chk.expr.names
     corroborating = chk.expr.op == "=="
     if chk.when is not None and not _ticked(fields.get(chk.when)):
@@ -87,7 +88,7 @@ def _evaluate(chk, fields: dict[str, FieldResult]) -> CheckOutcome:
     return CheckOutcome(chk.name, status, names, chk.on_fail, exact, f"{left:f}", f"{right:f}")
 
 
-def _flag_fields(chk, outcome: CheckOutcome, fields: dict[str, FieldResult]) -> None:
+def _flag_fields(chk: CheckSpec, outcome: CheckOutcome, fields: dict[str, FieldResult]) -> None:
     for n in chk.expr.names:
         f = fields[n]
         f.checks.append({"name": chk.name, "status": outcome.status})

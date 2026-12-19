@@ -4,6 +4,7 @@ the error type itself is :class:`docscan.schemas.problems.ProblemError`."""
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -28,7 +29,7 @@ def problem_response(
     errors: list[dict[str, str]] | None = None,
     extra: dict[str, object] | None = None,
 ) -> JSONResponse:
-    body: dict = {
+    body: dict[str, Any] = {
         **(extra or {}),
         "type": f"https://taxfiller.example/problems/{code}",
         "title": title,

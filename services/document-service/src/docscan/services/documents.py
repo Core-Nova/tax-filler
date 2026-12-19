@@ -7,6 +7,7 @@ import hashlib
 import io
 import logging
 import uuid
+from datetime import date
 from functools import lru_cache
 from typing import Any
 
@@ -29,7 +30,7 @@ from docscan.pipeline.engine import sniff
 from docscan.pipeline.packs import pack_template_files
 from docscan.pipeline.pagepng import to_png as _png
 from docscan.pipeline.upload_check import render_scale
-from docscan.repositories.db import FINAL_STATUSES, Database
+from docscan.repositories.db import FINAL_STATUSES, Database, one
 from docscan.repositories.revoked_grants import RevokedGrantCache
 from docscan.schemas.problems import ProblemError, conflict, invalid, not_found
 from docscan.services.audit import DecisionAuditor
@@ -62,7 +63,7 @@ def file_kind(data: bytes) -> str:
     return "png" if data[:4] == b"\x89PNG" else "jpeg"
 
 
-def _iso(dt) -> str:
+def _iso(dt: date | None) -> str:
     return dt.isoformat() if dt else ""
 
 
@@ -92,7 +93,8 @@ def scope_decision(
 
 def taxpayer_of(doc: dict[str, Any]) -> str:
     """The taxpayer a document belongs to (AC01); ``owner_id`` for a row written before 0005."""
-    return doc.get("taxpayer_id") or doc["owner_id"]
+    taxpayer: str = doc.get("taxpayer_id") or doc["owner_id"]
+    return taxpayer
 
 
 def document_decision(
@@ -290,7 +292,8 @@ class DocumentService:
         elif status in {"queued", "reading"}:
             # "Try again": a young job is left alone, an old one is put back
             await requeue_if_stuck(self.s, self.db, self.bus, doc["id"])
-        return {"documentId": str(doc["id"]), "status": self.db.get_document(doc["id"])["status"]}
+        current = one(self.db.get_document(doc["id"]))
+        return {"documentId": str(doc["id"]), "status": current["status"]}
 
     def _seal_original(self, doc: dict[str, Any]) -> None:
         try:

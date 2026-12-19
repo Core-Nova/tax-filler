@@ -4,6 +4,8 @@ returns is what an in-process scan returns."""
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 import sys
 import time
@@ -203,7 +205,7 @@ def test_a_worker_killed_hard_does_not_leave_its_child(tmp_path):
         holder.kill()
         for p in (child, int(pid_file.read_text()) if pid_file.exists() else None):
             if p and pid_alive(p) and sys.platform != "win32":
-                subprocess.run(["kill", "-9", str(p)], check=False)
+                os.kill(p, signal.SIGKILL)
 
 
 # ---------------------------------------------------------------------------------- P08 hardening

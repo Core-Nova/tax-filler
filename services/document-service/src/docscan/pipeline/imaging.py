@@ -197,7 +197,9 @@ def binarise_sauvola(gray: np.ndarray, window: int = 41, k: float = 0.2) -> np.n
     return np.where(g > thresh, 255, 0).astype(np.uint8)
 
 
-def upscale_to_dpi(img: np.ndarray, target_dpi: int = TARGET_DPI, max_scale: float = 3.0):
+def upscale_to_dpi(
+    img: np.ndarray, target_dpi: int = TARGET_DPI, max_scale: float = 3.0
+) -> tuple[np.ndarray, float]:
     """Scale so an A4-width page is about ``target_dpi`` wide; never downsizes."""
     target_w = A4_WIDTH_MM / 25.4 * target_dpi
     scale = min(max(target_w / img.shape[1], 1.0), max_scale)

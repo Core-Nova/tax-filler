@@ -179,6 +179,7 @@ class StoreService:
         row = self._member_row(principal, file_id, READ)
         if row["status"] in (UPLOADING, REJECTED):
             raise not_found("not_found")
+        target: dict[str, Any] | None
         if number == row["revision"]:
             target = row
         else:

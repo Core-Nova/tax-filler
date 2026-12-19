@@ -8,6 +8,7 @@ the two implementations are kept in step by shared test vectors.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date
 
 from docscan.pipeline.adapters import Repair
@@ -109,7 +110,7 @@ def is_bulgarian_iban(value: str) -> bool:
     return bool(_IBAN_BG.match(v)) and _iban_mod97(v) == 1
 
 
-def repair_digits(raw: str, is_valid) -> Repair:
+def repair_digits(raw: str, is_valid: Callable[[str], bool]) -> Repair:
     """Validate ``raw``; if it fails, try to fix OCR lookalikes.
 
     Rules, from the tax-law skill: only substitutions from the lookalike table are tried, and a

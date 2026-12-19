@@ -54,7 +54,7 @@ class IndexParams(BaseModel):
 
 def _service(request: Request) -> BridgeService:
     files = getattr(request.app.state.c, "files", None)
-    service = getattr(files, "bridges", None)
+    service: BridgeService | None = getattr(files, "bridges", None)
     if service is None:
         raise not_found("not_found")
     return service

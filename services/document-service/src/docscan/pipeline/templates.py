@@ -216,7 +216,7 @@ def _valid_years(v: Any, problems: list[str]) -> tuple[int, ...]:
     return tuple(sorted(v))
 
 
-def _unknown(data: dict, allowed: set[str], where: str, problems: list[str]) -> None:
+def _unknown(data: dict[str, Any], allowed: set[str], where: str, problems: list[str]) -> None:
     problems.extend(
         f"{where}{k}: unknown key (allowed: {', '.join(sorted(allowed))})"
         for k in data
@@ -224,7 +224,15 @@ def _unknown(data: dict, allowed: set[str], where: str, problems: list[str]) -> 
     )
 
 
-def _str(d: dict, key: str, where: str, problems: list[str], *, default=None, pattern=None) -> str:
+def _str(
+    d: dict[str, Any],
+    key: str,
+    where: str,
+    problems: list[str],
+    *,
+    default: str | None = None,
+    pattern: re.Pattern[str] | None = None,
+) -> str:
     v = d.get(key, default)
     if not isinstance(v, str) or not v.strip():
         problems.append(f"{where}{key}: required, must be a non-empty string")
@@ -422,7 +430,9 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
             problems.append(f"{where}.name: duplicate check name {name!r}")
         names.add(name)
         try:
-            expr = parse_expr(chk.get("expr"))
+            source = chk.get("expr")
+            # not a string: parsed as the empty expression, which is refused the same way
+            expr = parse_expr(source if isinstance(source, str) else "")
         except ExprError as exc:
             problems.append(f"{where}.expr: {exc}")
             continue

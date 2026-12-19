@@ -23,6 +23,9 @@ _TOKEN = re.compile(
 )
 _CMP_OPS = ("==", "!=", "<=", ">=", "<", ">")
 
+# A syntax-tree node: ("num", Decimal), ("name", str), ("neg", Node) or (operator, Node, Node).
+type Node = tuple[str, Decimal | str | Node] | tuple[str, Node, Node]
+
 
 class ExprError(ValueError):
     pass
@@ -32,8 +35,8 @@ class ExprError(ValueError):
 class Expr:
     source: str
     op: str
-    left: tuple
-    right: tuple
+    left: Node
+    right: Node
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -109,25 +112,27 @@ class _Parser:
         self.i += 1
         return v
 
-    def sum(self) -> tuple:
+    def sum(self) -> Node:
         node = self.term()
-        while self.peek() in ("+", "-"):
-            node = (self.take(), node, self.term())
+        while (op := self.peek()) in ("+", "-"):
+            self.take()
+            node = (op, node, self.term())
         return node
 
-    def term(self) -> tuple:
+    def term(self) -> Node:
         node = self.unary()
-        while self.peek() in ("*", "/"):
-            node = (self.take(), node, self.unary())
+        while (op := self.peek()) in ("*", "/"):
+            self.take()
+            node = (op, node, self.unary())
         return node
 
-    def unary(self) -> tuple:
+    def unary(self) -> Node:
         if self.peek() == "-":
             self.take()
             return ("neg", self.unary())
         return self.atom()
 
-    def atom(self) -> tuple:
+    def atom(self) -> Node:
         if self.i >= len(self.t):
             raise ExprError(f"{self.source!r}: unexpected end")
         kind, text = self.t[self.i]
@@ -146,24 +151,23 @@ class _Parser:
         raise ExprError(f"{self.source!r}: unexpected {text!r}")
 
 
-def _collect(node: tuple, out: list[str]) -> None:
-    if node[0] == "name":
-        out.append(node[1])
-    elif node[0] != "num":
-        for child in node[1:]:
-            _collect(child, out)
+def _collect(node: Node, out: list[str]) -> None:
+    """The names in the tree, left to right (a number adds nothing)."""
+    if len(node) == 3:
+        _collect(node[1], out)
+        _collect(node[2], out)
+        return
+    arg = node[1]
+    if isinstance(arg, str):  # ("name", key)
+        out.append(arg)
+    elif isinstance(arg, tuple):  # ("neg", operand)
+        _collect(arg, out)
 
 
-def _eval(node: tuple, values: Mapping[str, Decimal]) -> Decimal:
+def _eval(node: Node, values: Mapping[str, Decimal]) -> Decimal:
+    if len(node) == 2:
+        return _eval_leaf(node[1], values)
     kind = node[0]
-    if kind == "num":
-        return node[1]
-    if kind == "name":
-        if node[1] not in values:
-            raise ExprError(f"no value for {node[1]!r}")
-        return values[node[1]]
-    if kind == "neg":
-        return -_eval(node[1], values)
     a, b = _eval(node[1], values), _eval(node[2], values)
     if kind == "+":
         return a + b
@@ -172,3 +176,14 @@ def _eval(node: tuple, values: Mapping[str, Decimal]) -> Decimal:
     if kind == "*":
         return a * b
     return a / b
+
+
+def _eval_leaf(arg: Decimal | str | Node, values: Mapping[str, Decimal]) -> Decimal:
+    """``num`` carries its Decimal, ``name`` its key and ``neg`` its operand."""
+    if isinstance(arg, Decimal):
+        return arg
+    if isinstance(arg, str):
+        if arg not in values:
+            raise ExprError(f"no value for {arg!r}")
+        return values[arg]
+    return -_eval(arg, values)

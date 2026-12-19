@@ -78,16 +78,20 @@ def _harden_child(config: ChildConfig) -> None:
         return
     with contextlib.suppress(OSError):
         os.setsid()
-    if not sys.platform.startswith("linux"):
-        return
-    with contextlib.suppress(Exception):  # glibc only; the limits still work without it
-        # one malloc arena per thread would reserve gigabytes of address space
-        ctypes.CDLL(None).mallopt(_M_ARENA_MAX, 2)
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_SIZE_LIMIT, FILE_SIZE_LIMIT))
-    limit = config.memory_limit_bytes
-    if limit > 0:
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    _linux_limits(config.memory_limit_bytes)
+
+
+def _linux_limits(limit: int) -> None:
+    """No core files, no file past ``FILE_SIZE_LIMIT``, at most ``limit`` bytes of address space
+    (0: no limit). Linux only; elsewhere nothing."""
+    if sys.platform.startswith("linux"):
+        with contextlib.suppress(Exception):  # glibc only; the limits still work without it
+            # one malloc arena per thread would reserve gigabytes of address space
+            ctypes.CDLL(None).mallopt(_M_ARENA_MAX, 2)
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_SIZE_LIMIT, FILE_SIZE_LIMIT))
+        if limit > 0:
+            resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 
 
 def _use_scratch(scratch: str) -> None:

@@ -284,7 +284,7 @@ def _reread_region(
     return ocr.ocr_region(prepared[page], bbox, hints, page)
 
 
-def _make_reread(prepared: list[np.ndarray]):
+def _make_reread(prepared: list[np.ndarray]) -> partial[list[Word]]:
     return partial(_reread_region, prepared)
 
 

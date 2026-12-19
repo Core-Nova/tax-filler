@@ -66,7 +66,8 @@ class BinPurge:
         publish (``publish``). Blocking: call it in a thread."""
         moment = now or datetime.now(UTC)
         cutoff = moment - timedelta(days=self.s.bin_retention_days)
-        total, events = PurgeResult(), []
+        total = PurgeResult()
+        events: list[dict[str, Any]] = []
         for firm in self.store.firms_with_expired_bin(cutoff):
             if not self.flags.enabled(FIRM_BIN_PURGE, firm):
                 continue
@@ -82,7 +83,8 @@ class BinPurge:
     def _firm(
         self, firm: str, cutoff: datetime, today: date
     ) -> tuple[PurgeResult, list[dict[str, Any]]]:
-        total, events = PurgeResult(), []
+        total = PurgeResult()
+        events: list[dict[str, Any]] = []
         while True:
             rows = self.store.expired_bin(firm, cutoff, self.s.bin_purge_batch)
             if not rows:

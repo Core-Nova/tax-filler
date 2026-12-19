@@ -6,6 +6,7 @@ import io
 import unicodedata
 
 import pdfplumber
+from pdfplumber.page import Page
 
 from docscan.pipeline.adapters import current_adapter
 from docscan.pipeline.words import PageWords, Word
@@ -19,7 +20,7 @@ def extract_pages(pdf_bytes: bytes, max_pages: int = 30) -> list[PageWords]:
         return [_page_words(page, index) for index, page in enumerate(pdf.pages[:max_pages])]
 
 
-def _page_words(page, index: int) -> PageWords:
+def _page_words(page: Page, index: int) -> PageWords:
     width, height = float(page.width), float(page.height)
     words: list[Word] = []
     for raw in page.extract_words(x_tolerance=1.5, y_tolerance=2, keep_blank_chars=False):

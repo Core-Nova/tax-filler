@@ -29,7 +29,7 @@ class ExportCreate(BaseModel):
 
 def _service(request: Request) -> ClientExportService:
     files = getattr(request.app.state.c, "files", None)
-    exports = getattr(files, "exports", None)
+    exports: ClientExportService | None = getattr(files, "exports", None)
     if exports is None:
         raise not_found("not_found")
     return exports

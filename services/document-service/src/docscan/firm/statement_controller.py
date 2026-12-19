@@ -20,7 +20,7 @@ NO_STORE = {"Cache-Control": "private, no-store"}
 
 def _service(request: Request) -> StatementService:
     files = getattr(request.app.state.c, "files", None)
-    service = getattr(files, "statements", None)
+    service: StatementService | None = getattr(files, "statements", None)
     if service is None:
         raise not_found("not_found")
     return service

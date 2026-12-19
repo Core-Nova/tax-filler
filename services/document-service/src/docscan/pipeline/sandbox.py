@@ -31,6 +31,7 @@ Nothing here logs a file name or content: ids and counts only (the worker adds t
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import logging
 import multiprocessing
 import os
@@ -40,8 +41,8 @@ import subprocess
 import sys
 import tempfile
 import threading
-from multiprocessing.connection import Connection
-from typing import Any
+from pathlib import Path
+from typing import Any, Protocol
 
 from docscan.pipeline.engine import ScanError, ScanResult
 from docscan.pipeline.ocr import OcrError
@@ -57,6 +58,7 @@ DEFAULT_MEMORY_LIMIT_MB = 8192
 DEFAULT_MAX_SCANS = 50
 START_TIMEOUT_S = 90.0
 KILL_WAIT_S = 10.0
+MAX_PATH = 260
 
 
 class ScanKilled(Exception):
@@ -77,23 +79,52 @@ class ScanCrash(ScanKilled):
     reason = "crash"
 
 
+class Channel(Protocol):
+    """The parent's end of the pipe to the child (a ``Connection``, a ``PipeConnection`` on
+    Windows)."""
+
+    def send(self, obj: Any) -> None: ...
+    def recv(self) -> Any: ...
+    def poll(self, timeout: float | None = 0.0) -> bool: ...
+    def close(self) -> None: ...
+
+
 class ScanSandboxError(RuntimeError):
     """The scan could not be run for a reason that has nothing to do with the file."""
 
 
 # --------------------------------------------------------------------------------- parent side
+def _system_directory() -> str | None:
+    """Windows' system directory as the OS reports it (not from the environment or PATH)."""
+    if sys.platform != "win32":
+        return None
+    buf = ctypes.create_unicode_buffer(MAX_PATH)
+    size = ctypes.windll.kernel32.GetSystemDirectoryW(buf, MAX_PATH)
+    return buf.value if 0 < size < MAX_PATH else None
+
+
+def _taskkill_tree(pid: int) -> None:
+    """Windows: ``taskkill /T /F`` by its absolute path in the system directory (no PATH lookup,
+    nothing from the environment); the only variable argument is the child's process id."""
+    system = _system_directory()
+    if not system:
+        return  # proc.kill() below still ends the child itself
+    taskkill = str(Path(system, "taskkill.exe"))
+    with contextlib.suppress(Exception):
+        subprocess.run(
+            [taskkill, "/PID", str(int(pid)), "/T", "/F"],
+            capture_output=True,
+            check=False,
+            timeout=KILL_WAIT_S,
+        )
+
+
 def kill_tree(proc: Any) -> None:
     """Kill the child and everything it started. Safe to call twice."""
     pid = proc.pid
     if pid is not None:
         if sys.platform == "win32":
-            with contextlib.suppress(Exception):
-                subprocess.run(
-                    ["taskkill", "/PID", str(pid), "/T", "/F"],
-                    capture_output=True,
-                    check=False,
-                    timeout=KILL_WAIT_S,
-                )
+            _taskkill_tree(pid)
         else:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(pid, signal.SIGKILL)  # the child is its own group leader
@@ -121,7 +152,7 @@ class ScanSandbox:
         self._ctx = multiprocessing.get_context("spawn")
         self._lock = threading.Lock()
         self._proc: Any = None
-        self._conn: Connection | None = None
+        self._conn: Channel | None = None
         self._served = 0
         self._closed = False
         self._scratch: str | None = None
@@ -164,7 +195,7 @@ class ScanSandbox:
             self._discard()
 
     # ------------------------------------------------------------------ child life
-    def _ensure_child(self) -> Connection:
+    def _ensure_child(self) -> Channel:
         if self._closed:
             raise ScanSandboxError("scan sandbox is closed")
         if self._proc is not None and self._unusable():
@@ -177,10 +208,11 @@ class ScanSandbox:
 
     def _unusable(self) -> bool:
         """Worn out, dead, or with something to say while idle (end-of-file of a dead child)."""
-        if self._served >= self.max_scans or not self._proc.is_alive():
+        conn = self._conn
+        if conn is None or self._served >= self.max_scans or not self._proc.is_alive():
             return True
         try:
-            return self._conn.poll(0)
+            return conn.poll(0)
         except (EOFError, OSError):
             return True
 
@@ -221,12 +253,12 @@ class ScanSandbox:
             shutil.rmtree(scratch, ignore_errors=True)
 
     # ------------------------------------------------------------------ one scan
-    def _exchange(self, conn: Connection, job: tuple[bytes, str, int | None]) -> tuple[Any, ...]:
+    def _exchange(self, conn: Channel, job: tuple[bytes, str, int | None, bool]) -> tuple[Any, ...]:
         try:
             conn.send(job)
             if not conn.poll(self.timeout):
                 raise ScanTimeout(f"no answer within {self.timeout:g} s")
-            reply = conn.recv()
+            reply: tuple[Any, ...] = conn.recv()
         except (EOFError, OSError) as exc:
             raise self._crash() from exc
         self._served += 1
@@ -247,7 +279,8 @@ class ScanSandbox:
     def _result(reply: tuple[Any, ...]) -> ScanResult:
         kind = reply[0]
         if kind == "ok":
-            return reply[1]
+            result: ScanResult = reply[1]
+            return result
         if kind == "scan_error":
             raise ScanError(reply[1])
         if kind == "ocr_error":

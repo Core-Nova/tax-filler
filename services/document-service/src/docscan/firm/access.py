@@ -14,11 +14,11 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NoReturn
 
 import psycopg
 
-from docscan.authz import Allow, DecisionContext, Deny, Resource, decide
+from docscan.authz import Allow, Decision, DecisionContext, Deny, Resource, decide
 from docscan.authz.catalogue import FIRM_ROLES
 from docscan.authz.firm import CONTACT_ROLE
 from docscan.flags import FIRM_FILES, FlagClient
@@ -99,7 +99,9 @@ class FileAccess:
             else {},
         )
 
-    def decision(self, principal: Principal, action: str, target: dict[str, Any]):
+    def decision(
+        self, principal: Principal, action: str, target: dict[str, Any]
+    ) -> tuple[str, Resource, Decision]:
         """The decision on ``target`` (``id``, ``client``, ``entity``) without recording it."""
         resource = Resource(
             RESOURCE_TYPE, target.get("id") or "-", firm=principal.firm, client=target.get("client")
@@ -142,13 +144,15 @@ class FileAccess:
             raise ProblemError(403, decision.reason, "Not allowed")
         return decision
 
-    def refuse_unseen(self, principal: Principal, action: str, file_id: str) -> None:
+    def refuse_unseen(self, principal: Principal, action: str, file_id: str) -> NoReturn:
         """A file the caller may not know exists: recorded as not_found, answered 404."""
         resource = Resource(RESOURCE_TYPE, file_id, firm=principal.firm)
         self.record(principal, self.permission(principal, action), resource, Deny("not_found"))
         raise not_found("not_found")
 
-    def record(self, principal: Principal, permission: str, resource: Resource, decision) -> None:
+    def record(
+        self, principal: Principal, permission: str, resource: Resource, decision: Decision
+    ) -> None:
         if self.audit is not None:
             self.audit.record(principal, permission, resource, decision)
 

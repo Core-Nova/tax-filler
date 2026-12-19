@@ -31,7 +31,7 @@ class CreateDocument(BaseModel):
 
 @router.post("/documents", status_code=201)
 def create_document(body: CreateDocument, p: Auth, request: Request) -> dict[str, Any]:
-    return request.app.state.c.service.create(
+    created: dict[str, Any] = request.app.state.c.service.create(
         p,
         case_id=body.caseId,
         tax_year=body.taxYear,
@@ -40,16 +40,19 @@ def create_document(body: CreateDocument, p: Auth, request: Request) -> dict[str
         size=body.size,
         filename=body.filename,
     )
+    return created
 
 
 @router.post("/documents/{document_id}/complete", status_code=202)
 async def complete_document(document_id: str, p: Auth, request: Request) -> dict[str, Any]:
-    return await request.app.state.c.service.complete(p, document_id)
+    completed: dict[str, Any] = await request.app.state.c.service.complete(p, document_id)
+    return completed
 
 
 @router.get("/documents/{document_id}")
 def get_document(document_id: str, p: Auth, request: Request) -> dict[str, Any]:
-    return request.app.state.c.service.get(p, document_id)
+    document: dict[str, Any] = request.app.state.c.service.get(p, document_id)
+    return document
 
 
 @router.get("/documents/{document_id}/pages/{page}.png")

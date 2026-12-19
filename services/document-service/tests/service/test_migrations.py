@@ -6,9 +6,10 @@ import uuid
 
 import psycopg
 import pytest
+from psycopg import sql
 
 from docscan.config import Settings
-from docscan.migrations.runner import upgrade
+from docscan.migrations.runner import InvalidSchemaNameError, upgrade
 
 LEGACY_V1 = """
 create table document (
@@ -33,7 +34,7 @@ def schema(conninfo):
     name = f"t_mig_{uuid.uuid4().hex[:10]}"
     yield name
     with psycopg.connect(conninfo, autocommit=True) as c:
-        c.execute(f'drop schema if exists "{name}" cascade')
+        c.execute(sql.SQL("drop schema if exists {} cascade").format(sql.Identifier(name)))
 
 
 def _columns(conninfo: str, schema: str, table: str) -> set[str]:
@@ -48,7 +49,23 @@ def _columns(conninfo: str, schema: str, table: str) -> set[str]:
 
 def _version(conninfo: str, schema: str) -> list[str]:
     with psycopg.connect(conninfo) as c:
-        return [r[0] for r in c.execute(f'select version_num from "{schema}".alembic_version')]
+        query = sql.SQL("select version_num from {}").format(
+            sql.Identifier(schema, "alembic_version")
+        )
+        return [r[0] for r in c.execute(query)]
+
+
+def _count(schema: str, table: str) -> sql.Composed:
+    return sql.SQL("select count(*) from {}").format(sql.Identifier(schema, table))
+
+
+@pytest.mark.parametrize(
+    "hostile", ['x"; drop table document; --', "Public", "a b", "", "x" * 64, "a.b"]
+)
+def test_a_schema_name_that_is_not_a_plain_identifier_is_refused_before_any_sql(hostile):
+    # an unreachable server: any statement sent would fail with a connection error instead
+    with pytest.raises(InvalidSchemaNameError):
+        upgrade("host=unreachable.invalid connect_timeout=1", hostile)
 
 
 def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
@@ -104,8 +121,8 @@ def test_upgrade_twice_changes_nothing(conninfo, schema):
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
     with psycopg.connect(conninfo, autocommit=True) as c:
-        c.execute(f'create schema "{schema}"')
-        c.execute(f'set search_path to "{schema}"')
+        c.execute(sql.SQL("create schema {}").format(sql.Identifier(schema)))
+        c.execute(sql.SQL("set search_path to {}").format(sql.Identifier(schema)))
         c.execute(LEGACY_V1)
         c.execute(
             "insert into document (id, owner_id, case_id, tax_year, status, storage_key, size, "
@@ -115,7 +132,8 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
     assert _version(conninfo, schema) == ["0011"]
     with psycopg.connect(conninfo) as c:
-        assert c.execute(f'select count(*) from "{schema}".document').fetchone()[0] == 1
-        assert c.execute(f'select count(*) from "{schema}".schema_migrations').fetchone()[0] == 2
+        assert c.execute(_count(schema, "document")).fetchone()[0] == 1
+        assert c.execute(_count(schema, "schema_migrations")).fetchone()[0] == 2
         # AC01 (0005): the existing document is keyed by its owner as its taxpayer
-        assert c.execute(f'select taxpayer_id from "{schema}".document').fetchone()[0] == "o"
+        taxpayer = sql.SQL("select taxpayer_id from {}").format(sql.Identifier(schema, "document"))
+        assert c.execute(taxpayer).fetchone()[0] == "o"

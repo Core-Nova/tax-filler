@@ -101,7 +101,7 @@ class ClientExportService:
         firm = self._firm(principal)
         self._decide(principal, client)
         moment = stamp(self._now())
-        job = {
+        job: dict[str, Any] = {
             "id": str(uuid.uuid4()), "firmId": firm, "clientId": client, "purpose": purpose,
             "status": COLLECTING, "parts": [], "requestedBy": principal.subject,
             "createdAt": moment, "updatedAt": moment, "readyAt": None, "expiresAt": None,

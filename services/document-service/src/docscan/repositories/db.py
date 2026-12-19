@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from psycopg.rows import dict_row
+from psycopg import Connection, sql
+from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
-from docscan.migrations.runner import upgrade
+from docscan.migrations.runner import check_schema, upgrade
 
 STATUSES = (
     "awaiting_upload",
@@ -26,17 +26,33 @@ STATUSES = (
 )
 FINAL_STATUSES = frozenset({"done", "needs_review", "unknown", "failed", "rejected"})
 
-_SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+# the columns a status change may set besides status (Database.transition)
+TRANSITION_COLUMNS = frozenset(
+    {"page_count", "failure_reason", "doc_type", "template_set_version", "size"}
+)
+
+
+class MissingRowError(LookupError):
+    """A statement that always yields a row (an aggregate, an insert ... returning) yielded none."""
+
+    def __init__(self) -> None:
+        super().__init__("the statement returned no row")
+
+
+def one(row: DictRow | None) -> DictRow:
+    """The row of a statement that always yields one, narrowed for the type checker."""
+    if row is None:
+        raise MissingRowError
+    return row
 
 
 class Database:
     def __init__(self, conninfo: str, schema: str = "public", max_size: int = 10):
-        if not _SCHEMA_RE.match(schema):
-            raise ValueError("invalid schema name")
-        self.schema = schema
+        self.schema = check_schema(schema)
         self.conninfo = conninfo
-        self.pool = ConnectionPool(
+        self.pool: ConnectionPool[Connection[DictRow]] = ConnectionPool(
             conninfo,
+            connection_class=Connection[DictRow],
             min_size=1,
             max_size=max_size,
             kwargs={"row_factory": dict_row, "options": f"-c search_path={schema}"},
@@ -52,7 +68,9 @@ class Database:
 
     def drop_schema(self) -> None:  # tests only
         with self.pool.connection() as c:
-            c.execute(f'drop schema if exists "{self.schema}" cascade')
+            c.execute(
+                sql.SQL("drop schema if exists {} cascade").format(sql.Identifier(self.schema))
+            )
 
     def migrate(self) -> None:
         """Alembic upgrade to head (stamps databases made by the former runner first)."""
@@ -83,7 +101,7 @@ class Database:
         doc_id = uuid.uuid4()
         key = storage_key_for(doc_id)
         with self.pool.connection() as c:
-            return c.execute(
+            created = c.execute(
                 """insert into document (id, owner_id, taxpayer_id, workspace_id, case_id, tax_year,
                    status, doc_type_hint, storage_key, size, content_type, actor_id, object_key_id)
                    values (%s,%s,%s,%s,%s,%s,'awaiting_upload',%s,%s,%s,%s,%s,%s) returning *""",
@@ -101,7 +119,8 @@ class Database:
                     actor_id,
                     object_key_id,
                 ),
-            ).fetchone()  # type: ignore[return-value]
+            ).fetchone()
+        return one(created)
 
     def get_document(self, doc_id: uuid.UUID | str) -> dict[str, Any] | None:
         with self.pool.connection() as c:
@@ -141,17 +160,19 @@ class Database:
         **fields: Any,
     ) -> bool:
         """Compare-and-set status change; extra columns may be set. True if a row changed."""
-        allowed = {"page_count", "failure_reason", "doc_type", "template_set_version", "size"}
-        if not set(fields) <= allowed:
+        if not set(fields) <= TRANSITION_COLUMNS:
             raise ValueError("unknown column")
-        sets = ["status = %s", "updated_at = now()"] + [f"{k} = %s" for k in fields]
+        sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in fields]
         args: list[Any] = [to, *fields.values(), doc_id]
-        sql = f"update document set {', '.join(sets)} where id = %s"
+        condition = sql.SQL("id = %s")
         if from_:
-            sql += " and status = any(%s)"
+            condition = sql.SQL("id = %s and status = any(%s)")
             args.append(list(from_))
+        statement = sql.SQL("update document set {} where {}").format(
+            sql.SQL(", ").join([sql.SQL("status = %s, updated_at = now()"), *sets]), condition
+        )
         with self.pool.connection() as c:
-            return c.execute(sql, args).rowcount > 0
+            return c.execute(statement, args).rowcount > 0
 
     def stuck_ids(self, older_than_seconds: int) -> list[Any]:
         """Documents still queued or reading whose last change is older than the threshold."""
@@ -178,10 +199,10 @@ class Database:
         to queued with attempts + 1, ``("exhausted", row)`` after marking it failed
         (processing_timeout) when it has used up its attempts, or ``("fresh", None)`` when the
         document is not stuck (any more)."""
-        stale = "status in ('queued','reading') and updated_at < now() - make_interval(secs => %s)"
         with self.pool.connection() as c, c.transaction():
             row = c.execute(
-                f"select attempts from document where id = %s and {stale} for update",
+                """select attempts from document where id = %s and status in ('queued','reading')
+                   and updated_at < now() - make_interval(secs => %s) for update""",
                 (doc_id, older_than_seconds),
             ).fetchone()
             if row is None:
@@ -273,7 +294,9 @@ class Database:
         with self.pool.connection() as c:
             return c.execute("select * from document where owner_id = %s", (owner_id,)).fetchall()
 
-    def stale_uploads(self, older_than_seconds: int, now: datetime | None = None) -> list[dict]:
+    def stale_uploads(
+        self, older_than_seconds: int, now: datetime | None = None
+    ) -> list[dict[str, Any]]:
         cutoff = (now or datetime.now(UTC)) - timedelta(seconds=older_than_seconds)
         with self.pool.connection() as c:
             return c.execute(

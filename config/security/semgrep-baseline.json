@@ -16,11 +16,5 @@
     "path": "scripts/backup.mjs",
     "count": 1,
     "reason": "False positive: a developer script (backup drill) that reads the local SeaweedFS through kubectl port-forward on 127.0.0.1; it is not React code and the traffic never leaves the machine."
-  },
-  {
-    "rule": "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text",
-    "path": "services/document-service/src/docscan/migrations/runner.py",
-    "count": 3,
-    "reason": "The only interpolated value is the schema name, which comes from service configuration (never from a request) and is double-quoted; every value that can vary at run time is a bound parameter. A schema name cannot be bound, so text() is needed."
   }
 ]

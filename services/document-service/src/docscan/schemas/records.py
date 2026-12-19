@@ -52,7 +52,9 @@ def require_unlocked(lock: Mapping[str, Any] | None) -> None:
 
 
 # ------------------------------------------------------------------------------ merge patch
-def merge_patch(target: Mapping[str, Any], patch: Mapping[str, Any]) -> tuple[dict, list[str]]:
+def merge_patch(
+    target: Mapping[str, Any], patch: Mapping[str, Any]
+) -> tuple[dict[str, Any], list[str]]:
     """JSON Merge Patch (RFC 7396) of a flat ``data`` object: ``None`` removes a field. Returns the
     result and the names of the fields whose value changed, sorted (history keeps names only)."""
     result = dict(target)

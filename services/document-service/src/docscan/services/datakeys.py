@@ -108,7 +108,8 @@ class TaxpayerKeys:
 
 
 def taxpayer_of(doc: dict[str, Any]) -> str:
-    return doc.get("taxpayer_id") or doc["owner_id"]
+    taxpayer: str = doc.get("taxpayer_id") or doc["owner_id"]
+    return taxpayer
 
 
 class SealedObjects:
@@ -120,7 +121,8 @@ class SealedObjects:
 
     def key_of(self, doc: dict[str, Any], part: str) -> str:
         if part == "original":
-            return doc["storage_key"]
+            original: str = doc["storage_key"]
+            return original
         return self.storage.page_key(doc["storage_key"], int(part.split("/", 1)[1]))
 
     def read(self, doc: dict[str, Any], part: str = "original") -> bytes:

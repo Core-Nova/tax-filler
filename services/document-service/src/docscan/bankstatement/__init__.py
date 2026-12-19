@@ -34,6 +34,7 @@ def parse_statement(data: bytes) -> StatementFile:
 __all__ = [
     "FORMAT_CAMT053",
     "FORMAT_MT940",
+    "MAX_BYTES",
     "PARSER_VERSION",
     "REASONS",
     "Statement",
