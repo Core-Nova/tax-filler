@@ -1,7 +1,7 @@
 import type { CaseTimeline, VersionComparison } from '@taxfiller/api-types';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../providers';
-import { codeOf, useCaseData } from '../../finish/hooks/useCaseData';
+import { codeOf, useCaseData } from '../../finish/data';
 import { compareVersions, fetchHistory, restoreVersion } from '../api/history';
 import {
   type VersionPair,

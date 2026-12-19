@@ -12,7 +12,7 @@ import {
 import { fill } from '../../../documents/logic';
 import type { MessageKey } from '../../../i18n/messages';
 import { formatWhen } from '../../account';
-import type { Load } from '../../finish/hooks/useCaseData';
+import type { Load } from '../../finish/data';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import type { CompareState, RestoreState } from '../hooks/useHistory';

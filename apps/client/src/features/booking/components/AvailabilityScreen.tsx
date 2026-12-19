@@ -4,9 +4,8 @@ import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { FirmFrame, LoadGate } from '../../firm/components/FirmParts';
+import { WithFirmPeople } from '../../firm/components/FirmPeople';
 import { useCopy } from '../../../i18n/useCopy';
-import { useDirectory } from '../../firm/hooks/useDirectory';
-import { useFirm } from '../../firm/hooks/FirmProvider';
 import { useLoad } from '../../../api/query/useLoad';
 import { canSeeSettings } from '../../firm';
 import { useBookingApi } from '../api/bookingApi';
@@ -158,11 +157,16 @@ function HoursCard({
   );
 }
 
-function Body({ setup, reload }: { setup: BookingSetup; reload: () => void }) {
+interface BodyProps {
+  setup: BookingSetup;
+  reload: () => void;
+  me: Parameters<typeof canSeeSettings>[0];
+  people: { id: string; name: string }[];
+}
+
+function Body({ setup, reload, me, people }: BodyProps) {
   const copyOf = useCopy();
   const api = useBookingApi();
-  const { me } = useFirm();
-  const directory = useDirectory();
   const manager = canSeeSettings(me);
   const ownId = me.memberId ?? '';
   const hoursOf = useCallback(
@@ -181,7 +185,7 @@ function Body({ setup, reload }: { setup: BookingSetup; reload: () => void }) {
     },
     [reload],
   );
-  const others = manager ? directory.people.filter((p) => p.id !== ownId) : [];
+  const others = manager ? people.filter((p) => p.id !== ownId) : [];
   return (
     <ScrollView
       style={{ flex: 1 }}
@@ -235,7 +239,11 @@ export function AvailabilityScreen() {
         <Text testID="availability-off">{copyOf('firm.avail.off')}</Text>
       ) : (
         <LoadGate load={state} onRetry={reload}>
-          {(setup) => <Body setup={setup} reload={reload} />}
+          {(setup) => (
+            <WithFirmPeople>
+              {({ me, people }) => <Body setup={setup} reload={reload} me={me} people={people} />}
+            </WithFirmPeople>
+          )}
         </LoadGate>
       )}
     </FirmFrame>
