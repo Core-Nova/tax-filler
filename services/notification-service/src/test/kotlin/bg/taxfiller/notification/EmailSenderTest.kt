@@ -85,7 +85,7 @@ class SmtpEmailSenderTest : EmailSenderContract() {
             val list = get("/api/v1/search?query=" + URLEncoder.encode("to:$to", "UTF-8"))
             val id = Regex("\"ID\":\"([^\"]+)\"").find(list)?.groupValues?.get(1)
             if (id != null) return get("/api/v1/message/$id/headers")
-            Thread.sleep(250)
+            Thread.sleep(250) // test-quality: allow-sleep polls the real Mailpit/NATS container until the message arrives
         }
         error("message did not reach Mailpit")
     }
@@ -95,7 +95,7 @@ class SmtpEmailSenderTest : EmailSenderContract() {
             val list = get("/api/v1/search?query=" + URLEncoder.encode("to:$to", "UTF-8"))
             val id = Regex("\"ID\":\"([^\"]+)\"").find(list)?.groupValues?.get(1)
             if (id != null) return get("/api/v1/message/$id")
-            Thread.sleep(250)
+            Thread.sleep(250) // test-quality: allow-sleep polls the real Mailpit/NATS container until the message arrives
         }
         error("message did not reach Mailpit")
     }

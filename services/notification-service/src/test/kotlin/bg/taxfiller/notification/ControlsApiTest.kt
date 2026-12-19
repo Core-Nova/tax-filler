@@ -52,7 +52,7 @@ class ControlsApiTest {
     fun on() {
         flags.on = true
         flags.off.clear()
-        clock.now = Instant.now()
+        clock.now = Instant.parse("2026-12-09T10:00:00Z")
     }
 
     @AfterEach

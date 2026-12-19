@@ -110,6 +110,31 @@ class TextEventsTest {
     }
 
     @Test
+    fun `a body over the limit is 413 before anything else is looked at`() {
+        clock.now = Instant.parse("2026-12-09T10:00:00Z")
+        val big = ByteArray(65536 + 1) { 'a'.code.toByte() }
+        post(big).andExpect {
+            status { isPayloadTooLarge() }
+            jsonPath("$.code") { value("payload_too_large") }
+        }
+        post(big, signature = null).andExpect { status { isPayloadTooLarge() } }
+        val limit = body(phone()).let { it + ByteArray(65536 - it.size) { ' '.code.toByte() } }
+        post(limit).andExpect { status { isAccepted() } }
+    }
+
+    @Test
+    fun `START after STOP is acknowledged and ignored, the number stays stopped`() {
+        clock.now = Instant.parse("2026-12-09T10:00:00Z")
+        val phone = phone()
+        post(body(phone)).andExpect { status { isAccepted() } }
+        stopped(phone) shouldBe true
+        post(body(phone, type = "start")).andExpect { status { isAccepted() } }
+        post(body(phone, type = "mystery")).andExpect { status { isAccepted() } }
+        post(body(phone, type = "not valid!")).andExpect { status { isBadRequest() } }
+        stopped(phone) shouldBe true
+    }
+
+    @Test
     fun `a replayed event does nothing, other types are ignored and a malformed body is 400`() {
         clock.now = Instant.parse("2026-12-09T10:00:00Z")
         val phone = phone()

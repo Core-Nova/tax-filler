@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.put
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** U11: one-click unsubscribe, the `List-Unsubscribe` headers and the e-mail preferences per category. */
@@ -283,7 +284,7 @@ class EmailUnsubscribeTest {
         local.verify(token)?.category shouldBe EmailCategory.REMINDERS
         clock.now = start.plus(Duration.ofHours(2))
         local.verify(token) shouldBe null
-        HmacUnsubscribeTokens("", Clock.systemUTC(), Duration.ofHours(1)).available shouldBe false
+        HmacUnsubscribeTokens("", Clock.fixed(start, ZoneOffset.UTC), Duration.ofHours(1)).available shouldBe false
         token shouldNotContain user.toString()
     }
 }

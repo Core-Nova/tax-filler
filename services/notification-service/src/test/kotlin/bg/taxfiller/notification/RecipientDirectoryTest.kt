@@ -74,7 +74,7 @@ class FakeIdentity : AutoCloseable {
 
     private fun contactPoints(exchange: HttpExchange) {
         lookups.incrementAndGet()
-        Thread.sleep(delay.toMillis())
+        Thread.sleep(delay.toMillis()) // test-quality: allow-sleep a deliberately slow fake identity server, to hit the client timeout
         val token = exchange.requestHeaders.getFirst("Authorization").removePrefix("Bearer ")
         if (token in refusedTokens) return answer(exchange, 401, "")
         val id = UUID.fromString(exchange.requestURI.path.split("/")[4])

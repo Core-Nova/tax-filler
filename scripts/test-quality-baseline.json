@@ -43,10 +43,7 @@
       "services/document-service/tests/test_sandbox.py": 2,
       "services/filing-service/src/test/kotlin/bg/taxfiller/filing/DocumentsTest.kt": 1,
       "services/insights-service/src/test/kotlin/bg/taxfiller/insights/HttpBillingTotalsTest.kt": 1,
-      "services/insights-service/src/test/kotlin/bg/taxfiller/insights/HttpTimeValuesTest.kt": 1,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/EmailCommandEndToEndTest.kt": 2,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/EmailSenderTest.kt": 2,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/RecipientDirectoryTest.kt": 1
+      "services/insights-service/src/test/kotlin/bg/taxfiller/insights/HttpTimeValuesTest.kt": 1
     },
     "clock": {
       "apps/admin/test/breakGlass.test.tsx": 2,
@@ -154,9 +151,6 @@
       "services/insights-service/src/test/kotlin/bg/taxfiller/insights/ProfitabilityFeesTest.kt": 1,
       "services/insights-service/src/test/kotlin/bg/taxfiller/insights/ReportsTest.kt": 5,
       "services/insights-service/src/test/kotlin/bg/taxfiller/insights/TodayTest.kt": 14,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/ControlsApiTest.kt": 1,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/DeliveryEventPublisherTest.kt": 3,
-      "services/notification-service/src/test/kotlin/bg/taxfiller/notification/EmailUnsubscribeTest.kt": 1,
       "services/practice-service/src/test/kotlin/bg/taxfiller/practice/AmlGateTest.kt": 1,
       "services/practice-service/src/test/kotlin/bg/taxfiller/practice/AssignmentTest.kt": 1,
       "services/practice-service/src/test/kotlin/bg/taxfiller/practice/AuthoritiesFlagOffTest.kt": 2,

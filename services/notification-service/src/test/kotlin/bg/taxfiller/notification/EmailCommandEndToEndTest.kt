@@ -88,7 +88,7 @@ class EmailCommandEndToEndTest {
     ) {
         repeat(60) {
             if (condition()) return
-            Thread.sleep(250)
+            Thread.sleep(250) // test-quality: allow-sleep polls the real Mailpit/NATS container until the message arrives
         }
         error("timed out waiting for $what")
     }
@@ -105,7 +105,7 @@ class EmailCommandEndToEndTest {
 
         // a second copy that slips past the stream (no Msg-Id) is stopped by the log
         publisher.publish(subject, "different-nats-id-" + UUID.randomUUID(), json.writeValueAsBytes(cmd))
-        Thread.sleep(1500)
+        Thread.sleep(1500) // test-quality: allow-sleep proves a negative: no second mail may appear in the real Mailpit
         mailpitCount(to) shouldBe 1
 
         val message =
