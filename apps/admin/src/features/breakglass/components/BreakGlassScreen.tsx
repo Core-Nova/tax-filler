@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { myRequests } from '../api/breakGlassApi';
 import { useActiveAccess, useList } from '../hooks/useBreakGlass';
-import { useMe } from '../../session/hooks/useSession';
+import { useMe } from '../../session';
 import { AccessBanner } from './AccessBanner';
 import { ApprovalQueue } from './ApprovalQueue';
 import { MyRequests } from './MyRequests';

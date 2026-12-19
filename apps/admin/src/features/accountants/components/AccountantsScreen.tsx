@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMe } from '../../session/hooks/useSession';
+import { useMe } from '../../session';
 import { useAccountantQueue } from '../hooks/useAccountantQueue';
 import {
   type AccountantDecision,

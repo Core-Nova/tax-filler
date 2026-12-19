@@ -51,8 +51,8 @@ pnpm --filter @taxfiller/admin build        # dist/
 ## Layout
 
 ```
-src/app/         App (session, gate, routes)          src/pages/       one thin component per route
-src/components/  AppShell and shared UI               src/api/http.ts  fetch with CSRF header, problem+json errors
+src/app/         App, AppShell (session, routes)      src/pages/       one thin component per route
+src/components/  shared UI                            src/api/http.ts  fetch with CSRF header, problem+json errors
 src/features/<feature>/{components,hooks,api,model}   session, flags, users (X16), usage (X15, X17), system (PV22), packs (CY07)
 src/styles/      global.css with the Indigo tokens (light, dark through prefers-color-scheme)
 ```

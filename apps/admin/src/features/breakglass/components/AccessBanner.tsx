@@ -1,4 +1,4 @@
-import { useMe } from '../../session/hooks/useSession';
+import { useMe } from '../../session';
 import { useNow } from '../hooks/useBreakGlass';
 import { type BreakGlassOpen, reasonLabel, timeLeft } from '../model/breakGlass';
 

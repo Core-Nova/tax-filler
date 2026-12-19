@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { AppShell } from '../components/AppShell';
+import { AppShell } from './AppShell';
 import { SessionGate } from '../features/session/components/SessionGate';
 import { SessionProvider, useMe } from '../features/session/hooks/useSession';
 import { SECTIONS, type Section, canUse } from '../features/session/model/access';

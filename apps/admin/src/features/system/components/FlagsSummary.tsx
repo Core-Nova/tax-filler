@@ -1,4 +1,4 @@
-import { useFlagList } from '../../flags/hooks/useFlags';
+import { useFlagList } from '../../flags';
 import { flagsSummary } from '../model/system';
 
 /** A short count of the feature flags in this environment, from what admin-service already serves. */

@@ -1,17 +1,7 @@
-import type { FirmService } from '../models/records.js';
+import type { FirmService, RecordCall } from '../models/records.js';
+export type { RecordCall };
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
-
-/** One call to the service that owns a record type. */
-export interface RecordCall {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  /** `/v1/<type>...` with its query string, already encoded. */
-  path: string;
-  body?: unknown;
-  headers: Record<string, string>;
-  /** Deadline of the call (composed screens: 2 s); the default of `callJson` otherwise. */
-  timeoutMs?: number;
-}
 
 /**
  * Calls to the firm services on behalf of the signed-in member: record operations and the reads the composed screens

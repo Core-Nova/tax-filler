@@ -85,3 +85,14 @@ export type Language = 'bg' | 'en';
 
 /** A 409 of the record pattern, passed to the browser unchanged. */
 export type ConflictProblem = BffFirmApi.components['schemas']['ConflictProblem'];
+
+/** One call to the service that owns a record type. */
+export interface RecordCall {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** `/v1/<type>...` with its query string, already encoded. */
+  path: string;
+  body?: unknown;
+  headers: Record<string, string>;
+  /** Deadline of the call (composed screens: 2 s); the default of `callJson` otherwise. */
+  timeoutMs?: number;
+}

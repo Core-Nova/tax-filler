@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RecordCall } from '../clients/records.js';
+import type { RecordCall } from '../models/records.js';
 import { FirmMailSettingsBody } from '../schemas/firmMail.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';

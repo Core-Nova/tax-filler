@@ -1,6 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RecordCall } from '../clients/records.js';
-import type { FirmService } from '../models/records.js';
+import type { FirmService, RecordCall } from '../models/records.js';
 import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
 import { automationsFor, workflowKinds } from '../services/workflows.js';

@@ -1,7 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { UserMenu } from '../features/session/components/UserMenu';
-import { useMe } from '../features/session/hooks/useSession';
-import { sectionsFor } from '../features/session/model/access';
+import { UserMenu, sectionsFor, useMe } from '../features/session';
 
 /** Header with the signed-in user, left navigation limited to what the role may use, and the page. */
 export function AppShell() {

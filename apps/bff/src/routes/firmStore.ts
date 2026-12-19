@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RecordCall } from '../clients/records.js';
+import type { RecordCall } from '../models/records.js';
 import {
   FileVersionBody,
   FileVersionParams,

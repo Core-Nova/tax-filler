@@ -1,7 +1,7 @@
 import { decideRequest, pendingRequests } from '../api/breakGlassApi';
 import { useCallback, useState } from 'react';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
-import { useMe } from '../../session/hooks/useSession';
+import { useMe } from '../../session';
 import { useList } from '../hooks/useBreakGlass';
 import {
   type BreakGlassSession,

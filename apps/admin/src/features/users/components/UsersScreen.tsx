@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useState } from 'react';
-import { useMe } from '../../session/hooks/useSession';
+import { useMe } from '../../session';
 import { findUsers } from '../api/usersApi';
 import { type AdminUser, problemText } from '../model/user';
 import { UserCard } from './UserCard';
