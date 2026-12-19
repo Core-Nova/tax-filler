@@ -49,14 +49,16 @@ class AutomationTest : WorkTestBase() {
                 .list()
         }
 
-    /** Makes every waiting run of [automationId] due now. */
+    private val dueCalls = java.util.concurrent.atomic.AtomicLong()
+
+    /** Makes every waiting run of [automationId] due now; each call a millisecond later than the last, so runs keep their order. */
     private fun makeDue(
         firm: String,
         automationId: String,
     ) = inFirm(firm) {
         jdbc
             .sql("update automation_run set due_at = ? where automation_id = ? and fired_at is null")
-            .param(java.sql.Timestamp.from(TEST_NOW.minusSeconds(60)))
+            .param(java.sql.Timestamp.from(TEST_NOW.minusSeconds(60).plusMillis(dueCalls.incrementAndGet())))
             .param(UUID.fromString(automationId))
             .update()
     }
