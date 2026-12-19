@@ -36,6 +36,23 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // CE05: strict, type-aware rules for the TypeScript of apps/ and packages/ (the files a tsconfig covers).
+  // Today's findings are frozen in eslint-suppressions.json; new ones fail.
+  ...tseslint.configs.strictTypeChecked.map((config) => ({
+    ...config,
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+  })),
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ['apps/bff/vitest.config.ts', 'packages/*/vitest.config.ts'],
+        },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
   {
     languageOptions: {
       globals: { ...globals.node },

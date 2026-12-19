@@ -54,7 +54,7 @@
     "migrations:check": "node --test scripts/check-migrations.test.mjs && node scripts/check-migrations.mjs",
     "lint": "node scripts/lint.mjs",
     "lint:test": "node --test scripts/lint.test.mjs scripts/sarif.test.mjs scripts/lint-checks.test.mjs",
-    "lint:ts": "eslint .",
+    "lint:ts": "node --test scripts/check-tsc.test.mjs && node scripts/check-tsc.mjs && eslint .",
     "lint:suppress-update": "eslint . --prune-suppressions",
     "lint:format": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
