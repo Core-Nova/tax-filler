@@ -86,10 +86,12 @@ class TimerTest : TimeTrackingTestBase() {
         post("timer/stop", me, emptyMap<String, Any>()).body!!["minutes"].asInt() shouldBe 10
 
         startTimer(me, mapOf("taskId" to null, "billable" to false))
+        // an hour ahead, not a second: the service counts with its own clock, so a pause between this update and the
+        // stop must not turn the zero elapsed time into one second (which rounds up to a whole step)
         inFirm(firm) {
             jdbc
                 .sql(
-                    "update running_timer set segment_started_at = now() + interval '1 second' where member_sub = ?",
+                    "update running_timer set segment_started_at = now() + interval '1 hour' where member_sub = ?",
                 ).param(me.sub)
                 .update()
         }

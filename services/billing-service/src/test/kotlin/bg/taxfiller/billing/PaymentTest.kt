@@ -4,7 +4,6 @@ import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.NotifyContract
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 
 /** Payments recorded by hand, the payments list and payment reminders. */
@@ -37,7 +36,9 @@ class PaymentTest : BillingTestBase() {
         lines[0]["actorId"].asText() shouldBe partner.sub
         val event = outboxWhere(BillingEvents.FIRM_INVOICE_PAID, "invoiceId", issued.id).single()
         event["actorId"].asText() shouldBe partner.sub
-        event.toString() shouldNotContain "120"
+        // whole values and field names only: "120" turns up inside a random id now and then
+        event.map { it.asText() }.none { it.matches(Regex("120([.,]00?)?")) } shouldBe true
+        listOf("amount", "paid", "total").none(event::has) shouldBe true
         get("payments?invoice=${issued.id}", partner).body!!["items"].size() shouldBe 2
     }
 
