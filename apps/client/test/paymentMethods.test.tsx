@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import { AppState } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import { BillingSettingsView } from '../src/features/firm/components/BillingSettingsCard';
 import {
   type MethodKind,
-  type PaymentAttempt,
   type PaymentMethodsApi,
   PaymentMethodsApiContext,
   type SavedMethod,
@@ -19,8 +19,11 @@ import {
   kindsToAdd,
   methodRow,
   paymentOnItsWay,
+  withAnswer,
 } from '../src/features/portal/model/paymentMethods';
 import { openCheckout } from '../src/features/portal/model/open';
+import type { RelayedAttempt } from '../src/features/portal/model/relayedAttempt';
+import { copy } from '../src/features/records/model/copy';
 import { Providers } from '../src/providers';
 import { renderDom } from './dom';
 import {
@@ -66,7 +69,7 @@ const mandate: SavedMethod = {
   mandateReference: 'MANDATE-0001',
   createdAt: '2026-12-01T10:00:00Z',
 };
-const attempt = (over: Partial<PaymentAttempt>): PaymentAttempt => ({
+const attempt = (over: Partial<RelayedAttempt>): RelayedAttempt => ({
   id: '00000000-0000-4000-8000-0000000000b1',
   invoiceId: 'inv',
   paymentMethodId: card.id,
@@ -240,6 +243,130 @@ describe('Invoice: pay with the saved card (AF40)', () => {
     );
     await waitFor(() => dom.getByTestId('pay'));
     expect(dom.queryByTestId('saved-payment')).toBeNull();
+  });
+});
+
+function showInvoice(methods: PaymentMethodsApi, invoice: ReturnType<typeof envelope>) {
+  return renderPortal(
+    withMethods(methods, <InvoiceScreen id={invoice.id} />),
+    fakePortalApi({ invoice: ok(invoice) }),
+  );
+}
+
+const withCard = (over: Partial<PaymentMethodsApi>) =>
+  fakeMethodsApi({ list: ok({ items: [card], offered: offer('card') }), ...over });
+
+describe('Payment attempts and the customer step (OP14)', () => {
+  const issued = envelope('invoice', {
+    number: '0000000008',
+    clientId: CLIENT_A,
+    total: { amount: '240.00', currency: 'EUR' },
+  });
+  const bank = 'https://bank.example.test/step/1';
+
+  it('reads every state of the newest attempt; an unknown reason reads as the generic text', () => {
+    const open = attemptNote([attempt({ status: 'requires_action', actionUrl: bank })], 'en');
+    expect(open).toMatchObject({ key: 'portal.attempt.requiresAction', actionUrl: bank });
+    const later = attemptNote([attempt({ status: 'requires_action' })], 'en');
+    expect(later?.key).toBe('portal.attempt.requiresActionLater');
+    expect(later?.actionUrl).toBeUndefined();
+    const auth = attemptNote(
+      [attempt({ status: 'failed', failureReason: 'authentication_failed' })],
+      'bg',
+    );
+    expect(auth?.key).toBe('portal.attempt.failed.authentication_failed');
+    const odd = attemptNote(
+      [{ ...attempt({ status: 'failed' }), failureReason: 'brand_new' as never }],
+      'en',
+    );
+    expect(odd?.key).toBe('portal.attempt.failed.other');
+    expect(paymentOnItsWay([attempt({ status: 'requires_action' })])).toBe(true);
+  });
+
+  it('puts the charge answer before a list that does not hold it yet, and never over a newer one', () => {
+    const old = attempt({ id: 'old', createdAt: '2026-12-01T10:00:00Z' });
+    const fresh = attempt({ id: 'new', createdAt: '2026-12-02T10:00:00Z' });
+    expect(withAnswer([old], fresh)).toEqual([fresh, old]);
+    expect(withAnswer([fresh], old)).toEqual([fresh]);
+    expect(withAnswer([fresh], fresh)).toEqual([fresh]);
+    expect(withAnswer([old], null)).toEqual([old]);
+  });
+
+  it('shows a decline at once, with the text of its reason', async () => {
+    const declined = attempt({
+      id: 'd1',
+      status: 'failed',
+      failureReason: 'card_declined',
+      createdAt: '2026-12-03T10:00:00Z',
+    });
+    const charge = ok(declined);
+    showInvoice(withCard({ charge, attempts: ok({ items: [] }) }), issued);
+    await waitFor(() => dom.getByTestId('pay-saved'));
+    click('pay-saved');
+    await waitFor(() =>
+      expect(text('attempt-note')).toContain(
+        copy('bg', 'portal.attempt.failed.card_declined').slice(0, 20),
+      ),
+    );
+    expect(dom.queryByTestId('pay-action')).toBeNull();
+    expect(dom.getByTestId('pay-saved')).toBeTruthy();
+  });
+
+  it('opens the bank step from the button and hides Pay while it is open', async () => {
+    const waiting = attempt({ status: 'requires_action', actionUrl: bank });
+    const attempts = ok({ items: [waiting] });
+    showInvoice(withCard({ attempts }), issued);
+    await waitFor(() => dom.getByTestId('pay-action'));
+    expect(text('attempt-note')).toContain('още една стъпка');
+    expect(dom.queryByTestId('pay-saved')).toBeNull();
+    click('pay-action');
+    expect(openCheckout).toHaveBeenCalledWith(bank);
+  });
+
+  it('without an address it says to try later and has no button', async () => {
+    showInvoice(
+      withCard({ attempts: ok({ items: [attempt({ status: 'requires_action' })] }) }),
+      issued,
+    );
+    await waitFor(() => dom.getByTestId('attempt-note'));
+    expect(text('attempt-note')).toContain('Опитай пак по-късно');
+    expect(dom.queryByTestId('pay-action')).toBeNull();
+    expect(dom.queryByTestId('pay-saved')).toBeNull();
+  });
+
+  it('a 409 payment_in_progress says so, asks again and starts no second charge', async () => {
+    const charge = vi.fn().mockRejectedValue(new ApiError(409, 'payment_in_progress'));
+    const attempts = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValue({ items: [attempt({ status: 'requires_action' })] });
+    showInvoice(withCard({ charge, attempts }), issued);
+    await waitFor(() => dom.getByTestId('pay-saved'));
+    click('pay-saved');
+    await waitFor(() =>
+      expect(text('charge-failed')).toContain(copy('bg', 'portal.methods.inProgress')),
+    );
+    await waitFor(() => expect(dom.queryByTestId('pay-saved')).toBeNull());
+    expect(charge).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the attempts again when the app comes back to the front while a payment is open', async () => {
+    const handlers: ((state: string) => void)[] = [];
+    const spy = vi.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _type: string,
+      handler: (state: string) => void,
+    ) => {
+      handlers.push(handler);
+      return { remove: vi.fn() };
+    }) as never);
+    const attempts = ok({ items: [attempt({ status: 'requires_action', actionUrl: bank })] });
+    showInvoice(withCard({ attempts }), issued);
+    await waitFor(() => dom.getByTestId('pay-action'));
+    const before = attempts.mock.calls.length;
+    handlers.forEach((handler) => handler('background'));
+    handlers.forEach((handler) => handler('active'));
+    await waitFor(() => expect(attempts.mock.calls.length).toBe(before + 1));
+    spy.mockRestore();
   });
 });
 

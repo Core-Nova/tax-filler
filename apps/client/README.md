@@ -94,8 +94,9 @@ the app's, so the flows find its fields by their visible text (Bulgarian or Engl
 Chrome first-run prompts, the permission dialog texts, the sign-in redirect, the camera shot, the scan read and the check screen),
 and whether Maestro matches `id:` to React Native `testID` on this build (it does on Android through the resource id). Missing
 testIDs that would make the flows sturdier: the e-mail and password fields and the submit button on identity's page (not in
-this app), the shutter result tile, a tile id for the first document in the list, and an id on the Continue button of Home when
-a return exists (today `start-interview` serves both, told apart by its text).
+this app), and the shutter result tile. Two ids exist for the flows: `document-tile-<index>` (position in the documents list from 0, on the
+tile's wrapper; the tiles also keep `tile-<key>`) and, on Home, `start-return` or `continue-return` on the wrapper of the main
+button (the button keeps `start-interview` for the browser specs).
 
 ## Phone and web
 

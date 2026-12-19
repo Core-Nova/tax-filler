@@ -109,6 +109,13 @@ afterEach(() => {
 });
 
 describe('picking the file', () => {
+  it('numbers the tiles of the list from 0 for the phone flows, next to the key-based id', async () => {
+    mount();
+    const first = await screen.findByTestId('document-tile-0');
+    expect(first.contains(screen.getByTestId(TILE))).toBe(true);
+    expect(has('document-tile-1')).toBe(false);
+  });
+
   it('cancelling the chooser changes nothing: the sheet stays, no message, nothing sent', async () => {
     mount();
     await openSheet();

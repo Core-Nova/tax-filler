@@ -6,6 +6,8 @@ tags:
 - launchApp:
     clearState: true
 - runFlow: ../subflows/sign-in.yaml
+- assertVisible:
+    id: start-return
 - tapOn:
     id: start-interview
 - extendedWaitUntil:
@@ -42,10 +44,11 @@ tags:
       id: home-title
     timeout: 60000
 - assertVisible:
-    id: start-interview
-    text: 'Продължи|Continue'
+    id: continue-return
+- assertNotVisible:
+    id: start-return
 - tapOn:
-    id: start-interview
+    id: continue-return
 
 # resumed on the next open question, with the earlier answers behind it
 - extendedWaitUntil:

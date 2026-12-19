@@ -60,6 +60,8 @@ tags:
     visible:
       id: documents-title
     timeout: 60000
+- assertVisible:
+    id: document-tile-0
 - runFlow:
     when:
       notVisible:

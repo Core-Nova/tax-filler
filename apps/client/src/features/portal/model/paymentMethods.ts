@@ -1,7 +1,8 @@
 import type { Language } from '../../../i18n/messages';
 import { formatMoney } from '../../finish/model/money';
 import { formatDate } from '../../firm/model/dates';
-import type { MethodKind, PaymentAttempt, SavedMethod } from '../api/paymentMethodsApi';
+import type { MethodKind, SavedMethod } from '../api/paymentMethodsApi';
+import type { RelayedAttempt } from './relayedAttempt';
 
 /** How a saved method reads on a card: brand and last four digits (or the mandate's reference), never more. */
 export interface MethodRow {
@@ -70,15 +71,28 @@ export function kindsToAdd(
   return offered.filter((kind) => !methods.some((m) => m.kind === kind && m.clientId === clientId));
 }
 
+/** The reasons that have their own text; any other reads as `other`. */
+const FAILURE_REASONS = new Set([
+  'card_declined',
+  'insufficient_funds',
+  'expired_method',
+  'mandate_revoked',
+  'authentication_failed',
+  'provider_unavailable',
+  'method_removed',
+]);
+
 /** What the invoice screen says about its latest attempt: a copy key and the values it needs. */
 export interface AttemptNote {
   key: string;
   values: Record<string, string>;
   tone: 'info' | 'error' | 'success';
+  /** Where the customer finishes the bank's step (`requires_action` only); passed on, never kept or logged. */
+  actionUrl?: string;
 }
 
 /** The newest attempt as a note; null when there is none or it was cancelled (nothing for the contact to do). */
-export function attemptNote(attempts: PaymentAttempt[], lang: Language): AttemptNote | null {
+export function attemptNote(attempts: RelayedAttempt[], lang: Language): AttemptNote | null {
   const latest = attempts[0];
   if (!latest || latest.status === 'cancelled') return null;
   const amount = formatMoney(latest.amount.amount, latest.amount.currency, lang);
@@ -93,9 +107,22 @@ export function attemptNote(attempts: PaymentAttempt[], lang: Language): Attempt
       return { key: 'portal.attempt.pending', values: { amount }, tone: 'info' };
     case 'succeeded':
       return { key: 'portal.attempt.succeeded', values: { amount }, tone: 'success' };
+    case 'requires_action':
+      return latest.actionUrl
+        ? {
+            key: 'portal.attempt.requiresAction',
+            values: { amount },
+            tone: 'info',
+            actionUrl: latest.actionUrl,
+          }
+        : { key: 'portal.attempt.requiresActionLater', values: { amount }, tone: 'info' };
     default:
       return {
-        key: `portal.attempt.failed.${latest.failureReason ?? 'other'}`,
+        key: `portal.attempt.failed.${
+          latest.failureReason && FAILURE_REASONS.has(latest.failureReason)
+            ? latest.failureReason
+            : 'other'
+        }`,
         values: { amount },
         tone: 'error',
       };
@@ -103,7 +130,17 @@ export function attemptNote(attempts: PaymentAttempt[], lang: Language): Attempt
 }
 
 /** Whether a payment with a saved method is on its way, so Pay is not offered twice. */
-export function paymentOnItsWay(attempts: PaymentAttempt[]): boolean {
-  const latest = attempts[0];
-  return latest?.status === 'pending' || latest?.status === 'scheduled';
+export function paymentOnItsWay(attempts: RelayedAttempt[]): boolean {
+  const status = attempts[0]?.status;
+  return status === 'pending' || status === 'scheduled' || status === 'requires_action';
+}
+
+/** The charge answer in front of the list while the list does not hold it yet (newest first); the list wins otherwise. */
+export function withAnswer(
+  attempts: RelayedAttempt[],
+  answer: RelayedAttempt | null,
+): RelayedAttempt[] {
+  if (!answer || attempts.some((a) => a.id === answer.id)) return attempts;
+  const newest = attempts[0];
+  return !newest || answer.createdAt >= newest.createdAt ? [answer, ...attempts] : attempts;
 }

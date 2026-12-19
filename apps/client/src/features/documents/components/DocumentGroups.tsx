@@ -36,11 +36,14 @@ function DocumentTile({
   tile,
   hit,
   groupKey,
+  index,
   props,
 }: {
   tile: Tile;
   hit: boolean;
   groupKey: string;
+  /** Position in the whole list from 0: the stable id for the phone flows, `document-tile-<index>`. */
+  index: number;
   props: DocumentGroupsProps;
 }) {
   const { t, lang } = useI18n();
@@ -50,6 +53,7 @@ function DocumentTile({
   const words = tile.state === 'slow' ? `${stateWord}. ${t('common.tryAgain')}` : stateWord;
   return (
     <View
+      testID={`document-tile-${index}`}
       onLayout={
         hit
           ? (e) => {
@@ -73,13 +77,18 @@ function DocumentTile({
   );
 }
 
+/** How many tiles the groups before group [gi] hold. */
+function tilesBefore(groups: TileGroup[], gi: number): number {
+  return groups.slice(0, gi).reduce((sum, g) => sum + g.tiles.length, 0);
+}
+
 /** The sections of the documents page: their tiles and the "Add another" buttons. */
 export function DocumentGroups(props: DocumentGroupsProps) {
   const colors = useColors();
   const { t, lang } = useI18n();
   return (
     <>
-      {props.groups.map((g) => (
+      {props.groups.map((g, gi) => (
         <View
           key={g.key}
           style={{ gap: space.md }}
@@ -91,9 +100,10 @@ export function DocumentGroups(props: DocumentGroupsProps) {
           <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
             {t(g.title)}
           </Text>
-          {g.tiles.map((tile) => (
+          {g.tiles.map((tile, ti) => (
             <DocumentTile
               key={tile.key}
+              index={tilesBefore(props.groups, gi) + ti}
               tile={tile}
               groupKey={g.key}
               props={props}

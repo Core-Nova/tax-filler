@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import {
   Card,
   LinkButton,
@@ -15,6 +16,24 @@ import { HomeReturns } from './HomeReturns';
 import { HomeStages } from './HomeStages';
 import type { CaseInfo } from '../../../interview/types';
 import type { PackJurisdiction } from '@taxfiller/api-types';
+
+/**
+ * Start or Continue. The wrapper's id tells the two states apart for the phone flows (`start-return`, `continue-return`);
+ * the button keeps `start-interview` for the browser specs.
+ */
+function MainButton({ home, onPress }: { home: HomeData | null; onPress: () => void }) {
+  const { t } = useI18n();
+  const started = hasStarted(home);
+  return (
+    <View testID={started ? 'continue-return' : 'start-return'}>
+      <PrimaryButton
+        testID="start-interview"
+        label={started ? t('home.continue') : t('home.start')}
+        onPress={onPress}
+      />
+    </View>
+  );
+}
 
 /** What the signed-in home shows; separate from the route so a test can render it with data. */
 export function HomeBody({
@@ -60,11 +79,7 @@ export function HomeBody({
       scroll
       footer={
         <>
-          <PrimaryButton
-            testID="start-interview"
-            label={hasStarted(home) ? t('home.continue') : t('home.start')}
-            onPress={onContinue}
-          />
+          <MainButton home={home} onPress={onContinue} />
           <SecondaryButton
             testID="open-documents"
             label={t('home.documents')}

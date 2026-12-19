@@ -9,7 +9,7 @@ tags:
     id: welcome-title
 - runFlow: ../subflows/sign-in.yaml
 - assertVisible:
-    id: start-interview
+    id: start-return
 - assertVisible:
     id: open-documents
 

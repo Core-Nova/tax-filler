@@ -35,6 +35,14 @@ export const paymentMethodMessages = {
       'Платежният доставчик не отговори. Опитай пак след малко.',
     'portal.attempt.failed.method_removed':
       'Начинът на плащане беше премахнат. Фактурата остава за плащане.',
+    'portal.attempt.requiresAction':
+      'Плащането на {amount} изисква още една стъпка при твоята банка. Потвърди го и се върни тук.',
+    'portal.attempt.requiresActionLater':
+      'Плащането на {amount} чака потвърждение от банката. Опитай пак по-късно.',
+    'portal.attempt.openBank': 'Продължи към банката',
+    'portal.attempt.failed.authentication_failed':
+      'Банката не потвърди плащането на {amount}. Фактурата остава за плащане.',
+    'portal.methods.inProgress': 'Вече има плащане в ход за тази фактура. Изчакай го да приключи.',
     'portal.attempt.failed.other': 'Плащането на {amount} не мина. Фактурата остава за плащане.',
     'firm.billing.settings': 'Фактуриране',
     'firm.billing.pauseOnOverdue': 'Спирай работата по клиенти с просрочени фактури',
@@ -76,6 +84,15 @@ export const paymentMethodMessages = {
       'The payment provider did not answer. Try again in a moment.',
     'portal.attempt.failed.method_removed':
       'The payment method was removed. The invoice is still to be paid.',
+    'portal.attempt.requiresAction':
+      'The payment of {amount} needs one more step with your bank. Confirm it and come back here.',
+    'portal.attempt.requiresActionLater':
+      'The payment of {amount} is waiting for confirmation from your bank. Try again later.',
+    'portal.attempt.openBank': 'Continue to your bank',
+    'portal.attempt.failed.authentication_failed':
+      'Your bank did not confirm the payment of {amount}. The invoice is still to be paid.',
+    'portal.methods.inProgress':
+      'A payment for this invoice is already in progress. Wait for it to finish.',
     'portal.attempt.failed.other':
       'The payment of {amount} did not go through. The invoice is still to be paid.',
     'firm.billing.settings': 'Billing',

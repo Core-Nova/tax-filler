@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { BffFirmApi } from '@taxfiller/api-types';
 import type { Api } from '../../../api/client';
+import type { RelayedAttempt } from '../model/relayedAttempt';
 import { useAuth } from '../../../providers';
 
 type Schemas = BffFirmApi.components['schemas'];
@@ -9,8 +10,10 @@ type Schemas = BffFirmApi.components['schemas'];
 export type SavedMethod = Schemas['SavedMethod'];
 export type SavedMethodList = Schemas['SavedMethodList'];
 export type SavedMethodSetup = Schemas['SavedMethodSetup'];
-export type PaymentAttempt = Schemas['PaymentAttempt'];
-export type PaymentAttemptList = Schemas['PaymentAttemptList'];
+export type PaymentAttempt = RelayedAttempt;
+export type PaymentAttemptList = Omit<Schemas['PaymentAttemptList'], 'items'> & {
+  items: RelayedAttempt[];
+};
 export type MethodKind = SavedMethod['kind'];
 
 /**

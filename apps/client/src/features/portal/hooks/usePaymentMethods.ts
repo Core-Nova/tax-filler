@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { errorCodeOf } from '../../../api/query/apiError';
 import { queryKeys } from '../../../api/query/keys';
 import { STALE_MS } from '../../../api/query/queryClient';
 import { useApiMutation } from '../../../api/query/useApiMutation';
+import { useRefetchOnScreenFocus } from '../../../api/query/useRefetchOnScreenFocus';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import {
   type MethodKind,
@@ -11,6 +13,7 @@ import {
   usePaymentMethodsApi,
 } from '../api/paymentMethodsApi';
 import { openCheckout } from '../model/open';
+import { paymentOnItsWay, withAnswer } from '../model/paymentMethods';
 
 /**
  * AF40: the saved cards and mandates of the contact's client groups. A refused read (the firm offers neither: 404) is
@@ -61,29 +64,50 @@ export function usePaymentMethods() {
   };
 }
 
+/** Asks again when the app comes back to the front (a phone has no window focus event; the bank's step ran elsewhere). */
+function useRefetchOnAppActive(refetch: () => unknown, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refetch();
+    });
+    return () => subscription.remove();
+  }, [refetch, enabled]);
+}
+
 /**
- * AF40: the payments of one invoice with saved methods, and paying it with a saved card. One idempotency key per
- * payment: a repeat after a lost answer is the same payment; a new key only once the answer came back.
+ * AF40, OP14: the payments of one invoice with saved methods, and paying it with a saved card. One idempotency key per
+ * payment: a repeat after a lost answer is the same payment; a new key only once the answer came back. While a payment
+ * is open (pending, or waiting for the customer's step with the bank) the attempts are asked again when the screen or the
+ * app comes back into focus; there is no timer. A charge refused with 409 `payment_in_progress` asks again at once.
  */
 export function useInvoicePayment(invoiceId: string) {
   const api = usePaymentMethodsApi();
   const key = useRef(newIdempotencyKey());
   const [problem, setProblem] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<PaymentAttempt | null>(null);
   const attempts = useQuery({
     queryKey: queryKeys.portal.attempts(invoiceId),
     queryFn: async () => (await api.attempts(invoiceId)).items,
     staleTime: STALE_MS.live,
     retry: false,
   });
+  const list = withAnswer(attempts.data ?? [], answer);
+  const open = paymentOnItsWay(list);
+  const refetch = attempts.refetch;
+  useRefetchOnScreenFocus(refetch, open);
+  useRefetchOnAppActive(refetch, open);
   const charge = useApiMutation<PaymentAttempt, string>({
     mutationFn: (methodId) => api.charge(invoiceId, methodId, key.current),
     invalidates: [queryKeys.portal.attempts(invoiceId)],
-    onSuccess: () => {
+    onSuccess: (data) => {
       key.current = newIdempotencyKey();
+      setAnswer(data);
     },
     onError: (error) => {
       if (error.status !== 0) key.current = newIdempotencyKey();
       setProblem(errorCodeOf(error));
+      if (error.code === 'payment_in_progress') void refetch();
     },
   });
   const pay = useCallback(
@@ -94,10 +118,10 @@ export function useInvoicePayment(invoiceId: string) {
     [charge],
   );
   return {
-    attempts: attempts.data ?? [],
+    attempts: list,
     paying: charge.isPending,
     problem,
     pay,
-    reload: () => void attempts.refetch(),
+    reload: () => void refetch(),
   };
 }

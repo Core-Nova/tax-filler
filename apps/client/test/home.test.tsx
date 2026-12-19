@@ -90,6 +90,10 @@ describe('Continue target', () => {
     expect(screen.queryByTestId('stage-questions')).toBeNull();
     fireEvent.click(screen.getByTestId('start-interview'));
     expect(onContinue).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('start-return').contains(screen.getByTestId('start-interview'))).toBe(
+      true,
+    );
+    expect(screen.queryByTestId('continue-return')).toBeNull();
   });
 
   it.each<[StageState[]]>([
@@ -100,6 +104,10 @@ describe('Continue target', () => {
   ])('shows Continue and every stage for %j', (states) => {
     renderBody(homeOf(states, { screen: 'review' }));
     expect(screen.getByTestId('start-interview').textContent).toBe('Продължи');
+    expect(
+      screen.getByTestId('continue-return').contains(screen.getByTestId('start-interview')),
+    ).toBe(true);
+    expect(screen.queryByTestId('start-return')).toBeNull();
     for (const id of IDS) expect(screen.getByTestId(`stage-${id}`)).toBeTruthy();
   });
 });

@@ -78,6 +78,13 @@ export const FLAG_DEFINITIONS = {
     description: 'In-app help articles and the support inbox, both managed from the admin panel',
     removeBy: '2027-12-31',
   },
+  'ops.product_analytics': {
+    default: false,
+    owner: 'platform',
+    description:
+      'Cookieless page-view counts in the self-hosted Umami; the app reads it to know whether to send a route template',
+    removeBy: '2027-12-31',
+  },
   'identity.phone_number': {
     default: false,
     owner: 'identity',

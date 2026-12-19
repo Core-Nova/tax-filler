@@ -9,12 +9,14 @@ import { usePaymentMethods, useInvoicePayment } from '../hooks/usePaymentMethods
 import { usePortal } from '../hooks/PortalProvider';
 import { clientIds } from '../model/entities';
 import {
+  type AttemptNote,
   attemptNote,
   cardOf,
   kindsToAdd,
   methodRow,
   paymentOnItsWay,
 } from '../model/paymentMethods';
+import { openCheckout } from '../model/open';
 
 function MethodLine({
   method,
@@ -126,15 +128,19 @@ export function SavedPaymentView({
   note,
   payable,
   paying,
-  failed,
+  problem,
   onPay,
+  onAction,
 }: {
   card: SavedMethod | undefined;
-  note: { key: string; values: Record<string, string>; tone: 'info' | 'error' | 'success' } | null;
+  note: AttemptNote | null;
   payable: boolean;
   paying: boolean;
-  failed: boolean;
+  /** The problem code of the last charge (null when it started); `payment_in_progress` has its own text. */
+  problem: string | null;
   onPay: () => void;
+  /** Opens the bank's step at the address of the note. */
+  onAction: (url: string) => void;
 }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -150,9 +156,20 @@ export function SavedPaymentView({
           {copyOf(note.key, note.values)}
         </Text>
       ) : null}
-      {failed ? (
+      {note?.actionUrl ? (
+        <PrimaryButton
+          testID="pay-action"
+          label={copyOf('portal.attempt.openBank')}
+          onPress={() => note.actionUrl && onAction(note.actionUrl)}
+        />
+      ) : null}
+      {problem ? (
         <Text testID="charge-failed" color={colors.error} accessibilityRole="alert">
-          {copyOf('portal.methods.chargeFailed')}
+          {copyOf(
+            problem === 'payment_in_progress'
+              ? 'portal.methods.inProgress'
+              : 'portal.methods.chargeFailed',
+          )}
         </Text>
       ) : null}
       {card && payable ? (
@@ -188,8 +205,9 @@ export function SavedPaymentSection({
       note={attemptNote(payment.attempts, lang)}
       payable={payable && !paymentOnItsWay(payment.attempts)}
       paying={payment.paying}
-      failed={payment.problem !== null}
+      problem={payment.problem}
       onPay={() => card && payment.pay(card.id)}
+      onAction={(url) => void openCheckout(url)}
     />
   );
 }
