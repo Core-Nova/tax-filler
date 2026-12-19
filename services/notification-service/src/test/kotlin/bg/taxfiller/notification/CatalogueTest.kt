@@ -11,6 +11,7 @@ import bg.taxfiller.notification.service.NoticeRenderer
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.core.io.DefaultResourceLoader
@@ -88,6 +89,25 @@ class CatalogueTest {
         catalogue.find("billing.invoice.overdue_lead")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.debit_notice")!!.linkRefs() shouldBe listOf("invoiceId")
         catalogue.find("billing.invoice.payment_failed")!!.linkRefs() shouldBe listOf("invoiceId")
+    }
+
+    @Test
+    fun `the fee letter notice is for portal contacts, links to the proposal and has no placeholders in either language`() {
+        val entry = catalogue.find("practice.proposal.fee_letter")!!
+        entry.audience shouldBe Audience.CONTACT
+        entry.isUrgent shouldBe false
+        entry.linkRefs() shouldBe listOf("proposalId")
+        val renderer = NoticeRenderer()
+        val refs = mapOf("proposalId" to "p1", "clientId" to "c1", "letterId" to "l1")
+        TemplateLocale.entries.forEach { locale ->
+            val text = renderer.render(catalogue, entry, locale, refs)
+            text.path shouldBe "/portal/proposals/p1"
+            listOf(text.title, text.body).forEach { it shouldNotContain "{" }
+            listOf(text.title, text.body).forEach { it shouldNotContain "€" }
+            listOf(text.title, text.body).forEach { it.any(Char::isDigit) shouldBe false }
+        }
+        renderer.render(catalogue, entry, TemplateLocale.BG, refs).body shouldContain "писмо"
+        renderer.render(catalogue, entry, TemplateLocale.EN, refs).title shouldContain "letter"
     }
 
     @Test

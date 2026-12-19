@@ -579,6 +579,24 @@ notices:
         body: 'Sign in, read the proposal and accept or decline it.',
       }
 
+  # AF36: a renewal proposal with a fee-change letter is sent to the client (refs: proposalId, clientId, letterId). No amounts, no names.
+
+  practice.proposal.fee_letter:
+    audience: contact
+    label: { bg: 'Писмо за промяна на възнаграждението', en: 'Letter about a change of fees' }
+    channels: { in_app: true, push: true, email: true, sms: false, viber: false }
+    link: /portal/proposals/{proposalId}
+    bg:
+      {
+        title: 'Писмо за промяна на възнагражденията',
+        body: 'Счетоводителят ви изпрати писмо за промяна на възнагражденията. Влезте, за да го прочетете.',
+      }
+    en:
+      {
+        title: 'A letter about a change of fees',
+        body: 'Your accountant sent a letter about a change of fees. Sign in to read it.',
+      }
+
   practice.proposal.expired:
     audience: member
     label: { bg: 'Предложение с изтекъл срок', en: 'Proposal expired' }

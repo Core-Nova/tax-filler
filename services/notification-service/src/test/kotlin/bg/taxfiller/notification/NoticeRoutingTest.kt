@@ -147,6 +147,41 @@ class NoticeRoutingTest {
         push.sent.last().data["url"]!! shouldContain "taxfiller://portal/requests/"
     }
 
+    private fun feeLetterRefs(): Map<String, String> =
+        listOf("proposalId", "clientId", "letterId").associateWith { UUID.randomUUID().toString() }
+
+    @Test
+    fun `a fee letter notice reaches a portal contact on the channels of the sibling proposal notice`() {
+        val contact = contact()
+        val refs = feeLetterRefs()
+        val sibling = send("practice.proposal.reminder", listOf(contact), refs = refs)
+        val event = send("practice.proposal.fee_letter", listOf(contact), refs = refs)
+        statuses(event) shouldBe statuses(sibling)
+        statuses(event) shouldBe mapOf("in_app" to "sent", "push" to "sent", "email" to "sent")
+        val mail = email.to(directory.points.getValue(contact).email!!).last()
+        mail.html shouldContain "http://localhost:8082/portal/proposals/${refs.getValue("proposalId")}"
+        push.sent.last().data["url"]!! shouldContain "taxfiller://portal/proposals/"
+    }
+
+    @Test
+    fun `a fee letter notice follows the preferences and quiet hours of the contact`() {
+        val contact = contact()
+        preferences.update(
+            contact,
+            PreferenceChange(
+                null,
+                true,
+                QuietHours(LocalTime.of(22, 0), LocalTime.of(7, 0)),
+                listOf(ChannelSetting("practice.proposal.fee_letter", Channel.EMAIL, false)),
+            ),
+        )
+        clock.now = Instant.parse("2026-12-09T21:30:00Z") // 23:30 in Sofia
+        val refs = feeLetterRefs()
+        val event = send("practice.proposal.fee_letter", listOf(contact), refs = refs)
+        statuses(event) shouldBe mapOf("in_app" to "sent", "push" to "scheduled")
+        email.to(directory.points.getValue(contact).email!!).shouldBeEmpty()
+    }
+
     @Test
     fun `an unknown key is refused and counted and nothing is recorded or sent`() {
         val contact = contact()
