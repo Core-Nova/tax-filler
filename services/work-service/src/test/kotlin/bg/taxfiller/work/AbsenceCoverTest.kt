@@ -14,7 +14,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** Absence and cover (AF05): which member gets a task the system makes, and how the returning member finds it. */
@@ -23,7 +22,7 @@ class AbsenceCoverTest : WorkTestBase() {
 
     @Autowired lateinit var routing: AbsenceRouting
 
-    private val today = AbsenceCover.dayOf(Instant.now())
+    private val today = AbsenceCover.dayOf(TEST_NOW)
 
     private fun command(
         assignee: Member,
@@ -31,7 +30,7 @@ class AbsenceCoverTest : WorkTestBase() {
         chosen: Boolean? = null,
     ) = CreateTask(
         UUID.randomUUID(),
-        Instant.now(),
+        TEST_NOW,
         UUID.fromString(assignee.firm),
         assignee.sub,
         UUID.randomUUID(),
@@ -105,7 +104,7 @@ class AbsenceCoverTest : WorkTestBase() {
         val off =
             MemberDeactivated(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 boriss,

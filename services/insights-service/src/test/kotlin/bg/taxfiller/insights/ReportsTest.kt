@@ -14,7 +14,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -37,7 +36,7 @@ class ReportsTest : InsightsTestBase() {
         val event =
             FirmInvoiceEvent(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(spec.invoiceId),
@@ -199,7 +198,7 @@ class ReportsTest : InsightsTestBase() {
         val legacy =
             mapOf(
                 "eventId" to someone(),
-                "occurredAt" to Instant.now().toString(),
+                "occurredAt" to TEST_NOW.toString(),
                 "firmId" to firm,
                 "invoiceId" to invoiceId,
                 "clientId" to someone(),
@@ -237,9 +236,9 @@ class ReportsTest : InsightsTestBase() {
         val done = job(firm, JobSpec(client, "invoiced", me.sub, due = today.plusDays(1)))
         job(firm, JobSpec(client, "in_progress", me.sub, due = today.plusDays(5)))
         val deadline = UUID.randomUUID()
-        val alert = DeadlineAlert(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, deadline, 1, UUID.fromString(missed))
+        val alert = DeadlineAlert(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, deadline, 1, UUID.fromString(missed))
         deliver(WorkEvents.DEADLINE_MISSED, alert)
-        val soon = DeadlineAlert(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), 1, UUID.fromString(done))
+        val soon = DeadlineAlert(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.randomUUID(), 1, UUID.fromString(done))
         deliver(WorkEvents.DEADLINE_DUE_SOON, soon)
 
         val outcomes = rows(report(partner, "deadlines", "?from=${today.minusDays(5)}&to=${today.plusDays(10)}")).single()
@@ -263,7 +262,7 @@ class ReportsTest : InsightsTestBase() {
         val firm = newFirm()
         val partner = partner(firm)
         val event =
-            AmlFileEvent(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), UUID.randomUUID(), "high")
+            AmlFileEvent(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.randomUUID(), UUID.randomUUID(), "high")
         deliver(ComplianceEvents.AML_SUBMITTED, event)
         rows(report(partner, "aml")).map { "${it["state"].asText()}:${it["files"].asInt()}" } shouldContainExactly listOf("submitted:1")
         report(member(firm, "read-only"), "aml").run {

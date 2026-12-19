@@ -18,7 +18,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -43,7 +42,7 @@ class IsolationAndEventsTest : InsightsTestBase() {
         val doc =
             bg.taxfiller.messaging.SearchDocChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 "client",
@@ -56,7 +55,7 @@ class IsolationAndEventsTest : InsightsTestBase() {
         val missed =
             bg.taxfiller.messaging.DeadlineAlert(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -89,7 +88,7 @@ class IsolationAndEventsTest : InsightsTestBase() {
         val off =
             MemberDeactivated(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -120,6 +119,7 @@ class IsolationAndEventsTest : InsightsTestBase() {
                     sent += subject to String(data)
                 }
             }
+        // test-quality: allow-clock the relay compares next_attempt_at, which the database sets with its own now()
         val relay = OutboxRelay(outbox, publisher, TemplateTransactionRunner(tx), Clock.systemUTC())
         while (relay.runOnce() > 0) {
             // drain every pending row, other tests' included
@@ -137,7 +137,7 @@ class IsolationAndEventsTest : InsightsTestBase() {
         val stored =
             JobStatusChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),

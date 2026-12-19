@@ -8,7 +8,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.util.UUID
 
 /** `GET /v1/planner` (the week per day and each member's capacity) and `GET /v1/search` (the search index), filtered by access. */
@@ -24,7 +23,7 @@ class PlannerAndSearchTest : InsightsTestBase() {
         val event =
             SearchDocChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 type,
@@ -96,9 +95,9 @@ class PlannerAndSearchTest : InsightsTestBase() {
         absenceHours(partner) shouldBe "8.00"
         read("planner", partner).body!!["items"].size() shouldBe 1
 
-        val early = gone.copy(eventId = UUID.randomUUID(), absenceId = UUID.randomUUID(), occurredAt = Instant.now())
+        val early = gone.copy(eventId = UUID.randomUUID(), absenceId = UUID.randomUUID(), occurredAt = TEST_NOW)
         back(early)
-        deliver(FirmEvents.ABSENCE_SET, early.copy(occurredAt = Instant.now()))
+        deliver(FirmEvents.ABSENCE_SET, early.copy(occurredAt = TEST_NOW))
         absenceHours(partner) shouldBe "8.00"
     }
 

@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** billing-service's issued invoice moves the filed jobs it bills to `invoiced` (AX10), once, and nothing else. */
@@ -32,7 +31,7 @@ class InvoicedJobsTest : WorkTestBase() {
         vararg jobs: String,
     ) = FirmInvoiceEvent(
         UUID.randomUUID(),
-        Instant.now(),
+        TEST_NOW,
         UUID.fromString(firm),
         someone(),
         UUID.randomUUID(),

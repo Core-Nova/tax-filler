@@ -5,7 +5,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
-import java.time.Instant
 
 /** The provider's inbound webhook: signature, time, token, size, repeats, threads, paused mailboxes and sealed bodies. */
 class InboundTest : ConversationTestBase() {
@@ -30,7 +29,7 @@ class InboundTest : ConversationTestBase() {
         inbound(token, body, secret = "some-other-secret").status shouldBe 401
         inbound(token, body, signature = "0".repeat(64)).status shouldBe 401
         inbound(token, body, signature = "not-hex").status shouldBe 401
-        inbound(token, body, timestamp = Instant.now().minusSeconds(600).toString()).status shouldBe 401
+        inbound(token, body, timestamp = TEST_NOW.minusSeconds(600).toString()).status shouldBe 401
         inbound(token, body, timestamp = "yesterday").status shouldBe 401
         val refused = inbound("x".repeat(43), body)
         refused.status shouldBe 404

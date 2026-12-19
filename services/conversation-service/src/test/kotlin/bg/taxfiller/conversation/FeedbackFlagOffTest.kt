@@ -7,7 +7,6 @@ import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** AF43: with `firm.feedback` off (the default) no request is made and its routes answer 404, though `firm.conversation` is on. */
@@ -22,7 +21,7 @@ class FeedbackFlagOffTest : ConversationTestBase() {
         val event =
             JobStatusChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),

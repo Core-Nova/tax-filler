@@ -16,7 +16,6 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -46,10 +45,10 @@ class PlanningIsolationTest : WorkTestBase() {
         create("automations", partner, rule).status shouldBe 201
         newJob(partner, extra = mapOf("preparerId" to partner.sub))
         val membership = UUID.randomUUID()
-        val joined = MemberJoined(UUID.randomUUID(), Instant.now(), firmId, firmId, membership, UUID.randomUUID(), listOf("assistant"))
+        val joined = MemberJoined(UUID.randomUUID(), TEST_NOW, firmId, firmId, membership, UUID.randomUUID(), listOf("assistant"))
         members.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(joined), joined.eventId.toString(), 1))
         val day = LocalDate.parse("2026-12-21")
-        val away = MemberAbsenceSet(UUID.randomUUID(), Instant.now(), firmId, firmId, membership, UUID.randomUUID(), day, day, null)
+        val away = MemberAbsenceSet(UUID.randomUUID(), TEST_NOW, firmId, firmId, membership, UUID.randomUUID(), day, day, null)
         members.onAbsenceSet(Event(FirmEvents.ABSENCE_SET, json.writeValueAsBytes(away), away.eventId.toString(), 1))
         val tables = listOf("deadline", "time_entry", "timesheet", "automation", "automation_run", "member_directory", "member_absence")
         tables.forEach { table ->

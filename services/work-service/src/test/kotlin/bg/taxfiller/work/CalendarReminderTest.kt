@@ -6,7 +6,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 /** AF16: meeting reminders: due ones go once through the notification catalogue, ids only, members and contacts apart. */
@@ -14,7 +13,7 @@ class CalendarReminderTest : CalendarTestBase() {
     @Autowired lateinit var sweeper: MeetingReminderService
 
     private fun soon(minutes: Long): Pair<String, String> {
-        val start = Instant.now().plus(minutes, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS)
+        val start = TEST_NOW.plus(minutes, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS)
         return start.toString() to start.plus(30, ChronoUnit.MINUTES).toString()
     }
 

@@ -91,8 +91,7 @@ class ThreadStatesTest : ConversationTestBase() {
             jdbc
                 .sql("update thread set data = jsonb_set(data, '{waitingSince}', to_jsonb(?::text)) where id = ?")
                 .params(
-                    java.time.Instant
-                        .now()
+                    TEST_NOW
                         .minusSeconds(5 * 3600)
                         .toString(),
                     UUID.fromString(threadId),

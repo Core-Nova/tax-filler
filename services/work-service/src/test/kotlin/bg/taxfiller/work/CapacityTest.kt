@@ -8,7 +8,6 @@ import bg.taxfiller.work.event.MemberEventsListener
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -32,7 +31,7 @@ class CapacityTest : WorkTestBase() {
         val joined =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 firmId,
                 UUID.fromString(partner.sub),
                 membership,
@@ -43,7 +42,7 @@ class CapacityTest : WorkTestBase() {
         val away =
             MemberAbsenceSet(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 firmId,
                 UUID.fromString(accountant.sub),
                 membership,

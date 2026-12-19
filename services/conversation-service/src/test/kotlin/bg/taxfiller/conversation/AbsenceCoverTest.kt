@@ -13,7 +13,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -21,7 +20,7 @@ import java.util.UUID
 class AbsenceCoverTest : ConversationTestBase() {
     @Autowired lateinit var sweep: SnoozeSweepService
 
-    private val today = AbsenceCover.dayOf(Instant.now())
+    private val today = AbsenceCover.dayOf(TEST_NOW)
 
     private fun event(
         subject: String,
@@ -41,7 +40,7 @@ class AbsenceCoverTest : ConversationTestBase() {
     ): MemberAbsenceSet {
         val firm = UUID.fromString(who.firm)
         val event =
-            MemberAbsenceSet(UUID.randomUUID(), Instant.now(), firm, UUID.randomUUID(), membership, UUID.randomUUID(), from, to, cover)
+            MemberAbsenceSet(UUID.randomUUID(), TEST_NOW, firm, UUID.randomUUID(), membership, UUID.randomUUID(), from, to, cover)
         announce(event)
         return event
     }
@@ -50,7 +49,7 @@ class AbsenceCoverTest : ConversationTestBase() {
         absence: MemberAbsenceSet,
         firm: UUID = absence.firmId,
     ) {
-        val event = MemberAbsenceRemoved(UUID.randomUUID(), Instant.now(), firm, absence.actorId, absence.memberId, absence.absenceId)
+        val event = MemberAbsenceRemoved(UUID.randomUUID(), TEST_NOW, firm, absence.actorId, absence.memberId, absence.absenceId)
         memberEvents.onAbsenceRemoved(event(FirmEvents.ABSENCE_REMOVED, event, event.eventId))
     }
 
@@ -63,13 +62,13 @@ class AbsenceCoverTest : ConversationTestBase() {
         val path = "triage-items/${item.id}"
         val filed = if (clientId == null) item else postAt("$path/file", assignee, item.ifMatch(), mapOf("clientId" to clientId))
         val assigned = postAt("$path/assign", assignee, filed.ifMatch(), mapOf("assigneeId" to assignee.sub))
-        val until = Instant.now().plusSeconds(3600).toString()
+        val until = TEST_NOW.plusSeconds(3600).toString()
         val snoozed = postAt("$path/snooze", assignee, assigned.ifMatch(), mapOf("until" to until))
         snoozed.status shouldBe 200
         inFirm(assignee.firm) {
             jdbc
                 .sql("update triage_item set data = jsonb_set(data, '{snoozedUntil}', to_jsonb(?::text)) where id = ?")
-                .params(Instant.now().minusSeconds(5).toString(), UUID.fromString(item.id))
+                .params(TEST_NOW.minusSeconds(5).toString(), UUID.fromString(item.id))
                 .update()
         }
         return snoozed
@@ -147,7 +146,7 @@ class AbsenceCoverTest : ConversationTestBase() {
         val off =
             MemberDeactivated(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 boriss,
@@ -193,7 +192,7 @@ class AbsenceCoverTest : ConversationTestBase() {
         val announced =
             MemberAbsenceSet(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),

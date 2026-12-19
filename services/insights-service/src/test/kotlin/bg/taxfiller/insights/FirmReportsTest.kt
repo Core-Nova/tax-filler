@@ -10,7 +10,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /** AF26: overdue work, deadlines in the next 30 days, clients waiting on documents and response times. */
@@ -101,9 +100,9 @@ class FirmReportsTest : InsightsTestBase() {
         restrict(firm, hidden, someone())
         val first = someone()
         val second = someone()
-        request(firm, client, first, true, Instant.now().minusSeconds(5 * 86_400))
-        request(firm, client, second, true, Instant.now().minusSeconds(2 * 86_400))
-        request(firm, hidden, someone(), true, Instant.now().minusSeconds(86_400))
+        request(firm, client, first, true, TEST_NOW.minusSeconds(5 * 86_400))
+        request(firm, client, second, true, TEST_NOW.minusSeconds(2 * 86_400))
+        request(firm, hidden, someone(), true, TEST_NOW.minusSeconds(86_400))
 
         // a restricted client group the caller is not assigned to is left out, as everywhere else
         val outsider = report(accountant(firm), "documents-waiting")
@@ -116,15 +115,15 @@ class FirmReportsTest : InsightsTestBase() {
         answer.body!!["totals"]["requests"].asText() shouldBe "2"
         rows(report(partner, "documents-waiting", "?client=${someone()}")).shouldBeEmpty()
 
-        request(firm, client, first, false, Instant.now().minusSeconds(3600))
+        request(firm, client, first, false, TEST_NOW.minusSeconds(3600))
         val mine = "?client=$client"
         rows(report(partner, "documents-waiting", mine)).single()["openRequests"].asInt() shouldBe 1
-        request(firm, client, second, false, Instant.now())
+        request(firm, client, second, false, TEST_NOW)
         rows(report(partner, "documents-waiting", mine)).shouldBeEmpty()
-        request(firm, client, second, true, Instant.now().plusSeconds(60))
+        request(firm, client, second, true, TEST_NOW.plusSeconds(60))
         rows(report(partner, "documents-waiting", mine)).single()["openRequests"].asInt() shouldBe 1
         // an older event arriving late changes nothing
-        request(firm, client, second, false, Instant.now().minusSeconds(86_400))
+        request(firm, client, second, false, TEST_NOW.minusSeconds(86_400))
         rows(report(partner, "documents-waiting", mine)).single()["openRequests"].asInt() shouldBe 1
     }
 
@@ -133,7 +132,7 @@ class FirmReportsTest : InsightsTestBase() {
         val firm = newFirm()
         val partner = partner(firm)
         val me = accountant(firm)
-        val start = Instant.now().minusSeconds(10 * 3600)
+        val start = TEST_NOW.minusSeconds(10 * 3600)
         val fast = someone()
         val slow = someone()
         val open = someone()
@@ -164,7 +163,7 @@ class FirmReportsTest : InsightsTestBase() {
         val other = accountant(firm)
         rows(report(other, "response-times")).shouldBeEmpty()
         rows(report(me, "response-times")).single()["handled"].asInt() shouldBe 2
-        val yesterday = LocalDate.now().minusDays(3)
+        val yesterday = today.minusDays(3)
         rows(report(partner, "response-times", "?from=$yesterday&to=$yesterday")).single()["handled"].asInt() shouldBe 0
     }
 }

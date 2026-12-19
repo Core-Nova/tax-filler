@@ -5,13 +5,12 @@ import bg.taxfiller.work.service.AbsenceCoverService
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 
 /** Absence cover for open tasks (AF05, flag `firm.absence_cover`): the sweep moves what falls due while away, the hand-back lists it. */
 class AbsenceHandBackTest : WorkTestBase() {
     @Autowired lateinit var cover: AbsenceCoverService
 
-    private val today = AbsenceCover.dayOf(Instant.now())
+    private val today = AbsenceCover.dayOf(TEST_NOW)
 
     private fun task(
         who: Member,

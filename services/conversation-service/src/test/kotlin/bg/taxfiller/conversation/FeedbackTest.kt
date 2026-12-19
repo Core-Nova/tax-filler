@@ -15,7 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.put
-import java.time.Instant
+import java.sql.Timestamp
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** AF43: a rating after a filed job or a firm reply, one prompt a day, 7 days to change it, the comment sealed, ids and score in events. */
@@ -35,7 +36,7 @@ class FeedbackTest : ConversationTestBase() {
         val event =
             JobStatusChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 job,
@@ -131,7 +132,7 @@ class FeedbackTest : ConversationTestBase() {
         rate(me, id, 5).body!!.has("comment") shouldBe false
         outboxWhere(ConversationEvents.FEEDBACK_RATED, "firmId", firm).map { it["score"].asInt() } shouldBe listOf(2, 5)
 
-        inFirm(firm) { jdbc.sql("update feedback set rated_at = now() - interval '8 days'").update() }
+        inFirm(firm) { jdbc.sql("update feedback set rated_at = ?").param(Timestamp.from(TEST_NOW.minus(8, ChronoUnit.DAYS))).update() }
         rate(me, id, 1).code shouldBe "feedback_closed"
         prompt(me).body!!["recent"].isNull shouldBe true
         outboxWhere(ConversationEvents.FEEDBACK_RATED, "firmId", firm).size shouldBe 2
@@ -143,7 +144,9 @@ class FeedbackTest : ConversationTestBase() {
         val client = someone()
         val me = contact(firm, client)
         val older = filed(firm, client)
-        inFirm(firm) { jdbc.sql("update feedback set requested_at = now() - interval '2 hours'").update() }
+        inFirm(
+            firm,
+        ) { jdbc.sql("update feedback set requested_at = ?").param(Timestamp.from(TEST_NOW.minus(2, ChronoUnit.HOURS))).update() }
         val newer = filed(firm, client)
 
         val shown = prompt(me).body!!["pending"]
@@ -154,7 +157,13 @@ class FeedbackTest : ConversationTestBase() {
 
         inFirm(firm) { jdbc.sql("update feedback_prompt_day set day = day - 1").update() }
         prompt(me).body!!["pending"]["subjectId"].asText() shouldBe older.toString()
-        inFirm(firm) { jdbc.sql("update feedback set requested_at = now() - interval '15 days' where score is null").update() }
+        inFirm(firm) {
+            jdbc
+                .sql(
+                    "update feedback set requested_at = ? where score is null",
+                ).param(Timestamp.from(TEST_NOW.minus(15, ChronoUnit.DAYS)))
+                .update()
+        }
         inFirm(firm) { jdbc.sql("update feedback_prompt_day set day = day - 1").update() }
         prompt(me).body!!["pending"].isNull shouldBe true
     }

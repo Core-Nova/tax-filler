@@ -15,7 +15,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.test.web.servlet.get
 import java.math.BigDecimal
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -43,7 +42,7 @@ class FirmFinanceReportsTest : InsightsTestBase() {
     ): String {
         val id = someone()
         val event =
-            FirmInvoiceEvent(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.fromString(id), UUID.fromString(client))
+            FirmInvoiceEvent(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.fromString(id), UUID.fromString(client))
         deliver(subject, event)
         billing.amounts[UUID.fromString(id)] = Money(BigDecimal(amount), currency)
         return id
@@ -121,7 +120,7 @@ class FirmFinanceReportsTest : InsightsTestBase() {
             BillingEvents.FIRM_INVOICE_CREDITED,
             FirmInvoiceEvent(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(credited),

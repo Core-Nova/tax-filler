@@ -32,7 +32,7 @@ abstract class BookingTestBase : WorkTestBase() {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),

@@ -33,7 +33,7 @@ abstract class TimeTrackingTestBase : WorkTestBase() {
                 .single()
         }
 
-    protected fun today(): LocalDate = LocalDate.now()
+    protected fun today(): LocalDate = LocalDate.now(FIXED_CLOCK)
 
     protected fun thisWeek(): String =
         bg.taxfiller.work.model.IsoWeeks

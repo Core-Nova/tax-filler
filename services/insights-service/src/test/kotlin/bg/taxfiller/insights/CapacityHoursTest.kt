@@ -17,7 +17,7 @@ class CapacityHoursTest : InsightsTestBase() {
         firm: String,
         member: String?,
         hours: String?,
-        at: Instant = Instant.now(),
+        at: Instant = TEST_NOW,
     ) = deliver(
         WorkEvents.CAPACITY_CHANGED,
         CapacityChanged(UUID.randomUUID(), at, UUID.fromString(firm), null, member, hours?.let(::BigDecimal)),
@@ -49,7 +49,7 @@ class CapacityHoursTest : InsightsTestBase() {
         val firm = newFirm()
         val partner = partner(firm)
         val me = someone()
-        val first = Instant.now().minusSeconds(60)
+        val first = TEST_NOW.minusSeconds(60)
         set(firm, me, "20", first)
         set(firm, me, "20", first)
         capacity(partner, me) shouldBe "20.00"

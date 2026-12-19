@@ -7,7 +7,6 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.util.UUID
 
 /** A firm with one active member: nobody else can review, so they approve their own work and the history says so. */
@@ -18,7 +17,7 @@ class SoleMemberTest : WorkTestBase() {
     ) {
         val firm = UUID.fromString(who.firm)
         val event =
-            MemberDeactivated(UUID.randomUUID(), Instant.now(), firm, UUID.randomUUID(), membership, UUID.fromString(who.sub), null)
+            MemberDeactivated(UUID.randomUUID(), TEST_NOW, firm, UUID.randomUUID(), membership, UUID.fromString(who.sub), null)
         memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
     }
 

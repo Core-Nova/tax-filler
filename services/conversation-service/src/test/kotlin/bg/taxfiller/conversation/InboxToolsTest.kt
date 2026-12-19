@@ -14,7 +14,6 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -152,13 +151,13 @@ class InboxToolsTest : ConversationTestBase() {
         val firm = newFirm()
         val accountant = accountant(firm)
         val item = newItem(accountant)
-        val snoozed = command(item, accountant, "snooze", mapOf("until" to Instant.now().plusSeconds(3600).toString()))
+        val snoozed = command(item, accountant, "snooze", mapOf("until" to TEST_NOW.plusSeconds(3600).toString()))
         snoozed.status shouldBe 200
         get("triage-items?status=snoozed", accountant).body!!["items"].size() shouldBe 1
         inFirm(firm) {
             jdbc
                 .sql("update triage_item set data = jsonb_set(data, '{snoozedUntil}', to_jsonb(?::text)) where id = ?")
-                .params(Instant.now().minusSeconds(5).toString(), UUID.fromString(item.id))
+                .params(TEST_NOW.minusSeconds(5).toString(), UUID.fromString(item.id))
                 .update()
         }
         sweep.runOnce(100)

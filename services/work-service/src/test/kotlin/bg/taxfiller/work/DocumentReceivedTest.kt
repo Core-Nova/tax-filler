@@ -7,7 +7,6 @@ import bg.taxfiller.work.event.WorkCommandListener
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** document-service's `document.received` marks the request item received (AX11), only where it matches, once. */
@@ -40,7 +39,7 @@ class DocumentReceivedTest : WorkTestBase() {
         val event =
             DocumentReceived(
                 eventId,
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 someone(),
                 document,

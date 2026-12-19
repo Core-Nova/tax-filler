@@ -106,8 +106,8 @@ class CalendarRsvpTest : CalendarTestBase() {
                 "calendar/meetings",
                 organiser,
                 meetingBody(
-                    "2026-12-01T08:00:00Z",
-                    "2026-12-01T09:00:00Z",
+                    "2026-06-01T08:00:00Z",
+                    "2026-06-01T09:00:00Z",
                     mapOf(
                         "attendees" to listOf(attendee(guest)),
                     ),

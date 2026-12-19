@@ -37,8 +37,8 @@ class BookingTest : BookingTestBase() {
         slots.first { it["memberId"].asText() == bystander.sub }["role"].asText() shouldBe "team"
         val starts = slots.map { Instant.parse(it["start"].asText()) }
         starts shouldBe starts.sorted()
-        (starts.first() >= Instant.now().plusSeconds(23 * 3600)) shouldBe true
-        (starts.last() <= Instant.now().plusSeconds(29L * 24 * 3600)) shouldBe true
+        (starts.first() >= TEST_NOW.plusSeconds(23 * 3600)) shouldBe true
+        (starts.last() <= TEST_NOW.plusSeconds(29L * 24 * 3600)) shouldBe true
         get("portal/booking/slots?clientId=$client", contact).body!!["timeZone"].asText() shouldBe "Europe/Sofia"
     }
 
@@ -198,14 +198,14 @@ class BookingTest : BookingTestBase() {
                 Instant.parse(slot["start"].asText()).plusSeconds(600).toString(),
             )
         book(contact, client, off).code shouldBe "slot_unavailable"
-        val past = slot.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>().put("start", Instant.now().plusSeconds(3600).toString())
+        val past = slot.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>().put("start", TEST_NOW.plusSeconds(3600).toString())
         book(contact, client, past).code shouldBe "slot_unavailable"
         val notTeam = slot.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>().put("memberId", outsider.sub)
         book(contact, client, notTeam).code shouldBe "slot_unavailable"
         val faraway =
             slot.deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>().put(
                 "start",
-                Instant.now().plusSeconds(90L * 86400).toString(),
+                TEST_NOW.plusSeconds(90L * 86400).toString(),
             )
         book(contact, client, faraway).code shouldBe "slot_unavailable"
         book(contact, client, slot).status shouldBe 201
@@ -284,7 +284,7 @@ class BookingTest : BookingTestBase() {
         val later = book(contact, client, slotsOf(contact, client).first())
         later.status shouldBe 201
         later.body!!["canChange"].asBoolean() shouldBe true
-        (Instant.parse(later.body!!["changeUntil"].asText()) > Instant.now()) shouldBe true
+        (Instant.parse(later.body!!["changeUntil"].asText()) > TEST_NOW) shouldBe true
         post("portal/booking/meetings/${later.id}/cancel", contact, emptyMap<String, String>()).status shouldBe 200
     }
 
@@ -431,7 +431,7 @@ class BookingTest : BookingTestBase() {
         val client = someone()
         val contact = contact(firm, client, listOf("upload"))
         assign(firm, client, lead)
-        val day = LocalDate.now(sofia).plusDays(10)
+        val day = LocalDate.now(FIXED_CLOCK.withZone(sofia)).plusDays(10)
         val one = slotsOf(contact, client, "&from=$day&to=$day")
         one.isEmpty() shouldBe false
         one.all { local(it).toLocalDate() == day } shouldBe true

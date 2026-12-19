@@ -16,10 +16,15 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `conversation`, created on an older volume by
@@ -81,8 +86,29 @@ const val SCHEDULE_OFF = "taxfiller.conversation.mail.schedule-enabled=false"
 const val INBOUND_SECRET = "test-inbound-secret-not-real"
 const val SECRET_ON = "taxfiller.conversation.inbound.signing-secret=$INBOUND_SECRET"
 
+/** The time every test lives in: a fixed mid-day in June, the same result at any hour and on any date. */
+val TEST_NOW: Instant = Instant.parse("2026-06-15T09:00:00Z")
+
+/** The service's clock in tests: starts at [TEST_NOW] and moves on a millisecond at each reading, so records made one after the other differ in time. */
+class TickingClock(
+    start: Instant,
+) : Clock() {
+    private val ticks = AtomicLong()
+    private val first = start
+
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = first.plusMillis(ticks.getAndIncrement())
+}
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun testClock(): Clock = TickingClock(TEST_NOW)
+
     @Bean
     fun testTokens() = TestTokens()
 

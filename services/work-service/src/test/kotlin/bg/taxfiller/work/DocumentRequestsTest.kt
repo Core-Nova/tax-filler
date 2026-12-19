@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -59,7 +58,7 @@ class DocumentRequestsTest : WorkTestBase() {
         val event =
             DocumentReceived(
                 id,
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 someone(),
                 UUID.randomUUID(),
@@ -96,7 +95,7 @@ class DocumentRequestsTest : WorkTestBase() {
     private fun remindedFor(request: String) =
         outboxWhere("notify.requested", "eventKey", "work.request.reminder").filter { it["refs"]["requestId"].asText() == request }
 
-    private val today = AbsenceCover.dayOf(Instant.now())
+    private val today = AbsenceCover.dayOf(TEST_NOW)
 
     @Test
     fun `lines keep their kind, period, note and required, and a request needs a required line`() {

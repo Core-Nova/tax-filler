@@ -22,7 +22,7 @@ class FeedbackReportsTest : InsightsTestBase() {
         client: String,
         member: String?,
         score: Int,
-        stamp: Pair<Instant, UUID> = Instant.now() to UUID.randomUUID(),
+        stamp: Pair<Instant, UUID> = TEST_NOW to UUID.randomUUID(),
     ): UUID {
         val (at, feedback) = stamp
         val event =
@@ -62,7 +62,7 @@ class FeedbackReportsTest : InsightsTestBase() {
         rate(firm, client, ann.sub, 2)
         rate(firm, client, bob.sub, 3)
         rate(firm, client, null, 1)
-        rate(firm, client, bob.sub, 1, Instant.now().minusSeconds(40 * 86_400) to UUID.randomUUID())
+        rate(firm, client, bob.sub, 1, TEST_NOW.minusSeconds(40 * 86_400) to UUID.randomUUID())
 
         val answer = report(partner, "satisfaction-by-member")
         answer.status shouldBe 200
@@ -90,15 +90,15 @@ class FeedbackReportsTest : InsightsTestBase() {
         val open = someone()
         val hidden = someone()
         restrict(firm, hidden, someone())
-        val changed = rate(firm, open, me.sub, 2, Instant.now().minusSeconds(600) to UUID.randomUUID())
+        val changed = rate(firm, open, me.sub, 2, TEST_NOW.minusSeconds(600) to UUID.randomUUID())
         rate(firm, open, me.sub, 4)
         rate(firm, hidden, me.sub, 1)
-        rate(firm, open, me.sub, 5, Instant.now().minusSeconds(3600) to changed)
-        rate(firm, open, me.sub, 1, Instant.now().minusSeconds(86_400) to changed)
+        rate(firm, open, me.sub, 5, TEST_NOW.minusSeconds(3600) to changed)
+        rate(firm, open, me.sub, 1, TEST_NOW.minusSeconds(86_400) to changed)
 
         val answer = report(partner, "satisfaction-by-client")
         rows(report(me, "satisfaction-by-client")).single()["average"].asText() shouldBe "3.00"
-        rate(firm, open, me.sub, 5, Instant.now().plusSeconds(5) to changed)
+        rate(firm, open, me.sub, 5, TEST_NOW.plusSeconds(5) to changed)
         val line = rows(report(me, "satisfaction-by-client")).single()
         line["clientId"].asText() shouldBe open
         line["ratings"].asInt() shouldBe 2

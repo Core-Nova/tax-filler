@@ -21,7 +21,6 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.Instant
 import java.util.UUID
 
 /** `firm.work` at its registry default (off): every `/v1` route answers 404, health and `/version` still answer. */
@@ -68,7 +67,7 @@ class FlagOffTest {
         val signed =
             ProposalSigned(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 firm,
                 null,
                 UUID.randomUUID(),

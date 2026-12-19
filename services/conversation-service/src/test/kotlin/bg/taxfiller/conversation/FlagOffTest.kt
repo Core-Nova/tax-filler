@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.Instant
 import java.util.HexFormat
 import java.util.UUID
 
@@ -80,8 +79,8 @@ class FlagOffTest {
         }
         val body =
             """{"messageId":"<x@example.test>","from":"anna@example.test",""" +
-                """"to":["office@example.test"],"receivedAt":"${Instant.now()}"}"""
-        val timestamp = Instant.now().toString()
+                """"to":["office@example.test"],"receivedAt":"${TEST_NOW}"}"""
+        val timestamp = TEST_NOW.toString()
         val signature = HexFormat.of().formatHex(HmacInboundSignature.sign(INBOUND_SECRET, timestamp, body.toByteArray()))
         mvc
             .post("/v1/inbound/$token") {

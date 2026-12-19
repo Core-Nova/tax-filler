@@ -87,6 +87,7 @@ class HttpBillingTotalsTest {
         }
         shouldThrow<BillingUnavailableException> { billing().totals(id, null) }
         respond = {
+            // test-quality: allow-sleep the fake server must answer slower than the client timeout (150 ms)
             Thread.sleep(600)
             200 to """{"items":[]}"""
         }

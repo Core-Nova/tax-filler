@@ -29,7 +29,6 @@ import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
-import java.time.Instant
 import java.util.Base64
 import java.util.HexFormat
 import java.util.UUID
@@ -197,7 +196,7 @@ class FirmMailTest : ConversationTestBase() {
 
     private fun raw(
         message: String,
-        timestamp: String = Instant.now().toString(),
+        timestamp: String = TEST_NOW.toString(),
         secret: String = INBOUND_SECRET,
     ): MockHttpServletResponse {
         val bytes = message.toByteArray()

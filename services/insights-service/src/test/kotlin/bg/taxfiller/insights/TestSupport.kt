@@ -13,6 +13,9 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -104,8 +107,16 @@ class FakeTimeValues : TimeValues {
     }
 }
 
+/** The time every test lives in: a fixed mid-day in June, the same result at any hour and on any date. */
+val TEST_NOW: Instant = Instant.parse("2026-06-15T09:00:00Z")
+val FIXED_CLOCK: Clock = Clock.fixed(TEST_NOW, ZoneOffset.UTC)
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun fixedClock(): Clock = FIXED_CLOCK
+
     @Bean
     @Primary
     fun fakeTimeValues() = FakeTimeValues()

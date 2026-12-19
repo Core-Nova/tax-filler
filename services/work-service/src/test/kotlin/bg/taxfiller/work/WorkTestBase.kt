@@ -30,7 +30,6 @@ import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -170,7 +169,7 @@ abstract class WorkTestBase {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -287,7 +286,7 @@ abstract class WorkTestBase {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),
@@ -305,7 +304,7 @@ abstract class WorkTestBase {
         val event =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 membership,
@@ -326,7 +325,7 @@ abstract class WorkTestBase {
     ): MemberAbsenceSet {
         val firm = UUID.fromString(who.firm)
         val event =
-            MemberAbsenceSet(UUID.randomUUID(), Instant.now(), firm, UUID.randomUUID(), membership, UUID.randomUUID(), from, to, cover)
+            MemberAbsenceSet(UUID.randomUUID(), TEST_NOW, firm, UUID.randomUUID(), membership, UUID.randomUUID(), from, to, cover)
         announce(event)
         return event
     }
@@ -340,7 +339,7 @@ abstract class WorkTestBase {
         absence: MemberAbsenceSet,
         firm: UUID = absence.firmId,
     ) {
-        val event = MemberAbsenceRemoved(UUID.randomUUID(), Instant.now(), firm, absence.actorId, absence.memberId, absence.absenceId)
+        val event = MemberAbsenceRemoved(UUID.randomUUID(), TEST_NOW, firm, absence.actorId, absence.memberId, absence.absenceId)
         memberEvents.onAbsenceRemoved(Event(FirmEvents.ABSENCE_REMOVED, json.writeValueAsBytes(event), event.eventId.toString(), 1))
     }
 

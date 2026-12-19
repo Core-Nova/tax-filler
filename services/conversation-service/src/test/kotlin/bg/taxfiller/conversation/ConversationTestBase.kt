@@ -28,7 +28,6 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.support.TransactionTemplate
-import java.time.Instant
 import java.util.HexFormat
 import java.util.UUID
 
@@ -243,14 +242,14 @@ abstract class ConversationTestBase {
             "to" to listOf("office@example.test"),
             "subject" to "Example subject",
             "text" to "Example body text",
-            "receivedAt" to Instant.now().toString(),
+            "receivedAt" to TEST_NOW.toString(),
         ) + extra
 
     /** The provider's webhook call for [token], signed with [secret] at [timestamp]. */
     protected fun inbound(
         token: String,
         body: Map<String, Any?>,
-        timestamp: String = Instant.now().toString(),
+        timestamp: String = TEST_NOW.toString(),
         secret: String = INBOUND_SECRET,
         signature: String? = null,
     ): MockHttpServletResponse {
@@ -284,7 +283,7 @@ abstract class ConversationTestBase {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),
@@ -302,7 +301,7 @@ abstract class ConversationTestBase {
         val event =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 membership,
@@ -322,7 +321,7 @@ abstract class ConversationTestBase {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),

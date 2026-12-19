@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
-import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -79,16 +78,16 @@ class TriageTest : ConversationTestBase() {
             assigned,
             accountant,
             "snooze",
-            mapOf("until" to Instant.now().minusSeconds(60).toString()),
+            mapOf("until" to TEST_NOW.minusSeconds(60).toString()),
         ).body!!["errors"][0]["code"].asText() shouldBe
             "not_in_future"
-        val snoozed = command(assigned, accountant, "snooze", mapOf("until" to Instant.now().plus(1, ChronoUnit.HOURS).toString()))
+        val snoozed = command(assigned, accountant, "snooze", mapOf("until" to TEST_NOW.plus(1, ChronoUnit.HOURS).toString()))
         snoozed.body!!["status"]["key"].asText() shouldBe "snoozed"
         val done = command(snoozed, accountant, "done", mapOf("resolution" to "archived"))
         done.body!!["status"]["key"].asText() shouldBe "done"
         done.body!!["data"]["resolution"].asText() shouldBe "archived"
         done.body!!["data"].has("snoozedUntil") shouldBe false
-        command(done, accountant, "snooze", mapOf("until" to Instant.now().plusSeconds(600).toString())).code shouldBe
+        command(done, accountant, "snooze", mapOf("until" to TEST_NOW.plusSeconds(600).toString())).code shouldBe
             "transition_not_allowed"
         command(done, accountant, "done", mapOf("resolution" to "replied")).code shouldBe "transition_not_allowed"
         val reopened = command(done, accountant, "assign", mapOf("assigneeId" to reception.sub))
@@ -115,13 +114,13 @@ class TriageTest : ConversationTestBase() {
         val accountant = accountant(newFirm())
         val item = newItem(accountant)
         val assigned = command(item, accountant, "assign", mapOf("assigneeId" to accountant.sub))
-        val snoozed = command(assigned, accountant, "snooze", mapOf("until" to Instant.now().plusSeconds(3600).toString()))
+        val snoozed = command(assigned, accountant, "snooze", mapOf("until" to TEST_NOW.plusSeconds(3600).toString()))
         sweep.runOnce(100)
         get("triage-items/${item.id}", accountant).body!!["status"]["key"].asText() shouldBe "snoozed"
         inFirm(accountant.firm) {
             jdbc
                 .sql("update triage_item set data = jsonb_set(data, '{snoozedUntil}', to_jsonb(?::text)) where id = ?")
-                .params(Instant.now().minusSeconds(5).toString(), UUID.fromString(snoozed.id))
+                .params(TEST_NOW.minusSeconds(5).toString(), UUID.fromString(snoozed.id))
                 .update()
         }
         (sweep.runOnce(100) >= 1) shouldBe true

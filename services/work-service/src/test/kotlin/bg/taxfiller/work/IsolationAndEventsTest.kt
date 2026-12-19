@@ -25,7 +25,6 @@ import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -110,14 +109,14 @@ class IsolationAndEventsTest : WorkTestBase() {
         val job = newJob(partner)
         val user = UUID.fromString(accountant.sub)
         val firmId = UUID.fromString(firm)
-        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, null)
+        val off = MemberDeactivated(UUID.randomUUID(), TEST_NOW, firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, null)
         members.onDeactivated(event(FirmEvents.MEMBER_DEACTIVATED, off, off.eventId))
         get("jobs/${job.id}", accountant).code shouldBe "member_inactive"
         get("tasks", accountant).code shouldBe "member_inactive"
         val on =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 firmId,
                 UUID.fromString(partner.sub),
                 UUID.randomUUID(),
@@ -137,7 +136,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         val vat = SignedEngagement(UUID.randomUUID(), entity, "vat_monthly", "2026-12")
         val annual = SignedEngagement(UUID.randomUUID(), entity, "annual_accounts", "2026")
         val signed =
-            ProposalSigned(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), client, listOf(vat, annual))
+            ProposalSigned(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.randomUUID(), client, listOf(vat, annual))
         practice.onProposalSigned(event(PracticeEvents.PROPOSAL_SIGNED, signed, signed.eventId))
         practice.onProposalSigned(event(PracticeEvents.PROPOSAL_SIGNED, signed, signed.eventId))
         val again = signed.copy(eventId = UUID.randomUUID())
@@ -156,7 +155,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         val command =
             CreateFromTemplate(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -184,7 +183,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         val command =
             CreateTask(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 accountant.sub,
                 taskId,
@@ -227,7 +226,7 @@ class IsolationAndEventsTest : WorkTestBase() {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -262,6 +261,7 @@ class IsolationAndEventsTest : WorkTestBase() {
                     sent += Triple(subject, messageId, String(data))
                 }
             }
+        // test-quality: allow-clock the relay compares next_attempt_at, which the database sets with its own now()
         val relay = OutboxRelay(outbox, publisher, TemplateTransactionRunner(tx), Clock.systemUTC())
         while (relay.runOnce() > 0) {
             // drain every pending row, other tests' included

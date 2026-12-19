@@ -17,7 +17,6 @@ import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.time.temporal.IsoFields
 import java.util.UUID
 
@@ -34,7 +33,7 @@ class TodayTest : InsightsTestBase() {
         val event =
             ApprovalRequested(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 by,
                 approvalId,
@@ -53,7 +52,7 @@ class TodayTest : InsightsTestBase() {
         val event =
             TimesheetSubmitted(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 memberId,
                 UUID.fromString(memberId),
@@ -72,7 +71,7 @@ class TodayTest : InsightsTestBase() {
         val event =
             FirmInvoiceEvent(
                 eventId = UUID.randomUUID(),
-                occurredAt = Instant.now(),
+                occurredAt = TEST_NOW,
                 firmId = UUID.fromString(firm),
                 actorId = null,
                 invoiceId = invoiceId,
@@ -99,7 +98,7 @@ class TodayTest : InsightsTestBase() {
         approvalAsked(firm, other.sub, client)
         deliver(
             WorkEvents.APPROVAL_ANSWERED,
-            ApprovalAnswered(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, answered, UUID.fromString(client), "approved"),
+            ApprovalAnswered(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, answered, UUID.fromString(client), "approved"),
         )
         weekSubmitted(firm, me.sub, 150)
 
@@ -125,7 +124,7 @@ class TodayTest : InsightsTestBase() {
         val firm = newFirm()
         val me = accountant(firm)
         val client = someone()
-        val now = Instant.now()
+        val now = TEST_NOW
         val jobId = job(firm, JobSpec(client, "in_progress", me.sub, null, today, at = now))
         job(firm, JobSpec(client, "in_progress", me.sub, null, today, jobId = jobId, at = now))
         job(firm, JobSpec(client, "filed", me.sub, null, today, jobId = jobId, at = now.minusSeconds(60)))
@@ -216,7 +215,7 @@ class TodayTest : InsightsTestBase() {
         val aml = UUID.randomUUID()
         deliver(
             ComplianceEvents.AML_SUBMITTED,
-            AmlFileEvent(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, aml, UUID.fromString(client), "low"),
+            AmlFileEvent(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, aml, UUID.fromString(client), "low"),
         )
         weekSubmitted(firm, accountant.sub, 60)
 
@@ -235,7 +234,7 @@ class TodayTest : InsightsTestBase() {
         today(accountant).count("waitingForMyReview.timesheets") shouldBe 0
         deliver(
             ComplianceEvents.AML_APPROVED,
-            AmlFileEvent(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), partner.sub, aml, UUID.fromString(client), "low"),
+            AmlFileEvent(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), partner.sub, aml, UUID.fromString(client), "low"),
         )
         today(partner).count("risk.amlDue") shouldBe 0
     }
@@ -247,12 +246,12 @@ class TodayTest : InsightsTestBase() {
         val client = someone()
         val jobId = job(firm, JobSpec(client, "in_progress", me.sub, null, today.plusDays(30)))
         val missed =
-            DeadlineAlert(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), 2, UUID.fromString(jobId))
+            DeadlineAlert(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.randomUUID(), 2, UUID.fromString(jobId))
         deliver(WorkEvents.DEADLINE_MISSED, missed)
         val poa =
             PoaExpiring(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -263,7 +262,7 @@ class TodayTest : InsightsTestBase() {
         val later =
             PoaExpiring(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -285,19 +284,28 @@ class TodayTest : InsightsTestBase() {
         val me = accountant(firm)
         val item = UUID.randomUUID()
         val f = UUID.fromString(firm)
-        deliver(ConversationEvents.TRIAGE_ITEM_CREATED, TriageItemCreated(UUID.randomUUID(), Instant.now(), f, null, item, "email"))
+        deliver(ConversationEvents.TRIAGE_ITEM_CREATED, TriageItemCreated(UUID.randomUUID(), TEST_NOW, f, null, item, "email"))
         today(me).count("myWork.triage") shouldBe 0
-        val assigned = TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, item, "assigned", me.sub, null)
+        val assigned = TriageItemChanged(UUID.randomUUID(), TEST_NOW.plusSeconds(1), f, me.sub, item, "assigned", me.sub, null)
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assigned)
         today(me).count("myWork.triage") shouldBe 1
         today(member(firm, "read-only"), me.sub).status shouldBe 403
         val hidden = someone()
         val other =
-            TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, UUID.randomUUID(), "assigned", me.sub, UUID.fromString(hidden))
+            TriageItemChanged(
+                UUID.randomUUID(),
+                TEST_NOW.plusSeconds(1),
+                f,
+                me.sub,
+                UUID.randomUUID(),
+                "assigned",
+                me.sub,
+                UUID.fromString(hidden),
+            )
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, other)
         restrict(firm, hidden, someone())
         today(me).count("myWork.triage") shouldBe 1
-        val done = TriageItemChanged(UUID.randomUUID(), Instant.now(), f, me.sub, item, "done", me.sub, null)
+        val done = TriageItemChanged(UUID.randomUUID(), TEST_NOW.plusSeconds(2), f, me.sub, item, "done", me.sub, null)
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, done)
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assigned)
         today(me).count("myWork.triage") shouldBe 0

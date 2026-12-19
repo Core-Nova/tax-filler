@@ -73,7 +73,7 @@ class MailTest : ConversationTestBase() {
         val accountant = accountant(firm)
         val mailbox = liveMailbox(partner(firm))
         val key = someone()
-        val serverFields = mapOf("authorId" to someone(), "sentAt" to Instant.now().toString())
+        val serverFields = mapOf("authorId" to someone(), "sentAt" to TEST_NOW.toString())
         val client = someone()
         val created = draft(accountant, mailbox, client, serverFields, key)
         created.status shouldBe 201
@@ -251,8 +251,8 @@ class MailTest : ConversationTestBase() {
         val accountant = accountant(firm)
         val mailbox = liveMailbox(partner)
         val mail = draft(accountant, mailbox)
-        send(mail, accountant, Instant.now().minusSeconds(5)).body!!["errors"][0]["code"].asText() shouldBe "not_in_future"
-        val later = Instant.now().plus(1, ChronoUnit.HOURS)
+        send(mail, accountant, TEST_NOW.minusSeconds(5)).body!!["errors"][0]["code"].asText() shouldBe "not_in_future"
+        val later = TEST_NOW.plus(1, ChronoUnit.HOURS)
         val scheduled = send(mail, accountant, later)
         scheduled.body!!["status"]["key"].asText() shouldBe "scheduled"
         scheduled.body!!["data"]["sendAt"].asText() shouldBe later.toString()
@@ -290,7 +290,7 @@ class MailTest : ConversationTestBase() {
         inFirm(firm) {
             jdbc
                 .sql("update mail set data = jsonb_set(data, '{sendAt}', to_jsonb(?::text)) where id = ?")
-                .params(Instant.now().minusSeconds(1).toString(), UUID.fromString(id))
+                .params(TEST_NOW.minusSeconds(1).toString(), UUID.fromString(id))
                 .update()
         }
     }

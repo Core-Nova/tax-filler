@@ -19,7 +19,6 @@ import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -76,14 +75,14 @@ class IsolationAndEventsTest : ConversationTestBase() {
         val item = newItem(partner)
         val user = UUID.fromString(accountant.sub)
         val firmId = UUID.fromString(firm)
-        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, null)
+        val off = MemberDeactivated(UUID.randomUUID(), TEST_NOW, firmId, UUID.fromString(partner.sub), UUID.randomUUID(), user, null)
         members.onDeactivated(event(FirmEvents.MEMBER_DEACTIVATED, off, off.eventId))
         get("triage-items/${item.id}", accountant).code shouldBe "member_inactive"
         get("mailboxes", accountant).code shouldBe "member_inactive"
         val on =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 firmId,
                 UUID.fromString(partner.sub),
                 UUID.randomUUID(),
@@ -100,7 +99,7 @@ class IsolationAndEventsTest : ConversationTestBase() {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -135,6 +134,7 @@ class IsolationAndEventsTest : ConversationTestBase() {
                     sent += Triple(subject, messageId, String(data))
                 }
             }
+        // test-quality: allow-clock the relay compares next_attempt_at, which the database sets with its own now()
         val relay = OutboxRelay(outbox, publisher, TemplateTransactionRunner(tx), Clock.systemUTC())
         while (relay.runOnce() > 0) {
             // drain every pending row, other tests' included

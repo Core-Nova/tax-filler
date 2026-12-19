@@ -46,7 +46,7 @@ data class JobSpec(
     val reviewer: String? = null,
     val due: LocalDate? = null,
     val jobId: String = someone(),
-    val at: Instant = Instant.now(),
+    val at: Instant = TEST_NOW,
 )
 
 /** A job's plan as `work.job.planned.v1` names it. */
@@ -112,7 +112,7 @@ abstract class InsightsTestBase {
 
     @Autowired lateinit var billing: FakeBillingTotals
 
-    protected val today: LocalDate get() = LocalDate.now(ZONE)
+    protected val today: LocalDate get() = LocalDate.now(FIXED_CLOCK.withZone(ZONE))
 
     protected fun newFirm(): String = someone()
 
@@ -183,7 +183,7 @@ abstract class InsightsTestBase {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),
@@ -199,7 +199,7 @@ abstract class InsightsTestBase {
         val event =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 membership,
@@ -228,7 +228,7 @@ abstract class InsightsTestBase {
         val event =
             JobPlanned(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(spec.jobId),
@@ -250,7 +250,7 @@ abstract class InsightsTestBase {
         val event =
             TimeEntryChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 spec.member,
                 UUID.fromString(spec.entryId),
@@ -276,7 +276,7 @@ abstract class InsightsTestBase {
         val event =
             MemberAbsenceSet(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 membership,
@@ -295,7 +295,7 @@ abstract class InsightsTestBase {
         firm: UUID = absence.firmId,
     ) {
         val event =
-            MemberAbsenceRemoved(UUID.randomUUID(), Instant.now(), firm, absence.actorId, absence.memberId, absence.absenceId)
+            MemberAbsenceRemoved(UUID.randomUUID(), TEST_NOW, firm, absence.actorId, absence.memberId, absence.absenceId)
         deliver(FirmEvents.ABSENCE_REMOVED, event)
     }
 

@@ -92,6 +92,7 @@ class HttpTimeValuesTest {
     @Test
     fun `a slow work-service is unavailable, not waited for`() {
         respond = {
+            // test-quality: allow-sleep the fake server must answer slower than the client timeout
             Thread.sleep(600)
             200 to timeValues("")
         }

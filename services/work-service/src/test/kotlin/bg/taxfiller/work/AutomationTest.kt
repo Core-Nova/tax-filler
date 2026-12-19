@@ -11,7 +11,6 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** Automation rules: the record pattern, the rule language's checks, and runs at once, later and again. */
@@ -56,7 +55,8 @@ class AutomationTest : WorkTestBase() {
         automationId: String,
     ) = inFirm(firm) {
         jdbc
-            .sql("update automation_run set due_at = now() - interval '1 minute' where automation_id = ? and fired_at is null")
+            .sql("update automation_run set due_at = ? where automation_id = ? and fired_at is null")
+            .param(java.sql.Timestamp.from(TEST_NOW.minusSeconds(60)))
             .param(UUID.fromString(automationId))
             .update()
     }
@@ -164,7 +164,7 @@ class AutomationTest : WorkTestBase() {
         val action = mapOf("command" to "work.create_from_template", "params" to mapOf("serviceKey" to "onboarding", "period" to "2027"))
         val automation = create("automations", partner, rule("proposal.signed", action = action))
         val client = UUID.randomUUID()
-        val signed = ProposalSigned(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), null, UUID.randomUUID(), client, emptyList())
+        val signed = ProposalSigned(UUID.randomUUID(), TEST_NOW, UUID.fromString(firm), null, UUID.randomUUID(), client, emptyList())
         val event = Event(PracticeEvents.PROPOSAL_SIGNED, json.writeValueAsBytes(signed), signed.eventId.toString(), 1)
         practice.onProposalSigned(event)
         practice.onProposalSigned(event)

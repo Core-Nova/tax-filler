@@ -8,7 +8,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import java.time.Instant
 import java.util.UUID
 
 /** billing-service's "pause on overdue" (AX10): an overdue invoice holds its client group's new jobs until paid or credited. */
@@ -23,7 +22,7 @@ class BillingHoldTest : WorkTestBase() {
         days: Int? = null,
     ) = FirmInvoiceEvent(
         UUID.randomUUID(),
-        Instant.now(),
+        TEST_NOW,
         UUID.fromString(firm),
         null,
         invoice,

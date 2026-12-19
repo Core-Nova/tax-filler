@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
-import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -26,7 +25,7 @@ import java.util.UUID
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class AbsenceNoticeTest : ConversationTestBase() {
-    private val today = AbsenceCover.dayOf(Instant.now())
+    private val today = AbsenceCover.dayOf(TEST_NOW)
 
     private fun leadOf(
         firm: String,
@@ -37,7 +36,7 @@ class AbsenceNoticeTest : ConversationTestBase() {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(client),
@@ -61,7 +60,7 @@ class AbsenceNoticeTest : ConversationTestBase() {
         val event =
             MemberAbsenceSet(
                 UUID.randomUUID(),
-                Instant.now(),
+                TEST_NOW,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 membership,
@@ -215,7 +214,7 @@ class AbsenceNoticeTest : ConversationTestBase() {
         val scene = Scene(absent = false, named = false)
         val firmId = UUID.fromString(scene.firm)
         val user = UUID.fromString(scene.lead.sub)
-        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), firmId, user, scene.leadMembership, user, null)
+        val off = MemberDeactivated(UUID.randomUUID(), TEST_NOW, firmId, user, scene.leadMembership, user, null)
         memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 1))
         val before = mailServer.sent.size
         scene.reply() shouldBe 202
