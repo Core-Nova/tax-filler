@@ -17,6 +17,8 @@ import bg.taxfiller.compliance.model.ReviewPolicy
 import bg.taxfiller.compliance.model.RiskRatings
 import bg.taxfiller.compliance.model.RiskScoring
 import bg.taxfiller.compliance.model.ScreeningProvider
+import bg.taxfiller.compliance.repository.ClientStatusStore
+import bg.taxfiller.compliance.repository.JdbcClientStatusRepository
 import bg.taxfiller.compliance.repository.JdbcRecordRepository
 import bg.taxfiller.compliance.repository.JdbcSweepRepository
 import bg.taxfiller.compliance.repository.JdbcTrainingLogRepository
@@ -70,7 +72,10 @@ class ComplianceConfig {
     ): RecordStore = RecordStore(repository, repository, rows, ActivityLog(jdbc), IdempotencyStore(jdbc, clock))
 
     @Bean
-    fun clientReferences(guard: PermissionGuard): ClientReferences = ClientReferences(guard)
+    fun clientReferences(
+        guard: PermissionGuard,
+        statuses: ClientStatusStore,
+    ): ClientReferences = ClientReferences(guard, statuses)
 
     /** AES-256-GCM under the field keys; the development key only behind a plain-http issuer (local runs and tests). */
     @Bean
@@ -115,13 +120,18 @@ class ComplianceConfig {
         events: ComplianceEventRecorder,
     ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, sealed, events)
 
+    /** What practice-service last reported about each client's status. */
+    @Bean
+    fun clientStatusStore(jdbc: JdbcClient): ClientStatusStore = JdbcClientStatusRepository(jdbc)
+
     @Bean
     fun amlFileRules(
         parts: AmlFileParts,
         policy: ReviewPolicy,
+        retention: RetentionPolicy,
         clock: Clock,
         json: ObjectMapper,
-    ): RecordRules = AmlFileRules(parts, policy, clock, json)
+    ): RecordRules = AmlFileRules(parts, policy, retention, clock, json)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean
@@ -209,7 +219,8 @@ class ComplianceConfig {
         commands: RecordCommandService,
         ports: SweepPorts,
         policy: RetentionPolicy,
-    ): RetentionService = RetentionService(core, commands, ports, policy)
+        statuses: ClientStatusStore,
+    ): RetentionService = RetentionService(core, commands, ports, policy, statuses)
 
     /** The one `ResourceOwnerLoader`: the `/{id}` record or training entry in the caller's active firm. */
     @Bean

@@ -1,9 +1,11 @@
 package bg.taxfiller.compliance.service
 
+import bg.taxfiller.compliance.entity.ClientStatusRow
 import bg.taxfiller.compliance.model.Caller
 import bg.taxfiller.compliance.model.RecordKind
 import bg.taxfiller.compliance.model.StoredRecord
 import bg.taxfiller.compliance.model.ValidationFailedException
+import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.security.authz.Decision
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.security.authz.Permission
@@ -21,7 +23,14 @@ import java.util.UUID
  */
 class ClientReferences(
     val guard: PermissionGuard,
+    private val statuses: ClientStatusStore,
 ) {
+    /** The status practice-service last reported for client group [clientId], or null when none was reported. */
+    fun statusOf(
+        firmId: UUID,
+        clientId: UUID,
+    ): ClientStatusRow? = statuses.find(firmId, clientId)
+
     /** Fails unless [caller] holds [permission] on client group [clientId] of their firm; [field] names it in the error. */
     fun requireClient(
         caller: Caller,

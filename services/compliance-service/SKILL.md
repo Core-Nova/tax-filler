@@ -93,8 +93,9 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
 - **Retention** (`RetentionService`): `practice.client.status_changed.v1` to `former` sets `keepUntil` = that day
   (Europe/Sofia) + `retention.period` (`P5Y` `[verify]`) on every file of the client, by the system with a history
   line; back from `former` removes it; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
-  passed, with its sealed answers and owners, its reminders and its history lines. A file created for a client already
-  former gets no `keepUntil` (practice does not take new work for former clients).
+  passed, with its sealed answers and owners, its reminders and its history lines. The status and its event time are kept
+  in `client_status` (V4, older or repeated events change nothing), so a file created for a client already former gets
+  the same `keepUntil` on create, whichever of event and file came first (clients that became former before V4 are unknown).
 - **Sweeps across firms.** Like work-service's automation sweep: each names itself for the transaction
   (`app.review_sweep`, `app.retention_sweep`), which opens a read-only `for select` policy (`aml_file_review_sweep`,
   `aml_review_reminder_review_sweep`, `aml_file_retention_sweep`) on just the rows it looks for; every change then

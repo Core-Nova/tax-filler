@@ -218,7 +218,62 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         inFirm(null) { jdbc.sql("select count(*) from sealed_content").query(Int::class.java).single() } shouldBe 0
     }
 
+    @Test
+    fun `a file created for a client who is already former gets keepUntil from the moment it became former`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        statusChanged(firm, client, "client", "former", ENDED)
+        val file = newFile(accountant, low, client)
+        get("aml-files/${file.id}", accountant).body!!["data"]["keepUntil"].asText() shouldBe "2020-03-11"
+        val active = newFile(accountant, low)
+        get("aml-files/${active.id}", accountant).body!!["data"].has("keepUntil") shouldBe false
+    }
+
+    @Test
+    fun `a replayed or older status event neither moves keepUntil nor changes the file`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        statusChanged(firm, client, "client", "former", ENDED)
+        val file = newFile(accountant, low, client)
+        val before = get("aml-files/${file.id}", accountant)
+        statusChanged(firm, client, "client", "former", ENDED.plusSeconds(86_400L * 400))
+        statusChanged(firm, client, "client", "former", ENDED.minusSeconds(86_400L * 400))
+        val after = get("aml-files/${file.id}", accountant)
+        after.version shouldBe before.version
+        after.body!!["data"]["keepUntil"].asText() shouldBe "2020-03-11"
+    }
+
+    @Test
+    fun `a client who returns to active loses keepUntil on the file made while former`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        statusChanged(firm, client, "client", "former", ENDED)
+        val file = newFile(accountant, low, client)
+        statusChanged(firm, client, "former", "client", ENDED.plusSeconds(86_400L * 30))
+        get("aml-files/${file.id}", accountant).body!!["data"].has("keepUntil") shouldBe false
+        newFile(accountant, low, someone()).let { get("aml-files/${it.id}", accountant).status shouldBe 200 }
+    }
+
+    @Test
+    fun `the sweep deletes a file created for a former client once the period has passed`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = someone()
+        statusChanged(firm, client, "client", "former", ENDED)
+        val file = newFile(accountant, low, client)
+        while (retention.runOnce(BATCH) == BATCH) {
+            // other tests' files may be past their retention as well
+        }
+        get("aml-files/${file.id}", accountant).status shouldBe 404
+    }
+
     private companion object {
         const val BATCH = 50
+
+        /** Long enough ago that keepUntil (2020-03-11, five years later) is past whatever day the tests run. */
+        val ENDED: Instant = Instant.parse("2015-03-10T22:30:00Z")
     }
 }

@@ -5,8 +5,10 @@ import bg.taxfiller.compliance.event.ComplianceEventRecorder
 import bg.taxfiller.compliance.model.AmlChecks
 import bg.taxfiller.compliance.model.AmlFileKind
 import bg.taxfiller.compliance.model.ChecksIncompleteException
+import bg.taxfiller.compliance.model.ClientStatuses
 import bg.taxfiller.compliance.model.CompliancePermissions
 import bg.taxfiller.compliance.model.RecordChange
+import bg.taxfiller.compliance.model.RetentionPolicy
 import bg.taxfiller.compliance.model.ReviewPolicy
 import bg.taxfiller.compliance.model.RiskAnswers
 import bg.taxfiller.compliance.model.RiskRatings
@@ -44,11 +46,12 @@ data class AmlFileParts(
  * while the rating is high, and indexes the owners' names and identifiers for `q`. Submitting needs every check and a
  * rating (422 `checks_incomplete`); approving sets the reviewer and the review dates (`[verify]` intervals) and, for a
  * high rating, asks the decision function for `aml.approve` and ticks the `partner` check; a rejection needs a
- * comment; a re-review starts the checks again. Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
+ * comment; a re-review starts the checks again. A file for a client who is already former gets `keepUntil` on create. Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
  */
 class AmlFileRules(
     private val parts: AmlFileParts,
     private val policy: ReviewPolicy,
+    private val retention: RetentionPolicy,
     private val clock: Clock,
     private val json: ObjectMapper,
 ) : RecordRules {
@@ -80,11 +83,25 @@ class AmlFileRules(
             AmlFileKind.NEXT_REVIEW,
             AmlFileKind.KEEP_UNTIL,
         ).forEach { data.remove(it) }
+        keepUntilOfFormerClient(draft.caller.firmId, clientId)?.let { data.put(AmlFileKind.KEEP_UNTIL, it.toString()) }
         data.put(AmlFileKind.PREPARED_BY, draft.caller.sub)
         data.set<JsonNode>(AmlFileKind.CHECKS, freshChecks())
         data.set<JsonNode>(AmlFileKind.OWNERS, json.createArrayNode())
         data.set<JsonNode>(AmlFileKind.DOCUMENTS, json.createArrayNode())
     }
+
+    /**
+     * A client who is already former (the status event came first): the same `keepUntil` the event would have set, from
+     * the moment the client became former, so the retention sweep deletes this file too.
+     */
+    private fun keepUntilOfFormerClient(
+        firmId: UUID,
+        clientId: UUID,
+    ): LocalDate? =
+        parts.clients
+            .statusOf(firmId, clientId)
+            ?.takeIf { it.status == ClientStatuses.FORMER }
+            ?.let { retention.keepUntil(it.since, ZONE) }
 
     /** Rating and reasons from the answers, the `partner` check while high, and the owners' search index. */
     private fun derive(data: ObjectNode) {

@@ -220,7 +220,16 @@ data class ReviewPolicy(
  */
 data class RetentionPolicy(
     val period: Period,
-)
+) {
+    /** The day a file is kept until when the relationship ended at [since]: that calendar day in [zone] plus the period. */
+    fun keepUntil(
+        since: java.time.Instant,
+        zone: java.time.ZoneId,
+    ): java.time.LocalDate =
+        java.time.LocalDate
+            .ofInstant(since, zone)
+            .plus(period)
+}
 
 /** The client statuses of practice-service this service reacts to (`practice.client.status_changed.v1`). */
 object ClientStatuses {

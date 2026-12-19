@@ -5,6 +5,7 @@ import bg.taxfiller.compliance.model.AmlFileKind
 import bg.taxfiller.compliance.model.Caller
 import bg.taxfiller.compliance.model.ClientStatuses
 import bg.taxfiller.compliance.model.RetentionPolicy
+import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.messaging.ClientStatusChanged
 import java.time.LocalDate
 
@@ -13,13 +14,16 @@ import java.time.LocalDate
  * checked against ЗМИП). When practice-service reports that a client became `former`, every file of the client gets
  * `keepUntil` = the day the relationship ended (Europe/Sofia) plus the period, by the system with a history line; when
  * the client comes back, `keepUntil` is removed. The sweep deletes a file whose `keepUntil` has passed with its
- * sealed answers and owners, its reminders and its history lines. A redelivered event changes nothing.
+ * sealed answers and owners, its reminders and its history lines. A redelivered event changes nothing. The client's
+ * status and the time of the change are kept (`client_status`), so a file created for a client who is already former
+ * gets the same `keepUntil` at once (see [AmlFileRules]), whichever of the event and the file came first.
  */
 class RetentionService(
     core: RecordCore,
     private val commands: RecordCommandService,
     private val ports: SweepPorts,
     private val policy: RetentionPolicy,
+    private val statuses: ClientStatusStore,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -27,20 +31,28 @@ class RetentionService(
     private val clock = core.clock
 
     fun clientStatusChanged(event: ClientStatusChanged) {
-        val keepUntil =
-            when {
-                event.to == ClientStatuses.FORMER -> LocalDate.ofInstant(event.occurredAt, AmlFileRules.ZONE).plus(policy.period)
-                event.from == ClientStatuses.FORMER -> null
-                else -> return
-            }
         transactions.inFirm(event.firmId) {
-            val kind = AmlFileKind
-            store.reader.ofClient(kind.table, event.firmId, event.clientId, kind.machine.statuses).forEach { row ->
-                val current = store.reader.findForUpdate(kind.table, event.firmId, row.id)?.let(store.rows::toModel) ?: return@forEach
-                commands.changeIn(kind, Caller.system(event.firmId), current) { opened ->
-                    opened.data.deepCopy().apply {
-                        if (keepUntil == null) remove(kind.KEEP_UNTIL) else put(kind.KEEP_UNTIL, keepUntil.toString())
-                    }
+            // the status is kept first, so a file created later finds it; a repeated or older event stops here
+            if (statuses.record(event.firmId, event.clientId, event.to, event.occurredAt)) {
+                when {
+                    event.to == ClientStatuses.FORMER -> setKeepUntil(event, policy.keepUntil(event.occurredAt, AmlFileRules.ZONE))
+                    event.from == ClientStatuses.FORMER -> setKeepUntil(event, null)
+                }
+            }
+        }
+    }
+
+    /** Sets (or, for null, removes) `keepUntil` on every file of the client; runs in the firm's transaction. */
+    private fun setKeepUntil(
+        event: ClientStatusChanged,
+        keepUntil: LocalDate?,
+    ) {
+        val kind = AmlFileKind
+        store.reader.ofClient(kind.table, event.firmId, event.clientId, kind.machine.statuses).forEach { row ->
+            val current = store.reader.findForUpdate(kind.table, event.firmId, row.id)?.let(store.rows::toModel) ?: return@forEach
+            commands.changeIn(kind, Caller.system(event.firmId), current) { opened ->
+                opened.data.deepCopy().apply {
+                    if (keepUntil == null) remove(kind.KEEP_UNTIL) else put(kind.KEEP_UNTIL, keepUntil.toString())
                 }
             }
         }
