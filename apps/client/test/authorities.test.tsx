@@ -15,6 +15,10 @@ import {
 } from '../src/features/firm/model/authorities';
 import { fakeApi, me, record, renderFirm, screen } from './firmFixtures';
 
+// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 beforeEach(() => vi.useRealTimers());
 
 const CLIENT = '00000000-0000-4000-8000-0000000000c1';

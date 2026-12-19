@@ -101,6 +101,7 @@ describe('sign-in methods section', () => {
   it('Google not available and not linked: hidden', async () => {
     replies[`GET ${METHODS}`] = methods([PASSWORD], false);
     await open('');
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     gone('signin-section');
   });

@@ -8,6 +8,10 @@ import { DelegationsScreen } from '../src/features/delegation/components/Delegat
 import { addMonths, dayOf } from '../src/features/delegation/model/delegation';
 import { renderDom } from './dom';
 
+// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock('expo-router', () => ({ useRouter: () => router, useFocusEffect: () => undefined }));
 

@@ -1,4 +1,4 @@
-import { createPersistentStore } from '../../questionnaire/api/persistentStore';
+import { createPersistentStore } from '../../questionnaire';
 import { ChatOutbox } from '../model/chatOutbox';
 
 let outbox: ChatOutbox | undefined;

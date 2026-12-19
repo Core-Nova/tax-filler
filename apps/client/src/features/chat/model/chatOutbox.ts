@@ -1,11 +1,11 @@
 import { ApiError } from '../../../api/client';
-import { isRetryable } from '../../questionnaire/model/answerQueue';
 import {
   ChunkedText,
   byteLength,
+  isRetryable,
   type ChunkDiagnostic,
-} from '../../questionnaire/model/chunkedStore';
-import type { KeyValueStore } from '../../questionnaire/model/keyValueStore';
+  type KeyValueStore,
+} from '../../questionnaire';
 
 /**
  * One chat message written but not yet accepted by the server (AF15). `key` is its idempotency key, kept from the first

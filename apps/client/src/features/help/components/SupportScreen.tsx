@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Card, Field, LinkButton, PrimaryButton, Screen, Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
-import { formatWhen } from '../../account/model/format';
+import { formatWhen } from '../../account';
 import { useSupportRequests } from '../hooks/useHelp';
 import {
   MAX_MESSAGE,

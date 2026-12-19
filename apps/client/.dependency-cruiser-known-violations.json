@@ -826,28 +826,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/portal/components/MessagesView.tsx",
-    "to": "src/features/firm/hooks/useCopy.ts",
-    "unresolvedTo": "../../firm/hooks/useCopy",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "feature-internals-are-private"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/portal/components/MessagesView.tsx",
-    "to": "src/features/firm/model/dates.ts",
-    "unresolvedTo": "../../firm/model/dates",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "feature-internals-are-private"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/portal/components/PaymentMethodsSection.tsx",
     "to": "src/features/firm/hooks/useCopy.ts",
     "unresolvedTo": "../../firm/hooks/useCopy",
@@ -903,28 +881,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/portal/components/PortalShell.tsx",
-    "to": "src/features/firm/hooks/useCopy.ts",
-    "unresolvedTo": "../../firm/hooks/useCopy",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "feature-internals-are-private"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/portal/components/PortalShell.tsx",
-    "to": "src/features/firm/hooks/useLoad.ts",
-    "unresolvedTo": "../../firm/hooks/useLoad",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "feature-internals-are-private"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/portal/components/ProposalsScreen.tsx",
     "to": "src/features/firm/hooks/useCopy.ts",
     "unresolvedTo": "../../firm/hooks/useCopy",
@@ -951,17 +907,6 @@
     "to": "src/features/questionnaire/model/keyValueStore.ts",
     "unresolvedTo": "../../questionnaire/model/keyValueStore",
     "dependencyTypes": ["local", "type-only", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "feature-internals-are-private"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/portal/hooks/useChat.ts",
-    "to": "src/features/firm/hooks/useLoad.ts",
-    "unresolvedTo": "../../firm/hooks/useLoad",
-    "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",
       "name": "feature-internals-are-private"

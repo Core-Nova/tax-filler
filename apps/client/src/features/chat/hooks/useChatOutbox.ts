@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
-import { subscribeOnline } from '../../questionnaire/api/connectivity';
-import { RETRY_EVERY_MS } from '../../questionnaire/model/saveStatus';
+import { RETRY_EVERY_MS, subscribeOnline } from '../../questionnaire';
 import { getChatOutbox } from '../api/chatOutboxInstance';
 import { OutboxFullError, type QueuedMessage } from '../model/chatOutbox';
 

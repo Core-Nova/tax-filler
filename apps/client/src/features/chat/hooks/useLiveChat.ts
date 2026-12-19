@@ -1,9 +1,7 @@
 import type { RecordEnvelope, RecordPage } from '@taxfiller/api-types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth, useI18n } from '../../../providers';
-import { useLiveRefresh } from '../../firm/hooks/FirmLive';
-import { useLoad } from '../../firm/hooks/useLoad';
-import type { LiveEvent } from '../../firm/model/live';
+import { type LiveEvent, useLiveRefresh, useLoad } from '../../firm';
 import type { ChatState } from '../model/types';
 import {
   type ChatSide,

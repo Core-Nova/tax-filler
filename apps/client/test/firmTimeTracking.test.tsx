@@ -176,6 +176,7 @@ describe('the timer on a job (AF24)', () => {
     const calls = bff({});
     inFirm(<TimerCard target={{ jobId: JOB }} />);
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 30));
     expect(dom.queryByTestId('timer-card')).toBeNull();
     expect(dom.queryByTestId('timer-start')).toBeNull();
@@ -223,11 +224,13 @@ describe('the running-timer bar of the shell (AF24)', () => {
   it('is not there without a timer, or while the firm has time tracking off', async () => {
     bff({ 'GET /api/firm/v1/timer': none });
     inFirm(<RunningTimerBar />);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(dom.queryByTestId('running-timer')).toBeNull();
     cleanup();
     bff({});
     inFirm(<RunningTimerBar />);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(dom.queryByTestId('running-timer')).toBeNull();
   });
@@ -333,11 +336,13 @@ describe('rounding and rates card (AF24)', () => {
       }),
     });
     inFirm(<TimeSettingsCard people={people} />);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(dom.queryByTestId('time-settings')).toBeNull();
     cleanup();
     bff({});
     inFirm(<TimeSettingsCard people={people} />);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(dom.queryByTestId('time-settings')).toBeNull();
   });

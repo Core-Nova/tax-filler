@@ -50,6 +50,7 @@ function setWidth(width: number) {
 /** Changes the width in the middle of a test and gives the window-size listeners time to run. */
 async function resizeTo(width: number) {
   setWidth(width);
+  // test-quality: allow-sleep window-size listeners run on a browser timer and give no event to wait for
   await new Promise((resolve) => setTimeout(resolve, 50));
 }
 

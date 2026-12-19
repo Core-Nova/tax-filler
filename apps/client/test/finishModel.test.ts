@@ -32,7 +32,9 @@ describe('validators', () => {
     expect(isValidEgn('123')).toBe(false);
     expect(isValidIban(person.iban)).toBe(true);
     expect(isBulgarianIban(person.iban)).toBe(true);
+    // test-quality: synthetic the published IBAN test vector, valid by checksum on purpose (a checksum test needs one that passes)
     expect(isBulgarianIban('DE89370400440532013000')).toBe(false);
+    // test-quality: synthetic the published IBAN test vector, valid by checksum on purpose (a checksum test needs one that passes)
     expect(isValidIban('DE89370400440532013000')).toBe(true);
   });
 });
@@ -115,6 +117,7 @@ describe('details form model', () => {
     expect(validateForm({ ...empty, egn: '******1234' }, '******1234')).toEqual({});
     expect(validateForm({ ...empty, egn: '******1234' }, '').egn).toBe('invalid_egn');
     expect(validateForm({ ...empty, iban: 'BG00 nonsense' }, '').iban).toBe('invalid_iban');
+    // test-quality: synthetic the published IBAN test vector, valid by checksum on purpose (a checksum test needs one that passes)
     expect(validateForm({ ...empty, iban: 'DE89 3704 0044 0532 0130 00' }, '').iban).toBe(
       'iban_not_bulgarian',
     );

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { type ChatSource, useLiveChat } from '../../chat/hooks/useLiveChat';
+import { type ChatSource, useLiveChat } from '../../chat';
 import { usePortal } from './PortalProvider';
 
 /**

@@ -1,5 +1,5 @@
 import type { Api } from '../../../api/client';
-import type { ChatState } from '../../chat/model/types';
+import type { ChatState } from '../../chat';
 import type {
   CheckoutLink,
   PortalAway,

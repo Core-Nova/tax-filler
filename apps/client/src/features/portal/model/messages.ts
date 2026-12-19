@@ -1,8 +1,8 @@
-import { lineOf as chatLineOf, type ChatLine } from '../../chat/model/chatLines';
+import { lineOf as chatLineOf, type ChatLine } from '../../chat';
 import type { RecordEnvelope } from './types';
 
 export type { ChatLine };
-export { sendable, threadOf } from '../../chat/model/chatLines';
+export { sendable, threadOf } from '../../chat';
 
 /** One chat bubble from a message record, as the portal contact sees it. */
 export function lineOf(record: RecordEnvelope): ChatLine {

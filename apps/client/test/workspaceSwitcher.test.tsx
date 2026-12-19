@@ -115,11 +115,13 @@ describe('workspace switcher', () => {
     replies['GET /api/v1/me/firms'] = { status: 200, body: { items: items.slice(0, 1) } };
     const view = renderDom(<WorkspaceSwitcher />);
     await waitFor(() => expect(called('GET /api/v1/me/firms')).toHaveLength(1));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByTestId('workspace-switcher')).toBeNull();
     view.unmount();
     replies['GET /api/v1/me/firms'] = { status: 502, body: { code: 'upstream_error' } };
     renderDom(<WorkspaceSwitcher />);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByTestId('workspace-switcher')).toBeNull();
   });

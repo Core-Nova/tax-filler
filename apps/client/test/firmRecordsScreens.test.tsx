@@ -22,6 +22,10 @@ import { PlatformProvider } from '../src/platform';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';
 import { MEMBER, fakeApi, me, record, renderFirm } from './firmFixtures';
 
+// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock('expo-router', () => ({
   useRouter: () => router,
@@ -40,6 +44,7 @@ const text = (id: string) => dom.getByTestId(id).textContent ?? '';
 const type = (id: string, value: string) =>
   fireEvent.change(dom.getByTestId(id), { target: { value } });
 const ok = <T,>(value: T) => vi.fn(async (..._args: unknown[]) => value);
+// test-quality: allow-sleep shared settle helper: the screen reads mocked requests with no event that marks the end, a short real wait lets them finish
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 const status = (key: string) => ({ key, label: key, tone: 'info' as const });
 const move = (key: string, to: string, input?: string[]): RecordAction =>

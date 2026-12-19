@@ -209,6 +209,7 @@ describe('consents section of the account screen', () => {
     renderDom(<AccountScreen />);
     await waitFor(() => expect(screen.getByTestId('sessions-section')).toBeTruthy());
     await waitFor(() => expect(calls.some((c) => c.path === URL_)).toBe(true));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByTestId('consents-section')).toBeNull();
   });
@@ -219,6 +220,7 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
     replies[`GET ${URL_}`] = { status: 200, body: OUTDATED };
     renderDom(<ConsentGate />);
     await waitFor(() => expect(calls.some((c) => c.path === '/api/v1/me')).toBe(true));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(calls.some((c) => c.path === URL_)).toBe(false);
     expect(router.replace).not.toHaveBeenCalled();
@@ -236,6 +238,7 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
     setFlagOverride('account.consent_gate', true);
     renderDom(<ConsentGate />);
     await waitFor(() => expect(calls.some((c) => c.path === URL_)).toBe(true));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -249,6 +252,7 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
     expect(screen.getByTestId('updated-terms-terms').textContent).toContain('2026-12');
     expect(screen.queryByTestId('updated-terms-privacy')).toBeNull();
     fireEvent.click(screen.getByTestId('updated-terms-continue'));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(posts()).toEqual([]);
     fireEvent.click(screen.getByTestId('updated-terms-tick'));
@@ -280,6 +284,7 @@ describe('sign-up', () => {
     fireEvent.change(screen.getByTestId('email'), { target: { value: 'person@example.test' } });
     fireEvent.change(screen.getByTestId('password'), { target: { value: 'long enough pw' } });
     fireEvent.click(screen.getByTestId('submit-sign-up'));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(calls.some((c) => c.path === '/api/v1/auth/register')).toBe(false);
     fireEvent.click(screen.getByTestId('accept-terms'));

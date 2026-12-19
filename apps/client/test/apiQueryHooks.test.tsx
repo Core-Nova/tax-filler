@@ -78,6 +78,7 @@ describe('useHome on the query client', () => {
       initialProps: { on: false },
     });
     expect(result.current.status).toBe('loading');
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 30));
     expect(called('GET /api/v1/home')).toHaveLength(0);
     rerender({ on: true });
@@ -121,6 +122,7 @@ describe('useReturns on the query client', () => {
     replies['GET /api/v1/jurisdictions'] = { status: 404, body: { code: 'not_found' } };
     const { result } = renderHook(() => useReturns(true), { wrapper });
     await waitFor(() => expect(called('GET /api/v1/jurisdictions').length).toBeGreaterThan(0));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(result.current.cases).toEqual([]);
     expect(result.current.choices).toEqual([]);

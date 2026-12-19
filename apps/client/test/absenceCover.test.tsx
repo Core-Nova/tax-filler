@@ -176,6 +176,7 @@ describe('hand-back screen and remembered hiding (AF05)', () => {
     first.unmount();
     // the same absence stays hidden on the next visit
     renderFirm(<HandBackCard onOpen={() => undefined} />, api, undefined, platform);
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 20));
     expect(dom.queryByTestId('hand-back')).toBeNull();
   });

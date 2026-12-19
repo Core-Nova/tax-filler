@@ -221,6 +221,7 @@ describe('Home reads through REST or GraphQL by flag bff.graphql', () => {
     );
     await waitFor(() => expect(result.current.home.status).toBe('ready'));
     await waitFor(() => expect(named('/api/v1/jurisdictions').length).toBeGreaterThan(0));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(result.current.returns.cases).toEqual([]);
     expect(result.current.returns.choices).toEqual([]);

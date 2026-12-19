@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Card, Text } from '../../../components/ui';
 import { useAuth } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { useCopy } from '../../firm/hooks/useCopy';
+import { useCopy } from '../../firm';
 import { firmChatCalls } from '../api/firmChatApi';
 import { type ChatSource, useLiveChat } from '../hooks/useLiveChat';
 import { ChatView } from './ChatView';

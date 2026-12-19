@@ -36,6 +36,7 @@ const type = (id: string, value: string) =>
   fireEvent.change(dom.getByTestId(id), { target: { value } });
 const ok = <T,>(value: T) => vi.fn(async (..._args: unknown[]) => value);
 const empty = { items: [], nextCursor: null };
+// test-quality: allow-sleep shared settle helper: the screen reads mocked requests with no event that marks the end, a short real wait lets them finish
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const move = (key: string, to: string, input?: string[]): RecordAction =>

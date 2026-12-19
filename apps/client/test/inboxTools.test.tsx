@@ -21,6 +21,10 @@ import { createFakePlatform } from '../src/platform/testing';
 import { renderDom } from './dom';
 import { MEMBER, fakeApi, me, record, screen } from './firmFixtures';
 
+// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
   useFocusEffect: () => undefined,

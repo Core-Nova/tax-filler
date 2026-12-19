@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLiveRefresh } from '../../firm/hooks/FirmLive';
+import { useLiveRefresh } from '../../firm';
 import { usePortal } from './PortalProvider';
 
 const CHAT = ['chat'] as const;

@@ -184,6 +184,7 @@ describe('feature flags', () => {
       expect(key).toMatch(/^[a-z]+\.[a-z_]+$/);
       expect(def.owner).not.toBe('');
       expect(def.description).not.toBe('');
+      // test-quality: allow-clock the check is about the real calendar: a flag past its removal date must fail the build today
       expect(def.removeBy >= new Date().toISOString().slice(0, 10), `${key} is past removal`).toBe(
         true,
       );

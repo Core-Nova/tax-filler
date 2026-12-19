@@ -122,6 +122,7 @@ describe('thread states: the inbox item page', () => {
     bff({});
     show(api());
     await waitFor(() => dom.getByTestId('inbox-tools'));
+    // test-quality: allow-sleep proves an absence: no element appears that could be awaited, a short real wait lets the pending request finish
     await new Promise((r) => setTimeout(r, 50));
     expect(dom.queryByTestId('thread-waiting')).toBeNull();
   });

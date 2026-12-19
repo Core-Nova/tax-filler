@@ -16,6 +16,10 @@ import { setFlagOverride } from '../src/features/flags/useFlag';
 import { errorText } from '../src/i18n/messages';
 import { renderDom } from './dom';
 
+// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock('expo-router', () => ({ useRouter: () => router, useFocusEffect: () => undefined }));
 
@@ -23,7 +27,7 @@ const SOLO = '0a1b2c3d-1111-4111-8111-000000000001';
 const FIRM = '0a1b2c3d-2222-4222-8222-000000000002';
 const TAXPAYER = '0a1b2c3d-3333-4333-8333-000000000003';
 const CLIENT_USER = '7e6d5c4b-4444-4444-8444-000000000004';
-const SEASON = new Date().getFullYear();
+const SEASON = 2026;
 
 type Reply = { status: number; body?: unknown };
 let replies: Record<string, Reply>;

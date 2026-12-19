@@ -5,7 +5,7 @@ import { Text } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { formatMoney } from '../../finish/model/money';
+import { formatMoney } from '../../finish';
 import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../hooks/useCopy';
