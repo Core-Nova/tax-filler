@@ -7,11 +7,13 @@ import { fakeApi, renderFirm } from './firmFixtures';
 const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
 vi.mock('expo-router', async () => {
   const { createElement: h } = await import('react');
-  const Tabs = (props: Record<string, unknown>) => {
-    seen.props = props;
-    return h('div');
-  };
-  Tabs.Screen = () => null;
+  const Tabs = Object.assign(
+    function Tabs(props: Record<string, unknown>) {
+      seen.props = props;
+      return h('div');
+    },
+    { Screen: () => null },
+  );
   return {
     Tabs,
     Redirect: () => null,

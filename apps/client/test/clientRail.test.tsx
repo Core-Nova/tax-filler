@@ -70,6 +70,11 @@ beforeEach(() => {
 });
 afterEach(() => setWidth(0));
 
+/** Whether the client rail offers Upload to a member holding these permissions. */
+function offersUpload(perms: string[]): boolean {
+  return railActions(me({ permissions: perms }), CLIENT, 'client').some((a) => a.key === 'upload');
+}
+
 describe('rail model (AF50)', () => {
   const member = me({ permissions: ['firm.read', 'client.read'] });
   it('offers every quick action to a member who may, in order, none for a former client', () => {
@@ -85,12 +90,10 @@ describe('rail model (AF50)', () => {
   });
   it('offers Upload per firm role: those with job.write, not reception, and not document.upload alone', () => {
     const base = ['firm.read', 'client.read'];
-    const upload = (perms: string[]) =>
-      railActions(me({ permissions: perms }), CLIENT, 'client').some((a) => a.key === 'upload');
     // partner, accountant and assistant hold job.write in contracts/permissions/catalogue.yaml; reception does not
-    expect(upload([...base, 'job.read', 'job.write'])).toBe(true);
-    expect(upload([...base, 'job.read'])).toBe(false);
-    expect(upload([...base, 'document.upload'])).toBe(false);
+    expect(offersUpload([...base, 'job.read', 'job.write'])).toBe(true);
+    expect(offersUpload([...base, 'job.read'])).toBe(false);
+    expect(offersUpload([...base, 'document.upload'])).toBe(false);
   });
   it('keeps the header to three buttons and one primary', () => {
     for (const status of ['client', 'former', undefined]) {

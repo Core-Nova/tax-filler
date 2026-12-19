@@ -3689,9 +3689,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 4
     }
@@ -4040,9 +4037,6 @@
   },
   "apps/client/src/features/firm/components/FirmShell.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
     "sonarjs/prefer-read-only-props": {
