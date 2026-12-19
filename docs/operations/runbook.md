@@ -1263,6 +1263,8 @@ fell inside the outage; "seen: none" with a pass is therefore normal. To prove a
 (for example `pnpm vm vm-chaos-service.sh down <deployment>` for 6 minutes), not with this runner. Resolved means no alert of that
 name is pending or firing for the namespace.
 
+Method, alerting inventory and results of the runs: [chaos-drills.md](chaos-drills.md). `pnpm chaos:drill --env <env> --drill <pod|db|nats|all>` wraps the runner with a health baseline.
+
 ### 10.3 Results (fill in; `pnpm chaos:report` prints rows in this format)
 
 None of the drills has been run on any environment yet (2026-12-19: written, statically checked and dry-run only). The cluster at that

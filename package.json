@@ -63,6 +63,7 @@
     "test:python": "node scripts/run.mjs python-test",
     "test:roundtrip": "node scripts/roundtrip.mjs",
     "lint:shell": "node --test scripts/lint-shell.test.mjs && node scripts/lint-shell.mjs",
+    "chaos:drill": "node scripts/chaos-drill.mjs",
     "chaos:report": "node scripts/chaos-report.mjs",
     "lint:docker": "node scripts/lint-docker.mjs",
     "lint:k8s": "node scripts/lint-k8s.mjs",
