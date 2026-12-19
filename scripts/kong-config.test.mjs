@@ -22,7 +22,13 @@ const cfg = (name, route) =>
     routes.find((r) => r.name === route),
     name,
   ).config;
-const WEBHOOKS = ['webhook-mail', 'webhook-mail-delivery', 'webhook-payments', 'webhook-esign', 'webhook-text-events'];
+const WEBHOOKS = [
+  'webhook-mail',
+  'webhook-mail-delivery',
+  'webhook-payments',
+  'webhook-esign',
+  'webhook-text-events',
+];
 const EVENTS = ['bff-events-bearer', 'bff-events'];
 const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (kid) => ({ ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' });
