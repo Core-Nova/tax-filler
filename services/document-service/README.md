@@ -282,6 +282,36 @@ shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.
   primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
   wired to an upload route yet.
 
+## Accuracy on the synthetic set (L15, Milestone 3 check)
+
+`uv run python -m docscan.tools.accuracy` generates the full synthetic set (seed 2026, 8 documents per layout, each as
+a text-layer PDF, a clean image and two capture conditions, random print styles, fictional people only), runs every page
+through `scan` (the worker's entry point, real Tesseract; the host copy of the language data is found through
+`TESSDATA_DIR` or `services/document-service/tessdata`) and compares the fields as the `extracted` event carries them
+(`EVENT_FIELD_KEYS`) with the generator's expected values. It writes `build/accuracy.json` and `build/accuracy.md`
+(git-ignored) and exits 1 on a wrong value with high confidence. Options: `--dir`, `--seed`, `--workers`, `--out`.
+Takes about 4 minutes. "Needs review" = pages whose status is not `ok` (the user confirms them in the app).
+
+Measured 2026-12-19 (Windows host, Tesseract 5.4):
+
+| Document type           | Pages | Classification | Fields exact | Needs review | Read exactly | Wrong, high confidence |
+| ----------------------- | ----- | -------------- | ------------ | ------------ | ------------ | ---------------------- |
+| `sb_45_1` (2 layouts)   | 64    | 100%           | 99.4%        | 4            | 60           | 0                      |
+| `sb_45_5`               | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `smetka_izplateni_sumi` | 32    | 96.9%          | 96.2%        | 2            | 29           | 0                      |
+| `invoice`               | 32    | 100%           | 98.8%        | 0            | 28           | 0                      |
+| `bank_statement`        | 32    | 100%           | 96.5%        | 6            | 25           | 0                      |
+| `payroll`               | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `nra_income_statement`  | 32    | 100%           | 97.4%        | 4            | 28           | 0                      |
+| unknown (prose, rental) | 16    | 100% `unknown` | -            | -            | 16           | 0                      |
+| **All**                 | 272   | 99.6%          | 98.3%        | 16           | 250          | 0                      |
+
+Every type is above 90% of fields; text-layer PDFs are exact (100%). Remaining misses: IBAN (bank statement), supplier
+VAT number (invoice), ЕГН and amount (NRA statement), strong shadow (81.5%, one `smetka_izplateni_sumi` page read as
+`unknown`) and strong blur (84.2%). Only synthetic documents are measured; real-world samples are in
+"Real-world samples". Values reaching a case (filing-service intake of the `extracted` event) are covered by its own
+tests, not here.
+
 ## Quality gates
 
 - ruff `PLR0913` (max 5 arguments) and `PLR1702` (max 3 nested blocks, a preview rule enabled
