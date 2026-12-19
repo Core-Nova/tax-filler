@@ -42,6 +42,8 @@ class TokenVerifier(
                 )
         }
 
+    // fail closed: whatever the processor throws (parse, signature, claims, key fetch) means the token is rejected
+    @Suppress("TooGenericExceptionCaught")
     fun verify(token: String): Principal {
         val claims =
             try {

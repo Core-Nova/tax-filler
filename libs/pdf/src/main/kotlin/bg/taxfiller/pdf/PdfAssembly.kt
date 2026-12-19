@@ -58,6 +58,7 @@ object PdfAssembly {
      * The PDF bytes. [fonts] embeds the faces (default: the bundled ones); [content] writes the pages and must not
      * close the writer. Throws [PdfBuildException] when anything fails.
      */
+    @Suppress("TooGenericExceptionCaught") // PDFBox and the caller's content lambda throw unchecked errors; all are wrapped
     fun build(
         info: PdfInfo,
         footer: PdfFooter,

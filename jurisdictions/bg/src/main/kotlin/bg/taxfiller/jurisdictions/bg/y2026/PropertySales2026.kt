@@ -72,16 +72,26 @@ class PropertySales2026(
         if (!exempt && !requiredAmounts(f)) return
         val deal = dealOf(f) ?: return
         if (!exempt) warnCost(f)
-        val gain = deal.price - deal.cost
-        val deduction = if (!exempt && gain.signum() > 0) percentOf(gain, "sale.realestate.statutory_deduction") else BigDecimal.ZERO
-        val full = if (exempt) BigDecimal.ZERO else (gain - deduction).max(BigDecimal.ZERO)
-        val taxable = if (deal.received == null || exempt) full else partReceived(full, deal, f.ref)
+        val taxed = taxedOf(deal, exempt, f.ref)
+        val taxable = taxed.taxable
         val id = ledger.nextId()
-        val taxed = Taxed(deduction, taxable)
         ledger.transfers += transfer(id, f.ref, deal, reason.takeIf { exempt }, taxed)
         val article = run.params.article(if (exempt) articleKey(reason) else articleOfTaxed(deal))
         ledger.step("transfer.realestate", id, taxable, article, listOf(f.ref))
         if (!exempt) ledger.incomes += incomeOf(f.ref, deal, taxed)
+    }
+
+    /** The statutory deduction and the taxable part of a sale; nothing for an exempt one. */
+    private fun taxedOf(
+        deal: Deal,
+        exempt: Boolean,
+        ref: String,
+    ): Taxed {
+        val gain = deal.price - deal.cost
+        val deduction = if (!exempt && gain.signum() > 0) percentOf(gain, "sale.realestate.statutory_deduction") else BigDecimal.ZERO
+        val full = if (exempt) BigDecimal.ZERO else (gain - deduction).max(BigDecimal.ZERO)
+        val taxable = if (deal.received == null || exempt) full else partReceived(full, deal, ref)
+        return Taxed(deduction, taxable)
     }
 
     /** Code 501: price less cost and expenses. Code 502: the part received, of which what is not taxable counts as expenses. */
@@ -114,7 +124,7 @@ class PropertySales2026(
         val keys = mutableListOf("sale_price")
         if (!gift(f)) keys += "acquisition_cost"
         if (instalments(f)) keys += "received_in_year"
-        return f.requireAmounts(*keys.toTypedArray())
+        return f.requireAmounts(keys)
     }
 
     private fun gift(f: ItemFields): Boolean = f.text("acquired_by") == GIFT

@@ -49,6 +49,7 @@ class ConsumerRunner(
         return this
     }
 
+    @Suppress("TooGenericExceptionCaught") // the consumer loop must survive any failure and reconnect
     private fun connectAndConsume() {
         while (running) {
             try {

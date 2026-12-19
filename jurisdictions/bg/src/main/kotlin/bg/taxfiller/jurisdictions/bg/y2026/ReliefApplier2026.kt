@@ -84,7 +84,7 @@ class ReliefApplier2026(
         val allowed = Money.round(Money.min(wanted, running)).max(Money.zero())
         if (claim != null && employer != null && fromEmployer > claim.cap) {
             // the employer applied more than this return allows: the difference comes back as tax to pay
-            run.warning("employer_relief_above_allowed", *employer.refs.toTypedArray())
+            run.warning("employer_relief_above_allowed", employer.refs)
         }
         val claimed = Money.round(claim?.claimed?.max(fromEmployer) ?: fromEmployer)
         val refs = claim?.refs.orEmpty() + employer?.refs.orEmpty()

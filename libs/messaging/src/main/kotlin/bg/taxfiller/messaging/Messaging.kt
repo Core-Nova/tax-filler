@@ -219,6 +219,7 @@ class DurableConsumer(
         thread = null
     }
 
+    @Suppress("TooGenericExceptionCaught") // the fetch loop must survive any failure and retry
     private fun loop() {
         while (running) {
             try {
@@ -259,6 +260,7 @@ class DurableConsumer(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught") // any handler failure means redelivery, then give-up after the last attempt
     internal fun process(msg: Message) {
         val deliveries = msg.metaData().deliveredCount()
         val data = upcasters.apply(msg.subject, msg.data)

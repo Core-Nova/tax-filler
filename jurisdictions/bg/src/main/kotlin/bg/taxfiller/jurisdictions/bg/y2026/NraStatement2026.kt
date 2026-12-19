@@ -53,9 +53,9 @@ class NraStatement2026(
         val matches = documented.filter { it.eik == row.eik && row.code in it.codes }
         if (matches.isEmpty()) return false
         val documentGross = matches.fold(BigDecimal.ZERO) { acc, d -> acc + d.gross }
-        val refs = (listOf(row.fields.ref) + matches.flatMap { it.refs }).distinct().toTypedArray()
+        val refs = (listOf(row.fields.ref) + matches.flatMap { it.refs }).distinct()
         val agrees = (documentGross - row.gross).abs() <= EmploymentCertificates2026.ONE_UNIT
-        run.warning(if (agrees) "nra_row_duplicates_document" else "nra_row_amount_differs", *refs)
+        run.warning(if (agrees) "nra_row_duplicates_document" else "nra_row_amount_differs", refs)
         return true
     }
 

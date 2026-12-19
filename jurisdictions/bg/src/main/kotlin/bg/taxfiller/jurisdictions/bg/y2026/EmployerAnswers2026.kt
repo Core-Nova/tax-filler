@@ -15,7 +15,7 @@ object EmployerAnswers2026 {
         when {
             run.eq("E4", "yes") && marked.isEmpty() -> run.warning("main_employer_not_marked", "answer:E4")
             run.eq("E4", "no") && marked.isNotEmpty() ->
-                run.warning("main_employer_answer_conflict", *(listOf("answer:E4") + marked.map { it.ref }).toTypedArray())
+                run.warning("main_employer_answer_conflict", listOf("answer:E4") + marked.map { it.ref })
             else -> Unit
         }
         val withReliefs =

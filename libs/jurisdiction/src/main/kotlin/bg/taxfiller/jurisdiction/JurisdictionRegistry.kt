@@ -112,7 +112,7 @@ class JurisdictionRegistry private constructor(
             try {
                 ServiceLoader.load(JurisdictionModule::class.java, classLoader).toList()
             } catch (e: ServiceConfigurationError) {
-                throw JurisdictionConfigurationException("cannot load a jurisdiction adapter: ${e.message}")
+                throw JurisdictionConfigurationException("cannot load a jurisdiction adapter: ${e.message}").also { it.initCause(e) }
             }
 
         private fun checkModule(module: JurisdictionModule) {

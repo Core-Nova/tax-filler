@@ -151,6 +151,16 @@ class JurisdictionRegistryTest {
     }
 
     @Test
+    fun `a failed adapter load keeps the loader error as the cause`(
+        @TempDir dir: Path,
+    ) {
+        val loader = loaderListing(dir, "bg.taxfiller.jurisdiction.fixture.NoSuchModule")
+
+        val error = shouldThrow<JurisdictionConfigurationException> { JurisdictionRegistry.load(loader) }
+        error.cause.shouldBeInstanceOf<java.util.ServiceConfigurationError>()
+    }
+
+    @Test
     fun `the adapter must satisfy the pack's adapter requirement`() {
         val registry = JurisdictionRegistry.load()
 

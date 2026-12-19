@@ -28,7 +28,7 @@ class OwnBusinessIncome2026(
         val unnamed = entries.filter { it.payerEik == null }
         val sum = unnamed.fold(BigDecimal.ZERO) { acc, p -> acc + p.gross }
         if ((Money.round(sum) - Money.round(f5)).abs() > EmploymentCertificates2026.ONE_UNIT) {
-            run.warning("typed_income_differs", *(listOf("answer:F5") + entries.flatMap { it.refs }).toTypedArray())
+            run.warning("typed_income_differs", listOf("answer:F5") + entries.flatMap { it.refs })
         }
     }
 

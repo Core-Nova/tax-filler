@@ -23,6 +23,7 @@ class FlagSnapshotStore(
     fun current(): FlagSnapshot = held.get()
 
     /** Fetches and swaps in a new snapshot; false (and the old snapshot kept) when the fetch failed. */
+    @Suppress("TooGenericExceptionCaught") // the source is an interface: any failure keeps the old snapshot
     fun refresh(): Boolean =
         try {
             held.set(withRegistryFlags(source.fetch()))

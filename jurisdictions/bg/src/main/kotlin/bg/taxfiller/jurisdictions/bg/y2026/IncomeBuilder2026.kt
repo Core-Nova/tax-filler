@@ -161,15 +161,22 @@ class IncomeBuilder2026(
         val freelance = run.includes("S1", "freelance")
         val businessReady = freelance && businessAnswered()
         if (paperExpected() && !documents.any() && !otherSourceOfPayerIncome()) run.warning("company_income_missing", "answer:S1")
-        documents.read().forEach { p ->
-            val category = if (p.coded.rent) IncomeCategory.RENT else IncomeCategory.FREELANCE
-            val counted = if (p.coded.rent) run.includes("S1", "rent") else freelance
-            if (!p.coded.rent && freelance && !businessReady) return@forEach
-            if (!counted) {
-                p.refs.forEach { run.warning("income_item_unused", it) }
-                return@forEach
-            }
-            addPayerIncome(category, p)
+        documents.read().forEach { countPayer(it, freelance, businessReady) }
+    }
+
+    /** One payer document: counted when the answers include its kind, else unused with a warning. */
+    private fun countPayer(
+        p: PayerIncome,
+        freelance: Boolean,
+        businessReady: Boolean,
+    ) {
+        val rent = p.coded.rent
+        if (!rent && freelance && !businessReady) return
+        val counted = if (rent) run.includes("S1", "rent") else freelance
+        if (counted) {
+            addPayerIncome(if (rent) IncomeCategory.RENT else IncomeCategory.FREELANCE, p)
+        } else {
+            p.refs.forEach { run.warning("income_item_unused", it) }
         }
     }
 

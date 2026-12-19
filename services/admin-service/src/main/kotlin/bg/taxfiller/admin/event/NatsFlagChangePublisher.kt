@@ -22,6 +22,7 @@ class NatsFlagChangePublisher(
     AutoCloseable {
     private val log = LoggerFactory.getLogger(NatsFlagChangePublisher::class.java)
 
+    @Suppress("TooGenericExceptionCaught") // a failed publish must never fail the flag change: it is logged and dropped
     override fun publish(event: FlagsChanged) {
         executor.execute {
             try {

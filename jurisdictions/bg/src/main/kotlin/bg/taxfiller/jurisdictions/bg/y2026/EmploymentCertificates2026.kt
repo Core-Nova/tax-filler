@@ -159,8 +159,8 @@ class EmploymentCertificates2026(
         val own = f.amount("taxable_income")
         val row = listing.singleOrNull()
         val agrees = row != null && own != null && (own - row.gross).abs() <= ONE_UNIT
-        val refs = (listOf(f.ref) + listing.map { it.listedBy.ref }).toTypedArray()
-        if (agrees) run.warning("employer_income_on_main_certificate", *refs) else run.warning("duplicate_employer_income", *refs)
+        val refs = listOf(f.ref) + listing.map { it.listedBy.ref }
+        if (agrees) run.warning("employer_income_on_main_certificate", refs) else run.warning("duplicate_employer_income", refs)
     }
 
     private fun sameYear(

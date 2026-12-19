@@ -112,7 +112,8 @@ class ProblemHandler(
         request: HttpServletRequest,
     ): ResponseEntity<Problem> {
         val errors = e.bindingResult.fieldErrors.map { Problem.FieldError(it.field, it.code ?: "invalid") }
-        return respond(HttpStatus.BAD_REQUEST, "validation_failed", "Some fields are not valid", null, request, errors)
+        val response = respond(HttpStatus.BAD_REQUEST, "validation_failed", "Some fields are not valid", null, request)
+        return ResponseEntity(response.body?.copy(errors = errors), response.headers, response.statusCode)
     }
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
@@ -157,7 +158,6 @@ class ProblemHandler(
         title: String,
         detail: String?,
         request: HttpServletRequest,
-        errors: List<Problem.FieldError>? = null,
     ): ResponseEntity<Problem> =
         ResponseEntity
             .status(status)
@@ -170,7 +170,6 @@ class ProblemHandler(
                     code = code,
                     detail = detail,
                     requestId = request.getAttribute(RequestIdFilter.ATTRIBUTE) as? String,
-                    errors = errors,
                 ),
             )
 }

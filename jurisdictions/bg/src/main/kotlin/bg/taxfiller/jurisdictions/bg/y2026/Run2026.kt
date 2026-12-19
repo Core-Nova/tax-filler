@@ -67,7 +67,12 @@ class Run2026(
     fun warning(
         code: String,
         vararg refs: String,
-    ) = issue(Severity.WARNING, code, refs.toList())
+    ) = warning(code, refs.toList())
+
+    fun warning(
+        code: String,
+        refs: List<String>,
+    ) = issue(Severity.WARNING, code, refs)
 
     /** A warning whose text carries values (`{name}` in messages.yaml), such as an amount the person must pass on. */
     fun warning(
@@ -148,7 +153,9 @@ class ItemFields(
     }
 
     /** True when every key has an amount; otherwise records an error and a missing detail per gap. */
-    fun requireAmounts(vararg keys: String): Boolean {
+    fun requireAmounts(vararg keys: String): Boolean = requireAmounts(keys.toList())
+
+    fun requireAmounts(keys: List<String>): Boolean {
         val gaps = keys.filter { amount(it) == null }
         gaps.forEach {
             run.error("item_field_missing", ref)

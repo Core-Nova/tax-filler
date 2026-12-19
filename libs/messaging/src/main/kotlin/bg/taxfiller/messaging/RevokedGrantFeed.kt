@@ -62,6 +62,7 @@ class RevokedGrantFeed(
         return this
     }
 
+    @Suppress("TooGenericExceptionCaught") // the subscribe loop must survive any failure and retry
     private fun connectAndSubscribe() {
         while (running) {
             try {

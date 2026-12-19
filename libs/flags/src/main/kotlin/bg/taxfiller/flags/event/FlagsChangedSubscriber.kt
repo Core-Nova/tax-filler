@@ -31,6 +31,7 @@ class FlagsChangedSubscriber(
         return this
     }
 
+    @Suppress("TooGenericExceptionCaught") // the connect loop must survive any failure and retry
     private fun connectUntilSubscribed() {
         while (!closed) {
             try {

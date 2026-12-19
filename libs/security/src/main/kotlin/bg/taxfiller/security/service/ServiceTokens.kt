@@ -47,6 +47,9 @@ class HttpTokenEndpoint(
             .connectTimeout(connectTimeout)
             .build()
 
+    // the IOException is deliberately not kept as a cause: its message can carry the endpoint address, and the
+    // reason names only its class
+    @Suppress("SwallowedException")
     override fun post(
         basicCredentials: String,
         form: String,

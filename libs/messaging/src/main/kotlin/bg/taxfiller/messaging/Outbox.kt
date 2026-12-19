@@ -184,6 +184,7 @@ class OutboxRelay(
     private val log = LoggerFactory.getLogger(OutboxRelay::class.java)
 
     /** One pass; returns how many rows were published. Never throws, so a scheduler keeps calling it. */
+    @Suppress("TooGenericExceptionCaught") // the relay must survive any failure and try again on the next run
     fun runOnce(): Int =
         try {
             val published = tx.inTransaction { publishDue() }
@@ -195,6 +196,7 @@ class OutboxRelay(
             0
         }
 
+    @Suppress("TooGenericExceptionCaught") // any publish failure is recorded and retried with backoff
     private fun publishDue(): Int {
         var published = 0
         for (row in store.claimDue(clock.instant(), settings.batchSize)) {

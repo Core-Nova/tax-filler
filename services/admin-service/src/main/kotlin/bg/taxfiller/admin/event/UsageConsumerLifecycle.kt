@@ -77,6 +77,7 @@ class UsageConsumerLifecycle(
             }
     }
 
+    @Suppress("TooGenericExceptionCaught") // a scheduled task that throws is cancelled for good: log and carry on
     private fun cleanup() {
         try {
             val removed = purge()
@@ -86,6 +87,7 @@ class UsageConsumerLifecycle(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught") // the start loop must survive any failure and retry
     private fun connectAndConsume() {
         while (running) {
             try {
