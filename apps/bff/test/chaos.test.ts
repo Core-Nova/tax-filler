@@ -233,16 +233,32 @@ describe('Workflows joins the lifecycle kinds with the automation rules', () => 
     async (mode) => {
       const world = new World();
       world.modes.work = mode;
+      world.handlers.practice = (path) =>
+        path === '/v1/record-kinds'
+          ? {
+              status: 200,
+              body: {
+                kinds: [
+                  {
+                    type: 'client',
+                    initialStatus: 'prospect',
+                    statuses: [{ key: 'prospect', terminal: false }],
+                    transitions: [],
+                  },
+                ],
+              },
+            }
+          : undefined;
       const res = await call(WORKFLOWS, world);
       expect(res.statusCode).toBe(200);
       const { kinds, automations } = res.json() as {
-        kinds: { service: string; origin: string }[];
+        kinds: { type: string; service: string; origin: string }[];
         automations: { access: string };
       };
       expect(
         kinds.filter((k) => k.service === 'work').every((k) => k.origin === 'unavailable'),
       ).toBe(true);
-      expect(kinds.some((k) => k.service === 'practice' && k.origin === 'bff')).toBe(true);
+      expect(kinds.some((k) => k.type === 'clients' && k.origin === 'service')).toBe(true);
       expect(automations.access).toBe('unavailable');
       expect(res.body).not.toContain('jane.doe');
     },

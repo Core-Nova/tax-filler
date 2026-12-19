@@ -370,12 +370,40 @@ const billingKinds = {
   ],
 };
 
+/** One served kind with the given statuses (the first is the initial one) and no moves. */
+function kindsOf(...kinds: [string, string[]][]) {
+  return {
+    kinds: kinds.map(([type, keys]) => ({
+      type,
+      initialStatus: keys[0],
+      statuses: keys.map((key, i) => ({ key, tone: 'neutral', terminal: i === keys.length - 1 })),
+      transitions: [],
+    })),
+  };
+}
+
 describe('the Workflows page (AF52)', () => {
   it('serves each kind from its service, the rest from the list, and the rules with the member token', async () => {
     ctx = await firmApp();
     ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: automationPage };
     ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 200, body: workKinds };
     ctx.upstream.answers['billing GET /v1/record-kinds'] = { status: 200, body: billingKinds };
+    const others: [string, string, [string, string[]]][] = [
+      ['practice', 'clients', ['client', ['prospect', 'client']]],
+      ['conversation', 'threads', ['thread', ['open', 'archived']]],
+      ['compliance', 'aml-files', ['aml_file', ['draft', 'approved']]],
+      ['document', 'files', ['file', ['uploading', 'received']]],
+      ['identity', 'invites', ['invite', ['open', 'expired', 'accepted', 'cancelled']]],
+      ['identity', 'members', ['member', ['active', 'inactive']]],
+      ['identity', 'absences', ['absence', ['set']]],
+    ];
+    for (const service of new Set(others.map(([s]) => s))) {
+      const mine = others.filter(([s]) => s === service).map(([, , k]) => k);
+      ctx.upstream.answers[`${service} GET /v1/record-kinds`] = {
+        status: 200,
+        body: kindsOf(...mine),
+      };
+    }
     const res = await ctx.app.inject({
       method: 'GET',
       url: '/api/firm/v1/workflows',
@@ -401,6 +429,12 @@ describe('the Workflows page (AF52)', () => {
     expect(extraWork).toMatchObject({ origin: 'unavailable', statuses: [] });
     const deadlines = view.kinds.find((k: { type: string }) => k.type === 'deadlines');
     expect(deadlines).toMatchObject({ origin: 'unavailable', statuses: [] });
+    for (const [service, type, [, keys]] of others) {
+      const kind = view.kinds.find((k: { type: string }) => k.type === type);
+      expect(kind).toMatchObject({ service, origin: 'service' });
+      expect(kind.statuses.map((s: { key: string }) => s.key)).toEqual(keys);
+    }
+    expect(view.kinds.every((k: { origin: string }) => k.origin !== 'bff')).toBe(true);
     expect(view.kinds).toHaveLength(37);
     expect(view.automations).toEqual({
       access: 'shown',
@@ -427,11 +461,17 @@ describe('the Workflows page (AF52)', () => {
       token: memberToken,
       call: { method: 'GET', path: '/v1/automations?limit=100' },
     });
-    expect(ctx.upstream.seen[1]).toMatchObject({
-      service: 'work',
-      token: memberToken,
-      call: { method: 'GET', path: '/v1/record-kinds' },
-    });
+    const asked = ctx.upstream.seen.filter((s) => s.call.path === '/v1/record-kinds');
+    expect(asked.map((s) => s.service).sort()).toEqual([
+      'billing',
+      'compliance',
+      'conversation',
+      'document',
+      'identity',
+      'practice',
+      'work',
+    ]);
+    expect(asked.every((s) => s.token === memberToken)).toBe(true);
   });
 });
 
@@ -450,7 +490,14 @@ describe('the Workflows page when a service is away (AF52)', () => {
     const work = kinds.filter((k) => k.service === 'work');
     expect(work.length).toBeGreaterThan(0);
     expect(work.every((k) => k.origin === 'unavailable' && k.statuses.length === 0)).toBe(true);
-    expect(kinds.find((k) => k.type === 'clients')).toMatchObject({ origin: 'bff' });
+    ctx.upstream.answers['identity GET /v1/record-kinds'] = {
+      status: 200,
+      body: kindsOf(['member', ['active', 'inactive']]),
+    };
+    const rest = (await get('/api/firm/v1/workflows')).json().kinds as typeof kinds;
+    expect(rest.find((k) => k.type === 'members')).toMatchObject({ origin: 'service' });
+    expect(rest.find((k) => k.type === 'jobs')).toMatchObject({ origin: 'unavailable' });
+    expect(kinds.find((k) => k.type === 'clients')).toMatchObject({ origin: 'unavailable' });
     ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 500, body: { code: 'internal' } };
     const failed = (await get('/api/firm/v1/workflows')).json();
     expect(failed.kinds.find((k: { type: string }) => k.type === 'jobs').origin).toBe(

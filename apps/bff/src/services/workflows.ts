@@ -5,7 +5,7 @@ import type {
   WorkflowTransition,
   WorkflowsView,
 } from '@taxfiller/api-types';
-import { LISTED_STATUSES, RECORD_KIND_TYPES } from '../models/recordKinds.js';
+import { RECORD_KIND_TYPES } from '../models/recordKinds.js';
 import {
   RECORD_OWNERS,
   type FirmService,
@@ -88,9 +88,8 @@ function servedKind(type: RecordType, served: ServedLifecycle, language: Languag
 }
 
 /**
- * One record kind of the page: from its service when that service serves lifecycles (`origin: service`, or
- * `unavailable` with no statuses when it did not answer or does not name the kind), else from [LISTED_STATUSES]
- * (`origin: bff`) until its service serves them.
+ * One record kind of the page: from its service (`origin: service`), or `unavailable` with no statuses when the
+ * service did not answer or does not name the kind.
  */
 function kindOf(
   type: RecordType,
@@ -98,10 +97,6 @@ function kindOf(
   language: Language,
 ): WorkflowKind {
   const service = RECORD_OWNERS[type];
-  if (!answers.has(service)) {
-    const statuses = (LISTED_STATUSES[type] ?? []).map((key) => labelled(type, key, language));
-    return { type, service, origin: 'bff', statuses };
-  }
   const served = answers.get(service)?.get(RECORD_KIND_TYPES[type]);
   if (!served) return { type, service, origin: 'unavailable', statuses: [] };
   return servedKind(type, served, language);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIFECYCLE_SERVICES, LISTED_STATUSES } from '../src/models/recordKinds.js';
-import { RECORD_OWNERS, type RecordType } from '../src/models/records.js';
+import { LIFECYCLE_SERVICES, RECORD_KIND_TYPES } from '../src/models/recordKinds.js';
+import { RECORD_OWNERS } from '../src/models/records.js';
 import { RecordKindsCache } from '../src/services/recordKindsCache.js';
 import { servedKinds, workflowKinds } from '../src/services/workflows.js';
 
@@ -12,9 +12,12 @@ const job = {
 };
 
 describe('record kinds of the Workflows page (AF52)', () => {
-  it('lists statuses in the BFF only for kinds whose service does not serve them', () => {
-    const listed = Object.keys(LISTED_STATUSES) as RecordType[];
-    expect(listed.filter((t) => LIFECYCLE_SERVICES.includes(RECORD_OWNERS[t]))).toEqual([]);
+  it('asks every service that owns a record type, with wire types for each kind', () => {
+    expect([...LIFECYCLE_SERVICES].sort()).toEqual(
+      [...new Set(Object.values(RECORD_OWNERS))].sort(),
+    );
+    expect(RECORD_KIND_TYPES.files).toBe('file');
+    expect(RECORD_KIND_TYPES.invites).toBe('invite');
   });
 
   it('reads a service answer, leaving out what is not in the contract shape', () => {
@@ -28,7 +31,7 @@ describe('record kinds of the Workflows page (AF52)', () => {
     expect(servedKinds(403, { kinds: [job] })).toBeNull();
   });
 
-  it('merges per service: served, listed, and unavailable when the service did not answer', () => {
+  it('merges per service: served, and unavailable when the service did not answer', () => {
     const served = workflowKinds('en', new Map([['work', servedKinds(200, { kinds: [job] })]]));
     expect(served.find((k) => k.type === 'jobs')).toMatchObject({
       origin: 'service',
@@ -38,7 +41,7 @@ describe('record kinds of the Workflows page (AF52)', () => {
       origin: 'unavailable',
       statuses: [],
     });
-    expect(served.find((k) => k.type === 'clients')).toMatchObject({ origin: 'bff' });
+    expect(served.find((k) => k.type === 'clients')).toMatchObject({ origin: 'unavailable' });
     const away = workflowKinds('en', new Map([['work', null]]));
     expect(away.filter((k) => k.service === 'work').every((k) => k.origin === 'unavailable')).toBe(
       true,

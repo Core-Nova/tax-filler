@@ -1,4 +1,4 @@
-import type { FirmService, RecordType } from './records.js';
+import { RECORD_OWNERS, type FirmService, type RecordType } from './records.js';
 
 /**
  * The record kinds of the Workflows page (AF52). Lifecycles come from each owning service's `GET /v1/record-kinds`
@@ -45,46 +45,11 @@ export const RECORD_KIND_TYPES: Record<RecordType, string> = {
   'related-people': 'related_person',
 };
 
-/** The services that serve `GET /v1/record-kinds`; the BFF asks each of them in parallel. */
-export const LIFECYCLE_SERVICES: readonly FirmService[] = ['work', 'billing'];
-
 /**
- * Statuses of the kinds whose owner does not serve its lifecycles yet (A-AF52b), in lifecycle order; the page shows
- * them as `origin: bff`. A service that starts serving `GET /v1/record-kinds` joins [LIFECYCLE_SERVICES] and its rows
- * leave this table (test/workflows.test.ts checks the two never overlap).
+ * The services that serve `GET /v1/record-kinds`; the BFF asks each of them in parallel. Every owner of a record type
+ * serves it (AF52f), so this is the set of owners; a service that does not answer leaves only its own kinds
+ * unavailable on the page.
  */
-export const LISTED_STATUSES: Partial<Record<RecordType, readonly string[]>> = {
-  clients: ['prospect', 'client', 'leaving', 'former'],
-  entities: ['active', 'dormant', 'closed'],
-  contacts: ['active', 'inactive'],
-  services: ['live', 'retired'],
-  engagements: ['active', 'ended'],
-  proposals: ['draft', 'sent', 'viewed', 'signed', 'declined', 'withdrawn'],
-  poas: ['draft', 'signing', 'signed', 'active', 'renewing', 'revoked'],
-  keps: ['valid', 'ordered'],
-  mailboxes: ['setup', 'testing', 'live', 'paused'],
-  'triage-items': ['new', 'assigned', 'waiting', 'snoozed', 'done'],
-  messages: ['received', 'read', 'sent'],
-  threads: ['open', 'archived'],
-  templates: ['draft', 'live', 'archived'],
-  files: [
-    'uploading',
-    'to_sort',
-    'received',
-    'reviewed',
-    'booked',
-    'unreadable',
-    'not_needed',
-    'rejected',
-  ],
-  'aml-files': ['draft', 'submitted', 'approved', 'rejected', 'rereview'],
-  members: ['active', 'inactive'],
-  invites: ['open', 'accepted', 'cancelled', 'expired'],
-  absences: ['set'],
-  assignments: ['active'],
-  facts: ['pinned'],
-  'intake-forms': ['draft', 'sent', 'submitted'],
-  'portal-access': ['invited', 'active', 'removed'],
-  leads: ['new', 'contacted', 'proposal_sent', 'won', 'lost'],
-  'related-people': ['active'],
-};
+export const LIFECYCLE_SERVICES: readonly FirmService[] = [
+  ...new Set(Object.values(RECORD_OWNERS)),
+];

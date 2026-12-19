@@ -692,15 +692,12 @@ nothing about them is decided here. Test `recurringWork.test.ts`.
 
 `GET /api/firm/v1/workflows` (`routes/firmServices.ts`, `services/workflows.ts`, `services/recordKindsCache.ts`), for every
 member: `kinds` is every record type with its owning service. The lifecycles come from the services: each service of
-`LIFECYCLE_SERVICES` (`models/recordKinds.ts`; work-service and billing-service today) is asked for `GET /v1/record-kinds` with the member's
+`LIFECYCLE_SERVICES` (`models/recordKinds.ts`; every owner in `RECORD_OWNERS`: practice, work, conversation, document, billing, compliance, identity; AF52f) is asked for `GET /v1/record-kinds` with the member's
 token, in parallel with the rules, and its answer is kept a minute (`RecordKindsCache`, only answers, never failures).
 Such a kind is `origin: service`: its statuses in lifecycle order (initial first, `terminal` where no move leaves) labelled
 in the caller's language, and `transitions` (`key`, `from`, `to`, `automatic` for the moves only the service makes). A
 service that does not answer (or a kind it does not name) leaves only its own kinds `origin: unavailable` with no
-statuses; the page is never failed for it. Kinds whose service does not serve lifecycles yet keep their statuses in
-`LISTED_STATUSES` (`origin: bff`, A-AF52b), a table that only shrinks: a service that starts serving joins
-`LIFECYCLE_SERVICES` and its rows go (`workflows.test.ts` checks they never overlap; `firmRecords.test.ts` checks every
-listed status has a bg and en label). `RECORD_KIND_TYPES` maps each record type to the wire `type` the service names.
+statuses; the page is never failed for it. There is no BFF-side status table any more (`LISTED_STATUSES` is gone; every kind comes from its service, e.g. invites open, expired, accepted, cancelled). `RECORD_KIND_TYPES` maps each record type to the wire `type` the service names (`files`: `file`, `members`: `member`, `invites`: `invite`, `absences`: `absence`). `workflows.test.ts` checks `LIFECYCLE_SERVICES` is the set of owners.
 `automations` is work-service's `GET /v1/automations?limit=100` with the member's token, reduced to ids and codes (`id`,
 `name`, `on`, `event`, `afterDays`, `command`). A 403 from work-service is `access: forbidden` (no `automation.manage`),
 no answer is `unavailable`; both keep the kinds. A 404 passes through. Tests `firmServices.test.ts`, `workflows.test.ts`,
