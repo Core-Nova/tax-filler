@@ -73,6 +73,8 @@ export type PenaltyRule = Firm['PenaltyRule'];
 /** AF52: the record kinds with their statuses and the firm's automation rules (Firm → Workflows). */
 export type WorkflowsView = Firm['WorkflowsView'];
 export type WorkflowKind = Firm['WorkflowKind'];
+export type WorkflowStatus = Firm['WorkflowStatus'];
+export type WorkflowTransition = Firm['WorkflowTransition'];
 export type WorkflowRule = Firm['WorkflowRule'];
 export type AmlAnswers = Firm['AmlAnswers'];
 export type AmlCheckInput = Firm['AmlCheckInput'];

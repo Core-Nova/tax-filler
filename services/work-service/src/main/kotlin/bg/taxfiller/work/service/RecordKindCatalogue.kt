@@ -1,0 +1,14 @@
+package bg.taxfiller.work.service
+
+import bg.taxfiller.records.RecordLifecycle
+import bg.taxfiller.work.model.RecordKinds
+
+/**
+ * The lifecycles of the record types this service owns (AF52, `GET /v1/record-kinds`): each kind's own state machine
+ * and the moves the service makes itself, as the code enforces them, so the BFF's Workflows page keeps no copy.
+ */
+class RecordKindCatalogue(
+    private val kinds: RecordKinds,
+) {
+    fun lifecycles(): List<RecordLifecycle> = kinds.all.map { it.lifecycle() }
+}

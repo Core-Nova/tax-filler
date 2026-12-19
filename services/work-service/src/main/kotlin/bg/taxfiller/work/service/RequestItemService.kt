@@ -18,6 +18,7 @@ import bg.taxfiller.work.model.RecordChange
 import bg.taxfiller.work.model.RecordView
 import bg.taxfiller.work.model.RequestKind
 import bg.taxfiller.work.model.StoredRecord
+import bg.taxfiller.work.model.TransitionContext
 import bg.taxfiller.work.repository.ConsumedEvents
 import bg.taxfiller.work.repository.PortalDirectory
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -128,8 +129,15 @@ class RequestItemService(
             documentId?.let { item.put(RequestRules.DOCUMENT_ID, it.toString()) }
         }
         val allIn = items.filter { it.path(RequestRules.REQUIRED).asBoolean(true) }.all { it.path(RequestRules.RECEIVED).asBoolean(false) }
-        return save(caller, current, if (allIn) RequestKind.COMPLETE else RequestKind.PARTIAL, data)
+        val target = if (allIn) RequestKind.COMPLETE else RequestKind.PARTIAL
+        val move = RequestKind.receipts.move(current.status, target, context(caller, current))
+        return save(caller, current, move.to, data)
     }
+
+    private fun context(
+        caller: Caller,
+        current: StoredRecord,
+    ) = TransitionContext(caller, current, emptyMap())
 
     /** Stores the new version, writes the history line (a move when the status changed) and runs the type's rules. */
     private fun save(

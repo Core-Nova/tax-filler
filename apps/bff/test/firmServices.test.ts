@@ -314,10 +314,42 @@ const automationPage = {
   nextCursor: null,
 };
 
+const workKinds = {
+  kinds: [
+    {
+      type: 'job',
+      initialStatus: 'waiting',
+      statuses: [
+        { key: 'waiting', tone: 'warning', terminal: false },
+        { key: 'filed', tone: 'success', terminal: false },
+        { key: 'invoiced', tone: 'success', terminal: true },
+      ],
+      transitions: [
+        { key: 'file', from: ['waiting'], to: 'filed', permission: 'job.file', input: [] },
+        {
+          key: 'invoice',
+          from: ['filed'],
+          to: 'invoiced',
+          permission: 'job.file',
+          input: [],
+          automatic: 'billing.firm_invoice.issued.v1',
+        },
+      ],
+    },
+    {
+      type: 'task',
+      initialStatus: 'open',
+      statuses: [{ key: 'open', tone: 'neutral', terminal: true }],
+      transitions: [],
+    },
+  ],
+};
+
 describe('the Workflows page (AF52)', () => {
-  it('serves every kind with its statuses in order and the rules with the member token', async () => {
+  it('serves each kind from its service, the rest from the list, and the rules with the member token', async () => {
     ctx = await firmApp();
     ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: automationPage };
+    ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 200, body: workKinds };
     const res = await ctx.app.inject({
       method: 'GET',
       url: '/api/firm/v1/workflows',
@@ -326,9 +358,20 @@ describe('the Workflows page (AF52)', () => {
     expect(res.statusCode).toBe(200);
     const view = res.json();
     const jobs = view.kinds.find((k: { type: string }) => k.type === 'jobs');
-    expect(jobs.service).toBe('work');
-    expect(jobs.statuses[0]).toEqual({ key: 'waiting', label: 'Waiting' });
-    expect(jobs.statuses.map((s: { key: string }) => s.key).at(-1)).toBe('invoiced');
+    expect(jobs).toMatchObject({ service: 'work', origin: 'service' });
+    expect(jobs.statuses[0]).toEqual({ key: 'waiting', label: 'Waiting', terminal: false });
+    expect(jobs.statuses.at(-1)).toMatchObject({ key: 'invoiced', terminal: true });
+    expect(jobs.transitions[1]).toEqual({
+      key: 'invoice',
+      from: ['filed'],
+      to: 'invoiced',
+      automatic: 'billing.firm_invoice.issued.v1',
+    });
+    const invoices = view.kinds.find((k: { type: string }) => k.type === 'invoices');
+    expect(invoices.origin).toBe('bff');
+    expect(invoices.statuses[0].key).toBe('draft');
+    const deadlines = view.kinds.find((k: { type: string }) => k.type === 'deadlines');
+    expect(deadlines).toMatchObject({ origin: 'unavailable', statuses: [] });
     expect(view.kinds).toHaveLength(37);
     expect(view.automations).toEqual({
       access: 'shown',
@@ -355,10 +398,55 @@ describe('the Workflows page (AF52)', () => {
       token: memberToken,
       call: { method: 'GET', path: '/v1/automations?limit=100' },
     });
+    expect(ctx.upstream.seen[1]).toMatchObject({
+      service: 'work',
+      token: memberToken,
+      call: { method: 'GET', path: '/v1/record-kinds' },
+    });
+  });
+});
+
+describe('the Workflows page when a service is away (AF52)', () => {
+  it('shows the kinds of a service that does not answer as unavailable and keeps the rest', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['work GET /v1/record-kinds'] = 'throw';
+    const res = await get('/api/firm/v1/workflows');
+    expect(res.statusCode).toBe(200);
+    const kinds = res.json().kinds as {
+      type: string;
+      service: string;
+      origin: string;
+      statuses: unknown[];
+    }[];
+    const work = kinds.filter((k) => k.service === 'work');
+    expect(work.length).toBeGreaterThan(0);
+    expect(work.every((k) => k.origin === 'unavailable' && k.statuses.length === 0)).toBe(true);
+    expect(kinds.find((k) => k.type === 'clients')).toMatchObject({ origin: 'bff' });
+    ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 500, body: { code: 'internal' } };
+    const failed = (await get('/api/firm/v1/workflows')).json();
+    expect(failed.kinds.find((k: { type: string }) => k.type === 'jobs').origin).toBe(
+      'unavailable',
+    );
   });
 
+  it('keeps a service answer for a minute and asks again after a failure', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['work GET /v1/record-kinds'] = 'throw';
+    await get('/api/firm/v1/workflows');
+    ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 200, body: workKinds };
+    await get('/api/firm/v1/workflows');
+    ctx.upstream.answers['work GET /v1/record-kinds'] = 'throw';
+    const kept = (await get('/api/firm/v1/workflows')).json();
+    expect(kept.kinds.find((k: { type: string }) => k.type === 'jobs').origin).toBe('service');
+    const asked = ctx.upstream.seen.filter((s) => s.call.path === '/v1/record-kinds');
+    expect(asked).toHaveLength(2);
+  });
+});
+
+describe('the Workflows page, labels and rules (AF52)', () => {
   it('labels in Bulgarian by default', async () => {
     ctx = await firmApp();
+    ctx.upstream.answers['work GET /v1/record-kinds'] = { status: 200, body: workKinds };
     const res = await get('/api/firm/v1/workflows');
     const jobs = res.json().kinds.find((k: { type: string }) => k.type === 'jobs');
     expect(jobs.statuses[0].label).toBe('Чака');

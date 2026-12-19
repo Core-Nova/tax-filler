@@ -165,10 +165,11 @@ class SlotBookings(
         status: String,
         data: ObjectNode,
     ) {
+        val move = SlotKind.bookings.move(slot.status, status, TransitionContext(caller, slot, emptyMap()))
         val now = clock.instant()
         store.writer.update(
             RecordTables.SLOT,
-            store.rows.toRow(slot.copy(version = slot.version + 1, status = status, data = data, updatedAt = now)),
+            store.rows.toRow(slot.copy(version = slot.version + 1, status = move.to, data = data, updatedAt = now)),
         )
         val line = HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = slot.status, to = status)
         store.activity.add(RecordRef(caller.firmId, SlotKind.type, slot.id), line)

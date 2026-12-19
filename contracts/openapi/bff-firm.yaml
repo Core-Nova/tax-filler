@@ -5035,16 +5035,35 @@ components:
       properties:
         type: { $ref: '#/components/schemas/RecordType' }
         service: { type: string, description: 'The service that owns the records (`work`, `billing`)' }
+        origin:
+          type: string
+          enum: [service, bff, unavailable]
+          description: '`service`: the statuses and `transitions` come from the owning service''s `GET /v1/record-kinds`;
+            `unavailable`: that service did not answer (no statuses, the rest of the page is still shown); `bff`: its
+            service does not serve its lifecycles yet and the BFF lists the statuses (A-AF52b)'
         statuses:
           type: array
           description: The statuses of its state machine, the first one where a record starts and the usual path after
           items: { $ref: '#/components/schemas/WorkflowStatus' }
+        transitions:
+          type: array
+          description: With `origin` `service`, the moves as the service enforces them, automatic ones included
+          items: { $ref: '#/components/schemas/WorkflowTransition' }
     WorkflowStatus:
       type: object
       required: [key]
       properties:
         key: { type: string }
         label: { type: string, description: 'In the caller''s language (`Accept-Language`); absent when the catalogue has none' }
+        terminal: { type: boolean, description: 'No move leaves it (with `origin` `service`)' }
+    WorkflowTransition:
+      type: object
+      required: [key, from, to]
+      properties:
+        key: { type: string, description: 'The move''s action key (`approve`)' }
+        from: { type: array, items: { type: string } }
+        to: { type: string }
+        automatic: { type: string, description: 'Set when only the service makes the move, naming what makes it (`billing.firm_invoice.issued.v1`)' }
     WorkflowAutomations:
       type: object
       required: [access, rules]

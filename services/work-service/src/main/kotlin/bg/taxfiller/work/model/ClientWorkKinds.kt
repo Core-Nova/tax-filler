@@ -7,8 +7,8 @@ import java.util.UUID
 
 /**
  * Document request (demo `LIFE.req`): sent → viewed (the client opened it) → partial → complete, cancelled on the side
- * and reopened to sent. `partial` and `complete` are not moves: marking items received sets them (the last item makes
- * it complete). Its items live in `data.items`, each with a server-made id.
+ * and reopened to sent. `partial` and `complete` are not member moves: marking an item received makes them ([receipts],
+ * the last item makes it complete). Its items live in `data.items`, each with a server-made id.
  */
 object RequestKind : RecordKind {
     const val SENT = "sent"
@@ -44,6 +44,22 @@ object RequestKind : RecordKind {
                 Transition("reopen", setOf(CANCELLED), SENT, WorkPermissions.JOB_WRITE),
             ),
         )
+
+    /** What an item marked received does to the request (by a member or `document.received`), the service's own move. */
+    val receipts =
+        StateMachine<TransitionContext>(
+            type,
+            machine.statuses.associateWith { machine.status(it).tone },
+            listOf(
+                Transition("receive", OPEN, PARTIAL, WorkPermissions.JOB_WRITE, automatic = ITEM_RECEIVED),
+                Transition("complete", OPEN, COMPLETE, WorkPermissions.JOB_WRITE, automatic = ITEM_RECEIVED),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(receipts)
+
+    private const val ITEM_RECEIVED = "request_item.received"
 }
 
 /**
@@ -96,6 +112,20 @@ object SlotKind : RecordKind {
     override val editable = false
 
     override val machine = StateMachine<TransitionContext>(type, mapOf(FREE to Tone.SUCCESS, BOOKED to Tone.INFO), emptyList())
+
+    /** A meeting takes a free slot and gives it back when cancelled or deleted: the service's own moves. */
+    val bookings =
+        StateMachine<TransitionContext>(
+            type,
+            mapOf(FREE to Tone.SUCCESS, BOOKED to Tone.INFO),
+            listOf(
+                Transition("book", setOf(FREE), BOOKED, WorkPermissions.MEETING_WRITE, automatic = "meeting.booked"),
+                Transition("free", setOf(BOOKED), FREE, WorkPermissions.MEETING_WRITE, automatic = "meeting.cancelled"),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(bookings)
 
     override fun clientOf(record: StoredRecord): UUID? = null
 }
@@ -185,4 +215,6 @@ object ApprovalKind : RecordKind {
                 Transition("question", setOf(SENT), QUERY, WorkPermissions.PORTAL_APPROVE, listOf(QUESTION)),
             ),
         )
+
+    override val otherMoves get() = listOf(answers)
 }

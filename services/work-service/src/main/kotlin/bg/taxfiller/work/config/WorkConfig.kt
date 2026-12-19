@@ -45,6 +45,7 @@ import bg.taxfiller.work.service.NraLetterRules
 import bg.taxfiller.work.service.RecordAccessService
 import bg.taxfiller.work.service.RecordCommandService
 import bg.taxfiller.work.service.RecordCore
+import bg.taxfiller.work.service.RecordKindCatalogue
 import bg.taxfiller.work.service.RecordQueryService
 import bg.taxfiller.work.service.RecordRules
 import bg.taxfiller.work.service.RecordRulesRegistry
@@ -76,6 +77,9 @@ import java.time.Clock
 class WorkConfig {
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordKindCatalogue(kinds: RecordKinds): RecordKindCatalogue = RecordKindCatalogue(kinds)
 
     @Bean
     fun clientReferences(guard: PermissionGuard): ClientReferences = ClientReferences(guard)

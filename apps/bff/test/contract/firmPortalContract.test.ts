@@ -81,7 +81,7 @@ describe('firm API answers fit bff-firm.yaml', () => {
     );
   });
 
-  it('workflows (AF52): with the rules, and without them for a member who may not read them', async () => {
+  it('workflows (AF52): served, listed and unavailable kinds, with the rules and without them', async () => {
     ctx = await firmApp();
     const rule = envelope('automation', 'on', {
       id: KEY,
@@ -92,6 +92,31 @@ describe('firm API answers fit bff-firm.yaml', () => {
       },
     });
     ctx.upstream.answers['work GET /v1/automations'] = { status: 200, body: page([rule]) };
+    ctx.upstream.answers['work GET /v1/record-kinds'] = {
+      status: 200,
+      body: {
+        kinds: [
+          {
+            type: 'job',
+            initialStatus: 'filed',
+            statuses: [
+              { key: 'filed', tone: 'success', terminal: false },
+              { key: 'invoiced', tone: 'success', terminal: true },
+            ],
+            transitions: [
+              {
+                key: 'invoice',
+                from: ['filed'],
+                to: 'invoiced',
+                permission: 'job.file',
+                input: [],
+                automatic: 'billing.firm_invoice.issued.v1',
+              },
+            ],
+          },
+        ],
+      },
+    };
     fits('get', '/api/firm/v1/workflows', await get('/api/firm/v1/workflows'));
     ctx.upstream.answers['work GET /v1/automations'] = { status: 403, body: { code: 'forbidden' } };
     fits('get', '/api/firm/v1/workflows', await get('/api/firm/v1/workflows'));

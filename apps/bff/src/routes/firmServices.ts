@@ -2,7 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { FirmService, RecordCall } from '../models/records.js';
 import { AccessLogQuery, PenaltyQuery } from '../schemas/firm.js';
 import { penaltyView } from '../services/penalties.js';
-import { automationsFor, workflowKinds } from '../services/workflows.js';
+import { LIFECYCLE_SERVICES } from '../models/recordKinds.js';
+import { RecordKindsCache } from '../services/recordKindsCache.js';
+import { automationsFor, servedKinds, workflowKinds } from '../services/workflows.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerBookingRoutes } from './booking.js';
@@ -80,31 +82,44 @@ function registerPenaltyRoute(app: FastifyInstance, records: RecordProxy, today:
   });
 }
 
+/** Work-service's automation rules with the member's token: the answer, or `null` when it did not answer. */
+async function askRules(req: FastifyRequest, records: RecordProxy, token: string) {
+  try {
+    return await passCall(records, 'work', token, {
+      method: 'GET',
+      path: '/v1/automations?limit=100',
+      headers: {},
+    });
+  } catch (e) {
+    req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
+    return null;
+  }
+}
+
 /**
- * The Workflows page (AF52), for every member: the record kinds with their statuses, and the automation rules from
- * work-service with the member's token. A 404 (no active firm) passes through; a 403 or no answer leaves the kinds
- * and says why the rules are missing, so the page still explains the lifecycles.
+ * The Workflows page (AF52), for every member: the record kinds with the lifecycles their services serve (asked in
+ * parallel, kept a minute), and the automation rules from work-service with the member's token. A 404 (no active
+ * firm) passes through; a 403 or no answer leaves the kinds and says why the rules are missing; a service that does
+ * not answer leaves only its own kinds unavailable, so the page still explains the others.
  */
 function registerWorkflowsRoute(app: FastifyInstance, records: RecordProxy) {
+  const kinds = new RecordKindsCache(async (service, token) => {
+    const res = await passCall(records, service, token, {
+      method: 'GET',
+      path: '/v1/record-kinds',
+      headers: {},
+    });
+    return servedKinds(res.status, res.body);
+  });
   app.get('/api/firm/v1/workflows', async (req, reply) => {
     const caller = callerOf(req);
-    let status: number | null = null;
-    let body: unknown = null;
-    try {
-      const res = await passCall(records, 'work', caller.token, {
-        method: 'GET',
-        path: '/v1/automations?limit=100',
-        headers: {},
-      });
-      if (res.status === 404) return passThrough(req, reply, res);
-      status = res.status;
-      body = res.body;
-    } catch (e) {
-      req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
-    }
+    const rules = askRules(req, records, caller.token);
+    const lifecycles = kinds.all(LIFECYCLE_SERVICES, caller.token);
+    const [res, answers] = await Promise.all([rules, lifecycles]);
+    if (res?.status === 404) return passThrough(req, reply, res);
     return reply.code(200).send({
-      kinds: workflowKinds(caller.language),
-      automations: automationsFor(status, body),
+      kinds: workflowKinds(caller.language, answers),
+      automations: automationsFor(res?.status ?? null, res?.body ?? null),
     });
   });
 }

@@ -66,8 +66,24 @@ object TimeEntryKind : RecordKind {
     override val writePermission = WorkPermissions.TIME_SUBMIT
     override val readOnlyFields = setOf(WEEK, SOURCE)
 
-    override val machine =
-        StateMachine<TransitionContext>(type, mapOf(OPEN to Tone.NEUTRAL, SUBMITTED to Tone.INFO, APPROVED to Tone.SUCCESS), emptyList())
+    private val tones = mapOf(OPEN to Tone.NEUTRAL, SUBMITTED to Tone.INFO, APPROVED to Tone.SUCCESS)
+
+    override val machine = StateMachine<TransitionContext>(type, tones, emptyList())
+
+    /** The entry takes its week's status when the timesheet moves: the service's own moves. */
+    val follows =
+        StateMachine<TransitionContext>(
+            type,
+            tones,
+            listOf(
+                Transition("submit", setOf(OPEN), SUBMITTED, WorkPermissions.TIME_SUBMIT, automatic = "timesheet.submitted"),
+                Transition("approve", setOf(SUBMITTED), APPROVED, WorkPermissions.TIME_APPROVE, automatic = "timesheet.approved"),
+                Transition("sendback", setOf(SUBMITTED), OPEN, WorkPermissions.TIME_APPROVE, automatic = "timesheet.sent_back"),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(follows)
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status != OPEN) RecordLock(LockReason.TIMESHEET_SUBMITTED, record.updatedAt) else null

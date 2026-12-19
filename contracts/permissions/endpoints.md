@@ -1077,6 +1077,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/v1/capacity/settings/default` | `firm.manage` | @Requires |
 | PUT | `/v1/capacity/settings/members/{memberId}` | `firm.manage` | @Requires |
 | GET | `/v1/planner/week` | `report.read` | @Requires |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
 | POST | `/v1/planner/moves` | `firm.manage` | @Requires |
 | GET | `/v1/timer` | `time.submit` | @Requires |
 | DELETE | `/v1/timer` | `time.submit` | @Requires |

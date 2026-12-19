@@ -1,6 +1,8 @@
 package bg.taxfiller.work.model
 
+import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
@@ -47,6 +49,15 @@ interface RecordKind {
 
     /** Why the record itself no longer changes (its own status), or null. */
     fun ownLock(record: StoredRecord): RecordLock? = null
+
+    /**
+     * Moves the service makes outside `/transitions` (a client's answer, items received, a slot booked, a week's status
+     * followed): the logic that makes them asks these machines, and `GET /v1/record-kinds` serves them with [machine]'s.
+     */
+    val otherMoves: List<StateMachine<TransitionContext>> get() = emptyList()
+
+    /** The lifecycle `GET /v1/record-kinds` serves (AF52): [machine] and [otherMoves], never a copy. */
+    fun lifecycle(): RecordLifecycle = machine.lifecycle(initialStatus, otherMoves)
 
     companion object {
         /** The account of the member who was away when the system gave the record to their cover (AF05); server-owned. */
@@ -170,16 +181,13 @@ object JobKind : RecordKind {
                 ),
                 Transition("file", setOf(READY), FILED, WorkPermissions.JOB_FILE, listOf(NRA_NUMBER, FILED_AT)),
                 Transition("reopen", setOf(READY), REVIEW, WorkPermissions.JOB_FILE),
-                Transition(INVOICE, setOf(FILED), INVOICED, WorkPermissions.JOB_FILE, guard = ::systemOnly),
+                Transition(INVOICE, setOf(FILED), INVOICED, WorkPermissions.JOB_FILE, automatic = BillingEvents.FIRM_INVOICE_ISSUED),
             ),
+            isSystem = { it.caller.principal == null },
         )
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status == FILED || record.status == INVOICED) RecordLock(LockReason.JOB_FILED, record.updatedAt) else null
-
-    /** Only the system invoices a job (billing's event); a member is refused and never offered the move. */
-    private fun systemOnly(context: TransitionContext): String? =
-        if (context.caller.principal != null) WorkDenyReasons.PERMISSION_MISSING else null
 
     /** The reviewer the move names (input, else the job's) is not the job's preparer: the sender when none is named. */
     private fun namedReviewerDiffers(context: TransitionContext): String? {
@@ -239,6 +247,9 @@ class RecordKinds(
     private val byType = kinds.associateBy { it.type }
 
     fun of(type: String): RecordKind? = byType[type]
+
+    /** Every kind in registration order (the record kinds endpoint, AF52). */
+    val all: List<RecordKind> = kinds
 
     companion object {
         val ALL =

@@ -409,6 +409,19 @@ writing, moving and generating `firm.manage`; history lines and `audit.decision.
 - Tests `RecurringWorkTest` (checks, access, moves, generation from `FakeDeadlineSource` years 2035-2037: the window, two
   engagements, an existing job, reruns, a deleted job, own days, paused, missing rule), `RecurringWorkFlagOffTest`.
 
+## Record kinds (AF52)
+
+`GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm, no
+flag: it is code, the same for every firm) serves every kind of `RecordKinds.ALL` with `kind.lifecycle()`: its statuses
+(initial first, `terminal` where no move leaves) and its moves, from the machine `/transitions` enforces plus the kind's
+`otherMoves`, the machines the service's own logic moves records with: the client's answers of an approval
+(`ApprovalKind.answers`), a request's items received (`RequestKind.receipts`, `RequestItemService`), a slot booked and
+freed (`SlotKind.bookings`, `SlotBookings`) and a time entry following its week (`TimeEntryKind.follows`,
+`TimeEntryRules`). Moves only the system makes are `automatic` with what makes them (a job's `invoice` on
+`billing.firm_invoice.issued.v1`); the machine refuses them to members (`permission_missing`). A status change outside
+these machines is a bug: `RecordKindsTest` tries every pair of statuses through the machines against the served moves and
+checks every status is reached from the initial one. The BFF's Workflows page reads it.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

@@ -295,10 +295,11 @@ class TimesheetRules(
         status: String,
     ) {
         if (entry.status == status) return
+        val move = TimeEntryKind.follows.move(entry.status, status, TransitionContext(caller, entry, emptyMap()))
         val now = clock.instant()
         store.writer.update(
             RecordTables.TIME_ENTRY,
-            store.rows.toRow(entry.copy(version = entry.version + 1, status = status, updatedAt = now)),
+            store.rows.toRow(entry.copy(version = entry.version + 1, status = move.to, updatedAt = now)),
         )
         val line = HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = entry.status, to = status)
         store.activity.add(RecordRef(caller.firmId, TimeEntryKind.type, entry.id), line)

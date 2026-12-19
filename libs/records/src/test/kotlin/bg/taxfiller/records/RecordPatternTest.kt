@@ -120,4 +120,38 @@ class RecordPatternTest {
         body shouldContain "\"currentVersion\":4"
         body shouldNotContain "extensions"
     }
+
+    @Test
+    fun `the lifecycle is the machine itself, initial status first and terminal where no move leaves`() {
+        val life = invoices.lifecycle("draft")
+        life.statuses.map { it.key } shouldContainExactly listOf("draft", "issued", "paid")
+        life.statuses.map { it.terminal } shouldContainExactly listOf(false, false, true)
+        life.transitions.map { it.key to it.automatic } shouldContainExactly listOf("issue" to null, "pay" to "payment.recorded")
+        json.writeValueAsString(life.transitions.first()) shouldNotContain "automatic"
+        shouldThrow<IllegalArgumentException> { invoices.lifecycle("nothing") }
+    }
+
+    @Test
+    fun `an automatic move is made by the system only, never offered to a member and refused with permission_missing`() {
+        invoices.actions("issued", Review("m-1", "m-1")) { true } shouldBe emptyList()
+        invoices.actions("issued", Review("m-1", SYSTEM)) { true }.map { it.key } shouldContainExactly listOf("pay")
+        shouldThrow<ProblemException> { invoices.move("issued", "paid", Review("m-1", "m-1")) }.code shouldBe "permission_missing"
+        invoices.move("issued", "paid", Review("m-1", SYSTEM)).key shouldBe "pay"
+        shouldThrow<IllegalArgumentException> {
+            StateMachine<Review>("x", mapOf("a" to Tone.INFO), listOf(Transition("go", setOf("a"), "a", "p", automatic = "sweep")))
+        }
+    }
 }
+
+private const val SYSTEM = "system"
+
+private val invoices =
+    StateMachine<Review>(
+        "invoice",
+        mapOf("draft" to Tone.NEUTRAL, "issued" to Tone.INFO, "paid" to Tone.SUCCESS),
+        listOf(
+            Transition("issue", setOf("draft"), "issued", "invoice.issue"),
+            Transition("pay", setOf("issued"), "paid", "invoice.issue", automatic = "payment.recorded"),
+        ),
+        isSystem = { it.caller == SYSTEM },
+    )

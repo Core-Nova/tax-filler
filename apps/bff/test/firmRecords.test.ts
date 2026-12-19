@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { RECORD_COPY } from '../src/models/recordCopy.js';
-import { RECORD_STATUSES } from '../src/models/recordStatuses.js';
+import { LIFECYCLE_SERVICES, LISTED_STATUSES } from '../src/models/recordKinds.js';
 import { RECORD_OWNERS } from '../src/models/records.js';
 import {
   CLIENT,
@@ -520,11 +520,14 @@ describe('firm record routes: validation, CSRF and service failures (AX13)', () 
 });
 
 describe('record copy (AX13)', () => {
-  // Status keys of each service's state machine, as the Workflows route serves them (models/recordStatuses.ts).
-  const MACHINES: Record<string, readonly string[]> = RECORD_STATUSES;
+  // Status keys the BFF still lists for kinds whose service does not serve GET /v1/record-kinds yet (A-AF52b).
+  const MACHINES: Record<string, readonly string[]> = LISTED_STATUSES;
 
-  it('labels every status of every record type in bg and en', () => {
-    expect(Object.keys(MACHINES).sort()).toEqual(Object.keys(RECORD_OWNERS).sort());
+  it('labels every listed status in bg and en; the other kinds are served by their services', () => {
+    const served = Object.entries(RECORD_OWNERS)
+      .filter(([, service]) => LIFECYCLE_SERVICES.includes(service))
+      .map(([type]) => type);
+    expect([...Object.keys(MACHINES), ...served].sort()).toEqual(Object.keys(RECORD_OWNERS).sort());
     const missing = Object.entries(MACHINES).flatMap(([type, keys]) =>
       keys.filter(
         (k) => !RECORD_COPY[`${type}.status.${k}`]?.bg || !RECORD_COPY[`${type}.status.${k}`]?.en,

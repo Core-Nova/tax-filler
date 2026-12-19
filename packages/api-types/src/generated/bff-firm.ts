@@ -3406,13 +3406,30 @@ export interface components {
             type: components["schemas"]["RecordType"];
             /** @description The service that owns the records (`work`, `billing`) */
             service: string;
+            /**
+             * @description `service`: the statuses and `transitions` come from the owning service's `GET /v1/record-kinds`; `unavailable`: that service did not answer (no statuses, the rest of the page is still shown); `bff`: its service does not serve its lifecycles yet and the BFF lists the statuses (A-AF52b)
+             * @enum {string}
+             */
+            origin?: "service" | "bff" | "unavailable";
             /** @description The statuses of its state machine, the first one where a record starts and the usual path after */
             statuses: components["schemas"]["WorkflowStatus"][];
+            /** @description With `origin` `service`, the moves as the service enforces them, automatic ones included */
+            transitions?: components["schemas"]["WorkflowTransition"][];
         };
         WorkflowStatus: {
             key: string;
             /** @description In the caller's language (`Accept-Language`); absent when the catalogue has none */
             label?: string;
+            /** @description No move leaves it (with `origin` `service`) */
+            terminal?: boolean;
+        };
+        WorkflowTransition: {
+            /** @description The move's action key (`approve`) */
+            key: string;
+            from: string[];
+            to: string;
+            /** @description Set when only the service makes the move, naming what makes it (`billing.firm_invoice.issued.v1`) */
+            automatic?: string;
         };
         WorkflowAutomations: {
             /**
