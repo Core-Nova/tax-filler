@@ -62,7 +62,8 @@ texts: ADR 0005.
 
 **document-service (OP01d): its own project `document-service` (platform Python)**, not the Kotlin `services` project (another
 platform and sender). Its DSN goes into the optional key `DOCUMENT_ERROR_TRACKING_DSN` of the Secret `app-credentials`
-(`app-secrets.env` of the environment). With `errorTracking: true` for the environment in `scripts/k8s-gen-overlays.mjs`
+(`app-secrets.env` of the environment). Before setting `errorTracking: true` run `pnpm k8s:render:error-tracking` (checks the
+generated patches on the built manifests of every environment, in a temporary folder). With `errorTracking: true` for the environment in `scripts/k8s-gen-overlays.mjs`
 the generator hands it to the Deployments `document-service` and `document-worker-<cc>` as `ERROR_TRACKING_DSN`, with
 `ERROR_TRACKING_ENVIRONMENT` set to the environment's name. `networkpolicy.yaml` admits the API pods (`app: document-service`)
 and the scan worker pods (label `taxfiller.io/scan-country`); the workers' egress policy `document-worker-egress` allows TCP 8000

@@ -218,3 +218,38 @@ test('OP01: the BFF gets the GlitchTip DSN only from an optional Secret key, and
   assert.match(patch, new RegExp(`"key": "${KOTLIN_ERROR_TRACKING_KEY}"`));
   assert.match(patch, /"path": "\/data\/TAXFILLER_ENVIRONMENT",\s+"value": "prod"/);
 });
+
+test('OP01: error flags are appended to what the base already sets, never replace it', async () => {
+  const { mkdirSync } = await import('node:fs');
+  const { baseFlags, errorFlagsValue } = await import('./k8s-gen-overlays.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'flags-'));
+  try {
+    const svc = join(dir, 'deploy/k8s/base/apps/x-service');
+    mkdirSync(svc, { recursive: true });
+    writeFileSync(
+      join(svc, 'deployment.yaml'),
+      'kind: ConfigMap\nmetadata:\n  name: x-service-config\ndata:\n  X_FLAGS_ENABLED: "a.one, b.two"\n  EMPTY: ""\n',
+    );
+    assert.deepEqual(baseFlags('x-service', 'X_FLAGS_ENABLED', dir), ['a.one', 'b.two']);
+    assert.equal(
+      errorFlagsValue('x-service', 'X_FLAGS_ENABLED', dir),
+      'a.one,b.two,ops.error_reporting',
+    );
+    assert.equal(errorFlagsValue('x-service', 'EMPTY', dir), 'ops.error_reporting');
+    assert.equal(errorFlagsValue('x-service', 'MISSING', dir), 'ops.error_reporting');
+    assert.equal(errorFlagsValue('nope', 'X', dir), 'ops.error_reporting');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('OP01: --error-tracking-preview forces errorTracking on in a copy and leaves the table alone', async () => {
+  const { ENVS, errorTrackingPreviewEnvs } = await import('./k8s-gen-overlays.mjs');
+  assert.equal(errorTrackingPreviewEnvs(['node', 'gen']), null);
+  const envs = errorTrackingPreviewEnvs(['node', 'gen', '--error-tracking-preview', '/x']);
+  assert.deepEqual(Object.keys(envs), Object.keys(ENVS));
+  for (const [n, e] of Object.entries(envs)) {
+    assert.equal(e.errorTracking, true);
+    assert.notEqual(ENVS[n].errorTracking, true, `${n}: the committed default stays off`);
+  }
+});

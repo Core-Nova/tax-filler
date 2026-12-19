@@ -59,7 +59,10 @@ stay quiet: their pods cannot start until you create them.
 
 1. Edit `deploy/k8s/base` or the table in `scripts/k8s-gen-overlays.mjs`; run `pnpm k8s:gen` and
    `pnpm k8s:render` (renders every overlay and platform folder with `kubectl kustomize`, scans for
-   values the generator missed, validates with kubeconform).
+   values the generator missed, validates with kubeconform). Before switching `errorTracking` on for an
+   environment run `pnpm k8s:render:error-tracking` (= `pnpm k8s:render -- --error-tracking`): it generates all three
+   environments with it forced on into a temporary folder, builds and validates them and asserts on the built objects
+   (DSN keys, `taxfiller.io/error-reports` label, flag variables, patch targets); nothing in the repository changes.
 2. Commit locally, then `pnpm git:sync` (pushes `main` to Gitea; `-- --current` also pushes the
    checked-out branch; never forces). Argo CD watches branch `main` of
    `http://gitea-http.gitea.svc:3000/taxfiller/tax-filler.git` and syncs within 3 minutes.

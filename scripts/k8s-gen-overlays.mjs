@@ -12,6 +12,9 @@
 //   node scripts/k8s-gen-overlays.mjs --canary-preview <dir> [--canary-services bff] [--canary-prometheus]
 // writes the prod overlay with the canary switched on into <dir>/deploy/k8s/overlays/prod (outside the repository, for
 // the offline check scripts/vm-rollouts-check.sh); it never touches the committed files.
+//   node scripts/k8s-gen-overlays.mjs --error-tracking-preview <dir>
+// writes all three environments with errorTracking forced on into <dir>/deploy/k8s/overlays (outside the repository; the
+// check is `pnpm k8s:render -- --error-tracking`).
 //
 // Why a generator: the base manifests name their namespaces and the host in many config values
 // (service URLs, the OIDC issuer, Kong's upstreams). Kustomize cannot rewrite text inside a value,
@@ -663,12 +666,30 @@ function appendEnv(deployment, vars) {
     vars.map((value) => ({ op: 'add', path: '/spec/template/spec/containers/0/env/-', value })),
   );
 }
+// The flags a service's *_FLAGS_ENABLED variable already holds in its base ConfigMap (a comma-separated list, often empty).
+export function baseFlags(service, flagsVar, rootDir = root) {
+  const dir = path.join(rootDir, 'deploy/k8s/base/apps', service);
+  if (!existsSync(dir)) return [];
+  const docs = readdirSync(dir)
+    .filter((f) => f.endsWith('.yaml'))
+    .flatMap((f) => parseAllDocuments(readFileSync(path.join(dir, f), 'utf8')))
+    .map((d) => d.toJS() ?? {});
+  const map = docs.find((d) => d.kind === 'ConfigMap' && d.metadata?.name === `${service}-config`);
+  return String(map?.data?.[flagsVar] ?? '')
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean);
+}
+/** The value of a service's flag variable with error reporting on: what the base sets, then ops.error_reporting. */
+export function errorFlagsValue(service, flagsVar, rootDir = root) {
+  return [...new Set([...baseFlags(service, flagsVar, rootDir), 'ops.error_reporting'])].join(',');
+}
 function kotlinErrorPatches(env) {
   return Object.entries(KOTLIN_ERROR_SERVICES).flatMap(([service, flagsVar]) => [
     ...(flagsVar
       ? [
           jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
-            { op: 'add', path: `/data/${flagsVar}`, value: 'ops.error_reporting' },
+            { op: 'add', path: `/data/${flagsVar}`, value: errorFlagsValue(service, flagsVar) },
             { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
           ]),
         ]
@@ -1013,13 +1034,32 @@ function writeCanaryPreview(dir, env) {
   if (out === root || out.startsWith(root + path.sep)) {
     throw new Error('--canary-preview needs a folder outside the repository');
   }
-  const written = Object.entries(files('prod', env, loadReleaseDigests()));
-  for (const [rel, content] of written) {
-    const file = path.join(out, 'deploy/k8s/overlays/prod', rel);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content);
+  return writeOverlays(out, { prod: env });
+}
+
+/** The environments with error tracking forced on when argv has --error-tracking-preview <dir>, else null. */
+export function errorTrackingPreviewEnvs(argv, envs = ENVS) {
+  if (!argv.includes('--error-tracking-preview')) return null;
+  return Object.fromEntries(
+    Object.entries(envs).map(([n, e]) => [n, { ...e, errorTracking: true }]),
+  );
+}
+
+/** Writes the overlays of `envs` below `out` (deploy/k8s/overlays/<name>); returns the number of files. */
+function writeOverlays(out, envs) {
+  const releases = loadReleaseDigests();
+  let count = 0;
+  for (const [name, env] of Object.entries(envs)) {
+    for (const [rel, content] of Object.entries(
+      files(name, env, name === 'prod' ? releases : null),
+    )) {
+      const file = path.join(out, 'deploy/k8s/overlays', name, rel);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, content);
+      count++;
+    }
   }
-  return written.length;
+  return count;
 }
 
 // Y12: Prometheus (namespace `monitoring`, pods labelled app.kubernetes.io/name=prometheus by the operator) scrapes
@@ -1097,6 +1137,16 @@ function monitoringFiles() {
 }
 
 function main() {
+  const errorEnvs = errorTrackingPreviewEnvs(process.argv);
+  if (errorEnvs) {
+    const dir = argAfter(process.argv, '--error-tracking-preview');
+    const out = path.resolve(dir ?? '');
+    if (!dir || out === root || out.startsWith(root + path.sep)) {
+      throw new Error('--error-tracking-preview needs a folder outside the repository');
+    }
+    console.log(`error tracking preview: ${writeOverlays(out, errorEnvs)} files in ${dir}`);
+    return;
+  }
   const previewEnv = canaryPreviewEnv(process.argv);
   if (previewEnv) {
     const dir = argAfter(process.argv, '--canary-preview');

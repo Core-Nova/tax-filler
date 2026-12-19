@@ -92,8 +92,9 @@ Error reports from a browser or phone are a different case; the list below was t
     `KOTLIN_ERROR_TRACKING_DSN`, the one project for the Kotlin services), `ERROR_TRACKING_ENVIRONMENT`, the pod label
     `taxfiller.io/error-reports` (what GlitchTip's NetworkPolicy admits) and, where its flag client is switched by a
     variable (the `*_FLAGS_ENABLED` key of its `config.schema.yaml`), that variable set to `ops.error_reporting` plus
-    `TAXFILLER_ENVIRONMENT`. That variable is **replaced**, not extended: an environment that turns other flags on through
-    it must add them in the generator first. audit-service and admin-service are not in the apps kustomization yet; they get
+    `TAXFILLER_ENVIRONMENT`. The generator keeps the flags the base ConfigMap already lists in that variable and appends
+    `ops.error_reporting` (`errorFlagsValue`); flags an environment sets in its own generator patch must be added there
+    too (none does for a Kotlin service today). audit-service and admin-service are not in the apps kustomization yet; they get
     the wiring when they are added to the generator's deployment list. The `config.schema.yaml` of all services declare
     `ERROR_TRACKING_DSN` and `ERROR_TRACKING_ENVIRONMENT` except identity-service's (see "Owner steps"). notification-service's
     egress policy allows GlitchTip; the other Kotlin pods have open egress;
@@ -131,7 +132,8 @@ Error reports from a browser or phone are a different case; the list below was t
 3. Put the DSNs into the optional keys of the Secret `app-credentials` (`BFF_ERROR_TRACKING_DSN`,
    `KOTLIN_ERROR_TRACKING_DSN`, `DOCUMENT_ERROR_TRACKING_DSN`); the app's public DSN goes into the build
    (`EXPO_PUBLIC_ERROR_TRACKING_DSN`).
-4. Set `errorTracking: true` per environment in `scripts/k8s-gen-overlays.mjs`, run `pnpm k8s:gen`, and turn
+4. Run `pnpm k8s:render:error-tracking` (builds all environments with it forced on in a temporary folder, validates them with
+   kubeconform and asserts on the built manifests; nothing is applied), then set `errorTracking: true` per environment in `scripts/k8s-gen-overlays.mjs`, run `pnpm k8s:gen`, and turn
    `ops.error_reporting` on in the admin panel (BFF, document-service; the Kotlin services read it from their
    `*_FLAGS_ENABLED` variable, which the generator sets). GlitchTip's NetworkPolicy and notification-service's egress
    policy already admit the pods (label `taxfiller.io/error-reports`).

@@ -3,11 +3,27 @@
 // else from the Linux host, where scripts/vm-k8s-tools.sh installs it; skipped with a notice when missing).
 //   pnpm k8s:render            all targets
 //   pnpm k8s:render -- prod    targets whose path contains "prod"
+//   pnpm k8s:render -- --error-tracking
+//     generates dev, staging and prod with errorTracking forced on into a temporary folder (the committed overlays and
+//     the generator's defaults stay as they are), builds and validates them like above and asserts on the BUILT objects
+//     (scripts/lib/k8s-error-tracking.mjs). Run it before switching errorTracking on for an environment (ADR 0005).
 // CRDs (cert-manager, Argo CD) have no schema here and are skipped by kubeconform.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
+import {
+  DOCUMENT_ERROR_TRACKING_KEY,
+  ENVS,
+  ERROR_TRACKING_KEY,
+  KOTLIN_ERROR_SERVICES,
+  KOTLIN_ERROR_TRACKING_KEY,
+  SCAN_WORKERS,
+  baseFlags,
+} from './k8s-gen-overlays.mjs';
+import { checkBuilt, checkPatchTargets, parseObjects } from './lib/k8s-error-tracking.mjs';
 import { linuxSync } from './lib/linux-host.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,6 +68,74 @@ function conform(yaml) {
   if (r.error || /not found/i.test(r.stderr ?? '')) return 'kubeconform not available, skipped';
   return `${r.status === 0 ? 'ok' : 'FAIL'}: ${(r.stdout + r.stderr).trim().split('\n').pop()}\n${r.status === 0 ? '' : r.stdout}`;
 }
+
+/** Generates the three environments with error tracking on into `tmp` and returns the folder of each one's apps. */
+function generateErrorTracking(tmp) {
+  cpSync(path.join(root, 'deploy/k8s/base'), path.join(tmp, 'deploy/k8s/base'), {
+    recursive: true,
+  });
+  const gen = spawnSync(
+    process.execPath,
+    ['scripts/k8s-gen-overlays.mjs', '--error-tracking-preview', tmp],
+    { cwd: root, encoding: 'utf8' },
+  );
+  if (gen.status !== 0) throw new Error(`generator failed:\n${gen.stderr}`);
+  return Object.keys(ENVS).map((name) => [
+    name,
+    path.join(tmp, 'deploy/k8s/overlays', name, 'apps'),
+  ]);
+}
+
+/** Builds, validates and inspects one environment generated with error tracking; returns true when it is fine. */
+function checkErrorTrackingEnv(name, dir) {
+  const yaml = render(dir);
+  const objects = parseObjects(yaml);
+  const verdict = conform(yaml);
+  const problems = [
+    ...(verdict.startsWith('ok') ? [] : [`kubeconform: ${verdict}`]),
+    ...LEFTOVERS.filter((re) => re.test(yaml)).map((re) => `leftover not rewritten: ${re}`),
+    ...checkPatchTargets(
+      parse(readFileSync(path.join(dir, 'kustomization.yaml'), 'utf8')),
+      objects,
+    ),
+    ...checkBuilt(objects, {
+      envName: name,
+      kotlin: KOTLIN_ERROR_SERVICES,
+      workers: SCAN_WORKERS,
+      bffKey: ERROR_TRACKING_KEY,
+      documentKey: DOCUMENT_ERROR_TRACKING_KEY,
+      kotlinKey: KOTLIN_ERROR_TRACKING_KEY,
+      baseFlags: (service, flagsVar) => baseFlags(service, flagsVar),
+    }),
+  ];
+  console.log(
+    `errorTracking ${name}: ${objects.length} objects; kubeconform ${verdict.split('\n')[0]}`,
+  );
+  for (const p of problems) console.log(`  ${p}`);
+  return problems.length === 0;
+}
+
+function runErrorTrackingCheck() {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'taxfiller-errtrack-'));
+  let ok = true;
+  try {
+    for (const [name, dir] of generateErrorTracking(tmp)) {
+      try {
+        ok = checkErrorTrackingEnv(name, dir) && ok;
+      } catch (e) {
+        console.log(
+          `errorTracking ${name}\n  ${String(e.message).split('\n').slice(0, 6).join('\n  ')}`,
+        );
+        ok = false;
+      }
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  return ok;
+}
+
+if (process.argv.includes('--error-tracking')) process.exit(runErrorTrackingCheck() ? 0 : 1);
 
 let failed = false;
 for (const dir of TARGETS.filter(
