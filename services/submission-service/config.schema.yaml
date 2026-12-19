@@ -38,3 +38,6 @@ keys:
       reader: libs/messaging NatsCredentials,
       secret: true,
     }
+  SUBMISSION_FLAGS_ENABLED: { property: taxfiller.submission.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.submission.flags.environment, type: string, default: local }

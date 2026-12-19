@@ -20,6 +20,8 @@ dependencies {
     // OP01c: the flag `ops.error_reporting` is read through a service's flag client where the service has one
     // (bg.taxfiller.web.errors.FlagSwitchAutoConfiguration); services without libs/flags never report.
     compileOnly(project(":libs:flags"))
+    // OP01c: failed NATS deliveries are reported where a service has libs/messaging (DeliveryFailureAutoConfiguration).
+    compileOnly(project(":libs:messaging"))
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(testFixtures(project(":libs:security")))
@@ -28,6 +30,7 @@ dependencies {
     testImplementation("io.micrometer:micrometer-tracing-bridge-otel")
     testImplementation("io.opentelemetry:opentelemetry-exporter-otlp")
     testImplementation(project(":libs:flags"))
+    testImplementation(project(":libs:messaging"))
 }
 
 // OP01c: the error reporter scrubs with the log pipeline's patterns (deploy/platform/monitoring/log-patterns.json, owned

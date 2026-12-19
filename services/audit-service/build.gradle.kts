@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
     implementation(project(":libs:messaging"))
+    // OP01c: the flag client libs/web's error reporter asks for `ops.error_reporting`
+    implementation(project(":libs:flags"))
     testImplementation(testFixtures(project(":libs:messaging")))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.flywaydb:flyway-core")

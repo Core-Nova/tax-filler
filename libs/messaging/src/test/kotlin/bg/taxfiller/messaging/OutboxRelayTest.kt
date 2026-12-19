@@ -103,4 +103,53 @@ class OutboxRelayTest {
         relay.backoff(3) shouldBe Duration.ofSeconds(40)
         relay.backoff(30) shouldBe Duration.ofMinutes(15)
     }
+
+    @Test
+    fun `a failed publish is reported once with the subject and attempt count, never the payload or the id`() {
+        val store = MemoryOutbox()
+        val id = UUID.randomUUID()
+        // test-quality: synthetic marker string standing for personal data in a payload, to prove it is not reported
+        store.add(id, "user.deleted", """{"note":"payload-marker"}""", now)
+        val reports = mutableListOf<Pair<Throwable, DeliveryFailure>>()
+        val relay = OutboxRelay(store, Recording().apply { failing = true }, Direct, clock, failures = { e, f -> reports += e to f })
+        relay.runOnce() shouldBe 0
+        reports.map { it.second } shouldContainExactly listOf(DeliveryFailure("outbox", "outbox", "user.deleted", 1))
+        reports
+            .single()
+            .second
+            .toString()
+            .contains("payload-marker") shouldBe false
+        reports
+            .single()
+            .second
+            .toString()
+            .contains(id.toString()) shouldBe false
+    }
+
+    @Test
+    fun `a pass that publishes everything reports nothing`() {
+        val store = MemoryOutbox()
+        store.add(UUID.randomUUID(), "user.deleted", "{}", now)
+        val reports = mutableListOf<DeliveryFailure>()
+        OutboxRelay(store, Recording(), Direct, clock, failures = { _, f -> reports += f }).runOnce() shouldBe 1
+        reports shouldBe emptyList()
+    }
+
+    @Test
+    fun `a failing pass is reported once, and a failing reporter changes nothing`() {
+        val store = MemoryOutbox()
+        val broken =
+            object : TransactionRunner {
+                override fun <T> inTransaction(block: () -> T): T = error("database away")
+            }
+        val reports = mutableListOf<DeliveryFailure>()
+        OutboxRelay(store, Recording(), broken, clock, failures = { _, f -> reports += f }).runOnce() shouldBe 0
+        reports shouldContainExactly listOf(DeliveryFailure("outbox", "outbox", "pass", 0))
+        DeliveryFailures.install { _, _ -> error("tracker away") }
+        try {
+            OutboxRelay(store, Recording(), broken, clock).runOnce() shouldBe 0
+        } finally {
+            DeliveryFailures.install(null)
+        }
+    }
 }

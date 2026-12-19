@@ -58,4 +58,8 @@ not yet listed in `deploy/k8s/base/apps/kustomization.yaml`, so no environment r
 ConfigMap patches (DB URL, NATS, issuer, JWKS) in `scripts/k8s-gen-overlays.mjs` and a NetworkPolicy hop from the BFF,
 then `pnpm k8s:gen`, once the image is pushed (`scripts/docker-build-all.sh --push audit-service`).
 
+Error reports (OP01c): the service has a flag client now (`config/FlagConfig.kt`, the configured snapshot as in
+filing-service: `AUDIT_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`), so with `ERROR_TRACKING_DSN` set and
+`AUDIT_FLAGS_ENABLED=ops.error_reporting` libs/web reports unexpected errors and failed NATS deliveries (ADR 0005).
+
 Back to [services](../README.md) · index: [docs/README.md](../../docs/README.md).

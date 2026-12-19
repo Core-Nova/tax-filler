@@ -69,6 +69,9 @@ enum class ErrorKind(
 ) {
     REQUEST("request", "error"),
     JOB("job", "error"),
+
+    /** A NATS delivery whose handler threw, or an outbox publish that failed (libs/messaging). */
+    CONSUMER("consumer", "error"),
 }
 
 /** What the reporter may know about the place of an error. Never the URL, a header, the body or the caller. */

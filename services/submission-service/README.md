@@ -80,6 +80,10 @@ The pod runs non-root (10001) with a read-only root filesystem, all capabilities
 on 8084 (`allow-submission-to-filing`), identity-service admits it for JWKS (8081), and PostgreSQL admits the whole `taxfiller`
 namespace. The BFF reads `SUBMISSION_URL` from `bff-config`.
 
+Error reports (OP01c): the service has a flag client now (`config/FlagConfig.kt`, the configured snapshot as in
+filing-service: `SUBMISSION_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`), so with `ERROR_TRACKING_DSN` set and
+`SUBMISSION_FLAGS_ENABLED=ops.error_reporting` libs/web reports unexpected errors and failed NATS deliveries (ADR 0005).
+
 Compose (`docker-compose.yml`) holds only infrastructure, so the service has no entry there; run it with `bootRun` or from the
 image. Overlays are generated: change the table in `scripts/k8s-gen-overlays.mjs`, then `pnpm k8s:gen` and `pnpm k8s:render`.
 Image: `scripts/docker-build-all.sh submission-service`.

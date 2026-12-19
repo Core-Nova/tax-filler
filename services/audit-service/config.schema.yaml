@@ -39,3 +39,6 @@ keys:
   AUDIT_RETENTION_CRON:
     { property: taxfiller.audit.jobs.retention-cron, type: string, default: '0 0 3 * * *' }
   AUDIT_RETENTION_YEARS: { property: taxfiller.audit.retention-years, type: int, default: '5' }
+  AUDIT_FLAGS_ENABLED: { property: taxfiller.audit.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.audit.flags.environment, type: string, default: local }

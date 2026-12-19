@@ -259,7 +259,7 @@ class DurableConsumer(
         }
     }
 
-    private fun process(msg: Message) {
+    internal fun process(msg: Message) {
         val deliveries = msg.metaData().deliveredCount()
         val data = upcasters.apply(msg.subject, msg.data)
         val event = Event(msg.subject, data, msg.headers?.getFirst("Nats-Msg-Id"), deliveries)
@@ -272,6 +272,7 @@ class DurableConsumer(
         try {
             handler(event)
         } catch (t: Exception) {
+            DeliveryFailures.failed(t, DeliveryFailure(DeliveryFailure.CONSUMER, settings.durable, event.subject, deliveries))
             if (store != null && id != null) store.forget(id)
             if (deliveries >= settings.maxDeliveries) {
                 msg.term()

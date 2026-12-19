@@ -2,6 +2,9 @@ package bg.taxfiller.filing.event
 
 import bg.taxfiller.filing.repository.OutboxRepository
 import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.DeliveryFailure
+import bg.taxfiller.messaging.DeliveryFailureReporter
+import bg.taxfiller.messaging.DeliveryFailures
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.transaction.support.TransactionTemplate
@@ -29,6 +32,8 @@ class OutboxRelay(
     private val tx: TransactionTemplate,
     private val clock: Clock,
     private val settings: OutboxSettings,
+    /** OP01c: told once per failed publish and per failed pass, without a payload (as libs/messaging's relay does). */
+    private val failures: DeliveryFailureReporter = DeliveryFailures,
 ) {
     private val log = LoggerFactory.getLogger(OutboxRelay::class.java)
 
@@ -39,6 +44,7 @@ class OutboxRelay(
             tx.execute { outbox.purgePublishedBefore(clock.instant().minus(settings.retention)) }
             published
         } catch (e: Exception) {
+            failures.failed(e, DeliveryFailure(DeliveryFailure.OUTBOX, OUTBOX_NAME, PASS, 0))
             log.warn("outbox relay pass failed error={}", e.javaClass.simpleName)
             0
         }
@@ -49,6 +55,7 @@ class OutboxRelay(
             try {
                 publisher.publish(row.subject, row.id.toString(), row.payload.toByteArray(Charsets.UTF_8))
             } catch (e: Exception) {
+                failures.failed(e, DeliveryFailure(DeliveryFailure.OUTBOX, OUTBOX_NAME, row.subject, row.attempts + 1L))
                 outbox.markFailed(row.id, row.attempts + 1, clock.instant().plus(backoff(row.attempts)))
                 log.warn(
                     "outbox event not published subject={} attempts={} error={}",
@@ -72,6 +79,8 @@ class OutboxRelay(
 
     private companion object {
         const val MAX_SHIFT = 20
+        const val OUTBOX_NAME = "outbox"
+        const val PASS = "pass"
     }
 }
 

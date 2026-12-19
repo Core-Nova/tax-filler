@@ -21,6 +21,12 @@ taxfiller:
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
   submission:
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
+      # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.
+      # OP01c: `ops.error_reporting` here lets the service send error reports once a DSN is set.
+      enabled: ${SUBMISSION_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}
     filing-url: ${FILING_URL:http://localhost:8084}
     # CY15: country adapters that print the return (empty: every adapter found); the country of every preparation until
     # preparations record their own

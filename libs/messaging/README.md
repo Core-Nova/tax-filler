@@ -51,6 +51,12 @@ instance needs every revocation, so no durable) on `identity.grant.revoked.v1`, 
 longer than a 5-minute delegated token) back so a restart forgets nothing that matters; it connects in the background and
 retries. Services wrap it in their lifecycle (filing- and submission-service `RevokedGrantFollower`). `CaseEvents` also
 names `case.awaiting_approval` and `case.approved` (PV11, filing-service) and `case.documents_requested` (N12, filing-service).
+Failure reports (OP01c, `DeliveryFailures.kt`): `DurableConsumer` (so `ConsumerRunner`) and `OutboxRelay` tell the port
+`DeliveryFailureReporter` once per failed delivery (the handler threw: durable name, subject, delivery count) and once per
+failed publish or failed relay pass (subject, attempt), before the message is retried or terminated; a handled message
+(acknowledged, skipped as a duplicate) is never reported, and neither is the payload, a header or a message id. The
+port is empty until libs/web's `DeliveryFailureAutoConfiguration` installs the GlitchTip reporter (a DSN is set); a
+reporter that throws is ignored. Tests: `DeliveryFailureTest`, `OutboxRelayTest`.
 A transactional outbox for any service: `OutboxStore` / `JdbcOutboxStore` (table `outbox_event`, the
 service's own migration; pass a transaction-aware data source so `add` joins the caller's transaction)
 and `OutboxRelay` (row id as message id, capped exponential backoff, purge after 7 days), driven through

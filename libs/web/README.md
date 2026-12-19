@@ -44,6 +44,11 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   `src/main/resources/taxfiller/errors/` (the images are built without `deploy/`): `LogPatternsCopyTest` fails when it
   differs, `.\gradlew.bat :libs:web:syncLogPatterns` refreshes it. Tests: `ErrorReportingTest`, `ErrorDeliveryTest`,
   `ErrorReportingEndpointTest`, `LogPatternsCopyTest` (local stub server only).
+  NATS (OP01c, `DeliveryFailureAutoConfiguration`): where libs/messaging is on the class path (compile-only here) and a
+  DSN is set, `ConsumerErrorReporting` is installed into messaging's `DeliveryFailures` hook, so a handler that throws
+  and a failed outbox publish become events of kind `consumer` with the extras `source`, `name` (durable consumer),
+  `subject` (event type) and `attempt` and nothing of the message; the same flag and rate limit apply. Test:
+  `ConsumerErrorReportingTest`.
 - Authorization (PV06, `authz/`): `RequiresInterceptor` enforces `@Requires` on controller methods with the service's
   `PolicyDecider` bean (each service wires `CataloguePolicyDecider` in its config; without it an annotated endpoint fails
   closed with 500) through `PermissionGuard` (also used directly by service code). The caller comes from a

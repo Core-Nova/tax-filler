@@ -27,6 +27,12 @@ taxfiller:
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
   audit:
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
+      # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.
+      # OP01c: `ops.error_reporting` here lets the service send error reports once a DSN is set.
+      enabled: ${AUDIT_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}
     nats:
       # the durable consumers of audit.decision.v1 (stream AUDIT) and user.deleted (stream IDENTITY)
       enabled: ${AUDIT_NATS_ENABLED:true}
