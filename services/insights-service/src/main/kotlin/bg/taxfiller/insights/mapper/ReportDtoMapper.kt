@@ -94,6 +94,11 @@ class ReportDtoMapper {
             is DeadlineRiskLine ->
                 DeadlineRiskRowDto(line.deadlineId, line.jobId, line.clientId, line.assigneeId, line.due, line.state, line.daysLeft)
             is DeadlineOutcomeLine -> DeadlineOutcomeRowDto(line.memberId, line.met, line.late, line.missed, line.open)
+            else -> otherRow(line)
+        }
+
+    private fun otherRow(line: Any): Any =
+        when (line) {
             is RevenueLine ->
                 RevenueRowDto(
                     line.issued.currency.name,

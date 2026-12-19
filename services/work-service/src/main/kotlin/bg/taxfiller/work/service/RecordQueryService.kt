@@ -81,8 +81,8 @@ class RecordQueryService(
     private fun offsetOf(cursor: String?): Int {
         if (cursor == null) return 0
         val decoded = runCatching { String(Base64.getUrlDecoder().decode(cursor)) }.getOrNull()
-        val offset = decoded?.removePrefix(CURSOR_PREFIX)?.toIntOrNull()
-        if (decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset < 0) {
+        val offset = decoded?.takeIf { it.startsWith(CURSOR_PREFIX) }?.removePrefix(CURSOR_PREFIX)?.toIntOrNull()
+        if (offset == null || offset < 0) {
             throw ValidationFailedException(CURSOR, "invalid")
         }
         return offset

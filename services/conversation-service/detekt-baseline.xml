@@ -2,10 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>CognitiveComplexMethod:TriageService.kt$TriageService$fun apply( caller: Caller, current: StoredRecord, command: TriageCommand, ): StoredRecord</ID>
-    <ID>ComplexCondition:RecordQueryService.kt$RecordQueryService$decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset &lt; 0</ID>
-    <ID>CyclomaticComplexMethod:TriageService.kt$TriageService$fun apply( caller: Caller, current: StoredRecord, command: TriageCommand, ): StoredRecord</ID>
-    <ID>SpreadOperator:ConversationApplication.kt$(*args)</ID>
     <ID>SwallowedException:CommentDtoMapper.kt$CommentDtoMapper$e: MismatchedInputException</ID>
     <ID>SwallowedException:InboundMailParser.kt$InboundMailParser$e: MismatchedInputException</ID>
     <ID>SwallowedException:RecordDataValidator.kt$RecordDataValidator$e: MismatchedInputException</ID>

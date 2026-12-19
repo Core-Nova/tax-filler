@@ -47,6 +47,14 @@ class AccessTokenClaims(
         }
     }
 
+    /** The admin client needs staff with a second factor, and never through Google. */
+    private fun adminClientRefused(
+        adminClient: Boolean,
+        staff: Boolean,
+        usedSecondFactor: Boolean,
+        viaGoogle: Boolean,
+    ): Boolean = adminClient && (!staff || !usedSecondFactor || viaGoogle)
+
     /**
      * A machine token: no roles, and when no scope was asked for it carries the client's registered scopes (such as flags:read).
      * P06: `aud` is only the service its scopes are for (`Scopes.SERVICE_AUDIENCES`), never the people's audience, so a
@@ -74,7 +82,7 @@ class AccessTokenClaims(
         val staff = StaffRoles.hasAny(roles)
         // the admin client needs staff with a second factor; staff never sign in through Google, whatever the client (A-GS-3)
         val adminClient = context.registeredClient.clientId == props.clients.admin.id
-        if ((adminClient && (!staff || !usedSecondFactor || viaGoogle)) || (viaGoogle && staff)) {
+        if (adminClientRefused(adminClient, staff, usedSecondFactor, viaGoogle) || (viaGoogle && staff)) {
             throw OAuth2AuthenticationException(OAuth2Error(OAuth2ErrorCodes.ACCESS_DENIED, "Not allowed for this client", null))
         }
         context.claims.claim("roles", roles.map { it.name }.sorted())

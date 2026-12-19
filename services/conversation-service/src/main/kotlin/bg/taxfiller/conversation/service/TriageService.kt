@@ -20,6 +20,7 @@ import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import bg.taxfiller.web.authz.PermissionGuard
+import java.time.Instant
 import java.util.UUID
 
 /** One triage command: its key (`assign`, `wait`, `snooze`, `done`, `file`, `priority`, `to-task`) and its checked input. */
@@ -126,17 +127,9 @@ class TriageService(
         current: StoredRecord,
         command: TriageCommand,
     ): StoredRecord {
-        if (command.key == TriageItemKind.TO_TASK) tasks.check(command.input)
-        if (command.key == TriageItemKind.WAIT) inbox.requireOn(caller.firmId)
-        if (command.key == TriageItemKind.ASSIGN) assigneeOf(command)?.let { inbox.requireMember(caller, it) }
+        checkCommand(caller, command)
         val data = inputs.dataAfter(caller, current, command)
-        val move = MOVES[command.key]
-        val to =
-            if (move != null) {
-                kind.machine.targetOf(current.status, move) ?: throw TransitionNotAllowedException(current.status, command.key)
-            } else {
-                current.status
-            }
+        val to = statusAfter(current, command)
         val titled = command.key == TriageItemKind.TO_TASK && tasks.titleOf(command.input) != null
         val changes = (MergePatch.changedFields(current.data, data) + listOfNotNull(TriageItemKind.TASK_TITLE.takeIf { titled })).sorted()
         if (to == current.status && changes.isEmpty()) {
@@ -148,19 +141,54 @@ class TriageService(
         val clientId = uuidIn(data, TriageItemKind.CLIENT_ID)
         val updated = current.copy(clientId = clientId, version = current.version + 1, status = to, data = data, updatedAt = now)
         store.writer.update(kind.table, store.rows.toRow(updated))
-        val line =
-            if (to != current.status) {
-                HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = current.status, to = to, changes = changes)
-            } else {
-                HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = changes)
-            }
-        store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
+        store.activity.add(RecordRef(caller.firmId, kind.type, current.id), historyLine(caller, current, to, now, changes))
+        announce(caller, command, current, updated, changes)
+        return updated
+    }
+
+    private fun checkCommand(
+        caller: Caller,
+        command: TriageCommand,
+    ) {
+        if (command.key == TriageItemKind.TO_TASK) tasks.check(command.input)
+        if (command.key == TriageItemKind.WAIT) inbox.requireOn(caller.firmId)
+        if (command.key == TriageItemKind.ASSIGN) assigneeOf(command)?.let { inbox.requireMember(caller, it) }
+    }
+
+    private fun statusAfter(
+        current: StoredRecord,
+        command: TriageCommand,
+    ): String {
+        val move = MOVES[command.key] ?: return current.status
+        return kind.machine.targetOf(current.status, move) ?: throw TransitionNotAllowedException(current.status, command.key)
+    }
+
+    private fun historyLine(
+        caller: Caller,
+        current: StoredRecord,
+        to: String,
+        now: Instant,
+        changes: List<String>,
+    ): HistoryLine =
+        if (to != current.status) {
+            HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = current.status, to = to, changes = changes)
+        } else {
+            HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = changes)
+        }
+
+    /** The thread tag, the task request and the change event that follow a saved change, in that order. */
+    private fun announce(
+        caller: Caller,
+        command: TriageCommand,
+        current: StoredRecord,
+        updated: StoredRecord,
+        changes: List<String>,
+    ) {
         if (command.key == TriageItemKind.FILE) threads.tag(caller, updated)
         if (command.key == TriageItemKind.TO_TASK) tasks.requested(caller, updated, command.input)
-        if (to != current.status || TriageItemKind.ASSIGNEE_ID in changes || TriageItemKind.CLIENT_ID in changes) {
+        if (updated.status != current.status || TriageItemKind.ASSIGNEE_ID in changes || TriageItemKind.CLIENT_ID in changes) {
             events.triageItemChanged(caller.eventActorId, factsOf(updated))
         }
-        return updated
     }
 
     /** The assignee a command names, or null when it names none or a malformed one (the input check answers that). */

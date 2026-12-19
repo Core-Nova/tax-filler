@@ -110,11 +110,17 @@ class MemberService(
         handoverTo: String,
     ): UUID {
         val target = runCatching { UUID.fromString(handoverTo) }.getOrNull()?.let { memberships.findById(it) }
-        if (target == null || target.firmId != caller.firmId || !target.isActive || target.id == member.id) {
+        if (target == null || !isHandoverTarget(target, caller, member)) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "handover_invalid", "Choose another active member")
         }
         return target.id
     }
+
+    private fun isHandoverTarget(
+        target: Membership,
+        caller: FirmCaller,
+        member: Membership,
+    ): Boolean = target.firmId == caller.firmId && target.isActive && target.id != member.id
 
     private fun requireAnotherPartner(caller: FirmCaller) {
         if (memberships.countActivePartners(caller.firmId) <= 1) throw ConflictException(LAST_PARTNER, "The firm needs a partner")

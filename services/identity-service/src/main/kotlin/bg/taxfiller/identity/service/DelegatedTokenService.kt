@@ -65,7 +65,7 @@ class DelegatedTokenService(
     ): ExchangeOutcome {
         val grant = runCatching { UUID.fromString(grantId) }.getOrNull()?.let { grants.findById(it) }
         val holder = runCatching { UUID.fromString(accountant.sub) }.getOrNull()
-        if (grant == null || holder == null || accountant.actor != null || !holders.isHolder(grant, holder)) {
+        if (grant == null || holder == null || !isGrantHolder(accountant, grant, holder)) {
             return refuse(DecisionInput(accountant, Permission.GRANT_USE, Resource(GRANT_TYPE, grantId, owner = null), NOT_FOUND))
         }
         val delegate =
@@ -81,6 +81,12 @@ class DelegatedTokenService(
         log.info("token exchange grant={} actor={}", grant.id, accountant.sub)
         return ExchangeOutcome.Issued(grant, requestedScopes.ifEmpty { grant.terms.scopes })
     }
+
+    private fun isGrantHolder(
+        accountant: Subject.Person,
+        grant: DelegationGrant,
+        holder: UUID,
+    ): Boolean = accountant.actor == null && holders.isHolder(grant, holder)
 
     private fun decide(
         delegate: Subject.Person,

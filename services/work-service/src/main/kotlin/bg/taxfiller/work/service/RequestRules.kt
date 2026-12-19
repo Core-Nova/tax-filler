@@ -76,22 +76,22 @@ class RequestRules(
     override fun saved(change: RecordChange) {
         val before = change.before
         val after = change.after
-        if (after != null) {
-            val facts = ClientRecordFacts(after.firmId, after.id, after.clientId!!)
-            val sent = after.status == RequestKind.SENT && (before == null || before.status == RequestKind.CANCELLED)
-            if (sent) events.requestSent(change.caller.eventActorId, facts)
-            val complete = after.status == RequestKind.COMPLETE && before?.status != RequestKind.COMPLETE
-            if (complete) events.requestCompleted(change.caller.eventActorId, facts)
-            listOfNotNull(before, after)
-                .mapNotNull { uuidIn(it.data, JOB_ID) }
-                .distinct()
-                .forEach { links.documents.recount(change.caller, it) }
-            uuidIn(after.data, JOB_ID)?.let { job ->
-                if (sent) links.waiting.requestSent(after.firmId, job)
-                if (complete) links.waiting.requestComplete(after.firmId, job)
-            }
-        } else {
+        if (after == null) {
             before?.let { uuidIn(it.data, JOB_ID) }?.let { links.documents.recount(change.caller, it) }
+            return
+        }
+        val facts = ClientRecordFacts(after.firmId, after.id, after.clientId!!)
+        val sent = after.status == RequestKind.SENT && (before == null || before.status == RequestKind.CANCELLED)
+        if (sent) events.requestSent(change.caller.eventActorId, facts)
+        val complete = after.status == RequestKind.COMPLETE && before?.status != RequestKind.COMPLETE
+        if (complete) events.requestCompleted(change.caller.eventActorId, facts)
+        listOfNotNull(before, after)
+            .mapNotNull { uuidIn(it.data, JOB_ID) }
+            .distinct()
+            .forEach { links.documents.recount(change.caller, it) }
+        uuidIn(after.data, JOB_ID)?.let { job ->
+            if (sent) links.waiting.requestSent(after.firmId, job)
+            if (complete) links.waiting.requestComplete(after.firmId, job)
         }
     }
 

@@ -42,14 +42,22 @@ class ReportBuilder(
             ReportName.DEADLINES -> deadlines(query)
             ReportName.AML -> aml(query)
             ReportName.OVERDUE_WORK -> overdueWork(query)
+            else -> buildMore(name, query)
+        }
+
+    private fun buildMore(
+        name: ReportName,
+        query: ReportQuery,
+    ): Report =
+        when (name) {
             ReportName.DEADLINES_UPCOMING -> deadlinesUpcoming(query)
             ReportName.DOCUMENTS_WAITING -> documentsWaiting(query)
             ReportName.RESPONSE_TIMES -> responseTimes(query)
             ReportName.SATISFACTION_BY_MEMBER -> satisfaction(ReportName.SATISFACTION_BY_MEMBER, query, byMember = true)
             ReportName.SATISFACTION_BY_CLIENT -> satisfaction(ReportName.SATISFACTION_BY_CLIENT, query, byMember = false)
             ReportName.HOURS_BILLED -> hoursBilled(query)
-            ReportName.AGING, ReportName.REVENUE, ReportName.REVENUE_BY_CLIENT, ReportName.PROFITABILITY ->
-                throw IllegalArgumentException("${name.key} is built by MoneyReports")
+            // the money reports, and (never reached from build) the names it answers itself
+            else -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
 
     /** AF36: time logged against time billed (billable time on invoiced jobs) per client group. */

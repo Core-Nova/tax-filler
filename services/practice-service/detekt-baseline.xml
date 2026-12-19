@@ -2,8 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>ComplexCondition:RecordQueryService.kt$RecordQueryService$decoded == null || !decoded.startsWith(CURSOR_PREFIX) || offset == null || offset &lt; 0</ID>
-    <ID>SpreadOperator:PracticeApplication.kt$(*args)</ID>
     <ID>SwallowedException:RecordDataValidator.kt$RecordDataValidator$e: MismatchedInputException</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -55,7 +55,7 @@ class CustodianTokenService(
         if (!flags.enabled(FeatureFlags.CUSTODIAN_EXCHANGE)) return CustodianOutcome.Off
         val personId = uuidOf(person.sub)
         val taxpayer = uuidOf(taxpayerId)
-        if (personId == null || taxpayer == null || person.actor != null || taxpayer == personId) {
+        if (personId == null || taxpayer == null || isDelegateOrSelf(person, taxpayer, personId)) {
             val unknown = DecisionInput(person, Permission.WORKSPACE_READ, Resource(CLIENT_TYPE, taxpayerId, owner = null), NOT_FOUND)
             return if (recorded(unknown)) CustodianOutcome.Refused(DenyReason.NOT_FOUND) else CustodianOutcome.AuditUnavailable
         }
@@ -95,6 +95,13 @@ class CustodianTokenService(
         }
         return decision
     }
+
+    /** The caller already acts for someone, or names themself as the taxpayer. */
+    private fun isDelegateOrSelf(
+        person: Subject.Person,
+        taxpayer: UUID,
+        personId: UUID,
+    ): Boolean = person.actor != null || taxpayer == personId
 
     /** False when the decision record could not be written. */
     private fun recorded(input: DecisionInput): Boolean =

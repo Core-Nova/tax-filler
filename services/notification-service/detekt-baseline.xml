@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues></ManuallySuppressedIssues>
   <CurrentIssues>
-    <ID>SpreadOperator:NotificationApplication.kt$(*args)</ID>
     <ID>SwallowedException:TextProviders.kt$HttpTextProvider$e: IOException</ID>
     <ID>TooGenericExceptionCaught:AdminTemplateService.kt$AdminTemplateService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DeliveryEventPublisher.kt$NatsDeliveryEventPublisher$e: Exception</ID>

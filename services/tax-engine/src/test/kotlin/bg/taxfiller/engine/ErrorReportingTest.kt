@@ -79,11 +79,13 @@ class ErrorReportingTest {
     @RestController
     @Unversioned
     class FailingEndpoint {
-        // test-quality: synthetic made-up name, EGN-shaped digits and a reserved .invalid address, all to be scrubbed
         @GetMapping("/test-errors/boom/{id}")
         fun boom(
             @PathVariable id: String,
-        ): Nothing = throw IllegalStateException("total failed for Testina Syntheva, EGN 7501010010, test.person@example.invalid")
+        ): Nothing {
+            // test-quality: synthetic made-up name, EGN-shaped digits and a reserved .invalid address, all to be scrubbed
+            throw IllegalStateException("total failed for Testina Syntheva, EGN 7501010010, test.person@example.invalid")
+        }
     }
 
     companion object {

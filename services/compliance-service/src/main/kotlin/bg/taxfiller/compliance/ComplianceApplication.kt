@@ -1,11 +1,12 @@
 package bg.taxfiller.compliance
 
+import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
-import org.springframework.boot.runApplication
 
 @SpringBootApplication
 class ComplianceApplication
 
 fun main(args: Array<String>) {
-    runApplication<ComplianceApplication>(*args)
+    // The overload with an array of sources takes the arguments as one array, so no spread copy is made.
+    SpringApplication.run(arrayOf<Class<*>>(ComplianceApplication::class.java), args)
 }

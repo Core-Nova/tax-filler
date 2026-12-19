@@ -33,12 +33,17 @@ class AdminClientGuardFilter(
         val signedIn = authentication != null && authentication.isAuthenticated && authentication !is AnonymousAuthenticationToken
         val userId = if (signedIn) runCatching { UUID.fromString(authentication.name) }.getOrNull() else null
         val viaGoogle = signedIn && AccountAuthentications.viaGoogle(authentication)
-        if (!signedIn || (!viaGoogle && userId != null && StaffRoles.hasAny(users.roles(userId)))) {
+        if (!signedIn || isPasswordStaff(viaGoogle, userId)) {
             chain.doFilter(request, response)
             return
         }
         deny(request, response)
     }
+
+    private fun isPasswordStaff(
+        viaGoogle: Boolean,
+        userId: UUID?,
+    ): Boolean = !viaGoogle && userId != null && StaffRoles.hasAny(users.roles(userId))
 
     private fun deny(
         request: HttpServletRequest,
