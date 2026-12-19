@@ -264,6 +264,10 @@ test('OP03: analytics is off everywhere, refused while admin-service is not depl
   }
   const on = { ...ENVS.prod, name: 'prod', analytics: true };
   assert.throws(() => analyticsPatch(on, { bff: 2 }), /needs admin-service deployed/);
+  assert.throws(
+    () => analyticsPatch(on, { bff: 2 }),
+    /not listed in base\/apps\/kustomization\.yaml/,
+  );
   const patch = analyticsPatch(on, { 'admin-service': 1 });
   assert.match(patch, /target: \{ kind: ConfigMap, name: admin-service-config \}/);
   assert.match(patch, new RegExp(`"value": "${UMAMI_URL}"`));
@@ -297,4 +301,26 @@ test('OP03: the sender part hands the BFF the address and the website id only, f
   assert.doesNotMatch(sender, /admin-service/);
   // the switch as a whole still waits for admin-service
   assert.throws(() => analyticsPatch(on, { bff: 2 }), /needs admin-service deployed/);
+});
+
+test('OP03: the analytics preview forces the switch on, skips the reader only where admin-service is not deployed', async () => {
+  const { ENVS, analyticsPreviewEnvs, analyticsReaderPatch, analyticsPatch, files } =
+    await import('./k8s-gen-overlays.mjs');
+  assert.equal(analyticsPreviewEnvs(['node', 'x']), null);
+  const envs = analyticsPreviewEnvs(['--analytics-preview', 'dir']);
+  assert.deepEqual(Object.keys(envs), Object.keys(ENVS));
+  for (const [n, e] of Object.entries(envs)) {
+    assert.equal(e.analytics, true);
+    assert.notEqual(ENVS[n].analytics, true, `${n}: the committed default stays off`);
+    // admin-service is not in DEPLOYMENTS: the BFF part only, and the overlay builds
+    const apps = files(n, e)['apps/kustomization.yaml'];
+    assert.match(apps, /name: bff-config/);
+    assert.match(apps, /UMAMI_WEBSITE_ID/);
+    assert.doesNotMatch(apps, /admin-service-config|UMAMI_(USERNAME|PASSWORD)/);
+  }
+  const on = { ...envs.prod, name: 'prod' };
+  assert.equal(analyticsReaderPatch(on, { bff: 2 }), '');
+  // where admin-service is deployed the reader part is applied even in the preview
+  assert.match(analyticsPatch(on, { 'admin-service': 1 }), /admin-service-config/);
+  assert.match(analyticsPatch(on, { 'admin-service': 1 }), /UMAMI_PASSWORD/);
 });

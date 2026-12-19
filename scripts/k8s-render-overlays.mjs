@@ -7,6 +7,9 @@
 //     generates dev, staging and prod with errorTracking forced on into a temporary folder (the committed overlays and
 //     the generator's defaults stay as they are), builds and validates them like above and asserts on the BUILT objects
 //     (scripts/lib/k8s-error-tracking.mjs). Run it before switching errorTracking on for an environment (ADR 0005).
+//   pnpm k8s:render -- --analytics
+//     the same with analytics on (OP03): the BFF gets UMAMI_URL and the optional website id; admin-service gets its part only
+//     where the overlays deploy it. Run it before switching analytics on for an environment (deploy/platform/umami/README.md).
 // CRDs (cert-manager, Argo CD) have no schema here and are skipped by kubeconform.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -21,6 +24,8 @@ import {
   KOTLIN_ERROR_SERVICES,
   KOTLIN_ERROR_TRACKING_KEY,
   SCAN_WORKERS,
+  UMAMI_SECRET_KEYS,
+  UMAMI_URL,
   baseFlags,
 } from './k8s-gen-overlays.mjs';
 import { checkBuilt, checkPatchTargets, parseObjects } from './lib/k8s-error-tracking.mjs';
@@ -70,15 +75,14 @@ function conform(yaml) {
 }
 
 /** Generates the three environments with error tracking on into `tmp` and returns the folder of each one's apps. */
-function generateErrorTracking(tmp) {
+function generatePreview(tmp, flag) {
   cpSync(path.join(root, 'deploy/k8s/base'), path.join(tmp, 'deploy/k8s/base'), {
     recursive: true,
   });
-  const gen = spawnSync(
-    process.execPath,
-    ['scripts/k8s-gen-overlays.mjs', '--error-tracking-preview', tmp],
-    { cwd: root, encoding: 'utf8' },
-  );
+  const gen = spawnSync(process.execPath, ['scripts/k8s-gen-overlays.mjs', flag, tmp], {
+    cwd: root,
+    encoding: 'utf8',
+  });
   if (gen.status !== 0) throw new Error(`generator failed:\n${gen.stderr}`);
   return Object.keys(ENVS).map((name) => [
     name,
@@ -119,7 +123,7 @@ function runErrorTrackingCheck() {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'taxfiller-errtrack-'));
   let ok = true;
   try {
-    for (const [name, dir] of generateErrorTracking(tmp)) {
+    for (const [name, dir] of generatePreview(tmp, '--error-tracking-preview')) {
       try {
         ok = checkErrorTrackingEnv(name, dir) && ok;
       } catch (e) {
@@ -135,7 +139,86 @@ function runErrorTrackingCheck() {
   return ok;
 }
 
+/** Problems of the built objects of one environment with analytics on (BFF always, admin-service where deployed). */
+function builtObject(objects, kind, name) {
+  return objects.find((o) => o.kind === kind && o.metadata?.name === name);
+}
+
+function checkAnalyticsBuilt(objects) {
+  const problems = [];
+  const wanted = { bff: ['UMAMI_WEBSITE_ID'] };
+  if (builtObject(objects, 'Deployment', 'admin-service'))
+    wanted['admin-service'] = Object.keys(UMAMI_SECRET_KEYS);
+  for (const [app, keys] of Object.entries(wanted)) {
+    if (builtObject(objects, 'ConfigMap', `${app}-config`)?.data?.UMAMI_URL !== UMAMI_URL)
+      problems.push(`${app}-config: UMAMI_URL is not ${UMAMI_URL}`);
+    const env =
+      builtObject(objects, 'Deployment', app)?.spec?.template?.spec?.containers?.[0]?.env ?? [];
+    for (const key of keys) {
+      const hits = env.filter((e) => e.name === key);
+      const ref = hits[0]?.valueFrom?.secretKeyRef;
+      if (
+        hits.length !== 1 ||
+        hits[0].value !== undefined ||
+        ref?.name !== 'app-credentials' ||
+        ref?.key !== key ||
+        ref?.optional !== true
+      ) {
+        problems.push(
+          `${app}: ${key} must appear once, from the optional Secret key app-credentials/${key}`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/** Builds, validates and inspects one environment generated with analytics on; returns true when it is fine. */
+function checkAnalyticsEnv(dir) {
+  const yaml = render(dir);
+  const objects = parseObjects(yaml);
+  const verdict = conform(yaml);
+  const problems = [
+    ...(verdict.startsWith('ok') ? [] : [`kubeconform: ${verdict}`]),
+    ...LEFTOVERS.filter((re) => re.test(yaml)).map((re) => `leftover not rewritten: ${re}`),
+    ...checkPatchTargets(
+      parse(readFileSync(path.join(dir, 'kustomization.yaml'), 'utf8')),
+      objects,
+    ),
+    ...checkAnalyticsBuilt(objects),
+  ];
+  const reader = objects.some(
+    (o) => o.kind === 'Deployment' && o.metadata?.name === 'admin-service',
+  );
+  console.log(
+    `analytics ${dir.split(path.sep).slice(-2)[0]}: ${objects.length} objects; admin-service reader ${reader ? 'patched' : 'not deployed, skipped'}; kubeconform ${verdict.split('\n')[0]}`,
+  );
+  for (const p of problems) console.log(`  ${p}`);
+  return problems.length === 0;
+}
+
+function runAnalyticsCheck() {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'taxfiller-analytics-'));
+  let ok = true;
+  try {
+    for (const [, dir] of generatePreview(tmp, '--analytics-preview')) {
+      try {
+        ok = checkAnalyticsEnv(dir) && ok;
+      } catch (e) {
+        console.log(
+          `analytics ${dir}\n  ${String(e.message).split('\n').slice(0, 6).join('\n  ')}`,
+        );
+        ok = false;
+      }
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  return ok;
+}
+
 if (process.argv.includes('--error-tracking')) process.exit(runErrorTrackingCheck() ? 0 : 1);
+if (process.argv.includes('--analytics')) process.exit(runAnalyticsCheck() ? 0 : 1);
 
 let failed = false;
 for (const dir of TARGETS.filter(

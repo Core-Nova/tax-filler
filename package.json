@@ -35,6 +35,7 @@
     "k8s:gen": "node scripts/k8s-gen-overlays.mjs",
     "gq06:measure": "pnpm --filter @taxfiller/bff exec tsx ../../scripts/gq06-measure.mjs --in-process",
     "k8s:render": "node scripts/k8s-render-overlays.mjs",
+    "k8s:render:analytics": "node --test scripts/k8s-gen-overlays.test.mjs && node scripts/k8s-render-overlays.mjs --analytics",
     "k8s:render:error-tracking": "node --test scripts/k8s-error-tracking.test.mjs && node scripts/k8s-render-overlays.mjs --error-tracking",
     "k8s:park": "node scripts/k8s-park.mjs park",
     "k8s:unpark": "node scripts/k8s-park.mjs unpark",

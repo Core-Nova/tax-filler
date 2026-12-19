@@ -15,6 +15,8 @@
 //   node scripts/k8s-gen-overlays.mjs --error-tracking-preview <dir>
 // writes all three environments with errorTracking forced on into <dir>/deploy/k8s/overlays (outside the repository; the
 // check is `pnpm k8s:render -- --error-tracking`).
+//   node scripts/k8s-gen-overlays.mjs --analytics-preview <dir>
+// the same with analytics forced on (the reader part only where admin-service is deployed); `pnpm k8s:render:analytics`.
 //
 // Why a generator: the base manifests name their namespaces and the host in many config values
 // (service URLs, the OIDC issuer, Kong's upstreams). Kustomize cannot rewrite text inside a value,
@@ -175,7 +177,8 @@ export const ENVS = {
     // OP03: product analytics with the self-hosted Umami (deploy/platform/umami). true hands the BFF (the sender of
     // POST /api/analytics/view) and admin-service (the reader) the in-cluster address and the optional Secret keys below;
     // nothing is sent or read without them and the flag ops.product_analytics. Refused while admin-service is not
-    // deployed (analyticsPatch).
+    // deployed by the overlays (analyticsPatch): its folder is in base/apps but not listed in base/apps/kustomization.yaml
+    // nor in DEPLOYMENTS (deploy/README.md, "Not yet in the base").
     analytics: false,
     adminAllow: ADMIN_ALLOW,
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
@@ -760,12 +763,17 @@ function umamiPatch(app, keys) {
 export function analyticsSenderPatch(env) {
   return env.analytics ? umamiPatch(ANALYTICS_SENDER, UMAMI_SENDER_KEYS) : '';
 }
-/** The reader's part (admin-service): '' when off; refused while admin-service is not in `deployed`. */
+/**
+ * The reader's part (admin-service): '' when off. Applied where admin-service is in `deployed` (the Deployments the
+ * overlays build); otherwise refused, unless `env.analyticsReaderOptional` (the render preview) skips it.
+ */
 export function analyticsReaderPatch(env, deployed = DEPLOYMENTS) {
   if (!env.analytics) return '';
   if (!(ANALYTICS_READER in deployed)) {
+    if (env.analyticsReaderOptional) return '';
     throw new Error(
-      `${env.name}: analytics: true needs ${ANALYTICS_READER} deployed (it is not in base/apps yet); keep it false`,
+      `${env.name}: analytics: true needs ${ANALYTICS_READER} deployed: its folder is in base/apps but it is not listed in ` +
+        'base/apps/kustomization.yaml nor in DEPLOYMENTS of this generator; list it in both first (deploy/platform/umami/README.md); keep it false until then',
     );
   }
   return umamiPatch(ANALYTICS_READER, UMAMI_SECRET_KEYS);
@@ -1103,6 +1111,17 @@ export function errorTrackingPreviewEnvs(argv, envs = ENVS) {
   );
 }
 
+/** The environments with analytics forced on when argv has --analytics-preview <dir>, else null. */
+export function analyticsPreviewEnvs(argv, envs = ENVS) {
+  if (!argv.includes('--analytics-preview')) return null;
+  return Object.fromEntries(
+    Object.entries(envs).map(([n, e]) => [
+      n,
+      { ...e, analytics: true, analyticsReaderOptional: true },
+    ]),
+  );
+}
+
 /** Writes the overlays of `envs` below `out` (deploy/k8s/overlays/<name>); returns the number of files. */
 function writeOverlays(out, envs) {
   const releases = loadReleaseDigests();
@@ -1203,6 +1222,16 @@ function main() {
       throw new Error('--error-tracking-preview needs a folder outside the repository');
     }
     console.log(`error tracking preview: ${writeOverlays(out, errorEnvs)} files in ${dir}`);
+    return;
+  }
+  const analyticsEnvs = analyticsPreviewEnvs(process.argv);
+  if (analyticsEnvs) {
+    const dir = argAfter(process.argv, '--analytics-preview');
+    const out = path.resolve(dir ?? '');
+    if (!dir || out === root || out.startsWith(root + path.sep)) {
+      throw new Error('--analytics-preview needs a folder outside the repository');
+    }
+    console.log(`analytics preview: ${writeOverlays(out, analyticsEnvs)} files in ${dir}`);
     return;
   }
   const previewEnv = canaryPreviewEnv(process.argv);
