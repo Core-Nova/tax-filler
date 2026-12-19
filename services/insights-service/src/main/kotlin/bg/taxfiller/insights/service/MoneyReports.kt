@@ -8,6 +8,7 @@ import bg.taxfiller.insights.model.BillingTotals
 import bg.taxfiller.insights.model.BillingUnavailableException
 import bg.taxfiller.insights.model.FactCodes
 import bg.taxfiller.insights.model.FeeValues
+import bg.taxfiller.insights.model.InvoiceAmount
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.ProfitabilityLine
 import bg.taxfiller.insights.model.Report
@@ -31,7 +32,9 @@ import java.util.UUID
  * facts (ids, states, days) are read in a firm transaction, the transaction ends, and only then the totals are read from
  * billing-service with the caller's token, with a timeout. Money stays decimal per currency and is never mixed. When
  * billing does not answer, the report still answers: its rows are empty, its counts stay and `partial` is `[amounts]`.
- * An invoice billing does not return (hidden from the caller there, a draft) is left out of the amounts.
+ * An invoice billing does not return (hidden from the caller there, a draft) is left out of the amounts. Billing also
+ * answers what was paid so far: the reports that show unpaid money (aging, `revenue.unpaid`) count an invoice with its
+ * total less paid, the ones that show issued or paid revenue keep the full total. Nothing of this is stored here.
  */
 class MoneyReports(
     private val reports: ReportRepository,
@@ -59,9 +62,9 @@ class MoneyReports(
         val rows =
             open
                 .mapNotNull { invoice -> amounts[invoice.invoiceId]?.let { invoice to it } }
-                .groupBy { (invoice, amount) -> Triple(invoice.clientId, bucketOf(invoice), amount.currency) }
+                .groupBy { (invoice, amount) -> Triple(invoice.clientId, bucketOf(invoice), amount.total.currency) }
                 .map { (key, invoices) ->
-                    AgingLine(key.first, key.second, invoices.size, invoices.map { it.second }.reduce(Money::plus).rounded())
+                    AgingLine(key.first, key.second, invoices.size, invoices.map { it.second.outstanding() }.reduce(Money::plus).rounded())
                 }.sortedWith(compareBy({ it.clientId }, { BUCKETS.indexOf(it.bucket) }, { it.amount.currency }))
         val totals = mapOf("invoices" to rows.sumOf { it.invoices }.toString()) + moneyTotals(rows.map { it.amount })
         return report(ReportName.AGING, query, rows, totals)
@@ -74,7 +77,7 @@ class MoneyReports(
         val rows =
             invoices
                 .mapNotNull { invoice -> amounts[invoice.invoiceId]?.let { invoice to it } }
-                .groupBy({ it.second.currency }, { it })
+                .groupBy({ it.second.total.currency }, { it })
                 .map { (currency, own) -> revenueLine(currency, own, query) }
                 .filter { it.invoicesIssued > 0 || it.invoicesPaid > 0 }
                 .sortedBy { it.issued.currency }
@@ -92,23 +95,23 @@ class MoneyReports(
 
     private fun clientRevenue(
         invoices: List<RevenueInvoice>,
-        amounts: Map<UUID, Money>,
+        amounts: Map<UUID, InvoiceAmount>,
         query: ReportQuery,
     ): List<RevenueGroupLine> {
         val period = query.from..query.to
         return invoices
             .mapNotNull { invoice -> invoice.clientId?.let { client -> Triple(client, invoice, amounts[invoice.invoiceId]) } }
             .mapNotNull { (client, invoice, amount) -> amount?.let { Triple(client, invoice, it) } }
-            .groupBy { (client, _, amount) -> client to amount.currency }
+            .groupBy { (client, _, amount) -> client to amount.total.currency }
             .map { (key, own) ->
                 val issued = own.filter { (_, i, _) -> i.issuedOn.within(period) && i.status != FactCodes.INVOICE_CREDITED }
                 val paid = own.filter { (_, i, _) -> i.paidOn.within(period) }
                 RevenueGroupLine(
                     key.first,
                     issued.size,
-                    sumOf(key.second, issued.map { it.third }),
+                    sumOf(key.second, issued.map { it.third.total }),
                     paid.size,
-                    sumOf(key.second, paid.map { it.third }),
+                    sumOf(key.second, paid.map { it.third.total }),
                 )
             }.filter { it.invoicesIssued > 0 || it.invoicesPaid > 0 }
             .sortedWith(compareBy({ it.clientId.toString() }, { it.issued.currency }))
@@ -235,7 +238,7 @@ class MoneyReports(
 
     private fun revenueLine(
         currency: Currency,
-        own: List<Pair<RevenueInvoice, Money>>,
+        own: List<Pair<RevenueInvoice, InvoiceAmount>>,
         query: ReportQuery,
     ): RevenueLine {
         val period = query.from..query.to
@@ -244,22 +247,24 @@ class MoneyReports(
         val unpaid = issued.filter { (i, _) -> i.status in OPEN }
         return RevenueLine(
             issued.size,
-            sum(currency, issued),
+            sum(currency, issued) { it.total },
             paid.size,
-            sum(currency, paid),
-            sum(currency, unpaid),
+            sum(currency, paid) { it.total },
+            sum(currency, unpaid) { it.outstanding() },
         )
     }
 
     private fun LocalDate?.within(period: ClosedRange<LocalDate>): Boolean = this != null && this in period
 
+    /** The sum of [pick] over [rows]: the full total for issued and paid revenue, what is still open for unpaid money. */
     private fun sum(
         currency: Currency,
-        rows: List<Pair<RevenueInvoice, Money>>,
-    ): Money = rows.map { it.second }.fold(Money.zero(currency), Money::plus).rounded()
+        rows: List<Pair<RevenueInvoice, InvoiceAmount>>,
+        pick: (InvoiceAmount) -> Money,
+    ): Money = rows.map { pick(it.second) }.fold(Money.zero(currency), Money::plus).rounded()
 
     /** The totals of [ids] from billing-service, or null when it does not answer (the report is then partial). */
-    private fun totalsOf(ids: List<UUID>): Map<UUID, Money>? =
+    private fun totalsOf(ids: List<UUID>): Map<UUID, InvoiceAmount>? =
         try {
             if (ids.isEmpty()) emptyMap() else billing.totals(ids.distinct(), tokens.current())
         } catch (_: BillingUnavailableException) {

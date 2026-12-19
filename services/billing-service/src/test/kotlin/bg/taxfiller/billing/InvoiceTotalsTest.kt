@@ -27,6 +27,29 @@ class InvoiceTotalsTest : BillingTestBase() {
         totals(partner).body!!["items"].size() shouldBe 0
     }
 
+    private fun paidOf(
+        who: Member,
+        id: String,
+    ): Pair<String, String> {
+        val item = totals(who, id).body!!["items"].single()
+        return item["paid"]["amount"].asText() to item["paid"]["currency"].asText()
+    }
+
+    @Test
+    fun `the paid so far is zero when unpaid, grows with each part payment and equals the total when paid`() {
+        val partner = partner(newFirm())
+        var current = issue(newInvoice(partner), partner)
+        paidOf(partner, current.id) shouldBe ("0.00" to "EUR")
+        current = pay(current, partner, "33.33")
+        paidOf(partner, current.id) shouldBe ("33.33" to "EUR")
+        current = pay(current, partner, "10.10")
+        paidOf(partner, current.id) shouldBe ("43.43" to "EUR")
+        current = pay(current, partner, "76.57")
+        current.body!!["status"]["key"].asText() shouldBe "paid"
+        paidOf(partner, current.id) shouldBe ("120.00" to "EUR")
+        totals(partner, current.id).body!!["items"].single()["total"]["amount"].asText() shouldBe "120.00"
+    }
+
     @Test
     fun `another firm's invoices and restricted clients' invoices are left out, as in the lists`() {
         val firm = newFirm()

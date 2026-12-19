@@ -25,7 +25,8 @@ info:
     The service is read only: there are no edits, so no record pattern (no `ETag`, `If-Match` or transitions); responses
     are plain schemas. It holds ids, counts, states, dates and hours, never an amount (firm events carry none): the `aging` and
     `revenue` reports read invoice totals from billing-service (`GET /v1/invoice-totals`) when a report is built, with
-    the caller's token and a timeout. The BFF resolves names, labels and copy. The one exception is the search index, which holds names for matching (only as the source
+    the caller's token and a timeout, together with what was paid so far, so a part paid invoice counts with what is still
+    open (total less paid) where the reports show unpaid money. The BFF resolves names, labels and copy. The one exception is the search index, which holds names for matching (only as the source
     shows them unsealed) and returns them only as `label`, filtered by access.
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
@@ -447,7 +448,7 @@ components:
         clientId: { type: string, format: uuid }
         bucket: { type: string, enum: [current, d1_30, d31_60, d61_90, d90_plus] }
         invoices: { type: integer, minimum: 0 }
-        amount: { $ref: '#/components/schemas/Money' }
+        amount: { $ref: '#/components/schemas/Money', description: 'What is still open on these invoices: total less paid so far (a part paid invoice counts its rest)' }
     UtilisationRow:
       type: object
       required: [memberId, billableHours, availableHours]
@@ -486,7 +487,7 @@ components:
         issued: { $ref: '#/components/schemas/Money' }
         invoicesPaid: { type: integer, minimum: 0 }
         paid: { $ref: '#/components/schemas/Money' }
-        unpaid: { $ref: '#/components/schemas/Money' }
+        unpaid: { $ref: '#/components/schemas/Money', description: 'What of the issued is still open: total less paid so far for part paid invoices; `issued` and `paid` keep full totals' }
     AmlRow:
       type: object
       description: 'AX12: AML files per state (compliance events)'

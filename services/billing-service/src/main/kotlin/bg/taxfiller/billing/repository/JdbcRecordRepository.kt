@@ -27,7 +27,8 @@ class JdbcRecordRepository(
     ): List<InvoiceTotal> =
         jdbc
             .sql(
-                "select t.id, t.data -> 'total' ->> 'amount' as amount, t.data -> 'total' ->> 'currency' as currency " +
+                "select t.id, t.data -> 'total' ->> 'amount' as amount, t.data -> 'total' ->> 'currency' as currency, " +
+                    "t.data -> 'paid' ->> 'amount' as paid " +
                     "from invoice t where t.firm_id = :firm and t.id in (:ids) and t.status <> 'draft' " +
                     "and t.data -> 'total' ->> 'amount' is not null and t.data -> 'total' ->> 'currency' is not null " +
                     "and (cast(:seeRestricted as boolean) or not exists (select 1 from client_access ca where ca.firm_id = t.firm_id " +
@@ -43,7 +44,13 @@ class JdbcRecordRepository(
     private fun total(
         rs: ResultSet,
         row: Int,
-    ): InvoiceTotal = InvoiceTotal(rs.getObject("id", UUID::class.java), BigDecimal(rs.getString("amount")), rs.getString("currency"))
+    ): InvoiceTotal =
+        InvoiceTotal(
+            rs.getObject("id", UUID::class.java),
+            BigDecimal(rs.getString("amount")),
+            rs.getString("currency"),
+            rs.getString("paid")?.let(::BigDecimal) ?: InvoiceTotal.NO_PAYMENT,
+        )
 
     override fun find(
         table: String,

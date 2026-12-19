@@ -360,6 +360,7 @@ export interface components {
             /** @enum {string} */
             bucket: "current" | "d1_30" | "d31_60" | "d61_90" | "d90_plus";
             invoices: number;
+            /** @description What is still open on these invoices: total less paid so far (a part paid invoice counts its rest) */
             amount: components["schemas"]["Money"];
         };
         UtilisationRow: {
@@ -406,6 +407,7 @@ export interface components {
             issued: components["schemas"]["Money"];
             invoicesPaid: number;
             paid: components["schemas"]["Money"];
+            /** @description What of the issued is still open: total less paid so far for part paid invoices; `issued` and `paid` keep full totals */
             unpaid: components["schemas"]["Money"];
         };
         /** @description AX12: AML files per state (compliance events) */

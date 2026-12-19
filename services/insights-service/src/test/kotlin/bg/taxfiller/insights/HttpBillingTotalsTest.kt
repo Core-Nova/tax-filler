@@ -6,6 +6,7 @@ import bg.taxfiller.contracts.billing.BillingRestClient
 import bg.taxfiller.insights.client.HttpBillingTotals
 import bg.taxfiller.insights.config.timedRestClient
 import bg.taxfiller.insights.model.BillingUnavailableException
+import bg.taxfiller.insights.model.InvoiceAmount
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
@@ -65,10 +66,31 @@ class HttpBillingTotalsTest {
         val euro = UUID.randomUUID()
         respond = answering(Triple(leva, "100.00", "BGN"), Triple(euro, "50.50", "EUR"))
         val totals = billing().totals(listOf(leva, euro), "token-1")
-        totals[leva] shouldBe Money(BigDecimal("100.00"), Currency.BGN)
-        totals[euro] shouldBe Money(BigDecimal("50.50"), Currency.EUR)
+        totals[leva] shouldBe InvoiceAmount(Money(BigDecimal("100.00"), Currency.BGN))
+        totals[euro] shouldBe InvoiceAmount(Money(BigDecimal("50.50"), Currency.EUR))
         tokens.single() shouldBe "Bearer token-1"
         queries.single().toSet() shouldBe setOf(leva.toString(), euro.toString())
+    }
+
+    @Test
+    fun `what was paid so far comes with the total, nothing paid when the answer has no paid, another currency is not understood`() {
+        val part = UUID.randomUUID()
+        val plain = UUID.randomUUID()
+        respond = {
+            200 to
+                """{"items":[
+                {"invoiceId":"$part","total":{"amount":"120.00","currency":"EUR"},"paid":{"amount":"43.43","currency":"EUR"}},
+                {"invoiceId":"$plain","total":{"amount":"10.00","currency":"BGN"}}]}"""
+        }
+        val totals = billing().totals(listOf(part, plain), "t")
+        totals[part] shouldBe InvoiceAmount(Money(BigDecimal("120.00"), Currency.EUR), Money(BigDecimal("43.43"), Currency.EUR))
+        totals[part]!!.outstanding() shouldBe Money(BigDecimal("76.57"), Currency.EUR)
+        totals[plain] shouldBe InvoiceAmount(Money(BigDecimal("10.00"), Currency.BGN))
+        respond = {
+            200 to
+                """{"items":[{"invoiceId":"$part","total":{"amount":"1.00","currency":"EUR"},"paid":{"amount":"1.00","currency":"BGN"}}]}"""
+        }
+        shouldThrow<BillingUnavailableException> { billing().totals(listOf(part), "t") }
     }
 
     @Test

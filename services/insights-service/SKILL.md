@@ -148,9 +148,11 @@ the other firm events: a rebuild keeps what it no longer holds.
 `billing.firm_invoice.issued.v1` names the invoice and its `dueDate`, and `invoice_fact` keeps status and days (V3 dropped
 the total and currency columns V2 had added). `billing.firm_invoice.partly_paid.v1` (AX12) sets status `partial` on an issued
 or partly paid invoice only: overdue, paid or credited ones stay as they are, a later overdue/paid/credited event always takes over, and
-a part payment seen before the issued event keeps the row. It carries no amount, so `aging`, `revenue` and Today still use the invoice's
-whole total for a partly paid invoice (an upper bound); the paid-so-far needs an owner decision (amounts on the event, or `paid` on
-`GET /v1/invoice-totals`). The `aging` and `revenue` reports (`MoneyReports`) read the invoice facts
+a part payment seen before the issued event keeps the row. It carries no amount; what was paid so far comes with the totals
+(`paid` on `GET /v1/invoice-totals`, same currency, zero when nothing is paid) when a report is built and is never stored here
+(no amount in the database). `aging` and `revenue.unpaid` count an open invoice with its total less paid (`InvoiceAmount.outstanding()`,
+never below zero), per currency; `issued` and `paid` revenue (also `revenue-by-client`, `profitability`) keep the full total. Today
+shows counts only. An answer without `paid` means nothing paid. The `aging` and `revenue` reports (`MoneyReports`) read the invoice facts
 in a firm transaction, end it, and then ask billing-service for the totals (`GET /v1/invoice-totals?ids=`, `invoice.read`,
 200 ids a call) through the `BillingTotals` port (`HttpBillingTotals`, wired in `InsightsConfig`; a fake in tests) with the
 caller's own bearer token, so billing applies its own permission and client restrictions; an invoice it does not return is
@@ -158,5 +160,6 @@ left out of the amounts. Timeout `taxfiller.insights.billing.timeout-ms` (2 s, e
 `INSIGHTS_BILLING_URL` (default `http://localhost:8096`). If billing refuses, errors or is too slow, the report still
 answers 200: no rows, the counts it can give (aging: `invoices`) and `partial: [amounts]` (the `Report.partial` list, named
 as the BFF's `partial` names its sections), never a half-summed amount. Amounts stay decimal per currency and are never
-added across currencies. Partial payments are not announced, so `unpaid` counts an invoice's whole total until its paid
-event.
+added across currencies. A part paid invoice therefore shows only what is still open, as of the report; a later
+part payment shows at the next report, whatever order the events came in (event order only decides the `partial` status). Tests
+`PartlyPaidInvoicesTest`, `HttpBillingTotalsTest`.

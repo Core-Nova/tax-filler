@@ -3,6 +3,7 @@ package bg.taxfiller.insights
 import bg.taxfiller.common.Money
 import bg.taxfiller.insights.model.BillingTotals
 import bg.taxfiller.insights.model.BillingUnavailableException
+import bg.taxfiller.insights.model.InvoiceAmount
 import bg.taxfiller.insights.model.TimeValueLine
 import bg.taxfiller.insights.model.TimeValues
 import bg.taxfiller.insights.model.TimeValuesUnavailableException
@@ -67,6 +68,9 @@ const val FEEDBACK_ON = "taxfiller.insights.flags.enabled=firm.insights,firm.fee
  */
 class FakeBillingTotals : BillingTotals {
     val amounts = ConcurrentHashMap<UUID, Money>()
+
+    /** What was paid so far per invoice (same currency as its total); an invoice not listed has nothing paid. */
+    val paid = ConcurrentHashMap<UUID, Money>()
     var down = false
     var lastToken: String? = null
     var calls = 0
@@ -74,11 +78,11 @@ class FakeBillingTotals : BillingTotals {
     override fun totals(
         invoiceIds: Collection<UUID>,
         bearerToken: String?,
-    ): Map<UUID, Money> {
+    ): Map<UUID, InvoiceAmount> {
         calls++
         lastToken = bearerToken
         if (down) throw BillingUnavailableException()
-        return invoiceIds.mapNotNull { id -> amounts[id]?.let { id to it } }.toMap()
+        return invoiceIds.mapNotNull { id -> amounts[id]?.let { id to InvoiceAmount(it, paid[id] ?: Money.zero(it.currency)) } }.toMap()
     }
 }
 

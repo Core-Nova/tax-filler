@@ -27,6 +27,12 @@ class InvoiceTotalsController(
         InvoiceTotalList(
             totals
                 .totals(records.mapper.caller(principal), ids.orEmpty())
-                .map { InvoiceTotalData(it.invoiceId, MoneyData(it.amount.toPlainString(), it.currency)) },
+                .map {
+                    InvoiceTotalData(
+                        it.invoiceId,
+                        MoneyData(it.amount.toPlainString(), it.currency),
+                        MoneyData(it.paid.toPlainString(), it.currency),
+                    )
+                },
         )
 }

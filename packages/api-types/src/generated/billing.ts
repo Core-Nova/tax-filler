@@ -159,7 +159,7 @@ export interface paths {
         };
         /**
          * Totals of named invoices
-         * @description The total and currency of each named issued, part paid, paid, overdue or credited invoice or credit note, for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
+         * @description The total and currency of each named issued, part paid, paid, overdue or credited invoice or credit note, and what was paid on it so far (`paid`, same currency, zero until a payment is recorded), for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
          */
         get: operations["listInvoiceTotals"];
         put?: never;
@@ -1114,6 +1114,8 @@ export interface components {
             /** Format: uuid */
             invoiceId: string;
             total: components["schemas"]["Money"];
+            /** @description Paid so far, in the currency of the total; zero until a payment is recorded */
+            paid?: components["schemas"]["Money"];
         };
         CheckoutLink: {
             amount?: components["schemas"]["Money"];

@@ -74,10 +74,11 @@ data class BillingSettingsData(
     @field:Min(1) @field:Max(30) val debitNoticeDays: Int? = null,
 )
 
-/** `InvoiceTotal`: one invoice's total in its own currency. */
+/** `InvoiceTotal`: one invoice's total in its own currency and what was paid on it so far (same currency). */
 data class InvoiceTotalData(
     val invoiceId: UUID,
     val total: MoneyData,
+    val paid: MoneyData,
 )
 
 /** `InvoiceTotalList`: the totals of the invoices asked for that the caller may see. */

@@ -54,11 +54,23 @@ fun interface BearerTokenSource {
  * 2026-12-11). An invoice billing does not return (unknown, a draft, hidden from the caller) is absent from the answer.
  */
 fun interface BillingTotals {
-    /** Each invoice's total in its own currency; throws [BillingUnavailableException] when billing does not answer in time. */
+    /** Each invoice's total and paid so far in its own currency; throws [BillingUnavailableException] when billing does not answer in time. */
     fun totals(
         invoiceIds: Collection<UUID>,
         bearerToken: String?,
-    ): Map<UUID, Money>
+    ): Map<UUID, InvoiceAmount>
+}
+
+/**
+ * One invoice's [total] and what was [paid] on it so far, both in the invoice's own currency (never mixed). Billing
+ * answers them at the time of the report, so they are never stored here.
+ */
+data class InvoiceAmount(
+    val total: Money,
+    val paid: Money = Money.zero(total.currency),
+) {
+    /** What is still open: the total less what was paid, never below zero. */
+    fun outstanding(): Money = if (paid.amount >= total.amount) Money.zero(total.currency) else total.minus(paid)
 }
 
 /** billing-service did not answer (timeout, refusal or error): the report marks its amount sections `partial`. */
