@@ -5,13 +5,13 @@ import addFormatsModule from 'ajv-formats';
 import { parse } from 'yaml';
 import { expect } from 'vitest';
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
 /** ajv-formats is CommonJS: under Node's ES module loader the function is the default export's `default`. */
 const addFormats = ((addFormatsModule as unknown as { default?: unknown }).default ??
   addFormatsModule) as (ajv: Ajv2020) => void;
 
-const escapePointer = (part: string) => part.replace(/~/g, '~0').replace(/\//g, '~1');
+export const escapePointer = (part: string) => part.replace(/~/g, '~0').replace(/\//g, '~1');
 
 /** The part of a response the check needs: status, content type header, parsed body. */
 export interface Answer {
@@ -21,9 +21,9 @@ export interface Answer {
 }
 
 export class OpenApiContract {
-  private doc: Json;
-  private ajv: Ajv2020;
-  private id: string;
+  protected doc: Json;
+  protected ajv: Ajv2020;
+  protected id: string;
 
   constructor(file: string) {
     this.id = `urn:contract:${file}`;
@@ -36,7 +36,7 @@ export class OpenApiContract {
   }
 
   /** The node at a JSON pointer of the document, following `$ref`s on the way. */
-  private at(pointer: string): { node: unknown; pointer: string } {
+  protected at(pointer: string): { node: unknown; pointer: string } {
     let current = pointer;
     for (let hops = 0; hops < 10; hops += 1) {
       let node: unknown = this.doc;

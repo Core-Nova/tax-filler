@@ -30,6 +30,11 @@ pnpm --filter @taxfiller/bff typecheck    # tsc --noEmit
 pnpm --filter @taxfiller/bff depcruise    # layer rules: routes -> services -> clients, no cycles (CI too)
 ```
 
+Test kinds: unit tests with fake services (`test/*.test.ts`), real sockets (`test/integration/`), the BFF's own answers
+against `bff.yaml` and `bff-firm.yaml` (`test/contract/*Contract.test.ts`), and the consumer contract tests of the BFF's
+calls to each service against that service's contract file (`test/contract/consumer/`, no running service; see SKILL.md,
+"Tests").
+
 Needs `pnpm infra:up` (Redis) and identity-service on :8081. Image: `apps/bff/Dockerfile`
 (build context is the repository root).
 

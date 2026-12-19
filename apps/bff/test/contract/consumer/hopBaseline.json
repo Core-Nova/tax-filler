@@ -1,0 +1,629 @@
+{
+  "entries": [
+    {
+      "key": "answer work.yaml GET /v1/booking/settings 200 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/portal/booking/slots 200 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/portal/booking/meetings 409 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml POST /v1/portal/booking/meetings/{id}/cancel 200 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/portal/booking/meetings/{id}/reschedule 409 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml PUT /v1/booking/hours/{memberId} 204 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 204 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml PUT /v1/booking/settings 403 body does not fit",
+      "test": "booking.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer billing.yaml GET /v1/extra-work 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer billing.yaml GET /v1/invoices 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer billing.yaml GET /v1/payments 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/mail 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/messages 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/threads 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/triage-items 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/client-exports 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/client-exports 404 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml POST /v1/client-exports 201 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml POST /v1/client-exports 403 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml POST /v1/client-exports/{exportId}/build 202 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 202 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/assignments 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/clients/{id} 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/contacts 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/engagements 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/entities 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/facts 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/intake-forms 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/poas 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/portal-access 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/proposals 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/related-people 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/related-people 404 status not declared",
+      "test": "dataProtection.test.ts",
+      "reason": "The test simulates a 404 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer work.yaml GET /v1/approvals 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/deadlines 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/meetings 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/nra-letters 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/requests 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/tasks 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/entity-retention 200 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/entity-retention 403 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml POST /v1/entity-retention/{entityId}/erasures 200 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml POST /v1/entity-retention/{entityId}/erasures 404 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml PUT /v1/entity-retention/{entityId} 200 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/entities 200 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs 200 body does not fit",
+      "test": "entityRetention.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/files/{fileId}/statement 200 body does not fit",
+      "test": "firmBridges.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml POST /v1/bookkeeping/saft-readiness 200 body does not fit",
+      "test": "firmBridges.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/calendar 200 body does not fit",
+      "test": "firmCalendar.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/calendar/meetings 201 body does not fit",
+      "test": "firmCalendar.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/calendar/rsvp 409 body does not fit",
+      "test": "firmCalendar.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml PUT /v1/calendar/meetings/{id} 403 body does not fit",
+      "test": "firmCalendar.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/clients/{id} 404 body does not fit",
+      "test": "firmEvents.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/clients/{id} 503 body does not fit",
+      "test": "firmEvents.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 503 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml POST /v1/requests/{id}/remind 409 status not declared",
+      "test": "firmParts.test.ts",
+      "reason": "The test simulates a 409 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "request document.yaml GET /v1/files: query parameter \"member\" is not declared",
+      "test": "firmParts.test.ts",
+      "reason": "The BFF passes `member` and `week` on to the file list; document.yaml declares neither parameter. Contract or BFF to change."
+    },
+    {
+      "key": "request document.yaml GET /v1/files: query parameter \"week\" is not declared",
+      "test": "firmParts.test.ts",
+      "reason": "The BFF passes `member` and `week` on to the file list; document.yaml declares neither parameter. Contract or BFF to change."
+    },
+    {
+      "key": "answer identity.yaml GET /v1/firms/current 200 body does not fit",
+      "test": "firmPortalContract.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/clients/{id} 200 body does not fit",
+      "test": "firmPortalContract.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/automations 403 body does not fit",
+      "test": "firmPortalContract.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs 500 status not declared",
+      "test": "firmPortalContract.test.ts",
+      "reason": "The test simulates a 500 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/leads 200 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/leads/{id}/transitions 200 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/portal-access/{id}/invite 200 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/portal-access/{id}/invite 409 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/proposals/{id}/send 200 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs/{id} 200 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs/{id} 401 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 401 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs/{id} 500 status not declared",
+      "test": "firmRecords.test.ts",
+      "reason": "The test simulates a 500 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs/{id} 503 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 503 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml POST /v1/jobs 201 body does not fit",
+      "test": "firmRecords.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "request billing.yaml GET /v1/invoices: query \"status\" = \"issued,overdue\": data must be equal to one of the allowed values",
+      "test": "firmRecords.test.ts",
+      "reason": "The BFF relays a comma list of statuses; billing.yaml declares `status` as a single enum value. Contract or BFF to change."
+    },
+    {
+      "key": "request billing.yaml GET /v1/invoices: query parameter \"assignee\" is not declared",
+      "test": "firmRecords.test.ts",
+      "reason": "The BFF relays the browser's `assignee` filter of the invoice list (bff-firm.yaml allows it); billing.yaml declares no such query parameter. Contract or BFF to change."
+    },
+    {
+      "key": "request identity.yaml GET /v1/absences/{id}: GET /v1/absences/{id} is not declared in identity.yaml",
+      "test": "firmRecords.test.ts",
+      "reason": "The generic record read forwards GET /v1/<type>/{id}; this owner contract declares no read by id for the type. Contract or BFF to change."
+    },
+    {
+      "key": "request identity.yaml GET /v1/invites/{id}: GET /v1/invites/{id} is not declared in identity.yaml",
+      "test": "firmRecords.test.ts",
+      "reason": "The generic record read forwards GET /v1/<type>/{id}; this owner contract declares no read by id for the type. Contract or BFF to change."
+    },
+    {
+      "key": "request work.yaml GET /v1/timesheets/{id}: GET /v1/timesheets/{id} is not declared in work.yaml",
+      "test": "firmRecords.test.ts",
+      "reason": "The generic record read forwards GET /v1/<type>/{id}; this owner contract declares no read by id for the type. Contract or BFF to change."
+    },
+    {
+      "key": "answer compliance.yaml GET /v1/aml-files 500 status not declared",
+      "test": "firmScreens.test.ts",
+      "reason": "The test simulates a 500 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/triage-items 403 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer identity.yaml GET /v1/firms/current 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer insights.yaml GET /v1/reports/{name} 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer insights.yaml GET /v1/search 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer insights.yaml GET /v1/search 503 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 503 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/assignments 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/clients/{id} 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/engagements 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/entities 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs 200 body does not fit",
+      "test": "firmScreens.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs 500 status not declared",
+      "test": "firmScreens.test.ts",
+      "reason": "The test simulates a 500 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer notification.yaml GET /v1/notifications/preferences 200 body does not fit",
+      "test": "firmServices.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer tax-engine.yaml GET /v1/{country}/{year}/deadlines 200 body does not fit",
+      "test": "firmServices.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/automations 200 body does not fit",
+      "test": "firmServices.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/automations 403 body does not fit",
+      "test": "firmServices.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml GET /v1/automations 404 status not declared",
+      "test": "firmServices.test.ts",
+      "reason": "The test simulates a 404 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer work.yaml GET /v1/deadlines 200 body does not fit",
+      "test": "firmServices.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/record-kinds 500 status not declared",
+      "test": "firmServices.test.ts",
+      "reason": "The test simulates a 500 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer conversation.yaml POST /v1/mail 201 body does not fit",
+      "test": "firmTemplates.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/jobs/{id} 200 body does not fit",
+      "test": "firmTemplates.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/jobs/{jobId}/templates/{templateId}/render 200 body does not fit",
+      "test": "firmTemplates.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml POST /v1/jobs/{jobId}/templates/{templateId}/render 404 body does not fit",
+      "test": "firmTemplates.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/triage-items 503 body does not fit",
+      "test": "graphql.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 503 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer insights.yaml GET /v1/today/{memberId} 200 body does not fit",
+      "test": "graphql.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/hand-back 404 status not declared",
+      "test": "handBack.test.ts",
+      "reason": "The test simulates a 404 that the operation does not declare in its contract (a failure case of the BFF's error handling). The contract should list it."
+    },
+    {
+      "key": "answer conversation.yaml GET /v1/chat/state 404 body does not fit",
+      "test": "liveChat.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer notification.yaml PUT /v1/notifications/firm-defaults 403 body does not fit",
+      "test": "notificationControls.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 403 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer notification.yaml PUT /v1/notifications/preferences 200 body does not fit",
+      "test": "notificationControls.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer notification.yaml GET /v1/notifications/preferences 200 body does not fit",
+      "test": "notificationsAccount.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer billing.yaml GET /v1/portal/invoices 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer conversation.yaml PUT /v1/feedback/{id} 409 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml GET /v1/files/{fileId} 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml GET /v1/files/{fileId} 404 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer document.yaml POST /v1/files 201 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer document.yaml POST /v1/files/{fileId}/complete 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/entities 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/portal/requests 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer work.yaml GET /v1/portal/requests 404 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml POST /v1/approvals/{id}/answer 200 body does not fit",
+      "test": "portal.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer billing.yaml GET /v1/portal/invoices 200 body does not fit",
+      "test": "portalBranding.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/public/branding/{firmId} 404 body does not fit",
+      "test": "portalBranding.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 404 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer practice.yaml PUT /v1/firm-branding 400 body does not fit",
+      "test": "portalBranding.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 400 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer billing.yaml POST /v1/portal/invoices/{id}/charges 202 body does not fit",
+      "test": "portalPayments.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 202 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer billing.yaml POST /v1/portal/invoices/{id}/charges 409 body does not fit",
+      "test": "portalPayments.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer billing.yaml POST /v1/portal/payment-methods 201 body does not fit",
+      "test": "portalPayments.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 201 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml GET /v1/portal/proposals/{id} 200 body does not fit",
+      "test": "portalProposals.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/portal/proposals/{id}/accept 200 body does not fit",
+      "test": "portalProposals.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/portal/proposals/{id}/decline 409 body does not fit",
+      "test": "portalProposals.test.ts",
+      "reason": "Intentionally partial problem body: the test feeds a 409 without the full problem-details shape (type, title, status, code from the contract's list) because the BFF only reads the status and code."
+    },
+    {
+      "key": "answer work.yaml GET /v1/job-templates/{id} 200 body does not fit",
+      "test": "recurringWork.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    }
+  ]
+}

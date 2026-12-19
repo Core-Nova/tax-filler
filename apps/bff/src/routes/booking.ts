@@ -156,6 +156,6 @@ export function registerPortalBookingRoutes(app: FastifyInstance, portal: Portal
     const params = IdParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
     const path = `/v1/portal/booking/meetings/${params.data.id}/cancel`;
-    return upstreamOr502(req, reply, () => portal.booking(portalCallerOf(req), 'POST', path, {}));
+    return upstreamOr502(req, reply, () => portal.booking(portalCallerOf(req), 'POST', path));
   });
 }

@@ -306,8 +306,36 @@ minimum, override the flag in admin-service with one of the registry's `variants
 
 ## Tests
 
-- Consumer-driven contract tests (Pact): the client's expectations of the BFF,
-  and the BFF's expectations of each service.
+- Consumer contract tests (Q02, no Pact library and no broker: the contracts are the OpenAPI files in
+  `contracts/openapi/`, and each service already proves it serves its own file). `test/contract/consumer/` records what
+  the BFF relies on from each service and checks it against that service's file, read from disk at run time
+  (`test/contract/serviceContract.ts` extends the `OpenApiContract` of `openapi.ts`):
+  - **Requests.** `defineClientSuite` (`support.ts`) drives every public method of every service client in
+    `src/clients` (and `HttpFilingClient`, `HttpDocumentClient`, `HttpOidcClient`) against a capturing `fetch` and checks
+    the request: the operation exists (method and path template), query names and values, headers the operation does not
+    list, content type, body against the request schema, the bearer token. The case tables name the operation each
+    method must reach (`hits`), and a test compares the class's methods with the table, so a new method without a case
+    fails; a method that makes no call says why (`noHop`). Clients that are not service hops (`errorTracker`, `umami`,
+    `natsBus`, the stores) are out of scope.
+  - **Answers.** The same call is fed the smallest (required properties only) and the fullest answer the contract
+    allows, generated from its schema (`example.ts`), and must hand it back whole. `cannedAnswers.test.ts` checks the
+    canned answers of the shared harnesses (`finishHarness`, `firmHarness`, `appHarness`, `documentsHarness`) against
+    the contract; one that is meant to be malformed or opaque is marked in the table with the reason, and fails when it
+    turns out valid. `minimalAnswers.test.ts` feeds the taxpayer routes (home, review, missing, details, prepare, approve)
+    minimal and full upstream answers and requires an answer that `bff.yaml` lists, never a 500.
+  - **Firm hops.** `FakeFirmUpstream` (`firmHarness.ts`) reports every call and explicit answer of every route test that
+    uses it to `hops.ts`. Findings are listed in `hopBaseline.json` (reason each); an unlisted finding fails the test that
+    caused it, and a listed one that its test file no longer produces fails too, so the list only shrinks. The record
+    routes relay the browser's body and `If-Match`/`Idempotency-Key`, so body schemas and missing required headers are not
+    judged there. Running a single test with `-t` can report a listed entry of its file as gone: run the whole file.
+  - **Fields the BFF reads.** `fieldReads.test.ts` lists where the BFF reads an answer property of the finish path and
+    the sign-in token, and what the contract says (required, optional, undeclared); a property the contract does not
+    promise needs a `handled` note and the test fails when it has become required. Value ranges the BFF narrows are pinned
+    there as well (case statuses and currencies).
+  - Known mismatches of the client suites would go in `clientBaseline.json` (same rule: reason each, may only shrink); it
+    is empty today. The checker has tests of its own (`serviceContract.test.ts`).
+    The client's expectations of the BFF are `test/contract/*Contract.test.ts` (the BFF's answers against `bff.yaml` and
+    `bff-firm.yaml`).
 - Session security tests: cookie flags, CSRF, session fixation, logout
   invalidation, idle and absolute timeouts (user and admin). `test/csrfRoutes.test.ts` walks the whole route
   table (every optional part wired) and fails when a POST, PUT, PATCH or DELETE route answers a live cookie

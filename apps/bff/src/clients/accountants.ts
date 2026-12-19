@@ -46,7 +46,7 @@ export class HttpAccountantClient implements AccountantClient {
     return this.call(token, 'POST', '/v1/users/me/tier/upgrade', body);
   }
   downgradeTier(token: string) {
-    return this.call(token, 'POST', '/v1/users/me/tier/downgrade', {});
+    return this.call(token, 'POST', '/v1/users/me/tier/downgrade');
   }
   queue(token: string, status: string | undefined) {
     const query = status ? `?status=${encodeURIComponent(status)}` : '';
@@ -54,7 +54,8 @@ export class HttpAccountantClient implements AccountantClient {
   }
   decide(token: string, userId: string, decision: AccountantDecision, reason: string | undefined) {
     const path = `/v1/admin/accountants/${encodeURIComponent(userId)}/${decision}`;
-    return this.call(token, 'POST', path, reason === undefined ? {} : { reason });
+    // identity declares a body (`reason`) for reject and suspend only: an approval is sent without one
+    return this.call(token, 'POST', path, reason === undefined ? undefined : { reason });
   }
 
   private call(token: string, method: string, path: string, body?: unknown) {

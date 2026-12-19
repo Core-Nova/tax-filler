@@ -125,7 +125,6 @@ export function registerCalendarRoutes(app: FastifyInstance, records: RecordProx
         callerOf(req).token,
         'POST',
         `/v1/calendar/meetings/${params.data.id}/cancel`,
-        {},
       ),
     );
   });

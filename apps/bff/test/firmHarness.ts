@@ -17,6 +17,9 @@ import { PortalService } from '../src/services/portal.js';
 import { MemorySessionStore } from '../src/session.js';
 import type { UpstreamResponse } from '../src/upstream.js';
 import { CSRF, unusedDocs } from './finishHarness.js';
+import { installHopChecks, observeHop } from './contract/consumer/hops.js';
+
+installHopChecks();
 
 export const START = Date.parse('2026-12-09T10:00:00Z');
 export const MEMBER = '5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e';
@@ -72,6 +75,7 @@ export class FakeFirmUpstream implements RecordUpstream {
   async call(service: FirmService, token: string, call: RecordCall): Promise<UpstreamResponse> {
     this.seen.push({ service, token, call });
     const answer = this.answers[`${service} ${call.method} ${call.path.split('?')[0]}`];
+    observeHop(service, call, answer === 'throw' || answer === 'hang' ? undefined : answer);
     if (answer === 'throw') throw new Error('connection refused');
     if (answer === 'hang') {
       // test-quality: allow-sleep an upstream that hangs until the caller's own deadline

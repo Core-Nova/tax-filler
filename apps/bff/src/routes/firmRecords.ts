@@ -171,11 +171,13 @@ function registerTriageCommandRoute(app: FastifyInstance, records: RecordProxy) 
     if (!params.success) return notFound(req, reply);
     const body = TriageCommandBody.safeParse(req.body ?? {});
     if (!body.success) return invalid(req, reply);
+    // a command without fields (`wait`) goes without a body: its operation declares none
+    const fields = Object.keys(body.data).length > 0 ? { body: body.data } : {};
     const op = {
       kind: 'command',
       id: params.data.id,
       command: params.data.command,
-      body: body.data,
+      ...fields,
     } as const;
     return forward(req, reply, records, op, 'triage-items');
   });
@@ -190,7 +192,6 @@ function registerThreadCommandRoute(app: FastifyInstance, records: RecordProxy) 
       kind: 'command',
       id: params.data.id,
       command: params.data.command,
-      body: {},
     } as const;
     return forward(req, reply, records, op, 'threads');
   });

@@ -236,12 +236,18 @@ export async function makeHarness(userId = 'user-1'): Promise<Harness> {
   const filing = new FakeFiling(log);
   const submission = new FakeSubmission(log);
   filing.by.getCase = { status: 200, body: caseBody() };
-  filing.by.computation = { status: 200, body: { caseVersion: 7, computation: computation() } };
-  filing.by.missing = { status: 200, body: { case: caseBody(), currency: 'EUR', missing: [] } };
-  filing.by.transition = {
+  filing.by.computation = {
     status: 200,
-    body: { case: caseBody({ status: 'ready_for_review' }) },
+    body: {
+      caseVersion: 7,
+      rulePackVersion: '1.0.0',
+      computedAt: '2026-12-09T10:00:00Z',
+      computation: computation(),
+    },
   };
+  filing.by.missing = { status: 200, body: { case: caseBody(), currency: 'EUR', missing: [] } };
+  // filing-service answers a transition with the case itself (filing.yaml); the BFF also accepts `{ case }`
+  filing.by.transition = { status: 200, body: caseBody({ status: 'ready_for_review' }) };
   submission.by.list = { status: 200, body: { preparations: [] } };
   const app = await buildApp({
     config,

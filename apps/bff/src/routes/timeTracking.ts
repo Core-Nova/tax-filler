@@ -57,7 +57,7 @@ export function registerTimeTrackingRoutes(app: FastifyInstance, records: Record
 
   for (const action of ['pause', 'resume'] as const) {
     app.post(`/api/firm/v1/timer/${action}`, async (req, reply) =>
-      passThrough(req, reply, await call(req, 'POST', `/v1/timer/${action}`, {})),
+      passThrough(req, reply, await call(req, 'POST', `/v1/timer/${action}`)),
     );
   }
 

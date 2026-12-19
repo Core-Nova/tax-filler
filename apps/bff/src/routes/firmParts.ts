@@ -131,6 +131,8 @@ function registerFileAndTimeRoutes(app: FastifyInstance, records: RecordProxy) {
       method: 'POST',
       path: `/v1/timesheets/${memberId}/${week}/${action}`,
       headers: { 'if-match': ifMatch },
+      // work-service requires the (comment) body of a send-back; the BFF contract carries no comment yet
+      ...(action === 'sendback' ? { body: {} } : {}),
     };
     return send(req, reply, records, 'work', call);
   });
