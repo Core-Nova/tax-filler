@@ -2,7 +2,7 @@
 
     uv run python -m docscan.tools.accuracy [--dir DIR] [--seed S] [--workers W] [--out build]
 
-Without --dir the full synthetic set (``python -m docscan_bg.samples --full``, run as a child
+Without --dir the full synthetic set (the adapter's ``samples --full``, run as a child
 process: every layout as a text-layer PDF, a clean image and two capture conditions, random print
 styles; fictional people and companies only) is generated into a temporary
 directory. Each page goes through ``scan`` (the
@@ -29,6 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from docscan.pipeline.adapters import current_adapter
 from docscan.pipeline.engine import ScanResult, scan
 from docscan.pipeline.golden import HIGH_CONFIDENCE, layout_of, variant_of
 from docscan.pipeline.ocr import OcrError
@@ -173,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.dir:
         report = evaluate(args.dir, args.workers)
     else:
-        cmd = [sys.executable, "-m", "docscan_bg.samples", "--full"]
+        generator = f"docscan_{current_adapter().country.lower()}.samples"  # the country adapter
+        cmd = [sys.executable, "-m", generator, "--full"]
         if args.seed is not None:
             cmd += ["--seed", str(args.seed)]
         with tempfile.TemporaryDirectory(prefix="docscan-accuracy-") as tmp:
