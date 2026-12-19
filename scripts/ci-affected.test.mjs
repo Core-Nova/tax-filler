@@ -198,6 +198,7 @@ test('a docs-only change runs only the docs check', () => {
     ts: [],
     budget: [],
     python: [],
+    e2e: false,
     images: [],
     deps: false,
     contracts: false,
@@ -290,6 +291,7 @@ test('files that no job cares about produce an empty matrix', () => {
     ts: [],
     budget: [],
     python: [],
+    e2e: false,
     images: [],
     deps: false,
     contracts: false,
@@ -433,6 +435,57 @@ test('the CI workflow is valid YAML and consumes every key the script prints', (
   for (const [name, job] of Object.entries(workflow.jobs)) {
     if (name !== 'changes')
       assert.deepEqual([name, job.needs].flat().includes('changes'), true, `${name} needs changes`);
+  }
+});
+
+test('S04: the Playwright job runs for the client, the BFF, the e2e package, a service or the scanner, and for nothing else', () => {
+  assert.equal(affected('apps/client/src/a.tsx').e2e, true);
+  assert.equal(affected('apps/bff/src/index.ts').e2e, true);
+  assert.equal(affected('packages/e2e/tests/a.spec.ts').e2e, true);
+  assert.equal(affected('services/svc-a/src/main/kotlin/A.kt').e2e, true);
+  assert.equal(affected('services/document-service/src/a.py').e2e, true);
+  assert.equal(affected('packages/test-data/src/index.ts').e2e, true, 'through the client and BFF');
+  assert.equal(
+    affected('libs/web/src/main/kotlin/W.kt').e2e,
+    true,
+    'through the services using it',
+  );
+  assert.equal(affected('.github/workflows/ci.yml').e2e, true);
+  assert.equal(affected('docs/README.md').e2e, false);
+  assert.equal(affected('flags/registry.yaml').e2e, true, 'the client and libs/flags users');
+  assert.equal(affected('LICENSE').e2e, false);
+  assert.equal(affected('scripts/a.mjs').e2e, false);
+});
+
+test('S04: the e2e job needs changes, runs the smoke subset against the stack, uploads the report and always tears down', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const workflow = parse(text);
+  const job = workflow.jobs.e2e;
+  assert.ok(job, 'job e2e');
+  assert.deepEqual([job.needs].flat(), ['changes']);
+  assert.equal(job.if, "needs.changes.outputs.e2e == 'true'");
+  const steps = job.steps.map((step) => ({ ...step, text: JSON.stringify(step) }));
+  const run = (needle) => steps.find((step) => (step.run ?? '').includes(needle));
+  assert.ok(run('docker compose up'), 'starts the compose containers');
+  assert.ok(run('export:web'), 'builds the web export');
+  assert.ok(run('dev-stack'), 'starts the services from the checkout');
+  assert.ok(run('playwright install'), 'installs the browser');
+  assert.ok(run('e2e smoke') || run('e2e:smoke'), 'runs the smoke subset');
+  const upload = steps.find((step) => (step.uses ?? '').startsWith('actions/upload-artifact'));
+  assert.ok(upload, 'uploads the Playwright report');
+  assert.equal(upload.if, '${{ !cancelled() }}');
+  const teardown = steps.at(-1);
+  assert.equal(teardown.if, '${{ always() }}', 'the last step always runs');
+  assert.ok(teardown.run.includes('docker compose down'), 'tears the containers down');
+  assert.ok(!/docker (push|login)/.test(text), 'no registry');
+});
+
+test('every job of the CI workflow only needs jobs that exist', () => {
+  const workflow = parse(readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8'));
+  const names = new Set(Object.keys(workflow.jobs));
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    for (const need of [job.needs ?? []].flat())
+      assert.ok(names.has(need), `${name} needs ${need}`);
   }
 });
 

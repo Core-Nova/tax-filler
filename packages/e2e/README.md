@@ -50,6 +50,13 @@ every assert of the journey is made; "part" says what is not.
 `@pr` marks the journeys the testing skill names as the PR smoke set (2, 3, 7, 9 to 11) that are longer than a minute:
 `journey-employee`, `journey-freelancer`, `journey-filing` and `accountant-network`. `pnpm --filter @taxfiller/e2e smoke:pr` runs both tags.
 
+### In CI (S04)
+
+The `e2e` job of `.github/workflows/ci.yml` runs `pnpm --filter @taxfiller/e2e smoke` on an ubuntu runner against a stack built from the
+checkout (compose containers, `scripts/dev-stack.mjs --skip web`, the `expo export` web build served by `scripts/serve-web-export.mjs` on :8082)
+and uploads `playwright-report` as an artifact. It runs when `scripts/ci-affected.mjs` prints `e2e: true` (see the README, "Continuous integration").
+Written without a GitHub run: the first run on a runner has not happened yet.
+
 ### Status of the Q03 specs (2026-12-18, local stack)
 
 Run and passing on the desktop project: `journey-estimate`, `journey-landlord`, `journey-session`, `journey-two-editors`,

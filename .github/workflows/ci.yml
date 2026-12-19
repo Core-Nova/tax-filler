@@ -28,6 +28,7 @@ jobs:
       ts: ${{ steps.affected.outputs.ts }}
       budget: ${{ steps.affected.outputs.budget }}
       python: ${{ steps.affected.outputs.python }}
+      e2e: ${{ steps.affected.outputs.e2e }} # S04: job e2e
       images: ${{ steps.affected.outputs.images }}
       deps: ${{ steps.affected.outputs.deps }}
       contracts: ${{ steps.affected.outputs.contracts }}
@@ -57,7 +58,7 @@ jobs:
           esac
           json=$(node scripts/ci-affected.mjs "${args[@]}")
           echo "$json"
-          for key in kotlin ts budget python images deps contracts flags scripts shell filelint semgrep docs lint; do
+          for key in kotlin ts budget python e2e images deps contracts flags scripts shell filelint semgrep docs lint; do
             echo "$key=$(echo "$json" | jq -c ".$key")" >> "$GITHUB_OUTPUT"
           done
 
@@ -179,6 +180,87 @@ jobs:
       - name: Hermes bundle size against the budget
         if: ${{ !cancelled() }}
         run: pnpm --filter "${{ matrix.name }}" run --if-present budget:hermes
+
+  # S04: Playwright (packages/e2e, the @smoke subset) in Chromium against the whole stack built from this checkout:
+  # the containers of docker-compose.yml (PostgreSQL, Redis, NATS, S3, Mailpit), every Kotlin service, the BFF and the
+  # scan API and worker through scripts/dev-stack.mjs, and the web build (expo export) served on :8082 by
+  # scripts/serve-web-export.mjs. Nothing is pushed or pulled from a registry of ours; the stack is torn down at the end.
+  # The full suite (pnpm e2e) needs flags, the admin panel and the dev staff accounts and is run locally.
+  e2e:
+    name: e2e (Playwright smoke)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/document-service/uv.lock
+      - name: Tesseract (the Bulgarian data is in the repository)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --frozen
+        working-directory: services/document-service
+      - name: Chromium
+        run: pnpm --filter @taxfiller/e2e exec playwright install --with-deps chromium
+      - name: Containers
+        run: |
+          docker compose up -d --wait
+          docker compose run --rm s3-init
+      # The BFF address is the client's default (http://localhost:8080), so nothing is baked in.
+      - name: Web build
+        run: pnpm --filter @taxfiller/client run export:web
+      - name: Services, BFF, scanner and the web build
+        run: |
+          chmod +x gradlew
+          mkdir -p .dev-logs
+          nohup node scripts/dev-stack.mjs --e2e --skip web --logs .dev-logs --ready-file "$RUNNER_TEMP/stack-ready" > .dev-logs/stack.out 2>&1 &
+          echo $! > "$RUNNER_TEMP/stack.pid"
+          nohup node scripts/serve-web-export.mjs --dir apps/client/dist --port 8082 > .dev-logs/web.out 2>&1 &
+      - name: Wait until every port listens
+        run: |
+          for _ in $(seq 1 450); do
+            [ -f "$RUNNER_TEMP/stack-ready" ] && exit 0
+            sleep 4
+          done
+          tail -n 60 .dev-logs/stack.out
+          echo "the stack did not come up in 30 minutes" >&2
+          exit 1
+      - name: Smoke tests
+        run: pnpm --filter @taxfiller/e2e smoke
+      - name: Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            packages/e2e/playwright-report
+            packages/e2e/test-results
+          if-no-files-found: ignore
+      - name: Service logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-stack-logs
+          path: .dev-logs
+          if-no-files-found: ignore
+      - name: Tear down
+        if: ${{ always() }}
+        run: |
+          kill "$(cat "$RUNNER_TEMP/stack.pid")" 2>/dev/null || true
+          docker compose down --volumes --remove-orphans
 
   python:
     name: python ${{ matrix.name }}

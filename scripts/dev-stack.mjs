@@ -3,6 +3,8 @@
 //   pnpm dev:stack                         every service, the BFF and the web app
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit for repeated e2e runs
+//   pnpm dev:stack -- --skip web           leave these out (CI serves the exported web build itself, S04)
+//   pnpm dev:stack -- --ready-file <path>  write the file once every port above accepts connections (CI waits for it)
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)
 //   pnpm dev:stack -- --logs [folder]      also write each service's output, unprefixed, to <folder>/<service>.log
 //                                          (default .dev-logs, git-ignored, emptied at start); the log audit reads them:
@@ -13,7 +15,8 @@
 // Builds the Kotlin services once with Gradle (one build, no lock contention), then runs each jar. Output is
 // prefixed with the service name. Ctrl+C stops everything.
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,7 +61,9 @@ const logDir =
         args[logsAt + 1] && !args[logsAt + 1].startsWith('--') ? args[logsAt + 1] : '.dev-logs',
       );
 if (logDir) mkdirSync(logDir, { recursive: true });
-const wanted = (name) => !only || only.includes(name);
+const skipAt = args.indexOf('--skip');
+const skipped = skipAt < 0 ? [] : args[skipAt + 1].split(',');
+const wanted = (name) => (!only || only.includes(name)) && !skipped.includes(name);
 
 function buildKotlin(names) {
   if (names.length === 0 || args.includes('--no-build')) return;
@@ -137,14 +142,36 @@ for (const n of kotlinNames) {
 for (const [n, o] of Object.entries(OTHER).filter(([n]) => wanted(n)))
   start(n, o.cmd, o.args, o.cwd);
 
-const ports = [
-  ...kotlinNames.map((n) => `${n} :${KOTLIN[n][1]}`),
+const portList = [
+  ...kotlinNames.map((n) => [n, KOTLIN[n][1]]),
   ...Object.entries(OTHER)
     .filter(([n, o]) => wanted(n) && o.port)
-    .map(([n, o]) => `${n} :${o.port}`),
+    .map(([n, o]) => [n, o.port]),
 ];
+const ports = portList.map(([n, port]) => `${n} :${port}`);
 console.log(
   `[dev-stack] starting ${ports.join(', ')}. Open http://localhost:8082 once the web app says it is ready.`,
 );
+
+function listening(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: '127.0.0.1' });
+    socket.once('connect', () => (socket.destroy(), resolve(true)));
+    socket.once('error', () => resolve(false));
+  });
+}
+
+/** --ready-file: poll every port of the table above until all of them accept connections, then write the file. */
+async function writeReadyFile(file) {
+  for (;;) {
+    const states = await Promise.all(portList.map(([, port]) => listening(port)));
+    if (states.every(Boolean)) break;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  writeFileSync(file, 'ready\n');
+  console.log(`[dev-stack] every port is listening; wrote ${file}`);
+}
+const readyAt = args.indexOf('--ready-file');
+if (readyAt >= 0) void writeReadyFile(path.resolve(root, args[readyAt + 1]));
 process.on('SIGINT', () => (stopAll(), process.exit(0)));
 process.on('SIGTERM', () => (stopAll(), process.exit(0)));

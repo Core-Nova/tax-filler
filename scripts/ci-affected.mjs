@@ -483,6 +483,22 @@ function selectPython(state, model) {
     .map((p) => ({ name: p.name, dir: p.dir, needs: p.needs.join(' ') }));
 }
 
+/**
+ * S04: the Playwright job (packages/e2e against the stack of `pnpm dev:stack` and the web export) runs when anything
+ * it exercises is selected: the e2e package, the client or the BFF (a change to a package they use selects them
+ * through the workspace edges), any Kotlin service or the Python document-service. Libraries only matter through
+ * the services that depend on them, which are already in the selection.
+ */
+const E2E_PACKAGES = new Set(['@taxfiller/e2e', '@taxfiller/client', '@taxfiller/bff']);
+function selectE2e(everything, kotlin, ts, python) {
+  if (everything) return true;
+  return (
+    ts.some((p) => E2E_PACKAGES.has(p.name)) ||
+    kotlin.some((p) => p.project.startsWith(':services:') || p.name.startsWith('services/')) ||
+    python.length > 0
+  );
+}
+
 /** MB09: the selected TypeScript packages that define a `budget:startup` script (their web bundle size budget). */
 function selectBudget(ts, model) {
   const withBudget = new Set(model.ts.filter((p) => p.budget).map((p) => p.name));
@@ -511,6 +527,7 @@ export function computeAffected(root, files) {
     ts,
     budget: selectBudget(ts, model),
     python,
+    e2e: selectE2e(everything, kotlin, ts, python),
     images: selectImages(root, kotlin, ts, python),
     deps: everything || state.deps,
     contracts: everything || state.contracts,
