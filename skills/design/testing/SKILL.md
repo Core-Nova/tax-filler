@@ -116,13 +116,13 @@ are good (the rules below and mutation tests do that). The minimum comes from th
 the `coverage:` section of `docs/engineering/service-types.yaml`, in percent, set at or just under what was measured, so
 a figure only goes up.
 
-| Type                                      | lines / statements | functions | branches | Measured 2026-12-18 (lines, functions, branches)                                         |
-| ----------------------------------------- | ------------------ | --------- | -------- | ---------------------------------------------------------------------------------------- |
-| library (`packages/*`)                    | 88                 | 85        | 85       | flags 91.4/90.0/89.4, test-data 94.0/89.3/89.4, authz 100/100/97.3                       |
-| client app (`apps/client`, `apps/admin`)  | 88                 | 80        | 85       | client 91.6/84.0/89.1, admin 96.2/91.6/88.2                                              |
-| BFF (`apps/bff`)                          | 83                 | 88        | 85       | 94.5/96.6/88.5 (2026-12-19)                                                              |
-| REST service (Kotlin, `audit-service`)    | 70                 |           | 55       | Kover 2026-12-19: lines 91.9, branches 75.9 (no function figure)                         |
-| REST service, Python (`document-service`) | 70                 |           |          | 2026-12-19: 92.0 (49 OCR tests failed for missing tessdata in this worktree, so a floor) |
+| Type                                      | lines / statements | functions | branches | Measured 2026-12-18 (lines, functions, branches)                                    |
+| ----------------------------------------- | ------------------ | --------- | -------- | ----------------------------------------------------------------------------------- |
+| library (`packages/*`)                    | 88                 | 85        | 85       | flags 91.4/90.0/89.4, test-data 94.0/89.3/89.4, authz 100/100/97.3                  |
+| client app (`apps/client`, `apps/admin`)  | 88                 | 80        | 85       | client 91.6/84.0/89.1, admin 96.2/91.6/88.2                                         |
+| BFF (`apps/bff`)                          | 83                 | 88        | 85       | 94.5/96.6/88.5 (2026-12-19)                                                         |
+| REST service (Kotlin, `audit-service`)    | 70                 |           | 55       | Kover 2026-12-19: lines 91.9, branches 75.9 (no function figure)                    |
+| REST service, Python (`document-service`) | 70                 |           |          | 2026-12-19: lines 93.4, branches 86.1 (13 of 1691 tests fail in the VM, so a floor) |
 
 - **TypeScript:** every Vitest config reads its minimum with `coverageFor()` from `scripts/lib/coverage-thresholds.mjs`
   (v8 provider, `src/**`, reports in `coverage/`). The plain `test` script does not measure; `pnpm --filter
@@ -130,7 +130,7 @@ a figure only goes up.
   `@vitest/coverage-v8` is a devDependency only where the lockfile has it (today `apps/client`); elsewhere the script
   prints "coverage skipped" and exits 0. It is added to the other packages with a real `pnpm install` when the registry
   is reachable (a hand-edited lockfile is not accepted).
-- **Python:** `uv run --with pytest-cov pytest --cov` in `services/document-service`; `fail_under` in `pyproject.toml`
+- **Python:** `uv run --with pytest-cov pytest --cov` in `services/document-service` (on Windows it takes hours on a loaded machine; `pnpm vm vm-coverage-python.sh` runs it with pytest-xdist in the Linux VM in about 7 minutes); `fail_under` in `pyproject.toml`
   equals the lines minimum of the table (checked by `scripts/coverage-thresholds.test.mjs`). Plain `uv run pytest` does
   not measure.
 - **Kotlin:** Kover (0.9.1) is applied once, in `buildSrc/src/main/kotlin/taxfiller.kotlin-library.gradle.kts`, so every
