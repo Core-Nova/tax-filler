@@ -61,6 +61,8 @@ export interface AccountViewProps {
   onHome: () => void;
   /** Opens "Who saw my data". */
   onDataAccess: () => void;
+  /** Opens "Phone and texts" (AF21); absent while the flag `identity.phone_number` is off. */
+  onPhone?: (() => void) | undefined;
   /** Opens the notification settings (O06); absent while the flag `notifications.account_events` is off. */
   onNotifications?: (() => void) | undefined;
   /** Opens "Become an accountant" (N01); absent while the flag `accountant.network` is off. */
@@ -109,6 +111,21 @@ function NotificationsSection({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** "Phone and texts": a short line and the way to the phone number, Viber and "Stop texts" (AF21). */
+function PhoneEntrySection({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View style={{ gap: space.md }} testID="phone-entry-section">
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+        {t('phone.entry.title')}
+      </Text>
+      <Text>{t('phone.entry.intro')}</Text>
+      <SecondaryButton testID="open-phone" label={t('phone.entry.open')} onPress={onOpen} />
+    </View>
+  );
+}
+
 /** The account and privacy screen: password and e-mail, devices, "Download my data", "Who saw my data", "Delete my account". Separate from the route so a test can render it. */
 export function AccountView({
   sessions,
@@ -122,6 +139,7 @@ export function AccountView({
   deletion,
   onHome,
   onDataAccess,
+  onPhone,
   onNotifications,
   onAccountant,
   tier,
@@ -147,6 +165,7 @@ export function AccountView({
         <ConsentsSection {...consents} />
         <ExportSection {...data} />
         <ThemeSection />
+        {onPhone ? <PhoneEntrySection onOpen={onPhone} /> : null}
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />

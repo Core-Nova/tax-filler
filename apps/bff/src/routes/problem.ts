@@ -95,6 +95,14 @@ function versionTag(body: unknown): string | undefined {
   return typeof version === 'number' ? `"${version}"` : undefined;
 }
 
+/** The 503 answers relayed as they are; `address_unavailable` is notification-service without identity's answer (AF21). */
+const UNAVAILABLE_CODES = new Set([
+  'audit_unavailable',
+  'identity_unavailable',
+  'address_unavailable',
+  'text_settings_unavailable',
+]);
+
 /**
  * Passes a firm service's answer on as it is (AX13, bff-firm.yaml "Errors"): a 2xx with its body and `ETag`; a client
  * error with its status and problem body unchanged (`record_changed` with `currentVersion`, `record_locked` with
@@ -112,8 +120,7 @@ export function passThrough(req: FastifyRequest, reply: FastifyReply, res: Upstr
       : reply.code(res.status).send(res.body);
   }
   const clientError = res.status >= 400 && res.status < 500 && res.status !== 401;
-  const unavailable =
-    res.status === 503 && (code === 'audit_unavailable' || code === 'identity_unavailable');
+  const unavailable = res.status === 503 && UNAVAILABLE_CODES.has(String(code));
   if ((clientError || unavailable) && typeof code === 'string') {
     return reply.code(res.status).type('application/problem+json').send(res.body);
   }

@@ -144,3 +144,49 @@ describe("a person's own notification settings, devices and inbox (O06)", () => 
     expect((await get(`${base}/email-preferences`)).statusCode).toBe(404);
   });
 });
+
+describe('text settings of a person (AF21)', () => {
+  const settings = { viberOptIn: false, stopped: false, hasPhone: true };
+  const path = 'notification GET /v1/notifications/preferences/texts';
+
+  it("passes the settings with the caller's own token and the change as validated", async () => {
+    ctx = await firmApp(personToken);
+    ctx.upstream.answers[path] = { status: 200, body: settings };
+    expect((await get(`${base}/preferences/texts`)).json()).toEqual(settings);
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'notification', token: personToken });
+    const change = { viberOptIn: true };
+    expect((await send('PUT', `${base}/preferences/texts`, change)).statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PUT',
+      path: '/v1/notifications/preferences/texts',
+      body: change,
+    });
+  });
+
+  it('refuses an empty or odd change before the service and relays 404, 409 and 503', async () => {
+    ctx = await firmApp(personToken);
+    for (const body of [{}, { viberOptIn: 'yes' }, { stopped: 1 }, { number: '+359000000001' }]) {
+      expect((await send('PUT', `${base}/preferences/texts`, body)).statusCode).toBe(400);
+    }
+    expect(ctx.upstream.seen).toHaveLength(0);
+    for (const [status, code] of [
+      [404, 'not_found'],
+      [409, 'no_phone'],
+      [503, 'address_unavailable'],
+    ] as const) {
+      ctx.upstream.answers['notification PUT /v1/notifications/preferences/texts'] = {
+        status,
+        body: { type: 'x', title: 'x', status, code },
+      };
+      const res = await send('PUT', `${base}/preferences/texts`, { stopped: true });
+      expect(res.statusCode).toBe(status);
+      expect(res.json().code).toBe(code);
+    }
+  });
+
+  it('has no text settings under the firm path', async () => {
+    ctx = await firmApp(personToken);
+    const res = await get('/api/firm/v1/notifications/preferences/texts');
+    expect(res.statusCode).toBe(404);
+  });
+});

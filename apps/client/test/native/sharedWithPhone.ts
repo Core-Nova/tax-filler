@@ -38,6 +38,8 @@ export const SHARED_WITH_PHONE: readonly string[] = [
   'test/interviewTransition.test.tsx',
   'test/moneyFormat.test.ts',
   'test/outcomeScreen.test.tsx',
+  'test/phone.test.tsx',
+  'test/phoneModel.test.ts',
   'test/primitives.test.tsx',
   'test/pushAndLinks.test.tsx',
   'test/questionScreen.test.tsx',

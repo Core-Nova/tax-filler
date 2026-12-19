@@ -625,7 +625,7 @@ delegated token is 403 `owner_in_person_required`), `Cache-Control: no-store`.
 - `GET /v1/users/me/phone` -> `{number, verified, verifiedAt, codeExpiresAt}`; `PUT /v1/users/me/phone {number}` (needs a recent
   sign-in, `RecentSignIn.require`, 403 `reauthentication_required`) -> 202 `{status: code_sent, expiresAt, resendAfter}`;
   `POST /v1/users/me/phone/code` (resend; 409 `no_pending_phone`); `POST /v1/users/me/phone/confirm {code}`; `DELETE
-  /v1/users/me/phone` (204, any time, no recent sign-in; ends an open code).
+/v1/users/me/phone` (204, any time, no recent sign-in; ends an open code).
 - **Number**: E.164 only (`+`, 7 to 15 digits, first not 0; spaces, dashes or a national form are 400 `invalid_phone`); 400
   `same_phone` for the verified number the account already has. Setting a number (also the same one again) stores it
   unverified: a change un-verifies at once. Stored sealed with the MFA `SecretCipher` (`kid:` prefix, re-sealed by the key
@@ -645,12 +645,12 @@ delegated token is 403 `owner_in_person_required`), `Cache-Control: no-store`.
 - **Lookup**: `GET /v1/internal/accounts/{id}/contact-points` now answers `{email, phone}`; `phone` only a verified number of an
   active account, same authorization and decision record as the address.
 - **Erasure and export**: both tables are in `DEPENDENT_TABLES` (and cascade); `GET /v1/users/me/export` has `phone {number,
-  verifiedAt}` (null without one).
+verifiedAt}` (null without one).
 - Tests: `PhoneNumberTest` (flag on: verify, wrong, malformed, expired, attempts, single use, resend throttle, per-number limit,
   another account, change un-verifies, remove, recent sign-in, no number in logs, export), `PhoneNumberFlagOffTest` (404, no
   number in the lookup), `ContactPointsTest`.
-- Next slice (not built): BFF routes and the app's settings screens (number with code entry, Viber opt-in), the vendor adapter,
-  a real-phone test.
+- BFF routes and the app screen (number with code entry) are built (AF21 slice 2: BFF `/api/v1/account/phone*`, app `/account/phone`).
+- Next slice (not built): the vendor adapter, a real-phone test, a browser spec (Playwright).
 
 ## Staff on one account (O02)
 

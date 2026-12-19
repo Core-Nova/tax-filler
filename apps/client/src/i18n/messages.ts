@@ -5,6 +5,7 @@
  */
 import { accountMessages } from './accountMessages';
 import { notificationMessages } from './notificationMessages';
+import { phoneMessages } from './phoneMessages';
 import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { consentMessages } from './consentMessages';
@@ -292,6 +293,7 @@ export const messages = {
     ...homeMessages.bg,
     ...accountMessages.bg,
     ...notificationMessages.bg,
+    ...phoneMessages.bg,
     ...consentMessages.bg,
     ...legalMessages.bg,
     ...helpMessages.bg,
@@ -573,6 +575,7 @@ export const messages = {
     ...homeMessages.en,
     ...accountMessages.en,
     ...notificationMessages.en,
+    ...phoneMessages.en,
     ...consentMessages.en,
     ...legalMessages.en,
     ...helpMessages.en,

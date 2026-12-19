@@ -40,3 +40,16 @@ export const ConsentBody = z
     decision: z.enum(['given', 'withdrawn']),
   })
   .strict();
+
+/** `PUT /api/v1/account/phone` (AF21): the number in international format (E.164); the app removes spaces and dashes. */
+export const PhoneBody = z
+  .object({
+    number: z
+      .string()
+      .trim()
+      .regex(/^\+[0-9]{7,15}$/),
+  })
+  .strict();
+
+/** `POST /api/v1/account/phone/confirm` (AF21): the 6 digits that were texted. */
+export const PhoneCodeBody = z.object({ code: z.string().regex(/^[0-9]{6}$/) }).strict();

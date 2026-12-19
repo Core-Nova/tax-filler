@@ -390,6 +390,13 @@ which linking or unlinking Google, changing the password and asking for an e-mai
 for a taken address; `same_email`, `too_many_requests` pass through; the address is never logged),
 `POST /api/v1/account/email-change/confirm` (G17a: strict `{token}`, base64url up to 200 characters; ends the other devices'
 BFF sessions, answers `{ended: n}`; `invalid_token`, `email_unavailable` pass through; test `test/accountChanges.test.ts`),
+`GET|PUT|DELETE /api/v1/account/phone`, `POST /api/v1/account/phone/code`, `POST /api/v1/account/phone/confirm` (AF21: the account's phone number
+through identity's `/v1/users/me/phone*` with the caller's own token only; `PUT` takes strict `{number}` that must be E.164 (`+` and 7 to 15 digits)
+and `confirm` strict `{code}` of exactly 6 digits, both refused with 400 before identity is called; answers are rebuilt from the known fields
+(`number, verified, verifiedAt, codeExpiresAt`; `status, expiresAt, resendAfter`), anything else is a 502; identity's 404 (flag
+`identity.phone_number` off), 403 `reauthentication_required` (the app asks for the password the way "Change e-mail" does), 429
+`too_many_requests`/`too_many_attempts`, 400 `invalid_phone`/`same_phone`/`invalid_code` and 409 `no_pending_phone` pass through; the number and the code
+are never logged; test `test/accountPhone.test.ts`),
 `POST /api/v1/account/deletion` (`{password}`, or `{}` for an account without a password after
 `POST /api/v1/account/deletion/reauthentication`, whose identity address is checked like the link address: issuer origin,
 path `/login/google/confirm`; on 202 destroys every BFF session of the person; identity's codes `wrong_password`,
@@ -739,6 +746,12 @@ strict zod in `schemas/emailPreferences.ts`, a malformed one is 400 before the s
 `notifications.email_unsubscribe` off, a server-side flag the client never sees) and its 400 `setting_locked`/`unknown_category` are relayed
 unchanged. The one-click unsubscribe link is served by notification-service itself (`/v1/email/unsubscribe/{token}`), not by the BFF.
 Tests: `test/notificationsAccount.test.ts`, `test/contract/emailPreferencesContract.test.ts`.
+
+**Text settings (AF21).** `GET|PUT /api/v1/notifications/preferences/texts` (person routes only) pass to notification-service
+`/v1/notifications/preferences/texts` with the caller's own token; the body is strict `{viberOptIn?, stopped?}` with at least one (zod in
+`schemas/textPreferences.ts`; anything else, a number included, is 400 before the service). The service's 404, 409 `no_phone` and the 503
+`address_unavailable` / `text_settings_unavailable` are relayed unchanged (`routes/problem.ts` `UNAVAILABLE_CODES`). The number never passes here:
+notification-service asks identity for it with the same token. Test: `test/notificationsAccount.test.ts`.
 
 `/api/v1/notifications/preferences` (GET, PUT), `/devices` (GET, POST), `/devices/{id}` (DELETE), `/inbox` (GET) and
 `/inbox/{id}/read` (POST): the same pass-through as the firm's `/api/firm/v1/notifications/...` (`routes/notificationRoutes.ts`,

@@ -11,6 +11,7 @@ import {
   UrgentOnlyBody,
 } from '../schemas/firm.js';
 import { EmailPreferencesBody } from '../schemas/emailPreferences.js';
+import { TextSettingsBody } from '../schemas/textPreferences.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { upstreamOr502 } from './firmContext.js';
 import { invalid, problem } from './problem.js';
@@ -111,6 +112,27 @@ function registerEmailPreferenceRoutes(app: FastifyInstance, send: Send, base: s
 }
 
 /**
+ * The person's text settings (AF21): the Viber opt-in and the stop switch of their verified number. The number itself never
+ * passes here; notification-service asks identity for it with the caller's token.
+ */
+function registerTextSettingRoutes(app: FastifyInstance, send: Send, base: string): void {
+  app.get(`${base}/preferences/texts`, async (req, reply) =>
+    send(req, reply, { method: 'GET', path: '/v1/notifications/preferences/texts', headers: {} }),
+  );
+
+  app.put(`${base}/preferences/texts`, async (req, reply) => {
+    const body = TextSettingsBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, {
+      method: 'PUT',
+      path: '/v1/notifications/preferences/texts',
+      body: body.data,
+      headers: {},
+    });
+  });
+}
+
+/**
  * The signed-in person's own notification settings, devices and in-app notices (AF19, AF20, O06): passed to
  * notification-service with the caller's token under [base] (`/api/firm/v1/notifications` for a firm member,
  * `/api/v1/notifications` for any signed-in person). The service answers for the caller only; nothing here names
@@ -140,6 +162,7 @@ export function registerNotificationRoutes(
 
   registerControlRoutes(app, send, base);
   if (!base.startsWith('/api/firm/')) registerEmailPreferenceRoutes(app, send, base);
+  if (!base.startsWith('/api/firm/')) registerTextSettingRoutes(app, send, base);
   if (base.startsWith('/api/firm/')) registerFirmDefaultRoutes(app, send, base);
 
   app.get(`${base}/devices`, async (req, reply) =>

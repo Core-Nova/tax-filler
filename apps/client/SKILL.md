@@ -766,6 +766,20 @@ label), security and service mail shown as fixed with the reason; a change is sa
 BFF answers 404 (or 403). No landing page in the app: the one-click unsubscribe link is served by notification-service. Copy in
 `i18n/notificationMessages.ts` (`emailPrefs.*`); tests in `test/account.test.tsx`.
 
+Phone and texts (AF21, flag `identity.phone_number`, off by default): route `/account/phone` (its own file `app/account/phone.tsx`, so it is its own chunk;
+`features/account`: `PhoneScreen`, `PhoneView`, `PhoneSection`, `TextSettingsSection`, hooks `usePhone` and `useTextSettings`, model `model/phone.ts`,
+calls `api/phoneApi.ts`), opened from "Phone and texts" on the account screen and a link in the notification settings, both drawn only with the flag
+on; with the flag off the route says it is not available and calls nothing. The number is typed in international form (a clear example
+in the field hint), spaces, dashes and `00` are normalised, a national number is refused before any call; the server then texts a 6-digit code (field
+with `one-time-code`, only digits kept), "Send a new code" waits for the `resendAfter` the server answered (60 seconds after a 429, counted down
+through `useNow`), a wrong or expired code, too many tries (the field is cleared), throttling, no connection and "flag off" (404: the section
+hides) each have their own text (`phone.error.*`). Identity's `reauthentication_required` opens the same password prompt as "Change e-mail"
+(`useReauthentication`). The number is shown masked (`+359 ••• ••• 001`, spoken as "ending in 001") and whole only while it is typed. Change and
+remove (a confirmation first) are on the verified number. Below: the "Viber" switch (off by default, disabled without a confirmed number, with the plain
+statement that a text only says there is a new message and carries a link) and "Stop texts" / "Allow texts again" mirroring `stopped`; both show
+the server's state after its answer and announce the change through `useAnnounce`. Copy in `i18n/phoneMessages.ts`; tests `test/phone.test.tsx`
+(also in the phone project), `test/phoneModel.test.ts`. Left: a Playwright spec.
+
 "Стани счетоводител" / "Become an accountant" (N01, flag `accountant.network`): route `/account/accountant`
 (`features/accountantProfile`), opened from a button on the account screen that exists only with the flag on (off, the
 route goes back to `/account`). Shows where the request stands (waiting, verified, rejected, suspended) and, with no

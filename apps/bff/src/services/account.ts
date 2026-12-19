@@ -28,6 +28,36 @@ async function endedSessions(
   return { ok: true, status: 200, value: { ended } };
 }
 
+const textOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
+
+/** The phone status as the screen needs it: the four known fields, anything else from identity is dropped. */
+function phoneStatusOf(outcome: Outcome<unknown>): Outcome<unknown> {
+  if (!outcome.ok) return outcome;
+  const { number, verified, verifiedAt, codeExpiresAt } = asObject(outcome.value);
+  if (typeof verified !== 'boolean') return { ok: false, status: 502, code: 'upstream_error' };
+  return {
+    ok: true,
+    status: outcome.status,
+    value: {
+      number: textOrNull(number),
+      verified,
+      verifiedAt: textOrNull(verifiedAt),
+      codeExpiresAt: textOrNull(codeExpiresAt),
+    },
+  };
+}
+
+/** A texted code (AF21): 202 with when it ends and when another may be asked for, else a bad upstream answer. */
+async function codeSent(call: () => Promise<UpstreamResponse>): Promise<Outcome<unknown>> {
+  const outcome = await run(call);
+  if (!outcome.ok) return outcome;
+  const { status, expiresAt, resendAfter } = asObject(outcome.value);
+  if (status !== 'code_sent' || typeof expiresAt !== 'string' || typeof resendAfter !== 'string') {
+    return { ok: false, status: 502, code: 'upstream_error' };
+  }
+  return { ok: true, status: 202, value: { status, expiresAt, resendAfter } };
+}
+
 /**
  * Sessions and account deletion, passed on to identity-service with the caller's own token. Identity
  * decides: owner only, fresh password for the deletion (or a fresh Google sign-in for an account without one). The password goes through and is never kept
@@ -82,6 +112,25 @@ export class AccountService {
   /** The link's token from the new address (G17a); answers the other sessions that ended. */
   confirmEmailChange(token: string, linkToken: string): Promise<Outcome<{ ended: string[] }>> {
     return endedSessions(() => this.identity.confirmEmailChange(token, linkToken));
+  }
+  /** The phone number and whether it is verified (AF21); only the four known fields are passed on. */
+  async phone(token: string): Promise<Outcome<unknown>> {
+    return phoneStatusOf(await run(() => this.identity.phone(token)));
+  }
+  /** Sets the number and texts a code (AF21); the number is passed on and never kept or logged here. */
+  setPhone(token: string, number: string): Promise<Outcome<unknown>> {
+    return codeSent(() => this.identity.setPhone(token, number));
+  }
+  /** A new code for the unverified number (AF21). */
+  resendPhoneCode(token: string): Promise<Outcome<unknown>> {
+    return codeSent(() => this.identity.resendPhoneCode(token));
+  }
+  /** The texted code (AF21); passed on and never kept or logged. */
+  async confirmPhone(token: string, code: string): Promise<Outcome<unknown>> {
+    return phoneStatusOf(await run(() => this.identity.confirmPhone(token, code)));
+  }
+  removePhone(token: string) {
+    return run(() => this.identity.removePhone(token));
   }
   /** The password typed again (G17); passed on and never kept or logged. */
   reauthenticateWithPassword(token: string, password: string) {

@@ -84,6 +84,21 @@ class FakeIdentity implements IdentityAccountClient {
   confirmEmailChange(_t: string, linkToken: string) {
     return this.pick('confirmEmailChange', linkToken);
   }
+  phone() {
+    return this.pick('phone');
+  }
+  setPhone(_t: string, number: string) {
+    return this.pick('setPhone', number);
+  }
+  resendPhoneCode() {
+    return this.pick('resendPhoneCode');
+  }
+  confirmPhone(_t: string, code: string) {
+    return this.pick('confirmPhone', code);
+  }
+  removePhone() {
+    return this.pick('removePhone');
+  }
   deleteAccount(_t: string, password: string | undefined) {
     return this.pick('deleteAccount', password);
   }

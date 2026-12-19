@@ -2753,6 +2753,144 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/phone:
+    get:
+      tags: [account]
+      operationId: getAccountPhone
+      summary: My phone number and whether it is verified (AF21)
+      description: >-
+        Passed on from identity-service `GET /v1/users/me/phone`, for the signed-in person only. Only the four fields of
+        `PhoneStatus` are passed on. 404 `not_found` while the flag `identity.phone_number` is off (the app then shows no
+        phone section). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The number, or none
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPhoneStatus' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [account]
+      operationId: setAccountPhone
+      summary: Set my phone number and text it a code (AF21)
+      description: >-
+        Passed on to identity-service `PUT /v1/users/me/phone`; the number is checked to be E.164 (`+` and 7 to 15 digits)
+        before the call, and is never logged. Needs a recent sign-in as the e-mail change does (403
+        `reauthentication_required`). 400 `invalid_phone` or `same_phone`, 429 `too_many_requests` (one code a minute, 5 a
+        day), 404 while the flag is off.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [number]
+              properties:
+                number: { type: string, pattern: '^\+[0-9]{7,15}$', description: 'E.164, for example +359000000001' }
+      responses:
+        '202':
+          description: A code was texted if the number can take one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPhoneCodeSent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [account]
+      operationId: removeAccountPhone
+      summary: Remove my phone number (AF21)
+      description: >-
+        Passed on to identity-service `DELETE /v1/users/me/phone`; no recent sign-in is needed. The same answer when there
+        was no number.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/phone/code:
+    post:
+      tags: [account]
+      operationId: resendAccountPhoneCode
+      summary: Text a new code for the unverified number (AF21)
+      description: >-
+        Passed on to identity-service `POST /v1/users/me/phone/code`. 409 `no_pending_phone`, 429 `too_many_requests`
+        (wait until `resendAfter` of the last answer).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      responses:
+        '202':
+          description: A code was texted if the number can take one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPhoneCodeSent' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/phone/confirm:
+    post:
+      tags: [account]
+      operationId: confirmAccountPhone
+      summary: Confirm the number with the texted code (AF21)
+      description: >-
+        Passed on to identity-service `POST /v1/users/me/phone/confirm`; the code must be 6 digits and is never logged. 400
+        `invalid_code` (wrong, expired, used or none open), 429 `too_many_attempts` (the fifth wrong code ends it; ask
+        for a new one).
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters: [{ $ref: '#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Verified
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPhoneStatus' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/accountant/profile:
     get:
       tags: [account]
@@ -3276,6 +3414,62 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/preferences/texts:
+    get:
+      tags: [notifications]
+      operationId: getAccountTextSettings
+      summary: My text settings (Viber opt-in and stop), AF21
+      description: |
+        notification-service `GET /v1/notifications/preferences/texts` with the caller's own token. `hasPhone` is true
+        when the account has a verified number (the number itself is never returned). 404 while the notification flags are
+        off, 503 `address_unavailable` when identity-service cannot be asked.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTextSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [notifications]
+      operationId: updateAccountTextSettings
+      summary: Switch Viber on or off, stop or allow texts (AF21)
+      description: >-
+        One or both fields, at least one. `stopped: false` is the only way to take texts up again after a STOP. 409
+        `no_phone` to change `stopped` without a verified number, relayed unchanged; 503 `address_unavailable` and
+        `text_settings_unavailable` are relayed.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountTextSettingsUpdate' }
+      responses:
+        '200':
+          description: The settings after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountTextSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/controls:
     get:
       tags: [notifications]
@@ -5711,6 +5905,35 @@ components:
             properties:
               category: { type: string }
               enabled: { type: boolean }
+    AccountPhoneStatus:
+      type: object
+      required: [number, verified, verifiedAt, codeExpiresAt]
+      properties:
+        number: { type: [string, 'null'], description: 'E.164; null when the account has none' }
+        verified: { type: boolean }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        codeExpiresAt: { type: [string, 'null'], format: date-time, description: Set while a code for the unverified number works }
+    AccountPhoneCodeSent:
+      type: object
+      required: [status, expiresAt, resendAfter]
+      properties:
+        status: { type: string, enum: [code_sent] }
+        expiresAt: { type: string, format: date-time }
+        resendAfter: { type: string, format: date-time, description: The earliest time another code may be asked for }
+    AccountTextSettings:
+      type: object
+      required: [viberOptIn, stopped, hasPhone]
+      properties:
+        viberOptIn: { type: boolean }
+        stopped: { type: boolean }
+        hasPhone: { type: boolean }
+    AccountTextSettingsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        viberOptIn: { type: boolean }
+        stopped: { type: boolean }
     AccountNotificationPreferences:
       type: object
       required: [locale, timeZone, quietHours, notifications]

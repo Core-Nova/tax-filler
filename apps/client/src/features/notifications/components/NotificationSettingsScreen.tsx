@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { Announcement } from '../../../components/announcer';
 import { useAuth, useColors, useI18n } from '../../../providers';
+import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
 import type { NotificationsApi } from '../api/notificationsApi';
@@ -71,9 +72,12 @@ function Grid({
 export function NotificationSettingsView({
   api,
   onBack,
+  onPhone,
 }: {
   api: NotificationsApi;
   onBack: () => void;
+  /** Opens "Phone and texts" (AF21); given while the flag `identity.phone_number` is on. */
+  onPhone?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const colors = useColors();
@@ -143,6 +147,14 @@ export function NotificationSettingsView({
       ) : null}
       <ControlsSection api={api} />
       <PushSection api={api} />
+      {onPhone ? (
+        <LinkButton
+          testID="notif-open-phone"
+          label={t('phone.entry.open')}
+          align="flex-start"
+          onPress={onPhone}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -155,6 +167,8 @@ export function NotificationSettingsScreen() {
   const { t } = useI18n();
   const api = useNotificationsApi();
   const back = useCallback(() => router.replace('/account' as Href), [router]);
+  const phoneOn = useFlag('identity.phone_number');
+  const phone = useCallback(() => router.push('/account/phone' as Href), [router]);
   useEffect(() => {
     if (state.status === 'signedOut') router.replace('/');
   }, [state.status, router]);
@@ -167,5 +181,5 @@ export function NotificationSettingsScreen() {
       </Screen>
     );
   }
-  return <NotificationSettingsView api={api} onBack={back} />;
+  return <NotificationSettingsView api={api} onBack={back} onPhone={phoneOn ? phone : undefined} />;
 }

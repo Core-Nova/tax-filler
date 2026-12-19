@@ -319,6 +319,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/password` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/email-change` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/email-change/confirm` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/account/phone` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/account/phone` | `account.manage` (in person) | not compared |
+| DELETE | `/api/v1/account/phone` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/phone/code` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/account/phone/confirm` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
@@ -337,6 +342,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/notifications/email-preferences` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/email-preferences` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
+| PUT | `/api/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/notifications/controls` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |

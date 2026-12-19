@@ -267,8 +267,8 @@ dead letter, permanent failure, idempotency, status in the preferences), `Notice
 - **Erasure**: `text_preference` is erased with the account; `text_stop` and `text_cost` hold no account id.
 - Tests: `TextFallbackTest` (fallback order, fixed text, stop and opt-in again, costs without personal data, code command),
   `TextEventsTest` (signature, replay, malformed), `TextTemplatesTest`, `TextChannelsTest`, `NoticeRoutingTest`.
-- Next slice (not built): BFF routes and app screens (Viber opt-in, stop/start), the vendor adapter or relay (owner's choice,
-  with real prices), gateway routing of the webhook, a real-phone test.
+- BFF routes and the app's switches (Viber opt-in, stop/allow) are built (AF21 slice 2: BFF `/api/v1/notifications/preferences/texts`, app `/account/phone`).
+- Next slice (not built): the vendor adapter or relay (owner's choice, with real prices), gateway routing of the webhook, a real-phone test, a browser spec (Playwright).
 
 ## The recipient's address
 

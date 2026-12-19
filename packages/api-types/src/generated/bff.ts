@@ -1833,6 +1833,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My phone number and whether it is verified (AF21)
+         * @description Passed on from identity-service `GET /v1/users/me/phone`, for the signed-in person only. Only the four fields of `PhoneStatus` are passed on. 404 `not_found` while the flag `identity.phone_number` is off (the app then shows no phone section). `Cache-Control: no-store`.
+         */
+        get: operations["getAccountPhone"];
+        /**
+         * Set my phone number and text it a code (AF21)
+         * @description Passed on to identity-service `PUT /v1/users/me/phone`; the number is checked to be E.164 (`+` and 7 to 15 digits) before the call, and is never logged. Needs a recent sign-in as the e-mail change does (403 `reauthentication_required`). 400 `invalid_phone` or `same_phone`, 429 `too_many_requests` (one code a minute, 5 a day), 404 while the flag is off.
+         */
+        put: operations["setAccountPhone"];
+        post?: never;
+        /**
+         * Remove my phone number (AF21)
+         * @description Passed on to identity-service `DELETE /v1/users/me/phone`; no recent sign-in is needed. The same answer when there was no number.
+         */
+        delete: operations["removeAccountPhone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Text a new code for the unverified number (AF21)
+         * @description Passed on to identity-service `POST /v1/users/me/phone/code`. 409 `no_pending_phone`, 429 `too_many_requests` (wait until `resendAfter` of the last answer).
+         */
+        post: operations["resendAccountPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/phone/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the number with the texted code (AF21)
+         * @description Passed on to identity-service `POST /v1/users/me/phone/confirm`; the code must be 6 digits and is never logged. 400 `invalid_code` (wrong, expired, used or none open), 429 `too_many_attempts` (the fifth wrong code ends it; ask for a new one).
+         */
+        post: operations["confirmAccountPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accountant/profile": {
         parameters: {
             query?: never;
@@ -2157,6 +2225,32 @@ export interface paths {
          * @description Categories left out stay as they are. An unknown category or one that is not optional is 400 `validation_failed` from notification-service, relayed unchanged.
          */
         put: operations["updateAccountEmailPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/preferences/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My text settings (Viber opt-in and stop), AF21
+         * @description notification-service `GET /v1/notifications/preferences/texts` with the caller's own token. `hasPhone` is true
+         *     when the account has a verified number (the number itself is never returned). 404 while the notification flags are
+         *     off, 503 `address_unavailable` when identity-service cannot be asked.
+         */
+        get: operations["getAccountTextSettings"];
+        /**
+         * Switch Viber on or off, stop or allow texts (AF21)
+         * @description One or both fields, at least one. `stopped: false` is the only way to take texts up again after a STOP. 409 `no_phone` to change `stopped` without a verified number, relayed unchanged; 503 `address_unavailable` and `text_settings_unavailable` are relayed.
+         */
+        put: operations["updateAccountTextSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3886,6 +3980,38 @@ export interface components {
                 category: string;
                 enabled: boolean;
             }[];
+        };
+        AccountPhoneStatus: {
+            /** @description E.164; null when the account has none */
+            number: string | null;
+            verified: boolean;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set while a code for the unverified number works
+             */
+            codeExpiresAt: string | null;
+        };
+        AccountPhoneCodeSent: {
+            /** @enum {string} */
+            status: "code_sent";
+            /** Format: date-time */
+            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description The earliest time another code may be asked for
+             */
+            resendAfter: string;
+        };
+        AccountTextSettings: {
+            viberOptIn: boolean;
+            stopped: boolean;
+            hasPhone: boolean;
+        };
+        AccountTextSettingsUpdate: {
+            viberOptIn?: boolean;
+            stopped?: boolean;
         };
         AccountNotificationPreferences: {
             /** @enum {string} */
@@ -8750,6 +8876,167 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    getAccountPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number, or none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPhoneStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    setAccountPhone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description E.164, for example +359000000001 */
+                    number: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A code was texted if the number can take one */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPhoneCodeSent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    removeAccountPhone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    resendAccountPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A code was texted if the number can take one */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPhoneCodeSent"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    confirmAccountPhone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPhoneStatus"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
     getAccountantProfile: {
         parameters: {
             query?: never;
@@ -9307,6 +9594,68 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    getAccountTextSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTextSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateAccountTextSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountTextSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountTextSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getAccountNotificationControls: {

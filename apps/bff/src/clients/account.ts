@@ -17,6 +17,16 @@ export interface IdentityAccountClient {
   requestEmailChange(token: string, email: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/email-change/confirm` (G17a): the link's token; answers the ids of the other sessions that ended. */
   confirmEmailChange(token: string, linkToken: string): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me/phone` (AF21): the number, whether it is verified, until when a code works. */
+  phone(token: string): Promise<UpstreamResponse>;
+  /** `PUT /v1/users/me/phone` (AF21): the number in E.164; identity texts a code. Needs a recent sign-in. */
+  setPhone(token: string, number: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/phone/code` (AF21): a new code for the unverified number. */
+  resendPhoneCode(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/phone/confirm` (AF21): the 6-digit code that was texted. */
+  confirmPhone(token: string, code: string): Promise<UpstreamResponse>;
+  /** `DELETE /v1/users/me/phone` (AF21). */
+  removePhone(token: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me` with the password typed again, or without one after a re-authentication with Google. */
   deleteAccount(token: string, password: string | undefined): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/reauthentication`: the one-use address of identity's confirmation page. */
@@ -62,6 +72,21 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   confirmEmailChange(token: string, linkToken: string) {
     return this.call(token, 'POST', '/v1/users/me/email-change/confirm', { token: linkToken });
+  }
+  phone(token: string) {
+    return this.call(token, 'GET', '/v1/users/me/phone');
+  }
+  setPhone(token: string, number: string) {
+    return this.call(token, 'PUT', '/v1/users/me/phone', { number });
+  }
+  resendPhoneCode(token: string) {
+    return this.call(token, 'POST', '/v1/users/me/phone/code');
+  }
+  confirmPhone(token: string, code: string) {
+    return this.call(token, 'POST', '/v1/users/me/phone/confirm', { code });
+  }
+  removePhone(token: string) {
+    return this.call(token, 'DELETE', '/v1/users/me/phone');
   }
   deleteAccount(token: string, password: string | undefined) {
     return this.call(token, 'DELETE', '/v1/users/me', password === undefined ? {} : { password });

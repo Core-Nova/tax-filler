@@ -8,6 +8,8 @@ import {
   DeleteAccountBody,
   EmailChangeBody,
   EmailChangeConfirmBody,
+  PhoneBody,
+  PhoneCodeBody,
   ReauthenticateBody,
   SessionParams,
 } from '../schemas/account.js';
@@ -125,6 +127,42 @@ function registerChangeRoutes(app: FastifyInstance, { account, endSessionsOf }: 
   });
 }
 
+/**
+ * The account's phone number (AF21): identity keeps it and checks the code; its answers (404 while the flag
+ * `identity.phone_number` is off, 403 `reauthentication_required`, 429 `too_many_requests` and `too_many_attempts`) are
+ * relayed. The number and the code are passed on and never logged; the number is checked to be E.164 before the call.
+ */
+function registerPhoneRoutes(app: FastifyInstance, { account }: AccountDeps): void {
+  app.get('/api/v1/account/phone', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.phone(req.auth.token));
+  });
+
+  app.put('/api/v1/account/phone', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = PhoneBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await account.setPhone(req.auth.token, body.data.number));
+  });
+
+  app.delete('/api/v1/account/phone', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.removePhone(req.auth.token));
+  });
+
+  app.post('/api/v1/account/phone/code', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.resendPhoneCode(req.auth.token));
+  });
+
+  app.post('/api/v1/account/phone/confirm', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = PhoneCodeBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await account.confirmPhone(req.auth.token, body.data.code));
+  });
+}
+
 function registerSignInMethodRoutes(app: FastifyInstance, { account }: AccountDeps): void {
   app.get('/api/v1/account/sign-in-methods', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
@@ -221,6 +259,7 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountDeps): 
   registerSessionRoutes(app, deps);
   registerSignInMethodRoutes(app, deps);
   registerChangeRoutes(app, deps);
+  registerPhoneRoutes(app, deps);
   registerConsentRoutes(app, deps);
   registerDeletionRoute(app, deps);
   registerExportRoute(app, deps);

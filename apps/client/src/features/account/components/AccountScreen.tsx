@@ -173,6 +173,7 @@ function SignedInAccount() {
   const changes = useAccountChanges(useCallback(() => router.push('/forgot-password'), [router]));
   const network = useFlag('accountant.network');
   const notices = useFlag('notifications.account_events');
+  const phoneOn = useFlag('identity.phone_number');
   const tier = useAccountTier();
   useDeletionReturn(deletion.returned);
   // an account without a password confirms the deletion with Google; known once the sign-in methods are loaded
@@ -241,6 +242,7 @@ function SignedInAccount() {
       }}
       onHome={goHome}
       onDataAccess={() => router.push('/data-access' as Href)}
+      onPhone={phoneOn ? () => router.push('/account/phone' as Href) : undefined}
       onNotifications={notices ? () => router.push('/account/notifications' as Href) : undefined}
       onWorkspace={
         isAccountantTier(me?.tier) ? () => router.push('/accountant/workspaces' as Href) : undefined
