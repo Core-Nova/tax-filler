@@ -13,6 +13,7 @@ import type { SettingsTab } from '../model/tabAreas';
 import { AreaPage } from './AreaTabs';
 import { CapacitySettings } from './CapacitySettings';
 import { FirmDefaults } from './FirmDefaults';
+import { FirmExportCard } from './FirmExportCard';
 import { FirmMailCard } from './FirmMailCard';
 import { SettingsCard } from './MoreView';
 import { StatementMatchingSetting } from './StatementMatchingSetting';
@@ -145,6 +146,7 @@ function Portal() {
           { key: 'log', label: copyOf('firm.area.settings.securityLog'), href: '/firm/access-log' },
         ]}
       />
+      <FirmExportCard />
     </>
   );
 }

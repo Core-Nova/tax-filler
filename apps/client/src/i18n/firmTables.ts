@@ -10,6 +10,7 @@ import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
 import { statementMatchingMessages } from './statementMatchingMessages';
 import { crmMessages } from './crmMessages';
 import { dataProtectionMessages } from './dataProtectionMessages';
+import { firmExportMessages } from './firmExportMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
@@ -30,6 +31,7 @@ export const firmTables = {
     ...firmWorkMessages.bg,
     ...firmPlannerMessages.bg,
     ...dataProtectionMessages.bg,
+    ...firmExportMessages.bg,
     ...templateLibraryMessages.bg,
     ...recurringWorkMessages.bg,
     ...firmInboxMessages.bg,
@@ -53,6 +55,7 @@ export const firmTables = {
     ...firmWorkMessages.en,
     ...firmPlannerMessages.en,
     ...dataProtectionMessages.en,
+    ...firmExportMessages.en,
     ...templateLibraryMessages.en,
     ...recurringWorkMessages.en,
     ...firmInboxMessages.en,

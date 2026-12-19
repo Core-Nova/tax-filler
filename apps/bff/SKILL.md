@@ -848,6 +848,8 @@ portal access not removed from practice; a service that does not answer is in `p
 route passes `clientId`. The BFF reads no flag and keeps nothing; logs carry ids and counts only. Tests:
 `dataProtection.test.ts`.
 
+Firm-wide export of every client's files (AF27, `routes/firmExports.ts`, flags `firm.files` and `firm.firm_export`, decided by document-service: off, 404): `POST /api/firm/v1/firm-exports` (start, 202; 409 `export_running` with the running one's `exportId`), `GET /firm-exports` (last 20), `GET /firm-exports/{id}` (progress: `clientsDone` of `clientsTotal`, `clientsLeftOut`, `failure`) and `POST /firm-exports/{id}/link` (15-minute signed link, recorded). Pure forwarding with the member's own token: document-service decides `client.offboard` (partners, else 403) and builds in the background; 403, 404 and 409 problem answers are relayed unchanged, no answer is 502 `upstream_unavailable`. The BFF reads no flag and keeps nothing. Tests: `firmExports.test.ts` (checked against document.yaml by the Q02 hop checks, no baseline entries).
+
 Retention and deletion per entity (`services/entityRetention.ts`): `GET /clients/{id}/retention` (document-service's
 settings, which decide flag and partner first, joined with the client's entities from practice, first 100; practice not
 answering is `partial`), `PUT /clients/{id}/entities/{entityId}/retention` (zod-bounded `{closedOn, keepYears 0-100,

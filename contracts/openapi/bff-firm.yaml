@@ -2973,6 +2973,109 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/firm-exports:
+    post:
+      tags: [firm-records]
+      operationId: firmExportStart
+      summary: 'Start an export of every client''s firm files (AF27, partners)'
+      description: |
+        Flags `firm.files` and `firm.firm_export` (decided by document-service: either off, 404). document-service
+        decides `client.offboard` (partners only: another role 403 `partner_only`) and builds the archive in the
+        background, one client at a time; the BFF forwards the member's token and relays the answer unchanged. A client
+        the partner may not see is left out and only counted (`clientsLeftOut`). The archive is kept 7 days. One export
+        per firm at a time: 409 `export_running` with the running one's `exportId`.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides (`client.offboard`, partners); flags `firm.files` and `firm.firm_export` off is 404'
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '202':
+          description: The export, queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`export_running`: another export of the firm is queued or running'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/FirmExportRunningProblem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      tags: [firm-records]
+      operationId: firmExports
+      summary: 'The firm''s last 20 exports of every client''s files, newest first (AF27)'
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides (`client.offboard`); flags off is 404'
+      responses:
+        '200':
+          description: The exports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FirmExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/firm-exports/{id}:
+    get:
+      tags: [firm-records]
+      operationId: firmExport
+      summary: 'One firm export and its progress (AF27)'
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides (`client.offboard`); another firm''s export is 404'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The export
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmExport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/firm-exports/{id}/link:
+    post:
+      tags: [firm-records]
+      operationId: firmExportLink
+      summary: 'A 15-minute download link for a ready firm export (AF27)'
+      description: Each link is a recorded decision (`client.offboard`). 409 `export_<status>` when not ready.
+      x-permission: client.offboard
+      x-permission-note: 'document-service decides on the export'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The signed link
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresInSeconds, expiresAt]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresInSeconds: { type: integer }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/clients/{id}/offboarding:
     get:
       tags: [firm-screens]
@@ -4936,6 +5039,32 @@ components:
         fileCount: { type: [integer, 'null'] }
         size: { type: [integer, 'null'] }
         failure: { type: [string, 'null'] }
+    FirmExport:
+      type: object
+      description: An export of every client's firm files (AF27), as document-service's `FirmExport`. Ids, codes, counts, times and sizes only.
+      required: [id, status, requestedBy, createdAt, updatedAt, clientsTotal, clientsDone, clientsLeftOut]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, ready, failed, expired] }
+        requestedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        readyAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time, description: When the archive is deleted }
+        clientsTotal: { type: integer }
+        clientsDone: { type: integer }
+        clientsLeftOut: { type: integer, description: Restricted clients the starter may not see (never named) }
+        fileCount: { type: [integer, 'null'] }
+        size: { type: [integer, 'null'] }
+        sha256: { type: [string, 'null'] }
+        failure: { type: [string, 'null'], enum: [too_large, timed_out, build_failed, null] }
+    FirmExportRunningProblem:
+      allOf:
+        - { $ref: '#/components/schemas/Problem' }
+        - type: object
+          properties:
+            exportId: { type: string, format: uuid, description: The export already queued or running }
     OffboardingItem:
       type: object
       required: [id, type, status, title]

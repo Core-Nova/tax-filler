@@ -14,6 +14,7 @@ import { registerFirmBrandingRoutes } from './firmBranding.js';
 import { registerPlannerRoutes } from './planner.js';
 import { registerTimeTrackingRoutes } from './timeTracking.js';
 import { registerDataProtectionRoutes } from './dataProtection.js';
+import { registerFirmExportRoutes } from './firmExports.js';
 import { registerHandBackRoute } from './handBack.js';
 import { registerNotificationRoutes } from './notificationRoutes.js';
 import { registerRecurringWorkRoutes } from './recurringWork.js';
@@ -132,6 +133,7 @@ export function registerFirmServiceRoutes(
   registerNotificationRoutes(app, records, '/api/firm/v1/notifications');
   registerAccessLogRoute(app, records);
   registerDataProtectionRoutes(app, records);
+  registerFirmExportRoutes(app, records);
   registerPenaltyRoute(app, records, today);
   registerWorkflowsRoute(app, records);
   registerHandBackRoute(app, records);

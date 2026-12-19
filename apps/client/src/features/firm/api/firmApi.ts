@@ -40,6 +40,7 @@ import type {
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FeeLetter } from '../../feeLetter';
+import type { FirmExport } from '../model/firmExport';
 import type { FilingAuthority } from '../model/authorities';
 import type {
   CalendarMeeting,
@@ -274,6 +275,12 @@ export interface FirmApi {
   startClientExport(clientId: string, purpose: 'export' | 'handover'): Promise<ClientExport>;
   /** AF28: a 15-minute download link of a ready export. */
   clientExportLink(exportId: string): Promise<{ url: string; expiresAt: string }>;
+  /** The firm's last 20 exports of every client's files, newest first (AF27; 404 while the flag is off, 403 not a partner). */
+  firmExports(): Promise<{ items: FirmExport[] }>;
+  /** Starts one; 409 `export_running` while another is queued or running. */
+  startFirmExport(): Promise<FirmExport>;
+  /** A 15-minute download link of a ready one; each link is recorded. */
+  firmExportLink(exportId: string): Promise<{ url: string; expiresAt: string }>;
   /** AF28: the offboarding checklist of a client group. */
   offboarding(clientId: string): Promise<ClientOffboarding>;
   /** AF28: the client's entities with their retention settings. */
@@ -891,6 +898,21 @@ export class HttpFirmApi implements FirmApi {
     return this.api.request<{ url: string; expiresAt: string }>(
       'POST',
       `${BASE}/client-exports/${seg(exportId)}/link`,
+    );
+  }
+
+  firmExports() {
+    return this.read<{ items: FirmExport[] }>('/firm-exports');
+  }
+
+  startFirmExport() {
+    return this.api.request<FirmExport>('POST', `${BASE}/firm-exports`);
+  }
+
+  firmExportLink(exportId: string) {
+    return this.api.request<{ url: string; expiresAt: string }>(
+      'POST',
+      `${BASE}/firm-exports/${seg(exportId)}/link`,
     );
   }
 

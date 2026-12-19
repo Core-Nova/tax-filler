@@ -1864,6 +1864,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/firm-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's last 20 exports of every client's files, newest first (AF27) */
+        get: operations["firmExports"];
+        put?: never;
+        /**
+         * Start an export of every client's firm files (AF27, partners)
+         * @description Flags `firm.files` and `firm.firm_export` (decided by document-service: either off, 404). document-service
+         *     decides `client.offboard` (partners only: another role 403 `partner_only`) and builds the archive in the
+         *     background, one client at a time; the BFF forwards the member's token and relays the answer unchanged. A client
+         *     the partner may not see is left out and only counted (`clientsLeftOut`). The archive is kept 7 days. One export
+         *     per firm at a time: 409 `export_running` with the running one's `exportId`.
+         */
+        post: operations["firmExportStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/firm-exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One firm export and its progress (AF27) */
+        get: operations["firmExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/firm-exports/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A 15-minute download link for a ready firm export (AF27)
+         * @description Each link is a recorded decision (`client.offboard`). 409 `export_<status>` when not ready.
+         */
+        post: operations["firmExportLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/clients/{id}/offboarding": {
         parameters: {
             query?: never;
@@ -3337,6 +3399,43 @@ export interface components {
             fileCount?: number | null;
             size?: number | null;
             failure?: string | null;
+        };
+        /** @description An export of every client's firm files (AF27), as document-service's `FirmExport`. Ids, codes, counts, times and sizes only. */
+        FirmExport: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed" | "expired";
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            readyAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the archive is deleted
+             */
+            expiresAt?: string | null;
+            clientsTotal: number;
+            clientsDone: number;
+            /** @description Restricted clients the starter may not see (never named) */
+            clientsLeftOut: number;
+            fileCount?: number | null;
+            size?: number | null;
+            sha256?: string | null;
+            /** @enum {string|null} */
+            failure?: "too_large" | "timed_out" | "build_failed" | null;
+        };
+        FirmExportRunningProblem: components["schemas"]["Problem"] & {
+            /**
+             * Format: uuid
+             * @description The export already queued or running
+             */
+            exportId?: string;
         };
         OffboardingItem: {
             id: string;
@@ -8715,6 +8814,140 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FirmExport"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmExportStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `export_running`: another export of the firm is queued or running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["FirmExportRunningProblem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmExportLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                        expiresInSeconds: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

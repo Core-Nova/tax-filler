@@ -179,6 +179,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/clients/{id}/exports` | `client.offboard`; document-service decides (`client.offboard`); flag `firm.data_protection` off is 404 | not compared |
 | POST | `/api/firm/v1/clients/{id}/exports` | `client.offboard`; document-service decides (`client.offboard` on the client group); each service decides its own reads | not compared |
 | POST | `/api/firm/v1/client-exports/{id}/link` | `client.offboard`; document-service decides on the export's client group | not compared |
+| GET | `/api/firm/v1/firm-exports` | `client.offboard`; document-service decides (`client.offboard`); flags off is 404 | not compared |
+| POST | `/api/firm/v1/firm-exports` | `client.offboard`; document-service decides (`client.offboard`, partners); flags `firm.files` and `firm.firm_export` off is 404 | not compared |
+| GET | `/api/firm/v1/firm-exports/{id}` | `client.offboard`; document-service decides (`client.offboard`); another firm's export is 404 | not compared |
+| POST | `/api/firm/v1/firm-exports/{id}/link` | `client.offboard`; document-service decides on the export | not compared |
 | GET | `/api/firm/v1/clients/{id}/offboarding` | `client.offboard`; document-service decides first; practice and work decide their own reads | not compared |
 | GET | `/api/firm/v1/clients/{id}/retention` | `client.offboard`; document-service decides first; practice decides its own read | not compared |
 | PUT | `/api/firm/v1/clients/{id}/entities/{entityId}/retention` | `client.offboard`; document-service decides | not compared |

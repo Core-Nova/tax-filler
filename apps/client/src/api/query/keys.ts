@@ -33,6 +33,7 @@ const portal = keyFactory('portal');
 const firmHandBack = keyFactory('firmHandBack');
 const firmBilling = keyFactory('firmBilling');
 const firmBranding = keyFactory('firmBranding');
+const firmExport = keyFactory('firmExport');
 const templateLibrary = keyFactory('templateLibrary');
 const jobRequests = keyFactory('jobRequests');
 const firmInbox = keyFactory('firmInbox');
@@ -114,6 +115,8 @@ export const queryKeys = {
   firmBilling: { all: firmBilling.all, settings: () => firmBilling.of('settings') },
   /** AF27: the firm's portal branding (name, colour, logo). */
   firmBranding: { all: firmBranding.all, settings: () => firmBranding.of('settings') },
+  /** AF27: the firm-wide export of every client's files (the last 20, newest first). */
+  firmExport: { all: firmExport.all, list: () => firmExport.of('list') },
   /** The firm's e-mail address and custom domain (AF14), and the mailboxes mail may land in. */
   firmMail: {
     all: firmMail.all,
