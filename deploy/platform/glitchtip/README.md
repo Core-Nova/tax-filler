@@ -5,16 +5,16 @@ collects reports of unexpected errors. **Written and validated offline; not inst
 Why GlitchTip, what is sent and how it is scrubbed: [ADR 0005](../../../docs/adr/0005-error-tracking.md). Operation:
 [runbook 6.7](../../../docs/operations/runbook.md#67-error-tracking-glitchtip-op01).
 
-| File                                                           | What                                                                                                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `namespace.yaml`, `pvc.yaml`                                   | namespace `glitchtip` (Pod Security `restricted`), volumes `glitchtip-postgres` (2 Gi) and `glitchtip-uploads` (1 Gi)     |
-| `postgres.yaml`                                                | PostgreSQL 17, one pod (Recreate), role and database `glitchtip`, password from the Secret                                |
-| `glitchtip.yaml`                                               | GlitchTip all-in-one (web and task worker in one pod, `GLITCHTIP_EMBED_WORKER`), Service `glitchtip` port 80              |
-| `certificate.yaml`                                             | certificate for `errors.taxfiller.localhost` (issuer `taxfiller-ca`)                                                      |
-| `networkpolicy.yaml`                                           | ingress denied by default; PostgreSQL only from GlitchTip; GlitchTip only from ingress-nginx and the BFF pods             |
-| `ingress/`                                                     | applied **last** by the installer: `errors.taxfiller.localhost` with the admin allow list                                 |
-| `glitchtip.env.example`                                        | template of the git-ignored `glitchtip.env` (made by the installer, mode 600): Django secret, database and admin password |
-| `scripts/vm-k8s-glitchtip.sh`, `scripts/vm-glitchtip-check.sh` | install (owner) and offline checks                                                                                        |
+| File                                                           | What                                                                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `namespace.yaml`, `pvc.yaml`                                   | namespace `glitchtip` (Pod Security `restricted`), volumes `glitchtip-postgres` (2 Gi) and `glitchtip-uploads` (1 Gi)       |
+| `postgres.yaml`                                                | PostgreSQL 17, one pod (Recreate), role and database `glitchtip`, password from the Secret                                  |
+| `glitchtip.yaml`                                               | GlitchTip all-in-one (web and task worker in one pod, `GLITCHTIP_EMBED_WORKER`), Service `glitchtip` port 80                |
+| `certificate.yaml`                                             | certificate for `errors.taxfiller.localhost` (issuer `taxfiller-ca`)                                                        |
+| `networkpolicy.yaml`                                           | ingress denied by default; PostgreSQL only from GlitchTip; GlitchTip only from ingress-nginx, BFF and document-service pods |
+| `ingress/`                                                     | applied **last** by the installer: `errors.taxfiller.localhost` with the admin allow list                                   |
+| `glitchtip.env.example`                                        | template of the git-ignored `glitchtip.env` (made by the installer, mode 600): Django secret, database and admin password   |
+| `scripts/vm-k8s-glitchtip.sh`, `scripts/vm-glitchtip-check.sh` | install (owner) and offline checks                                                                                          |
 
 ## Choices
 
@@ -49,8 +49,16 @@ different services apart anyway. One project means one DSN, one Secret key and o
 overlay generator to hand to every service, instead of a dozen projects, keys and Secret entries to create and rotate for
 an install with one operator; flooding is held at the source (30 events a minute per process). Split a service into its
 own project only if it needs its own alert rule or retention. The BFF keeps its own project (another platform and sender).
-Not done yet (owner step, ADR 0005 follow-ups): the DSN into the services' Secret and overlays, and the services' pods in
-`networkpolicy.yaml`, which today admits only ingress-nginx and the BFF.
+Not done yet (owner step, ADR 0005 follow-ups): the DSN into the services' Secret and overlays, and the Kotlin services' pods in
+`networkpolicy.yaml`, which today admits only ingress-nginx, the BFF and document-service.
+
+**document-service (OP01d): its own project `document-service` (platform Python)**, not the Kotlin `services` project (another
+platform and sender). Its DSN goes into the optional key `DOCUMENT_ERROR_TRACKING_DSN` of the Secret `app-credentials`
+(`app-secrets.env` of the environment). With `errorTracking: true` for the environment in `scripts/k8s-gen-overlays.mjs`
+the generator hands it to the Deployments `document-service` and `document-worker-<cc>` as `ERROR_TRACKING_DSN`, with
+`ERROR_TRACKING_ENVIRONMENT` set to the environment's name. `networkpolicy.yaml` admits the API pods (`app: document-service`)
+and the scan worker pods (label `taxfiller.io/scan-country`); the workers' egress policy `document-worker-egress` allows TCP 8000
+to this namespace. The same DSN host rule applies (the in-cluster Service, not the public host).
 
 **Unverified against a running 7.0.1 image** (no install was done), check at the first install: the image's user id (5000 is
 assumed), that it starts with a read-only root file system (only `/tmp` and `/code/uploads` are writable; if it fails, find the

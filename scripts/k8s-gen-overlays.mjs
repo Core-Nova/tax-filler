@@ -623,18 +623,33 @@ spec:
 // Secret app-credentials, and only in an environment with `errorTracking: true` (none today). Without the key the
 // variable stays unset and the BFF starts no reporter. The BFF's egress is not restricted by a NetworkPolicy, so no
 // egress rule is needed; the glitchtip namespace admits the BFF pods (deploy/platform/glitchtip/networkpolicy.yaml).
+// document-service (OP01d, Python; the API and every document-worker-<cc>) has its own project and key
+// DOCUMENT_ERROR_TRACKING_DSN, plus ERROR_TRACKING_ENVIRONMENT (the environment's name). Its worker pods reach GlitchTip
+// through the egress rule of document-worker-egress (base/apps/policies/networkpolicy.yaml).
 export const ERROR_TRACKING_KEY = 'BFF_ERROR_TRACKING_DSN';
+export const DOCUMENT_ERROR_TRACKING_KEY = 'DOCUMENT_ERROR_TRACKING_DSN';
+function dsnVar(key) {
+  return {
+    name: 'ERROR_TRACKING_DSN',
+    valueFrom: { secretKeyRef: { name: 'app-credentials', key, optional: true } },
+  };
+}
+function appendEnv(deployment, vars) {
+  return jsonPatch(
+    { kind: 'Deployment', name: deployment },
+    vars.map((value) => ({ op: 'add', path: '/spec/template/spec/containers/0/env/-', value })),
+  );
+}
 export function errorTrackingPatch(env) {
   if (!env.errorTracking) return '';
-  const dsn = {
-    name: 'ERROR_TRACKING_DSN',
-    valueFrom: {
-      secretKeyRef: { name: 'app-credentials', key: ERROR_TRACKING_KEY, optional: true },
-    },
-  };
-  return jsonPatch({ kind: 'Deployment', name: 'bff' }, [
-    { op: 'add', path: '/spec/template/spec/containers/0/env/-', value: dsn },
-  ]);
+  const documentVars = [
+    dsnVar(DOCUMENT_ERROR_TRACKING_KEY),
+    { name: 'ERROR_TRACKING_ENVIRONMENT', value: env.name },
+  ];
+  return [
+    appendEnv('bff', [dsnVar(ERROR_TRACKING_KEY)]),
+    ...['document-service', ...SCAN_WORKERS].map((n) => appendEnv(n, documentVars)),
+  ].join('');
 }
 
 function appsKustomization(env, app, data) {

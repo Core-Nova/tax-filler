@@ -1,0 +1,134 @@
+# F02/OP01: every environment variable document-service takes (API and scan workers), read by
+# src/docscan/config.py (Settings), pipeline/adapters.py, pipeline/packs.py, pipeline/ocr.py, api/version.py and
+# errortracking/settings.py. Same format as tax-engine's and billing-service's. `pnpm config:check`
+# (scripts/config-schema.mjs) does not read this file yet: it only checks services with a Spring
+# application.yml, so keep it in step with config.py by hand. `reader` names the Python module that takes the variable
+# from the environment. A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+# Types: string, int, boolean, duration, url, list (comma separated).
+service: document-service
+keys:
+  PORT: { type: int, default: '8085', binding: env, reader: docscan/config.py }
+  LOG_LEVEL: { type: string, default: 'INFO', binding: env, reader: docscan/config.py }
+  DOCUMENT_DB_URL:
+    {
+      type: string,
+      default: 'host=localhost port=5432 dbname=document user=document_svc password=dev-service',
+      binding: env,
+      reader: docscan/config.py,
+      secret: true,
+    }
+  DOCUMENT_DB_SCHEMA: { type: string, default: 'public', binding: env, reader: docscan/config.py }
+  S3_ENDPOINT:
+    { type: url, default: 'http://localhost:8333', binding: env, reader: docscan/config.py }
+  S3_PUBLIC_ENDPOINT: { type: string, default: '', binding: env, reader: docscan/config.py }
+  S3_ACCESS_KEY:
+    {
+      type: string,
+      default: 'dev-s3-access',
+      binding: env,
+      reader: docscan/config.py,
+      secret: true,
+    }
+  S3_SECRET_KEY:
+    {
+      type: string,
+      default: 'dev-s3-secret',
+      binding: env,
+      reader: docscan/config.py,
+      secret: true,
+    }
+  S3_BUCKET: { type: string, default: 'documents', binding: env, reader: docscan/config.py }
+  S3_REGION: { type: string, default: 'us-east-1', binding: env, reader: docscan/config.py }
+  S3_PREFIX: { type: string, default: '', binding: env, reader: docscan/config.py }
+  NATS_URL: { type: url, default: 'nats://localhost:4222', binding: env, reader: docscan/config.py }
+  NATS_USER: { type: string, default: '', binding: env, reader: docscan/config.py }
+  NATS_PASSWORD:
+    { type: string, default: '', binding: env, reader: docscan/config.py, secret: true }
+  DOCUMENT_STREAM: { type: string, default: 'DOCUMENT', binding: env, reader: docscan/config.py }
+  DOCUMENT_SUBJECT_PREFIX:
+    { type: string, default: 'document', binding: env, reader: docscan/config.py }
+  IDENTITY_STREAM: { type: string, default: 'IDENTITY', binding: env, reader: docscan/config.py }
+  USER_DELETED_SUBJECT:
+    { type: string, default: 'user.deleted', binding: env, reader: docscan/config.py }
+  ERASURE_COMPLETED_SUBJECT:
+    { type: string, default: 'user.erasure_completed', binding: env, reader: docscan/config.py }
+  IDENTITY_STREAM_SUBJECTS:
+    { type: string, default: 'user.>', binding: env, reader: docscan/config.py }
+  CONSUMER_PREFIX: { type: string, default: 'document', binding: env, reader: docscan/config.py }
+  SCAN_LEGACY_SUBJECT: { type: boolean, default: 'true', binding: env, reader: docscan/config.py }
+  METRICS_PORT: { type: int, default: '0', binding: env, reader: docscan/config.py }
+  IDENTITY_JWKS_URI:
+    {
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+      binding: env,
+      reader: docscan/config.py,
+    }
+  IDENTITY_ISSUER:
+    { type: url, default: 'http://localhost:8081', binding: env, reader: docscan/config.py }
+  IDENTITY_AUDIENCE:
+    { type: string, default: 'taxfiller-api', binding: env, reader: docscan/config.py }
+  UPLOAD_MAX_BYTES: { type: int, default: '20971520', binding: env, reader: docscan/config.py }
+  CLAMD_HOST: { type: string, default: 'localhost', binding: env, reader: docscan/config.py }
+  CLAMD_PORT: { type: int, default: '3310', binding: env, reader: docscan/config.py }
+  CLAMD_TIMEOUT_SECONDS: { type: string, default: '30', binding: env, reader: docscan/config.py }
+  BIN_RETENTION_DAYS: { type: int, default: '30', binding: env, reader: docscan/config.py }
+  BIN_PURGE_INTERVAL_SECONDS:
+    { type: int, default: '86400', binding: env, reader: docscan/config.py }
+  CLIENT_EXPORT_INTERVAL_SECONDS:
+    { type: int, default: '30', binding: env, reader: docscan/config.py }
+  CLIENT_EXPORT_TTL_DAYS: { type: int, default: '7', binding: env, reader: docscan/config.py }
+  SCAN_TIMEOUT_SECONDS: { type: string, default: '600', binding: env, reader: docscan/config.py }
+  SCAN_MEMORY_LIMIT_MB: { type: int, default: '8192', binding: env, reader: docscan/config.py }
+  SCAN_CHILD_MAX_SCANS: { type: int, default: '50', binding: env, reader: docscan/config.py }
+  SCAN_KILL_DELIVERIES: { type: int, default: '2', binding: env, reader: docscan/config.py }
+  SCAN_ISOLATION: { type: string, default: 'process', binding: env, reader: docscan/config.py }
+  AUDIT_STREAM: { type: string, default: 'AUDIT', binding: env, reader: docscan/config.py }
+  AUDIT_SUBJECT_PREFIX: { type: string, default: 'audit', binding: env, reader: docscan/config.py }
+  AUDIT_OWNER_READ_SAMPLE_RATE:
+    { type: string, default: '0.0', binding: env, reader: docscan/config.py }
+  AUDIT_OWNER_WRITE_SAMPLE_RATE:
+    { type: string, default: '1.0', binding: env, reader: docscan/config.py }
+  SEARCH_STREAM: { type: string, default: 'SEARCH', binding: env, reader: docscan/config.py }
+  SEARCH_SUBJECT_PREFIX:
+    { type: string, default: 'search', binding: env, reader: docscan/config.py }
+  GRANTS_STREAM: { type: string, default: 'GRANTS', binding: env, reader: docscan/config.py }
+  GRANTS_SUBJECT_PREFIX:
+    { type: string, default: 'identity.grant', binding: env, reader: docscan/config.py }
+  MEMBERS_STREAM: { type: string, default: 'MEMBERS', binding: env, reader: docscan/config.py }
+  MEMBERS_SUBJECT_PREFIX:
+    { type: string, default: 'identity', binding: env, reader: docscan/config.py }
+  PRACTICE_STREAM: { type: string, default: 'PRACTICE', binding: env, reader: docscan/config.py }
+  PRACTICE_SUBJECT_PREFIX:
+    { type: string, default: 'practice', binding: env, reader: docscan/config.py }
+  DOCUMENT_DATA_KEKS:
+    { type: string, default: '', binding: env, reader: docscan/config.py, secret: true }
+  DOCUMENT_DATA_KEK_ACTIVE: { type: string, default: '', binding: env, reader: docscan/config.py }
+  DOCUMENT_DATA_KEY_CACHE_SECONDS:
+    { type: string, default: '300', binding: env, reader: docscan/config.py }
+  DOCUMENT_FLAGS_ENABLED: { type: list, default: '', binding: env, reader: docscan/config.py }
+  SCAN_COUNTRY: { type: string, default: 'BG', binding: env, reader: docscan/pipeline/adapters.py }
+  DOCSCAN_PACKS: { type: string, default: '', binding: env, reader: docscan/pipeline/packs.py }
+  TESSERACT_CMD: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
+  TESSDATA_DIR: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
+  TAXFILLER_COMMIT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  VERSION_ENVIRONMENT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  # OP01, ADR 0005: error reports to GlitchTip. Off while the DSN is empty; it also needs the flag ops.error_reporting.
+  # The deployment (scripts/k8s-gen-overlays.mjs, `errorTracking: true`) reads the DSN from the optional key
+  # DOCUMENT_ERROR_TRACKING_DSN of the Secret app-credentials, and sets the environment's name.
+  ERROR_TRACKING_DSN:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: docscan/errortracking/settings.py,
+      secret: true,
+    }
+  ERROR_TRACKING_ENVIRONMENT:
+    { type: string, default: '', binding: env, reader: docscan/errortracking/settings.py }
+  ERROR_TRACKING_TIMEOUT_MS:
+    { type: int, default: '2000', binding: env, reader: docscan/errortracking/settings.py }
+  ERROR_TRACKING_MAX_PER_MINUTE:
+    { type: int, default: '30', binding: env, reader: docscan/errortracking/settings.py }
+  ERROR_TRACKING_PATTERNS_PATH:
+    { type: string, default: '', binding: env, reader: docscan/errortracking/settings.py }

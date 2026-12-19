@@ -20,7 +20,7 @@ deploy/platform/monitoring    Prometheus, Grafana (grafana.taxfiller.localhost),
 deploy/platform/uptime-kuma  Uptime Kuma: uptime checks, public status page https://status.taxfiller.localhost (OP02): written and checked offline, NOT installed (`scripts/vm-k8s-uptime.sh`)
 deploy/platform/renovate     self-hosted Renovate, weekly CronJob against the local Gitea (OP06); rules in the root renovate.json: written and checked offline, NOT installed (`scripts/vm-k8s-renovate.sh`)
 deploy/platform/argo-rollouts  Argo Rollouts controller (OP05): canary releases with automatic rollback for a service listed in an environment's `canary` set (empty everywhere): written and checked offline, NOT installed (`scripts/vm-k8s-rollouts.sh`)
-deploy/platform/glitchtip    GlitchTip error tracking https://errors.taxfiller.localhost (OP01), own PostgreSQL; the BFF reports only with a DSN and the flag ops.error_reporting: written and checked offline, NOT installed (`scripts/vm-k8s-glitchtip.sh`)
+deploy/platform/glitchtip    GlitchTip error tracking https://errors.taxfiller.localhost (OP01), own PostgreSQL; the BFF and document-service (API and scan workers) report only with a DSN and the flag ops.error_reporting: written and checked offline, NOT installed (`scripts/vm-k8s-glitchtip.sh`)
 deploy/platform/cnpg          CloudNativePG for prod (Y09): operator and plugin values, monitoring, restore template; the cluster itself is base/data-cnpg: written and checked offline, NOT installed
 Restore rehearsal and PITR test (Y10, no cluster needed): `pnpm restore:rehearse`, see docs/operations/backup-restore.md
 

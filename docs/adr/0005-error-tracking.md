@@ -1,6 +1,6 @@
 # ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source
 
-- **Status:** Accepted (first slice: platform and BFF; Kotlin services done in OP01c; document-service done in OP01d; the app follows)
+- **Status:** Accepted (first slice: platform and BFF; Kotlin services done in OP01c, including NATS consumers and the flag client of audit- and submission-service; document-service done in OP01d; the app follows)
 - **Date:** 2026-12-19
 - **Deciders:** project owner
 - **Design doc:** item OP01 ("UI · To-do"), phase OP
@@ -63,9 +63,13 @@ validation, authorization denials, `ProblemException`s or upstream failures) and
 `@Scheduled` scheduler. Sent on one background thread with a bounded queue (a full queue drops), 30 a minute per
 process, 2 s timeout. Details: [libs/web README](../../libs/web/README.md).
 
-## The app (apps/client): a later slice, not this one
+## Decision update (OP01b): the app has an own sender too, directly to GlitchTip with a public DSN
 
-Error reports from a browser or phone are a different case, so no client SDK is added now. A later slice needs:
+Built in `apps/client/src/features/errorReporting` (README section in apps/client/SKILL.md, "Error reports"). No SDK (bundle size, and the reasons of point 3: no breadcrumbs, no request data). The app sends straight to the store endpoint of its public DSN (`EXPO_PUBLIC_ERROR_TRACKING_DSN`, optional `EXPO_PUBLIC_ERROR_TRACKING_ENVIRONMENT`); there is no BFF tunnel route. A DSN with a password (a secret one) is refused. Off without a DSN. **The flag `ops.error_reporting` is `client: false`, so the app cannot read it: configuration alone switches it on** (the owner decides by setting the DSN at build time). **Consent, assumed until the legal texts say otherwise: a report needs the person's `analytics` cookie consent** (`isAllowed('analytics')`; no purpose for diagnostics exists yet and the cookie notice does not mention error reports, so nothing says they are strictly necessary). On phones there is no consent record (`applicablePurposes(false)` is empty), so phones send nothing until a native purpose and its text exist. Captured: render errors of the app's boundary, `error` and `unhandledrejection` on the web, React Native's global error handler on phones (which also catches the unhandled rejections it surfaces); never an `ApiError`, a failed or aborted request. The event holds only `event_id`, `timestamp`, `platform` (`javascript`), `level`, `environment`, `release` (app version), tags `platform`, `kind` and the route TEMPLATE, the error class and scrubbed message and frames with the base name of the bundle file; at most 10 a minute, 2 s timeout, no retry. The scrubber's patterns are generated from the log patterns (`apps/client/scripts/error-patterns-gen.mjs`; a test compares them with the JSON). Still open: source maps, the public ingest path (below), the legal texts.
+
+## What the app slice had to settle (kept from the plan)
+
+Error reports from a browser or phone are a different case; the list below was the plan and is settled as above except where it says open:
 
 - **Legal basis and consent.** Reports from a person's device are processed on our own host (GlitchTip), not by a
   third party, but they are still processing of device data: check them against the cookie notice and the privacy
@@ -80,15 +84,25 @@ Error reports from a browser or phone are a different case, so no client SDK is 
 
 ## Follow-up items
 
-- **OP01b, app:** the decision above (consent check first), then `@sentry/react-native` or a sender like the BFF's.
+- **OP01b, app: built** (own sender, see "Decision update (OP01b)"). Open: the public ingest Ingress with CORS and a rate limit, source maps, the cookie notice and privacy text, the owner step (project, DSN in the build).
 - **OP01c, Kotlin services: done** (see "Decision update (OP01c)" below). What remains of it:
   - the owner step: create the project (one for all Kotlin services, `deploy/platform/glitchtip/README.md`), put the DSN
     into the services' Secret, set `ERROR_TRACKING_DSN` and `ERROR_TRACKING_ENVIRONMENT` through
     `scripts/k8s-gen-overlays.mjs` (with the keys in each service's `config.schema.yaml`; tax-engine and billing-service
     declare them already), admit the service pods in GlitchTip's NetworkPolicy, turn `ops.error_reporting` on;
-  - NATS consumers: libs/messaging (`ConsumerRunner`, `DurableConsumer`) catches a failing handler itself and is no
-    Spring code; a reporter hook there is a separate slice;
-  - audit-service and submission-service have no flag client (libs/flags), so they never report until they get one;
+  - NATS consumers: **done.** libs/messaging has no dependency on libs/web, so it defines the port
+    `DeliveryFailureReporter` (`DeliveryFailures.kt`) and libs/web's `DeliveryFailureAutoConfiguration` wires the
+    reporter to it when a DSN is set. `DurableConsumer` (so `ConsumerRunner`) reports once per delivery whose handler
+    threw, `OutboxRelay` (and filing-service's own copy of it) once per failed publish or failed pass. Context: kind
+    `consumer`, extras `source`, `name` (durable), `subject` (event type), `attempt`; never payload, headers or ids.
+    Not reported: handled messages, duplicates, connect and rebind retries (the broker being away is the platform
+    alerts' job, not an error report). A handler that throws on purpose to get a redelivery is reported like any
+    other throw;
+  - audit-service and submission-service had no flag client (libs/flags), so they never reported: **done**, both now
+    have `config/FlagConfig.kt` (the configured snapshot as in filing-service, variables `AUDIT_FLAGS_ENABLED` and
+    `SUBMISSION_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`). The owner step adds these variables (value
+    `ops.error_reporting`) to their Deployments through `scripts/k8s-gen-overlays.mjs`, next to the DSN. admin-service
+    has its own flag client (HelpSupportConfig) and api-gateway is Kong (no code);
   - errors outside Spring MVC's handler (a servlet filter, Spring Security's own chain in identity-service, its
     authorization-server endpoints) reach Spring Boot's `/error` page, not the shared problem handler, and are not
     reported.
@@ -96,8 +110,11 @@ Error reports from a browser or phone are a different case, so no client SDK is 
   too (`services/document-service/src/docscan/errortracking`, stdlib only, no new dependency), with the BFF's variable
   names, the flag `ops.error_reporting`, the same patterns (a shipped copy that a test compares) and the same own rules
   plus document file names and paths. Hooks: the API's catch-all 500 handler and the worker's job handlers. Owner step as
-  for the Kotlin services: `ERROR_TRACKING_DSN` in the Secret and the Deployments (API and `document-worker-*`), the pods
-  admitted in GlitchTip's NetworkPolicy, the flag on. Details: document-service README, "Error reports to GlitchTip".
+  for the Kotlin services: own GlitchTip project `document-service`, its DSN in the optional Secret key
+  `DOCUMENT_ERROR_TRACKING_DSN`, `errorTracking: true` for the environment (the generator then sets `ERROR_TRACKING_DSN` and
+  `ERROR_TRACKING_ENVIRONMENT` on the API and `document-worker-*` Deployments), the flag on. The deployment side is written
+  (generator, GlitchTip's NetworkPolicy admits the pods, the workers' egress policy allows GlitchTip, `config.schema.yaml`);
+  nothing is applied to a cluster. Details: document-service README, "Error reports to GlitchTip".
 - Alerts from GlitchTip (needs a mail account or chat bot, same gap as Alertmanager and Uptime Kuma).
 
 ## Consequences

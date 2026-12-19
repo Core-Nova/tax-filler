@@ -233,6 +233,10 @@ shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.
   Cyrillic words, UUIDs, runs of 6+ digits, document file names, paths); a serialised event that still matches a pattern
   is dropped.
 - Tests: `tests/test_error_tracking.py` (fake transport; one loopback server for the real one).
+- **Deployment:** with `errorTracking: true` for an environment in `scripts/k8s-gen-overlays.mjs`, the API and `document-worker-*`
+  Deployments get `ERROR_TRACKING_DSN` from the optional key `DOCUMENT_ERROR_TRACKING_DSN` of the Secret `app-credentials` and
+  `ERROR_TRACKING_ENVIRONMENT` (the environment's name); a missing key leaves the reporter off. All variables of the service
+  are declared in `config.schema.yaml` (not yet read by `pnpm config:check`, which covers Spring services only).
 
 ## Hostile uploads, determinism, broker CSV (K24, K19)
 

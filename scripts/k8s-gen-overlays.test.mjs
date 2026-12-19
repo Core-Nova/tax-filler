@@ -175,10 +175,17 @@ test('OP01: the BFF gets the GlitchTip DSN only from an optional Secret key, and
     assert.equal(errorTrackingPatch(env), '', `${n} must not report errors yet`);
     assert.doesNotMatch(files(n, env)['apps/kustomization.yaml'], /ERROR_TRACKING/);
   }
-  const patch = errorTrackingPatch({ ...ENVS.prod, errorTracking: true });
+  const patch = errorTrackingPatch({ ...ENVS.prod, name: 'prod', errorTracking: true });
   assert.match(patch, /target: \{ kind: Deployment, name: bff \}/);
   assert.match(patch, /"name": "ERROR_TRACKING_DSN"/);
   assert.match(patch, new RegExp(`"key": "${ERROR_TRACKING_KEY}"`));
   assert.match(patch, /"optional": true/);
   assert.doesNotMatch(patch, /"value": "http/); // never a literal DSN
+  // document-service: the API and every scan worker, with their own key and the environment's name
+  const { DOCUMENT_ERROR_TRACKING_KEY, SCAN_WORKERS } = await import('./k8s-gen-overlays.mjs');
+  for (const n of ['document-service', ...SCAN_WORKERS]) {
+    assert.match(patch, new RegExp(`target: \\{ kind: Deployment, name: ${n} \\}`));
+  }
+  assert.match(patch, new RegExp(`"key": "${DOCUMENT_ERROR_TRACKING_KEY}"`));
+  assert.match(patch, /"name": "ERROR_TRACKING_ENVIRONMENT",\s+"value": "prod"/);
 });

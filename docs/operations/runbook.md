@@ -719,6 +719,11 @@ UI: https://errors.taxfiller.localhost (address allow list as the admin panel; l
 3. Turn `ops.error_reporting` on for the environment in the admin panel (Flags). Turning it off stops reports within the
    flag refresh (30 s) without a deploy.
 
+**document-service** (API and scan workers) is turned on the same way, with its own project `document-service`, the
+Secret key `DOCUMENT_ERROR_TRACKING_DSN` and the same `errorTracking: true` (the generator adds `ERROR_TRACKING_DSN` and
+`ERROR_TRACKING_ENVIRONMENT` to its Deployments). Its pods are admitted in GlitchTip's NetworkPolicy and the workers' egress
+policy allows TCP 8000 to the glitchtip namespace.
+
 Egress: no NetworkPolicy limits the BFF's egress today; the glitchtip namespace admits only ingress-nginx and pods labelled
 `app: bff` of the app namespaces. If an egress policy for the BFF is added, it must allow TCP 8000 to the glitchtip namespace.
 
