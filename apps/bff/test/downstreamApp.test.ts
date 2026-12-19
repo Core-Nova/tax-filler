@@ -11,6 +11,9 @@ import { EstimateService } from '../src/services/estimate.js';
 import { MemorySessionStore } from '../src/session.js';
 import { unusedDocs, unusedFiling } from './finishHarness.js';
 
+/** A fixed clock (2026-12-09T09:00:00Z): the result does not depend on the hour the test runs. */
+const FIXED_NOW = 1_796_806_800_000;
+
 let app: FastifyInstance;
 
 afterEach(async () => {
@@ -28,13 +31,13 @@ async function start(fetchFn: typeof fetch, policy = {}) {
   const config = loadConfig({});
   app = await buildApp({
     config,
-    store: new MemorySessionStore(() => Date.now()),
+    store: new MemorySessionStore(() => FIXED_NOW),
     oidc: new HttpOidcClient(config),
     filing: unusedFiling,
     documents: unusedDocs,
     estimate: new EstimateService(
       new HttpEstimateClient(config.TAX_ENGINE_URL),
-      new MemoryRateLimiter(() => Date.now()),
+      new MemoryRateLimiter(() => FIXED_NOW),
       { limit: 100, windowSeconds: 60 },
     ),
   });
@@ -144,6 +147,7 @@ describe('configuration', () => {
     });
     expect(deps.services?.['http://localhost:8085']).toEqual({ name: 'document' });
     // the filing deadline wins over the 4000 ms a client passes
+    // test-quality: allow-clock measures the real elapsed time of a real deadline
     const started = Date.now();
     const caller = new DownstreamCaller({
       ...deps,
@@ -153,6 +157,7 @@ describe('configuration', () => {
     await expect(
       caller.fetch('http://localhost:8084/v1/cases', {}, { timeoutMs: 4000 }),
     ).rejects.toThrow(/total timeout/);
+    // test-quality: allow-clock same measurement
     expect(Date.now() - started).toBeLessThan(1500);
   });
 });

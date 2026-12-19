@@ -17,6 +17,9 @@ import { MemorySessionStore } from '../src/session.js';
 import { ClientFlagService } from '../src/services/flags.js';
 import type { DocumentClient, FilingClient } from '../src/upstream.js';
 
+/** A fixed clock (2026-12-09T09:00:00Z): the result does not depend on the hour the test runs. */
+const FIXED_NOW = 1_796_806_800_000;
+
 const registry = FlagRegistry.fromFile(REPOSITORY_REGISTRY);
 const minimumOf = (platform: string) =>
   registry.find(`client.min_version_${platform}`) as FlagDefinition;
@@ -44,7 +47,7 @@ beforeEach(async () => {
   await store.refresh();
   app = await buildApp({
     config: loadConfig({ LOG_LEVEL: 'silent' }),
-    store: new MemorySessionStore(() => Date.now()),
+    store: new MemorySessionStore(() => FIXED_NOW),
     oidc: {} as OidcClient,
     filing: {} as FilingClient,
     documents: {} as DocumentClient,
@@ -127,7 +130,7 @@ describe('client version check', () => {
     store = new FlagSnapshotStore(registry, source, 'dev');
     const fresh = await buildApp({
       config: loadConfig({ LOG_LEVEL: 'silent' }),
-      store: new MemorySessionStore(() => Date.now()),
+      store: new MemorySessionStore(() => FIXED_NOW),
       oidc: {} as OidcClient,
       filing: {} as FilingClient,
       documents: {} as DocumentClient,

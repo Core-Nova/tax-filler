@@ -10,6 +10,9 @@ import { HttpOidcClient, type Identity, type OidcClient, type TokenSet } from '.
 import { MemorySessionStore } from '../src/session.js';
 import type { DocumentClient, FilingClient } from '../src/upstream.js';
 
+/** A fixed clock (2026-12-09T09:00:00Z): the result does not depend on the hour the test runs. */
+const FIXED_NOW = 1_796_806_800_000;
+
 const MOBILE = 'taxfiller-mobile';
 
 describe('bearer policy (G10)', () => {
@@ -83,7 +86,7 @@ describe('bearer requests to the BFF', () => {
     });
     app = await buildApp({
       config: loadConfig({ LOG_LEVEL: 'silent' }),
-      store: new MemorySessionStore(() => Date.now()),
+      store: new MemorySessionStore(() => FIXED_NOW),
       oidc,
       filing: {} as FilingClient,
       documents: {} as DocumentClient,

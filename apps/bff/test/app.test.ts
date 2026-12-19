@@ -1,4 +1,5 @@
 ﻿import { Redis } from 'ioredis';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { sessionCookieName } from '../src/config.js';
 import { RedisSessionStore, type Session } from '../src/session.js';
@@ -401,7 +402,7 @@ describe('Redis session store (needs `pnpm infra:up`)', () => {
     maxRetriesPerRequest: 1,
     lazyConnect: true,
   });
-  const store = new RedisSessionStore(redis, `bfftest:${Date.now()}:`);
+  const store = new RedisSessionStore(redis, `bfftest:${randomUUID()}:`);
   afterAll(() => redis.disconnect());
 
   const session: Session = {

@@ -71,7 +71,7 @@ class FakeIdentity implements IdentityApprovalLinksClient {
     if (step === 'verify') {
       return Promise.resolve({
         status: 200,
-        body: { approvalToken: JWT, expiresAt: new Date(Date.now() + 900_000).toISOString() },
+        body: { approvalToken: JWT, expiresAt: '2026-12-09T09:15:00.000Z' },
       });
     }
     return Promise.resolve({

@@ -38,6 +38,20 @@ const Schema = z.object({
   COMPLIANCE_URL: z.string().url().default('http://localhost:8094'),
   INSIGHTS_URL: z.string().url().default('http://localhost:8095'),
   BILLING_URL: z.string().url().default('http://localhost:8096'),
+  /**
+   * OP14: host names (comma separated) a payment's customer step (`actionUrl`, 3-D Secure) may point to. Empty (the
+   * default) drops the address and the attempt's status is still shown. https only; http for localhost when
+   * FLAGS_ENVIRONMENT is `dev`.
+   */
+  PAYMENT_ACTION_HOSTS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter((h) => h !== ''),
+    ),
   /** Downstream calls (clients/downstream.ts): response-header (connect) deadline, deadline of one call with its retries. */
   DOWNSTREAM_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(1000),
   DOWNSTREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(4000),

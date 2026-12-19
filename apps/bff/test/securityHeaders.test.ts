@@ -6,10 +6,13 @@ import { MemorySessionStore } from '../src/session.js';
 import type { OidcClient } from '../src/oidc.js';
 import type { DocumentClient, FilingClient } from '../src/upstream.js';
 
+/** A fixed clock (2026-12-09T09:00:00Z): the result does not depend on the hour the test runs. */
+const FIXED_NOW = 1_796_806_800_000;
+
 async function make(env: Record<string, string> = {}) {
   return buildApp({
     config: loadConfig({ LOG_LEVEL: 'silent', ...env }),
-    store: new MemorySessionStore(() => Date.now()),
+    store: new MemorySessionStore(() => FIXED_NOW),
     oidc: {} as OidcClient,
     filing: {} as FilingClient,
     documents: {} as DocumentClient,

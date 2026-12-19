@@ -1,5 +1,6 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
@@ -45,6 +46,7 @@ class RotatingOidc implements OidcClient {
   }
   async refresh(refreshToken: string): Promise<TokenSet> {
     this.calls += 1;
+    // test-quality: allow-sleep a slow token endpoint, so that concurrent refreshes overlap
     await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     if (this.transientFault === 'hang') await new Promise(() => undefined);
     if (this.transientFault === 'network') throw new TypeError('fetch failed');
@@ -329,7 +331,7 @@ describe('single-flight refresh with Redis (needs `pnpm infra:up`)', () => {
     maxRetriesPerRequest: 1,
     lazyConnect: true,
   });
-  const run = `bfftest:${Date.now()}:`;
+  const run = `bfftest:${randomUUID()}:`;
   afterAll(() => redis.disconnect());
 
   it('the lock is exclusive and only its owner releases it', async () => {
@@ -463,7 +465,7 @@ describe('touch never writes tokens', () => {
     });
     try {
       await redis.connect();
-      const prefix = `bfftest:${Date.now()}:touch:`;
+      const prefix = `bfftest:${randomUUID()}:touch:`;
       await staleCopyCannotBringBackTokens(new RedisSessionStore(redis, prefix), 'x1');
       const ttl = await redis.ttl(`${prefix}sess:x1`);
       expect(ttl).toBeGreaterThan(30); // 60 s from touch, not the 30 s of the earlier set

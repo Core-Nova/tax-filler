@@ -273,10 +273,12 @@ describe('downstream: timeouts', () => {
       services,
       policy: { connectTimeoutMs: 5000, totalTimeoutMs: 5000, maxAttempts: 1 },
     });
+    // test-quality: allow-clock measures the real elapsed time of a real deadline
     const started = Date.now();
     const err = await c.fetch(URL_, {}, { timeoutMs: 4000 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(DownstreamTimeoutError);
     expect((err as DownstreamTimeoutError).phase).toBe('total');
+    // test-quality: allow-clock same measurement
     expect(Date.now() - started).toBeLessThan(1000);
   });
 });

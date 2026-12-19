@@ -12,6 +12,7 @@ import { CHAT_EVENT_SUBJECTS, chatEventsOf } from '../src/models/firmEvents.js';
 import { ChatStateService } from '../src/services/chatState.js';
 import { ClientAccessCheck, PortalChatAccess } from '../src/services/eventAccess.js';
 import { FirmEventHub } from '../src/services/firmEvents.js';
+import type { ActionUrlPolicy } from '../src/services/paymentAttempts.js';
 import { PortalService } from '../src/services/portal.js';
 import { MemorySessionStore } from '../src/session.js';
 import type { UpstreamResponse } from '../src/upstream.js';
@@ -73,6 +74,7 @@ export class FakeFirmUpstream implements RecordUpstream {
     const answer = this.answers[`${service} ${call.method} ${call.path.split('?')[0]}`];
     if (answer === 'throw') throw new Error('connection refused');
     if (answer === 'hang') {
+      // test-quality: allow-sleep an upstream that hangs until the caller's own deadline
       await new Promise((resolve) => setTimeout(resolve, call.timeoutMs ?? 10_000));
       throw Object.assign(new Error('aborted'), { name: 'TimeoutError' });
     }
@@ -125,7 +127,11 @@ export const FILE_KEY = '4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c';
 /**
  * A BFF with the firm and portal modules, one cookie session `sess-1` holding `accessToken`, and fake firm services.
  */
-export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Promise<FirmApp> {
+export async function firmApp(
+  accessToken = memberToken,
+  timeoutMs = 2000,
+  actionUrls?: ActionUrlPolicy,
+): Promise<FirmApp> {
   const store = new MemorySessionStore(now);
   await store.set(
     {
@@ -174,6 +180,7 @@ export async function firmApp(accessToken = memberToken, timeoutMs = 2000): Prom
       timeoutMs,
       now,
       newKey: () => FILE_KEY,
+      ...(actionUrls ? { actionUrls } : {}),
     }),
     portalLive: {
       chat: new ChatStateService(upstream, timeoutMs),

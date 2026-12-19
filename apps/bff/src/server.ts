@@ -296,6 +296,10 @@ const app = await buildApp({
   },
   portal: new PortalService(firmUpstream, portalAccess, {
     timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+    actionUrls: {
+      hosts: config.PAYMENT_ACTION_HOSTS,
+      allowLocalHttp: config.FLAGS_ENVIRONMENT === 'dev',
+    },
   }),
   jurisdictions: new JurisdictionsService(
     new HttpJurisdictionsClient(config.TAX_ENGINE_URL),

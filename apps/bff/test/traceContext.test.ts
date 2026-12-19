@@ -47,7 +47,7 @@ describe('runWithTrace', () => {
   it('is visible across awaits and gone outside', async () => {
     const t = traceOf({}, 'rid-12345678');
     await runWithTrace(t, async () => {
-      await new Promise((r) => setTimeout(r, 1));
+      await Promise.resolve();
       expect(currentTrace()).toBe(t);
     });
     expect(currentTrace()).toBeUndefined();

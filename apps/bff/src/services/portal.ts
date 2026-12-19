@@ -19,6 +19,12 @@ import {
 } from '../models/portal.js';
 import type { FirmService, Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
+import {
+  NO_ACTION_URLS,
+  relayAttemptList,
+  relayChargeAnswer,
+  type ActionUrlPolicy,
+} from './paymentAttempts.js';
 import { rankTodos, splitFirst } from './portalHomeRank.js';
 import { brandingOf, pageInView, type PortalView } from './portalView.js';
 import { withLabels } from './records.js';
@@ -50,6 +56,8 @@ export interface PortalOptions {
   now?: () => number;
   /** A new idempotency key when the contact sent none; tests fix it. */
   newKey?: () => string;
+  /** OP14: where the address of a payment's customer step may point; unset drops every address. */
+  actionUrls?: ActionUrlPolicy;
 }
 
 type Row = Record<string, unknown>;
@@ -164,6 +172,7 @@ export function entityRows(
 export class PortalService {
   private readonly now: () => number;
   private readonly newKey: () => string;
+  private readonly actionUrls: ActionUrlPolicy;
 
   constructor(
     private readonly upstream: RecordUpstream,
@@ -172,6 +181,7 @@ export class PortalService {
   ) {
     this.now = options.now ?? Date.now;
     this.newKey = options.newKey ?? randomUUID;
+    this.actionUrls = options.actionUrls ?? NO_ACTION_URLS;
   }
 
   /** The contact's active accesses in the firm of their token. */
@@ -539,12 +549,14 @@ export class PortalService {
       path: `/v1/portal/invoices/${encodeURIComponent(id)}/charges`,
       headers: { 'idempotency-key': key },
       body: { paymentMethodId },
-    });
+    }).then((res) => relayChargeAnswer(res, this.actionUrls));
   }
 
   paymentAttempts(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
     const path = `/v1/portal/invoices/${encodeURIComponent(id)}/attempts`;
-    return this.call('billing', caller, { method: 'GET', path, headers: {} });
+    return this.call('billing', caller, { method: 'GET', path, headers: {} }).then((res) =>
+      relayAttemptList(res, this.actionUrls),
+    );
   }
 
   messages(caller: PortalCaller, clientId: string, page: string): Promise<UpstreamResponse> {

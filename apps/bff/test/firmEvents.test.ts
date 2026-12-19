@@ -57,7 +57,7 @@ function listener(memberId: string, firmId: string) {
   return { sub, frames, ended: () => ended };
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const settle = () => new Promise((r) => setImmediate(r));
 
 describe('firm event hub (AX13 slice B)', () => {
   it('another firm never receives an event; the frame holds type and id only', async () => {

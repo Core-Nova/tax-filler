@@ -23,6 +23,9 @@ import {
 import { runWithTrace } from '../src/traceContext.js';
 import { unusedDocs, unusedFiling } from './finishHarness.js';
 
+/** A fixed clock (2026-12-09T09:00:00Z): the result does not depend on the hour the test runs. */
+const FIXED_NOW = 1_796_806_800_000;
+
 const CALLER = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
 const SETTINGS = { endpoint: 'http://unused:4318/v1/traces', sampleRatio: 1, serviceName: 'bff' };
 
@@ -167,13 +170,13 @@ describe('request spans', () => {
     const config = loadConfig({});
     app = await buildApp({
       config,
-      store: new MemorySessionStore(() => Date.now()),
+      store: new MemorySessionStore(() => FIXED_NOW),
       oidc: new HttpOidcClient(config),
       filing: unusedFiling,
       documents: unusedDocs,
       estimate: new EstimateService(
         new HttpEstimateClient(config.TAX_ENGINE_URL),
-        new MemoryRateLimiter(() => Date.now()),
+        new MemoryRateLimiter(() => FIXED_NOW),
         { limit: 100, windowSeconds: 60 },
       ),
     });
