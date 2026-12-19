@@ -27,7 +27,6 @@
   "binaries|scripts/load-k6.mjs|k6": 1,
   "binaries|scripts/perf-journeys.mjs|k6": 1,
   "binaries|scripts/perf-inspect.mjs|k6": 1,
-  "unresolved|apps/client/test/workflows.test.tsx|../../bff/src/models/recordStatuses": 1,
   "exports|scripts/lib/backup-lib.mjs|K8S_ALLOWED_NAMESPACE": 1,
   "exports|scripts/lib/backup-lib.mjs|secs": 1,
   "exports|scripts/lib/k8s-canary.mjs|ROLLOUTS_NAMESPACE": 1,

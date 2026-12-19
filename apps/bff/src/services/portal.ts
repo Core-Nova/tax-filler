@@ -118,7 +118,7 @@ export function payTodos(body: unknown): PortalTodo[] {
  * A `request_item` to-do of each required line still without a file, in the requests that went out (AF09). `id` is the
  * request (the upload route's first segment) and `itemId` the line; `view.client` narrows to one client group.
  */
-export function requestTodos(body: unknown, view: PortalView = {}): PortalTodo[] {
+function requestTodos(body: unknown, view: PortalView = {}): PortalTodo[] {
   if (!isObject(body) || !Array.isArray(body.items)) return [];
   const todos: PortalTodo[] = [];
   for (const request of body.items as Row[]) {
