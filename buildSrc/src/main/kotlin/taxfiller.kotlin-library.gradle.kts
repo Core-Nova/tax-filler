@@ -56,6 +56,15 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // `-PfreezeArchitecture` lets the ArchUnit freeze store be (re)created; see libs/testing.
     systemProperty("archunit.freeze.create", providers.gradleProperty("freezeArchitecture").isPresent.toString())
+    // Connection budget of tests (libs/testing/README.md): every Spring test context has its own pool on the one shared
+    // local PostgreSQL (max_connections 400). Test JVM system properties win over a service's application.properties,
+    // production config is untouched. Per JVM at most cache size x pool size = 8 x 3 = 24 connections.
+    systemProperty("spring.datasource.hikari.maximum-pool-size", "3")
+    systemProperty("spring.datasource.hikari.minimum-idle", "0")
+    systemProperty("spring.datasource.hikari.idle-timeout", "10000")
+    systemProperty("spring.test.context.cache.maxSize", "8")
+    // One test JVM per module at a time: Gradle's own --max-workers decides how many modules run side by side.
+    maxParallelForks = 1
     testLogging {
         events("failed", "skipped")
         showStandardStreams = false

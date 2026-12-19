@@ -40,3 +40,31 @@ springdoc cannot see, each with its reason. libs/web's `OpenApiDocsConfiguration
   `taxfiller.spring-service` convention already does).
 - Recreate a store (only when violations were fixed or the layout changed on purpose):
   `.\gradlew.bat :services:<name>:test -PfreezeArchitecture` after deleting the store directory.
+
+## Connection budget (tests on the shared PostgreSQL)
+
+Service tests run against the one local PostgreSQL (`pnpm infra:up`, `max_connections=400`), and every distinct Spring
+test context keeps its own Hikari pool, alive as long as the context sits in Spring's context cache. With the defaults
+(pool 10, cache 32) one test JVM could hold 320 connections and two parallel `check` runs exhausted the server
+("remaining connection slots are reserved").
+
+The `taxfiller.kotlin-library` convention (`buildSrc`, `tasks.withType<Test>`) therefore sets, as system properties of
+every test JVM (they win over a service's `application.properties`; production configuration is unchanged):
+
+| Property                                     | Value | Effect                                                   |
+| -------------------------------------------- | ----- | -------------------------------------------------------- |
+| `spring.datasource.hikari.maximum-pool-size` | 3     | at most 3 connections per context                        |
+| `spring.datasource.hikari.minimum-idle`      | 0     | an idle context holds no open connection                 |
+| `spring.datasource.hikari.idle-timeout`      | 10000 | idle connections are closed after 10 seconds             |
+| `spring.test.context.cache.maxSize`          | 8     | at most 8 contexts alive (least recently used is closed) |
+| `maxParallelForks`                           | 1     | one test JVM per module                                  |
+
+Budget per test JVM: 8 contexts x 3 = 24 connections, plus the one short connection of `TestDatabase` (schema create and
+drop) and Flyway, which uses the context's pool. Gradle runs one test JVM per module at a time, so a run holds at most
+`--max-workers` x 24 connections (the default of 8 workers is at most about 190; use `--max-workers=4` beside another
+session, about 100). Two parallel full runs on the defaults stay under 400 only when each uses 4 workers or fewer; keep
+that in mind before raising any of the numbers. A test that needs another pool size sets it on its own
+`@SpringBootTest(properties = ...)`.
+
+Measure: `pnpm vm vm-pg-connections.sh [seconds] [interval]` prints `count(*)` of `pg_stat_activity` (read-only) every
+interval and the peak; run it beside a Gradle run.
