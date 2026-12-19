@@ -5,12 +5,17 @@ folders a firm sees are year and kind. Statuses follow the firm demo's Documents
 ``uploading`` (ticket given, bytes not checked yet) -> ``to_sort`` (no kind yet) or ``received``
 -> ``reviewed`` -> ``booked`` (locked: ``file_booked``); side states ``unreadable`` and
 ``not_needed``; ``rejected`` when the upload was not an acceptable file.
+
+:data:`FILES` holds the moves a member makes through ``/transitions``; :data:`ARRIVALS` the moves
+the service makes itself (an upload checked, the sorting rules placing a file), which no member is
+offered. ``GET /v1/record-kinds`` (AF52) serves both from these tables: :func:`record_kinds`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime
+from typing import Any
 
 from docscan.schemas.records import Move, StateMachine
 
@@ -36,18 +41,25 @@ UPLOADING, TO_SORT, RECEIVED, BOOKED, REJECTED = (
     "rejected",
 )
 LOCK_BOOKED = "file_booked"
+FILE_TYPE = "file"
+CHANGE_PERMISSION = "job.write"  # uploading and every change of a file (members)
+UPLOAD_CHECKED = "upload.checked"  # POST /v1/files/{id}/complete checked the bytes
+SORTING_RULES = "sorting.rules"  # AF12: the template rules placed a file that came without a kind
+
+TONES = {
+    "uploading": "info",
+    "to_sort": "warning",
+    "received": "info",
+    "reviewed": "info",
+    "booked": "success",
+    "unreadable": "danger",
+    "not_needed": "neutral",
+    "rejected": "danger",
+}
 
 FILES = StateMachine(
-    tones={
-        "uploading": "info",
-        "to_sort": "warning",
-        "received": "info",
-        "reviewed": "info",
-        "booked": "success",
-        "unreadable": "danger",
-        "not_needed": "neutral",
-        "rejected": "danger",
-    },
+    tones=TONES,
+    permission=CHANGE_PERMISSION,
     moves={
         "to_sort": (Move("sort", "received"),),
         "received": (
@@ -61,6 +73,25 @@ FILES = StateMachine(
         "not_needed": (Move("undo", "received"),),
     },
 )
+
+ARRIVALS = StateMachine(
+    tones=TONES,
+    permission=CHANGE_PERMISSION,
+    moves={
+        "uploading": (
+            Move("accept", "received", automatic=UPLOAD_CHECKED),
+            Move("await_sort", "to_sort", automatic=UPLOAD_CHECKED),
+            Move("reject", "rejected", automatic=UPLOAD_CHECKED),
+        ),
+        "to_sort": (Move("classify", "received", automatic=SORTING_RULES),),
+    },
+)
+
+
+def record_kinds() -> list[dict[str, Any]]:
+    """The lifecycles this service owns (``RecordKindLifecycle``, AF52): a file starts
+    ``uploading`` (an e-mail attachment, AF14a, is created at ``to_sort``)."""
+    return [FILES.lifecycle(FILE_TYPE, UPLOADING, (ARRIVALS,))]
 
 
 @dataclass(frozen=True)

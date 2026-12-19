@@ -16,6 +16,7 @@ import bg.taxfiller.identity.dto.RecordActionDto
 import bg.taxfiller.identity.dto.RecordEnvelope
 import bg.taxfiller.identity.dto.RecordPage
 import bg.taxfiller.identity.dto.RecordStatusDto
+import bg.taxfiller.identity.model.AbsenceKind
 import bg.taxfiller.identity.model.AbsenceRequest
 import bg.taxfiller.identity.model.AbsenceView
 import bg.taxfiller.identity.model.ContactInvitation
@@ -23,9 +24,12 @@ import bg.taxfiller.identity.model.Firm
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmChange
 import bg.taxfiller.identity.model.FirmInvitation
+import bg.taxfiller.identity.model.FirmMover
+import bg.taxfiller.identity.model.FirmRecordKind
 import bg.taxfiller.identity.model.FirmRoleRules
-import bg.taxfiller.identity.model.InvitationStatus
+import bg.taxfiller.identity.model.InviteKind
 import bg.taxfiller.identity.model.MemberChange
+import bg.taxfiller.identity.model.MemberKind
 import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.model.MyFirm
 import bg.taxfiller.identity.model.NewFirm
@@ -103,7 +107,7 @@ class FirmMapper {
                 member.deactivatedAt,
                 member.handoverTo?.toString(),
             )
-        val status = if (member.isActive) RecordStatusDto("active", "success") else RecordStatusDto("inactive", "neutral")
+        val status = statusDto(MemberKind, MemberKind.statusOf(member))
         return RecordEnvelope(
             id = member.id.toString(),
             type = "member",
@@ -136,15 +140,16 @@ class FirmMapper {
                 invitation.acceptedBy?.toString(),
                 invitation.acceptedAt,
             )
-        val open = invitation.isOpen(now)
+        val status = InviteKind.statusOf(invitation, now)
+        val cancellable = InviteKind.machine.targetOf(status, InviteKind.CANCEL) != null
         return RecordEnvelope(
             id = invitation.id.toString(),
             type = "invite",
             version = invitation.version,
             firmId = invitation.firmId.toString(),
             data = data,
-            status = inviteStatus(invitation, open),
-            actions = if (open) listOf(RecordActionDto("cancel", "delete")) else emptyList(),
+            status = statusDto(InviteKind, status),
+            actions = if (cancellable) listOf(RecordActionDto(InviteKind.CANCEL, "delete")) else emptyList(),
             lock = null,
             createdAt = invitation.createdAt,
             updatedAt = invitation.acceptedAt ?: invitation.createdAt,
@@ -163,7 +168,7 @@ class FirmMapper {
             version = absence.version,
             firmId = absence.firmId.toString(),
             data = data,
-            status = RecordStatusDto("set", "info"),
+            status = statusDto(AbsenceKind, AbsenceKind.SET),
             actions = if (view.mayRemove) listOf(RecordActionDto("delete", "delete")) else emptyList(),
             lock = null,
             createdAt = absence.createdAt,
@@ -176,25 +181,22 @@ class FirmMapper {
         caller: FirmCaller,
     ): List<RecordActionDto> {
         if (!FirmRoleRules.holds(caller.roles, Permission.FIRM_MEMBERS_MANAGE)) return emptyList()
-        val transition =
-            if (member.isActive) {
-                RecordActionDto("deactivate", "transition", to = "inactive", input = listOf("handoverTo"))
-            } else {
-                RecordActionDto("reactivate", "transition", to = "active")
-            }
-        return listOf(RecordActionDto("edit", "edit"), transition)
+        val moves =
+            MemberKind.machine
+                .actions(MemberKind.statusOf(member), FirmMover(caller)) { key -> holds(caller, key) }
+                .map { RecordActionDto(it.key, "transition", to = it.to, input = it.input.ifEmpty { null }) }
+        return listOf(RecordActionDto("edit", "edit")) + moves
     }
 
-    private fun inviteStatus(
-        invitation: FirmInvitation,
-        open: Boolean,
-    ): RecordStatusDto =
-        when {
-            open -> RecordStatusDto("open", "info")
-            invitation.status == InvitationStatus.OPEN -> RecordStatusDto("expired", "warning")
-            invitation.status == InvitationStatus.ACCEPTED -> RecordStatusDto("accepted", "success")
-            else -> RecordStatusDto("cancelled", "neutral")
-        }
+    private fun holds(
+        caller: FirmCaller,
+        permission: String,
+    ): Boolean = Permission.fromKey(permission)?.let { FirmRoleRules.holds(caller.roles, it) } ?: false
+
+    private fun statusDto(
+        kind: FirmRecordKind,
+        key: String,
+    ): RecordStatusDto = kind.status(key).let { RecordStatusDto(it.key, it.tone.key) }
 
     private fun idOf(value: String): UUID = runCatching { UUID.fromString(value) }.getOrDefault(NIL)
 

@@ -5,7 +5,10 @@ import bg.taxfiller.identity.event.FirmEventRecorder
 import bg.taxfiller.identity.model.EmailHashes
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmInvitation
+import bg.taxfiller.identity.model.FirmMover
 import bg.taxfiller.identity.model.FirmRoleRules
+import bg.taxfiller.identity.model.InviteKind
+import bg.taxfiller.identity.model.MemberKind
 import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.model.NewFirmInvitation
 import bg.taxfiller.identity.model.OneTimeTokens
@@ -73,7 +76,10 @@ class FirmInvitationService(
     @Transactional(readOnly = true)
     fun list(caller: FirmCaller): List<FirmInvitation> = invitations.listByFirm(caller.firmId, MemberService.PAGE_LIMIT)
 
-    /** Cancels an open invitation of the caller's firm; another firm's (or an unknown id) is 404 `invitation_not_found`. */
+    /**
+     * Cancels an open invitation of the caller's firm ([InviteKind.machine]); one already accepted, cancelled or expired
+     * is left as it is (the answer is the same). Another firm's (or an unknown id) is 404 `invitation_not_found`.
+     */
     @Transactional
     fun cancel(
         caller: FirmCaller,
@@ -81,6 +87,9 @@ class FirmInvitationService(
     ) {
         val invitation = runCatching { UUID.fromString(id) }.getOrNull()?.let { invitations.findById(it) }
         if (invitation == null || invitation.firmId != caller.firmId) throw NotFoundException(INVITATION_NOT_FOUND)
+        val status = InviteKind.statusOf(invitation, clock.instant())
+        if (InviteKind.machine.targetOf(status, InviteKind.CANCEL) == null) return
+        InviteKind.machine.move(status, InviteKind.CANCELLED, FirmMover(caller))
         if (invitations.cancel(invitation.id)) log.info("firm invitation cancelled firm={} invitation={}", caller.firmId, invitation.id)
     }
 
@@ -120,6 +129,7 @@ class FirmJoinService(
         if (invitation == null || !invitation.isOpen(now) || invitation.emailHash != EmailHashes.of(user.email)) {
             throw NotFoundException(FirmInvitationService.INVITATION_NOT_FOUND)
         }
+        InviteKind.automatic.move(InviteKind.statusOf(invitation, now), InviteKind.ACCEPTED, FirmMover.SYSTEM)
         val member = join(invitation, userId, now)
         invitations.markAccepted(invitation.id, userId, now)
         if (activeFirms.of(userId) == null) activeFirms.set(userId, invitation.firmId)
@@ -141,6 +151,7 @@ class FirmJoinService(
             return member
         }
         if (existing.isActive) throw ConflictException("already_member", "Already a member of this firm")
+        MemberKind.automatic.move(MemberKind.statusOf(existing), MemberKind.ACTIVE, FirmMover.SYSTEM)
         return memberships.reactivate(existing.id, invitation.roles)!!
     }
 }

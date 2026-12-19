@@ -541,7 +541,8 @@ Flag `accountant.client_approval_link` together with `accountant.workspace_clien
 
 ## Firm tenancy (AX04)
 
-Code: `FirmController`, `MyFirmsController`, `MemberController`, `FirmInvitationController`, `AbsenceController` ->
+Code: `FirmController`, `MyFirmsController`, `MemberController`, `FirmInvitationController`, `AbsenceController`,
+`RecordKindController` ->
 `FirmService`, `MemberService`, `FirmInvitationService`, `FirmJoinService`, `AbsenceService` -> `FirmRepository`,
 `ActiveFirmRepository`, `MembershipRepository`, `FirmInvitationRepository`, `AbsenceRepository` (V10); mapper `FirmMapper`;
 events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTest`, `FirmInvitationTest`, `FirmDelegationTest`
@@ -583,6 +584,17 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
 - **Absences** `GET|POST /v1/absences`, `DELETE /v1/absences/{id}` (`firm.read`; the service allows one's own, or anyone's with
   `firm.members.manage`, else 403 `permission_missing`). Dates and membership ids only; `member.absence_set`
   on create, `member.absence_removed` on delete (AF05). An absence is never edited: a change is a removal and a new one.
+- **Record kinds (AF52)** `GET /v1/record-kinds` (`RecordKindController` -> `RecordKindService`, `firm.read`, any member of
+  the active firm; no `ws`: 404; no flag: it is code) serves `member`, `invite` and `absence` in the libs/records shape
+  (`RecordKindsPage`) from `model/FirmRecordKinds.kt`: each kind's `machine` (the partner's moves: `deactivate` with
+  `handoverTo`, `reactivate`, `cancel`) and its `automatic` machine (the service's own moves: a member `rejoin`s on
+  `invitation.accepted` and `end`s on `user.deleted`; an invite is `accept`ed, `expire`s on `invitation.expires_at`, read
+  and never written, and is `withdraw`n on `user.deleted`, from `open` or `expired`). The code asks them before every
+  status write (`MemberService.transition` and `endForDeletedAccount`, `FirmJoinService`, `FirmInvitationService.cancel`,
+  `MembershipErasureService`), and `FirmMapper` takes statuses, tones and the member's moves from them. Cancelling an
+  invite that is not `open` (accepted, cancelled or expired) changes nothing and still answers 204. An absence is `set`
+  until it is removed (a delete). Test `RecordKindsTest` (every pair of statuses through the machines against the served
+  moves, every status reachable, automatic moves refused to members, an expired invite stays expired).
 - **Second factor**: `MfaPolicy` makes every account with an active membership pass (or first enrol) the second factor at sign-in,
   as staff do.
 - **Firm grants**: `POST /v1/delegations/invitations/accept {code, forFirm: true}` (`DelegationAcceptanceService`) gives the grant to

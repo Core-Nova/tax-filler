@@ -614,6 +614,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
+| GET | `/v1/record-kinds` | `firm.read` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
 ## filing-service ([filing.yaml](../openapi/filing.yaml))
@@ -754,6 +755,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/absences` | `firm.read` | @Requires |
 | POST | `/v1/absences` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
 | DELETE | `/v1/absences/{id}` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
 | GET | `/login` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |
 | POST | `/login` | none (sign-in form post handled by Spring Security; no token yet) | framework (no controller) |
 | GET | `/login/otp` | none (sign-in page or step for the browser before any token; no stored data) | @NoPermission |

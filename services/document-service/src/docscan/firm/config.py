@@ -23,6 +23,7 @@ from .export import ClientExportService
 from .export_build import ExportBuilder
 from .export_store import ExportStore
 from .ingest import IngestService
+from .kinds import RecordKindService
 from .model import KINDS
 from .purge import BinPurge
 from .repository import AccessRepository, FileRepository, FirmDatabase
@@ -70,6 +71,7 @@ def build_file_service(
         settings.scan_country, BridgeRepository(firm_db), (access, deps.flags, service.statements)
     )
     service.ingest = IngestService(service)  # AF14a: e-mail attachments from conversation-service
+    service.kinds = RecordKindService(access)  # AF52: the lifecycles, for any member of the firm
     return service
 
 

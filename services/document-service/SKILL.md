@@ -267,6 +267,21 @@ reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_EN
 snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
 purge) is AF11 ("Document store", below). E-mail attachments: see "E-mail attachments (AF14a)" below. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
 
+## Record kinds (AF52)
+
+`GET /v1/record-kinds` (`firm/kinds_controller.py`, `firm/kinds.py`, `firm.read`, any member of the active firm,
+decided on `sub` and recorded; a portal contact or a token without a firm is 403 `permission_missing`; no flag: it is
+code, the same for every firm) serves the firm file's lifecycle (`type: file`, initial `uploading`) in the shape of the
+Kotlin services (`RecordKindsPage`): `model.record_kinds()` builds it with `StateMachine.lifecycle` from the very tables
+the code moves files with: `FILES` (the member moves of `/transitions`, `job.write`) and `ARRIVALS` (the service's own
+moves, `automatic`: `upload.checked` when `complete` accepts, sends to sorting or rejects an upload, `sorting.rules`
+when the AF12 rules place a file). Every status write asks one of them first (`complete`, the statement import,
+`_reject`, choosing a kind in `edit`, `SortingService._sorted`); an automatic move asked for without `system=True` is
+403 `permission_missing` and never offered in `actions`. An e-mail attachment (AF14a) is created at `to_sort`, which
+the lifecycle reaches from `uploading`. Tests: `tests/test_record_kinds.py` (every pair of statuses through both
+machines against the served moves, every status reachable, automatic moves refused to members),
+`tests/service/test_record_kinds.py` (members, the decision record, contacts and tokens without a firm).
+
 ## Document store (AF11, flags `firm.files` and `firm.bin_purge`)
 
 Built on the firm files above; migration `0009_document_store.py` (expand only). Everything except the purge needs only

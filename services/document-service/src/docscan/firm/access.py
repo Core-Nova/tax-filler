@@ -27,14 +27,14 @@ from docscan.schemas.events import decode
 from docscan.schemas.problems import ProblemError, not_found
 from docscan.services.audit import DecisionAuditor
 
-from .model import Viewer
+from .model import CHANGE_PERMISSION, Viewer
 from .repository import AccessRepository
 
 log = logging.getLogger("docscan.firm.access")
 
 READ, UPLOAD, WRITE = "read", "upload", "write"
-MEMBER_PERMISSIONS = {READ: "client.read", UPLOAD: "job.write", WRITE: "job.write"}
-CONTACT_PERMISSIONS = {READ: "portal.read", UPLOAD: "portal.upload", WRITE: "job.write"}
+MEMBER_PERMISSIONS = {READ: "client.read", UPLOAD: CHANGE_PERMISSION, WRITE: CHANGE_PERMISSION}
+CONTACT_PERMISSIONS = {READ: "portal.read", UPLOAD: "portal.upload", WRITE: CHANGE_PERMISSION}
 RESOURCE_TYPE = "file"
 
 

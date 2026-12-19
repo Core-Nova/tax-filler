@@ -2,8 +2,10 @@ package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.event.FirmEventRecorder
 import bg.taxfiller.identity.model.FirmCaller
+import bg.taxfiller.identity.model.FirmMover
 import bg.taxfiller.identity.model.FirmRoleRules
 import bg.taxfiller.identity.model.MemberChange
+import bg.taxfiller.identity.model.MemberKind
 import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.MembershipRepository
@@ -62,7 +64,10 @@ class MemberService(
         return updated
     }
 
-    /** `inactive` (with an optional handover to another active member) or `active` again; anything else is 409. */
+    /**
+     * `inactive` (with an optional handover to another active member) or `active` again, as [MemberKind.machine] allows;
+     * anything else is 409 `transition_not_allowed`.
+     */
     @Transactional
     fun transition(
         caller: FirmCaller,
@@ -71,11 +76,8 @@ class MemberService(
         handoverTo: String?,
     ): Membership {
         val member = inFirm(caller, id, memberships::findByIdForUpdate)
-        return when {
-            to == INACTIVE && member.isActive -> deactivate(caller, member, handoverTo)
-            to == ACTIVE && !member.isActive -> reactivate(caller, member)
-            else -> throw ConflictException("transition_not_allowed", "Not possible from this status")
-        }
+        val move = MemberKind.machine.move(MemberKind.statusOf(member), to, FirmMover(caller))
+        return if (move.to == INACTIVE) deactivate(caller, member, handoverTo) else reactivate(caller, member)
     }
 
     private fun deactivate(
@@ -98,6 +100,8 @@ class MemberService(
      */
     @Transactional
     fun endForDeletedAccount(member: Membership): Membership? {
+        if (!member.isActive) return null
+        MemberKind.automatic.move(MemberKind.statusOf(member), INACTIVE, FirmMover.SYSTEM)
         val ended = end(member, null, member.userId) ?: return null
         log.info("member ended with the account firm={} member={}", member.firmId, member.id)
         return ended
@@ -161,8 +165,8 @@ class MemberService(
     companion object {
         const val MEMBER_NOT_FOUND = "member_not_found"
         const val LAST_PARTNER = "last_partner"
-        const val ACTIVE = "active"
-        const val INACTIVE = "inactive"
+        const val ACTIVE = MemberKind.ACTIVE
+        const val INACTIVE = MemberKind.INACTIVE
 
         /** Firms are small: one page holds every record of a kind (cursor paging comes later). */
         const val PAGE_LIMIT = 500

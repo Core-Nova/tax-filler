@@ -32,6 +32,7 @@ from docscan.firm.controller import router as files_router
 from docscan.firm.erasure_controller import router as entity_retention_router
 from docscan.firm.export_controller import router as client_exports_router
 from docscan.firm.ingest_controller import router as ingest_router
+from docscan.firm.kinds_controller import router as kinds_router
 from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
 from docscan.firm.store_controller import router as store_router
@@ -156,6 +157,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(client_exports_router)  # AF28, flag firm.data_protection
     app.include_router(entity_retention_router)  # AF28, flag firm.data_protection
     app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
+    app.include_router(kinds_router)  # AF52: GET /v1/record-kinds
     for router in _ROUTERS:
         app.include_router(router)
 

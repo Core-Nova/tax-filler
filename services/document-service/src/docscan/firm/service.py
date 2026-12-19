@@ -36,6 +36,7 @@ from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
 from .mapper import EDITABLE, file_data, lock_of, to_envelope
 from .model import (
     ARCHIVED,
+    ARRIVALS,
     BOOKED,
     FILES,
     PROCESSED,
@@ -108,6 +109,7 @@ class FileService:
         self.entity_settings: Any = None  # EntityRetentionRepository (AF28), set by the wiring
         self.entity_retention: Any = None  # EntityRetentionService (AF28), set by the wiring
         self.bridges: Any = None  # BridgeService (AF41 phase 2), set by the wiring
+        self.kinds: Any = None  # RecordKindService (AF52, GET /v1/record-kinds), set by the wiring
 
     # ---------------------------------------------------------------- reading
     def _visible(self, principal: Principal, file_id: str, action: str) -> dict[str, Any]:
@@ -312,7 +314,7 @@ class FileService:
             await to_thread.run_sync(self._reject, principal, row, problem.code)
             raise ProblemError(problem.status, problem.code, problem.message)
         await self._publish_received(principal, row)
-        status = RECEIVED if row["kind"] else TO_SORT
+        status = ARRIVALS.move(UPLOADING, RECEIVED if row["kind"] else TO_SORT, system=True).to
         changes: dict[str, Any] = {"status": status, "page_count": pages}
         lines = [Activity(principal.audit_actor, "transition", UPLOADING, status)]
         arrival = await self._sort_on_arrival(row)
@@ -347,6 +349,7 @@ class FileService:
             raise ProblemError(422, exc.code, "The statement file was refused") from None
         await self._publish_received(principal, row)
         changes = self._statement_changes(row, parsed)
+        ARRIVALS.move(UPLOADING, changes["status"], system=True)
         lines = [Activity(principal.audit_actor, "transition", UPLOADING, RECEIVED)]
         done = await to_thread.run_sync(self._save, row, changes, lines)
         await self._announce(principal, done)
@@ -367,6 +370,7 @@ class FileService:
         return await to_thread.run_sync(self.sorting.arrival, row)
 
     def _reject(self, principal: Principal, row: dict[str, Any], reason: str) -> None:
+        ARRIVALS.move(UPLOADING, REJECTED, system=True)
         line = Activity(principal.audit_actor, "transition", UPLOADING, REJECTED)
         self._save(row, {"status": REJECTED, "failure_reason": reason}, [line])
         self.storage.delete_prefix(row["storage_key"].rsplit("/", 1)[0] + "/")
@@ -477,7 +481,7 @@ class FileService:
             )
         lines = [Activity(principal.audit_actor, "edited", changes=tuple(changed))]
         if row["status"] == TO_SORT and wanted.get("kind"):
-            changes["status"] = RECEIVED
+            changes["status"] = FILES.move(TO_SORT, RECEIVED).to  # choosing a kind sorts it
             lines.append(Activity(principal.audit_actor, "transition", TO_SORT, RECEIVED))
         saved = self._save(row, changes, lines)
         if {"name", "status", "client_id"} & set(changes):

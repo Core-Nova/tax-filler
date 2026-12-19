@@ -1257,6 +1257,29 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/record-kinds:
+    get:
+      operationId: listRecordKinds
+      summary: The lifecycle of the record type this service owns, the firm file (AF52)
+      description: |
+        The firm file (`type: file`) with its statuses (`uploading`, where a file starts, first; `terminal` when no move
+        leaves it; an e-mail attachment, AF14a, is created at `to_sort`) and its moves as the service enforces them: the
+        member moves of `/v1/files/{id}/transitions` and the moves the service makes itself, the latter with
+        `automatic` naming what makes them (`upload.checked`: `complete` checked the bytes; `sorting.rules`: the
+        template rules placed a file that came without a kind, AF12). Read from the code, the same for every firm and
+        not behind a flag. Any member of the active firm may read it (`firm.read`, decided on the token `sub` and
+        recorded); a portal contact or a token without a firm gets 403 `permission_missing`. The BFF's Workflows page
+        reads it instead of keeping its own list.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The record kinds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordKindsPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /version:
     get:
       operationId: version
@@ -1358,6 +1381,52 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ConflictProblem' }
   schemas:
+    RecordKindsPage:
+      type: object
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          items: { $ref: '#/components/schemas/RecordKindLifecycle' }
+    RecordKindLifecycle:
+      type: object
+      description: One record type's lifecycle (AF52, the shape of every firm service)
+      required: [type, initialStatus, statuses, transitions]
+      properties:
+        type: { type: string, description: The record `type` on the wire, example: file }
+        initialStatus: { type: string, example: uploading }
+        statuses:
+          type: array
+          description: The initial status first, then the others in the machine's order
+          items: { $ref: '#/components/schemas/LifecycleStatus' }
+        transitions:
+          type: array
+          items: { $ref: '#/components/schemas/LifecycleTransition' }
+    LifecycleStatus:
+      type: object
+      required: [key, tone, terminal]
+      properties:
+        key: { type: string }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+        terminal: { type: boolean, description: No move leaves this status }
+    LifecycleTransition:
+      type: object
+      required: [key, from, to, permission, input]
+      properties:
+        key: { type: string, example: book }
+        from:
+          type: array
+          items: { type: string }
+        to: { type: string }
+        permission: { type: string, description: The catalogue key the move needs, example: job.write }
+        input:
+          type: array
+          description: The input fields the move asks for
+          items: { type: string }
+        automatic:
+          type: string
+          description: Set when only the service makes the move, naming what makes it; a member is never offered it
+          example: upload.checked
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]

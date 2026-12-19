@@ -37,7 +37,7 @@ from docscan.schemas.problems import ProblemError, not_found
 from docscan.schemas.records import require_version
 
 from .access import READ, WRITE, FileAccess
-from .model import KINDS, RECEIVED, TO_SORT, Activity
+from .model import ARRIVALS, KINDS, RECEIVED, TO_SORT, Activity
 from .sort_model import (
     DECIDED_BY_PERSON,
     DECIDED_BY_RULES,
@@ -119,7 +119,8 @@ class SortingService:
         return self._left(row, result, result.reason)
 
     def _sorted(self, row: dict[str, Any], result: SortResult) -> Arrival:
-        changes: dict[str, Any] = {"kind": result.kind, "status": RECEIVED}
+        status = ARRIVALS.move(TO_SORT, RECEIVED, system=True).to
+        changes: dict[str, Any] = {"kind": result.kind, "status": status}
         changes.update(self._columns(DECIDED_BY_RULES, result, None))
         if row.get("period") is None and result.fields.get("period"):
             changes["period"] = result.fields["period"]

@@ -2984,6 +2984,35 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/record-kinds:
+    get:
+      tags: [firm]
+      operationId: listRecordKinds
+      summary: The lifecycles of the record types this service owns (AF52)
+      description: |
+        Members, invites and absences with their statuses (the one a record starts in first; `terminal` when no move
+        leaves it) and their moves as the service enforces them: the partner's moves (`deactivate`, `reactivate`,
+        `cancel`) and the moves the service makes itself, the latter with `automatic` naming what makes them
+        (`invitation.accepted`: a former member or an invitation accepted with the code; `invitation.expires_at`: the
+        time passed, read and never written; `user.deleted`: the person deleted their account). An absence is `set`
+        until it is removed (a delete, not a move). Read from the code, the same for every firm, not behind a flag; any
+        member of the active firm may read it (`firm.read`). The BFF's Workflows page reads it instead of keeping its own
+        list.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The record kinds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordKindsPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /login:
     get:
       tags: [login]
@@ -3594,6 +3623,52 @@ components:
       headers:
         WWW-Authenticate: { schema: { type: string } }
   schemas:
+    RecordKindsPage:
+      type: object
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          items: { $ref: '#/components/schemas/RecordKindLifecycle' }
+    RecordKindLifecycle:
+      type: object
+      description: One record type's lifecycle (AF52, the shape of every firm service)
+      required: [type, initialStatus, statuses, transitions]
+      properties:
+        type: { type: string, description: The record `type` on the wire, example: invite }
+        initialStatus: { type: string, example: open }
+        statuses:
+          type: array
+          description: The initial status first, then the others in the machine's order
+          items: { $ref: '#/components/schemas/LifecycleStatus' }
+        transitions:
+          type: array
+          items: { $ref: '#/components/schemas/LifecycleTransition' }
+    LifecycleStatus:
+      type: object
+      required: [key, tone, terminal]
+      properties:
+        key: { type: string }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+        terminal: { type: boolean, description: No move leaves this status }
+    LifecycleTransition:
+      type: object
+      required: [key, from, to, permission, input]
+      properties:
+        key: { type: string, example: cancel }
+        from:
+          type: array
+          items: { type: string }
+        to: { type: string }
+        permission: { type: string, description: The catalogue key the move needs, example: firm.members.manage }
+        input:
+          type: array
+          description: The input fields the move asks for
+          items: { type: string }
+        automatic:
+          type: string
+          description: Set when only the service makes the move, naming what makes it; a member is never offered it
+          example: user.deleted
     EndedSessions:
       type: object
       description: The ids of the other sessions that ended (G17a), so the BFF ends its own sessions of them too.

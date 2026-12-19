@@ -39,6 +39,7 @@ interface FeatureFlags {
          * is texted whatever notification-service's own flags say (a kill switch); the stored numbers stay.
          */
         const val PHONE_NUMBER = "identity.phone_number"
+
         /** V07: the `terms_changed` e-mail before a material new version of the terms or the privacy notice applies. */
         const val EMAIL_TERMS_CHANGED = "email.terms_changed"
     }

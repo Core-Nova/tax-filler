@@ -2,7 +2,9 @@ package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.event.FirmEventRecorder
 import bg.taxfiller.identity.model.Absence
+import bg.taxfiller.identity.model.FirmMover
 import bg.taxfiller.identity.model.FirmRoleRules
+import bg.taxfiller.identity.model.InviteKind
 import bg.taxfiller.identity.repository.AbsenceRepository
 import bg.taxfiller.identity.repository.FirmInvitationRepository
 import bg.taxfiller.identity.repository.MembershipRepository
@@ -58,6 +60,8 @@ class MembershipErasureService(
         val ended = own.filter { it.isActive }.mapNotNull { members.endForDeletedAccount(it) }
         val ownIds = own.map { it.id }.toSet()
         val released = own.flatMap { absences.listInvolving(it.id) }.distinctBy { it.id }.count { release(it, ownIds, userId) }
+        // the table's open ones, expired or not: the move InviteKind serves as `withdraw`
+        InviteKind.automatic.move(InviteKind.OPEN, InviteKind.CANCELLED, FirmMover.SYSTEM)
         val cancelled = invitations.cancelOpenTo(emailHash)
         log.info(
             "firms left with the account user={} memberships={} absences={} invitations={}",
