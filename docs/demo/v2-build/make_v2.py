@@ -1,11 +1,14 @@
 """Build docs/demo/firm-workspace-v2.html from firm-workspace.html.
 
+Feature layers named v2-<feature>.js and v2-<feature>.css next to v2.js are included automatically.
+
 Usage: python make_v2.py <v1 path> <v2 block js> <v2 block css> <out path> [--accept]
 
 v2.js replaces some v1 screens and helpers whole (REPLACED below). A later change to one of them in v1 would
 not reach v2, so the build compares each with the copy v2 was written against (v1-base.json, next to this
 script) and stops when one differs. Port the change into v2.js, then run once with --accept.
 """
+import glob
 import hashlib
 import json
 import os
@@ -17,6 +20,12 @@ accept = "--accept" in sys.argv[5:]
 h = open(src, encoding="utf-8").read()
 js = open(js_path, encoding="utf-8").read()
 css = open(css_path, encoding="utf-8").read()
+# Feature layers next to v2.js (v2-<feature>.js and .css) are added after it, in name order.
+layer_dir = os.path.dirname(os.path.abspath(js_path))
+for extra in sorted(glob.glob(os.path.join(layer_dir, "v2-*.js"))):
+    js += "\n" + open(extra, encoding="utf-8").read()
+for extra in sorted(glob.glob(os.path.join(layer_dir, "v2-*.css"))):
+    css += "\n" + open(extra, encoding="utf-8").read()
 
 
 def cut(text, start, end, keep_end=True, repl=""):
@@ -90,7 +99,7 @@ h = sub1(h, "<title>Danak Firm Workspace</title>",
          '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
          "<title>Danak Firm Workspace v2</title>\n"
          '<meta name="claude:search" content="A clickable demo of a practice-management workspace for a Bulgarian '
-         "accounting firm, with a client portal view. Staff triage e-mail, move filing jobs through pipelines, open "
+         "accounting firm, with a client portal view and the journey of a private person who signs up for a tax return. Staff triage e-mail, move filing jobs through pipelines, open "
          "client records in side panels with tabs, bill clients and explore a map of every workflow and the design "
          'decisions behind it. A calm sidebar layout with dense lists and one blue accent, in light and dark.">')
 

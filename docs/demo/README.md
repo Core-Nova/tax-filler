@@ -73,6 +73,32 @@ more ways to work without leaving the page:
   invited (both fixed in v1); buttons are at least 36px tall on phones and touch screens; a tab strip that
   scrolls keeps the current tab in view; a write-off keeps its reason; only Inter and IBM Plex Mono load.
 
+### The individual client (v2 only)
+
+"Demo · view as" has a third choice, **Individual**: Елена Маринова, a private person who wants her 2026 annual
+return done. Her journey is clickable from start to end, and the firm side follows every step:
+
+1. She signs up alone on the firm's public page (name, e-mail, consent, a code by e-mail; no password). The
+   firm gets an enquiry and a prospect.
+2. A questionnaire in five sections; each answer opens only its follow-ups, and required answers are checked.
+3. Her document list is built from the answers, each item with why it is needed and where to get it. She
+   uploads, says "I don't have this" or asks; documents issued in January show as not available yet.
+4. She signs the fee agreement and a power of attorney for the NRA, in either order with the documents.
+   Signing makes her an active client with a personal tax return job.
+5. She approves a plain summary of the return; after filing she sees the NRA receipt, the tax to pay or the
+   refund, and the firm's invoice, which she pays.
+6. Notifications: every event is listed with the channels it went by and a preview of each message; settings
+   per event and channel, quiet hours. Viber and SMS carry no names and no amounts.
+
+What the firm or the calendar would do (send the fee, reject a file, three days pass, January, prepare,
+file) are dashed Demo buttons under "Meanwhile at the firm". Amounts are made up; rates, reliefs and
+deadlines are `[verify]`. The code is `v2-build/v2-individual.js` and `.css`: the build adds every
+`v2-<feature>.js` and `.css` next to `v2.js`. Design: `docs/superpowers/specs/2026-12-19-individual-client-demo-design.md`.
+
+To check the journey after a rebuild, open the demo fresh and run in the console
+`await (await import('./v2-build/individual-check.js')).run()` (reload, then `.runRefund()` for the second
+scenario). Both return the list of failed checks, which should be empty.
+
 v2 is built from v1, not edited by hand: v1 stays the source of the data and flows, and `v2-build/` holds the
 v2 layer (`v2.js`, `v2.css`) and the script that applies it. To rebuild after changing v1 or the layer:
 `python docs/demo/v2-build/make_v2.py docs/demo/firm-workspace.html docs/demo/v2-build/v2.js docs/demo/v2-build/v2.css docs/demo/firm-workspace-v2.html`

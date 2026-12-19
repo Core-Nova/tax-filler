@@ -10,8 +10,10 @@ show a prospect or the team: the onboarding questionnaire, sending documents, no
 
 ## Goals
 
-- A third demo view, **Individual**, next to Firm and Client: Даря Тодорова, the freelance designer who is
-  already in the demo as a website enquiry for a personal tax return (2026 annual return, чл. 50).
+- A third demo view, **Individual**, next to Firm and Client: Елена Маринова (made up), who has a salary,
+  rents out a flat and holds foreign shares, and wants her 2026 annual return (чл. 50) done. She is new to
+  the demo: the person already there as a website enquiry (Даря Тодорова) exists before any sign-up, so she
+  could not show a journey that starts alone.
 - She starts alone, from the firm's public page (self sign-up), not from an invite.
 - Every step is clickable and works on a phone (375px) as well as on a desktop.
 - The firm side stays in step: what she does shows up in Onboarding, her client page, Documents, Pipelines,
@@ -78,6 +80,14 @@ Home shows a stepper with the stage she is at, one "Do this next", and what the 
   asks about a document; the return is ready for approval; the firm files; the invoice is issued). Each does
   the same thing the firm screens do, so both views agree.
 - Signing the proposal makes her an active client with a personal tax return job in Pipelines.
+
+## As built (2026-12-19)
+
+- Layer files `v2-build/v2-individual.js` and `.css`; `make_v2.py` adds every `v2-<feature>` file next to `v2.js`.
+- Documents and the two signatures can be done in either order; the return starts when both are complete.
+- She can change her answers until the return is sent for approval; the document list is rebuilt each time.
+- No plan document was written: the build was small enough to run from this design and the check script
+  `v2-build/individual-check.js` (two scenarios, run in the page).
 
 ## Left to the builder
 

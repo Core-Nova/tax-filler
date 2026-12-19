@@ -1,0 +1,41 @@
+/* ---------- the individual client (v2-individual.js) ---------- */
+.pro .side .demo .seg button { padding-inline: 6px; }
+.istep { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.istep.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.istep li { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 3px solid var(--line); color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.istep li.done { border-top-color: var(--ok); color: var(--fg); }
+.istep li.cur { border-top-color: var(--accent); color: var(--fg); font-weight: 600; }
+.istep li .n { font-size: .8em; font-weight: 400; color: var(--muted); }
+.ihow { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.idoc { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.idoc:last-child { border-bottom: 0; }
+.idoc > div:first-child { flex: 1 1 320px; min-width: 0; }
+.idoc .ibad { color: var(--bad); }
+.intf { display: flex; gap: 10px; align-items: flex-start; }
+.intf > div:not(.acts) { flex: 1 1 0; min-width: 0; }
+.intf .chip { margin-top: 4px; }
+.iform .fs .row .opt { flex: 0 1 auto; }
+.iform .in { max-width: 460px; }
+.iqa { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.inset { border: 0; margin: 0; min-width: 0; padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px 24px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.inset:last-child { border-bottom: 0; }
+.inset > div:first-of-type { flex: 1 1 260px; min-width: 0; }
+.ich { display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.ich label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; font-size: .9em; }
+.ich label.off { color: var(--muted); cursor: default; }
+.isim { display: flex; flex-direction: column; gap: 8px; border-style: dashed; background: transparent; }
+.ipv { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.ipv p { margin: 0; }
+.ipv.push { background: var(--surface2); border-color: transparent; border-radius: 14px; max-width: 360px; }
+.ipv.bubble { background: var(--accentbg); border-color: transparent; border-radius: 14px 14px 14px 4px; max-width: 340px; }
+.ipv .ilink { color: var(--accent); text-decoration: underline; }
+.notice.bad { background: var(--badbg); border-color: transparent; color: var(--fg); }
+@media (max-width: 700px) {
+  .istep { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; font-size: .9em; }
+  .istep.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .idoc .acts, .intf .acts { justify-content: flex-start; }
+  .intf { flex-wrap: wrap; }
+  .intf .acts { flex-basis: 100%; padding-left: 17px; }
+  .iqa { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .iqa dd { margin-bottom: 8px; }
+}
