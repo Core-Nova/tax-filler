@@ -313,7 +313,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          description: "`already_deleted`"
+          description: "`already_deleted`; `workspace_holds_clients`; `last_partner`: the person is the last active partner of a firm that still has other members"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

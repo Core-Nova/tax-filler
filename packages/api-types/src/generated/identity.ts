@@ -3559,7 +3559,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_deleted` */
+            /** @description `already_deleted`; `workspace_holds_clients`; `last_partner`: the person is the last active partner of a firm that still has other members */
             409: {
                 headers: {
                     [name: string]: unknown;
