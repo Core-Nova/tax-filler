@@ -1,6 +1,6 @@
 # ADR 0003: REST BFF, GraphQL in the BFF, or gateway federation
 
-- **Status:** Proposed - measured (GQ06 recommends keeping REST: see "GQ06 result"; the owner decides)
+- **Status:** Rejected for GraphQL (GQ06, 2026-12-19, rule below); the REST BFF stays the API of record. Removal of the pilot is a follow-up the owner schedules.
 - **Date:** 2026-12-18
 - **Deciders:** project owner
 - **Design doc:** phase GQ, items GQ01 to GQ06 ("UI · To-do")
@@ -220,6 +220,31 @@ Decision input: best-case GraphQL saves 0 round trip(s) and 71 ms on the slow pr
 
 **Recommendation: no-go.** Keep the REST BFF as the API of record and fix Home with a bootstrap answer and compression.
 Do not migrate screens to GraphQL. Status stays "Proposed - measured" until the owner decides.
+
+### GQ06 decision (10 runs, 2026-12-19)
+
+**Rule:** go only if GraphQL cuts requests or bytes by at least 30% against REST on phone-size web with no worse time;
+otherwise no-go. **Method:** the same in-process script as above (`pnpm gq06:measure`, now with p90), 10 timed runs
+after 3 warm-up passes per arm at commit 0aee4fe2. `https://prod.taxfiller.localhost` did not answer from the host, so
+it could not be used. A browser spec at 375x812 was not written: the script already counts what the client requests,
+and the pilot has no GraphQL field for a questionnaire step. Bytes are wire bytes with gzip bodies; time is loopback
+median / p90 plus the modelled slow profile (400 ms round trip, 400 kbit/s). Synthetic fixtures; loopback time is noise.
+
+| Home, arm                          | Requests | Bytes (gzip) | Loopback ms median / p90 | Slow profile ms (gzip) |
+| ---------------------------------- | -------: | -----------: | ------------------------ | ---------------------: |
+| REST today                         |        7 |         6147 | 11.6 / 25.5              |                   1723 |
+| GraphQL, client gating order       |        5 |         4810 | 10.1 / 28.6              |                   1296 |
+| GraphQL, best case (flags + query) |        2 |         2230 | 18.6 / 50.9              |                    845 |
+| REST improved (model)              |        4 |         5771 | n/a                      |                    915 |
+
+Against REST today: the client's gating order cuts requests by 29% and gzip bytes by 22%, under the 30% bar. The best
+case cuts requests by 71% and bytes by 64% but is not what the client does (it still needs `me` and firm `me` first) and
+its loopback time is worse (median 18.6 against 11.6 ms; p90 50.9 against 25.5). The questionnaire step is one request
+either way (1 request, about 1.3 kB gzip, about 430 ms slow profile) and has no GraphQL arm, so it cannot favour GraphQL.
+A REST bootstrap answer plus compression gets 4 requests and 915 ms without a second contract.
+
+**Decision: no-go. Status Rejected.** Follow-ups are the to-dos under "Follow-up to-dos" (bootstrap answer, compression,
+removal of the pilot).
 
 ### Follow-up to-dos
 

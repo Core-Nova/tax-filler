@@ -40,6 +40,7 @@ export function summarize(values) {
   return {
     median: percentile(values, 50),
     p75: percentile(values, 75),
+    p90: percentile(values, 90),
     p95: percentile(values, 95),
   };
 }
@@ -122,11 +123,11 @@ const fmt = (n) => (Number.isFinite(n) ? n.toFixed(1) : '-');
 /** One markdown table of arm results. */
 export function renderTable(rows) {
   const head =
-    '| Arm | Requests | Round trips | Request bytes | Response bytes | With gzip bytes | Loopback ms (median / p75 / p95) | Slow profile ms (raw / gzip) |';
+    '| Arm | Requests | Round trips | Request bytes | Response bytes | With gzip bytes | Loopback ms (median / p75 / p90 / p95) | Slow profile ms (raw / gzip) |';
   const sep = '| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |';
   const body = rows.map((r) => {
     const t = r.time
-      ? `${fmt(r.time.median)} / ${fmt(r.time.p75)} / ${fmt(r.time.p95)}`
+      ? `${fmt(r.time.median)} / ${fmt(r.time.p75)} / ${fmt(r.time.p90)} / ${fmt(r.time.p95)}`
       : 'n/a (model)';
     return `| ${r.name} | ${r.requests} | ${r.rounds} | ${r.reqBytes} | ${r.resBytes} | ${r.gzBytes} | ${t} | ${Math.round(r.slowRaw)} / ${Math.round(r.slowGz)} |`;
   });

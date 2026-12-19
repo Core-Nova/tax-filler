@@ -33,7 +33,7 @@ test('percentile uses the nearest rank and handles small and empty samples', () 
   assert.equal(percentile(xs, 95), 29);
   assert.equal(percentile([7], 95), 7);
   assert.ok(Number.isNaN(percentile([], 50)));
-  assert.deepEqual(summarize([3, 1, 2]), { median: 2, p75: 3, p95: 3 });
+  assert.deepEqual(summarize([3, 1, 2]), { median: 2, p75: 3, p90: 3, p95: 3 });
 });
 
 test('request and response sizes count the head and the body', () => {
@@ -160,14 +160,14 @@ test('renderTable writes one markdown row per arm and n/a for a modelled time', 
     slowGz: 430,
   };
   const table = renderTable([
-    { name: 'A', ...base, time: { median: 1, p75: 2, p95: 3 } },
+    { name: 'A', ...base, time: { median: 1, p75: 2, p90: 2, p95: 3 } },
     { name: 'B', ...base, time: null },
   ]);
   const lines = table.split('\n');
   assert.equal(lines.length, 4);
   assert.match(
     lines[2],
-    /^\| A \| 1 \| 1 \| 2 \| 3 \| 4 \| 1\.0 \/ 2\.0 \/ 3\.0 \| 450 \/ 430 \|$/,
+    /^\| A \| 1 \| 1 \| 2 \| 3 \| 4 \| 1\.0 \/ 2\.0 \/ 2\.0 \/ 3\.0 \| 450 \/ 430 \|$/,
   );
   assert.match(lines[3], /n\/a \(model\)/);
 });
