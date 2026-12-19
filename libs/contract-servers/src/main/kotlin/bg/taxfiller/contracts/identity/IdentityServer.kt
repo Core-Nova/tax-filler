@@ -487,6 +487,12 @@ interface ListPendingBreakGlassEndpoint {
     fun listPendingBreakGlass(): BreakGlassList
 }
 
+/** `GET /v1/record-kinds` of identity-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/admin/users/{id}/sessions` of identity-service (`listUserSessions`). */
 interface ListUserSessionsEndpoint {
     @GetMapping("/admin/users/{id}/sessions")

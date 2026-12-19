@@ -755,6 +755,12 @@ interface ListProposalsEndpoint {
     ): ProposalPage
 }
 
+/** `GET /v1/record-kinds` of practice-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/related-people` of practice-service (`listRelatedPeople`). */
 interface ListRelatedPeopleEndpoint {
     @Suppress("LongParameterList") // the contract has this many parameters

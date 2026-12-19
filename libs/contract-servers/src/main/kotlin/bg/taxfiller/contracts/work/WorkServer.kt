@@ -900,6 +900,12 @@ interface ListPortalRequestsEndpoint {
     fun listPortalRequests(): PortalRequestList
 }
 
+/** `GET /v1/record-kinds` of work-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/requests` of work-service (`listRequests`). */
 interface ListRequestsEndpoint {
     @Suppress("LongParameterList") // the contract has this many parameters

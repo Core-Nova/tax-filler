@@ -116,6 +116,12 @@ interface ListAmlFilesEndpoint {
     ): AmlFilePage
 }
 
+/** `GET /v1/record-kinds` of compliance-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/training-log` of compliance-service (`listTrainingLog`). */
 interface ListTrainingLogEndpoint {
     @GetMapping("/training-log")

@@ -323,6 +323,12 @@ interface ListMessagesEndpoint {
     ): RecordPage
 }
 
+/** `GET /v1/record-kinds` of conversation-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/templates` of conversation-service (`listTemplates`). */
 interface ListTemplatesEndpoint {
     @Suppress("LongParameterList") // the contract has this many parameters

@@ -185,6 +185,12 @@ interface ListPaymentsEndpoint {
     ): PaymentPage
 }
 
+/** `GET /v1/record-kinds` of billing-service (`listRecordKinds`). */
+interface ListRecordKindsEndpoint {
+    @GetMapping("/record-kinds")
+    fun listRecordKinds(): RecordKindsPage
+}
+
 /** `GET /v1/statement-imports` of billing-service (`listStatementImports`). */
 interface ListStatementImportsEndpoint {
     @GetMapping("/statement-imports")
