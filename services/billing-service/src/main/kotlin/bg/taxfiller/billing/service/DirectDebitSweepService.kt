@@ -39,6 +39,8 @@ data class DebitParts(
     val events: BillingEventRecorder,
     val providers: PaymentProviders,
     val flags: FeatureFlags,
+    /** The provider's first answer to a collection (OP14): pending, or failed at once. */
+    val outcomes: AttemptOutcomes,
 )
 
 /**
@@ -185,10 +187,8 @@ class DirectDebitSweepService(
                 due.reference,
             )
         return try {
-            val ref = provider.charge(request)
-            transactions.inFirm(firm) {
-                parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.PENDING, clock.instant(), providerRef = ref))
-            }
+            val result = provider.charge(request)
+            transactions.inFirm(firm) { parts.outcomes.afterCharge(attempt, result) }
             true
         } catch (_: ProviderUnavailableException) {
             transactions.inFirm(firm) { parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.SCHEDULED, clock.instant())) }

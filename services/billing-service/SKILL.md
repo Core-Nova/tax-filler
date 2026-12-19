@@ -73,7 +73,8 @@ collection with its idempotency key, the provider's reference, the collection da
   (`provider`, `card` or `direct_debit`, reference = the provider's charge) and settles the invoice; `charge.failed`
   marks the attempt failed with its reason (`card_declined`, `insufficient_funds`, `expired_method`, `mandate_revoked`
   — which also retires the mandate —, `provider_unavailable`, `other`), writes a `system` history note
-  `payment_failed:<reason>` and asks `notify.requested` `billing.invoice.payment_failed` for the portal contacts. The
+  `payment_failed:<reason>` and asks `notify.requested` `billing.invoice.payment_failed` for the portal contacts
+  (`authentication_failed` too since OP14). The
   invoice's status never moves on a failure: it stays open (issued, partial or overdue). Charge outcomes are recorded
   while `firm.billing` is on even if `billing.saved_methods` was switched off meanwhile.
 - **Direct-debit sweep** (`DirectDebitSweepService`, hourly with the overdue sweep, `taxfiller.billing.direct-debit.*`):
@@ -88,6 +89,29 @@ collection with its idempotency key, the provider's reference, the collection da
 - **Settings.** `debitNoticeDays` (1–30, default 14 `[verify]` against the SEPA rulebook and the firm's mandate text).
 - The fake provider (`fake_setup_<id>`, `fake_charge_<attempt>` references, pages under
   `taxfiller.billing.payments.fake-setup-url`) moves no money; tests send its notices signed with a made-up key.
+
+## Provider outcomes and the sandbox provider (OP14, behind `billing.saved_methods` / `billing.direct_debit`)
+
+- **Port.** `PaymentProvider.charge` creates and confirms a charge and answers a `ChargeResult`: `pending` (the
+  webhook decides), `declined` (with the provider's code) or `action_required` (with the provider's page). One route
+  does both steps: `POST /v1/portal/invoices/{id}/charges` creates the attempt under the `Idempotency-Key`, then calls
+  the provider outside the transaction with that key `[A-OP14-1]`.
+- **Outcomes** (`AttemptOutcomes`, shared with the `charge.failed` notice): declined fails the attempt at once with the
+  code, the invoice keeps its status, a `payment_failed:<reason>` history line and `billing.invoice.payment_failed` to
+  the contacts (ids only); action required makes the attempt `requires_action` with `actionUrl` (kept only in that
+  status; the attempt stays open, so a second charge is 409 `payment_in_progress`), and the webhook's
+  `charge.succeeded` / `charge.failed` (`authentication_failed`) ends it. A direct-debit collection has nobody to finish a
+  step: action required fails it with `authentication_failed`.
+- **Sandbox** (`SandboxPaymentProvider`, `provider: sandbox`, needs the webhook secret): a provider's test mode in
+  the service. Test tokens `sandbox_succeeds`, `sandbox_declined`, `sandbox_needs_action`, `sandbox_fails_later`,
+  `sandbox_unavailable` (`SandboxTokens`) decide every charge; charges are idempotent on the key; its notices (the fake
+  provider's shapes, `sandbox_evt_<uuid>` event ids) wait in memory and `SandboxNoticeDelivery` posts them, signed at
+  delivery, through `PaymentWebhookService.receive` (timer `SandboxNoticeScheduler`, every
+  `sandbox-delivery-ms`); a refused one is retried up to 5 times. Only the configured provider is known, so with the
+  sandbox the `fake` webhook is 404 and the other way round.
+- **Real provider**: not written; the seam and what the owner decides are in the README ("A real payment provider").
+- Not built: the BFF and client handling of `requires_action`, a development route to finish the sandbox's steps by
+  hand.
 
 ## Statement matching (AF41c, flag `billing.statement_matching`)
 
@@ -282,6 +306,9 @@ events, portal contacts, relay without texts or amounts), `HttpEngagementFeesTes
 permissions, restricted clients, paging, reminders), `PortalAndWebhookTest` (a contact's invoices by client group and
 entity, members refused, checkout and reuse, signed notices once, other event types, refused calls),
 `OverdueAndSettingsTest` (the sweep once with event and notices, overdue days and pause, deactivated issuer, settings
-defaults and changes, the first number), `SavedMethodTest` (activation, hints and replacement, permissions, an idempotent charge settled by its notice, a failed charge with history and notice, unusable methods, refused notices), `DirectDebitTest` (scheduling with pre-notification, collection on the day, failure back to open, partial payments, removal and revoked mandates, the notice days setting), `SavedMethodFlagOffTest` (404s and no sweep with only `firm.billing`), `InvoiceLifecycleIntegrationTest` (TP04a: exact cent sums, races on one version for payments and credits, per-firm gap-free numbering with credit notes, other firm and role refusals). Against the local PostgreSQL `billing` database, each JVM in a throwaway
+defaults and changes, the first number), `SavedMethodTest` (activation, hints and replacement, permissions, an idempotent charge settled by its notice, a failed charge with history and notice, unusable methods, refused notices), `DirectDebitTest` (scheduling with pre-notification, collection on the day, failure back to open, partial payments, removal and revoked mandates, the notice days setting), `SavedMethodFlagOffTest` (404s and no sweep with only `firm.billing`), `SandboxPaymentFlowTest` (OP14: success, decline
+at once, the customer's step finished or not, failure later, replayed, old and badly signed notices, other firms and
+contacts without the right, an unreachable provider, a declined collection), `SandboxPaymentProviderTest`,
+`HmacWebhookSignatureTest`, `InvoiceLifecycleIntegrationTest` (TP04a: exact cent sums, races on one version for payments and credits, per-firm gap-free numbering with credit notes, other firm and role refusals). Against the local PostgreSQL `billing` database, each JVM in a throwaway
 schema; practice-service is a fake (`FakeEngagementFees`), the provider the fake with a made-up secret; made-up texts and
 random UUIDs only.

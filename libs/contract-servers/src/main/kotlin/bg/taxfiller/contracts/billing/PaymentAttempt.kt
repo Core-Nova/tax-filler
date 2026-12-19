@@ -18,6 +18,7 @@ data class PaymentAttempt(
     val amount: Money,
     val collectOn: LocalDate? = null,
     val failureReason: String? = null,
+    val actionUrl: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
 )

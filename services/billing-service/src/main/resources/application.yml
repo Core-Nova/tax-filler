@@ -58,9 +58,17 @@ taxfiller:
       # days from the issue date to the due date when a draft names no due date (a product default, the demo's 14 days)
       payment-term-days: ${BILLING_PAYMENT_TERM_DAYS:14}
     payments:
-      # The provider of the portal's checkouts. Only `fake` exists (no money moves, no card data anywhere) until a real
-      # payment service provider is chosen; it is another PaymentProvider behind the same webhook.
+      # The provider of the portal's checkouts, saved methods and charges: `fake` (no money moves, no card data anywhere;
+      # outcomes only from notices a test posts) or `sandbox` (OP14: a provider's test mode inside the service, outcomes
+      # by test token, its own signed notices posted to the webhook; needs webhook-secret). No real provider exists
+      # until the owner chooses one; it is another PaymentProvider behind the same webhook (README, "A real payment
+      # provider").
       provider: ${BILLING_PAYMENT_PROVIDER:fake}
+      # the sandbox's page for the customer's extra step (3-D Secure); development only
+      sandbox-action-url: ${BILLING_SANDBOX_ACTION_URL:https://pay.taxfiller.localhost/action}
+      # how often the sandbox's waiting notices are posted to the webhook, and whether a timer does it at all
+      sandbox-delivery-ms: 1000
+      sandbox-auto-deliver: true
       fake-checkout-url: ${BILLING_FAKE_CHECKOUT_URL:https://pay.taxfiller.localhost/checkout}
       # the fake provider's pages that save a card or a direct-debit mandate (AF40; development only)
       fake-setup-url: ${BILLING_FAKE_SETUP_URL:https://pay.taxfiller.localhost/setup}

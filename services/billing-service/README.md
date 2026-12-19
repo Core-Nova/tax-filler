@@ -4,7 +4,8 @@ The firm invoicing module (AX10): a firm's invoices to its client groups with li
 (practice-service) and from extra work, VAT per line, the firm's 10-digit number series, issue and lock, credit notes
 instead of edits, extra work and write-offs, on the record pattern of [libs/records](../../libs/records/README.md);
 issuing tells work-service to move the billed filed jobs to `invoiced`. Payments recorded by hand or reported by the
-payment provider's signed webhook, the portal's invoices and checkout (a fake provider until a real one is chosen),
+payment provider's signed webhook, the portal's invoices and checkout (a fake provider, or the in-process `sandbox`
+provider that behaves like a provider's test mode, OP14, until a real one is chosen),
 reminders, an hourly overdue sweep, saved cards and direct-debit mandates with off-session charges and scheduled
 collections (AF40, behind flags) and the firm's billing settings, including "pause on overdue" that work-service
 follows; the platform's own checkout for taxpayers is a later module. The invoice rules are `[verify]`
@@ -40,7 +41,8 @@ the webhook is signed with a made-up key.
 | `BILLING_DOCUMENT_URL`                                     | `http://localhost:8085`                                               | document-service, read with a partner's token for the firm's own statement (AF41c) |
 | `BILLING_VAT_RATES`, `BILLING_DEFAULT_VAT_RATE`            | `20,0`, `20`                                                          | VAT rates a line may carry and the default `[verify]`                          |
 | `BILLING_PAYMENT_TERM_DAYS`                                | `14`                                                                  | Default days from issue to due (a firm's own setting wins)                     |
-| `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                | Provider of the portal's checkouts (only `fake`: no money moves)               |
+| `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                | `fake` or `sandbox` (OP14, test mode in the service); no money moves with either |
+| `BILLING_SANDBOX_ACTION_URL`                               | `https://pay.taxfiller.localhost/action`                              | Where the sandbox's page for the customer's extra step would live (OP14)       |
 | `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                            | Where the fake provider's checkout pages live                                  |
 | `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                               | Where the fake provider's pages to save a card or mandate live (AF40)          |
 | `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                 | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call       |
@@ -55,10 +57,54 @@ the webhook is signed with a made-up key.
 `PaymentWebhookController`, `SavedMethodController`, `SettingsController`, `RecordEndpoints`, `RequestProblems`), `service/` (query, command,
 transition, the record loader, `InvoiceRules`, `InvoiceLines`, `InvoiceIssuing`, `ExtraWorkRules`, `ExtraWorkBilling`,
 `InvoiceSettlement`, `PaymentService`, `PortalInvoiceService`, `PaymentWebhookService`, `OverdueSweepService`,
-`SavedMethodService`, `SavedMethodCharges`, `SavedMethodNotices`, `DirectDebitSweepService`,
+`SavedMethodService`, `SavedMethodCharges`, `SavedMethodNotices`, `AttemptOutcomes`, `SandboxNoticeDelivery`,
+`DirectDebitSweepService`,
 `BillingSettingsService`, client references, the access projection), `repository/` (`JdbcRecordRepository`, the number
 series, `JdbcPaymentRepository`, `JdbcSettingsRepository`, `JdbcPortalRepository`, `JdbcSavedMethodRepository`), `client/` (`HttpEngagementFees`,
-`FakePaymentProvider`, `FakeNotices`, `HmacWebhookSignature`), `entity/`, `dto/`, `model/` (record kinds and state machines, caller,
+`FakePaymentProvider`, `FakeNotices`, `HmacWebhookSignature`, `SandboxPaymentProvider`), `entity/`, `dto/`, `model/` (record kinds and state machines, caller,
 ports, payments, `InvoiceMath`, `InvoicePolicy`, problems), `mapper/`, `event/` (outbox events, consumers, relay and
 sweep timers), `config/`.
-Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`).
+Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`; V6:
+`requires_action`, `authentication_failed`, `action_url`).
+
+## The sandbox provider (OP14)
+
+`BILLING_PAYMENT_PROVIDER=sandbox` (with `BILLING_PAYMENT_WEBHOOK_SECRET` set: the sandbox signs its own notices with
+it) runs a provider's test mode inside the service. No money moves and no card data exists anywhere. The saved method's
+test token decides each charge (`SandboxTokens`):
+
+| Token                  | Charge                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `sandbox_succeeds`     | pending; `charge.succeeded` follows through the webhook and the invoice is paid           |
+| `sandbox_declined`     | declined at once (`card_declined`); the invoice stays open, the contacts are told         |
+| `sandbox_needs_action` | `requires_action` with the page of the customer's step (3-D Secure); the step's outcome follows |
+| `sandbox_fails_later`  | pending; `charge.failed` (`insufficient_funds`) follows through the webhook               |
+| `sandbox_unavailable`  | the provider cannot be reached (503 `provider_unavailable`)                               |
+
+The sandbox's notices wait in memory (lost on restart) and a timer posts them to `/v1/webhooks/payments/sandbox` every
+second (`sandbox-delivery-ms`; off with `sandbox-auto-deliver: false`, as the tests do), so they pass the same size,
+signature, time window and once-per-event checks as a real provider's. What the provider's hosted pages and test
+dashboard would do are methods of `SandboxPaymentProvider` (`completeSetup`, `failSetup`, `completeCheckout`,
+`completeAction`); no route calls them yet, so a person trying it by hand needs the follow-up below.
+
+## A real payment provider (owner decision)
+
+No real provider is wired and none was guessed at. A real one is another `PaymentProvider` in `client/`, added at the
+seam marked `REAL PROVIDER SEAM` in `config/PaymentConfig.kt` under its own name (that name is also the webhook's
+`{provider}`). It must:
+
+- open hosted checkouts and hosted setup pages (PCI SAQ-A: card numbers and IBANs are typed only on the provider's
+  pages), and hand back the provider's own references;
+- charge a saved method off-session with the attempt's idempotency key and answer a `ChargeResult`: pending, declined
+  (with the provider's code mapped to `FailureReasons`) or action required (with the provider's page);
+- verify the provider's own webhook signature scheme (its header names, its signed content, its time window) in constant
+  time, and read its events into `CheckoutNotice`, `SetupNotice` and `ChargeNotice` with the provider's event id, which
+  the service takes once;
+- detach a replaced or removed method at the provider;
+- never log a body, a token or anything the customer typed.
+
+The owner must decide: the provider (and so its fees, payouts and SEPA support); its test and live API keys and the
+webhook secret (as `BILLING_PAYMENT_WEBHOOK_SECRET` or the provider's own scheme, from a Secret); the SEPA direct-debit
+texts (mandate wording, pre-notification days `[verify]`, creditor identifier); and whether the sandbox may run in
+staging. Follow-ups: the BFF and client screens for the customer's step (`actionUrl`) and the attempt statuses, a
+development-only route or page that finishes the sandbox's steps by hand, and the platform billing module's checkout.

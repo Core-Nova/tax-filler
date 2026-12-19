@@ -3,12 +3,14 @@ package bg.taxfiller.billing.config
 import bg.taxfiller.billing.client.FakePages
 import bg.taxfiller.billing.client.FakePaymentProvider
 import bg.taxfiller.billing.client.HmacWebhookSignature
+import bg.taxfiller.billing.client.SandboxPaymentProvider
 import bg.taxfiller.billing.event.BillingEventRecorder
 import bg.taxfiller.billing.event.DebitSweepScheduler
 import bg.taxfiller.billing.event.SweepScheduler
 import bg.taxfiller.billing.mapper.PaymentDtoMapper
 import bg.taxfiller.billing.model.FeatureFlags
 import bg.taxfiller.billing.model.InvoicePolicy
+import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
@@ -34,6 +36,7 @@ import bg.taxfiller.billing.service.WebhookParts
 import bg.taxfiller.billing.service.WebhookSettings
 import bg.taxfiller.web.authz.PermissionGuard
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -66,16 +69,30 @@ class PaymentConfig {
         clock: Clock,
     ): BillingSettingsService = BillingSettingsService(settings, JdbcInvoiceNumberSeries(jdbc), transactions, policy, clock)
 
-    /** The providers by name: the fake one (no money moves) until a real provider is chosen. */
+    /**
+     * The configured provider (`taxfiller.billing.payments.provider`): `fake` (no money moves) or `sandbox` (OP14, a
+     * provider's test mode in this process, wired in [SandboxConfig]). Only the configured one is known, so the webhook
+     * of any other answers 404.
+     */
     @Bean
     fun paymentProviders(
         props: BillingProperties,
         json: ObjectMapper,
+        sandbox: ObjectProvider<SandboxPaymentProvider>,
     ): PaymentProviders {
-        val pages = FakePages(props.payments.fakeCheckoutUrl, props.payments.fakeSetupUrl)
-        val fake = FakePaymentProvider(pages, HmacWebhookSignature(props.payments.webhookSecret), json)
-        require(props.payments.provider == fake.name) { "unknown payment provider '${props.payments.provider}'" }
-        return PaymentProviders(listOf(fake))
+        val configured: PaymentProvider =
+            when (props.payments.provider) {
+                FakePaymentProvider.NAME -> {
+                    val pages = FakePages(props.payments.fakeCheckoutUrl, props.payments.fakeSetupUrl)
+                    FakePaymentProvider(pages, HmacWebhookSignature(props.payments.webhookSecret), json)
+                }
+                SandboxPaymentProvider.NAME -> sandbox.getObject()
+                // REAL PROVIDER SEAM (OP14): a real provider's adapter is another PaymentProvider in client/, wired
+                // here under its own name once the owner has chosen the provider (services/billing-service/README.md,
+                // "A real payment provider").
+                else -> throw IllegalStateException("unknown payment provider '${props.payments.provider}'")
+            }
+        return PaymentProviders(listOf(configured))
     }
 
     @Bean

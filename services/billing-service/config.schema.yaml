@@ -60,8 +60,15 @@ keys:
     { property: taxfiller.billing.invoices.default-vat-rate, type: string, default: '20' }
   BILLING_PAYMENT_TERM_DAYS:
     { property: taxfiller.billing.invoices.payment-term-days, type: int, default: '14' }
+  # `fake` or `sandbox` (OP14, a provider's test mode in the service); a real provider is an owner decision
   BILLING_PAYMENT_PROVIDER:
     { property: taxfiller.billing.payments.provider, type: string, default: 'fake' }
+  BILLING_SANDBOX_ACTION_URL:
+    {
+      property: taxfiller.billing.payments.sandbox-action-url,
+      type: url,
+      default: 'https://pay.taxfiller.localhost/action',
+    }
   BILLING_FAKE_CHECKOUT_URL:
     {
       property: taxfiller.billing.payments.fake-checkout-url,

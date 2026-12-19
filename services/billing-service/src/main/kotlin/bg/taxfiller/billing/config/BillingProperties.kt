@@ -30,8 +30,18 @@ data class BillingProperties(
 ) {
     /** The payment provider portal checkouts go to and its webhook (`/v1/webhooks/payments/{provider}`). */
     data class Payments(
-        /** The provider of new checkouts; only `fake` (no money moves) exists until a real provider is chosen. */
+        /**
+         * The provider of new checkouts, saved methods and charges: `fake` (no money moves; outcomes only from notices
+         * a test sends) or `sandbox` (OP14: a provider's test mode in this process, outcomes by test token). No real
+         * provider exists until the owner chooses one.
+         */
         val provider: String = "fake",
+        /** Where the sandbox's page for the customer's extra step (3-D Secure) would live (development only, OP14). */
+        val sandboxActionUrl: String = "https://pay.taxfiller.localhost/action",
+        /** How often the sandbox's waiting notices are posted to the webhook. */
+        val sandboxDeliveryMs: Long = 1000,
+        /** Whether a timer posts the sandbox's notices; tests switch it off and deliver them themselves. */
+        val sandboxAutoDeliver: Boolean = true,
         /** Where the fake provider's checkout pages live (development only). */
         val fakeCheckoutUrl: String = "https://pay.taxfiller.localhost/checkout",
         /** Where the fake provider's pages that save a card or a direct-debit mandate live (development only, AF40). */

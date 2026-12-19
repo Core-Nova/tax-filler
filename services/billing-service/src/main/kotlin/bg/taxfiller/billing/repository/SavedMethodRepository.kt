@@ -77,7 +77,7 @@ interface AttemptStore {
         id: UUID,
     ): PaymentAttempt?
 
-    /** The scheduled or pending attempt of [invoiceId], if any (at most one at a time). */
+    /** The scheduled, pending or requires-action attempt of [invoiceId], if any (at most one at a time). */
     fun openOf(
         firmId: UUID,
         invoiceId: UUID,
@@ -120,6 +120,8 @@ data class AttemptChange(
     val reason: String? = null,
     val providerRef: String? = null,
     val amount: BigDecimal? = null,
+    /** OP14: the provider's page for the customer's extra step; kept only while the attempt is `requires_action`. */
+    val actionUrl: String? = null,
 )
 
 /** What the direct-debit sweep reads (AF40). */

@@ -60,6 +60,8 @@ data class PaymentAttemptData(
     val amount: MoneyData,
     val collectOn: LocalDate? = null,
     val failureReason: String? = null,
+    /** OP14: the payment provider's page where the customer finishes the payment, while `requires_action`. */
+    val actionUrl: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
 )

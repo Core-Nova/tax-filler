@@ -1,6 +1,7 @@
 package bg.taxfiller.billing.client
 
 import bg.taxfiller.billing.model.ChargeRequest
+import bg.taxfiller.billing.model.ChargeResult
 import bg.taxfiller.billing.model.CheckoutNotice
 import bg.taxfiller.billing.model.CheckoutRequest
 import bg.taxfiller.billing.model.CheckoutStart
@@ -36,6 +37,12 @@ class HmacWebhookSignature(
         val sent = runCatching { HexFormat.of().parseHex(signature.trim()) }.getOrNull() ?: return false
         return MessageDigest.isEqual(sign(secret, timestamp, body), sent)
     }
+
+    /** The hex `X-Signature` this key gives [body] sent at [timestamp] (the sandbox signs its own notices, OP14). */
+    fun signHex(
+        timestamp: String,
+        body: ByteArray,
+    ): String = HexFormat.of().formatHex(sign(secret, timestamp, body))
 
     companion object {
         private const val ALGORITHM = "HmacSHA256"
@@ -76,7 +83,7 @@ class FakePaymentProvider(
     override fun startSetup(request: SetupRequest): SetupStart =
         SetupStart("fake_setup_${request.methodId}", "${pages.setup.trimEnd('/')}/${request.methodId}")
 
-    override fun charge(request: ChargeRequest): String = "fake_charge_${request.attemptId}"
+    override fun charge(request: ChargeRequest): ChargeResult = ChargeResult.pending("fake_charge_${request.attemptId}")
 
     override fun detach(providerToken: String) = Unit
 

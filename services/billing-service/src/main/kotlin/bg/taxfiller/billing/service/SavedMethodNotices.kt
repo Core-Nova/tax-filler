@@ -1,7 +1,5 @@
 package bg.taxfiller.billing.service
 
-import bg.taxfiller.billing.event.BillingEventRecorder
-import bg.taxfiller.billing.event.NotifyCommand
 import bg.taxfiller.billing.model.AttemptKinds
 import bg.taxfiller.billing.model.AttemptStatus
 import bg.taxfiller.billing.model.Caller
@@ -22,14 +20,9 @@ import bg.taxfiller.billing.model.SetupNotice
 import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.repository.AttemptChange
 import bg.taxfiller.billing.repository.AttemptStore
-import bg.taxfiller.billing.repository.PortalDirectory
 import bg.taxfiller.billing.repository.ProviderEvents
 import bg.taxfiller.billing.repository.SavedMethodStore
-import bg.taxfiller.records.HistoryKind
-import bg.taxfiller.records.HistoryLine
-import bg.taxfiller.records.RecordRef
 import bg.taxfiller.web.NotFoundException
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -40,9 +33,9 @@ data class NoticeParts(
     val attempts: AttemptStore,
     val seen: ProviderEvents,
     val settlement: InvoiceSettlement,
-    val directory: PortalDirectory,
-    val events: BillingEventRecorder,
     val flags: FeatureFlags,
+    /** A failed charge's consequences, shared with charges declined at once (OP14). */
+    val outcomes: AttemptOutcomes,
 )
 
 /**
@@ -54,11 +47,10 @@ data class NoticeParts(
  * - `setup.succeeded`: a pending method becomes active with the provider's token and hints (a mandate needs its
  *   reference, else 400); the client group's older active method of that kind is removed and its scheduled
  *   collections cancelled. `setup.failed`: the pending method is removed.
- * - `charge.succeeded`: a pending attempt records the payment (`provider`, `card` or `direct_debit`, the provider's
- *   reference) and settles the invoice as a checkout does. `charge.failed`: the attempt fails with the reason code; the
- *   invoice stays unpaid (issued, partial or overdue: "back to open"), its history gets a `system` line
- *   `payment_failed:<reason>` and the client group's portal contacts are notified (`billing.invoice.payment_failed`,
- *   ids only). A revoked mandate is removed.
+ * - `charge.succeeded`: a pending or requires-action attempt (OP14) records the payment (`provider`, `card` or
+ *   `direct_debit`, the provider's reference) and settles the invoice as a checkout does. `charge.failed`: [AttemptOutcomes] (the attempt fails with
+ *   the reason code, the invoice stays unpaid, a history line and a notice to the portal contacts; a revoked mandate is
+ *   removed).
  */
 class SavedMethodNotices(
     core: RecordCore,
@@ -104,7 +96,7 @@ class SavedMethodNotices(
                     throw ValidationFailedException(MANDATE, "required")
                 }
                 val older = parts.methods.active(firm, method.clientId, method.kind)
-                older?.let { retire(it, now) }
+                older?.let { parts.outcomes.retire(it, now) }
                 parts.methods.activate(firm, method.id, details, now)
                 listOfNotNull(older?.providerToken)
             }
@@ -124,10 +116,10 @@ class SavedMethodNotices(
         val firm = found.firmId
         if (!parts.seen.firstTime(firm, provider.name, notice.eventId, clock.instant())) return
         val attempt = parts.attempts.attemptForUpdate(firm, found.id) ?: throw NotFoundException()
-        if (attempt.status != AttemptStatus.PENDING) return
+        if (attempt.status !in AttemptStatus.AWAITING_PROVIDER) return
         when (notice.type) {
             ProviderNotice.CHARGE_SUCCEEDED -> succeeded(attempt, notice)
-            ProviderNotice.CHARGE_FAILED -> failed(attempt, FailureReasons.of(notice.failureCode))
+            ProviderNotice.CHARGE_FAILED -> parts.outcomes.fail(attempt, FailureReasons.of(notice.failureCode))
             else -> Unit
         }
     }
@@ -145,32 +137,6 @@ class SavedMethodNotices(
         parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.SUCCEEDED, clock.instant()))
     }
 
-    private fun failed(
-        attempt: PaymentAttempt,
-        reason: String,
-    ) {
-        val firm = attempt.firmId
-        val now = clock.instant()
-        parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.FAILED, now, reason))
-        if (reason == FailureReasons.MANDATE_REVOKED) parts.methods.find(firm, attempt.methodId)?.let { retire(it, now) }
-        val invoice = store.reader.find(InvoiceKind.table, firm, attempt.invoiceId)?.let(store.rows::toModel) ?: return
-        val line = HistoryLine(now, Caller.system(firm).actorId, HistoryKind.SYSTEM, note = "$FAILED_NOTE:$reason")
-        store.activity.add(RecordRef(firm, InvoiceKind.type, invoice.id), line)
-        val contacts = parts.directory.contacts(firm, attempt.clientId, PaymentService.entityOf(invoice))
-        if (contacts.isEmpty()) return
-        val refs = mapOf(PaymentService.INVOICE_ID to invoice.id.toString(), PaymentService.CLIENT_ID to attempt.clientId.toString())
-        parts.events.notifyRequested(null, NotifyCommand(firm, PAYMENT_FAILED_EVENT, contacts, refs))
-    }
-
-    /** An active method is no longer used: removed by the system, its scheduled collections cancelled. */
-    private fun retire(
-        method: SavedMethod,
-        now: Instant,
-    ) {
-        parts.methods.remove(method.firmId, method.id, Caller.system(method.firmId).actorId, now)
-        parts.attempts.cancelScheduled(method.firmId, method.id, FailureReasons.METHOD_REMOVED, now)
-    }
-
     private fun enabled(
         firm: UUID,
         flag: String?,
@@ -181,9 +147,6 @@ class SavedMethodNotices(
     }
 
     companion object {
-        /** The notification key of a failed payment with a saved method, to the client group's portal contacts. */
-        const val PAYMENT_FAILED_EVENT = "billing.invoice.payment_failed"
-        private const val FAILED_NOTE = "payment_failed"
         private const val METHOD = "method"
         private const val MANDATE = "method.mandateReference"
         private val SOFIA: ZoneId = ZoneId.of("Europe/Sofia")

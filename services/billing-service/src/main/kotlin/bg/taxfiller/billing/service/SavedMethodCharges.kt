@@ -28,8 +28,10 @@ import java.util.UUID
  * `portal.pay` on the invoice. The contact's `Idempotency-Key` makes a repeat answer the same attempt (another invoice
  * or method with the same key is 422 `idempotency_key_reused`) and is the provider's idempotency key too, so a payment
  * is asked for once. One open attempt per invoice (409 `payment_in_progress`); the card must be active and of the
- * invoice's client group (422 `method_not_usable`). The outcome comes through the signed webhook
- * ([SavedMethodNotices]); until then the attempt is `pending` and the invoice unchanged. The provider is called outside
+ * invoice's client group (422 `method_not_usable`). The provider's first answer is applied by [AttemptOutcomes]
+ * (OP14): pending, declined at once (the attempt fails with the code, the invoice unchanged), or `requires_action` with
+ * the provider's page for the customer's step. The outcome of a pending or requires-action attempt comes through the
+ * signed webhook ([SavedMethodNotices]); until then the invoice is unchanged. The provider is called outside
  * the transaction; unreachable, the attempt fails with `provider_unavailable` and the answer is 503.
  */
 class SavedMethodCharges(
@@ -37,6 +39,7 @@ class SavedMethodCharges(
     private val settlement: InvoiceSettlement,
     private val portal: PortalInvoiceService,
     private val parts: SavedMethodParts,
+    private val outcomes: AttemptOutcomes,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -65,7 +68,7 @@ class SavedMethodCharges(
                 key.toString(),
                 plan.reference,
             )
-        val ref =
+        val result =
             try {
                 provider.charge(request)
             } catch (e: ProviderUnavailableException) {
@@ -78,10 +81,7 @@ class SavedMethodCharges(
                 }
                 throw e
             }
-        transactions.inFirm(firm) {
-            parts.attempts.move(firm, plan.attempt.id, AttemptChange(AttemptStatus.PENDING, clock.instant(), providerRef = ref))
-        }
-        return plan.attempt.copy(providerRef = ref)
+        return transactions.inFirm(firm) { outcomes.afterCharge(plan.attempt, result) }
     }
 
     /** The attempts of an invoice the contact may see, newest first (`portal.read` decided before the handler). */

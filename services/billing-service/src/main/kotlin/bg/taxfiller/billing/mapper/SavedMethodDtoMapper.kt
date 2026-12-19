@@ -43,6 +43,7 @@ class SavedMethodDtoMapper {
             amount = MoneyData(InvoiceMath.text(attempt.amount), attempt.currency),
             collectOn = attempt.collectOn,
             failureReason = attempt.failureReason,
+            actionUrl = attempt.actionUrl,
             createdAt = attempt.createdAt,
             updatedAt = attempt.updatedAt,
         )

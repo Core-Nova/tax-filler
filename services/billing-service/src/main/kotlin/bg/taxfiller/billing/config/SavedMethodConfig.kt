@@ -7,6 +7,7 @@ import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
 import bg.taxfiller.billing.repository.JdbcPortalRepository
 import bg.taxfiller.billing.repository.JdbcSavedMethodRepository
+import bg.taxfiller.billing.service.AttemptOutcomes
 import bg.taxfiller.billing.service.BillingSettingsService
 import bg.taxfiller.billing.service.DebitParts
 import bg.taxfiller.billing.service.DirectDebitSweepService
@@ -50,7 +51,15 @@ class SavedMethodConfig {
         settlement: InvoiceSettlement,
         portal: PortalInvoiceService,
         parts: SavedMethodParts,
-    ): SavedMethodCharges = SavedMethodCharges(core, settlement, portal, parts)
+        outcomes: AttemptOutcomes,
+    ): SavedMethodCharges = SavedMethodCharges(core, settlement, portal, parts, outcomes)
+
+    @Bean
+    fun attemptOutcomes(
+        core: RecordCore,
+        parts: SavedMethodParts,
+        events: BillingEventRecorder,
+    ): AttemptOutcomes = AttemptOutcomes(core, parts.methods, parts.attempts, parts.directory, events)
 
     @Bean
     fun savedMethodNotices(
@@ -58,10 +67,12 @@ class SavedMethodConfig {
         parts: SavedMethodParts,
         payments: JdbcPaymentRepository,
         settlement: InvoiceSettlement,
-        events: BillingEventRecorder,
+        outcomes: AttemptOutcomes,
     ): SavedMethodNotices =
-        SavedMethodNotices(core, NoticeParts(parts.methods, parts.attempts, payments, settlement, parts.directory, events, parts.flags))
+        SavedMethodNotices(core, NoticeParts(parts.methods, parts.attempts, payments, settlement, parts.flags, outcomes))
 
+    // a wiring method: each parameter is one bean the sweep's parts hold
+    @Suppress("LongParameterList")
     @Bean
     fun debitParts(
         parts: SavedMethodParts,
@@ -69,8 +80,20 @@ class SavedMethodConfig {
         settlement: InvoiceSettlement,
         settings: BillingSettingsService,
         events: BillingEventRecorder,
+        outcomes: AttemptOutcomes,
     ): DebitParts =
-        DebitParts(saved, parts.methods, parts.attempts, settlement, settings, parts.directory, events, parts.providers, parts.flags)
+        DebitParts(
+            saved,
+            parts.methods,
+            parts.attempts,
+            settlement,
+            settings,
+            parts.directory,
+            events,
+            parts.providers,
+            parts.flags,
+            outcomes,
+        )
 
     @Bean
     fun directDebitSweepService(

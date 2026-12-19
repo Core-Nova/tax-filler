@@ -80,9 +80,15 @@ object AttemptKinds {
 object AttemptStatus {
     const val SCHEDULED = "scheduled"
     const val PENDING = "pending"
+
+    /** OP14: the provider asked for a customer step (3-D Secure); the outcome comes through the webhook. */
+    const val REQUIRES_ACTION = "requires_action"
     const val SUCCEEDED = "succeeded"
     const val FAILED = "failed"
     const val CANCELLED = "cancelled"
+
+    /** Waiting for the provider's notice: a webhook outcome is taken only in these. */
+    val AWAITING_PROVIDER = setOf(PENDING, REQUIRES_ACTION)
 }
 
 /** Why an attempt failed or was cancelled (codes only; the provider's own text is never kept). */
@@ -91,10 +97,13 @@ object FailureReasons {
     const val INSUFFICIENT_FUNDS = "insufficient_funds"
     const val EXPIRED_METHOD = "expired_method"
     const val MANDATE_REVOKED = "mandate_revoked"
+
+    /** OP14: the customer did not finish the provider's extra step (3-D Secure), or the step failed. */
+    const val AUTHENTICATION_FAILED = "authentication_failed"
     const val PROVIDER_UNAVAILABLE = "provider_unavailable"
     const val METHOD_REMOVED = "method_removed"
     const val OTHER = "other"
-    private val FROM_PROVIDER = setOf(CARD_DECLINED, INSUFFICIENT_FUNDS, EXPIRED_METHOD, MANDATE_REVOKED)
+    private val FROM_PROVIDER = setOf(CARD_DECLINED, INSUFFICIENT_FUNDS, EXPIRED_METHOD, MANDATE_REVOKED, AUTHENTICATION_FAILED)
 
     /** A provider's failure code as one of ours (`other` for anything unknown). */
     fun of(code: String?): String = code?.takeIf { it in FROM_PROVIDER } ?: OTHER
@@ -120,6 +129,8 @@ data class PaymentAttempt(
     val collectOn: LocalDate? = null,
     val notifiedOn: LocalDate? = null,
     val failureReason: String? = null,
+    /** OP14: the provider's page where the customer finishes the payment, while the attempt is `requires_action`. */
+    val actionUrl: String? = null,
 )
 
 /** What the service asks the provider to save: [methodId] comes back in the webhook as `setupId`. */

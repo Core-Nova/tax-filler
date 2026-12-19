@@ -169,7 +169,7 @@ class JdbcSavedMethodRepository(
         invoiceId: UUID,
     ): PaymentAttempt? =
         oneAttempt(
-            "select * from payment_attempt where firm_id = ? and invoice_id = ? and status in ('scheduled', 'pending')",
+            "select * from payment_attempt where firm_id = ? and invoice_id = ? and status in ('scheduled', 'pending', 'requires_action')",
             firmId,
             invoiceId,
         )
@@ -193,9 +193,19 @@ class JdbcSavedMethodRepository(
         jdbc
             .sql(
                 "update payment_attempt set status = ?, updated_at = ?, failure_reason = coalesce(?, failure_reason), " +
-                    "provider_ref = coalesce(?, provider_ref), amount = coalesce(?, amount) where firm_id = ? and id = ?",
-            ).params(change.status, Timestamp.from(change.at), change.reason, change.providerRef, change.amount, firmId, id)
-            .update()
+                    "provider_ref = coalesce(?, provider_ref), amount = coalesce(?, amount), " +
+                    "action_url = case when ? = 'requires_action' then coalesce(?, action_url) end where firm_id = ? and id = ?",
+            ).params(
+                change.status,
+                Timestamp.from(change.at),
+                change.reason,
+                change.providerRef,
+                change.amount,
+                change.status,
+                change.actionUrl,
+                firmId,
+                id,
+            ).update()
     }
 
     override fun collectionsDue(
@@ -246,7 +256,8 @@ class JdbcSavedMethodRepository(
                     "where i.firm_id = ? and i.status in ('issued', 'partial', 'overdue') and i.data ->> 'kind' = 'invoice' " +
                     "and (i.data ->> 'dueDate') is not null and not exists (select 1 from payment_attempt a " +
                     "where a.firm_id = i.firm_id and a.invoice_id = i.id " +
-                    "and ((a.kind = 'collection' and a.status <> 'cancelled') or a.status in ('scheduled', 'pending'))) " +
+                    "and ((a.kind = 'collection' and a.status <> 'cancelled') " +
+                    "or a.status in ('scheduled', 'pending', 'requires_action'))) " +
                     "order by i.data ->> 'dueDate', i.id limit ?",
             ).params(firmId, limit)
             .query { rs, _ -> rs.getObject(1, UUID::class.java) }
@@ -332,5 +343,6 @@ class JdbcSavedMethodRepository(
             collectOn = rs.getDate("collect_on")?.toLocalDate(),
             notifiedOn = rs.getDate("notified_on")?.toLocalDate(),
             failureReason = rs.getString("failure_reason"),
+            actionUrl = rs.getString("action_url"),
         )
 }

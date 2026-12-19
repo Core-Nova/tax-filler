@@ -160,10 +160,13 @@ interface PaymentProvider {
     fun startSetup(request: SetupRequest): SetupStart
 
     /**
-     * Asks for an off-session payment with a saved method (a card charge or a direct-debit collection); returns the
-     * provider's reference. The outcome comes through the webhook. [ProviderUnavailableException] as above.
+     * Asks for and confirms an off-session payment with a saved method (a card charge or a direct-debit collection).
+     * The answer is the provider's reference and its first word: [ChargeResult.PENDING] (the outcome comes through the
+     * webhook), [ChargeResult.DECLINED] at once (with a failure code; no notice follows) or
+     * [ChargeResult.ACTION_REQUIRED] (the customer must finish a step on [ChargeResult.actionUrl], e.g. 3-D Secure; the
+     * outcome then comes through the webhook). [ProviderUnavailableException] as above.
      */
-    fun charge(request: ChargeRequest): String
+    fun charge(request: ChargeRequest): ChargeResult
 
     /** Tells the provider a saved method is no longer used (the token is forgotten here either way). */
     fun detach(providerToken: String)
@@ -178,6 +181,44 @@ interface PaymentProvider {
     /** The event in [body]; [ValidationFailedException] when it cannot be read. */
     fun read(body: ByteArray): ProviderNotice
 }
+
+/**
+ * The provider's first answer to a charge (OP14): its [providerRef], the [outcome] and, by outcome, the provider's
+ * [failureCode] (declined) or the page the customer finishes the payment on ([actionUrl], action required).
+ */
+data class ChargeResult(
+    val providerRef: String,
+    val outcome: String,
+    val failureCode: String? = null,
+    val actionUrl: String? = null,
+) {
+    companion object {
+        const val PENDING = "pending"
+        const val DECLINED = "declined"
+        const val ACTION_REQUIRED = "action_required"
+
+        fun pending(providerRef: String) = ChargeResult(providerRef, PENDING)
+    }
+}
+
+/**
+ * A provider that sends its webhook notices from inside this process (the sandbox, OP14): the notices waiting to be
+ * delivered to the webhook, signed at the moment they are taken, as a provider signs each delivery.
+ */
+interface InProcessNotices {
+    /** Up to [max] waiting notices, each signed now; they leave the queue. */
+    fun drain(max: Int): List<OutgoingNotice>
+
+    /** A notice the webhook did not take goes back to the queue (until its tries run out). */
+    fun requeue(notice: OutgoingNotice)
+}
+
+/** One delivery of an in-process notice: the signed [call], the notice [type] (for logs; never the body) and its [tries]. */
+class OutgoingNotice(
+    val call: WebhookCall,
+    val type: String,
+    val tries: Int,
+)
 
 /** The providers this service knows, by name. */
 class PaymentProviders(
