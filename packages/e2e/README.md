@@ -56,6 +56,16 @@ Run and passing on the desktop project: `journey-estimate`, `journey-landlord`, 
 `journey-change-after-approval`, `journey-low-confidence`. `journey-unknown-document` skipped itself: the scan worker of the local
 stack did not take the upload (the document stayed "reading"), so journey 5 and the upload smoke test (`documents-desktop.spec.ts`, which failed waiting for "check values") have **not run end to end yet**. Smoke and `@pr` that ran and passed: sign-in, questionnaire and review (both projects), `journey-employee`, `journey-freelancer`, `journey-filing`. The firm Today smoke test (`firm/phone.spec.ts`) did **not** finish within 7 minutes while making its firm, so it is unconfirmed; `accountant-network.spec.ts` was not run in this pass.
 
+## Help center and support inbox (OP08)
+
+`tests/admin/help-support.spec.ts` (tag `@admin`, desktop project; helpers in `tests/admin/help-support.ts`): with `support.help_center` on, an
+ADMIN writes and publishes a Bulgarian and an English article in the panel and a taxpayer reads the one in their language
+under Help; a taxpayer sends a support request, a SUPPORT user answers and closes it in the inbox, the taxpayer sees the answer, and a
+second taxpayer sees nothing of it; with the flag off the Help entry is gone and the routes answer 404. It switches the global flag through the
+panel's API and writes the original rule back afterwards, so it runs one test after the other; the flag takes up to about a minute to reach
+the BFF and admin-service (30 s snapshots). Needs admin-service, the BFF, the admin app on :8088 and the dev staff accounts (as the other `@admin` specs).
+Status: **written, not run end to end**; the selectors come from the code of apps/client and apps/admin and have not been confirmed against a live run.
+
 ## Visual regression baselines (Q05)
 
 `tests/visual/*.spec.ts`, tag `@visual`: `toHaveScreenshot` on the key screens at phone (375 x 812, `mobile`) and desktop

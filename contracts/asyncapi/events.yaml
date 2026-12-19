@@ -141,7 +141,8 @@ channels:
       Erasure command (M14): the account owner deleted the account (`DELETE /v1/users/me`); every service that
       holds data of that user erases it and confirms with `user.erasure_completed`. identity-service writes it
       to its outbox in the deleting transaction; the relay publishes with the row id as `Nats-Msg-Id`.
-      Consumers: filing-service, submission-service, notification-service (durable `<prefix>-user-deleted`)
+      Consumers: filing-service, submission-service, notification-service (durable `<prefix>-user-deleted`),
+      admin-service (durable `admin-service-user-deleted`)
       and document-service (durable `document-user-deleted`; it also accepts `user_id`, `subject` or `sub`).
     messages:
       deleted: { $ref: '#/components/messages/UserDeleted' }
@@ -770,7 +771,7 @@ operations:
   adminService_receiveUserDeleted:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
-    title: admin-service erases the user's support requests and their replies (OP08; durable `admin-service-user-deleted`; no confirmation yet)
+    title: admin-service erases the user's support requests and their replies (OP08; durable `admin-service-user-deleted`; confirms with `user.erasure_completed`)
   filingService_publishErasureCompleted:
     action: send
     channel: { $ref: '#/channels/userErasureCompleted' }
@@ -783,6 +784,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/userErasureCompleted' }
     title: notification-service confirms the erasure (outbox, once per user)
+  adminService_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: admin-service confirms the erasure of the support correspondence (outbox, once per user)
   documentService_publishErasureCompleted:
     action: send
     channel: { $ref: '#/channels/userErasureCompleted' }
@@ -2551,7 +2556,7 @@ components:
         userId: { type: string, format: uuid }
         service:
           type: string
-          enum: [filing-service, submission-service, document-service, notification-service]
+          enum: [filing-service, submission-service, document-service, notification-service, admin-service]
     CaseEvent:
       type: object
       required: [eventId, occurredAt, caseId, taxYear]

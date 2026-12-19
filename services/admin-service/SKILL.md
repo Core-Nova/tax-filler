@@ -78,8 +78,10 @@ check. Migration `V4__help_support.sql` (`help_article`, `support_request`, `sup
   are not encrypted at rest (the service has no field encryption).
 - Erasure (M14): the durable consumer `admin-service-user-deleted` on `user.deleted` (IDENTITY; `UserDeletedConsumer`,
   `ConsumerRunner` of libs/messaging, on while `taxfiller.admin.nats.enabled`) deletes the person's requests; the replies
-  go with them (`on delete cascade`). Idempotent, acknowledged after the commit. admin-service does not publish
-  `user.erasure_completed` yet, so identity's erasure status does not list it.
+  go with them (`on delete cascade`). Idempotent, acknowledged after the commit. In the same transaction the first
+  delivery for a person marks `erased_user` (V5: id and time) and writes `user.erasure_completed {eventId, occurredAt,
+userId, service: "admin-service"}` to the outbox (`OutboxErasureEventRecorder`); the relay publishes it to the IDENTITY
+  stream. A redelivery erases again but confirms once. identity-service expects admin-service in its erasure status.
 - Tests: `HelpSupportTest.kt` (flag off, drafts hidden, search, roles refused, another user's request, logs clean, the
   decision record naming the owner, erasure after `user.deleted`).
 

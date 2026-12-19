@@ -2,6 +2,7 @@ package bg.taxfiller.admin.config
 
 import bg.taxfiller.admin.event.AuditOutboxScheduler
 import bg.taxfiller.messaging.AuditEvents
+import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.OutboxDecisionRecorder
@@ -50,10 +51,10 @@ class AuditOutboxConfig {
             ),
         )
 
-    /** Publishes on the AUDIT stream, creating it if it is missing. Connects on first use. */
+    /** Publishes on the AUDIT stream (decisions) and the IDENTITY stream (`user.erasure_completed`), creating them if missing. Connects on first use. */
     @Bean(destroyMethod = "close")
     fun auditStreamPublisher(props: AdminProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.nats.url, "admin-service-audit", AuditEvents.streamSpec)
+        JetStreamCommandPublisher(props.nats.url, "admin-service-audit", AuditEvents.streamSpec, listOf(IdentityEvents.streamSpec))
 
     @Bean
     fun outboxRelay(

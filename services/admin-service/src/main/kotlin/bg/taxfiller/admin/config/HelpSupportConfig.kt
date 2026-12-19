@@ -1,9 +1,13 @@
 package bg.taxfiller.admin.config
 
+import bg.taxfiller.admin.event.ErasureEventRecorder
+import bg.taxfiller.admin.event.OutboxErasureEventRecorder
 import bg.taxfiller.admin.event.UserDeletedConsumer
 import bg.taxfiller.admin.event.UserDeletedListener
 import bg.taxfiller.admin.mapper.HelpSupportDtoMapper
 import bg.taxfiller.admin.mapper.HelpSupportEntityMapper
+import bg.taxfiller.admin.repository.ErasedUsers
+import bg.taxfiller.admin.repository.JdbcErasedUsers
 import bg.taxfiller.admin.repository.JdbcHelpArticleRepository
 import bg.taxfiller.admin.repository.JdbcSupportRequestRepository
 import bg.taxfiller.admin.service.FlagStateLoader
@@ -25,6 +29,7 @@ import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.ErasureEvents
 import bg.taxfiller.messaging.IdentityEvents
+import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -123,7 +128,22 @@ class HelpSupportConfig {
     fun supportRequestOwners(repository: JdbcSupportRequestRepository): ResourceOwnerLoader = SupportRequestOwners(repository)
 
     @Bean
-    fun supportErasureService(repository: JdbcSupportRequestRepository): SupportErasureService = SupportErasureService(repository)
+    fun erasedUsers(jdbc: JdbcClient): ErasedUsers = JdbcErasedUsers(jdbc)
+
+    /** `user.erasure_completed` through the outbox (V3), published by the relay of [AuditOutboxConfig]. */
+    @Bean
+    fun erasureEventRecorder(
+        outbox: OutboxStore,
+        json: ObjectMapper,
+    ): ErasureEventRecorder = OutboxErasureEventRecorder(outbox, json)
+
+    @Bean
+    fun supportErasureService(
+        repository: JdbcSupportRequestRepository,
+        erased: ErasedUsers,
+        events: ErasureEventRecorder,
+        clock: Clock,
+    ): SupportErasureService = SupportErasureService(repository, erased, events, clock)
 
     @Bean
     fun userDeletedListener(
