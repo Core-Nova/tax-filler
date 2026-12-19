@@ -2,6 +2,7 @@ package bg.taxfiller.identity.repository
 
 import bg.taxfiller.identity.entity.DeletableAccountEntity
 import bg.taxfiller.identity.entity.ErasureConfirmationEntity
+import bg.taxfiller.identity.model.EmailHashes
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -18,7 +19,7 @@ class AccountErasureRepository(
     /** The account as deletion needs it, deleted or not; null when the id is unknown. */
     fun find(id: UUID): DeletableAccountEntity? =
         jdbc
-            .sql("select id, password_hash, status, locked_until, deleted_at from app_user where id = ?")
+            .sql("select id, email, password_hash, status, locked_until, deleted_at from app_user where id = ?")
             .param(id)
             .query { rs: ResultSet, _: Int -> map(rs) }
             .optional()
@@ -102,6 +103,7 @@ class AccountErasureRepository(
             status = rs.getString("status"),
             lockedUntil = rs.getTimestamp("locked_until")?.toInstant(),
             deletedAt = rs.getTimestamp("deleted_at")?.toInstant(),
+            emailHash = EmailHashes.of(rs.getString("email")),
         )
 
     companion object {

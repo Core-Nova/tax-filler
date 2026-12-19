@@ -88,6 +88,34 @@ class MembershipRepository(
             .query(Boolean::class.java)
             .single()
 
+    /** Every membership of the user, active or not, oldest first. */
+    fun listByUser(userId: UUID): List<Membership> =
+        jdbc
+            .sql("select * from membership where user_id = ? order by joined_at, id")
+            .param(userId)
+            .query { rs: ResultSet, _: Int -> map(rs) }
+            .list()
+
+    /**
+     * Active partners of the firm, their rows locked (in id order) until the transaction ends, so two partners leaving at
+     * once cannot both count the other one.
+     */
+    fun lockActivePartners(firmId: UUID): Int =
+        jdbc
+            .sql("select id from membership where firm_id = ? and status = 'active' and 'partner' = any(roles) order by id for update")
+            .param(firmId)
+            .query(UUID::class.java)
+            .list()
+            .size
+
+    /** Active members of the firm, whatever their roles. */
+    fun countActive(firmId: UUID): Int =
+        jdbc
+            .sql("select count(*) from membership where firm_id = ? and status = 'active'")
+            .param(firmId)
+            .query(Int::class.java)
+            .single()
+
     /** Active members of the firm holding the partner role. */
     fun countActivePartners(firmId: UUID): Int =
         jdbc

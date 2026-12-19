@@ -72,6 +72,13 @@ class FirmInvitationRepository(
             .param(id)
             .update() == 1
 
+    /** Cancels every open invitation sent to the address with [emailHash]; returns how many. */
+    fun cancelOpenTo(emailHash: String): Int =
+        jdbc
+            .sql("update firm_invitation set status = 'cancelled', version = version + 1 where email_hash = ? and status = 'open'")
+            .param(emailHash)
+            .update()
+
     private fun one(
         sql: String,
         param: Any,

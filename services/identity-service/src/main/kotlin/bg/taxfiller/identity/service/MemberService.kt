@@ -85,11 +85,33 @@ class MemberService(
     ): Membership {
         if (FirmRoleRules.PARTNER in member.roles) requireAnotherPartner(caller)
         val handover = handoverTo?.let { handoverMember(caller, member, it) }
-        val ended = memberships.deactivate(member.id, handover, clock.instant()) ?: throw RecordChanged(member.version)
-        activeFirms.clearIf(member.userId, member.firmId)
+        val ended = end(member, handover, caller.userId) ?: throw RecordChanged(member.version)
         val sessionsEnded = sessions.revokeAll(member.userId)
-        events.memberDeactivated(ended, caller.userId)
         log.info("member deactivated firm={} member={} by={} sessions={}", caller.firmId, member.id, caller.userId, sessionsEnded)
+        return ended
+    }
+
+    /**
+     * Ends [member] because its account is being deleted: the same record, active-firm reset and
+     * `identity.member.deactivated.v1` as a partner's deactivation, without a handover and with the person as actor. The
+     * deletion ends the sessions itself. Null when the membership was not active any more.
+     */
+    @Transactional
+    fun endForDeletedAccount(member: Membership): Membership? {
+        val ended = end(member, null, member.userId) ?: return null
+        log.info("member ended with the account firm={} member={}", member.firmId, member.id)
+        return ended
+    }
+
+    /** The one way a membership ends: inactive with the handover, no longer the person's active firm, the event. */
+    private fun end(
+        member: Membership,
+        handover: UUID?,
+        actor: UUID,
+    ): Membership? {
+        val ended = memberships.deactivate(member.id, handover, clock.instant()) ?: return null
+        activeFirms.clearIf(member.userId, member.firmId)
+        events.memberDeactivated(ended, actor)
         return ended
     }
 

@@ -26,7 +26,8 @@ import java.time.Instant
  * hanging off it, ends its delegation grants and writes `user.deleted` to the outbox; then every session of the account is ended.
  * While the person's own workspace holds managed clients that never claimed their account (archived ones included), the
  * deletion is refused with 409 `workspace_holds_clients` (AC06): the clients' records are not the accountant's to erase,
- * and they can neither be handed over nor deleted yet.
+ * and they can neither be handed over nor deleted yet. The last active partner of a firm that has other active members is
+ * refused with 409 `last_partner`; otherwise every firm membership ends like a deactivation ([MembershipErasureService]).
  */
 @Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
@@ -38,6 +39,7 @@ class AccountDeletionService(
     private val sessions: UserSessions,
     private val grants: DelegationGrantService,
     private val managedClients: ManagedClientRepository,
+    private val firms: MembershipErasureService,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountDeletionService::class.java)
@@ -63,9 +65,13 @@ class AccountDeletionService(
         if (managedClients.unclaimedInOwnWorkspace(account.id) > 0) {
             throw ConflictException("workspace_holds_clients", "Your workspace still holds clients")
         }
+        // AX04: the last partner of a firm with other active members hands the role on first (409 last_partner)
+        firms.requireNoFirmLeftWithoutPartner(account.id)
         if (!accounts.markDeleted(account.id, now)) throw ConflictException("already_deleted", "This account is already deleted")
         accounts.deleteDependents(account.id)
         events.userDeleted(account.id, now)
+        // memberships end as a deactivation does (identity.member.deactivated.v1); absences, covers, invitations go too
+        firms.leaveAll(account.id, account.emailHash)
         // grants given or held end with the account (identity.grant.revoked.v1 for each)
         grants.endAllOf(account.id)
         // in-memory sessions: ended now; access tokens already issued expire within their 10 minutes

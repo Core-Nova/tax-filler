@@ -52,6 +52,14 @@ class AbsenceRepository(
             .query { rs: ResultSet, _: Int -> map(rs) }
             .list()
 
+    /** Absences of the membership [membershipId] and those it covers, oldest first. */
+    fun listInvolving(membershipId: UUID): List<Absence> =
+        jdbc
+            .sql("select * from absence where membership_id = ? or cover_membership_id = ? order by created_at, id")
+            .params(membershipId, membershipId)
+            .query { rs: ResultSet, _: Int -> map(rs) }
+            .list()
+
     fun delete(id: UUID): Boolean =
         jdbc
             .sql("delete from absence where id = ?")

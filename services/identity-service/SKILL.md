@@ -720,6 +720,11 @@ admin-service's durable consumers keep working; only the delivery changed: the r
   already what the password reset (the other way for such an account) rests on. Tests: `AccountReauthenticationTest`.
 - Refused with 409 `workspace_holds_clients` while the account's own workspace holds unclaimed managed clients (AC06,
   "Managed clients").
+- Firms (AX04, `MembershipErasureService`): refused with 409 `last_partner` while the account is the last active partner of a
+  firm with other active members (the sole member of a firm may leave it, the firm then has no active member). Otherwise every
+  active membership ends through `MemberService`'s deactivation path (`identity.member.deactivated.v1`, actor = the person, no
+  handover); their absences are removed and absences they cover set again without cover (`absence_removed` + `absence_set`);
+  open firm invitations to their address are cancelled. Tests: `AccountDeletionFirmTest`, `MembershipErasureServiceTest`.
 - One transaction: `app_user` becomes a tombstone (status `deleted`, `deleted_at`, email
   `deleted:<id>`, unusable password hash); one-time links, consents, TOTP secret, recovery codes and
   roles are deleted; `user.deleted {eventId, occurredAt, userId}` goes to the outbox (`outbox_event`,
