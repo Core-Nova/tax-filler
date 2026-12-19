@@ -1,0 +1,34 @@
+appId: bg.taxfiller.client
+name: Sign in (shared steps)
+---
+# Starts from a signed-out app. The app opens the identity sign-in page in the system browser
+# (Chrome Custom Tabs, expo-auth-session, PKCE); the page is not part of the app, so it is found by its
+# visible texts (Bulgarian or English), not by ids. Credentials come from the shell variables MAESTRO_EMAIL and MAESTRO_PASSWORD
+# (scripts/maestro-run.mjs sets them from E2E_MOBILE_EMAIL and E2E_MOBILE_PASSWORD); they are never written here.
+- extendedWaitUntil:
+    visible:
+      id: sign-in
+    timeout: 60000
+- tapOn:
+    id: sign-in
+# first start of Chrome on a fresh emulator: skip its welcome and notification prompts
+- tapOn:
+    text: 'Use without an account|Without an account|Без акаунт'
+    optional: true
+- tapOn:
+    text: 'No thanks|Не, благодаря'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Здравей отново|Welcome back'
+    timeout: 30000
+- tapOn: 'Имейл|Email'
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: 'Парола|Password'
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: 'Влез|Sign in'
+# identity redirects to taxfiller://auth/callback and the app lands on Home
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 60000

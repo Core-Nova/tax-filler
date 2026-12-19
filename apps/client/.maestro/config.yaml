@@ -1,0 +1,10 @@
+# Maestro workspace of the phone app (Q07, MB08). Run with `pnpm mobile:e2e`; see apps/client/README.md, "Maestro flows".
+# Only the files under flows/ are test flows; subflows/ holds the steps they share.
+flows:
+  - flows/*.yaml
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-sign-in
+    - 02-questionnaire
+    - 03-camera-capture

@@ -1,0 +1,58 @@
+appId: bg.taxfiller.client
+name: Start a return, answer the first steps, leave and resume
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: start-interview
+- extendedWaitUntil:
+    visible:
+      id: question-text
+    timeout: 30000
+
+# S1 (income sources, several answers): "employment contract", then continue
+- tapOn:
+    id: option-employed
+- tapOn:
+    id: continue
+# S2 (single choice): yes
+- extendedWaitUntil:
+    visible:
+      id: option-yes
+    timeout: 30000
+- tapOn:
+    id: option-yes
+# E1 (number of employers): one. The first question has no way back, from here on there is one.
+- extendedWaitUntil:
+    visible:
+      id: option-1
+    timeout: 30000
+- assertVisible:
+    id: back
+
+# leave: stop the app, start it again without clearing the state; Home offers to continue, not to start
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 60000
+- assertVisible:
+    id: start-interview
+    text: 'Продължи|Continue'
+- tapOn:
+    id: start-interview
+
+# resumed on the next open question, with the earlier answers behind it
+- extendedWaitUntil:
+    visible:
+      id: question-text
+    timeout: 30000
+- assertVisible:
+    id: back
+- assertNotVisible:
+    id: option-employed

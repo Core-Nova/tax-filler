@@ -1,0 +1,84 @@
+appId: bg.taxfiller.client
+name: Scan a document with the camera and confirm the read values
+tags:
+  - camera
+---
+# Needs documents.camera_scanner on, the document-service scan worker running, and an emulator with a back camera
+# (AVD "Camera, Back: VirtualScene" or "Webcam0"). Starts with the camera permission denied so the prompt shows.
+- launchApp:
+    clearState: true
+    permissions:
+      camera: deny
+- runFlow: ../subflows/sign-in.yaml
+- tapOn:
+    id: open-documents
+- extendedWaitUntil:
+    visible:
+      id: documents-title
+    timeout: 30000
+
+# "Add something else" opens the capture sheet with the camera entry (phones only)
+- tapOn:
+    id: add-something-else
+- tapOn:
+    id: capture-scan
+
+# the app explains the permission first, then asks from a tap; the system dialog is answered
+- extendedWaitUntil:
+    visible:
+      id: scan-permission
+    timeout: 30000
+- tapOn:
+    id: scan-allow
+- tapOn:
+    text: 'While using the app|Само докато приложението се използва'
+    optional: true
+- tapOn:
+    text: 'Allow|Разреши'
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: scan-camera
+    timeout: 30000
+- assertNotVisible:
+    id: scan-camera-error
+
+# one shot, then upload the document
+- tapOn:
+    id: scan-shutter
+- extendedWaitUntil:
+    visible:
+      id: scan-pages
+    timeout: 30000
+- assertVisible:
+    id: scan-count
+- tapOn:
+    id: scan-done
+
+# back on the list the scan is read; when it is ready, check the values
+- extendedWaitUntil:
+    visible:
+      id: documents-title
+    timeout: 60000
+- runFlow:
+    when:
+      notVisible:
+        id: check-title
+    commands:
+      - tapOn:
+          text: '.*(Провери|Check).*'
+          index: 0
+- extendedWaitUntil:
+    visible:
+      id: check-title
+    timeout: 180000
+- assertVisible:
+    id: value-.*
+- assertVisible:
+    id: confirm
+- tapOn:
+    id: confirm
+- extendedWaitUntil:
+    visible:
+      id: documents-title
+    timeout: 30000

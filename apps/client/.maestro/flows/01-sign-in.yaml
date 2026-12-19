@@ -1,0 +1,35 @@
+appId: bg.taxfiller.client
+name: Sign in through the system browser, stay signed in, sign out
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: welcome-title
+- runFlow: ../subflows/sign-in.yaml
+- assertVisible:
+    id: start-interview
+- assertVisible:
+    id: open-documents
+
+# the refresh token is kept in the keystore: a restart without clearing the state is still signed in
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 60000
+- assertNotVisible:
+    id: sign-in
+
+# sign out revokes the session and returns to the welcome screen
+- tapOn:
+    id: sign-out
+- extendedWaitUntil:
+    visible:
+      id: sign-in
+    timeout: 30000
+- assertNotVisible:
+    id: home-title

@@ -11,6 +11,8 @@
     "setup": "node scripts/setup-check.mjs && pnpm infra:up && pnpm infra:test && uv sync --directory services/document-service && pnpm --filter @taxfiller/e2e exec playwright install chromium",
     "dev:stack": "node scripts/dev-stack.mjs",
     "mobile:dev": "node scripts/mobile-dev.mjs",
+    "mobile:e2e": "node scripts/maestro-run.mjs",
+    "mobile:e2e:check": "node --test scripts/maestro-flows.test.mjs",
     "stack:smoke": "node scripts/stack-smoke.mjs",
     "vm": "node scripts/lib/linux-host.mjs",
     "backup": "node scripts/backup.mjs backup",
