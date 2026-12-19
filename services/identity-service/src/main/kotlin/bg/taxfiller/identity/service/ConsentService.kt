@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.ZoneId
 import java.util.UUID
 
 /** What one consent request asks for: a decision on [purpose] at [version], made on [channel]. */
@@ -63,7 +64,13 @@ class ConsentService(
         val latest = consents.history(userId).firstOrNull { it.purpose == purpose.key }
         if (latest == null || latest.decision != request.decision.wire || latest.version != request.version) {
             consents.append(userId, record(request))
-            log.info("consent recorded user={} purpose={} decision={}", userId, purpose.key, request.decision.wire)
+            log.info(
+                "consent recorded user={} purpose={} version={} decision={}",
+                userId,
+                purpose.key,
+                request.version,
+                request.decision.wire,
+            )
         }
         return overviewOf(userId)
     }
@@ -81,10 +88,16 @@ class ConsentService(
 
     private fun overviewOf(userId: UUID): ConsentOverview {
         val history = consents.history(userId)
-        val purposes = catalogue.purposes().map { p -> ConsentStatus(p, history.firstOrNull { it.purpose == p.key }) }
+        val today = clock.instant().atZone(ZONE).toLocalDate()
+        val purposes = catalogue.purposes().map { p -> ConsentStatus(p, history.firstOrNull { it.purpose == p.key }, today) }
         return ConsentOverview(purposes, history)
     }
 
     private fun record(request: ConsentRequest) =
         ConsentRecordEntity(request.purpose, request.version, request.decision.wire, request.channel.wire, clock.instant())
+
+    private companion object {
+        /** The day a legal version applies from is a day in Bulgaria. */
+        val ZONE: ZoneId = ZoneId.of("Europe/Sofia")
+    }
 }

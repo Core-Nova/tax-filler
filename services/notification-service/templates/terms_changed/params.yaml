@@ -1,0 +1,8 @@
+category: transactional
+params:
+  date:
+    kind: date
+    sample: '2027-03-01'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/legal/terms

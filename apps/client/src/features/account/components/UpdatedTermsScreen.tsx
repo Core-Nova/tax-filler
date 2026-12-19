@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { ApiError } from '../../../api/client';
@@ -10,6 +10,9 @@ import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { setConsentAcceptanceRequired } from '../model/consentGate';
 import {
   type ConsentPurpose,
+  changesText,
+  effectiveLabel,
+  legalPath,
   pendingAcceptance,
   purposeName,
   versionLabel,
@@ -51,24 +54,74 @@ async function acceptAll(
   }
 }
 
-/** The list of documents with a new version: "Terms of service, version 2026-12". */
-function PendingList({ pending }: { pending: ConsentPurpose[] }) {
-  const { t } = useI18n();
+/** One document with a new version: its name and version, the day it applies, what changed and the link to the text. */
+function PendingItem({ purpose }: { purpose: ConsentPurpose }) {
+  const { t, lang } = useI18n();
+  const colors = useColors();
+  const router = useRouter();
+  const key = purposeName(purpose.purpose);
+  const changes = changesText(purpose, lang);
+  const path = legalPath(purpose);
+  const version = versionLabel(purpose.currentVersion, t);
   return (
-    <View style={{ gap: space.xs }} testID="updated-terms-list">
-      {pending.map((p) => {
-        const key = purposeName(p.purpose);
-        return (
-          <Text key={p.purpose} variant="answer" testID={`updated-terms-${p.purpose}`}>
-            {`${key ? t(key) : p.purpose}, ${fill(t('consents.version'), { version: versionLabel(p.currentVersion, t) }).toLowerCase()}`}
-          </Text>
-        );
-      })}
+    <View style={{ gap: space.xs }} testID={`updated-terms-${purpose.purpose}`}>
+      <Text variant="answer">
+        {`${key ? t(key) : purpose.purpose}, ${fill(t('consents.version'), { version }).toLowerCase()}`}
+      </Text>
+      {purpose.effectiveDate ? (
+        <Text color={colors.textSecondary} testID={`updated-terms-${purpose.purpose}-effective`}>
+          {fill(t('consents.gate.effective'), {
+            date: effectiveLabel(purpose.effectiveDate, lang),
+          })}
+        </Text>
+      ) : null}
+      <Text testID={`updated-terms-${purpose.purpose}-changes`}>
+        {changes ?? t('consents.gate.noSummary')}
+      </Text>
+      {path ? (
+        <LinkButton
+          testID={`updated-terms-${purpose.purpose}-read`}
+          label={t('consents.gate.read')}
+          onPress={() => router.push(path as Href)}
+        />
+      ) : null}
     </View>
   );
 }
 
-/** Shown after sign-in while a required document has a version the person has not accepted (D15). */
+/** The documents with a new version, one block each (V07). */
+function PendingList({ pending }: { pending: ConsentPurpose[] }) {
+  return (
+    <View style={{ gap: space.md }} testID="updated-terms-list">
+      {pending.map((p) => (
+        <PendingItem key={p.purpose} purpose={p} />
+      ))}
+    </View>
+  );
+}
+
+/** V07: what someone who does not agree can do instead: download their data or delete the account, or sign out. */
+function RefuseOptions() {
+  const { t } = useI18n();
+  const router = useRouter();
+  return (
+    <View style={{ gap: space.xs }} testID="updated-terms-refuse">
+      <Text variant="answer">{t('consents.gate.refuseTitle')}</Text>
+      <Text>{t('consents.gate.refuseBody')}</Text>
+      <LinkButton
+        testID="updated-terms-account"
+        label={t('consents.gate.accountOptions')}
+        onPress={() => router.push('/account' as Href)}
+      />
+    </View>
+  );
+}
+
+/**
+ * Shown after sign-in while a required document has a version the person has not accepted (D15). V07: each document shows
+ * the day it applies, what changed and a link to the full text; accepting records the version and the time (identity),
+ * not agreeing leads to signing out or to the account page (export, deletion).
+ */
 export function UpdatedTermsScreen() {
   const { api, signOut } = useAuth();
   const { t, errorText } = useI18n();
@@ -128,6 +181,7 @@ export function UpdatedTermsScreen() {
       </Text>
       <Text>{t('consents.gate.body')}</Text>
       <PendingList pending={load.pending} />
+      <RefuseOptions />
       <AckCheckbox
         testID="updated-terms-tick"
         label={t('consents.gate.accept')}

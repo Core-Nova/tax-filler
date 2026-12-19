@@ -757,7 +757,12 @@ identity says the purpose allows it (terms and privacy notice do not). Behind th
 default), `ConsentGate` in the root layout asks after sign-in whether `requiresAcceptance` is true and keeps the person
 on `/updated-terms` (`UpdatedTermsScreen`: the new versions, a tick box, "Продължи" accepts each, or sign out) until
 they accept. A failed check lets the person through. Copy in `i18n/consentMessages.ts`; test `test/consents.test.tsx`.
-The web app has no pages for the legal texts yet, so neither screen links to them.
+V07 (material changes): the gate asks again whenever the app comes back to the foreground (`AppState` `active`), so a
+version that applies from today reaches someone who stays signed in; it leaves open `/updated-terms`, `/legal/*` and the
+account pages (`gateExempt` in `model/consentGate.ts`: export and deletion stay reachable without accepting). The screen
+shows per document the day it applies (`effectiveDate`), what changed (`changes` in the app language, else the other
+one) and "Прочети пълния текст" to `/legal/<document>` (the legal pages of V08), plus "Не си съгласен?" with the way to
+the account page (data and deletion) next to signing out. Accepting records the version and the time in identity.
 
 E-mail preferences (U11): the account screen has an "Имейл" / "E-mail" section (`EmailPreferencesSection`, `useEmailPreferences`) fed by
 `GET|PUT /api/v1/notifications/email-preferences`: one button-switch per optional category (reminders, daily summary; state in the

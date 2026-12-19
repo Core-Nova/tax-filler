@@ -380,8 +380,12 @@ export interface paths {
          * My consents (D15)
          * @description Every configured purpose (`taxfiller.identity.consents.purposes`: today `terms` and `privacy`, both required and
          *     not withdrawable) with the version of the document in force and the account's newest decision on it, and the
-         *     whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent to
-         *     the version in force (never decided, withdrawn, or an older version): the client then asks for the new version.
+         *     whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent that
+         *     counts for the version in force (never decided, withdrawn, or an older version): the client then asks for the new
+         *     version. V07: a consent to an earlier version still counts when the version in force is not material and lists it
+         *     as still accepted; and until the version's `effectiveDate` an account that consented to an earlier version is not
+         *     asked yet (it gets the `terms_changed` e-mail 14 days before). Each purpose names its `document`, the
+         *     `effectiveDate`, whether the version is `material` and what changed (`changes`, per language).
          */
         get: operations["listMyConsents"];
         put?: never;
@@ -2617,6 +2621,19 @@ export interface components {
             /** @enum {string|null} */
             channel: "web" | "app" | null;
             requiresAcceptance: boolean;
+            /** @description V07, the legal document of the purpose (its text at `GET /v1/legal/{document}`); null for a purpose with its own version */
+            document: string | null;
+            /**
+             * Format: date
+             * @description V07, the day the version in force applies from (Europe/Sofia); null while it is a draft
+             */
+            effectiveDate: string | null;
+            /** @description V07, the version in force changes what was agreed, so every account is asked again (docs/legal/versions.yaml `material`) */
+            material: boolean;
+            /** @description V07, what changed in the version in force, per language (`bg`, `en`); empty while none is written */
+            changes: {
+                [key: string]: string;
+            };
         };
         ConsentHistoryEntry: {
             purpose: string;

@@ -1,5 +1,6 @@
 package bg.taxfiller.notification
 
+import bg.taxfiller.notification.model.EmailCategory
 import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.TemplateLinter
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -24,6 +25,7 @@ class AccountAndReminderTemplatesTest {
             "document_ready" to listOf("link"),
             "return_unfinished" to listOf("link"),
             "deadline_reminder" to listOf("date", "link"),
+            "terms_changed" to listOf("date", "link"),
         )
 
     private fun render(
@@ -98,5 +100,15 @@ class AccountAndReminderTemplatesTest {
                 listOf("EGN", "ЕГН", "salary", "заплата", "employer", "работодател").forEach { out.text shouldNotContain it }
             }
         }
+    }
+
+    @Test
+    fun `the terms notice is transactional, names the day the new version applies and says how to say no`() {
+        val template = RealTemplates.repository.find("terms_changed")!!
+        template.category shouldBe EmailCategory.TRANSACTIONAL
+        render("terms_changed", TemplateLocale.BG).text shouldContain "16.11.2026"
+        render("terms_changed", TemplateLocale.BG).text shouldContain "изтриеш профила"
+        render("terms_changed", TemplateLocale.EN).text shouldContain "16.11.2026"
+        render("terms_changed", TemplateLocale.EN).text shouldContain "delete your account"
     }
 }

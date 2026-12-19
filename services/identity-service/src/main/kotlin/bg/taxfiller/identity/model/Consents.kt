@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.model
 
 import bg.taxfiller.identity.entity.ConsentRecordEntity
+import java.time.LocalDate
 import java.util.UUID
 
 /** A decision on one consent purpose. */
@@ -33,25 +34,42 @@ enum class ConsentChannel(
 /**
  * One purpose the account can decide on, from configuration (`taxfiller.identity.consents.purposes`): the version of
  * its current document, whether the service needs it ([required]) and whether it can be withdrawn without deleting the
- * account ([withdrawable]).
+ * account ([withdrawable]). [document] is the legal document it names (V05), null for a purpose with its own version.
  */
 data class ConsentPurpose(
     val key: String,
     val currentVersion: String,
     val required: Boolean,
     val withdrawable: Boolean,
-)
+    val document: LegalDocument? = null,
+) {
+    /** Whether a consent to [version] counts for the version in force (V07: itself, or an earlier one it still accepts). */
+    fun accepts(version: String): Boolean = document?.accepts(version) ?: (version == currentVersion)
+}
 
-/** The state of one purpose for one account: its newest decision, if any. */
+/**
+ * The state of one purpose for one account on [today] (Europe/Sofia): its newest decision, if any.
+ *
+ * V07: a required purpose asks for acceptance when the newest decision is not a consent that counts for the version in
+ * force. Until the day a new version applies ([LegalDocument.effective]) someone who consented to an earlier version is
+ * not asked yet: they are told by e-mail 14 days before, and asked at the first sign-in from that day.
+ */
 data class ConsentStatus(
     val purpose: ConsentPurpose,
     val latest: ConsentRecordEntity?,
+    val today: LocalDate,
 ) {
-    /** A required purpose whose newest decision is not a consent to the current version. */
     val requiresAcceptance: Boolean
-        get() =
-            purpose.required &&
-                (latest == null || latest.decision != ConsentDecision.GIVEN.wire || latest.version != purpose.currentVersion)
+        get() = purpose.required && !acceptedNow() && !inNoticePeriod()
+
+    private fun given(): Boolean = latest?.decision == ConsentDecision.GIVEN.wire
+
+    private fun acceptedNow(): Boolean = latest?.let { given() && purpose.accepts(it.version) } ?: false
+
+    private fun inNoticePeriod(): Boolean {
+        val effective = purpose.document?.effective ?: return false
+        return given() && today.isBefore(effective)
+    }
 }
 
 /** The consents of one account: every configured purpose with its state, and the whole history, newest first. */

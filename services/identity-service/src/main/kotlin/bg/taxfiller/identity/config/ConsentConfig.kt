@@ -20,8 +20,9 @@ class ConsentConfig {
     ): ConsentCatalogue {
         val purposes =
             props.consents.purposes
-                .map { (key, p) -> ConsentPurpose(key, version(key, p, legal), p.required, p.withdrawable) }
-                .sortedWith(compareBy({ !it.required }, { it.key }))
+                .map { (key, p) ->
+                    ConsentPurpose(key, version(key, p, legal), p.required, p.withdrawable, p.document?.let(legal::document))
+                }.sortedWith(compareBy({ !it.required }, { it.key }))
         require(purposes.all { it.key.matches(KEY) && it.currentVersion.isNotBlank() }) {
             "consent purposes need a lower-case key and a version"
         }

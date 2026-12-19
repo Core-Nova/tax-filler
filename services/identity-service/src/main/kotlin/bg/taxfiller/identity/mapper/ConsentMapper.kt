@@ -30,6 +30,13 @@ object ConsentMapper {
             decidedAt = status.latest?.decidedAt,
             channel = status.latest?.channel,
             requiresAcceptance = status.requiresAcceptance,
+            document = status.purpose.document?.key,
+            effectiveDate = status.purpose.document?.effective,
+            material = status.purpose.document?.material ?: true,
+            changes =
+                status.purpose.document
+                    ?.changes
+                    .orEmpty(),
         )
 
     private const val NONE = "none"

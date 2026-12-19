@@ -20,3 +20,16 @@ export function subscribeToConsentGate(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/**
+ * Pages the gate lets the person open without accepting first (V07): the screen itself, the legal texts it links to, and
+ * the account pages, where they can download their data or delete the account instead of accepting.
+ */
+const EXEMPT_PREFIXES = ['/updated-terms', '/legal/', '/account', '/account-deleted'];
+
+export function gateExempt(pathname: string): boolean {
+  return EXEMPT_PREFIXES.some(
+    (prefix) =>
+      pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`),
+  );
+}

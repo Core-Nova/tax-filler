@@ -1,6 +1,6 @@
 /**
  * Text of the consents (D15): the section of the account screen and the "updated terms" screen after sign-in.
- * Merged into `messages` in messages.ts. `{version}` and `{when}` are put in by the screen. Tone "ти", plain and calm.
+ * Merged into `messages` in messages.ts. `{version}`, `{when}` and `{date}` are put in by the screen. Tone "ти", plain and calm.
  */
 export const consentMessages = {
   bg: {
@@ -33,6 +33,13 @@ export const consentMessages = {
     'consents.gate.continue': 'Продължи',
     'consents.gate.signOut': 'Излез',
     'consents.gate.failed': 'Не успяхме да запишем съгласието. Опитай отново.',
+    'consents.gate.effective': 'В сила от {date}.',
+    'consents.gate.noSummary': 'Прочети пълния текст, за да видиш какво се променя.',
+    'consents.gate.read': 'Прочети пълния текст',
+    'consents.gate.refuseTitle': 'Не си съгласен?',
+    'consents.gate.refuseBody':
+      'Не е нужно да приемаш. Можеш да излезеш или от страницата на профила да изтеглиш данните си и да изтриеш профила си.',
+    'consents.gate.accountOptions': 'Към профила: данни и изтриване',
   },
   en: {
     'signUp.acceptTerms': 'I accept the terms of service and have read the privacy notice.',
@@ -64,5 +71,12 @@ export const consentMessages = {
     'consents.gate.continue': 'Continue',
     'consents.gate.signOut': 'Sign out',
     'consents.gate.failed': 'We could not save your consent. Try again.',
+    'consents.gate.effective': 'Applies from {date}.',
+    'consents.gate.noSummary': 'Read the full text to see what changes.',
+    'consents.gate.read': 'Read the full text',
+    'consents.gate.refuseTitle': 'Do not agree?',
+    'consents.gate.refuseBody':
+      'You do not have to accept. You can sign out, or download your data and delete your account from your account page.',
+    'consents.gate.accountOptions': 'Go to my account: data and deletion',
   },
 } as const;

@@ -9,6 +9,16 @@
 # `effective` (ISO date the version is in force from) in the same change. A new version of `terms` or `privacy` makes every
 # account accept it again (`requiresAcceptance` in GET /v1/users/me/consents).
 #
+# Material changes (V07), optional per document:
+#   material: true|false   default true. A material version changes what people agreed to: every account is asked to
+#                          accept it at the first sign-in from `effective` on, and (flag email.terms_changed) gets the
+#                          e-mail terms_changed 14 days before `effective`. Before `effective` an account that accepted
+#                          an earlier version is not asked yet. Publish a material version at least 14 days ahead.
+#   still-accepted: [...]  only with material: false, and then required: the earlier versions whose acceptance still
+#                          counts (the versions since the last material one). Nobody is asked again and no e-mail goes.
+#   changes: { bg: ..., en: ... }  what changed, in plain words, one text per language (at most 2000 characters); the
+#                          re-acceptance screen shows it next to the link to the full text.
+#
 # `file` is the file name without the language suffix: `<file>.<language>.md` must exist for every language below, or
 # identity-service does not start. `effective: null` while the text is a draft that is not in force yet.
 languages: [bg, en]

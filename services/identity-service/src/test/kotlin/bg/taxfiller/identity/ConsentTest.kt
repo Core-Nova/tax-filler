@@ -79,7 +79,12 @@ class ConsentTest : IdentityTestBase() {
             jsonPath("$.purposes[1].version") { value(terms) }
             jsonPath("$.purposes[1].channel") { value("app") }
             jsonPath("$.purposes[1].withdrawable") { value(false) }
+            jsonPath("$.purposes[1].document") { value("terms") }
+            jsonPath("$.purposes[1].material") { value(true) }
+            jsonPath("$.purposes[1].effectiveDate") { value(legal.document("terms")!!.effective?.toString()) }
+            jsonPath("$.purposes[1].changes") { isMap() }
             jsonPath("$.purposes[2].purpose") { value("optional_test") }
+            jsonPath("$.purposes[2].document") { value(null) }
             jsonPath("$.purposes[2].status") { value("none") }
             jsonPath("$.purposes[2].requiresAcceptance") { value(false) }
             jsonPath("$.history.length()") { value(2) }

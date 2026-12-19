@@ -19,6 +19,7 @@ object LegalVersionsMapper {
     private val KEY = Regex("^[a-z][a-z-]{0,39}$")
     private val LANGUAGE = Regex("^[a-z]{2}$")
     private val VERSION = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
+    private const val MAX_CHANGES = 2000
 
     fun parse(text: String): LegalVersions {
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Any?>(text) as? Map<*, *> ?: error("versions.yaml must be a map")
@@ -39,7 +40,39 @@ object LegalVersionsMapper {
         require(key.matches(KEY)) { "legal document key $key must be lower case" }
         require(file.matches(KEY)) { "legal document $key needs a file name without suffix" }
         require(version.matches(VERSION)) { "legal document $key needs a version" }
-        return LegalDocument(key, file, version, date(fields["effective"]), languages)
+        val material = fields["material"]?.let { it as? Boolean ?: error("legal document $key: material is true or false") } ?: true
+        val stillAccepted = versions(key, fields["still-accepted"])
+        require(material == stillAccepted.isEmpty()) {
+            "legal document $key: a material version accepts no earlier version, one that is not lists the versions that still count"
+        }
+        require(version !in stillAccepted) { "legal document $key: still-accepted lists earlier versions only" }
+        val changes = changes(key, fields["changes"], languages)
+        return LegalDocument(key, file, version, date(fields["effective"]), languages, material, stillAccepted, changes)
+    }
+
+    /** V07: the earlier versions whose acceptance still counts (a version that is not material). */
+    private fun versions(
+        key: String,
+        value: Any?,
+    ): List<String> {
+        val list = (value ?: return emptyList()) as? List<*> ?: error("legal document $key: still-accepted is a list")
+        val versions = list.map { it.toString() }
+        require(versions.all { it.matches(VERSION) }) { "legal document $key: still-accepted holds versions" }
+        return versions
+    }
+
+    /** V07: "what changed", one short text per language; when given, every language needs one. */
+    private fun changes(
+        key: String,
+        value: Any?,
+        languages: List<String>,
+    ): Map<String, String> {
+        val map = (value ?: return emptyMap()) as? Map<*, *> ?: error("legal document $key: changes is a map of languages")
+        val changes = map.entries.associate { (lang, text) -> lang.toString() to text?.toString().orEmpty().trim() }
+        require(changes.keys == languages.toSet() && changes.values.all { it.isNotEmpty() && it.length <= MAX_CHANGES }) {
+            "legal document $key: changes needs a text of at most $MAX_CHANGES characters in every language"
+        }
+        return changes
     }
 
     /** SnakeYAML reads an unquoted ISO date as a [Date] (midnight UTC) and a quoted one as a string; both are accepted. */

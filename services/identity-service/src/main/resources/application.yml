@@ -135,6 +135,12 @@ taxfiller:
           document: privacy
           required: true
           withdrawable: false
+    # V07: the terms_changed e-mail, lead-days before a material version (versions.yaml) applies; flag email.terms_changed
+    legal-notices:
+      enabled: ${IDENTITY_LEGAL_NOTICES_ENABLED:true}
+      interval: PT1H # ISO-8601, read by @Scheduled
+      lead-days: 14
+      batch-size: 200
     # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google
     # paths answer 404; with the flag on behind an https issuer a blank GOOGLE_CLIENT_SECRET stops the start.
     # GOOGLE_ISSUER is Google's issuer; the dev stack can point it at the mock OIDC container instead (README).

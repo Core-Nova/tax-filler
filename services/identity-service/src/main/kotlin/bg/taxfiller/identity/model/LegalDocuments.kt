@@ -6,6 +6,10 @@ import java.time.LocalDate
  * One legal document in force (V05), from docs/legal/versions.yaml: its [key] in the URL (`terms`, `privacy`, ...), the
  * file name without the language suffix, the [version] a consent records and the date it is in force from (null while it
  * is a draft).
+ *
+ * V07: [material] says whether this version changes what people agreed to. A material version asks everyone again; a
+ * version that is not material lists in [stillAccepted] the earlier versions whose acceptance still counts. [changes] is
+ * the short "what changed" per language that the re-acceptance screen shows (empty while none is written).
  */
 data class LegalDocument(
     val key: String,
@@ -13,7 +17,13 @@ data class LegalDocument(
     val version: String,
     val effective: LocalDate?,
     val languages: List<String>,
-)
+    val material: Boolean = true,
+    val stillAccepted: List<String> = emptyList(),
+    val changes: Map<String, String> = emptyMap(),
+) {
+    /** Whether an acceptance of [accepted] counts for this version: the version itself, or one it still accepts. */
+    fun accepts(accepted: String): Boolean = accepted == version || accepted in stillAccepted
+}
 
 /** The Markdown of one document in one language, as packaged; [etag] changes with the version. */
 data class LegalText(

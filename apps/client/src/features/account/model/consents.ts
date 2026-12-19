@@ -1,5 +1,5 @@
 import type { ConsentPurpose, Consents } from '@taxfiller/api-types';
-import type { MessageKey } from '../../../i18n/messages';
+import type { Language, MessageKey } from '../../../i18n/messages';
 
 export type { ConsentPurpose, Consents };
 
@@ -42,4 +42,25 @@ export function canGive(purpose: ConsentPurpose): boolean {
 /** The version as shown to people: an unpublished text ("draft") has a translated name, dated versions show as they are. */
 export function versionLabel(version: string, t: (key: 'consents.draftVersion') => string): string {
   return version === 'draft' ? t('consents.draftVersion') : version;
+}
+
+/** V07: "what changed" in the person's language, else in any language identity has, else null (no text written). */
+export function changesText(purpose: ConsentPurpose, lang: Language): string | null {
+  const changes = purpose.changes ?? {};
+  return changes[lang] ?? Object.values(changes)[0] ?? null;
+}
+
+/** V07: the app page with the full text of a legal document (`/legal/terms`), or null for a purpose without one. */
+export function legalPath(purpose: ConsentPurpose): string | null {
+  return purpose.document ? `/legal/${purpose.document}` : null;
+}
+
+/** V07: "1 March 2027" in the person's language, for the day a version applies; the raw text when it is not a date. */
+export function effectiveLabel(date: string, lang: Language): string {
+  const parsed = new Date(`${date}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat(lang === 'bg' ? 'bg-BG' : 'en-GB', {
+    dateStyle: 'long',
+    timeZone: 'Europe/Sofia',
+  }).format(parsed);
 }

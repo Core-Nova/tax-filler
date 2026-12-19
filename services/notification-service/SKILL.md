@@ -78,7 +78,7 @@ the change; params `date` and `link` only, so it can never show the new address)
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).
-`welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
+Legal notice (V07): `terms_changed` (identity-service, 14 days before a material new version of the terms or the privacy notice applies; params `date`, the day it applies, and `link`, the text; category `transactional`). `welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
 only; category `transactional`), sent by this service itself from filing-service's case events (section "Case events to the
 client" below), not through the command.
 

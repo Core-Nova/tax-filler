@@ -1,0 +1,9 @@
+Hello,
+
+from {{date}} a new version of the Tax Filler terms of service or privacy notice applies. The changes affect what we agreed, so from that day we will ask you to accept the new version when you sign in.
+
+Read the new text and what changes:
+
+{{link}}
+
+If you do not agree, you can download your data and delete your account from your account page.

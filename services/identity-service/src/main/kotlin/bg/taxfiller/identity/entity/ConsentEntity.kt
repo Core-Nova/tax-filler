@@ -19,3 +19,9 @@ data class ConsentRecordEntity(
     val channel: String?,
     val decidedAt: Instant,
 )
+
+/** V07: an account to tell about a new version of a legal document: its id and the address the e-mail goes to. */
+data class NoticeRecipientEntity(
+    val userId: java.util.UUID,
+    val email: String,
+)

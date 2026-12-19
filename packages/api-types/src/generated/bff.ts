@@ -2047,7 +2047,8 @@ export interface paths {
          * My consents (D15)
          * @description Passed on from identity-service `GET /v1/users/me/consents`: every purpose (terms, privacy notice) with the
          *     version in force, the newest decision and the history. `requiresAcceptance` true: the app asks for the new
-         *     version before anything else (flag `account.consent_gate`). `no-store`.
+         *     version before anything else (flag `account.consent_gate`), showing what changed (`changes`) and the link to
+         *     each text (`document`, V07). `no-store`.
          */
         get: operations["listAccountConsents"];
         put?: never;
@@ -4173,6 +4174,19 @@ export interface components {
             /** @enum {string|null} */
             channel: "web" | "app" | null;
             requiresAcceptance: boolean;
+            /** @description V07: the legal document (`/legal/<document>` in the app) */
+            document: string | null;
+            /**
+             * Format: date
+             * @description V07: the day the version in force applies from
+             */
+            effectiveDate: string | null;
+            /** @description V07: the version in force changes what was agreed */
+            material: boolean;
+            /** @description V07: what changed, per language (bg, en); empty while none is written */
+            changes: {
+                [key: string]: string;
+            };
         };
         ConsentHistoryEntry: {
             purpose: string;

@@ -47,6 +47,7 @@ class TemplateContentTest {
                 "approval_code",
                 "meeting_invite",
                 "meeting_cancelled",
+                "terms_changed",
             )
     }
 

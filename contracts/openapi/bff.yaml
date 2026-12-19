@@ -3106,7 +3106,8 @@ paths:
       description: |
         Passed on from identity-service `GET /v1/users/me/consents`: every purpose (terms, privacy notice) with the
         version in force, the newest decision and the history. `requiresAcceptance` true: the app asks for the new
-        version before anything else (flag `account.consent_gate`). `no-store`.
+        version before anything else (flag `account.consent_gate`), showing what changed (`changes`) and the link to
+        each text (`document`, V07). `no-store`.
       security:
         - sessionCookie: []
         - bearer: []
@@ -6138,7 +6139,8 @@ components:
         decision: { type: string, enum: [given, withdrawn] }
     ConsentPurpose:
       type: object
-      required: [purpose, currentVersion, required, withdrawable, status, version, decidedAt, channel, requiresAcceptance]
+      required:
+        [purpose, currentVersion, required, withdrawable, status, version, decidedAt, channel, requiresAcceptance, document, effectiveDate, material, changes]
       properties:
         purpose: { type: string }
         currentVersion: { type: string }
@@ -6149,6 +6151,13 @@ components:
         decidedAt: { type: [string, 'null'], format: date-time }
         channel: { type: [string, 'null'], enum: [web, app, null] }
         requiresAcceptance: { type: boolean }
+        document: { type: [string, 'null'], description: 'V07: the legal document (`/legal/<document>` in the app)' }
+        effectiveDate: { type: [string, 'null'], format: date, description: 'V07: the day the version in force applies from' }
+        material: { type: boolean, description: 'V07: the version in force changes what was agreed' }
+        changes:
+          type: object
+          additionalProperties: { type: string }
+          description: 'V07: what changed, per language (bg, en); empty while none is written'
     ConsentHistoryEntry:
       type: object
       required: [purpose, version, decision, channel, decidedAt]

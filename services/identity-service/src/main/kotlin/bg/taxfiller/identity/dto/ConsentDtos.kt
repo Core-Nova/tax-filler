@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
+import java.time.LocalDate
 
 /** `POST /v1/users/me/consents`: a decision on one purpose. [channel] is set by the BFF from the client platform. */
 data class ConsentDecisionRequest(
@@ -25,6 +26,14 @@ data class ConsentPurposeDto(
     val decidedAt: Instant?,
     val channel: String?,
     val requiresAcceptance: Boolean,
+    /** V07: the legal document of the purpose (its text at `GET /v1/legal/{document}`), null for a purpose without one. */
+    val document: String?,
+    /** V07: the day the version in force applies from; null while it is a draft. */
+    val effectiveDate: LocalDate?,
+    /** V07: whether the version in force changes what was agreed (everyone is asked again). */
+    val material: Boolean,
+    /** V07: what changed in the version in force, per language; empty when none is written. */
+    val changes: Map<String, String>,
 )
 
 /** One decision of the history. */

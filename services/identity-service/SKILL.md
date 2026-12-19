@@ -58,6 +58,7 @@ managed_client(taxpayer_id, workspace_id, display_name_cipher, email_cipher, ema
 client_claim(id, taxpayer_id, email_hash, code_hash, status open|used|cancelled, expires_at, created_by, created_at, used_at) -- V22, AC06
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
+legal_change_notice(user_id, document, version, notified_at) -- V26, V07: who was told about a material version, once each
 ```
 
 A user can hold both roles: an accountant also files their own return.
@@ -935,6 +936,34 @@ the BFF's), no consent screen.
 - Code: `ConsentController`, `ConsentService`, `ConsentRepository`, `ConsentMapper`, `ConsentConfig`, model `Consents.kt`;
   test `ConsentTest`.
 
+## Material changes of the legal documents (V07)
+
+- **Which versions are material**: per document in `docs/legal/versions.yaml`, `material` (default true) and, for a
+  version that is not material, `still-accepted` (the earlier versions whose acceptance still counts; required then, and
+  only then) and `changes` (what changed, one text per language, at most 2000 characters). `LegalVersionsMapper` refuses a
+  file where they disagree. `LegalDocument.accepts(version)`: the version itself or one it still accepts.
+- **Who is asked** (`ConsentStatus.requiresAcceptance`, on today's date in Europe/Sofia): a required purpose whose newest
+  decision is not a consent that counts for the version in force; but until the version's `effective` date an account
+  that consented to an earlier version is not asked yet (no consent at all, or a withdrawn one, is asked at once; a draft
+  without a date asks at once, as before). `GET /v1/users/me/consents` adds per purpose `document`, `effectiveDate`,
+  `material` and `changes`; the client's gate (flag `account.consent_gate`) sends the person to the re-acceptance screen
+  at sign-in and when the app comes back to the foreground. Accepting is the ordinary `POST /v1/users/me/consents`
+  (version and time in `consent_record`, the log line names user, purpose and version; the owner in person, so the
+  `account.manage` decision record is the audit with `act` = `sub`).
+- **The e-mail** (`LegalChangeNoticeService`, `LegalChangeNoticeJob`, `LegalChangeNoticeRepository`,
+  `NotifyLegalChangeNotifier`, `LegalNoticeConfig`; flag `email.terms_changed`, off by default): every replica, every
+  `legal-notices.interval` (PT1H), for each required purpose whose document has a material version with a date, from
+  `lead-days` (14) before that date up to the date itself, every account with a verified address and no consent to that
+  version gets `notify.email.requested` with template `terms_changed` (`date` the day it applies, `link`
+  `<web app>/legal/<document>`, `reason` `legal.terms_changed`, the default locale). One per account, document and
+  version: the row in `legal_change_notice` and the publish share a transaction (a failed publish rolls the row back and
+  the run stops after its batch; the next run tries again), and the message id `terms_changed-<32 hex>` is derived from
+  document, version and account, so a publish repeated after a lost commit is dropped by notification-service. Logs
+  carry counts and user ids only. `legal-notices.enabled` false (the tests) switches the timer off.
+- Tests: `ConsentMaterialChangeTest` (who is asked when), `LegalVersionsMapperTest` (the fields and their checks),
+  `LegalChangeNoticeTest` (the window, once only, who is left out, a failed publish retried, the message id; own clock
+  per run), `ConsentTest` (the new fields in the answer).
+
 ## Legal documents (V05)
 
 - **Source**: `docs/legal/<file>.<bg|en>.md` and `docs/legal/versions.yaml` (the one place a version and its date in force
@@ -952,6 +981,8 @@ the BFF's), no consent screen.
   version a sign-up or `POST /v1/users/me/consents` records is the `Legal-Version` served. Publishing a new version:
   edit both languages and raise `version` (and set `effective`) in versions.yaml in one change; `terms` and `privacy`
   then ask every account to accept again.
+- **Material changes** (V07): `material`, `still-accepted` and `changes` per document, section "Material changes of the
+  legal documents" (above).
 - **Gateway**: not routed by Kong (identity's public surface there is the OIDC and sign-in paths only); clients read the
   documents through the BFF, which relays them (not built yet).
 - Code: `LegalController`, `LegalDocumentService`, `LegalDocumentRepository`, `LegalVersionsMapper`, `LegalMapper`,

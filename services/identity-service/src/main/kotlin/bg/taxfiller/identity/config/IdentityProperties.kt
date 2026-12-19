@@ -31,7 +31,18 @@ data class IdentityProperties(
     val google: Google = Google(),
     val flags: Flags = Flags(),
     val consents: Consents = Consents(),
+    val legalNotices: LegalNotices = LegalNotices(),
 ) {
+    /**
+     * V07: the `terms_changed` e-mail goes [leadDays] days before a material new version of the terms or the privacy notice
+     * applies; the job reads [batchSize] accounts per query, every `interval` (application.yml), with the flag
+     * `email.terms_changed` on. `enabled` (application.yml, tests: false) switches the timer itself.
+     */
+    data class LegalNotices(
+        val leadDays: Long = 14,
+        val batchSize: Int = 200,
+    )
+
     /**
      * Consent purposes (D15), keyed by purpose (`terms`, `privacy`): the legal [Purpose.document] whose version is in
      * force (V05: the version comes from docs/legal/versions.yaml, the same one GET /v1/legal/{document} serves), whether

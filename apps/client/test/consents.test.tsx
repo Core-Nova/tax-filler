@@ -7,12 +7,15 @@ import { ConsentGate } from '../src/features/account/components/ConsentGate';
 import { UpdatedTermsScreen } from '../src/features/account/components/UpdatedTermsScreen';
 import {
   consentAcceptanceRequired,
+  gateExempt,
   setConsentAcceptanceRequired,
 } from '../src/features/account/model/consentGate';
 import {
   type ConsentPurpose,
   canGive,
   canWithdraw,
+  changesText,
+  legalPath,
   pendingAcceptance,
   purposeName,
 } from '../src/features/account/model/consents';
@@ -49,6 +52,10 @@ const purpose = (over: Partial<ConsentPurpose>): ConsentPurpose => ({
   decidedAt: WHEN,
   channel: 'web',
   requiresAcceptance: false,
+  document: 'terms',
+  effectiveDate: null,
+  material: true,
+  changes: {},
   ...over,
 });
 
@@ -66,6 +73,15 @@ const OUTDATED = overview([
   purpose({ purpose: 'privacy', version: 'draft', currentVersion: 'draft' }),
   purpose({ version: '2026-01', requiresAcceptance: true }),
 ]);
+const MATERIAL = overview([
+  purpose({ purpose: 'privacy', version: 'draft', currentVersion: 'draft', document: 'privacy' }),
+  purpose({
+    version: '2026-01',
+    requiresAcceptance: true,
+    effectiveDate: '2027-03-01',
+    changes: { bg: 'Нов раздел за плащанията.', en: 'A new section on payments.' },
+  }),
+]);
 
 let calls: Call[];
 let replies: Record<string, Reply | Reply[]>;
@@ -80,6 +96,7 @@ beforeEach(() => {
   calls = [];
   nav.path = '/';
   router.replace.mockClear();
+  router.push.mockClear();
   setConsentAcceptanceRequired(false);
   replies = {
     'GET /api/v1/me': {
@@ -119,6 +136,27 @@ describe('consent model', () => {
     expect(canWithdraw({ ...optional, status: 'withdrawn' })).toBe(false);
     expect(canGive({ ...optional, status: 'withdrawn' })).toBe(true);
     expect(canGive(purpose({ status: 'none' }))).toBe(false);
+  });
+
+  it('V07: what changed in the chosen language, the link to the text, and the pages the gate leaves open', () => {
+    const p = purpose({ changes: { bg: 'Ново.', en: 'New.' } });
+    expect(changesText(p, 'en')).toBe('New.');
+    expect(changesText(purpose({ changes: { bg: 'Ново.' } }), 'en')).toBe('Ново.');
+    expect(changesText(purpose({}), 'bg')).toBeNull();
+    expect(legalPath(p)).toBe('/legal/terms');
+    expect(legalPath(purpose({ document: null }))).toBeNull();
+    for (const open of [
+      '/updated-terms',
+      '/legal/terms',
+      '/account',
+      '/account/security',
+      '/account-deleted',
+    ]) {
+      expect(gateExempt(open)).toBe(true);
+    }
+    for (const closed of ['/', '/accountant', '/legal', '/interview/1', '/updated-terms-x']) {
+      expect(gateExempt(closed)).toBe(false);
+    }
   });
 });
 
@@ -232,6 +270,47 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
     renderDom(<ConsentGate />);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/updated-terms'));
     expect(consentAcceptanceRequired()).toBe(true);
+  });
+
+  it('V07: the legal texts and the account pages stay open while acceptance is due', async () => {
+    setFlagOverride('account.consent_gate', true);
+    replies[`GET ${URL_}`] = { status: 200, body: OUTDATED };
+    for (const path of ['/legal/terms', '/account']) {
+      nav.path = path;
+      router.replace.mockClear();
+      renderDom(<ConsentGate />);
+      await waitFor(() => expect(consentAcceptanceRequired()).toBe(true));
+      // test-quality: allow-sleep proving that no redirect comes on an exempt page needs a short quiet window
+      await new Promise((r) => setTimeout(r, 20));
+      expect(router.replace).not.toHaveBeenCalled();
+    }
+  });
+
+  it('V07: coming back to the app asks identity again', async () => {
+    setFlagOverride('account.consent_gate', true);
+    renderDom(<ConsentGate />);
+    await waitFor(() => expect(calls.filter((c) => c.path === URL_)).toHaveLength(1));
+    replies[`GET ${URL_}`] = { status: 200, body: OUTDATED };
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/updated-terms'));
+    expect(calls.filter((c) => c.path === URL_)).toHaveLength(2);
+  });
+
+  it('V07: the screen shows the day, what changed, the link to the text and the way out', async () => {
+    replies[`GET ${URL_}`] = { status: 200, body: MATERIAL };
+    renderDom(<UpdatedTermsScreen />);
+    await waitFor(() => expect(screen.getByTestId('updated-terms-terms')).toBeTruthy());
+    expect(screen.getByTestId('updated-terms-terms-changes').textContent).toBe(
+      'Нов раздел за плащанията.',
+    );
+    expect(screen.getByTestId('updated-terms-terms-effective').textContent).toContain('2027');
+    fireEvent.click(screen.getByTestId('updated-terms-terms-read'));
+    expect(router.push).toHaveBeenCalledWith('/legal/terms');
+    expect(screen.getByTestId('updated-terms-refuse').textContent).toContain('Не си съгласен?');
+    fireEvent.click(screen.getByTestId('updated-terms-account'));
+    expect(router.push).toHaveBeenCalledWith('/account');
+    expect(screen.getByTestId('updated-terms-sign-out')).toBeTruthy();
+    expect(posts()).toEqual([]);
   });
 
   it('flag on and everything current: no redirect', async () => {
