@@ -1,6 +1,6 @@
 # ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source
 
-- **Status:** Accepted (first slice: platform and BFF; app, Kotlin services and document-service follow)
+- **Status:** Accepted (first slice: platform and BFF; Kotlin services done in OP01c; app and document-service follow)
 - **Date:** 2026-12-19
 - **Deciders:** project owner
 - **Design doc:** item OP01 ("UI · To-do"), phase OP
@@ -41,6 +41,28 @@ scrubbed message, stack frames (file path below `apps/bff/` or `node_modules/`, 
 scrubbed extras, `sdk`. Never the URL or query string, headers, cookies, body, user, IP address, breadcrumbs, local
 variables or source lines. Traces stay in Tempo; the reporter does no tracing.
 
+## Decision update (OP01c): the Kotlin services use an own sender too
+
+The follow-up below suggested the Sentry Java SDK with `sendDefaultPii=false` and a `BeforeSendCallback`. Weighed for
+the JVM, the same reasons as point 3 hold: the SDK installs integrations by itself (uncaught-exception handler, shutdown
+hook; with the Spring Boot starter a request filter, logback breadcrumbs and its own exception resolver), and by default
+its event processor adds `server_name` (the pod name), thread data, the dependency list (`modules`), OS and runtime
+contexts and SDK package lists. `sendDefaultPii=false` covers only user, IP and cookies; every other field is one more
+setting that must stay off across upgrades, plus a dependency tree in every image. A test could only check the settings
+we know of. The own sender (`libs/web`, package `bg.taxfiller.web.errors`: a sender of about 90 lines on `java.net.http`, the
+event factory, scrubber and reporter about 450 more) builds the event field by field, so a test can assert the complete key set of what is sent and that nothing personal is in the
+bytes that reach a stub. The DSN is the BFF's variable `ERROR_TRACKING_DSN`; nothing is created without it.
+
+What leaves a Kotlin service: `event_id`, `timestamp`, `platform` (`java`), `level`, `logger` (the service), `environment`,
+`release` (`TAXFILLER_COMMIT`), `tags` (`service`, `kind` `request` or `job`, route template, method, request id),
+the cause chain (at most five: class name and scrubbed message each) with up to 30 frames each (class, method, file name,
+line; no path, source line or local variable), scalar scrubbed extras, `sdk`. The patterns are the log pipeline's file,
+shipped in the library as a copy that a test compares with `deploy/platform/monitoring/log-patterns.json` (the images
+are built without the deploy folder). Hooks: the shared problem handler's catch-all 500 (not Spring's 4xx refusals,
+validation, authorization denials, `ProblemException`s or upstream failures) and, with a DSN, the error handler of the
+`@Scheduled` scheduler. Sent on one background thread with a bounded queue (a full queue drops), 30 a minute per
+process, 2 s timeout. Details: [libs/web README](../../libs/web/README.md).
+
 ## The app (apps/client): a later slice, not this one
 
 Error reports from a browser or phone are a different case, so no client SDK is added now. A later slice needs:
@@ -59,9 +81,17 @@ Error reports from a browser or phone are a different case, so no client SDK is 
 ## Follow-up items
 
 - **OP01b, app:** the decision above (consent check first), then `@sentry/react-native` or a sender like the BFF's.
-- **OP01c, Kotlin services:** a shared `libs/` module (Sentry Java SDK with `sendDefaultPii=false`, no request data,
-  a `BeforeSendCallback` with the same patterns, read from the same JSON), wired through the flag client; each service
-  gets it through its config, one DSN per service project.
+- **OP01c, Kotlin services: done** (see "Decision update (OP01c)" below). What remains of it:
+  - the owner step: create the project (one for all Kotlin services, `deploy/platform/glitchtip/README.md`), put the DSN
+    into the services' Secret, set `ERROR_TRACKING_DSN` and `ERROR_TRACKING_ENVIRONMENT` through
+    `scripts/k8s-gen-overlays.mjs` (with the keys in each service's `config.schema.yaml`; tax-engine and billing-service
+    declare them already), admit the service pods in GlitchTip's NetworkPolicy, turn `ops.error_reporting` on;
+  - NATS consumers: libs/messaging (`ConsumerRunner`, `DurableConsumer`) catches a failing handler itself and is no
+    Spring code; a reporter hook there is a separate slice;
+  - audit-service and submission-service have no flag client (libs/flags), so they never report until they get one;
+  - errors outside Spring MVC's handler (a servlet filter, Spring Security's own chain in identity-service, its
+    authorization-server endpoints) reach Spring Boot's `/error` page, not the shared problem handler, and are not
+    reported.
 - **OP01d, document-service:** Python `sentry-sdk` with `send_default_pii=False`, `include_local_variables=False`,
   no integrations that capture requests or logs as breadcrumbs, and a `before_send` with the same patterns.
 - Alerts from GlitchTip (needs a mail account or chat bot, same gap as Alertmanager and Uptime Kuma).

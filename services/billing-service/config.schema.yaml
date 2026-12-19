@@ -32,6 +32,19 @@ keys:
       reader: libs/messaging NatsCredentials,
       secret: true,
     }
+  # OP01c: error reports to GlitchTip (libs/web, bg.taxfiller.web.errors; ADR 0005). Empty DSN: no reporter at all; the
+  # flag ops.error_reporting must also be on. Read through Spring's environment by name (the BFF's variable names);
+  # taxfiller.error-tracking.dsn and .environment win when set. Not set by any deployment yet (owner step).
+  ERROR_TRACKING_DSN:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/web ErrorReportingAutoConfiguration,
+      secret: true,
+    }
+  ERROR_TRACKING_ENVIRONMENT:
+    { type: string, default: '', binding: env, reader: libs/web ErrorReportingAutoConfiguration }
   BILLING_CONSUMERS_ENABLED:
     { property: taxfiller.billing.consumers-enabled, type: boolean, default: 'true' }
   BILLING_PRACTICE_URL:

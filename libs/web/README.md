@@ -7,7 +7,8 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
 
 - Build and test: `.\gradlew.bat :libs:web:build`
 - Source: `src/main/kotlin/bg/taxfiller/web`
-- Depends on [libs/security](../security/README.md); no configuration of its own.
+- Depends on [libs/security](../security/README.md) (and, compile-only, [libs/flags](../flags/README.md)); its only own
+  configuration is `taxfiller.error-tracking.*` (error reports, below).
 - Tracing (C20, `tracing/`): `TracingEnvironment` turns Micrometer Tracing on only when an OTLP endpoint is set
   (`OTEL_EXPORTER_OTLP_ENDPOINT` or Spring's `management.otlp.tracing.endpoint`), `RedactingSpanExporter` (wrapped
   around every `SpanExporter` bean) strips query strings, private attributes and exception messages; the log pattern
@@ -23,6 +24,26 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   (`micrometer-registry-prometheus`, BOM version) is a runtime dependency of this library. Rules and the scrape set-up:
   [deploy/platform/monitoring/README.md](../../deploy/platform/monitoring/README.md). Tests: `MetricsEndpointTest`,
   `MetricTagGuardTest`.
+- Error reports (OP01c, `errors/`, [ADR 0005](../../docs/adr/0005-error-tracking.md)): unexpected errors go to the
+  self-hosted GlitchTip ([deploy/platform/glitchtip](../../deploy/platform/glitchtip/README.md)) with the guarantees of
+  the BFF's reporter. Two switches: the DSN, `taxfiller.error-tracking.dsn` or the environment variable
+  `ERROR_TRACKING_DSN` (empty by default: the `ErrorReporter` bean is `NoErrorReporter`, no thread, no HTTP client), and
+  the flag `ops.error_reporting` (off), read at every report through the service's flag client (`FlagSwitchAutoConfiguration`
+  over its `FlagSnapshotStore` bean; libs/flags is compile-only here, so a service without it never reports). Other
+  settings: `taxfiller.error-tracking.environment` (else `ERROR_TRACKING_ENVIRONMENT`, else `dev`), `max-per-minute`
+  (30), `timeout` (2 s). Hooks: `ProblemHandler`'s catch-all 500 (`ExpectedErrors` leaves out Spring's 4xx refusals,
+  validation, authorization denials, a client that went away and upstream failures; `ProblemException`s never get there)
+  and, with a DSN, the error handler of the `@Scheduled` thread-pool scheduler (`ReportingTaskErrorHandler`, kind `job`;
+  it logs as Spring's default did). `ErrorEventFactory` builds the event field by field (route template, method, request
+  id, cause chain of at most five with class name, message and 30 frames each: class, method, file name, line; never the
+  URL, headers, body, caller, thread or host name); `ErrorScrubber` masks with the log patterns, then names, Cyrillic
+  words, UUIDs and runs of 6+ digits, cuts text to 500 characters and keeps at most 20 scalar extras, and drops the event
+  if its JSON still matches a pattern or scrubbing throws; `HttpStoreSender` posts it (`java.net.http`, no Sentry SDK)
+  from one background thread with a bounded queue (full: dropped), 30 a minute. Reporting never throws and never changes
+  the response. The patterns are a copy of `deploy/platform/monitoring/log-patterns.json` in
+  `src/main/resources/taxfiller/errors/` (the images are built without `deploy/`): `LogPatternsCopyTest` fails when it
+  differs, `.\gradlew.bat :libs:web:syncLogPatterns` refreshes it. Tests: `ErrorReportingTest`, `ErrorDeliveryTest`,
+  `ErrorReportingEndpointTest`, `LogPatternsCopyTest` (local stub server only).
 - Authorization (PV06, `authz/`): `RequiresInterceptor` enforces `@Requires` on controller methods with the service's
   `PolicyDecider` bean (each service wires `CataloguePolicyDecider` in its config; without it an annotated endpoint fails
   closed with 500) through `PermissionGuard` (also used directly by service code). The caller comes from a

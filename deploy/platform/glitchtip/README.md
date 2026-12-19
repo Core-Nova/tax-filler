@@ -43,6 +43,15 @@ Then, in the UI (https://errors.taxfiller.localhost, login in `glitchtip.env`): 
 (platform Node), copy its DSN and **replace the host** with the in-cluster Service: `http://<key>@glitchtip.glitchtip.svc/<id>`
 (the public host does not resolve in pods and is behind the allow list). Wiring into the BFF: runbook 6.7.
 
+**Kotlin services (OP01c): one project `services` (platform Java) for all of them, not one per service.** Every event
+carries the `service` tag (and `logger`), so the issue list filters per service, and the stack frames keep issues of
+different services apart anyway. One project means one DSN, one Secret key and one `ERROR_TRACKING_DSN` value for the
+overlay generator to hand to every service, instead of a dozen projects, keys and Secret entries to create and rotate for
+an install with one operator; flooding is held at the source (30 events a minute per process). Split a service into its
+own project only if it needs its own alert rule or retention. The BFF keeps its own project (another platform and sender).
+Not done yet (owner step, ADR 0005 follow-ups): the DSN into the services' Secret and overlays, and the services' pods in
+`networkpolicy.yaml`, which today admits only ingress-nginx and the BFF.
+
 **Unverified against a running 7.0.1 image** (no install was done), check at the first install: the image's user id (5000 is
 assumed), that it starts with a read-only root file system (only `/tmp` and `/code/uploads` are writable; if it fails, find the
 path in the pod log and add an `emptyDir`, do not turn the setting off), `createsuperuser --noinput` with the

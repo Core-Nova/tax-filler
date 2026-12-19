@@ -17,6 +17,9 @@ dependencies {
     // C20: the span redaction (TracingAutoConfiguration) runs only where a service has the OpenTelemetry SDK (the
     // spring-service convention plugin adds it with the Micrometer Tracing bridge).
     compileOnly("io.opentelemetry:opentelemetry-sdk-trace")
+    // OP01c: the flag `ops.error_reporting` is read through a service's flag client where the service has one
+    // (bg.taxfiller.web.errors.FlagSwitchAutoConfiguration); services without libs/flags never report.
+    compileOnly(project(":libs:flags"))
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation(testFixtures(project(":libs:security")))
@@ -24,4 +27,20 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("io.micrometer:micrometer-tracing-bridge-otel")
     testImplementation("io.opentelemetry:opentelemetry-exporter-otlp")
+    testImplementation(project(":libs:flags"))
+}
+
+// OP01c: the error reporter scrubs with the log pipeline's patterns (deploy/platform/monitoring/log-patterns.json, owned
+// by scripts/log-pii-patterns.mjs). The service images are built without the deploy folder, so the library ships a copy
+// in its resources; LogPatternsCopyTest fails when the copy differs from the source, and this task refreshes it.
+val logPatternsSource = rootProject.file("deploy/platform/monitoring/log-patterns.json")
+
+tasks.register<Copy>("syncLogPatterns") {
+    description = "Copies deploy/platform/monitoring/log-patterns.json into this library's resources (OP01c)."
+    from(logPatternsSource)
+    into(layout.projectDirectory.dir("src/main/resources/taxfiller/errors"))
+}
+
+tasks.test {
+    systemProperty("repo.root", rootProject.projectDir.absolutePath)
 }

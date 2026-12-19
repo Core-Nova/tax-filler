@@ -1,6 +1,10 @@
 package bg.taxfiller.web
 
 import bg.taxfiller.security.InvalidTokenException
+import bg.taxfiller.web.errors.ErrorReporter
+import bg.taxfiller.web.errors.ExpectedErrors
+import bg.taxfiller.web.errors.NoErrorReporter
+import bg.taxfiller.web.errors.RequestErrorContext
 import com.fasterxml.jackson.annotation.JsonAnyGetter
 import com.fasterxml.jackson.annotation.JsonInclude
 import jakarta.servlet.http.HttpServletRequest
@@ -71,8 +75,14 @@ class UnauthorizedException(
     code: String = "unauthenticated",
 ) : ProblemException(HttpStatus.UNAUTHORIZED, code, "Sign in required")
 
+/**
+ * The shared problem responses. An unexpected error (the catch-all 500) is also handed to the [ErrorReporter] (OP01c),
+ * which never throws and never waits for the network, so the response is the same with or without it.
+ */
 @RestControllerAdvice
-class ProblemHandler {
+class ProblemHandler(
+    private val reporter: ErrorReporter = NoErrorReporter,
+) {
     private val log = LoggerFactory.getLogger(ProblemHandler::class.java)
 
     @ExceptionHandler(ProblemException::class)
@@ -129,7 +139,16 @@ class ProblemHandler {
     ): ResponseEntity<Problem> {
         // the cause is logged with the request id; the caller learns nothing about internals
         log.error("unexpected error on {} {}", request.method, request.requestURI, e)
+        report(e, request)
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, "internal_error", "Something went wrong", null, request)
+    }
+
+    /** OP01c: only unexpected errors; a broken reporter cannot change the answer. */
+    private fun report(
+        e: Exception,
+        request: HttpServletRequest,
+    ) {
+        runCatching { if (!ExpectedErrors.isExpected(e)) reporter.report(e, RequestErrorContext.of(request)) }
     }
 
     private fun respond(

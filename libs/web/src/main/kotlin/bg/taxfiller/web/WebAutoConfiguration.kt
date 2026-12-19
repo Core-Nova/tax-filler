@@ -19,6 +19,8 @@ import bg.taxfiller.web.authz.PrincipalSubjectResolver
 import bg.taxfiller.web.authz.RequiresInterceptor
 import bg.taxfiller.web.authz.ServiceCallInterceptor
 import bg.taxfiller.web.authz.SubjectResolver
+import bg.taxfiller.web.errors.ErrorReporter
+import bg.taxfiller.web.errors.NoErrorReporter
 import bg.taxfiller.web.versioning.ApiVersionConfigurer
 import bg.taxfiller.web.versioning.DeprecationInterceptor
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -76,8 +78,9 @@ class WebAutoConfiguration {
     @Bean
     fun versionController(source: VersionInfoSource): VersionController = VersionController(source)
 
+    /** The shared problem responses; unexpected errors also go to the error reporter (OP01c, bg.taxfiller.web.errors). */
     @Bean
-    fun problemHandler(): ProblemHandler = ProblemHandler()
+    fun problemHandler(reporter: ObjectProvider<ErrorReporter>): ProblemHandler = ProblemHandler(reporter.getIfUnique { NoErrorReporter })
 
     @Bean
     fun requestIdFilter(): FilterRegistrationBean<RequestIdFilter> =
