@@ -143,7 +143,11 @@ async def test_upload_ticket_complete_read_and_list(client, on, member, sample):
 
 
 async def test_paging_with_a_cursor(client, on, member, sample):
-    ids = [(await stored(client, member(), sample.pdf, name=f"f{n}.pdf"))["id"] for n in range(3)]
+    made = [await stored(client, member(), sample.pdf, name=f"f{n}.pdf") for n in range(3)]
+    # the list is ordered by (createdAt, id) newest first: take the expectation from what the
+    # server stamped, not from the order of the calls (a stepped clock must not fail the test)
+    newest_first = sorted(made, key=lambda f: (f["createdAt"], f["id"]), reverse=True)
+    ids = [f["id"] for f in reversed(newest_first)]
     first = (await client.get("/v1/files?limit=2", headers=member())).json()
     assert [i["id"] for i in first["items"]] == ids[:0:-1]
     assert first["nextCursor"]

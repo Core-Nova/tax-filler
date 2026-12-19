@@ -22,6 +22,7 @@ def run(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
         return tax_year
     if command == "hang":  # a grandchild like Tesseract, then no answer
         _start_grandchild(arg)
+        # test-quality: allow-sleep the child must hang until the parent kills it
         time.sleep(3600)
     if command == "crash":
         os._exit(139)
@@ -37,6 +38,7 @@ def run(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
 
 
 def _start_grandchild(pid_file: str) -> None:
+    # test-quality: allow-sleep the grandchild must outlive the child (group kill)
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])
     with open(pid_file, "w", encoding="ascii") as fh:
         fh.write(str(child.pid))
@@ -46,6 +48,7 @@ def _hog() -> None:
     blocks = []
     while True:
         blocks.append(bytearray(64 * 1024 * 1024))
+        # test-quality: allow-sleep the child allocates slowly until the memory limit stops it
         time.sleep(0.01)
 
 
@@ -64,11 +67,13 @@ def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = No
     from docscan.pipeline.engine import scan
 
     if b"% hang-now" in data:
+        # test-quality: allow-sleep the child must hang until the parent kills it
         time.sleep(3600)
     if b"% crash-now" in data:
         os._exit(139)
     _once(data)
     if b"% slow-now" in data:
+        # test-quality: allow-sleep a slow scan, proves the timeout is not hit for a short delay
         time.sleep(1.5)
     return scan(data, filename, tax_year=tax_year)
 

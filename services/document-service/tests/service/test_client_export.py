@@ -214,6 +214,7 @@ async def test_a_ready_export_expires_and_its_zip_is_deleted(client, on, comps, 
     sweep(comps)  # idempotent: nothing to do twice
     zip_key = comps.files.exports.store.zip_key(FIRM, job["id"])
     assert comps.storage.exists(zip_key)
+    # test-quality: allow-clock the sweep compares with the real creation time stored in the database
     sweep(comps, datetime.now(UTC) + timedelta(days=8))
     after = (await client.get(f"/v1/client-exports/{job['id']}", headers=partner)).json()
     assert after["status"] == "expired"
@@ -228,6 +229,7 @@ async def test_an_export_left_collecting_fails_and_a_cancel_deletes_its_parts(
 ):
     left = await open_export(client, partner)
     await send_parts(client, partner, left["id"], PARTS[:1])
+    # test-quality: allow-clock the sweep compares with the real creation time stored in the database
     sweep(comps, datetime.now(UTC) + timedelta(minutes=61))
     gone = (await client.get(f"/v1/client-exports/{left['id']}", headers=partner)).json()
     assert gone["status"] == "failed"

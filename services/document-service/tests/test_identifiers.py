@@ -21,6 +21,7 @@ def test_egn_rejects_bad_values(value):
 
 def test_egn_century_from_month():
     assert ids.egn_birth_date("8001010008") == date(1980, 1, 1)
+    # test-quality: synthetic birth-date vector (century 20 month code), no real person
     assert ids.egn_birth_date("0541010000") == date(2005, 1, 1)
     assert ids.egn_birth_date("9921010000") == date(1899, 1, 1)
 
@@ -47,13 +48,18 @@ def test_eik_nine_and_thirteen_digits():
 
 def test_lnch():
     assert ids.is_valid_lnch("1000000001")
+    # test-quality: synthetic invalid LNCh vector that happens to pass the EGN checksum
     assert not ids.is_valid_lnch("1000000002")
 
 
 def test_iban():
+    # test-quality: synthetic the published IBAN example vector, it must stay valid
     assert ids.is_valid_iban("BG80BNBG96611020345678")
+    # test-quality: synthetic the published IBAN example vector in print format
     assert ids.is_bulgarian_iban("BG80 BNBG 9661 1020 3456 78")
+    # test-quality: synthetic the published GB IBAN example vector, it must stay valid
     assert ids.is_valid_iban("GB82WEST12345698765432")
+    # test-quality: synthetic the published GB IBAN example vector, it must stay valid
     assert not ids.is_bulgarian_iban("GB82WEST12345698765432")
     assert not ids.is_valid_iban("BG81BNBG96611020345678")
 
@@ -88,5 +94,6 @@ def test_repair_never_invents_a_value():
 def test_personal_id_accepts_egn_and_lnch_only():
     assert ids.is_valid_personal_id("8001010008")
     assert ids.is_valid_personal_id("1000000001")
+    # test-quality: synthetic invalid LNCh vector that happens to pass the EGN checksum
     assert not ids.is_valid_personal_id("1000000002")
     assert not ids.is_valid_personal_id("12345")

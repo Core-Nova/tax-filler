@@ -665,6 +665,7 @@ async def test_complete_queues_on_the_country_subject(client, comps, worker, tok
     for _ in range(20):  # the acknowledgement reaches the server a moment later
         if await worker.scan_pending() == 0:
             break
+        # test-quality: allow-sleep polls real NATS for the ack, 20 tries
         await asyncio.sleep(0.1)
     assert await worker.scan_pending() == 0
 

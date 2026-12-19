@@ -90,6 +90,7 @@ async def test_flag_on_a_revoked_grant_is_still_refused(client, comps, token, sa
         delegation_id=grant,
     )
     assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(delegate))).status_code == 200
+    # test-quality: allow-clock the revocation cache expires entries against the real clock
     now = datetime.now(UTC)
     comps.revoked.record(grant, now, now + timedelta(days=30))
     r = await client.get(f"/v1/documents/{doc_id}", headers=auth(delegate))

@@ -35,6 +35,7 @@ async def drained(w: Worker) -> bool:
     for _ in range(20):
         if await w.scan_pending() == 0:
             return True
+        # test-quality: allow-sleep polls real NATS for the ack, 20 tries
         await asyncio.sleep(0.1)
     return False
 

@@ -48,6 +48,7 @@ def wait_dead(pid: int, seconds: float = 10.0) -> bool:
     while time.monotonic() < end:
         if not pid_alive(pid):
             return True
+        # test-quality: allow-sleep polls the OS for the process state until a deadline
         time.sleep(0.1)
     return not pid_alive(pid)
 
@@ -189,6 +190,7 @@ def test_a_worker_killed_hard_does_not_leave_its_child(tmp_path):
         child = int(holder.stdout.readline())
         end = time.monotonic() + 15
         while not pid_file.exists() and time.monotonic() < end:
+            # test-quality: allow-sleep polls for the pid file of another process, deadline set
             time.sleep(0.1)
         grandchild = int(pid_file.read_text())
         assert pid_alive(child)

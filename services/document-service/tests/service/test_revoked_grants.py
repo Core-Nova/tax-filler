@@ -29,6 +29,7 @@ async def test_revoked_grant_is_refused_with_grant_expired(client, comps, token,
     delegate = _delegate(token, grant)
     assert (await client.get(f"/v1/documents/{doc_id}", headers=auth(delegate))).status_code == 200
 
+    # test-quality: allow-clock the revocation cache expires entries against the real clock
     now = datetime.now(UTC)
     comps.revoked.record(grant, now, now + timedelta(days=30))
     for method, path in (
@@ -59,6 +60,7 @@ async def test_revoked_grant_is_refused_with_grant_expired(client, comps, token,
 
 
 def _event(grant_id: str) -> bytes:
+    # test-quality: allow-clock the revocation cache expires entries against the real clock
     now = datetime.now(UTC)
     expires = (now + timedelta(days=30)).isoformat()
     return json.dumps(
@@ -70,6 +72,7 @@ async def _wait_for(cache, grant_id: str) -> bool:
     for _ in range(100):
         if grant_id in cache.ids():
             return True
+        # test-quality: allow-sleep polls the follower cache fed by real NATS, bounded by 100 tries
         await asyncio.sleep(0.05)
     return False
 

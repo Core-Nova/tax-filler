@@ -55,6 +55,7 @@ def pdf_from_objects(objects: list[bytes], trailer_extra: bytes = b"") -> bytes:
         offsets.append(len(out))
         out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
     xref_at = len(out)
+    # test-quality: synthetic all-zero xref offset of the free entry, not an identifier
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
     for off in offsets:
         out += b"%010d 00000 n \n" % off
@@ -179,6 +180,7 @@ def container_tricks(pdf: bytes, png: bytes, jpeg: bytes) -> list[tuple[str, byt
         ("magic-pdf-only", b"%PDF-"),
         ("magic-png-only", b"\x89PNG\r\n\x1a\n"),
         ("magic-jpeg-only", b"\xff\xd8\xff"),
+        # test-quality: synthetic the published IBAN example vector, text-file input for the scanner
         ("text-file", b"IBAN BG80BNBG96611020345678\n" * 50),
         ("html", b"<html><script>alert(1)</script></html>"),
         ("exe", b"MZ" + b"\x90" * 200),

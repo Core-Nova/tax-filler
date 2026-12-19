@@ -77,6 +77,7 @@ def age_bin(comps, file_id: str, days: int, firm: str = FIRM) -> None:
     with FirmDatabase(comps.db).bound(firm) as c:
         c.execute(
             "update firm_file set deleted_at = %s where id = %s",
+            # test-quality: allow-clock ages a row relative to the real time the purge job reads
             (datetime.now(UTC) - timedelta(days=days), file_id),
         )
 

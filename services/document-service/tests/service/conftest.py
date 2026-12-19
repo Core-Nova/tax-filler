@@ -48,6 +48,7 @@ def sample_sb() -> SampleDoc:
 
 
 def make_token(key, sub: str = "user-1", **overrides) -> str:
+    # test-quality: allow-clock token iat/exp are checked against the real clock by the service
     now = int(time.time())
     claims = {
         "sub": sub,

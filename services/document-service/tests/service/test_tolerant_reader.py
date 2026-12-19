@@ -73,6 +73,7 @@ async def test_user_deleted_of_a_newer_version_deletes_the_documents_and_is_conf
         "user.deleted",
         {
             "eventId": str(uuid.uuid4()),
+            # test-quality: allow-clock the event is handled against the real clock
             "occurredAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "userId": "dora",
         },
@@ -92,6 +93,7 @@ async def test_user_deleted_of_a_newer_version_deletes_the_documents_and_is_conf
 
 
 def _revoked(grant_id: str) -> dict:
+    # test-quality: allow-clock the revocation cache expires entries against the real clock
     now = datetime.now(UTC)
     return newer(
         "identity.grant.revoked.v1",
