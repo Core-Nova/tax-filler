@@ -1,0 +1,18 @@
+{
+  "deploy/ci-runner/Dockerfile": 2,
+  "services/admin-service/Dockerfile": 2,
+  "services/audit-service/Dockerfile": 2,
+  "services/billing-service/Dockerfile": 2,
+  "services/compliance-service/Dockerfile": 2,
+  "services/conversation-service/Dockerfile": 2,
+  "services/document-service/Dockerfile": 2,
+  "services/filing-service/Dockerfile": 2,
+  "services/identity-service/Dockerfile": 2,
+  "services/insights-service/Dockerfile": 2,
+  "services/notification-service/Dockerfile": 2,
+  "services/practice-service/Dockerfile": 2,
+  "services/submission-service/Dockerfile": 2,
+  "services/tax-engine/Dockerfile": 2,
+  "services/work-service/Dockerfile": 2,
+  "templates/spring-service/Dockerfile": 1
+}

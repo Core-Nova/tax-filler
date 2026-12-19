@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   compareBaseline,
@@ -31,11 +32,15 @@ test('canned hadolint output is counted per Dockerfile', () => {
     'services/a/Dockerfile:3 DL3006 warning: Always tag the version of an image explicitly',
     'services/a/Dockerfile:9 DL4006 warning: Set the SHELL option -o pipefail',
     'apps/b/Dockerfile:1 DL3007 warning: Using latest',
+    'hadolint:services/c/Dockerfile:5: DL4006 warning: Set the SHELL option',
+    "hadolint:templates/d/Dockerfile:34:8: unexpected '_' expecting a variable",
     '',
   ].join('\n');
   assert.deepEqual(countFindings(out, dockerFileOf), {
     'services/a/Dockerfile': 2,
     'apps/b/Dockerfile': 1,
+    'services/c/Dockerfile': 1,
+    'templates/d/Dockerfile': 1,
   });
 });
 
@@ -126,7 +131,7 @@ test('a tool that prints an error instead of findings fails', () => {
 
 test('a run with the findings of the baseline passes; with one more it fails', () => {
   const base = {
-    name: 'docker',
+    name: 'test-without-baseline', // no baseline file: the real baselines must not leak into this test
     tool: 't',
     toolPresent: () => true,
     files: () => ['Dockerfile'],
@@ -184,4 +189,21 @@ test('a service that reaches libs/flags, directly or through a lib, must copy fl
 
 test('every Dockerfile of the real repository copies flags/ when its service needs the registry', () => {
   assert.deepEqual(flagsCopyProblems(), []);
+});
+
+test('markdownlint runs as the pinned container, the same one the install script pulls (CE08)', async () => {
+  const { MARKDOWNLINT_IMAGE, command, imagePresent } = await import('./lint-md.mjs');
+  assert.match(MARKDOWNLINT_IMAGE, /@sha256:[0-9a-f]{64}$/);
+  const script = readFileSync(new URL('./vm-lint-tools-install.sh', import.meta.url), 'utf8');
+  assert.ok(script.includes(`MARKDOWNLINT_IMAGE=${MARKDOWNLINT_IMAGE}`));
+  const line = command(['docs/a b.md']);
+  assert.match(line, /docker run --rm -v "\$PWD":\/workdir:ro .*--no-globs 'docs\/a b\.md'$/);
+  assert.equal(
+    imagePresent(() => 'present\n'),
+    true,
+  );
+  assert.equal(
+    imagePresent(() => ''),
+    false,
+  );
 });

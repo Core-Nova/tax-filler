@@ -280,6 +280,12 @@ test('file linters run only when a Dockerfile, YAML, markdown file or their rule
   assert.equal(affected('.yamllint.yaml').filelint, true);
   assert.equal(affected('scripts/lint-k8s.mjs').filelint, true);
   assert.equal(affected('scripts/lint-baselines/md.json').filelint, true);
+  assert.equal(affected('.hadolint.yaml').filelint, true);
+  assert.equal(affected('.kube-linter.yaml').filelint, true);
+  assert.equal(affected('.markdownlint-cli2.jsonc').filelint, true);
+  assert.equal(affected('.github/workflows/release.yml').filelint, true);
+  assert.equal(affected('scripts/vm-lint-tools-install.sh').filelint, true);
+  assert.equal(affected('scripts/lint-md.mjs').filelint, true);
   assert.equal(affected('scripts/check-flags.mjs').filelint, false);
   assert.equal(affected('apps/bff/src/index.ts').filelint, false);
 });

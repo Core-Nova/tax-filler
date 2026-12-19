@@ -86,7 +86,9 @@ jobs:
         if: matrix.needs != ''
         env:
           NEEDS: ${{ matrix.needs }}
-        run: docker compose up -d --wait $NEEDS
+        run: |
+          read -ra services <<< "$NEEDS"
+          docker compose up -d --wait "${services[@]}"
       - name: Check ${{ matrix.project }} (compile, ktlint, detekt, tests, module boundaries)
         env:
           PROJECT: ${{ matrix.project }}
@@ -294,7 +296,8 @@ jobs:
         env:
           NEEDS: ${{ matrix.needs }}
         run: |
-          docker compose up -d --wait $NEEDS
+          read -ra services <<< "$NEEDS"
+          docker compose up -d --wait "${services[@]}"
           case " $NEEDS " in *" s3 "*) docker compose run --rm s3-init ;; esac
       - run: uv sync --frozen
       - run: uv run ruff check .
@@ -388,16 +391,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint:shell
 
-  # CE08: hadolint, kube-linter, yamllint, actionlint, markdownlint against scripts/lint-baselines.
-  # Advisory until the owner has installed the tools once, committed the baselines and added markdownlint-cli2:
-  # then remove continue-on-error.
+  # CE08: hadolint, kube-linter, yamllint, actionlint and markdownlint (a pinned container) against scripts/lint-baselines:
+  # only findings above the baselines fail; --strict makes a tool that is not installed a failure.
   filelint:
     name: file lint (docker, k8s, yaml, workflows, md)
     needs: changes
     if: needs.changes.outputs.filelint == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -408,7 +409,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: bash scripts/vm-lint-tools-install.sh
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: node scripts/lint-other.mjs --strict
+      - name: pnpm lint --strict --reports (docker, k8s, workflows, markdown)
+        run: node scripts/lint.mjs --strict --reports --only docker,k8s,workflows,markdown
+      - name: SARIF reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: filelint-sarif
+          path: |
+            build/reports/sarif
+            build/reports/lint-summary.json
+          if-no-files-found: ignore
 
   # CE10: the repository checks of `pnpm lint` that no other job runs (layers, contracts, config, rule packs, authz,
   # migrations, gateway, legal, api-types, test quality). `ci-affected` lists the ids whose files changed

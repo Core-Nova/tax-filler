@@ -6,8 +6,8 @@ import { quoteAll, root, runLint, trackedFiles } from './lib/file-lint.mjs';
 
 export const isDockerfile = (f) => /(^|\/)Dockerfile(\.[\w-]+)?$/.test(f) && !f.endsWith('.md');
 
-/** hadolint -f gnu prints `file:line RULE message`. */
-export const fileOf = (line) => /^(.+?):\d+ /.exec(line)?.[1] ?? null;
+/** hadolint -f gnu prints `hadolint:file:line: RULE message` (older versions: `file:line RULE message`); a parse error has a column and no rule. */
+export const fileOf = (line) => /^(?:hadolint:)?(.+?):\d+(?::\d+)?:? /.exec(line)?.[1] ?? null;
 
 export const spec = {
   name: 'docker',

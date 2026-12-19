@@ -156,6 +156,7 @@ export const CHECKS = [
     ciTool: true,
     skipExit: 2,
     tool: 'markdownlint-cli2',
+    hint: 'run pnpm vm vm-lint-tools-install.sh (pulls the pinned container image)',
   },
   {
     id: 'semgrep',

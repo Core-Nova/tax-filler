@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the pinned file linters of CE08 on the Linux host into ~/.local/bin (no sudo):
-# hadolint, kube-linter, actionlint (release binaries, SHA-256 checked) and yamllint (pip, in its own virtualenv).
+# hadolint, kube-linter, actionlint (release binaries, SHA-256 checked), yamllint (pip, in its own virtualenv) and the
+# markdownlint-cli2 container image (pulled by digest into the Docker Engine of this host; scripts/lint-md.mjs holds the same pin).
 # kubeconform is installed elsewhere (scripts/vm-k8s-install.sh). Run (any OS):  pnpm vm vm-lint-tools-install.sh
 # Versions are pinned here and in docs/engineering/coding-excellence.md; change both together.
 #
@@ -17,6 +18,7 @@ KUBE_LINTER_SHA=8a0f8ba6c28910acd4886cc4d501ed32f3d404a53ac5e72c45a0dd893fcadb03
 ACTIONLINT=1.7.7
 ACTIONLINT_SHA=023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757 # actionlint_1.7.7_checksums.txt
 YAMLLINT=1.35.1
+MARKDOWNLINT_IMAGE=davidanson/markdownlint-cli2@sha256:173cb697a255a8a985f2c6a83b4f7a8b3c98f4fb382c71c45f1c52e4d4fed63a # v0.18.1
 
 bin="$HOME/.local/bin"
 mkdir -p "$bin"
@@ -46,6 +48,12 @@ venv="$HOME/.local/share/taxfiller-yamllint"
 python3 -m venv "$venv"
 "$venv/bin/pip" install --quiet "yamllint==$YAMLLINT"
 ln -sf "$venv/bin/yamllint" "$bin/yamllint"
+
+if command -v docker >/dev/null 2>&1; then
+  docker pull --quiet "$MARKDOWNLINT_IMAGE" >/dev/null
+else
+  echo "docker not found: markdownlint-cli2 is skipped (install Docker Engine)" >&2
+fi
 
 echo "installed in $bin:"
 "$bin/hadolint" --version
