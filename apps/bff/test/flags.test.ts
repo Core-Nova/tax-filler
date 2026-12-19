@@ -99,6 +99,8 @@ describe('GET /api/v1/flags without admin-service', () => {
         'notifications.account_events': false,
         'notifications.push': false,
         'cookies.consent_banner': false,
+        'security.biometric_unlock': false,
+        'security.screen_privacy': true,
         'account.consent_gate': false,
         'accountant.network': false,
         'accountant.workspace_clients': false,

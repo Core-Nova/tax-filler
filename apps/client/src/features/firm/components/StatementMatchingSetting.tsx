@@ -5,7 +5,7 @@ import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { useLoad } from '../hooks/useLoad';
+import { useLoad } from '../../../api/query/useLoad';
 import { useCalls } from '../hooks/useRecordCalls';
 import { matchNotice } from '../model/statementMatching';
 import { CallNoticeLine, ChoiceRow, Section } from './FileParts';
