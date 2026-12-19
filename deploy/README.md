@@ -252,8 +252,16 @@ the libs/messaging subject and stream constants it references, durable names in 
 service's user is not allowed, or when a service or app whose code connects to NATS has no user. Names built at run time
 (`"${prefix}-user-deleted"`) are not seen statically; the probes and the server's refusal cover them.
 
+The compose NATS is checked as it runs: `scripts/nats-compose-permissions.test.mjs` (in `pnpm contracts:check`) logs in
+as every user with its development password over the plain NATS protocol and proves the server refuses each one a
+subject another service publishes, another service's reply inbox and a stream it does not use (read-only calls and
+refused publishes only). It is skipped with the reason when no NATS answers at `NATS_COMPOSE_URL` (default
+`nats://localhost:4222`), or when the one that answers accepts any login (a container from before the users:
+`docker compose up -d --force-recreate nats` in the VM).
+
 Status (2026-12-19): built, rendered, validated with `nats-server -t` and probed against a throwaway server with all
-three clients (`node scripts/nats-auth-probe.mjs`), including document-service's firm access consumers (AX11, durables
+three clients (`node scripts/nats-auth-probe.mjs`), checked on the running compose NATS (the test above, all 4 cases pass),
+including document-service's firm access consumers (AX11, durables
 `document-firm-members` on MEMBERS and `document-firm-practice` on PRACTICE, declared in the contract). **Not rolled
 out** to any environment and not run on the full stack: the rollout is the owner's (runbook 5.5).
 

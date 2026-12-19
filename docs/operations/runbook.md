@@ -518,6 +518,11 @@ subject, refused `STREAM.INFO.BILLING`), document-service `tests/test_bus_auth.p
 `document-user-deleted`, the firm access durables on MEMBERS and PRACTICE, refused BILLING and filing-service's
 durable). Step by step: `pnpm vm vm-nats-auth-check.sh test|start|logs|stop`, with the probes run in between. Every logged refusal is one a probe expects.
 
+**Check the compose NATS**: `node --test scripts/nats-compose-permissions.test.mjs` (also in `pnpm contracts:check`) logs in
+to the running compose NATS as every user and proves each is refused another service's subject, another service's inbox
+and a stream it does not use; skipped with the reason when no NATS answers (`NATS_COMPOSE_URL`, default
+`nats://localhost:4222`) or when it accepts any login.
+
 ## 6. Read alerts
 
 ### 6.1 What exists today
