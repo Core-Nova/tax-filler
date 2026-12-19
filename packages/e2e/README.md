@@ -66,6 +66,37 @@ panel's API and writes the original rule back afterwards, so it runs one test af
 the BFF and admin-service (30 s snapshots). Needs admin-service, the BFF, the admin app on :8088 and the dev staff accounts (as the other `@admin` specs).
 Status: **written, not run end to end**; the selectors come from the code of apps/client and apps/admin and have not been confirmed against a live run.
 
+## Phone and texts (AF21)
+
+`tests/phone-texts.spec.ts` (both projects, local stack only; skips in the cluster): on "Phone and texts" (`/account/phone`, reached with
+`open-phone` on the account screen) a new account adds a number, a wrong code is refused and the texted code confirms it, Viber is
+switched on (kept after a reload), texts are stopped and allowed again, each change checked on the BFF too. A second test posts a signed
+STOP as the vendor's relay would (`POST /v1/webhooks/text-events` on notification-service, and a forged one gets 401) and the screen
+then shows texts as stopped. Numbers come from the drama range `+44 7700 900xxx` only.
+
+No SMS vendor is chosen, and the service's own `dev` sink is never exposed over HTTP, so the spec plays the vendor: `tests/text-sink.ts`
+listens on `127.0.0.1:18099` (`E2E_TEXT_SINK_PORT`) for notification-service's `http` text provider (`{channel, to, text}`, answers
+`{id}`) and reads the code from the text. The first worker binds the port, the other reads it with `GET /texts`. The client flag is
+pinned on in the browser (`test.use({ flags })`); the services read their flags from the environment (`scripts/dev-stack.mjs`), so
+start the stack with:
+
+```bash
+# PowerShell: $env:NAME='value' for each line
+IDENTITY_FLAGS_ENABLED=identity.phone_number          # else the spec skips: the BFF relays identity's 404
+NOTIFICATION_FLAGS_ENABLED=notifications.sms          # else no code is texted (skipped sms_off)
+NOTIFICATION_SMS_PROVIDER=http
+NOTIFICATION_SMS_URL=http://127.0.0.1:18099/texts
+NOTIFICATION_ADDRESS_HASH_KEY=<any local value>        # else "Stop texts" answers 503
+NOTIFICATION_TEXT_EVENTS_SECRET=<any local value>      # for the STOP test; give the tests the same value:
+E2E_TEXT_EVENTS_SECRET=<the same value>                # unset: the STOP test skips
+pnpm dev:stack -- --e2e
+pnpm --filter @taxfiller/e2e exec playwright test tests/phone-texts.spec.ts
+```
+
+Flags already listed in `*_FLAGS_ENABLED` stay (comma-separated). identity limits codes to one a minute and five a day per account and per
+number; each test makes a new account and draws a number from 1 000. Status: **written without a free stack, not run yet**; it type-checks
+and lints, and the test ids come from `apps/client/src/features/account/components/Phone*.tsx` and `TextSettingsSection.tsx`.
+
 ## Visual regression baselines (Q05)
 
 `tests/visual/*.spec.ts`, tag `@visual`: `toHaveScreenshot` on the key screens at phone (375 x 812, `mobile`) and desktop
