@@ -105,6 +105,7 @@ class RecentSignInTest : IdentityTestBase() {
     @Test
     fun `wrong passwords lock the re-authentication like failed sign-ins`() {
         // the lock is written with the database's time: the shared test clock may have been moved on by other tests
+        // test-quality: allow-clock the shared test clock is reset to the real instant so it agrees with the database's now()
         clock.set(java.time.Instant.now())
         val (id, _) = createUser()
         val token = jwt().jwt { it.subject(id.toString()).claim("sid", sessionOf(id, null)) }

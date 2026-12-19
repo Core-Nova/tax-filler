@@ -43,8 +43,10 @@ class AmlPartsTest : ComplianceTestBase() {
         val path = "aml-files/${file.id}/checks"
         put("$path/unknown", accountant, file.ifMatch(), mapOf("done" to true)).status shouldBe 400
         put("$path/reg", accountant, file.ifMatch(), mapOf("done" to true)).body!!["errors"][0]["code"].asText() shouldBe "required"
+        // test-quality: allow-clock the service checks these dates against the real day
         val old = LocalDate.now().minusMonths(7).toString()
         put("$path/reg", accountant, file.ifMatch(), mapOf("done" to true, "evidenceDate" to old)).code shouldBe "extract_too_old"
+        // test-quality: allow-clock the service checks these dates against the real day
         val future = LocalDate.now().plusDays(3).toString()
         put("$path/id", accountant, file.ifMatch(), mapOf("done" to true, "evidenceDate" to future)).status shouldBe 400
         val done = put("$path/id", accountant, file.ifMatch(), mapOf("done" to true, "note" to "Seen in person"))

@@ -284,7 +284,7 @@ class AuthoritiesTest : PracticeTestBase() {
         val off =
             bg.taxfiller.messaging.MemberDeactivated(
                 UUID.randomUUID(),
-                java.time.Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(s.firm),
                 UUID.fromString(s.partner.sub),
                 UUID.randomUUID(),

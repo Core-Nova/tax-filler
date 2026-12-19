@@ -587,10 +587,10 @@ class DocumentEventConsumerTest : DocumentsTestBase() {
     }
 
     private fun waitFor(condition: () -> Boolean): Boolean {
-        val end = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < end) {
+        val end = System.currentTimeMillis() + 15_000 // test-quality: allow-clock real deadline for polling a real container
+        while (System.currentTimeMillis() < end) { // test-quality: allow-clock real deadline for polling a real container
             if (condition()) return true
-            Thread.sleep(100)
+            Thread.sleep(100) // test-quality: allow-sleep polls the real container until the worker has finished
         }
         return condition()
     }

@@ -188,7 +188,7 @@ class ClientApprovalTest : StatusTestBase() {
         mvc.get("/v1/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
         // what RevokedGrantFeed hands the cache for each message
-        val now = Instant.now()
+        val now = Instant.now() // test-quality: allow-clock a revoked grant stays revoked until expiry, judged by the real clock
         val payload = """{"grantId":"$grant","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
         revoked.recordEvent(FutureEvents.newer("identity.grant.revoked.v1", payload)) shouldBe true
         mvc
@@ -205,6 +205,7 @@ class ClientApprovalTest : StatusTestBase() {
         val auth = "Bearer ${tokens.delegatedUnder(grant, owner, accountant(), setOf(Scopes.CASE_READ))}"
         mvc.get("/v1/cases/${case.id}") { header("Authorization", auth) }.andExpect { status { isOk() } }
 
+        // test-quality: allow-clock a revoked grant stays revoked until expiry, judged by the real clock
         revoked.record(grant, Instant.now(), Instant.now().plus(Duration.ofDays(30)))
         mvc
             .get("/v1/cases/${case.id}") { header("Authorization", auth) }

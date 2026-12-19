@@ -90,7 +90,7 @@ abstract class PracticeTestBase {
     ): Member {
         val sub = someone()
         val user = UUID.fromString(sub)
-        val joined = MemberJoined(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.randomUUID(), user, roles.toList())
+        val joined = MemberJoined(UUID.randomUUID(), FIXED_INSTANT, UUID.fromString(firm), user, UUID.randomUUID(), user, roles.toList())
         memberEvents.onJoined(Event(FirmEvents.MEMBER_JOINED, json.writeValueAsBytes(joined), joined.eventId.toString(), 1))
         return Member(sub, firm, tokens.member(sub, firm, roles.toList()))
     }
@@ -208,7 +208,7 @@ abstract class PracticeTestBase {
     ) {
         val user = UUID.fromString(account)
         val joined =
-            ContactJoined(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.fromString(accessId), invitation, user)
+            ContactJoined(UUID.randomUUID(), FIXED_INSTANT, UUID.fromString(firm), user, UUID.fromString(accessId), invitation, user)
         portalJoins.onJoined(Event(FirmEvents.CONTACT_JOINED, json.writeValueAsBytes(joined), joined.eventId.toString(), 1))
     }
 
@@ -364,3 +364,6 @@ abstract class PracticeTestBase {
         )
     }
 }
+
+/** The instant every test event carries. */
+internal val FIXED_INSTANT: java.time.Instant = java.time.Instant.parse("2026-12-09T10:00:00Z")

@@ -170,10 +170,12 @@ class RestartSurvivalTest : IdentityTestBase() {
                 .single()
         stored shouldNotContain "argon2"
 
+        // test-quality: allow-clock the purge compares with timestamps written by the database's now()
         sessionRepository.purgeExpired(Instant.now()).authorizations shouldBe 0
         sessions.list(id) shouldHaveSize 1
         retiredTokensOf(id).query(Int::class.java).single() shouldBe 1
 
+        // test-quality: allow-clock the purge compares with timestamps written by the database's now()
         val purged = sessionRepository.purgeExpired(Instant.now().plus(Duration.ofDays(2)))
         (purged.authorizations >= 1) shouldBe true
         sessions.list(id).shouldBeEmpty()

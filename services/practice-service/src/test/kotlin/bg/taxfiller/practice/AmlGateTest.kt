@@ -9,7 +9,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import java.time.Instant
 import java.util.UUID
 
 /**
@@ -36,7 +35,7 @@ class AmlGateTest : PracticeTestBase() {
         val payload =
             AmlFileEvent(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 someone(),
                 UUID.randomUUID(),

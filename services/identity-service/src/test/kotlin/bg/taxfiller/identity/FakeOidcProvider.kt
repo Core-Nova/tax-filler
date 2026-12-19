@@ -146,7 +146,7 @@ object FakeOidcProvider {
 
     private fun idToken(grant: Grant): String {
         val user = grant.user
-        val now = Instant.now()
+        val now = Instant.now() // test-quality: allow-clock the id token is validated against the real time by the client registration
         val claims =
             JWTClaimsSet
                 .Builder()

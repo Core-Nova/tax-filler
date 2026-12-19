@@ -202,6 +202,7 @@ class TaxpayerDetailsTest : CaseApiTestBase() {
     fun `invalid values are reported by field path with stable codes`() {
         val owner = user()
         val case = newCase(owner)
+        // test-quality: synthetic the IBAN published as the standard German example, not an account
         val foreignIban = "DE89370400440532013000"
         val result =
             putDetails(

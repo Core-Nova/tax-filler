@@ -13,6 +13,7 @@ import bg.taxfiller.web.authz.RequestTraceSource
 import io.kotest.assertions.throwables.shouldThrow
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** The custodian's read of the slot facts fails closed: a decision record that cannot be written refuses the request. */
@@ -24,7 +25,7 @@ class SlotFactsAccessTest {
         val guard =
             PermissionGuard(
                 CataloguePolicyDecider(),
-                Clock.systemUTC(),
+                Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC),
                 audit = DecisionAudit(DecisionRecorder.UNAVAILABLE, "billing-service"),
                 trace = RequestTraceSource { RequestTrace.NONE },
             )

@@ -56,7 +56,7 @@ class AccountExportTest {
                 idempotencyKey = null,
                 snapshot = """{"taxYear":2026,"computation":${SampleData.computation()}}""",
                 snapshotSha256 = "0".repeat(64),
-                createdAt = Instant.now(),
+                createdAt = Instant.parse("2026-12-09T10:00:00Z"),
             ),
         ) shouldBe true
         return id

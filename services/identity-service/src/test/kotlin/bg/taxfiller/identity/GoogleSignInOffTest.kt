@@ -11,7 +11,6 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import java.time.Clock
 
 /** GS04 with the flag off (the default) and no client id: the Google paths do not exist and nothing shows them. */
 class GoogleSignInOffTest : IdentityTestBase() {
@@ -49,13 +48,13 @@ class GoogleSignInOffTest : IdentityTestBase() {
                 override fun enabled(key: String) = key == FeatureFlags.GOOGLE_SIGN_IN
             }
         val https = props.copy(issuer = "https://id.example.test", google = props.google.copy(clientId = "id", clientSecret = ""))
-        val error = assertThrows<IllegalStateException> { GoogleClientConfig().googleClientRegistrations(https, flagOn, Clock.systemUTC()) }
+        val error = assertThrows<IllegalStateException> { GoogleClientConfig().googleClientRegistrations(https, flagOn, FIXED_CLOCK) }
         error.message!! shouldContain "GOOGLE_CLIENT_SECRET"
         val flagOff =
             object : FeatureFlags {
                 override fun enabled(key: String) = false
             }
-        GoogleClientConfig().googleClientRegistrations(https, flagOff, Clock.systemUTC())
+        GoogleClientConfig().googleClientRegistrations(https, flagOff, FIXED_CLOCK)
     }
 
     @Test

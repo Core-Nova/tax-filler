@@ -238,7 +238,7 @@ abstract class BillingTestBase {
         body: Any,
         provider: String = "fake",
         secret: String = WEBHOOK_SECRET,
-        at: Instant = Instant.now(),
+        at: Instant = Instant.now(), // test-quality: allow-clock the provider signature is checked against the real time
     ): Answer {
         val bytes = json.writeValueAsBytes(body)
         val timestamp = at.toString()
@@ -266,7 +266,7 @@ abstract class BillingTestBase {
             "type" to "payment.succeeded",
             "checkoutId" to checkoutId,
             "amount" to mapOf("amount" to amount, "currency" to "EUR"),
-            "paidAt" to Instant.now().toString(),
+            "paidAt" to FIXED_INSTANT.toString(),
         )
 
     protected fun patch(
@@ -327,7 +327,7 @@ abstract class BillingTestBase {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),
@@ -344,7 +344,7 @@ abstract class BillingTestBase {
         val event =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -368,7 +368,7 @@ abstract class BillingTestBase {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -421,3 +421,6 @@ abstract class BillingTestBase {
         who: Member,
     ): List<String> = get("$path/history", who).body!!["items"].map { if (it.path("to").isTextual) it["to"].asText() else "-" }
 }
+
+/** The instant every test event carries unless the test is about time. */
+internal val FIXED_INSTANT: Instant = Instant.parse("2026-12-09T10:00:00Z")

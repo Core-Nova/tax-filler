@@ -60,7 +60,9 @@ abstract class TaxpayerAccessTestBase : CaseApiTestBase() {
                     .subject(taxpayer)
                     .issuer(tokens.issuer)
                     .audience(tokens.audience)
+                    // test-quality: allow-clock token is validated against the real time by the resource server
                     .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                    // test-quality: allow-clock token is validated against the real time by the resource server
                     .expirationTime(Date.from(Instant.now().plusSeconds(300)))
                     .claim("roles", emptyList<String>())
                     .claim("act", mapOf("sub" to accountant, "tier" to "accountant"))
@@ -168,6 +170,7 @@ class TaxpayerAccessTest : TaxpayerAccessTestBase() {
         val grant = "g-" + UUID.randomUUID()
         val auth = "Bearer ${tokens.delegatedUnder(grant, owner, accountant, setOf(Scopes.CASE_READ))}"
         read(case, auth).andExpect { status { isOk() } }
+        // test-quality: allow-clock a revoked grant stays revoked until expiry, judged by the real clock
         revoked.record(grant, Instant.now(), Instant.now().plus(Duration.ofDays(30)))
         read(case, auth).andExpect {
             status { isForbidden() }

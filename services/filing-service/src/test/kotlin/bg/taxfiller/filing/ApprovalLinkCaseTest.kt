@@ -60,7 +60,9 @@ abstract class ApprovalLinkTestBase : StatusTestBase() {
                 .subject(subject)
                 .issuer(tokens.issuer)
                 .audience(audience)
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .expirationTime(Date.from(Instant.now().plusSeconds(600)))
                 .claim("act", mapOf("sub" to "link:$linkId"))
                 .claim("amr", listOf("link", "otp"))

@@ -269,6 +269,7 @@ class CapturingBreakGlassNotifier : bg.taxfiller.identity.service.BreakGlassNoti
 
 /** A clock the tests move by hand, so the resend limits can be checked without waiting. */
 class MutableClock(
+    // test-quality: allow-clock the shared test clock starts at the real instant so it agrees with the database's now()
     private var now: Instant = Instant.now(),
 ) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -357,3 +358,8 @@ class TestBeans {
     @Primary
     fun testClock(): MutableClock = MutableClock()
 }
+
+/** The instant tests use where the value does not matter. */
+internal val FIXED_INSTANT: Instant = Instant.parse("2026-12-09T10:00:00Z")
+
+internal val FIXED_CLOCK: Clock = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC)

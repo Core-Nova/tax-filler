@@ -25,7 +25,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.Timestamp
-import java.time.Instant
 import java.util.Base64
 import java.util.UUID
 
@@ -101,7 +100,7 @@ class KeyRotationTest {
         val user = account()
         jdbc
             .sql("insert into user_totp (user_id, secret_cipher, created_at) values (?, ?, ?)")
-            .params(user, old.encrypt("JBSWY3DPEHPK3PXP"), Timestamp.from(Instant.now()))
+            .params(user, old.encrypt("JBSWY3DPEHPK3PXP"), Timestamp.from(FIXED_INSTANT))
             .update()
         val client = managedClient(user, KeyedSecretCipher(null, passphrase), "Example Client", null)
 
@@ -169,7 +168,7 @@ class KeyRotationTest {
         val legacy = KeyedSecretCipher(null, passphrase)
         jdbc
             .sql("insert into user_totp (user_id, secret_cipher, created_at) values (?, ?, ?)")
-            .params(user, legacy.encrypt("JBSWY3DPEHPK3PXP"), Timestamp.from(Instant.now()))
+            .params(user, legacy.encrypt("JBSWY3DPEHPK3PXP"), Timestamp.from(FIXED_INSTANT))
             .update()
 
         mfaJob(legacy).resealAll() shouldBe 0

@@ -34,6 +34,7 @@ class BreakGlassTest : IdentityTestBase() {
 
     @Autowired lateinit var breakGlassNotices: CapturingBreakGlassNotifier
 
+    // test-quality: allow-clock the shared test clock is reset to the real instant so it agrees with the database's now()
     private val start: Instant = Instant.now()
 
     @AfterEach
@@ -111,6 +112,7 @@ class BreakGlassTest : IdentityTestBase() {
         Duration.between(decoded.issuedAt, decoded.expiresAt).toMinutes().shouldBeBetween(29, 30)
         val subject = Subjects.of(TokenClaims.principal(decoded.claims))
         val decider = CataloguePolicyDecider()
+        // test-quality: allow-clock the decision reads the break-glass token, which is valid against the real time
         val context = DecisionContext(Clock.systemUTC())
         val own = Resource("case", "c-1", owner = target.toString(), taxYear = 2025)
         val other = Resource("case", "c-2", owner = UUID.randomUUID().toString(), taxYear = 2025)

@@ -39,6 +39,8 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Base64
 import java.util.UUID
 
@@ -226,10 +228,10 @@ class TaxpayerDataKeyTest : TaxpayerKeyTestBase() {
             object : TransactionRunner {
                 override fun <T> inTransaction(block: () -> T): T = block()
             },
-            Clock.systemUTC(),
+            FIXED_CLOCK,
             TaxpayerKeyCaches(
-                TtlCache(Duration.ofMinutes(5), 10, Clock.systemUTC()),
-                TtlCache(Duration.ofMinutes(5), 10, Clock.systemUTC()),
+                TtlCache(Duration.ofMinutes(5), 10, FIXED_CLOCK),
+                TtlCache(Duration.ofMinutes(5), 10, FIXED_CLOCK),
             ),
         )
 
@@ -256,3 +258,5 @@ class TaxpayerDataKeyTest : TaxpayerKeyTestBase() {
         jdbc.sql("delete from case_history where case_id = ?").param(caseId).update()
     }
 }
+
+private val FIXED_CLOCK: Clock = Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC)

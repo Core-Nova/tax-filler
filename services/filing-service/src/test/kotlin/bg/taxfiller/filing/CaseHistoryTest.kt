@@ -113,6 +113,7 @@ class CaseHistoryTest : StatusTestBase() {
         found[5].new shouldBe null
         found.map { it.caseVersion } shouldContainExactly listOf(1, 2, 3, 4, 5, 6)
         found.zipWithNext().all { (a, b) -> !b.occurredAt.isBefore(a.occurredAt) } shouldBe true
+        // test-quality: allow-clock occurredAt is stamped by the real clock
         (Duration.between(found.last().occurredAt, Instant.now()).abs() < Duration.ofMinutes(5)) shouldBe true
     }
 

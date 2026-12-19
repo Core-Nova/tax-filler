@@ -243,6 +243,7 @@ abstract class ComplianceTestBase {
     ): Answer {
         var current = file
         listOf("id", "reg", "ubo", "funds", "pep", "rating").forEach { key ->
+            // test-quality: allow-clock the service checks these dates against the real day
             val body = if (key == "reg") mapOf("done" to true, "evidenceDate" to LocalDate.now().toString()) else mapOf("done" to true)
             current = put("aml-files/${file.id}/checks/$key", who, current.ifMatch(), body)
             current.status shouldBe 200
@@ -259,7 +260,7 @@ abstract class ComplianceTestBase {
         val event =
             ClientAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 null,
                 UUID.fromString(clientId),
@@ -276,7 +277,7 @@ abstract class ComplianceTestBase {
         val event =
             MemberJoined(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(who.firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -295,7 +296,7 @@ abstract class ComplianceTestBase {
         val access =
             PortalAccessChanged(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 null,
                 UUID.randomUUID(),
@@ -348,3 +349,6 @@ abstract class ComplianceTestBase {
         who: Member,
     ): List<String> = get("$path/history", who).body!!["items"].map { if (it.path("to").isTextual) it["to"].asText() else "-" }
 }
+
+/** The instant every test event carries. */
+internal val FIXED_INSTANT: java.time.Instant = java.time.Instant.parse("2026-12-09T10:00:00Z")

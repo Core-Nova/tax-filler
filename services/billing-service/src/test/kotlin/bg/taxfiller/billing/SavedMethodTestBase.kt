@@ -1,7 +1,6 @@
 package bg.taxfiller.billing
 
 import io.kotest.matchers.shouldBe
-import java.time.Instant
 
 /** Helpers of the AF40 tests: saving methods through the fake provider's notices and paying with them. */
 abstract class SavedMethodTestBase : BillingTestBase() {
@@ -59,6 +58,6 @@ abstract class SavedMethodTestBase : BillingTestBase() {
         type: String,
         failureCode: String? = null,
     ): Map<String, Any> =
-        mapOf("eventId" to someone(), "type" to type, "chargeId" to attemptId, "at" to Instant.now().toString()) +
+        mapOf("eventId" to someone(), "type" to type, "chargeId" to attemptId, "at" to FIXED_INSTANT.toString()) +
             (failureCode?.let { mapOf("failureCode" to it) } ?: emptyMap())
 }

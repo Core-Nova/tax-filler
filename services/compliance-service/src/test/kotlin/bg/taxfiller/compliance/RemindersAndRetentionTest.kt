@@ -74,6 +74,7 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         clientId: String,
         from: String,
         to: String,
+        // test-quality: allow-clock keepUntil is the event date plus five years, compared with the real day
         at: Instant = Instant.now(),
     ) {
         val event = ClientStatusChanged(UUID.randomUUID(), at, UUID.fromString(firm), null, UUID.fromString(clientId), from, to)
@@ -125,7 +126,7 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         val off =
             MemberDeactivated(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -169,6 +170,7 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         addPart("aml-files/${gone.id}/owners", accountant, gone.ifMatch(), mapOf("name" to "Примерно Име", "sharePercent" to "100"))
             .status shouldBe 201
         val stays = newFile(accountant, low)
+        // test-quality: allow-clock the retention sweep judges the end date by the real time
         val ended = ZonedDateTime.now().minusYears(6).toInstant()
         statusChanged(firm, client, "leaving", "former", ended)
         val keepUntil = LocalDate.ofInstant(ended, ZoneId.of("Europe/Sofia")).plusYears(5)

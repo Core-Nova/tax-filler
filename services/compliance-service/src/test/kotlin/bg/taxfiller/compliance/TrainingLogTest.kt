@@ -9,6 +9,7 @@ import java.time.LocalDate
 class TrainingLogTest : ComplianceTestBase() {
     private fun entry(
         memberId: String,
+        // test-quality: allow-clock the service checks these dates against the real day
         trainedOn: LocalDate = LocalDate.now().minusDays(3),
         topic: String = "Yearly AML refresher",
     ): Map<String, Any> = mapOf("memberId" to memberId, "trainedOn" to trainedOn.toString(), "topic" to topic, "hours" to "2.0")
@@ -58,6 +59,7 @@ class TrainingLogTest : ComplianceTestBase() {
     fun `a bad entry or query is refused`() {
         val firm = newFirm()
         val accountant = accountant(firm)
+        // test-quality: allow-clock the service checks these dates against the real day
         val tomorrow = create("training-log", accountant, entry(accountant.sub, LocalDate.now().plusDays(2)))
         tomorrow.status shouldBe 400
         tomorrow.body!!["errors"][0]["field"].asText() shouldBe "trainedOn"

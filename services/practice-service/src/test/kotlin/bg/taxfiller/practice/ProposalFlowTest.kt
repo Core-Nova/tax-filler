@@ -58,6 +58,7 @@ class ProposalFlowTest : PracticeTestBase() {
                     "entityId" to entity.id,
                     "recipientId" to signer.id,
                     "title" to "Bookkeeping and VAT",
+                    // test-quality: allow-clock the service checks these dates against the real day
                     "validUntil" to LocalDate.now().plusDays(30).toString(),
                     "lines" to
                         listOf(
@@ -79,6 +80,7 @@ class ProposalFlowTest : PracticeTestBase() {
         ) = inFirm(firm) {
             jdbc
                 .sql("update proposal set data = jsonb_set(data, '{sentAt}', to_jsonb(?::text)) where id = ?")
+                // test-quality: allow-clock the sweep ages the proposal by the real time
                 .params(Instant.now().minus(days, ChronoUnit.DAYS).toString(), UUID.fromString(proposalId))
                 .update()
         }

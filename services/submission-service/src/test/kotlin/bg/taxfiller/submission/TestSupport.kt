@@ -121,7 +121,7 @@ object SampleData {
     }
 
     /** A synthetic ЕГН with a valid check digit (born 15.01.1990); it is made up, not a person's number. */
-    const val SPOUSE_EGN = "9001150001"
+    const val SPOUSE_EGN = "9001150001" // test-quality: synthetic made-up number, not a person's
 
     /** Appendix 10 with the young-family and the home repair relief claimed: what makes the parties blocks print. */
     fun appendix10(attachments: String = "[]"): JsonNode =

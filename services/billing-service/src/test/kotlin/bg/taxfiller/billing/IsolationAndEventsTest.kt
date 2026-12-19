@@ -15,7 +15,6 @@ import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -75,7 +74,7 @@ class IsolationAndEventsTest : BillingTestBase() {
         val off =
             MemberDeactivated(
                 UUID.randomUUID(),
-                Instant.now(),
+                FIXED_INSTANT,
                 UUID.fromString(firm),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -117,6 +116,7 @@ class IsolationAndEventsTest : BillingTestBase() {
                     sent += Triple(subject, messageId, String(data))
                 }
             }
+        // test-quality: allow-clock rows are due by the database time
         val relay = OutboxRelay(outbox, publisher, TemplateTransactionRunner(tx), Clock.systemUTC())
         while (relay.runOnce() > 0) {
             // drain every pending row, other tests' included

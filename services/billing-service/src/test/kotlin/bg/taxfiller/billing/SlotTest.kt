@@ -29,7 +29,7 @@ class SlotTest : BillingTestBase() {
         taxpayer: String?,
         caseId: String = someone(),
         year: Int = season,
-        at: Instant = Instant.now(),
+        at: Instant = FIXED_INSTANT,
     ): Event {
         val payload =
             mutableMapOf<String, Any?>("eventId" to someone(), "occurredAt" to at.toString(), "caseId" to caseId, "taxYear" to year)
@@ -53,7 +53,9 @@ class SlotTest : BillingTestBase() {
                 .subject(sub)
                 .issuer(tokens.issuer)
                 .audience(tokens.audience)
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .expirationTime(Date.from(Instant.now().plusSeconds(600)))
                 .claim("roles", listOf(Role.ACCOUNTANT.name))
                 .claim("amr", listOf("pwd"))
@@ -77,7 +79,9 @@ class SlotTest : BillingTestBase() {
                 .subject(taxpayer)
                 .issuer(tokens.issuer)
                 .audience(tokens.audience)
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .expirationTime(Date.from(Instant.now().plusSeconds(300)))
                 .claim("roles", emptyList<String>())
                 .claim("act", mapOf("sub" to someone(), "tier" to tier))
@@ -234,7 +238,9 @@ class SlotTest : BillingTestBase() {
                     .subject(someone())
                     .issuer(tokens.issuer)
                     .audience(tokens.audience)
+                    // test-quality: allow-clock token is validated against the real time by the resource server
                     .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                    // test-quality: allow-clock token is validated against the real time by the resource server
                     .expirationTime(Date.from(Instant.now().plusSeconds(600)))
                     .claim("roles", listOf(Role.ACCOUNTANT.name))
                     .claim("amr", listOf("pwd"))

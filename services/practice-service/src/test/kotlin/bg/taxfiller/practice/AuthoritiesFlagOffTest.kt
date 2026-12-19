@@ -32,6 +32,7 @@ class AuthoritiesFlagOffTest : PracticeTestBase() {
                     "clientId" to client.id,
                     "entityId" to entity.id,
                     "scope" to "tax_authority",
+                    // test-quality: allow-clock the service checks these dates against the real day
                     "expiresOn" to LocalDate.now().plusDays(3).toString(),
                 ),
             )
@@ -39,7 +40,7 @@ class AuthoritiesFlagOffTest : PracticeTestBase() {
         var current = poa
         for (to in listOf("signing", "signed", "active")) current = move("poas/${poa.id}", partner, current.ifMatch(), to)
         get("entities/${entity.id}/filing-authority", partner).status shouldBe 404
-        sweep.runOn(LocalDate.now())
+        sweep.runOn(LocalDate.now()) // test-quality: allow-clock the service checks these dates against the real day
         jdbc
             .sql("select count(*) from outbox_event where subject = 'notify.requested' and payload -> 'refs' ->> 'poaId' = ?")
             .param(poa.id)

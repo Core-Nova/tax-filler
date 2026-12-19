@@ -10,7 +10,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.post
-import java.time.Instant
 import java.util.UUID
 
 /** Assignments and client access: who works on a client, restricted clients (404 for others), the access event. */
@@ -202,7 +201,7 @@ class AssignmentTest : PracticeTestBase() {
         member: Member,
     ) {
         val user = UUID.fromString(member.sub)
-        val off = MemberDeactivated(UUID.randomUUID(), Instant.now(), UUID.fromString(firm), user, UUID.randomUUID(), user, null)
+        val off = MemberDeactivated(UUID.randomUUID(), FIXED_INSTANT, UUID.fromString(firm), user, UUID.randomUUID(), user, null)
         memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 1))
     }
 

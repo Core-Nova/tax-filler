@@ -52,6 +52,7 @@ class RevokedGrantTest {
         val grant = "g-" + UUID.randomUUID()
         val auth =
             "Bearer ${tokens.delegatedUnder(grant, client, UUID.randomUUID().toString(), setOf(Scopes.FILING_PREPARE, Scopes.CASE_READ))}"
+        // test-quality: allow-clock a revoked grant stays revoked until expiry, judged by the real clock
         revoked.record(grant, Instant.now(), Instant.now().plus(Duration.ofDays(30)))
 
         mvc
@@ -72,7 +73,7 @@ class RevokedGrantTest {
         val grant = "g-" + UUID.randomUUID()
         val auth =
             "Bearer ${tokens.delegatedUnder(grant, client, UUID.randomUUID().toString(), setOf(Scopes.FILING_PREPARE, Scopes.CASE_READ))}"
-        val now = Instant.now()
+        val now = Instant.now() // test-quality: allow-clock a revoked grant stays revoked until expiry, judged by the real clock
         // what RevokedGrantFeed hands the cache for each message
         val payload = """{"grantId":"$grant","occurredAt":"$now","expiresAt":"${now.plus(Duration.ofDays(30))}","reason":"revoked"}"""
         revoked.recordEvent(FutureEvents.newer("identity.grant.revoked.v1", payload)) shouldBe true

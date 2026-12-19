@@ -19,6 +19,8 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -160,7 +162,7 @@ class UsageEventsTest : DocumentsTestBase() {
                     seen += Triple(subject, messageId, data)
                 }
             }
-        val events = NatsCaseUsageEvents(publisher, json, Clock.systemUTC())
+        val events = NatsCaseUsageEvents(publisher, json, FIXED_CLOCK)
         val case = newCase(user())
 
         events.proposalConfirmed(case, "sb_45_1", FieldCounts(3, 1))
@@ -189,6 +191,8 @@ class UsageEventsTest : DocumentsTestBase() {
                     data: ByteArray,
                 ) = error("nats is away")
             }
-        NatsCaseUsageEvents(failing, json, Clock.systemUTC()).answered(newCase(user()))
+        NatsCaseUsageEvents(failing, json, FIXED_CLOCK).answered(newCase(user()))
     }
 }
+
+private val FIXED_CLOCK: Clock = Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC)

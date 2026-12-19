@@ -153,6 +153,7 @@ class PortalAndWebhookTest : BillingTestBase() {
         val issued = issue(newInvoice(partner, client), partner)
         val checkoutId = checkoutIdOf(checkout(issued, contact(firm, client, listOf("pay"))))
         webhook(succeeded(checkoutId, "120.00"), secret = "another-secret").code shouldBe "invalid_signature"
+        // test-quality: allow-clock the signature age is judged against the real time
         webhook(succeeded(checkoutId, "120.00"), at = Instant.now().minus(Duration.ofMinutes(10))).code shouldBe "invalid_signature"
         webhook(succeeded(checkoutId, "120.00"), provider = "other").status shouldBe 404
         webhook(succeeded(someone(), "120.00")).status shouldBe 404

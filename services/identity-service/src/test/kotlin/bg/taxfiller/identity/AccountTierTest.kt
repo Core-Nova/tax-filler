@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request.RequestPostProcessor
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Base64
@@ -160,7 +159,7 @@ class AccountTierTest : IdentityTestBase() {
     fun `an active partner of a firm cannot go back to personal`() {
         val (id, _) = createUser(Role.ACCOUNTANT)
         val firm = UUID.randomUUID()
-        val now = java.sql.Timestamp.from(Instant.now())
+        val now = java.sql.Timestamp.from(FIXED_INSTANT)
         jdbc
             .sql("insert into firm (id, name, created_by, created_at, updated_at) values (?, 'Sample firm', ?, ?, ?)")
             .params(firm, id, now, now)

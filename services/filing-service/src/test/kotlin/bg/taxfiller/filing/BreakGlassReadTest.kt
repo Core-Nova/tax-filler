@@ -43,7 +43,9 @@ class BreakGlassReadTest : CaseApiTestBase() {
                 .subject(UUID.randomUUID().toString())
                 .issuer(tokens.issuer)
                 .audience(tokens.audience)
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
+                // test-quality: allow-clock token is validated against the real time by the resource server
                 .expirationTime(Date.from(Instant.now().plusSeconds(1800)))
                 .claim("roles", listOf(Role.SUPPORT.name))
                 .claim("scope", emptyList<String>())

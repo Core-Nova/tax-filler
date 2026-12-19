@@ -34,6 +34,7 @@ class ProposalFlowOffTest : PracticeTestBase() {
                     "entityId" to entity.id,
                     "recipientId" to signer.id,
                     "title" to "Example",
+                    // test-quality: allow-clock the service checks these dates against the real day
                     "validUntil" to LocalDate.now().minusDays(5).toString(),
                     "lines" to listOf(mapOf("serviceKey" to "vat_monthly", "fee" to fee("10.00"))),
                 ),
@@ -41,7 +42,7 @@ class ProposalFlowOffTest : PracticeTestBase() {
         send(draft.id, partner, draft.ifMatch()).status shouldBe 200
         val sent = get("proposals/${draft.id}", partner)
         sent.body!!["data"].has("contentHash") shouldBe false
-        sweep.runOn(LocalDate.now())
+        sweep.runOn(LocalDate.now()) // test-quality: allow-clock the service checks these dates against the real day
         get("proposals/${draft.id}", partner).body!!["status"]["key"].asText() shouldBe "sent"
         inFirm(partner.firm) {
             jdbc

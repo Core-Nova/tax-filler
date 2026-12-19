@@ -35,7 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** A clock the test moves by hand. */
 private class MovableClock(
-    @Volatile var now: Instant = Instant.now(),
+    @Volatile var now: Instant = Instant.now(), // test-quality: allow-clock outbox rows carry database timestamps from the real time
 ) : Clock() {
     override fun getZone() = ZoneOffset.UTC
 
@@ -78,7 +78,7 @@ class OutboxEventsTest : StatusTestBase() {
 
     private fun relay(
         publisher: CommandPublisher,
-        clock: Clock = Clock.systemUTC(),
+        clock: Clock = Clock.systemUTC(), // test-quality: allow-clock due times are compared with database timestamps
     ) = OutboxRelay(outboxRepository, publisher, TransactionTemplate(transactions), clock, OutboxSettings())
 
     /** Rows of other tests must not take part: everything pending so far counts as delivered. */
