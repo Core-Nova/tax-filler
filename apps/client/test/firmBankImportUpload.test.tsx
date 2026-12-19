@@ -18,6 +18,10 @@ import { PlatformProvider } from '../src/platform';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';
 import { fakeApi, record, renderFirm } from './firmFixtures';
 
+// a fixed clock: the documents screen opens on the current year
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+
 /** AF41e: camt.053 and MT940 files in the bank statements folder, behind `firm.bank_import`. Synthetic content only. */
 
 vi.mock('expo-router', () => ({
@@ -86,7 +90,7 @@ describe('statement upload types (model)', () => {
 
 describe('statement upload in the documents screen', () => {
   const statementFolder = {
-    folders: [{ year: new Date().getUTCFullYear(), kind: 'bank_statements', count: 0 }],
+    folders: [{ year: 2026, kind: 'bank_statements', count: 0 }],
   };
   const created = {
     ...record({ id: 'n1', data: {}, status: status('uploading') }),
