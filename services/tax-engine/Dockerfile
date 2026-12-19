@@ -16,6 +16,7 @@ RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --version
 COPY libs ./libs
 COPY jurisdictions ./jurisdictions
 COPY contracts/events/versions.yaml ./contracts/events/versions.yaml
+COPY flags ./flags
 COPY services/tax-engine ./services/tax-engine
 
 RUN --mount=type=cache,target=/root/.gradle \

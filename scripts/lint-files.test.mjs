@@ -9,7 +9,14 @@ import {
   runLint,
   trackedFiles,
 } from './lib/file-lint.mjs';
-import { fileOf as dockerFileOf, isDockerfile } from './lint-docker.mjs';
+import {
+  copiesFlags,
+  dependsOn,
+  fileOf as dockerFileOf,
+  flagsCopyProblems,
+  isDockerfile,
+  projectEdges,
+} from './lint-docker.mjs';
 import { isManifest, isYaml, kubeFileOf, yamlFileOf } from './lint-k8s.mjs';
 import { fileOf as mdFileOf, isMarkdown } from './lint-md.mjs';
 import { fileOf as wfFileOf, isWorkflow } from './lint-workflows.mjs';
@@ -159,4 +166,22 @@ test('the real repository has files for every linter', () => {
   assert.ok(trackedFiles(isWorkflow).length >= 1);
   assert.ok(trackedFiles(isMarkdown).length > 50);
   assert.ok(trackedFiles(isManifest).length > 5);
+});
+
+test('a service that reaches libs/flags, directly or through a lib, must copy flags/ into its image build', () => {
+  const edges = new Map([
+    ['services:a', projectEdges('implementation(project(":libs:web"))')],
+    ['libs:web', projectEdges('api(project(":libs:flags"))\napi(project( ":libs:security" ))')],
+    ['services:b', projectEdges('implementation(project(":libs:security"))')],
+  ]);
+  assert.deepEqual(edges.get('libs:web'), ['libs:flags', 'libs:security']);
+  assert.equal(dependsOn(edges, 'services:a', 'libs:flags'), true);
+  assert.equal(dependsOn(edges, 'services:b', 'libs:flags'), false);
+  assert.equal(copiesFlags('COPY libs ./libs\nCOPY flags ./flags\n'), true);
+  assert.equal(copiesFlags('COPY libs ./libs\nCOPY flagship ./x\n'), false);
+  assert.equal(copiesFlags('COPY libs ./libs\n# COPY flags ./flags\n'), false);
+});
+
+test('every Dockerfile of the real repository copies flags/ when its service needs the registry', () => {
+  assert.deepEqual(flagsCopyProblems(), []);
 });
