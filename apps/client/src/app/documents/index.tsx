@@ -48,36 +48,34 @@ interface Target {
   edit?: boolean;
 }
 
-export default function DocumentsScreen() {
-  const { api, state } = useAuth();
-  const userId = state.status === 'signedIn' ? state.me.id : undefined;
-  const { t, errorText } = useI18n();
-  const colors = useColors();
-  const router = useRouter();
-  const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
-  const handoffOn = useFlag('documents.qr_handoff');
-  const scanOn = useFlag('documents.camera_scanner') && usePlatform().scanner.available;
-  const { width } = useWindowDimensions();
-  const desktop = width >= breakpoints.desktop;
-  // the drop area is for a computer: web, from the tablet width
-  const wide = width >= breakpoints.tablet;
-  const [phonePanel, setPhonePanel] = useState(false);
+type Api = ReturnType<typeof useAuth>['api'];
+type Router = ReturnType<typeof useRouter>;
+type Refresh = (silent?: boolean) => Promise<void>;
+
+interface DataArgs {
+  api: Api;
+  router: Router;
+  userId: string | undefined;
+  signIn: 'signedIn' | 'signedOut' | string;
+  handoff: string | undefined;
+  handoffOn: boolean;
+}
+
+/** The case, its documents, the hand-off from a phone, the polling and the tile uploads. */
+function useDocumentsData({ api, router, userId, signIn, handoff, handoffOn }: DataArgs) {
   // the code of a QR hand-off is traded once; a second render or focus never presents it again
   const handoffUsed = useRef(false);
   const [handedOff, setHandedOff] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [data, setData] = useState<DocumentsResponse | null>(null);
-  const [target, setTarget] = useState<Target | null>(null);
   const [banner, setBanner] = useState<string | undefined>(undefined);
-  // what was done to a repeatable document ("Removed ..."), read out politely
-  const [status, setStatus] = useState<string | undefined>(undefined);
   // bumps when the user comes back from another screen, so the tiles show what happened there
   const [, setTick] = useState(0);
   // bumps on every fresh list, so the document requests (N12) show what was received
   const [revision, setRevision] = useState(0);
   const caseId = useRef<string | undefined>(undefined);
   const getCaseId = useCallback(() => caseId.current, []);
-  const refresh = useCallback(
+  const refresh: Refresh = useCallback(
     async (silent = false) => {
       try {
         if (!caseId.current) caseId.current = chosenCase(userId) ?? (await api.createCase()).id;
@@ -103,11 +101,11 @@ export default function DocumentsScreen() {
   });
 
   useEffect(() => {
-    if (state.status === 'signedOut') {
+    if (signIn === 'signedOut') {
       router.replace('/');
       return;
     }
-    if (state.status !== 'signedIn') return;
+    if (signIn !== 'signedIn') return;
     const code = handoffOn && !handoffUsed.current ? handoffCodeFrom(handoff) : undefined;
     if (!code) {
       void refresh();
@@ -124,7 +122,7 @@ export default function DocumentsScreen() {
       }
       void refresh();
     });
-  }, [state.status, refresh, router, api, handoff, handoffOn]);
+  }, [signIn, refresh, router, api, handoff, handoffOn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -141,25 +139,202 @@ export default function DocumentsScreen() {
     return () => clearInterval(timer);
   }, [polling, refresh]);
 
-  const { scrollRef, spots } = useScrollToFocus(focus, load.status === 'ready');
+  return { load, data, banner, setBanner, handedOff, revision, caseId, refresh, tileUploads };
+}
 
-  async function onFile(file: PickedFile, docType: string | undefined) {
-    const replaceId = target?.failedId;
-    if (!caseId.current) return;
-    setTarget(null);
-    setBanner(undefined);
-    await tileUploads.add([file], {
-      slot: docType ?? 'other',
-      ...(replaceId ? { replaceId } : {}),
+/** What the tile actions need; they are plain functions so the screen stays short. */
+interface TileContext {
+  api: Api;
+  router: Router;
+  caseId: { current: string | undefined };
+  target: Target | null;
+  refresh: Refresh;
+  tileUploads: ReturnType<typeof useDropUpload>;
+  setTarget: (target: Target | null) => void;
+  setBanner: (banner: string | undefined) => void;
+  setStatus: (status: string | undefined) => void;
+}
+
+async function uploadToTile(ctx: TileContext, file: PickedFile, docType: string | undefined) {
+  const replaceId = ctx.target?.failedId;
+  if (!ctx.caseId.current) return;
+  ctx.setTarget(null);
+  ctx.setBanner(undefined);
+  await ctx.tileUploads.add([file], {
+    slot: docType ?? 'other',
+    ...(replaceId ? { replaceId } : {}),
+  });
+}
+
+function openCamera(ctx: TileContext) {
+  ctx.setTarget(null);
+  ctx.router.push(
+    `/documents/camera?caseId=${encodeURIComponent(ctx.caseId.current ?? '')}` as Href,
+  );
+}
+
+function finishTyped(ctx: TileContext) {
+  // the server now knows the document is typed by hand: the next list shows it
+  ctx.setTarget(null);
+  ctx.setStatus(undefined);
+  void ctx.refresh(true);
+}
+
+async function retryDocument(ctx: TileContext, documentId: string) {
+  const id = ctx.caseId.current;
+  if (!id) return;
+  ctx.setBanner(undefined);
+  try {
+    await ctx.api.completeDocument(id, documentId);
+    sessionMemory.retriedAt[documentId] = Date.now();
+    await ctx.refresh(true);
+  } catch (e) {
+    ctx.setBanner(codeOf(e));
+  }
+}
+
+function pressTile(ctx: TileContext, tile: Tile, title: string) {
+  const action = tileAction(tile.state);
+  if (action === 'retry' && tile.doc) {
+    void retryDocument(ctx, tile.doc.documentId);
+  } else if (action === 'capture') {
+    ctx.setTarget({
+      docType: tile.docType === 'other' && !tile.title ? undefined : tile.docType,
+      title: tile.title ? title : '',
+      failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
     });
+  } else if (action === 'check' && tile.doc) {
+    ctx.router.push(`/documents/${tile.doc.documentId}/check` as Href);
   }
+}
 
-  function onTyped() {
-    // the server now knows the document is typed by hand: the next list shows it
-    setTarget(null);
-    setStatus(undefined);
-    void refresh(true);
-  }
+function screenTiles(data: DocumentsResponse, uploads: ReturnType<typeof useDropUpload>['items']) {
+  const tiles = buildTiles(data.required, data.documents, {
+    uploading: uploadingTiles(uploads),
+    now: Date.now(),
+    firstSeen: sessionMemory.firstSeen,
+    retriedAt: sessionMemory.retriedAt,
+  });
+  return { addMore: addAnotherTypes(data.required, tiles), groups: tileGroups(tiles) };
+}
+
+/** The title, the intro, the partial-list warning and the phone hand-off (desktop). */
+function DocumentsHeader({
+  partial,
+  api,
+  handoffCaseId,
+  onUploaded,
+}: {
+  partial: boolean | undefined;
+  api: Api;
+  /** Set only where the phone hand-off is offered (flag on, desktop, case known). */
+  handoffCaseId: string | undefined;
+  onUploaded: () => void;
+}) {
+  const { t } = useI18n();
+  const colors = useColors();
+  const [phonePanel, setPhonePanel] = useState(false);
+  return (
+    <>
+      <Text variant="question" accessibilityRole="header" testID="documents-title">
+        {t('documents.title')}
+      </Text>
+      <Text color={colors.textSecondary}>{t('documents.intro')}</Text>
+      {partial ? (
+        <Text color={colors.warning} accessibilityRole="alert" testID="documents-partial">
+          {`⚠ ${t('documents.partial')}`}
+        </Text>
+      ) : null}
+      {handoffCaseId ? (
+        phonePanel ? (
+          <HandoffPanel
+            api={api}
+            caseId={handoffCaseId}
+            onUploaded={onUploaded}
+            onClose={() => setPhonePanel(false)}
+          />
+        ) : (
+          <SecondaryButton
+            testID="handoff-open"
+            label={t('handoff.open')}
+            onPress={() => setPhonePanel(true)}
+          />
+        )
+      ) : null}
+    </>
+  );
+}
+
+/** What happened last: a phone hand-off, an error, a removed document. */
+function StatusLines({
+  handedOff,
+  banner,
+  status,
+}: {
+  handedOff: boolean;
+  banner: string | undefined;
+  status: string | undefined;
+}) {
+  const { t, errorText } = useI18n();
+  const colors = useColors();
+  return (
+    <>
+      {handedOff ? (
+        <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
+          {t('documents.handoff.done')}
+        </Text>
+      ) : null}
+      {banner ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="documents-error">
+          {errorText(banner)}
+        </Text>
+      ) : null}
+      {status ? (
+        <Text aria-live="polite" color={colors.textSecondary} testID="documents-status">
+          {fill(t('documents.removed'), { title: status })}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+function ContinueFooter({ api, caseId }: { api: Api; caseId: { current: string | undefined } }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  return (
+    <>
+      <PrimaryButton
+        testID="documents-continue"
+        label={t('common.continue')}
+        onPress={() =>
+          void nextAfter(api, caseId.current ?? '').then((to) => router.push(to as Href))
+        }
+      />
+      <LinkButton testID="home" label={t('interview.home')} onPress={() => router.replace('/')} />
+    </>
+  );
+}
+
+export default function DocumentsScreen() {
+  const { api, state } = useAuth();
+  const userId = state.status === 'signedIn' ? state.me.id : undefined;
+  const { t } = useI18n();
+  const router = useRouter();
+  const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
+  const handoffOn = useFlag('documents.qr_handoff');
+  const scanOn = useFlag('documents.camera_scanner') && usePlatform().scanner.available;
+  const { width } = useWindowDimensions();
+  const desktop = width >= breakpoints.desktop;
+  // the drop area is for a computer: web, from the tablet width
+  const wide = width >= breakpoints.tablet;
+  const [target, setTarget] = useState<Target | null>(null);
+  // what was done to a repeatable document ("Removed ..."), read out politely
+  const [status, setStatus] = useState<string | undefined>(undefined);
+  const signIn = state.status;
+  const d = useDocumentsData({ api, router, userId, signIn, handoff, handoffOn });
+  const { load, data, caseId, refresh, tileUploads, setBanner } = d;
+
+  const { scrollRef, spots } = useScrollToFocus(focus, load.status === 'ready');
 
   // Removes one document of a repeatable type; the tile shows the error when it fails.
   const removeDocument = useCallback(
@@ -168,36 +343,20 @@ export default function DocumentsScreen() {
       setStatus(title);
       await refresh(true);
     },
-    [api, refresh],
+    [api, refresh, caseId],
   );
 
-  async function retry(documentId: string) {
-    const id = caseId.current;
-    if (!id) return;
-    setBanner(undefined);
-    try {
-      await api.completeDocument(id, documentId);
-      sessionMemory.retriedAt[documentId] = Date.now();
-      await refresh(true);
-    } catch (e) {
-      setBanner(codeOf(e));
-    }
-  }
-
-  function press(tile: Tile, title: string) {
-    const action = tileAction(tile.state);
-    if (action === 'retry' && tile.doc) {
-      void retry(tile.doc.documentId);
-    } else if (action === 'capture') {
-      setTarget({
-        docType: tile.docType === 'other' && !tile.title ? undefined : tile.docType,
-        title: tile.title ? title : '',
-        failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
-      });
-    } else if (action === 'check' && tile.doc) {
-      router.push(`/documents/${tile.doc.documentId}/check` as Href);
-    }
-  }
+  const ctx = {
+    api,
+    router,
+    caseId,
+    target,
+    refresh,
+    tileUploads,
+    setTarget,
+    setBanner,
+    setStatus,
+  };
 
   if (load.status === 'loading') return <DocumentsLoading />;
   if (load.status === 'error' || !data) {
@@ -209,63 +368,20 @@ export default function DocumentsScreen() {
     );
   }
 
-  const tiles = buildTiles(data.required, data.documents, {
-    uploading: uploadingTiles(tileUploads.items),
-    now: Date.now(),
-    firstSeen: sessionMemory.firstSeen,
-    retriedAt: sessionMemory.retriedAt,
-  });
-  const addMore = addAnotherTypes(data.required, tiles);
-  const groups = tileGroups(tiles);
+  const { addMore, groups } = screenTiles(data, tileUploads.items);
 
   return (
-    <Screen
-      footer={
-        <>
-          <PrimaryButton
-            testID="documents-continue"
-            label={t('common.continue')}
-            onPress={() =>
-              void nextAfter(api, caseId.current ?? '').then((to) => router.push(to as Href))
-            }
-          />
-          <LinkButton
-            testID="home"
-            label={t('interview.home')}
-            onPress={() => router.replace('/')}
-          />
-        </>
-      }
-    >
+    <Screen footer={<ContinueFooter api={api} caseId={caseId} />}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}
       >
-        <Text variant="question" accessibilityRole="header" testID="documents-title">
-          {t('documents.title')}
-        </Text>
-        <Text color={colors.textSecondary}>{t('documents.intro')}</Text>
-        {data.partial ? (
-          <Text color={colors.warning} accessibilityRole="alert" testID="documents-partial">
-            {`⚠ ${t('documents.partial')}`}
-          </Text>
-        ) : null}
-        {handoffOn && desktop && caseId.current ? (
-          phonePanel ? (
-            <HandoffPanel
-              api={api}
-              caseId={caseId.current}
-              onUploaded={() => void refresh(true)}
-              onClose={() => setPhonePanel(false)}
-            />
-          ) : (
-            <SecondaryButton
-              testID="handoff-open"
-              label={t('handoff.open')}
-              onPress={() => setPhonePanel(true)}
-            />
-          )
-        ) : null}
+        <DocumentsHeader
+          partial={data.partial}
+          api={api}
+          handoffCaseId={handoffOn && desktop ? caseId.current : undefined}
+          onUploaded={() => void refresh(true)}
+        />
         {canPickFiles && wide ? (
           <DocumentDropZone api={api} caseId={() => caseId.current} onUploaded={() => undefined} />
         ) : null}
@@ -276,26 +392,12 @@ export default function DocumentsScreen() {
           onRetry={tileUploads.retry}
           onCancel={tileUploads.cancel}
         />
-        {handedOff ? (
-          <Text aria-live="polite" color={colors.textSecondary} testID="documents-handoff">
-            {t('documents.handoff.done')}
-          </Text>
-        ) : null}
-        {banner ? (
-          <Text color={colors.error} accessibilityRole="alert" testID="documents-error">
-            {errorText(banner)}
-          </Text>
-        ) : null}
-        {status ? (
-          <Text aria-live="polite" color={colors.textSecondary} testID="documents-status">
-            {fill(t('documents.removed'), { title: status })}
-          </Text>
-        ) : null}
+        <StatusLines handedOff={d.handedOff} banner={d.banner} status={status} />
         <DocumentRequestsSection
           api={api}
           caseId={caseId.current}
           required={data.required}
-          revision={revision}
+          revision={d.revision}
           onUpload={(docType, title) => setTarget({ docType, title })}
         />
         <DocumentGroups
@@ -303,7 +405,7 @@ export default function DocumentsScreen() {
           addMore={addMore}
           focus={focus}
           spots={spots}
-          onPress={press}
+          onPress={(tile, title) => pressTile(ctx, tile, title)}
           onEdit={(tile, title) =>
             setTarget({ docType: tile.docType, title, failedId: tile.doc?.documentId, edit: true })
           }
@@ -324,18 +426,9 @@ export default function DocumentsScreen() {
         existingDocumentId={target?.failedId}
         editing={target?.edit === true}
         onClose={() => setTarget(null)}
-        onFile={(file, type) => void onFile(file, type)}
-        onTyped={onTyped}
-        onScan={
-          scanOn
-            ? () => {
-                setTarget(null);
-                router.push(
-                  `/documents/camera?caseId=${encodeURIComponent(caseId.current ?? '')}` as Href,
-                );
-              }
-            : undefined
-        }
+        onFile={(file, type) => void uploadToTile(ctx, file, type)}
+        onTyped={() => finishTyped(ctx)}
+        onScan={scanOn ? () => openCamera(ctx) : undefined}
       />
     </Screen>
   );

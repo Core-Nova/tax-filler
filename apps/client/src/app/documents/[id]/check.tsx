@@ -1,5 +1,5 @@
 import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../../api/client';
@@ -31,13 +31,55 @@ function codeOf(e: unknown): string {
   return e instanceof ApiError ? e.code : 'generic';
 }
 
+interface ConfirmArgs {
+  api: ReturnType<typeof useAuth>['api'];
+  router: ReturnType<typeof useRouter>;
+  id: string | undefined;
+  proposal: Proposal | null;
+  inputs: Record<string, string>;
+  busy: boolean;
+  caseRef: { current: { id: string; version: number } | undefined };
+  reopen: () => Promise<void>;
+  setErrors: (errors: Record<string, string>) => void;
+  setBusy: (busy: boolean) => void;
+  setBanner: (banner: string | undefined) => void;
+}
+
+async function confirmValues(args: ConfirmArgs) {
+  const { api, router, id, proposal, inputs, busy, caseRef, reopen } = args;
+  const { setErrors, setBusy, setBanner } = args;
+  const c = caseRef.current;
+  if (!proposal || !c || !id || busy) return;
+  const res = buildConfirmPayload(proposal.fields, inputs);
+  if ('errors' in res) {
+    setErrors(res.errors);
+    return;
+  }
+  setErrors({});
+  setBusy(true);
+  setBanner(undefined);
+  try {
+    await api.confirmProposal(c.id, id, res.ok.fields, c.version);
+    router.replace('/documents' as Href);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) {
+      // someone changed the return: take the latest version (and keep the typed values)
+      setBanner('case_changed');
+      await reopen();
+    } else {
+      setBanner(codeOf(e));
+    }
+  } finally {
+    setBusy(false);
+  }
+}
+
 /** M11: the page on top (left on wide screens), the values below (right). */
 export default function CheckValuesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, state } = useAuth();
   const userId = state.status === 'signedIn' ? state.me.id : undefined;
-  const { t, lang, errorText } = useI18n();
-  const colors = useColors();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const wide = width >= breakpoints.desktop;
@@ -83,68 +125,11 @@ export default function CheckValuesScreen() {
     else if (state.status === 'signedOut') router.replace('/');
   }, [state.status, open, router]);
 
-  async function confirm() {
-    const c = caseRef.current;
-    if (!proposal || !c || !id || busy) return;
-    const res = buildConfirmPayload(proposal.fields, inputs);
-    if ('errors' in res) {
-      setErrors(res.errors);
-      return;
-    }
-    setErrors({});
-    setBusy(true);
-    setBanner(undefined);
-    try {
-      await api.confirmProposal(c.id, id, res.ok.fields, c.version);
-      router.replace('/documents' as Href);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        // someone changed the return: take the latest version (and keep the typed values)
-        setBanner('case_changed');
-        await open();
-      } else {
-        setBanner(codeOf(e));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (load.status === 'loading') {
-    return (
-      <Screen>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />
-        </View>
-      </Screen>
-    );
-  }
+  if (load.status === 'loading') return <LoadingScreen />;
 
   if (load.status === 'error' || !proposal || !id) {
     const code = load.status === 'error' ? load.code : 'generic';
-    return (
-      <Screen
-        footer={
-          <>
-            <PrimaryButton
-              testID="retry"
-              label={t('common.tryAgain')}
-              onPress={() => void open()}
-            />
-            <LinkButton
-              label={t('check.back')}
-              onPress={() => router.replace('/documents' as Href)}
-            />
-          </>
-        }
-      >
-        <Text variant="title" accessibilityRole="header" testID="load-error">
-          {code === 'not_found' || code === 'document_not_found'
-            ? t('check.notReady')
-            : errorText(code)}
-        </Text>
-      </Screen>
-    );
+    return <LoadErrorScreen code={code} onRetry={() => void open()} />;
   }
 
   const fields = proposal.fields;
@@ -163,6 +148,106 @@ export default function CheckValuesScreen() {
   );
 
   const rows = (
+    <ValueRows
+      fields={fields}
+      inputs={inputs}
+      errors={errors}
+      selected={selected}
+      banner={banner}
+      warning={warning}
+      overridden={overridden}
+      currency={currency}
+      setInputs={setInputs}
+      setSelected={setSelected}
+      setOverridden={setOverridden}
+    />
+  );
+
+  const footer = (
+    <PrimaryButton
+      testID="confirm"
+      label={t('check.confirm')}
+      disabled={!ready}
+      loading={busy}
+      onPress={() =>
+        void confirmValues({
+          api,
+          router,
+          id,
+          proposal,
+          inputs,
+          busy,
+          caseRef,
+          reopen: open,
+          setErrors,
+          setBusy,
+          setBanner,
+        })
+      }
+    />
+  );
+
+  const Layout = wide ? WideLayout : NarrowLayout;
+  return <Layout image={image} rows={rows} footer={footer} />;
+}
+
+function LoadingScreen() {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <Screen>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />
+      </View>
+    </Screen>
+  );
+}
+
+function LoadErrorScreen({ code, onRetry }: { code: string; onRetry: () => void }) {
+  const { t, errorText } = useI18n();
+  const router = useRouter();
+  return (
+    <Screen
+      footer={
+        <>
+          <PrimaryButton testID="retry" label={t('common.tryAgain')} onPress={onRetry} />
+          <LinkButton
+            label={t('check.back')}
+            onPress={() => router.replace('/documents' as Href)}
+          />
+        </>
+      }
+    >
+      <Text variant="title" accessibilityRole="header" testID="load-error">
+        {code === 'not_found' || code === 'document_not_found'
+          ? t('check.notReady')
+          : errorText(code)}
+      </Text>
+    </Screen>
+  );
+}
+
+interface ValueRowsProps {
+  fields: ProposalField[];
+  inputs: Record<string, string>;
+  errors: Record<string, string>;
+  selected: string | undefined;
+  banner: string | undefined;
+  warning: ReturnType<typeof yearMismatch>;
+  overridden: boolean;
+  currency: string;
+  setInputs: (update: (s: Record<string, string>) => Record<string, string>) => void;
+  setSelected: (key: string) => void;
+  setOverridden: (overridden: boolean) => void;
+}
+
+/** The banner, the year warning and one row per proposed value. */
+function ValueRows(props: ValueRowsProps) {
+  const { fields, inputs, errors, selected, banner, warning, overridden, currency } = props;
+  const { setInputs, setSelected, setOverridden } = props;
+  const { t, lang, errorText } = useI18n();
+  const colors = useColors();
+  return (
     <View style={{ gap: space.lg }}>
       {banner ? (
         <Text color={colors.warning} accessibilityRole="alert" testID="check-banner">
@@ -208,35 +293,46 @@ export default function CheckValuesScreen() {
       ))}
     </View>
   );
+}
 
-  const footer = (
-    <PrimaryButton
-      testID="confirm"
-      label={t('check.confirm')}
-      disabled={!ready}
-      loading={busy}
-      onPress={() => void confirm()}
-    />
-  );
-
-  if (wide) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={{ flex: 1, flexDirection: 'row', gap: space.xxl, padding: space.xl }}>
-          {/* tabIndex: the page image has nothing to focus, so the arrow keys could not scroll it (WCAG 2.1.1) */}
-          <ScrollView tabIndex={0} style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }}>
-            {image}
-          </ScrollView>
-          <View style={{ flex: 1, maxWidth: size.contentWidth, gap: space.lg }}>
-            <Header onBack={() => router.replace('/documents' as Href)} />
-            <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>{rows}</ScrollView>
-            {footer}
-          </View>
+function WideLayout({
+  image,
+  rows,
+  footer,
+}: {
+  image: ReactNode;
+  rows: ReactNode;
+  footer: ReactNode;
+}) {
+  const colors = useColors();
+  const router = useRouter();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ flex: 1, flexDirection: 'row', gap: space.xxl, padding: space.xl }}>
+        {/* tabIndex: the page image has nothing to focus, so the arrow keys could not scroll it (WCAG 2.1.1) */}
+        <ScrollView tabIndex={0} style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }}>
+          {image}
+        </ScrollView>
+        <View style={{ flex: 1, maxWidth: size.contentWidth, gap: space.lg }}>
+          <Header onBack={() => router.replace('/documents' as Href)} />
+          <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>{rows}</ScrollView>
+          {footer}
         </View>
-      </SafeAreaView>
-    );
-  }
+      </View>
+    </SafeAreaView>
+  );
+}
 
+function NarrowLayout({
+  image,
+  rows,
+  footer,
+}: {
+  image: ReactNode;
+  rows: ReactNode;
+  footer: ReactNode;
+}) {
+  const router = useRouter();
   return (
     <Screen footer={footer}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>

@@ -10,6 +10,81 @@ import { ManualForm } from './ManualForm';
 
 type Step = 'choose' | 'manual';
 
+interface ChooseOptions {
+  docType: string | undefined;
+  onFile: (file: PickedFile, docType: string | undefined) => void;
+  setProblem: (problem: string | undefined) => void;
+}
+
+async function chooseFile(capture: boolean, options: ChooseOptions) {
+  const { docType, onFile, setProblem } = options;
+  setProblem(undefined);
+  const file = await pickFile({ capture });
+  if (!file) return;
+  const bad = fileProblem(file);
+  if (bad) {
+    setProblem(bad);
+    return;
+  }
+  onFile(file, docType);
+}
+
+/** The first step of the sheet: pick a file, take a photo, scan, or say "I don't have it". */
+function ChooseStep({
+  docTitle,
+  problem,
+  onScan,
+  onClose,
+  onChoose,
+  onNone,
+}: {
+  docTitle: string;
+  problem: string | undefined;
+  onScan?: (() => void) | undefined;
+  onClose: () => void;
+  onChoose: (capture: boolean) => void;
+  onNone: () => void;
+}) {
+  const { t, errorText } = useI18n();
+  const colors = useColors();
+  return (
+    <>
+      <Text variant="title" accessibilityRole="header">
+        {docTitle || t('capture.title')}
+      </Text>
+      <Text color={colors.textSecondary}>{t('capture.formats')}</Text>
+      {canPickFiles ? (
+        <>
+          <PrimaryButton
+            testID="capture-choose"
+            label={t('capture.choose')}
+            onPress={() => onChoose(false)}
+          />
+          {isMobileWeb() ? (
+            <SecondaryButton
+              testID="capture-photo"
+              label={t('capture.photo')}
+              onPress={() => onChoose(true)}
+            />
+          ) : null}
+        </>
+      ) : (
+        <Text testID="capture-native-note">{t('capture.nativeNote')}</Text>
+      )}
+      {onScan ? (
+        <PrimaryButton testID="capture-scan" label={t('scan.entry')} onPress={onScan} />
+      ) : null}
+      {problem ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="capture-error">
+          {errorText(problem)}
+        </Text>
+      ) : null}
+      <SecondaryButton testID="capture-none" label={t('capture.none')} onPress={() => onNone()} />
+      <LinkButton label={t('capture.close')} onPress={onClose} testID="capture-close" />
+    </>
+  );
+}
+
 /**
  * The "add a document" bottom sheet: choose a file, take a photo (phone browsers), or say
  * "I don't have it" and type the values. The camera with edge detection is a later item.
@@ -42,7 +117,7 @@ export function CaptureSheet({
   onScan?: (() => void) | undefined;
 }) {
   const { api } = useAuth();
-  const { t, lang, errorText } = useI18n();
+  const { t, lang } = useI18n();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('choose');
@@ -54,18 +129,6 @@ export function CaptureSheet({
       setProblem(undefined);
     }
   }, [visible, editing]);
-
-  async function choose(capture: boolean) {
-    setProblem(undefined);
-    const file = await pickFile({ capture });
-    if (!file) return;
-    const bad = fileProblem(file);
-    if (bad) {
-      setProblem(bad);
-      return;
-    }
-    onFile(file, docType);
-  }
 
   return (
     <Modal
@@ -101,44 +164,14 @@ export function CaptureSheet({
           }}
         >
           {step === 'choose' ? (
-            <>
-              <Text variant="title" accessibilityRole="header">
-                {docTitle || t('capture.title')}
-              </Text>
-              <Text color={colors.textSecondary}>{t('capture.formats')}</Text>
-              {canPickFiles ? (
-                <>
-                  <PrimaryButton
-                    testID="capture-choose"
-                    label={t('capture.choose')}
-                    onPress={() => void choose(false)}
-                  />
-                  {isMobileWeb() ? (
-                    <SecondaryButton
-                      testID="capture-photo"
-                      label={t('capture.photo')}
-                      onPress={() => void choose(true)}
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <Text testID="capture-native-note">{t('capture.nativeNote')}</Text>
-              )}
-              {onScan ? (
-                <PrimaryButton testID="capture-scan" label={t('scan.entry')} onPress={onScan} />
-              ) : null}
-              {problem ? (
-                <Text color={colors.error} accessibilityRole="alert" testID="capture-error">
-                  {errorText(problem)}
-                </Text>
-              ) : null}
-              <SecondaryButton
-                testID="capture-none"
-                label={t('capture.none')}
-                onPress={() => setStep('manual')}
-              />
-              <LinkButton label={t('capture.close')} onPress={onClose} testID="capture-close" />
-            </>
+            <ChooseStep
+              docTitle={docTitle}
+              problem={problem}
+              onScan={onScan}
+              onClose={onClose}
+              onChoose={(capture) => void chooseFile(capture, { docType, onFile, setProblem })}
+              onNone={() => setStep('manual')}
+            />
           ) : (
             <ManualForm
               caseId={caseId}

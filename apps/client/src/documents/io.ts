@@ -27,6 +27,15 @@ function asPicked(f: File): PickedFile {
   return { name: f.name, type: f.type, size: f.size, blob: f };
 }
 
+function finishChoosing(
+  input: HTMLInputElement,
+  resolve: (files: PickedFile[]) => void,
+  files: PickedFile[],
+): void {
+  input.remove();
+  resolve(files);
+}
+
 /** Opens a hidden file input and resolves with what was chosen (nothing when cancelled). */
 function chooseFiles(options: { capture?: boolean; multiple?: boolean }): Promise<PickedFile[]> {
   if (Platform.OS !== 'web') return Promise.resolve([]);
@@ -37,12 +46,10 @@ function chooseFiles(options: { capture?: boolean; multiple?: boolean }): Promis
     input.multiple = options.multiple === true;
     if (options.capture) input.setAttribute('capture', 'environment');
     input.style.display = 'none';
-    const done = (files: PickedFile[]) => {
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener('change', () => done(Array.from(input.files ?? []).map(asPicked)));
-    input.addEventListener('cancel', () => done([]));
+    input.addEventListener('change', () =>
+      finishChoosing(input, resolve, Array.from(input.files ?? []).map(asPicked)),
+    );
+    input.addEventListener('cancel', () => finishChoosing(input, resolve, []));
     document.body.appendChild(input);
     input.click();
   });

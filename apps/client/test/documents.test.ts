@@ -38,9 +38,10 @@ const req = (docType: string, over: Partial<RequiredDoc> = {}): RequiredDoc => (
   ...over,
 });
 
+const state = (status: string) => tileStateOf(doc({ status }));
+
 describe('tile state from document status', () => {
   it('maps every service status to a tile state', () => {
-    const state = (status: string) => tileStateOf(doc({ status }));
     expect(state('awaiting_upload')).toBe('uploading');
     expect(state('uploaded')).toBe('uploading');
     expect(state('queued')).toBe('reading');

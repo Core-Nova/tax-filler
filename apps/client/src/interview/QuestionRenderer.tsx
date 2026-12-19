@@ -61,8 +61,7 @@ export function QuestionRenderer({
   buttonAt?: 'phone' | 'start' | 'centre';
   onSubmit: (value: AnswerValue) => void;
 }) {
-  const { lang, t, errorText } = useI18n();
-  const colors = useColors();
+  const { lang, t } = useI18n();
   const kind = rendererFor(question.type);
   const [raw, setRaw] = useState<RawInput>(() => fromStoredValue(question, stored, lang));
   const [localError, setLocalError] = useState<string | undefined>(undefined);
@@ -86,11 +85,8 @@ export function QuestionRenderer({
   );
 
   const saveOnBlur = inline
-    ? () => {
-        if (isReadyToSave(raw) && serializeInput(raw) !== sent.current) submit(raw);
-      }
+    ? () => isReadyToSave(raw) && serializeInput(raw) !== sent.current && submit(raw)
     : undefined;
-
   const change = useCallback((next: RawInput) => {
     setRaw(next);
     setLocalError(undefined);
@@ -102,10 +98,152 @@ export function QuestionRenderer({
     onSubmit: () => submit(raw),
     ...(saveOnBlur ? { onBlur: saveOnBlur } : {}),
   };
-  const text = typeof raw === 'string' ? raw : '';
 
-  let field: React.ReactNode;
-  switch (kind) {
+  const field = renderField({
+    kind,
+    question,
+    raw,
+    busy,
+    inline,
+    currency,
+    common,
+    change,
+    submit,
+    setRaw,
+    setLocalError,
+  });
+
+  const needsContinue = kind !== 'single';
+  const multiEmpty = kind === 'multi' && (!Array.isArray(raw) || raw.length === 0);
+
+  useContinueKeys({ enabled: !inline && needsContinue, busy, multiEmpty, raw, submit });
+
+  // the block page confirms a multi-choice; the page layout continues from every kind but a single choice
+  const showButton = inline ? kind === 'multi' : needsContinue;
+  const actionButton = showButton ? (
+    <PrimaryButton
+      testID={inline ? 'confirm' : 'continue'}
+      label={t(inline ? 'interview.confirm' : 'common.continue')}
+      loading={busy}
+      disabled={multiEmpty}
+      onPress={() => submit(raw)}
+    />
+  ) : null;
+
+  if (inline) {
+    return (
+      <View style={{ gap: space.lg }}>
+        {header}
+        {field}
+        <FieldError code={errorCode} />
+        {actionButton}
+      </View>
+    );
+  }
+
+  return (
+    <FramedLayout
+      buttonAt={buttonAt}
+      header={header}
+      field={field}
+      errorLine={<FieldError code={errorCode} />}
+      continueButton={actionButton}
+    />
+  );
+}
+
+/** The red "⚠ ..." line under a field; nothing without an error code. */
+function FieldError({ code }: { code: string | undefined }) {
+  const { errorText } = useI18n();
+  const colors = useColors();
+  if (!code) return null;
+  return (
+    <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
+      {`⚠ ${errorText(code)}`}
+    </Text>
+  );
+}
+
+interface ContinueKeys {
+  enabled: boolean;
+  busy: boolean;
+  multiEmpty: boolean;
+  raw: RawInput;
+  submit: (input: RawInput) => void;
+}
+
+function useContinueKeys({ enabled, busy, multiEmpty, raw, submit }: ContinueKeys) {
+  // Enter continues from anywhere on the page that is not a field or another button. A single
+  // choice handles its own keys (SingleChoice); on the block page every question would answer.
+  useKeydown((e) => {
+    if (!isPlainEnter(e) || isEditableTarget(e.target) || isOtherControl(e.target)) return;
+    if (busy || multiEmpty) return;
+    consume(e);
+    submit(raw);
+  }, enabled);
+  // Alt+Right continues from anywhere, also from inside a field (it types nothing)
+  useShortcuts({ next: () => !busy && !multiEmpty && submit(raw) }, enabled);
+}
+
+/** The scrolling page layout: content on top, the Continue button below it. */
+function FramedLayout({
+  buttonAt,
+  header,
+  field,
+  errorLine,
+  continueButton,
+}: {
+  buttonAt: 'phone' | 'start' | 'centre';
+  header: ReactNode;
+  field: ReactNode;
+  errorLine: ReactNode;
+  continueButton: ReactNode;
+}) {
+  const framed = buttonAt !== 'phone';
+  return (
+    <View style={framed ? { flexShrink: 1 } : { flex: 1 }}>
+      <ScrollView
+        style={framed ? { flexGrow: 0, flexShrink: 1 } : { flex: 1 }}
+        contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {header}
+        {field}
+        {errorLine}
+      </ScrollView>
+      <View style={{ gap: space.sm, paddingTop: space.md, ...buttonBox(buttonAt) }}>
+        {continueButton}
+      </View>
+    </View>
+  );
+}
+
+interface FieldContext {
+  kind: ReturnType<typeof rendererFor>;
+  question: Question;
+  raw: RawInput;
+  busy: boolean;
+  inline: boolean;
+  currency: string;
+  common: {
+    question: Question;
+    hasError: boolean;
+    onSubmit: () => void;
+    onBlur?: () => void;
+  };
+  change: (next: RawInput) => void;
+  submit: (input: RawInput) => void;
+  setRaw: (next: RawInput | ((prev: RawInput) => RawInput)) => void;
+  setLocalError: (error: string | undefined) => void;
+}
+
+/** The input control for one question kind (a plain function: it holds no state of its own). */
+function renderField(ctx: FieldContext): ReactNode {
+  const { question, raw, busy, inline, currency, common, change, submit } = ctx;
+  const text = typeof raw === 'string' ? raw : '';
+  const { setRaw, setLocalError } = ctx;
+  let field: ReactNode;
+  switch (ctx.kind) {
     case 'single':
       field = (
         <SingleChoice
@@ -172,70 +310,7 @@ export function QuestionRenderer({
     default:
       field = <TextField {...common} value={text} onChange={(v) => change(v)} />;
   }
-
-  const needsContinue = kind !== 'single';
-  const multiEmpty = kind === 'multi' && (!Array.isArray(raw) || raw.length === 0);
-
-  // Enter continues from anywhere on the page that is not a field or another button. A single
-  // choice handles its own keys (SingleChoice); on the block page every question would answer.
-  useKeydown((e) => {
-    if (!isPlainEnter(e) || isEditableTarget(e.target) || isOtherControl(e.target)) return;
-    if (busy || multiEmpty) return;
-    consume(e);
-    submit(raw);
-  }, !inline && needsContinue);
-  // Alt+Right continues from anywhere, also from inside a field (it types nothing)
-  useShortcuts({ next: () => !busy && !multiEmpty && submit(raw) }, !inline && needsContinue);
-  const errorLine = errorCode ? (
-    <Text variant="label" color={colors.error} accessibilityRole="alert" testID="field-error">
-      {`⚠ ${errorText(errorCode)}`}
-    </Text>
-  ) : null;
-
-  if (inline) {
-    return (
-      <View style={{ gap: space.lg }}>
-        {header}
-        {field}
-        {errorLine}
-        {kind === 'multi' ? (
-          <PrimaryButton
-            testID="confirm"
-            label={t('interview.confirm')}
-            loading={busy}
-            disabled={multiEmpty}
-            onPress={() => submit(raw)}
-          />
-        ) : null}
-      </View>
-    );
-  }
-
-  const framed = buttonAt !== 'phone';
-  return (
-    <View style={framed ? { flexShrink: 1 } : { flex: 1 }}>
-      <ScrollView
-        style={framed ? { flexGrow: 0, flexShrink: 1 } : { flex: 1 }}
-        contentContainerStyle={{ gap: space.lg, paddingBottom: space.lg }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {header}
-        {field}
-        {errorLine}
-      </ScrollView>
-      <View style={{ gap: space.sm, paddingTop: space.md, ...buttonBox(buttonAt) }}>
-        {needsContinue ? (
-          <PrimaryButton
-            testID="continue"
-            label={t('common.continue')}
-            loading={busy}
-            disabled={multiEmpty}
-            onPress={() => submit(raw)}
-          />
-        ) : null}
-      </View>
-    </View>
-  );
+  return field;
 }
 
 /** Box of the primary button: full width on a phone, 320 wide under the content elsewhere. */

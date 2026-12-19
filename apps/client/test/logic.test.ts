@@ -62,18 +62,18 @@ describe('interface text', () => {
   });
 });
 
-describe('API client', () => {
-  function fake(handler: (url: string, init: RequestInit) => Response) {
-    const calls: { url: string; init: RequestInit }[] = [];
-    const fetchImpl = (async (url: string, init: RequestInit) => {
-      calls.push({ url, init });
-      return handler(url, init);
-    }) as unknown as typeof fetch;
-    return { calls, api: new Api({ baseUrl: 'http://bff.test', fetchImpl }) };
-  }
-  const jsonRes = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+function fake(handler: (url: string, init: RequestInit) => Response) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return handler(url, init);
+  }) as unknown as typeof fetch;
+  return { calls, api: new Api({ baseUrl: 'http://bff.test', fetchImpl }) };
+}
+const jsonRes = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+describe('API client', () => {
   it('always sends the cookie and never an authorization header', async () => {
     const { api, calls } = fake(() => jsonRes(200, { id: 'u', roles: [], via: 'cookie' }));
     await api.me();

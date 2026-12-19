@@ -5,6 +5,31 @@ import { Field, LinkButton, PrimaryButton, Screen, Text } from '../components/ui
 import { AckCheckbox } from '../features/finish/components/AckCheckbox';
 import { useAuth, useI18n } from '../providers';
 
+interface SubmitArgs {
+  api: ReturnType<typeof useAuth>['api'];
+  email: string;
+  password: string;
+  accepted: boolean;
+  errorText: ReturnType<typeof useI18n>['errorText'];
+  setBusy: (busy: boolean) => void;
+  setError: (error: string | undefined) => void;
+  setSent: (sent: boolean) => void;
+}
+
+async function submitSignUp(args: SubmitArgs) {
+  const { api, email, password, accepted, errorText, setBusy, setError, setSent } = args;
+  setBusy(true);
+  setError(undefined);
+  try {
+    await api.register(email.trim(), password, accepted);
+    setSent(true);
+  } catch (e) {
+    setError(errorText(e instanceof ApiError ? e.code : undefined));
+  } finally {
+    setBusy(false);
+  }
+}
+
 export default function SignUp() {
   const { api, signIn } = useAuth();
   const { t, errorText } = useI18n();
@@ -17,18 +42,7 @@ export default function SignUp() {
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
 
-  async function submit() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.register(email.trim(), password, accepted);
-      setSent(true);
-    } catch (e) {
-      setError(errorText(e instanceof ApiError ? e.code : undefined));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submitArgs = { api, email, password, accepted, errorText, setBusy, setError, setSent };
 
   if (sent) {
     return (
@@ -49,7 +63,7 @@ export default function SignUp() {
           <PrimaryButton
             testID="submit-sign-up"
             label={t('signUp.submit')}
-            onPress={() => void submit()}
+            onPress={() => void submitSignUp(submitArgs)}
             loading={busy}
             disabled={!email || !password || !accepted}
           />
@@ -80,7 +94,7 @@ export default function SignUp() {
         secureTextEntry
         autoComplete="new-password"
         onSubmitEditing={() => {
-          if (accepted) void submit();
+          if (accepted) void submitSignUp(submitArgs);
         }}
       />
       <AckCheckbox

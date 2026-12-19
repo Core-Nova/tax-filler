@@ -283,6 +283,8 @@ export interface PixelBox {
   height: number;
 }
 
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+
 /**
  * Turns a box relative to the page image (x0, y0, x1, y1 in 0..1) into pixels of the image as
  * shown. Values outside the page are clamped; a box that is not usable gives null.
@@ -294,7 +296,6 @@ export function bboxToPixels(
 ): PixelBox | null {
   if (!bbox || bbox.length !== 4 || !(width > 0) || !(height > 0)) return null;
   if (!bbox.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
   const x0 = clamp(Math.min(bbox[0]!, bbox[2]!));
   const x1 = clamp(Math.max(bbox[0]!, bbox[2]!));
   const y0 = clamp(Math.min(bbox[1]!, bbox[3]!));

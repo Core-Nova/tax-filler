@@ -210,18 +210,22 @@ export function IdentifierField({
   );
 }
 
-/** Three short fields, day / month / year: no wheel and no calendar popup. */
-export function DateField({
-  value,
-  onChange,
-  hasError,
-  onSubmit,
-  onBlur,
-}: Omit<BaseProps, 'question'> & { value: DateParts; onChange: (v: DateParts) => void }) {
-  const { t } = useI18n();
-  const colors = useColors();
-  const style = useInputStyle(hasError);
-  const part = (key: keyof DateParts, label: string, maxLength: number, width: number) => (
+type DatePartContext = Omit<BaseProps, 'question'> & {
+  value: DateParts;
+  onChange: (v: DateParts) => void;
+  colors: ReturnType<typeof useColors>;
+  style: ReturnType<typeof useInputStyle>;
+};
+
+function renderDatePart(
+  ctx: DatePartContext,
+  key: keyof DateParts,
+  label: string,
+  maxLength: number,
+  width: number,
+) {
+  const { value, onChange, colors, style, onSubmit, onBlur } = ctx;
+  return (
     <View style={{ width, gap: space.sm }}>
       <Text variant="label" color={colors.textSecondary}>
         {label}
@@ -242,11 +246,25 @@ export function DateField({
       />
     </View>
   );
+}
+
+/** Three short fields, day / month / year: no wheel and no calendar popup. */
+export function DateField({
+  value,
+  onChange,
+  hasError,
+  onSubmit,
+  onBlur,
+}: Omit<BaseProps, 'question'> & { value: DateParts; onChange: (v: DateParts) => void }) {
+  const { t } = useI18n();
+  const colors = useColors();
+  const style = useInputStyle(hasError);
+  const ctx = { value, onChange, hasError, onSubmit, onBlur, colors, style };
   return (
     <View style={{ flexDirection: 'row', gap: space.md }}>
-      {part('day', t('field.day'), 2, 80)}
-      {part('month', t('field.month'), 2, 80)}
-      {part('year', t('field.year'), 4, 120)}
+      {renderDatePart(ctx, 'day', t('field.day'), 2, 80)}
+      {renderDatePart(ctx, 'month', t('field.month'), 2, 80)}
+      {renderDatePart(ctx, 'year', t('field.year'), 4, 120)}
     </View>
   );
 }
