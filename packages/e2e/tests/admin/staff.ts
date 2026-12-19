@@ -129,7 +129,7 @@ export interface AdminAnswer {
  */
 export async function callAdmin(
   page: Page,
-  method: 'GET' | 'PUT',
+  method: 'GET' | 'PUT' | 'POST',
   apiPath: string,
   body?: unknown,
 ): Promise<AdminAnswer> {

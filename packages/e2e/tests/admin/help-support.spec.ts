@@ -1,13 +1,13 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
-import { expect, test } from '../base';
 import { bffCall } from '../bffcall';
 import { APP_URL, IS_CLUSTER } from '../env';
-import { BFF, registerUser, signIn } from '../fixtures';
+import { BFF, expect, registerUser, signIn, test } from '../fixtures';
 import {
   currentHelpRule,
   switchHelp,
   unpublish,
+  unpublishSlug,
   waitForHelp,
   writeAndPublish,
   writeHelpRule,
@@ -18,7 +18,8 @@ import { callAdmin, openSection, staffSession } from './staff';
  * OP08: help articles and the support inbox behind the flag `support.help_center`. Desktop project only (`@admin`, see
  * playwright.config.ts). Needs the dev stack with admin-service, the BFF and the admin app on :8088, and the dev staff
  * accounts (README, "Admin panel journeys"). Each test makes its own taxpayer; staff sign in with a second factor
- * (`staffSession`). The flag is global, so the tests run one after the other, and its rule is written back afterwards.
+ * (`staffSession`). The `page` of each test is a signed-in taxpayer (fixtures.ts). The flag is global, so the tests run one
+ * after the other, and its rule is written back afterwards (afterAll, through the admin API, also after a timeout).
  * Texts are synthetic and carry a per-run number so a rerun finds only its own rows.
  */
 const run = Math.random().toString(36).slice(2, 10);
@@ -35,7 +36,9 @@ type Staff = { admin: Page; support: Page };
 type Api = Parameters<typeof registerUser>[0];
 
 test.describe('help center', { tag: '@admin' }, () => {
-  test.describe.configure({ mode: 'serial' });
+  // 'default' keeps the tests in one worker, in order (the flag is global, also against fullyParallel), but unlike
+  // 'serial' a failed or timed-out test does not skip the next ones: each sets the flag itself and has its own taxpayer
+  test.describe.configure({ mode: 'default' });
 
   let admin: Session | undefined;
   let support: Session | undefined;
@@ -49,9 +52,16 @@ test.describe('help center', { tag: '@admin' }, () => {
   });
 
   test.afterAll(async () => {
-    if (admin && original) await writeHelpRule(admin.page, original);
-    await support?.context.close();
-    await admin?.context.close();
+    try {
+      if (admin) await unpublishSlug(admin.page, SLUG);
+    } finally {
+      try {
+        if (admin && original) await writeHelpRule(admin.page, original);
+      } finally {
+        await support?.context.close();
+        await admin?.context.close();
+      }
+    }
   });
 
   test('an admin publishes an article and the taxpayer reads it in their language', async ({

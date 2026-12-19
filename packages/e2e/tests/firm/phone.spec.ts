@@ -104,9 +104,13 @@ test(
       .getByRole('tab', { name: /вход|inbox/i })
       .first()
       .click();
+    // the Inbox opens on the "New" list; the item is assigned to accountant A, so it is under "Assigned to me"
+    await expect(page.getByTestId('inbox-list-assigned-to-me')).toBeVisible(LOADED);
+    await page.getByTestId('inbox-list-assigned-to-me').click();
     await expect(page.getByTestId('inbox-items')).toBeVisible(LOADED);
     await fitsThePhone(page, 'Inbox');
 
+    // the row opens the item's record screen (Details tab), where the reply composer is
     await page.getByTestId(`row-${item.id}`).click();
     await expect(page.getByTestId('reply-composer')).toBeVisible(LOADED);
     await fitsThePhone(page, 'the Inbox item');

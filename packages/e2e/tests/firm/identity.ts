@@ -356,12 +356,14 @@ export async function uiSignIn(page: Page, account: Account, startUrl: string, a
     return;
   }
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (appOrigin.test(page.url())) return; // already in the app: a retry would type a code into the wrong page
     await page.locator('input[name="code"]').fill(await freshCode(account.totpSecret!));
     await page.locator('form button[type="submit"]').first().click();
     try {
       await page.waitForURL(appOrigin, { timeout: 8000 });
       return;
     } catch {
+      if (appOrigin.test(page.url())) return; // reached the app just after the wait gave up
       // test-quality: allow-sleep a one-time code step is used once: the next 30 s step must start on the real clock
       await sleep(31_000);
     }

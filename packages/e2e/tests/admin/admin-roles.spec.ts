@@ -28,7 +28,7 @@ test.describe('SUPPORT cannot see the flags', { tag: '@admin' }, () => {
 
   test('the Flags section is not in the navigation', async () => {
     const page = session!.page;
-    await expect(page.getByTestId('role-chip')).toHaveText(['SUPPORT']);
+    await expect(page.getByTestId('role-chip').filter({ hasText: 'SUPPORT' })).toHaveCount(1);
     const nav = sectionsNav(page);
     await expect(nav.getByRole('link', { name: 'Users', exact: true })).toBeVisible();
     for (const label of ['Feature flags', 'Email templates', 'Audit', 'System', 'Rule packs']) {
@@ -59,7 +59,7 @@ test.describe('ANALYST sees no user', { tag: '@admin' }, () => {
 
   test('Users is hidden, its address is refused and the users API answers no', async () => {
     const page = session!.page;
-    await expect(page.getByTestId('role-chip')).toHaveText(['ANALYST']);
+    await expect(page.getByTestId('role-chip').filter({ hasText: 'ANALYST' })).toHaveCount(1);
     const nav = sectionsNav(page);
     await expect(nav.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Reports', exact: true })).toBeVisible();

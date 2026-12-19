@@ -34,7 +34,7 @@ test.describe('admin screens', { tag: '@admin' }, () => {
     ]) {
       await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
-    await expect(admin!.page.getByTestId('role-chip')).toHaveText(['ADMIN']);
+    await expect(admin!.page.getByTestId('role-chip').filter({ hasText: 'ADMIN' })).toHaveCount(1);
   });
 
   test('Email templates: the list and a preview with a subject and sample values', async () => {

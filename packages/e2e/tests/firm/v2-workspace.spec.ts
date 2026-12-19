@@ -101,16 +101,29 @@ test.describe('side sheet', () => {
     },
   );
 
-  test('on a phone a record opens as its own full screen', V2, async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'mobile', 'the wide frame has the sheet instead');
-    test.setTimeout(SLOW);
-    const { jobs } = await signedInPartner(page, testInfo.project.name);
-    await openPipelines(page);
-    await page.getByTestId(`open-${jobs[0].id}`).click();
-    await expect(page).toHaveURL(new RegExp(`/firm/record/jobs/${jobs[0].id}`), LOADED);
-    await expect(page.getByTestId('record-sheet')).toHaveCount(0);
-    await expect(page.getByTestId('workspace-sidebar')).toHaveCount(0);
-  });
+  test(
+    'the board is on the web: a phone shows the note and a record is its own full screen',
+    V2,
+    async ({ page }, testInfo) => {
+      test.setTimeout(SLOW);
+      const { jobs } = await signedInPartner(page, testInfo.project.name);
+      const jobId = (jobs[0] as { id: string }).id;
+      await openPipelines(page);
+      if (desktopOnly(testInfo.project.name)) {
+        // a phone: the board is a web screen (ADR 0001), so there is the "better on a computer" note and no cards
+        await expect(page.getByTestId('web-only-note')).toBeVisible(LOADED);
+        await expect(page.getByTestId(`open-${jobId}`)).toHaveCount(0);
+        await page.goto(`${APP_URL}/firm/record/jobs/${jobId}`);
+        await expect(page).toHaveURL(new RegExp(`/firm/record/jobs/${jobId}`), LOADED);
+      } else {
+        await expect(page.getByTestId(`open-${jobId}`)).toBeVisible(LOADED);
+        await expect(page.getByTestId('web-only-note')).toHaveCount(0);
+        return;
+      }
+      await expect(page.getByTestId('record-sheet')).toHaveCount(0);
+      await expect(page.getByTestId('workspace-sidebar')).toHaveCount(0);
+    },
+  );
 });
 
 test.describe('command palette', () => {
@@ -188,9 +201,7 @@ test.describe('command palette', () => {
     test.setTimeout(SLOW);
     await signedInPartner(page, testInfo.project.name);
     await page.goto(`${APP_URL}/firm`);
-    await expect(page.getByTestId('firm-title').or(page.getByTestId('today-list'))).toBeVisible(
-      LOADED,
-    );
+    await expect(page.getByTestId('today-list')).toBeVisible(LOADED);
     await page.getByTestId('search-open').click();
     await page.getByTestId('palette-page-inbox').click();
     await expect(page.getByTestId('search-overlay')).toBeHidden();

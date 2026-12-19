@@ -97,3 +97,18 @@ export async function unpublish(admin: Page, title: string): Promise<void> {
     await expect(row).toContainText('Draft');
   }
 }
+
+/**
+ * The cleanup twin of `unpublish`: takes every published article with a slug back to a draft through the panel's API
+ * (no screens, so it also works after a test timed out in the middle of a page).
+ */
+export async function unpublishSlug(admin: Page, slug: string): Promise<void> {
+  const list = await callAdmin(admin, 'GET', '/api/admin/help/articles');
+  const articles = (list.body as { articles?: { id: string; slug: string; status: string }[] })
+    .articles;
+  for (const a of articles ?? []) {
+    if (a.slug === slug && a.status === 'published') {
+      await callAdmin(admin, 'POST', `/api/admin/help/articles/${a.id}/unpublish`);
+    }
+  }
+}
