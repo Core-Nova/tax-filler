@@ -17,4 +17,5 @@ data class PlannerItem(
     val clientId: UUID? = null,
     val state: String? = null,
     val startsAt: Instant? = null,
+    val endsAt: Instant? = null,
 )

@@ -16,4 +16,5 @@ data class Today(
     val risk: TodayRisk,
     val myTimeThisWeek: TodayMyTimeThisWeek,
     val invoices: TodayInvoices? = null,
+    val meetings: List<TodayMeeting>? = null,
 )
