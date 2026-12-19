@@ -134,6 +134,8 @@ keys:
     { property: taxfiller.identity.google.client-secret, type: string, default: '', secret: true }
   IDENTITY_GRANT_COUNTRIES:
     { property: taxfiller.identity.delegation.countries, type: list, default: 'BG' }
+  IDENTITY_LEGAL_NOTICES_ENABLED:
+    { property: taxfiller.identity.legal-notices.enabled, type: boolean, default: 'true' }
   IDENTITY_FLAGS_ENABLED: { property: taxfiller.identity.flags.enabled, type: list, default: '' }
   TAXFILLER_ENVIRONMENT:
     { property: taxfiller.identity.flags.environment, type: string, default: 'local' }
