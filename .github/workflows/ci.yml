@@ -133,6 +133,11 @@ jobs:
       # CE03: layer direction and cycles (dependency-cruiser), for every package with a depcruise script
       - name: Layer checks
         run: pnpm --filter "${{ matrix.name }}" run --if-present depcruise
+      # MB07: exports nobody uses (a package with a check:unused-exports script; findings frozen in its baseline file)
+      - name: Unused exports
+        run: pnpm --filter "${{ matrix.name }}" run --if-present check:unused-exports
+      - name: Script tests
+        run: pnpm --filter "${{ matrix.name }}" run --if-present test:scripts
       - name: Test
         if: matrix.test
         run: pnpm --filter "${{ matrix.name }}" run test

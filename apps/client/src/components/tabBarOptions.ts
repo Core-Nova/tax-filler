@@ -1,4 +1,4 @@
-import type { Colors } from '../theme/tokens';
+import { type Colors, type as typeTokens } from '../theme/tokens';
 
 /**
  * The tab bar of the firm and the portal: at the bottom on a phone, at the side on a desktop
@@ -13,7 +13,7 @@ export function tabBarOptions(colors: Colors, wide: boolean) {
     tabBarActiveBackgroundColor: colors.brandTint,
     tabBarInactiveTintColor: colors.textSecondary,
     tabBarStyle: { backgroundColor: colors.surface, borderColor: colors.border },
-    tabBarLabelStyle: { fontSize: 13 },
+    tabBarLabelStyle: { fontSize: typeTokens.caption.fontSize },
     tabBarIcon: () => null,
     // no icons: the label sits in the middle of the item (below-icon left an empty icon slot above it and pushed the label
     // to the bottom edge of the bar on every width)

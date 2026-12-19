@@ -724,7 +724,11 @@ hook `useLinkApproval.ts`, `components/LinkApprovalScreen.tsx`, `components/Appr
   Stack swipe-back is on; modals close on `onRequestClose`. Sheets add the bottom inset.
 - The `taxfiller://` scheme is declared in `app.json`; routing for it comes in R03.
 - TypeScript is `strict` plus `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`.
-- Colours only from `src/theme` (`palette`, `fixed`, `avatar`): a lint rule and a test fail on literals.
+- Colours only from `src/theme` (`palette`, `fixed`, `avatar`): a lint rule and a test fail on literals. Font sizes likewise:
+  a numeric `fontSize` literal outside `src/theme` fails lint; use `type.*`.
+- Unused exports: `pnpm check:unused-exports` (`scripts/unused-exports.mjs`) fails on a new export under `src/` (outside
+  `src/app`) that no other file mentions. Existing ones are frozen in `unused-exports-baseline.json`, which may only shrink
+  (`--update` rewrites it). CI runs it in the TypeScript job; knip (CE05) can replace it once installed.
 - `eslint-plugin-react-hooks` and the React Native plugin are not installed and cannot be resolved by
   `pnpm install --offline`; add them (rules-of-hooks, exhaustive-deps) when the network is available.
 

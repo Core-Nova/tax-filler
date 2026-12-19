@@ -135,7 +135,7 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    // MB07: colours come from the design tokens (apps/client/src/theme), never literals.
+    // MB07: colours and font sizes come from the design tokens (apps/client/src/theme), never literals.
     // Repeats the function-shape selectors because a rule replaces, not merges.
     files: ['apps/client/src/**/*.{ts,tsx}'],
     ignores: ['apps/client/src/theme/**'],
@@ -150,6 +150,10 @@ export default tseslint.config(
         {
           selector: 'Literal[value=/^(rgb|hsl)a?[(]/i]',
           message: 'Hard-coded colour: add a token in apps/client/src/theme and use it.',
+        },
+        {
+          selector: "Property[key.name='fontSize'] > Literal[raw=/^[0-9]/]",
+          message: 'Hard-coded font size: use a type token from apps/client/src/theme (type.*).',
         },
       ],
     },

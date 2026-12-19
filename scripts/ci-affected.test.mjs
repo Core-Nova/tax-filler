@@ -502,6 +502,43 @@ test('MB09: the budget job is generic, runs the package script and never sets CI
   assert.ok(!/CI:\s*['"]{2}/.test(text), 'CI is never set to an empty string');
 });
 
+test('MB07: the TypeScript job runs the unused-export check and script tests for any package that has them', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const job = parse(text).jobs.typescript;
+  const runs = job.steps.map((step) => step.run ?? '');
+  for (const script of ['check:unused-exports', 'test:scripts']) {
+    const run = runs.find((r) => r.includes(script));
+    assert.ok(run, `a step runs ${script}`);
+    assert.ok(run.includes('--if-present'), `${script} only where the package defines it`);
+  }
+  assert.ok(!/@taxfiller\//.test(JSON.stringify(job)), 'no package named in the job');
+});
+
+test('MB07: the budget job builds the web and the Android export, the Android one even when the web budget fails', () => {
+  const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const steps = parse(text).jobs.budget.steps;
+  const web = steps.findIndex((s) => (s.run ?? '').includes('budget:startup'));
+  const hermes = steps.findIndex((s) => (s.run ?? '').includes('budget:hermes'));
+  assert.ok(web >= 0 && hermes > web, 'the web budget comes before the Hermes budget');
+  assert.equal(steps[hermes].if, '${{ !cancelled() }}');
+  const pkg = JSON.parse(
+    readFileSync(join(repoRoot, 'apps', 'client', 'package.json'), 'utf8'),
+  ).scripts;
+  const startup = readFileSync(
+    join(repoRoot, 'apps', 'client', 'scripts', 'startup-budget.mjs'),
+    'utf8',
+  );
+  const hermesSource = readFileSync(
+    join(repoRoot, 'apps', 'client', 'scripts', 'hermes-budget.mjs'),
+    'utf8',
+  );
+  assert.ok(pkg['budget:startup'] && pkg['budget:hermes'], 'the client defines both budgets');
+  assert.ok(
+    startup.includes("'web'") && hermesSource.includes("'android'"),
+    'one export per platform',
+  );
+});
+
 test('the CI workflow never deploys and uses no secrets', () => {
   const text = readFileSync(join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.ok(!/secrets\./.test(text), 'no secrets.* reference');
