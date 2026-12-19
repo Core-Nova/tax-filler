@@ -628,6 +628,14 @@ spec:
 // through the egress rule of document-worker-egress (base/apps/policies/networkpolicy.yaml).
 export const ERROR_TRACKING_KEY = 'BFF_ERROR_TRACKING_DSN';
 export const DOCUMENT_ERROR_TRACKING_KEY = 'DOCUMENT_ERROR_TRACKING_DSN';
+// Kotlin services (OP01c): one GlitchTip project and one key for all of them. A service is listed here once its
+// config.schema.yaml declares ERROR_TRACKING_DSN or its flag client needs switching on: `flags` is the variable of its
+// flag client (turned on with ops.error_reporting). audit-service and submission-service have no other source of either.
+export const KOTLIN_ERROR_TRACKING_KEY = 'KOTLIN_ERROR_TRACKING_DSN';
+export const KOTLIN_ERROR_SERVICES = {
+  'audit-service': 'AUDIT_FLAGS_ENABLED',
+  'submission-service': 'SUBMISSION_FLAGS_ENABLED',
+};
 function dsnVar(key) {
   return {
     name: 'ERROR_TRACKING_DSN',
@@ -640,6 +648,18 @@ function appendEnv(deployment, vars) {
     vars.map((value) => ({ op: 'add', path: '/spec/template/spec/containers/0/env/-', value })),
   );
 }
+function kotlinErrorPatches(env) {
+  return Object.entries(KOTLIN_ERROR_SERVICES).flatMap(([service, flagsVar]) => [
+    jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
+      { op: 'add', path: `/data/${flagsVar}`, value: 'ops.error_reporting' },
+      { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
+    ]),
+    appendEnv(service, [
+      dsnVar(KOTLIN_ERROR_TRACKING_KEY),
+      { name: 'ERROR_TRACKING_ENVIRONMENT', value: env.name },
+    ]),
+  ]);
+}
 export function errorTrackingPatch(env) {
   if (!env.errorTracking) return '';
   const documentVars = [
@@ -649,6 +669,7 @@ export function errorTrackingPatch(env) {
   return [
     appendEnv('bff', [dsnVar(ERROR_TRACKING_KEY)]),
     ...['document-service', ...SCAN_WORKERS].map((n) => appendEnv(n, documentVars)),
+    ...kotlinErrorPatches(env),
   ].join('');
 }
 

@@ -49,8 +49,15 @@ different services apart anyway. One project means one DSN, one Secret key and o
 overlay generator to hand to every service, instead of a dozen projects, keys and Secret entries to create and rotate for
 an install with one operator; flooding is held at the source (30 events a minute per process). Split a service into its
 own project only if it needs its own alert rule or retention. The BFF keeps its own project (another platform and sender).
-Not done yet (owner step, ADR 0005 follow-ups): the DSN into the services' Secret and overlays, and the Kotlin services' pods in
-`networkpolicy.yaml`, which today admits only ingress-nginx, the BFF and document-service.
+The DSN goes into the optional key `KOTLIN_ERROR_TRACKING_DSN` of the Secret `app-credentials`. With `errorTracking: true` the generator
+hands it to audit-service and submission-service as `ERROR_TRACKING_DSN` (with `ERROR_TRACKING_ENVIRONMENT`, `TAXFILLER_ENVIRONMENT` and
+their flag variable set to `ops.error_reporting`). Not done yet (owner step, ADR 0005 "Owner steps"): the other Kotlin services in the
+generator, and their pods in `networkpolicy.yaml`, which today admits only ingress-nginx, the BFF and document-service (audit- and
+submission-service included).
+
+**The app (OP01b)**: a project of platform JavaScript; its public DSN (no password) goes into the build as `EXPO_PUBLIC_ERROR_TRACKING_DSN`,
+not into a Secret. It needs a public ingest Ingress (CORS, rate limit; not written), source maps and a consent purpose with notice
+texts: ADR 0005.
 
 **document-service (OP01d): its own project `document-service` (platform Python)**, not the Kotlin `services` project (another
 platform and sender). Its DSN goes into the optional key `DOCUMENT_ERROR_TRACKING_DSN` of the Secret `app-credentials`
