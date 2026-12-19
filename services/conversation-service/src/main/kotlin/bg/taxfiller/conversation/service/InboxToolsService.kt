@@ -186,6 +186,7 @@ class InboxToolsService(
         if (!enabled(firmId)) return
         open(firmId, threadId).filter { it.status == TriageItemKind.WAITING }.forEach { item ->
             val back = if (item.data.hasNonNull(TriageItemKind.ASSIGNEE_ID)) TriageItemKind.ASSIGNED else TriageItemKind.NEW
+            TriageItemKind.system.move(item.status, back, Unit)
             val line = HistoryLine(at, SYSTEM, HistoryKind.TRANSITION, from = item.status, to = back)
             val moved = item.copy(version = item.version + 1, status = back, updatedAt = at)
             save(moved, SYSTEM, line)

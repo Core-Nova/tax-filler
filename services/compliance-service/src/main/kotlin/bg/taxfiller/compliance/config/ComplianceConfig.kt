@@ -33,6 +33,7 @@ import bg.taxfiller.compliance.service.PlaceholderRiskScoring
 import bg.taxfiller.compliance.service.RecordAccessService
 import bg.taxfiller.compliance.service.RecordCommandService
 import bg.taxfiller.compliance.service.RecordCore
+import bg.taxfiller.compliance.service.RecordKindCatalogue
 import bg.taxfiller.compliance.service.RecordQueryService
 import bg.taxfiller.compliance.service.RecordRules
 import bg.taxfiller.compliance.service.RecordRulesRegistry
@@ -62,6 +63,9 @@ import java.time.Clock
 class ComplianceConfig {
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordKindCatalogue(kinds: RecordKinds): RecordKindCatalogue = RecordKindCatalogue(kinds)
 
     @Bean
     fun recordStore(

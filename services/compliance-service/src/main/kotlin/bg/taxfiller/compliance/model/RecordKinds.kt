@@ -1,6 +1,7 @@
 package bg.taxfiller.compliance.model
 
 import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
@@ -46,6 +47,15 @@ interface RecordKind {
 
     /** Whether its moves go on while [ownLock] holds (a submitted file is still approved or rejected). */
     val movesWhenLocked: Boolean get() = false
+
+    /**
+     * Machines the service moves records with outside `/transitions` (an event, a sweep, a command's own route): the
+     * logic that makes those moves asks them, and `GET /v1/record-kinds` serves them with [machine]'s (AF52).
+     */
+    val otherMoves: List<StateMachine<*>> get() = emptyList()
+
+    /** The lifecycle `GET /v1/record-kinds` serves: [machine] and [otherMoves], never a copy. */
+    fun lifecycle(): RecordLifecycle = machine.lifecycle(initialStatus, otherMoves)
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -188,6 +198,9 @@ class RecordKinds(
     private val byType = kinds.associateBy { it.type }
 
     fun of(type: String): RecordKind? = byType[type]
+
+    /** Every kind in registration order (the record kinds endpoint, AF52). */
+    val all: List<RecordKind> = kinds
 
     companion object {
         val ALL = RecordKinds(listOf(AmlFileKind))

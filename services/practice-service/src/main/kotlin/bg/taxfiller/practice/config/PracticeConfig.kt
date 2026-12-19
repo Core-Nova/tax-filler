@@ -34,6 +34,7 @@ import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
 import bg.taxfiller.practice.service.RecordCommandService
 import bg.taxfiller.practice.service.RecordCore
+import bg.taxfiller.practice.service.RecordKindCatalogue
 import bg.taxfiller.practice.service.RecordQueryService
 import bg.taxfiller.practice.service.RecordRules
 import bg.taxfiller.practice.service.RecordRulesRegistry
@@ -66,6 +67,9 @@ class PracticeConfig {
 
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordKindCatalogue(kinds: RecordKinds): RecordKindCatalogue = RecordKindCatalogue(kinds)
 
     @Bean
     fun serviceCatalogue(store: RecordStore): ServiceCatalogue = ServiceCatalogue(store.reader, store.rows)

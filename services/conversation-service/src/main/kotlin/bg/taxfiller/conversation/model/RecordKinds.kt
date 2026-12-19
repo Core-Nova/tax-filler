@@ -2,6 +2,7 @@ package bg.taxfiller.conversation.model
 
 import bg.taxfiller.records.ActionKind
 import bg.taxfiller.records.RecordAction
+import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
@@ -64,6 +65,18 @@ interface RecordKind {
      * opened, replied or bounced.
      */
     val movesWhenLocked: Boolean get() = false
+
+    /**
+     * Machines the service moves records with outside `/transitions` (an event, a sweep, a command's own route): the
+     * logic that makes those moves asks them, and `GET /v1/record-kinds` serves them with [machine]'s (AF52).
+     */
+    val otherMoves: List<StateMachine<*>> get() = emptyList()
+
+    /** The lifecycle `GET /v1/record-kinds` serves: [machine] and [otherMoves], never a copy. */
+    fun lifecycle(): RecordLifecycle = machine.lifecycle(initialStatus, otherMoves)
+
+    /** Statuses a record is created in (a message is `received` or, from a member, `sent`); [initialStatus] is the first. */
+    val creationStatuses: Set<String> get() = setOf(initialStatus)
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -112,16 +125,29 @@ object MailboxKind : RecordKind {
     override val writePermission = ConversationPermissions.FIRM_MANAGE
     override val readOnlyFields = setOf(INBOUND_ADDRESS, LAST_RECEIVED_AT)
 
+    private val tones = mapOf(SETUP to Tone.WARNING, TESTING to Tone.INFO, LIVE to Tone.SUCCESS, PAUSED to Tone.NEUTRAL)
+
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(SETUP to Tone.WARNING, TESTING to Tone.INFO, LIVE to Tone.SUCCESS, PAUSED to Tone.NEUTRAL),
+            tones,
             listOf(
                 Transition("test", setOf(SETUP), TESTING, ConversationPermissions.FIRM_MANAGE),
                 Transition("pause", setOf(LIVE), PAUSED, ConversationPermissions.FIRM_MANAGE),
                 Transition("resume", setOf(PAUSED), LIVE, ConversationPermissions.FIRM_MANAGE),
             ),
         )
+
+    /** The first inbound message makes a mailbox in set-up or testing live (`InboundMailService`). */
+    val arrival =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(Transition("live", setOf(SETUP, TESTING), LIVE, ConversationPermissions.FIRM_MANAGE, automatic = "first inbound mail")),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(arrival)
 
     /** Whether inbound mail still lands in Triage (every status but `paused`). */
     fun receives(status: String): Boolean = status != PAUSED
@@ -181,16 +207,13 @@ object TriageItemKind : RecordKind {
     override val movesAreCommands = true
     override val sealedFields = setOf(SUBJECT, FROM_ADDRESS, TASK_TITLE)
 
+    private val tones =
+        mapOf(NEW to Tone.WARNING, ASSIGNED to Tone.INFO, WAITING to Tone.NEUTRAL, SNOOZED to Tone.NEUTRAL, DONE to Tone.SUCCESS)
+
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(
-                NEW to Tone.WARNING,
-                ASSIGNED to Tone.INFO,
-                WAITING to Tone.NEUTRAL,
-                SNOOZED to Tone.NEUTRAL,
-                DONE to Tone.SUCCESS,
-            ),
+            tones,
             listOf(
                 Transition(
                     ASSIGN,
@@ -204,6 +227,34 @@ object TriageItemKind : RecordKind {
                 Transition(CLOSE, setOf(NEW, ASSIGNED, WAITING, SNOOZED), DONE, ConversationPermissions.TRIAGE_MANAGE, listOf(RESOLUTION)),
             ),
         )
+
+    /**
+     * What the service does to an item itself: gives it to the cover of an absent member, wakes a snoozed item when its
+     * time is up (to its assignee, else back to new) and takes a waiting item back when the contact answers.
+     */
+    val system =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(
+                Transition("cover", setOf(NEW), ASSIGNED, ConversationPermissions.TRIAGE_MANAGE, automatic = "absence cover"),
+                Transition("wake", setOf(SNOOZED), NEW, ConversationPermissions.TRIAGE_MANAGE, automatic = "snooze sweep"),
+                Transition("wake_assigned", setOf(SNOOZED), ASSIGNED, ConversationPermissions.TRIAGE_MANAGE, automatic = "snooze sweep"),
+                Transition("answered", setOf(WAITING), NEW, ConversationPermissions.TRIAGE_MANAGE, automatic = "contact reply"),
+                Transition(
+                    "answered_assigned",
+                    setOf(WAITING),
+                    ASSIGNED,
+                    ConversationPermissions.TRIAGE_MANAGE,
+                    automatic = "contact reply",
+                ),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(system)
+
+    override val creationStatuses = setOf(NEW, ASSIGNED)
 
     override fun commands(record: StoredRecord): List<RecordAction> =
         listOfNotNull(
@@ -265,6 +316,17 @@ object ThreadKind : RecordKind {
                 Transition("reopen", setOf(ARCHIVED), OPEN, ConversationPermissions.TRIAGE_MANAGE),
             ),
         )
+
+    /** A new message reopens an archived thread (`ThreadCounters`). */
+    val arrival =
+        StateMachine<Unit>(
+            type,
+            mapOf(OPEN to Tone.INFO, ARCHIVED to Tone.NEUTRAL),
+            listOf(Transition("message", setOf(ARCHIVED), OPEN, ConversationPermissions.TRIAGE_MANAGE, automatic = "new message")),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(arrival)
 }
 
 /** Field names several record types share. */
@@ -297,6 +359,7 @@ object MessageKind : RecordKind {
     override val writePermission = ConversationPermissions.MAIL_READ
     override val editable = false
     override val sealedFields = setOf(BODY)
+    override val creationStatuses = setOf(RECEIVED, SENT)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -316,6 +379,9 @@ class RecordKinds(
     private val byType = kinds.associateBy { it.type }
 
     fun of(type: String): RecordKind? = byType[type]
+
+    /** Every kind in registration order (the record kinds endpoint, AF52). */
+    val all: List<RecordKind> = kinds
 
     companion object {
         val ALL = RecordKinds(listOf(MailboxKind, TriageItemKind, ThreadKind, MessageKind, MailKind, TemplateKind))

@@ -83,6 +83,7 @@ import bg.taxfiller.conversation.service.PlainRules
 import bg.taxfiller.conversation.service.RecordAccessService
 import bg.taxfiller.conversation.service.RecordCommandService
 import bg.taxfiller.conversation.service.RecordCore
+import bg.taxfiller.conversation.service.RecordKindCatalogue
 import bg.taxfiller.conversation.service.RecordQueryService
 import bg.taxfiller.conversation.service.RecordRules
 import bg.taxfiller.conversation.service.RecordRulesRegistry
@@ -126,6 +127,9 @@ import java.time.Duration
 class ConversationConfig {
     @Bean
     fun recordKinds(): RecordKinds = RecordKinds.ALL
+
+    @Bean
+    fun recordKindCatalogue(kinds: RecordKinds): RecordKindCatalogue = RecordKindCatalogue(kinds)
 
     @Bean
     fun clientReferences(guard: PermissionGuard): ClientReferences = ClientReferences(guard)

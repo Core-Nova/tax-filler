@@ -245,3 +245,16 @@ in lower case) with the `onAccentColour` the service picks, and a logo. Code: `B
 - No events; who changed it last is on the row (`updated_by`), the decision record has the rest.
 - Tests: `BrandingTest` (contrast for every grey, AA pick, refusals, logo checks, permission, tokenless read and RLS),
   `BrandingFlagOffTest`.
+
+## Record kinds (AF52)
+
+`GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm; behind
+the `firm.practice` gate like every `/v1` route) serves every kind of `RecordKinds.ALL` with `kind.lifecycle()`: its
+statuses (initial first, `terminal` where no move leaves) and its moves, from the machine `/transitions` enforces plus
+the kind's `otherMoves`, the machines the service's own logic moves records with: a prospect becoming a client
+(`ClientGroupKind.activation`, `ClientActivation`), a portal access joined or removed with its contact or client group
+(`PortalAccessKind.automatic`, `PortalAccessWriter`) and a proposal's send, signature outcomes and expiry
+(`ProposalKind.commands`, the signing, send and sweep services). Moves only the system makes are `automatic` with what
+makes them; the machine refuses them to members. A status change outside these machines is a bug: `RecordKindsTest`
+tries every pair of statuses through the machines against the served moves and checks every status is reached from the
+initial one.

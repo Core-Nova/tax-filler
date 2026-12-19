@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.model
 
 import bg.taxfiller.records.LockReason
+import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
 import bg.taxfiller.records.StateMachine
 import bg.taxfiller.records.Tone
@@ -47,6 +48,15 @@ interface RecordKind {
 
     /** Whether its moves still work under its own [lock] (a former client's take back, withdrawing a sent proposal). */
     fun movableWhileLocked(lock: RecordLock): Boolean = false
+
+    /**
+     * Machines the service moves records with outside `/transitions` (a signature provider's outcome, an event, a sweep):
+     * the logic that makes those moves asks them, and `GET /v1/record-kinds` serves them with [machine]'s (AF52).
+     */
+    val otherMoves: List<StateMachine<*>> get() = emptyList()
+
+    /** The lifecycle `GET /v1/record-kinds` serves: [machine] and [otherMoves], never a copy. */
+    fun lifecycle(): RecordLifecycle = machine.lifecycle(initialStatus, otherMoves)
 }
 
 /** The tables of the record types; repositories accept no other names. */
@@ -116,16 +126,31 @@ object ClientGroupKind : RecordKind {
     override val deletable = false
     override val readOnlyFields = setOf("leadId", "restricted", HANDOVER_DATE)
 
+    private val tones = mapOf(PROSPECT to Tone.INFO, CLIENT to Tone.SUCCESS, LEAVING to Tone.WARNING, FORMER to Tone.NEUTRAL)
+
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(PROSPECT to Tone.INFO, CLIENT to Tone.SUCCESS, LEAVING to Tone.WARNING, FORMER to Tone.NEUTRAL),
+            tones,
             listOf(
                 Transition("offboard", setOf(CLIENT), LEAVING, PracticePermissions.CLIENT_OFFBOARD, listOf(HANDOVER_DATE)),
                 Transition("handover", setOf(LEAVING), FORMER, PracticePermissions.CLIENT_OFFBOARD),
                 Transition("takeback", setOf(FORMER), CLIENT, PracticePermissions.CLIENT_OFFBOARD),
             ),
         )
+
+    /** A prospect becomes a client when a proposal of it is signed or an engagement of it starts (`ClientActivation`). */
+    val activation =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(Transition("activate", setOf(PROSPECT), CLIENT, PracticePermissions.CLIENT_WRITE, automatic = ACTIVATED_BY)),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(activation)
+
+    private const val ACTIVATED_BY = "proposal.signed or engagement.started"
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status == FORMER) RecordLock(LockReason.CLIENT_FORMER, record.updatedAt) else null
@@ -280,7 +305,8 @@ object ProposalKind : RecordKind {
 
     /**
      * `/send` (a member with `proposal.write`, checked before the handler) and the provider's outcomes (the signer's
-     * right, `portal.sign`; the callback's signature stands for it). No guards: the context is empty.
+     * right, `portal.sign`; the callback's signature stands for it). No guards: the context is empty. Only `send` is a
+     * member's move; the rest are automatic (the provider reports, the client answers, the sweep expires).
      */
     val commands =
         StateMachine<Unit>(
@@ -288,12 +314,17 @@ object ProposalKind : RecordKind {
             tones,
             listOf(
                 Transition(SEND, setOf(DRAFT), SENT, PracticePermissions.PROPOSAL_WRITE),
-                Transition("view", setOf(SENT), VIEWED, PracticePermissions.PORTAL_SIGN),
-                Transition("sign", setOf(SENT, VIEWED), SIGNED, PracticePermissions.PORTAL_SIGN),
-                Transition("decline", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PORTAL_SIGN),
-                Transition("expire", setOf(SENT, VIEWED), EXPIRED, PracticePermissions.PORTAL_SIGN),
+                Transition("view", setOf(SENT), VIEWED, PracticePermissions.PORTAL_SIGN, automatic = SIGNATURE_OUTCOME),
+                Transition("sign", setOf(SENT, VIEWED), SIGNED, PracticePermissions.PORTAL_SIGN, automatic = SIGNATURE_OUTCOME),
+                Transition("refuse", setOf(SENT, VIEWED), DECLINED, PracticePermissions.PORTAL_SIGN, automatic = SIGNATURE_OUTCOME),
+                Transition("expire", setOf(SENT, VIEWED), EXPIRED, PracticePermissions.PORTAL_SIGN, automatic = "proposal.validity_sweep"),
             ),
+            isSystem = { true },
         )
+
+    override val otherMoves get() = listOf(commands)
+
+    private const val SIGNATURE_OUTCOME = "e-signature provider or portal answer"
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         when (record.status) {
@@ -312,6 +343,9 @@ class RecordKinds(
     private val byType = kinds.associateBy { it.type }
 
     fun of(type: String): RecordKind? = byType[type]
+
+    /** Every kind in registration order (the record kinds endpoint, AF52). */
+    val all: List<RecordKind> = kinds
 
     companion object {
         val ALL =

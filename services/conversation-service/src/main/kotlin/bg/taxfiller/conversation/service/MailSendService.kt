@@ -100,7 +100,8 @@ class MailSendService(
             return true
         }
         val data = mail.data.deepCopy().apply { remove(MailKind.SEND_AT) }
-        val back = mail.copy(version = mail.version + 1, status = MailKind.DRAFT, data = data, updatedAt = now)
+        val move = MailKind.sending.move(mail.status, MailKind.DRAFT, Unit)
+        val back = mail.copy(version = mail.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(MailKind.table, store.rows.toRow(back))
         val note = "not_sent: " + problems.joinToString(", ") { "${it.field} ${it.code}" }
         store.activity.add(
@@ -125,7 +126,8 @@ class MailSendService(
         now: Instant,
     ): StoredRecord {
         val data = current.data.deepCopy().put(MailKind.SEND_AT, sendAt.toString())
-        val updated = current.copy(version = current.version + 1, status = MailKind.SCHEDULED, data = data, updatedAt = now)
+        val move = MailKind.sending.move(current.status, MailKind.SCHEDULED, Unit)
+        val updated = current.copy(version = current.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(MailKind.table, store.rows.toRow(updated))
         history(caller, current, updated, listOf(MailKind.SEND_AT), now)
         return updated
@@ -139,7 +141,8 @@ class MailSendService(
         val data = current.data.deepCopy().put(MailKind.SENT_AT, now.toString())
         val changes = listOfNotNull(MailKind.SEND_AT.takeIf { data.has(it) }, MailKind.SENT_AT)
         data.remove(MailKind.SEND_AT)
-        val updated = current.copy(version = current.version + 1, status = MailKind.SENT, data = data, updatedAt = now)
+        val move = MailKind.sending.move(current.status, MailKind.SENT, Unit)
+        val updated = current.copy(version = current.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(MailKind.table, store.rows.toRow(updated))
         history(caller, current, updated, changes, now)
         uuidIn(data, MailKind.THREAD_ID)?.let { replyInThread(caller, updated, it, now) }

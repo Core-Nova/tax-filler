@@ -88,6 +88,7 @@ class ThreadCounters(
             changes += ThreadKind.UNREAD_COUNT
         }
         val now = clock.instant()
+        if (thread.status != ThreadKind.OPEN) ThreadKind.arrival.move(thread.status, ThreadKind.OPEN, Unit)
         val updated = thread.copy(version = thread.version + 1, status = ThreadKind.OPEN, data = data, updatedAt = now)
         store.writer.update(ThreadKind.table, store.rows.toRow(updated))
         val line =

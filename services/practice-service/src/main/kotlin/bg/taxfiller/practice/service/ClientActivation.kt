@@ -34,7 +34,8 @@ class ClientActivation(
         if (gate.holds(firmId, clientId)) return
         val now = clock.instant()
         val client = store.rows.toModel(row)
-        val updated = client.copy(version = client.version + 1, status = ClientGroupKind.CLIENT, updatedAt = now)
+        val move = ClientGroupKind.activation.move(row.status, ClientGroupKind.CLIENT, Unit)
+        val updated = client.copy(version = client.version + 1, status = move.to, updatedAt = now)
         store.writer.update(RecordTables.CLIENT_GROUP, store.rows.toRow(updated))
         store.activity.add(
             RecordRef(firmId, ClientGroupKind.type, clientId),

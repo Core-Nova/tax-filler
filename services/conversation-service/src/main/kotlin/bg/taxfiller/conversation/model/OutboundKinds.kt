@@ -54,17 +54,20 @@ object MailKind : RecordKind {
     override val indexFields = setOf(SUBJECT_INDEX)
     override val movesWhenLocked = true
 
+    private val tones =
+        mapOf(
+            DRAFT to Tone.NEUTRAL,
+            SCHEDULED to Tone.INFO,
+            SENT to Tone.INFO,
+            OPENED to Tone.INFO,
+            REPLIED to Tone.SUCCESS,
+            BOUNCED to Tone.DANGER,
+        )
+
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(
-                DRAFT to Tone.NEUTRAL,
-                SCHEDULED to Tone.INFO,
-                SENT to Tone.INFO,
-                OPENED to Tone.INFO,
-                REPLIED to Tone.SUCCESS,
-                BOUNCED to Tone.DANGER,
-            ),
+            tones,
             listOf(
                 Transition("open", setOf(SENT), OPENED, ConversationPermissions.MAIL_SEND),
                 Transition("reply", setOf(SENT, OPENED), REPLIED, ConversationPermissions.MAIL_SEND),
@@ -72,6 +75,27 @@ object MailKind : RecordKind {
                 Transition(RESEND, setOf(BOUNCED), SENT, ConversationPermissions.MAIL_SEND),
             ),
         )
+
+    /**
+     * The `send` command's moves (its own route): now, or at a time; the schedule sweep sends what is due, or puts a mail
+     * that fails its checks back to a draft.
+     */
+    val sending =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(
+                Transition(SEND, setOf(DRAFT, SCHEDULED), SENT, ConversationPermissions.MAIL_SEND, listOf(SEND_AT)),
+                Transition("schedule", setOf(DRAFT, SCHEDULED), SCHEDULED, ConversationPermissions.MAIL_SEND, listOf(SEND_AT)),
+                Transition("send_due", setOf(SCHEDULED), SENT, ConversationPermissions.MAIL_SEND, automatic = SCHEDULE_SWEEP),
+                Transition("unsent", setOf(SCHEDULED), DRAFT, ConversationPermissions.MAIL_SEND, automatic = SCHEDULE_SWEEP),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(sending)
+
+    private const val SCHEDULE_SWEEP = "schedule sweep"
 
     override fun ownLock(record: StoredRecord): RecordLock? =
         if (record.status in SENT_STATUSES) RecordLock(LockReason.MAIL_SENT, sentAt(record)) else null

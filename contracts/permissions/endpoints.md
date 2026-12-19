@@ -492,6 +492,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/training-log/{id}` | `aml.approve` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
 
 ## conversation-service ([conversation.yaml](../openapi/conversation.yaml))
 
@@ -561,6 +562,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/inbound/{mailboxToken}` | none (provider webhook, per-mailbox token and signature checked) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
 
 ## document-service ([document.yaml](../openapi/document.yaml))
 
@@ -948,6 +950,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/public/branding/{firmId}` | none (a firm's public face (name, colour, logo) for its portal and invitation landing; no client data) | @NoPermission |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
 
 ## submission-service ([submission.yaml](../openapi/submission.yaml))
 

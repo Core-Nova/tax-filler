@@ -46,6 +46,7 @@ class SnoozeSweepService(
         if (item.status != kind.SNOOZED || until.isEmpty() || Instant.parse(until).isAfter(now)) return false
         val assignee = uuidIn(item.data, kind.ASSIGNEE_ID)?.toString()
         val to = if (assignee != null) kind.ASSIGNED else kind.NEW
+        kind.system.move(item.status, to, Unit)
         val cover = assignee?.let { absences.coverFor(firmId, it, item.clientId, now) }
         val data = item.data.deepCopy().apply { remove(kind.SNOOZED_UNTIL) }
         if (cover != null) data.put(kind.ASSIGNEE_ID, cover).put(kind.COVERED_FOR, assignee)

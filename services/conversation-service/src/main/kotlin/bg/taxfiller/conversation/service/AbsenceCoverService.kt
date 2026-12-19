@@ -195,7 +195,8 @@ class AbsenceCoverService(
                 .deepCopy()
                 .put(TriageItemKind.ASSIGNEE_ID, route.cover)
                 .put(TriageItemKind.COVERED_FOR, route.lead)
-        val assigned = item.copy(version = item.version + 1, status = TriageItemKind.ASSIGNED, data = data, updatedAt = now)
+        val move = TriageItemKind.system.move(item.status, TriageItemKind.ASSIGNED, Unit)
+        val assigned = item.copy(version = item.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(TriageItemKind.table, store.rows.toRow(assigned))
         val line =
             HistoryLine(

@@ -381,3 +381,17 @@ changes, placeholders, moves, delete rule, lists, RLS), `LiveChatTest` (state an
 `TriageTest`, chat notifications in `ThreadMessageTest`; the fake `FakeMailSender` and `FakeClientNames` stand in for
 SMTP and practice-service. Against the local PostgreSQL `conversation` database, each JVM in a throwaway schema; made-up
 addresses on `example.test`, random UUIDs and a made-up provider secret only.
+
+## Record kinds (AF52)
+
+`GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm, no
+flag: it is code, the same for every firm) serves every kind of `RecordKinds.ALL` with `kind.lifecycle()`: its statuses
+(initial first, `terminal` where no move leaves) and its moves, from the machine `/transitions` (or the command routes)
+enforce plus the kind's `otherMoves`: a mailbox going live on the first inbound mail (`MailboxKind.arrival`), a triage
+item given to an absent member's cover, woken from its snooze or taken back when the contact answers
+(`TriageItemKind.system`), a thread reopened by a new message (`ThreadKind.arrival`) and a mail sent, scheduled or put
+back to a draft by the schedule sweep (`MailKind.sending`, the `send` command). Moves only the system makes are
+`automatic` with what makes them. `creationStatuses` names the statuses a record is created in (a message is `received`,
+or `sent` from a member; a triage item is `new`, or `assigned` from a chat message of a covered client). Commands that
+change no status (`file`, `priority`, `to-task` on its own) are not served. `RecordKindsTest` tries every pair of
+statuses through the machines against the served moves and checks every status is reached from a creation status.

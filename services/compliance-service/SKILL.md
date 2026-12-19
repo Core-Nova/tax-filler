@@ -121,3 +121,11 @@ adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts,
 `config.schema.yaml` declares every environment variable the service takes (property, type, default, secret);
 `pnpm config:check` compares it with `application.yml`, the deployment, the overlays' patches and the secret templates
 ([docs/engineering/configuration.md](../../docs/engineering/configuration.md)). A new setting is declared there in the same change. The field keys (`COMPLIANCE_FIELD_KEYS`) are a secret and only come from the Secret.
+
+## Record kinds (AF52)
+
+`GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm, no
+flag: it is code, the same for every firm) serves every kind of `RecordKinds.ALL` with `kind.lifecycle()`: the AML
+file's statuses (initial first, `terminal` where no move leaves) and its four moves, from the machine `/transitions`
+enforces. The service moves no file by itself (the review reminder and the retention sweep change no status), so no move
+is `automatic`. `RecordKindsTest` tries every pair of statuses through the machine against the served moves.

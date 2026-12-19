@@ -77,12 +77,12 @@ class StateMachine<C>(
     /**
      * The lifecycle as `GET /v1/record-kinds` serves it (AF52): [initialStatus] first, then the other statuses in the
      * order of [tones]; the moves of this machine, then those of [more] (moves the service makes outside `/transitions`,
-     * such as a client's answer); a status no move leaves is terminal. The very lists [move] and [actions] use, never a
-     * copy.
+     * such as a client's answer, on any context type); a status no move leaves is terminal. The very lists [move] and
+     * [actions] use, never a copy.
      */
     fun lifecycle(
         initialStatus: String,
-        more: List<StateMachine<C>> = emptyList(),
+        more: List<StateMachine<*>> = emptyList(),
     ): RecordLifecycle {
         require(initialStatus in tones) { "$type: unknown initial status '$initialStatus'" }
         val moves = transitions + more.flatMap { it.transitions }

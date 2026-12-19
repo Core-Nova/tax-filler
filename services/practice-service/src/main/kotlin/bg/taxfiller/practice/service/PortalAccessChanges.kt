@@ -75,7 +75,8 @@ class PortalAccessWriter(
     ) {
         val data = access.data.deepCopy().put(PortalAccessKind.ACCOUNT_ID, userId.toString())
         data.remove(PortalAccessKind.INVITATION_ID)
-        write(access, access.copy(status = PortalAccessKind.ACTIVE, data = data), userId.toString())
+        val move = PortalAccessKind.automatic.move(access.status, PortalAccessKind.ACTIVE, Unit)
+        write(access, access.copy(status = move.to, data = data), userId.toString())
     }
 
     /** A contact who is deactivated or deleted loses their portal access with it; back again, they are invited anew. */
@@ -112,7 +113,8 @@ class PortalAccessWriter(
     ) {
         val data = access.data.deepCopy()
         data.remove(PortalAccessKind.INVITATION_ID)
-        write(access, access.copy(status = PortalAccessKind.REMOVED, data = data), actorId)
+        val move = PortalAccessKind.automatic.move(access.status, PortalAccessKind.REMOVED, Unit)
+        write(access, access.copy(status = move.to, data = data), actorId)
     }
 
     private fun write(

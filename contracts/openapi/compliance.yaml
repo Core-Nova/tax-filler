@@ -52,6 +52,8 @@ tags:
     description: Staff AML training log
   - name: ops
     description: Health and build
+  - name: record-kinds
+    description: The lifecycles of the record types (AF52)
 security:
   - bearer: []
 paths:
@@ -533,6 +535,29 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VersionInfo' }
+  /v1/record-kinds:
+    get:
+      tags:
+        - record-kinds
+      operationId: listRecordKinds
+      summary: The lifecycles of the record types this service owns (AF52)
+      description: "Every record type of this service with its statuses (the one a record starts in first; `terminal`
+        when no move leaves it) and its moves as the service enforces them: the state machine of `/transitions` and the
+        moves the service makes itself (a client's answer, a payment, an event), the latter with `automatic` naming what
+        makes them. Read from the code, the same for every firm; any member of the active firm may read it. The BFF's
+        Workflows page reads it instead of keeping its own list."
+      x-permission: firm.read
+      responses:
+        "200":
+          description: The record kinds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordKindsPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearer:
@@ -616,6 +641,92 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    RecordKindsPage:
+      type: object
+      required:
+        - kinds
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordKindLifecycle"
+    RecordKindLifecycle:
+      type: object
+      description: One record type's lifecycle (AF52)
+      required:
+        - type
+        - initialStatus
+        - statuses
+        - transitions
+      properties:
+        type:
+          type: string
+          description: The record `type` on the wire
+          example: job
+        initialStatus:
+          type: string
+          example: waiting
+        statuses:
+          type: array
+          description: The initial status first, then the others in the machine's order
+          items:
+            $ref: "#/components/schemas/LifecycleStatus"
+        transitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleTransition"
+    LifecycleStatus:
+      type: object
+      required:
+        - key
+        - tone
+        - terminal
+      properties:
+        key:
+          type: string
+        tone:
+          type: string
+          enum:
+            - neutral
+            - info
+            - success
+            - warning
+            - danger
+        terminal:
+          type: boolean
+          description: No move leaves this status
+    LifecycleTransition:
+      type: object
+      required:
+        - key
+        - from
+        - to
+        - permission
+        - input
+      properties:
+        key:
+          type: string
+          example: approve
+        from:
+          type: array
+          items:
+            type: string
+        to:
+          type: string
+        permission:
+          type: string
+          description: The catalogue key the move needs
+          example: job.review
+        input:
+          type: array
+          description: The input fields the move asks for
+          items:
+            type: string
+        automatic:
+          type: string
+          description: Set when only the service makes the move, naming what makes it (an event key, a sweep, a received
+            item); a member is never offered it
+          example: billing.firm_invoice.issued.v1
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]

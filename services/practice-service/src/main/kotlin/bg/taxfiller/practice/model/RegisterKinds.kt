@@ -135,15 +135,37 @@ object PortalAccessKind : RecordKind {
     override val writePermission = PracticePermissions.CLIENT_WRITE
     override val readOnlyFields = setOf(ACCOUNT_ID, INVITATION_ID, INVITED_AT)
 
+    private val tones = mapOf(INVITED to Tone.INFO, ACTIVE to Tone.SUCCESS, REMOVED to Tone.NEUTRAL)
+
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(INVITED to Tone.INFO, ACTIVE to Tone.SUCCESS, REMOVED to Tone.NEUTRAL),
+            tones,
             listOf(
                 Transition("remove", setOf(INVITED, ACTIVE), REMOVED, PracticePermissions.CLIENT_WRITE),
                 Transition("reinvite", setOf(REMOVED), INVITED, PracticePermissions.CLIENT_WRITE),
             ),
         )
+
+    /** The contact joins (their acceptance activates the access); a left contact or client group removes it. */
+    val automatic =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(
+                Transition("join", setOf(INVITED), ACTIVE, PracticePermissions.CLIENT_WRITE, automatic = "identity.firm.contact_joined.v1"),
+                Transition(
+                    "contact_left",
+                    setOf(INVITED, ACTIVE),
+                    REMOVED,
+                    PracticePermissions.CLIENT_WRITE,
+                    automatic = "contact.deactivated or client.former",
+                ),
+            ),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(automatic)
 }
 
 /**

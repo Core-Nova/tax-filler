@@ -268,11 +268,12 @@ class InboundMailService(
             store.writer.update(MailboxKind.table, store.rows.toRow(mailbox.copy(data = data)))
             return
         }
-        val live = mailbox.copy(version = mailbox.version + 1, status = MailboxKind.LIVE, data = data, updatedAt = now)
+        val move = MailboxKind.arrival.move(mailbox.status, MailboxKind.LIVE, Unit)
+        val live = mailbox.copy(version = mailbox.version + 1, status = move.to, data = data, updatedAt = now)
         store.writer.update(MailboxKind.table, store.rows.toRow(live))
         store.activity.add(
             RecordRef(system.firmId, MailboxKind.type, mailbox.id),
-            HistoryLine(now, system.actorId, HistoryKind.TRANSITION, from = mailbox.status, to = MailboxKind.LIVE),
+            HistoryLine(now, system.actorId, HistoryKind.TRANSITION, from = mailbox.status, to = move.to),
         )
     }
 
