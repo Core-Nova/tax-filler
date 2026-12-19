@@ -541,31 +541,12 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "SUPPORT": Bundle(
         description="Customer support",
-        permissions=frozenset(
-            {"admin.users.read", "usage.read", "breakglass.request", "support.inbox"}
-        ),
+        permissions=frozenset({"admin.users.read", "usage.read", "breakglass.request", "support.inbox"}),
         conditional={"case.read": "breakGlass", "document.read": "breakGlass"},
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset(
-            {
-                "admin.users.read",
-                "admin.users.roles",
-                "admin.flags.write",
-                "admin.system.versions",
-                "admin.templates.read",
-                "admin.templates.send",
-                "usage.read",
-                "support.inbox",
-                "help.articles.write",
-                "audit.read.all",
-                "breakglass.approve",
-                "jurisdiction.pack.read",
-                "slots.read",
-                "slots.manage",
-            }
-        ),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "support.inbox", "help.articles.write", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(
@@ -581,111 +562,27 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 FIRM_ROLES: Final[dict[str, Bundle]] = {
     "partner": Bundle(
         description="Runs the firm; approves high-risk clients, credits and other members' time",
-        permissions=frozenset(
-            {
-                "firm.read",
-                "firm.manage",
-                "firm.members.manage",
-                "audit.read.firm",
-                "client.read",
-                "client.write",
-                "client.assign",
-                "client.offboard",
-                "client.restricted.read",
-                "proposal.write",
-                "poa.write",
-                "job.read",
-                "job.write",
-                "job.review",
-                "job.file",
-                "meeting.write",
-                "time.submit",
-                "time.approve",
-                "invoice.read",
-                "invoice.issue",
-                "invoice.credit",
-                "aml.read",
-                "aml.write",
-                "aml.approve",
-                "mail.read",
-                "mail.send",
-                "triage.manage",
-                "comment.write",
-                "automation.manage",
-                "report.read",
-            }
-        ),
+        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
         conditional={},
     ),
     "accountant": Bundle(
         description="Prepares and reviews clients' work, files it and talks to clients",
-        permissions=frozenset(
-            {
-                "firm.read",
-                "client.read",
-                "client.write",
-                "proposal.write",
-                "poa.write",
-                "job.read",
-                "job.write",
-                "job.review",
-                "job.file",
-                "meeting.write",
-                "time.submit",
-                "invoice.read",
-                "aml.read",
-                "aml.write",
-                "mail.read",
-                "mail.send",
-                "triage.manage",
-                "comment.write",
-                "report.read",
-            }
-        ),
+        permissions=frozenset({"firm.read", "client.read", "client.write", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
         conditional={},
     ),
     "assistant": Bundle(
         description="Collects documents, keeps tasks moving and books meetings",
-        permissions=frozenset(
-            {
-                "firm.read",
-                "client.read",
-                "job.read",
-                "job.write",
-                "meeting.write",
-                "time.submit",
-                "invoice.read",
-                "aml.read",
-                "aml.write",
-                "mail.read",
-                "mail.send",
-                "triage.manage",
-                "comment.write",
-            }
-        ),
+        permissions=frozenset({"firm.read", "client.read", "job.read", "job.write", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
         conditional={},
     ),
     "reception": Bundle(
         description="Answers the shared inboxes and the phone, books meetings",
-        permissions=frozenset(
-            {
-                "firm.read",
-                "client.read",
-                "job.read",
-                "meeting.write",
-                "mail.read",
-                "mail.send",
-                "triage.manage",
-                "comment.write",
-            }
-        ),
+        permissions=frozenset({"firm.read", "client.read", "job.read", "meeting.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
         conditional={},
     ),
     "read-only": Bundle(
         description="Reads clients, work, invoices and reports; changes nothing",
-        permissions=frozenset(
-            {"firm.read", "client.read", "job.read", "invoice.read", "report.read"}
-        ),
+        permissions=frozenset({"firm.read", "client.read", "job.read", "invoice.read", "report.read"}),
         conditional={},
     ),
 }
@@ -693,43 +590,13 @@ FIRM_ROLES: Final[dict[str, Bundle]] = {
 RELATIONSHIPS: Final[dict[str, Bundle]] = {
     "owner": Bundle(
         description="The caller is the subject whose data it is and acts without a delegate",
-        permissions=frozenset(
-            {
-                "case.read",
-                "case.write",
-                "case.personal.reveal",
-                "case.manage",
-                "case.create",
-                "document.read",
-                "document.upload",
-                "filing.prepare",
-                "filing.approve",
-                "filing.submit",
-                "account.delete",
-                "account.export",
-                "account.manage",
-                "account.contact.read",
-                "grant.create",
-                "grant.revoke",
-                "grant.read.own",
-                "grant.accept",
-                "grant.use",
-                "audit.read.own",
-                "firm.create",
-                "firm.join",
-                "jurisdiction.pack.read",
-            }
-        ),
+        permissions=frozenset({"case.read", "case.write", "case.personal.reveal", "case.manage", "case.create", "document.read", "document.upload", "filing.prepare", "filing.approve", "filing.submit", "account.delete", "account.export", "account.manage", "account.contact.read", "grant.create", "grant.revoke", "grant.read.own", "grant.accept", "grant.use", "audit.read.own", "firm.create", "firm.join", "jurisdiction.pack.read"}),
         conditional={},
     ),
     "delegate": Bundle(
         description="The caller acts for the subject under a grant, within its scopes and tax years",
         permissions=frozenset({}),
-        conditional={
-            "grant.revoke": "ownGrant",
-            "grant.use": "ownGrant",
-            "case.create": "slotAvailable",
-        },
+        conditional={"grant.revoke": "ownGrant", "grant.use": "ownGrant", "case.create": "slotAvailable"},
     ),
     "member": Bundle(
         description="An active member of the firm that owns the record, with their firm roles",
@@ -738,42 +605,18 @@ RELATIONSHIPS: Final[dict[str, Bundle]] = {
     ),
     "contact": Bundle(
         description="A portal contact of the record's client, with the rights the firm gave them",
-        permissions=frozenset(
-            {
-                "portal.read",
-                "portal.upload",
-                "portal.approve",
-                "portal.sign",
-                "portal.pay",
-                "portal.message",
-                "portal.colleagues",
-            }
-        ),
+        permissions=frozenset({"portal.read", "portal.upload", "portal.approve", "portal.sign", "portal.pay", "portal.message", "portal.colleagues"}),
         conditional={},
     ),
     "custodian": Bundle(
         description="A workspace member acting for a managed taxpayer of the workspace (`ws`)",
-        permissions=frozenset(
-            {"case.read", "case.write", "document.read", "document.upload", "filing.prepare"}
-        ),
-        conditional={
-            "case.create": "slotAvailable",
-            "client.archive": "tierAccountant",
-            "workspace.read": "tierAccountant",
-            "slots.read": "tierAccountant",
-        },
+        permissions=frozenset({"case.read", "case.write", "document.read", "document.upload", "filing.prepare"}),
+        conditional={"case.create": "slotAvailable", "client.archive": "tierAccountant", "workspace.read": "tierAccountant", "slots.read": "tierAccountant"},
     ),
     "workspace": Bundle(
         description="An accountant in person in their own workspace (`ws` without `ws_roles`)",
         permissions=frozenset({}),
-        conditional={
-            "workspace.read": "tierAccountant",
-            "workspace.manage": "tierAccountant",
-            "client.create": "tierAccountant",
-            "client.archive": "tierAccountant",
-            "client.invite": "tierAccountant",
-            "slots.read": "tierAccountant",
-        },
+        conditional={"workspace.read": "tierAccountant", "workspace.manage": "tierAccountant", "client.create": "tierAccountant", "client.archive": "tierAccountant", "client.invite": "tierAccountant", "slots.read": "tierAccountant"},
     ),
     "everyone": Bundle(
         description="Any signed-in person, for platform reference data (open jurisdiction packs)",
@@ -845,6 +688,4 @@ DENY_REASONS: Final[dict[str, str]] = {
 }
 
 # Deny reasons returned by a record's state machine guard, never by the decision function.
-WORKFLOW_DENY_REASONS: Final[frozenset[str]] = frozenset(
-    {"reviewer_must_differ", "accountant_not_verified"}
-)
+WORKFLOW_DENY_REASONS: Final[frozenset[str]] = frozenset({"reviewer_must_differ", "accountant_not_verified"})

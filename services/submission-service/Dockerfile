@@ -18,6 +18,7 @@ COPY libs ./libs
 COPY jurisdictions ./jurisdictions
 COPY services/tax-engine/src/main/resources/rulepacks ./services/tax-engine/src/main/resources/rulepacks
 COPY contracts/events/versions.yaml ./contracts/events/versions.yaml
+COPY flags ./flags
 COPY services/submission-service ./services/submission-service
 
 RUN --mount=type=cache,target=/root/.gradle \
