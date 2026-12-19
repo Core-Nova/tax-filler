@@ -117,6 +117,7 @@ describe('registry', () => {
     expect(registry.expired(new Date('2027-04-01T00:00:00Z')).map((d) => d.key)).toEqual([
       'questionnaire.guide',
       'questionnaire.question_urls',
+      'support.help_center',
     ]);
   });
 
@@ -242,6 +243,7 @@ describe('snapshot store and provider', () => {
       'firm.bank_import',
       'firm.bookkeeping_bridges',
       'firm.workspace_frame',
+      'identity.phone_number',
       'notifications.account_events',
       'notifications.push',
       'portal.entity_switcher',
