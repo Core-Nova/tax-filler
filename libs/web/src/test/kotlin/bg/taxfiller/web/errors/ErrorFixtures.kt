@@ -3,12 +3,15 @@ package bg.taxfiller.web.errors
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * Obviously synthetic values shaped to match the log redaction patterns (deploy/platform/monitoring/log-patterns.json),
  * the same as the BFF's test (apps/bff/test/errorReporting.test.ts).
  */
 object Synthetic {
+    // test-quality: synthetic made-up digits (1975-01-01, checksum-valid on purpose), shaped like an EGN to prove redaction
     const val EGN = "7501010010"
     const val EMAIL = "test.person@example.invalid"
     const val IBAN = "BG00TEST00000000000000"
@@ -48,13 +51,14 @@ object Synthetic {
 
 object Reporters {
     val SETTINGS = ReporterSettings(service = "test-service", environment = "test", release = "abc1234")
+    val CLOCK: Clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC)
 
     fun scrubber(): ErrorScrubber = ErrorScrubber(LogPatterns.fromClasspath(), jacksonObjectMapper())
 
     fun parts(
         sender: ErrorEventSender,
         drops: MutableList<String> = mutableListOf(),
-    ): ReporterParts = ReporterParts(ErrorEventFactory(SETTINGS, Clock.systemUTC()), scrubber(), sender, DropListener { drops.add(it) })
+    ): ReporterParts = ReporterParts(ErrorEventFactory(SETTINGS, CLOCK), scrubber(), sender, DropListener { drops.add(it) })
 
     fun sender(
         stub: StubStore,

@@ -32,6 +32,7 @@ class StubStore : AutoCloseable {
         server.createContext("/") { exchange ->
             val headers = exchange.requestHeaders.mapValues { (_, v) -> v.joinToString(",") }.mapKeys { (k, _) -> k.lowercase() }
             received.add(Received(exchange.requestURI.path, headers, String(exchange.requestBody.readAllBytes(), Charsets.UTF_8)))
+            // test-quality: allow-sleep the stub deliberately simulates a slow endpoint so the tests can prove the timeout
             if (delayMillis > 0) Thread.sleep(delayMillis)
             exchange.sendResponseHeaders(status, -1)
             exchange.close()

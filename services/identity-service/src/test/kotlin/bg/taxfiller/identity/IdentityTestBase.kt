@@ -62,6 +62,7 @@ abstract class IdentityTestBase {
      */
     @BeforeEach
     fun resetSharedState() {
+        // test-quality: allow-clock the shared test clock is deliberately reset to the real instant so it agrees with the database's now()
         clock.set(java.time.Instant.now())
         jdbc.sql("delete from rate_limit_hit").update()
     }

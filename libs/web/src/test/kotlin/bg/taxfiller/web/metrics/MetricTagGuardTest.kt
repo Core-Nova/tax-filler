@@ -59,6 +59,7 @@ class MetricTagGuardTest {
                 mapOf(
                     "user" to "someone@example.com",
                     "case" to "8d6f2c1e-4b7a-4c39-9a51-3f0e2d7b6a10",
+                    // test-quality: synthetic made-up EGN-shaped digits (1975-01-01) to prove the tag guard redacts them
                     "egn" to "7501010010",
                     "outcome" to "allowed",
                 ),

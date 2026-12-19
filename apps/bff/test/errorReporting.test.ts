@@ -16,7 +16,11 @@ import {
 import { MemorySessionStore } from '../src/session.js';
 import type { DocumentClient, FilingClient } from '../src/upstream.js';
 
+// A fixed instant for the session store: these routes never read a session, so the time is irrelevant.
+const FIXED_NOW_MS = Date.UTC(2026, 0, 1);
+
 // Obviously synthetic values shaped to match the log redaction patterns (deploy/platform/monitoring/log-patterns.json).
+// test-quality: synthetic made-up digits (1975-01-01), checksum-valid on purpose to prove redaction
 const EGN = '7501010010';
 const EMAIL = 'test.person@example.invalid';
 const IBAN = 'BG00TEST00000000000000';
@@ -165,6 +169,7 @@ describe('error reports leave the process scrubbed (OP01)', () => {
   it('cuts stack paths to the app or node_modules part', () => {
     const frames = framesOf(
       [
+        // test-quality: synthetic the same made-up EGN-shaped digits as above
         'Error: Testina Syntheva 7501010010',
         '    at save (C:\\Users\\someone\\repo\\apps\\bff\\src\\services\\finish.ts:10:5)',
         '    at /home/someone/repo/node_modules/fastify/lib/route.js:20:7',
@@ -225,7 +230,7 @@ let app: FastifyInstance | undefined;
 async function appWith(reporter: ErrorReporter) {
   app = await buildApp({
     config: config(),
-    store: new MemorySessionStore(() => Date.now()),
+    store: new MemorySessionStore(() => FIXED_NOW_MS),
     oidc: {} as OidcClient,
     filing: {} as FilingClient,
     documents: {} as DocumentClient,

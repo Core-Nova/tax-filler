@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
-import java.time.Clock
 
 /** OP01c: an error report leaves the process scrubbed or not at all (the proof set of apps/bff/test/errorReporting.test.ts). */
 class ErrorReportingTest {
@@ -158,7 +157,7 @@ class ErrorReportingTest {
         assertEquals(listOf(first, second), ErrorEventFactory.chain(second))
         val deep = (1..10).fold(RuntimeException("root") as Throwable) { cause, i -> RuntimeException("level $i", cause) }
         assertEquals(ErrorEventFactory.MAX_CHAIN, ErrorEventFactory.chain(deep).size)
-        val event = ErrorEventFactory(Reporters.SETTINGS, Clock.systemUTC()).build(second, ErrorContext(ErrorKind.JOB))
+        val event = ErrorEventFactory(Reporters.SETTINGS, Reporters.CLOCK).build(second, ErrorContext(ErrorKind.JOB))
         assertEquals(mapOf("service" to "test-service", "kind" to "job"), event.tags)
     }
 }

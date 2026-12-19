@@ -46,6 +46,7 @@ class StoreStub : AutoCloseable {
 
 /** The request of both tests: the standard 500 problem, whatever the reporter does. */
 fun MockMvc.boom(tokens: TestTokens) =
+    // test-quality: synthetic made-up EGN-shaped digits (1975-01-01) to prove the path value is scrubbed
     get("/test-errors/boom/7501010010") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect {
         status { isInternalServerError() }
         jsonPath("$.code") { value("internal_error") }
@@ -64,6 +65,7 @@ class ErrorReportingTest {
     fun `an endpoint that throws answers the standard 500 problem and one scrubbed event reaches the stub`() {
         mvc.boom(tokens)
         val body = STUB.next(5) ?: error("nothing was sent")
+        // test-quality: synthetic the same made-up EGN-shaped digits as in the request
         for (value in listOf("7501010010", "Testina", "Syntheva", "test.person@example.invalid")) assertFalse(body.contains(value))
         assertEquals(true, body.contains("\"route\":\"/test-errors/boom/{id}\""))
         assertEquals(true, body.contains("\"service\":\"tax-engine\""))
@@ -80,6 +82,7 @@ class ErrorReportingTest {
         @GetMapping("/test-errors/boom/{id}")
         fun boom(
             @PathVariable id: String,
+        // test-quality: synthetic made-up name, EGN-shaped digits and a reserved .invalid address, all to be scrubbed
         ): Nothing = throw IllegalStateException("total failed for Testina Syntheva, EGN 7501010010, test.person@example.invalid")
     }
 

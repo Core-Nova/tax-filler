@@ -166,7 +166,11 @@ class ErrorDeliveryTest {
 
     @Test
     fun `logs only the reason of a drop, never the content`() {
-        val drops: MutableList<String> = CopyOnWriteArrayList()
+        val dropped = CountDownLatch(1)
+        val drops: MutableList<String> =
+            object : CopyOnWriteArrayList<String>() {
+                override fun add(element: String): Boolean = super.add(element).also { dropped.countDown() }
+            }
         val reporter =
             ScrubbingErrorReporter(
                 Reporters.parts({ false }, drops),
@@ -175,8 +179,7 @@ class ErrorDeliveryTest {
                 ScrubbingErrorReporter.boundedExecutor(),
             )
         reporter.report(Synthetic.leakyError(), ErrorContext(ErrorKind.JOB))
-        val until = System.nanoTime() + Duration.ofSeconds(5).toNanos()
-        while (drops.isEmpty() && System.nanoTime() < until) Thread.sleep(20)
+        assertTrue(dropped.await(5, TimeUnit.SECONDS), "the drop is reported")
         reporter.close()
         assertEquals(listOf("send"), drops)
     }
