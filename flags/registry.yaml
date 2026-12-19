@@ -803,6 +803,23 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  # Phone security (R02, MB11). The privacy screen is on by default and can be switched off if a device misbehaves.
+  security.biometric_unlock:
+    description: On the phone, offer to lock the app with the fingerprint, face or device code after it was in the background for a minute; sign-in again is always the way out
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-06-30'
+
+  security.screen_privacy:
+    description: On the phone, cover the app in the app switcher and block screenshots and screen recordings on screens with tax data, documents and client files
+    owner: client
+    type: boolean
+    default: true
+    client: true
+    removeBy: '2027-06-30'
+
   # Client portal branding (AF27): practice-service keeps a firm's display name, accent colour (refused unless white or
   # near-black text on it reaches WCAG AA 4.5:1) and a small PNG or JPEG logo; the portal header and the invitation
   # landing show them. Off, practice-service's /v1/firm-branding and /v1/public/branding routes answer 404 and the portal

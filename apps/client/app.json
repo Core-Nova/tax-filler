@@ -12,6 +12,12 @@
       "expo-router",
       "expo-notifications",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Face ID се ползва само за да отключиш приложението."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Камерата се ползва само за да снимаш документ за декларацията.",

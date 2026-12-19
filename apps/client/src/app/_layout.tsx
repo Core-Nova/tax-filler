@@ -10,6 +10,8 @@ import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppLockProvider } from '../features/appLock/AppLockProvider';
+import { ScreenCaptureGuard } from '../features/appLock/components/ScreenCaptureGuard';
 import { ConsentGate } from '../features/account/components/ConsentGate';
 import { PageViewTracker } from '../features/analytics';
 import { CookieConsent } from '../features/cookieConsent';
@@ -57,24 +59,27 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <PlatformProvider>
         <Providers>
-          <ThemedStatusBar />
-          <View style={{ flex: 1 }}>
-            <ConnectionBanner />
-            <ActingBanner />
+          <AppLockProvider>
+            <ThemedStatusBar />
             <View style={{ flex: 1 }}>
-              <AppErrorBoundary>
-                <ThemedStack />
-              </AppErrorBoundary>
+              <ConnectionBanner />
+              <ActingBanner />
+              <View style={{ flex: 1 }}>
+                <AppErrorBoundary>
+                  <ThemedStack />
+                </AppErrorBoundary>
+              </View>
+              <CookieConsent />
+              <LegalFooter />
             </View>
-            <CookieConsent />
-            <LegalFooter />
-          </View>
-          <RouteTracker />
-          <PageViewTracker />
-          <UpdateGate />
-          <ConsentGate />
-          <LinkGate />
-          <ShortcutsHost />
+            <RouteTracker />
+            <PageViewTracker />
+            <UpdateGate />
+            <ConsentGate />
+            <LinkGate />
+            <ShortcutsHost />
+            <ScreenCaptureGuard />
+          </AppLockProvider>
         </Providers>
       </PlatformProvider>
     </SafeAreaProvider>

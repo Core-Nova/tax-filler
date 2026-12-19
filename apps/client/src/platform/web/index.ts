@@ -8,6 +8,7 @@ import { createWebSecureStorage } from './secureStorage';
 import { createWebLiveEvents } from './liveEvents';
 import { createWebPush } from './push';
 import { createWebShare } from './share';
+import { createWebScreenPrivacy } from './screenPrivacy';
 
 export function createWebAdapters(): PlatformAdapters {
   return {
@@ -17,6 +18,7 @@ export function createWebAdapters(): PlatformAdapters {
     files: createWebFiles(),
     share: createWebShare(),
     biometrics: createWebBiometrics(),
+    screenPrivacy: createWebScreenPrivacy(),
     haptics: createWebHaptics(),
     liveEvents: createWebLiveEvents(),
     push: createWebPush(),

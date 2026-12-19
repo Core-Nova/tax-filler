@@ -38,6 +38,7 @@ import { uploadQueueMessages } from './uploadQueueMessages';
 import { chatMessages } from './chatMessages';
 import { themeMessages } from './themeMessages';
 import { cookieConsentMessages } from './cookieConsentMessages';
+import { lockMessages } from './lockMessages';
 import { shortcutMessages } from './shortcutMessages';
 import { workspaceMessages } from './workspaceMessages';
 import type { FirmTables } from './firmTables';
@@ -305,6 +306,7 @@ const core = {
     ...errorMessages.bg,
     ...themeMessages.bg,
     ...cookieConsentMessages.bg,
+    ...lockMessages.bg,
     ...shortcutMessages.bg,
   },
   en: {
@@ -567,6 +569,7 @@ const core = {
     ...errorMessages.en,
     ...themeMessages.en,
     ...cookieConsentMessages.en,
+    ...lockMessages.en,
     ...shortcutMessages.en,
   },
 } as const;

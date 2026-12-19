@@ -15,6 +15,7 @@ import {
 } from './EmailChangeSection';
 import type { EmailConfirmState } from '../hooks/useEmailChange';
 import { CookieSettingsSection } from '../../cookieConsent';
+import { BiometricLockSection } from '../../settings/components/BiometricLockSection';
 import { ThemeSection } from '../../settings/components/ThemeSection';
 import {
   EmailPreferencesSection,
@@ -166,6 +167,7 @@ export function AccountView({
         <ExportSection {...data} />
         <ThemeSection />
         {onPhone ? <PhoneEntrySection onOpen={onPhone} /> : null}
+        <BiometricLockSection />
         {onNotifications ? <NotificationsSection onOpen={onNotifications} /> : null}
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />

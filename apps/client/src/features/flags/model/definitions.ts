@@ -154,6 +154,20 @@ export const FLAG_DEFINITIONS = {
       'A managed client approves the prepared return by a one-time e-mailed link and code (AC07)',
     removeBy: '2027-09-30',
   },
+  'security.biometric_unlock': {
+    default: false,
+    owner: 'client',
+    description:
+      'On the phone, offer to lock the app with the fingerprint, face or device code after it was in the background for a minute; sign-in again is always the way out',
+    removeBy: '2027-06-30',
+  },
+  'security.screen_privacy': {
+    default: true,
+    owner: 'client',
+    description:
+      'On the phone, cover the app in the app switcher and block screenshots and screen recordings on screens with tax data, documents and client files',
+    removeBy: '2027-06-30',
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAG_DEFINITIONS;

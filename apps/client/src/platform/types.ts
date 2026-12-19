@@ -139,6 +139,18 @@ export interface Biometrics {
   authenticate(reason: string): Promise<boolean>;
 }
 
+/**
+ * Keeps the screen out of screenshots, screen recordings and the system's recent-apps picture (MB11). Reasons are
+ * counted by key, so two screens asking at once do not undo each other. Only phones can do it: on the web `available`
+ * is false and both calls are no-ops.
+ */
+export interface ScreenPrivacy {
+  readonly available: boolean;
+  /** Blocks capture until every key that asked has called [allowCapture]. Never throws. */
+  preventCapture(key: string): Promise<void>;
+  allowCapture(key: string): Promise<void>;
+}
+
 export type ImpactStyle = 'light' | 'medium' | 'heavy';
 export type NotificationKind = 'success' | 'warning' | 'error';
 
@@ -156,6 +168,7 @@ export interface PlatformAdapters {
   files: Files;
   share: Share;
   biometrics: Biometrics;
+  screenPrivacy: ScreenPrivacy;
   haptics: Haptics;
   liveEvents: LiveEvents;
   push: Push;

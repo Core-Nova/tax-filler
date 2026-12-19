@@ -8,6 +8,7 @@ import type {
   PickedFile,
   PlatformAdapters,
   Push,
+  ScreenPrivacy,
   PushPermission,
   SecureStorage,
   Share,
@@ -35,6 +36,8 @@ export interface FakePlatform extends PlatformAdapters {
     downscaled: PickedFile | null;
     photo: PickedFile | null;
     biometricOk: boolean;
+    /** What `isEnrolled` says (default true). */
+    biometricEnrolled: boolean;
     shareResult: ShareResult;
     pushPermission: PushPermission;
     pushToken: string | null;
@@ -110,6 +113,7 @@ export function createFakePlatform(): FakePlatform {
     downscaled: null,
     photo: null,
     biometricOk: true,
+    biometricEnrolled: true,
     shareResult: 'shared',
     pushPermission: 'granted',
     pushToken: 'ExponentPushToken[test]',
@@ -148,11 +152,16 @@ export function createFakePlatform(): FakePlatform {
   };
   const biometrics: Biometrics = {
     available: true,
-    isEnrolled: () => Promise.resolve(true),
+    isEnrolled: () => Promise.resolve(next.biometricEnrolled),
     authenticate: (reason) => {
       calls.push(`biometrics.authenticate:${reason}`);
       return Promise.resolve(next.biometricOk);
     },
+  };
+  const screenPrivacy: ScreenPrivacy = {
+    available: true,
+    preventCapture: (key) => Promise.resolve(void calls.push(`screenPrivacy.prevent:${key}`)),
+    allowCapture: (key) => Promise.resolve(void calls.push(`screenPrivacy.allow:${key}`)),
   };
   const haptics: Haptics = {
     available: true,
@@ -178,6 +187,7 @@ export function createFakePlatform(): FakePlatform {
     files,
     share,
     biometrics,
+    screenPrivacy,
     haptics,
     liveEvents,
     push,

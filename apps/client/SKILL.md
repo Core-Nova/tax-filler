@@ -49,6 +49,25 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
   Expo's cloud without the owner's approval. Profiles, channels, runtime version and how a native change bumps it:
   [README, Release path](README.md#release-path-r01-r04-mb10).
 
+## Phone security (R02, MB11)
+
+- **Privacy cover and lock** (`src/features/appLock/`): `AppLockProvider` (in `app/_layout.tsx`) watches `AppState`. While the
+  app is inactive or in the background it draws a cover with no content (the app switcher picture); after a minute away
+  (`LOCK_AFTER_MS`, `model/lockPolicy.ts`, pure and tested with a fake clock) it shows the lock screen when the person
+  switched on "Lock the app" (`settings/components/BiometricLockSection`, shown only with the flag and biometrics). The lock
+  screen asks for the fingerprint, face or device code (`platform.biometrics`); "Sign in again" signs out and is always
+  offered, also when nothing is enrolled. The choice is the keystore entry `taxfiller.settings.biometricUnlock`. Flags:
+  `security.biometric_unlock` (default off), `security.screen_privacy` (default on; cover and capture blocking).
+- **Screenshots** (`ScreenCaptureGuard`, `platform.screenPrivacy`, expo-screen-capture): blocked on every route except the
+  open ones in `model/sensitiveScreens.ts` (sign-in and system screens); an unknown route counts as sensitive, and
+  `test/sensitiveScreens.test.ts` fails when a new top-level route is in neither list. On the web both are no-ops.
+- **Secrets** only in the keystore (`platform.secureStorage`): `test/secretStorage.test.ts` fails on AsyncStorage, on
+  browser storage outside a short allow list, and on a secret-named key written anywhere but the secure storage.
+- **Device log**: `console.*` is allowed only in `src/diagnostics/deviceLog.ts` (eslint `no-console` and
+  `test/deviceLogs.test.ts`). It writes an event code and at most a number, an error class name or a scrubbed short text
+  (patterns equal to the server log pipeline's `log-patterns.json`, a test keeps them equal).
+- Certificate pinning: not used, see [ADR 0006](../../docs/adr/0006-no-certificate-pinning-on-the-phone.md).
+
 ## Firm tabs (AX14 first part)
 
 `src/app/firm/` (Today, Inbox, Clients, Calendar, More, plus the hidden record route) and `src/features/firm/`. The

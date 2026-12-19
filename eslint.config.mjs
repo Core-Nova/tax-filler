@@ -95,6 +95,7 @@ export default tseslint.config(
                 'expo-document-picker',
                 'expo-sharing',
                 'expo-local-authentication',
+                'expo-screen-capture',
                 'expo-haptics',
                 'expo-file-system',
                 'expo-file-system/*',
@@ -135,6 +136,12 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // MB11: nothing reaches the device log except through src/diagnostics/deviceLog.ts, which scrubs personal data.
+    files: ['apps/client/src/**/*.{ts,tsx}'],
+    ignores: ['apps/client/src/diagnostics/deviceLog.ts'],
+    rules: { 'no-console': 'error' },
   },
   {
     files: ['scripts/**/*.mjs'],

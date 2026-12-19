@@ -8,6 +8,7 @@ import { createNativeSecureStorage } from './secureStorage';
 import { createNativeLiveEvents } from './liveEvents';
 import { createNativePush } from './push';
 import { createNativeShare } from './share';
+import { createNativeScreenPrivacy } from './screenPrivacy';
 
 export function createNativeAdapters(): PlatformAdapters {
   return {
@@ -17,6 +18,7 @@ export function createNativeAdapters(): PlatformAdapters {
     files: createNativeFiles(),
     share: createNativeShare(),
     biometrics: createNativeBiometrics(),
+    screenPrivacy: createNativeScreenPrivacy(),
     haptics: createNativeHaptics(),
     liveEvents: createNativeLiveEvents(),
     push: createNativePush(),
