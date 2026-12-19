@@ -52,7 +52,10 @@ describe('statement matching settings (AF41d)', () => {
   it('relays the 404 of a flag that is off and the 403 of a member who may not manage', async () => {
     ctx = await firmApp();
     ctx.upstream.answers['billing GET /v1/statement-matching/settings'] = refusal(404, 'not_found');
-    ctx.upstream.answers['billing PUT /v1/statement-matching/settings'] = refusal(403, 'permission_missing');
+    ctx.upstream.answers['billing PUT /v1/statement-matching/settings'] = refusal(
+      403,
+      'permission_missing',
+    );
     expect((await get(`${base}/statement-matching/settings`)).statusCode).toBe(404);
     const res = await send('PUT', `${base}/statement-matching/settings`, { ownClientId: CLIENT });
     expect(res.statusCode).toBe(403);
