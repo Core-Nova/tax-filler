@@ -645,6 +645,36 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '426': { $ref: '#/components/responses/ClientUpdateRequired' }
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/v1/bootstrap:
+    get:
+      tags: [auth]
+      operationId: getBootstrap
+      summary: What the client's entry gates need, in one call (GQ06)
+      description: |
+        One answer for the first screen of a signed-in person: `me` (as `GET /api/v1/me`), `flags` (as
+        `GET /api/v1/flags`), `firm` (as `GET /api/firm/v1/me`, only for a firm member) and `portal` (the portal contact
+        of `GET /api/portal/v1/account`, only for a contact with an active access). It replaces the round trips of
+        `me`, then `flags` and `firm/me`, then the portal home, before the first screen.
+
+        Each part is read on its own with the caller's own token and has a `status`: `ok` (with `value`), `none` (not
+        applicable: not a firm member, not a portal contact) or `unavailable` (with `code`: `upstream_timeout`,
+        `upstream_error` or `not_available` when this deployment has no such service). One failing part never fails the
+        answer: the rest are still 200. The separate endpoints stay for later refreshes. Without a session it is 401
+        (a signed-out client reads `GET /api/v1/flags` instead). `Cache-Control: no-store`.
+      x-permission: none
+      x-permission-reason: 'the caller''s own session and the same answers the separate endpoints give the same caller; no further data'
+      parameters:
+        - { $ref: '#/components/parameters/ClientVersion' }
+        - { $ref: '#/components/parameters/ClientPlatform' }
+      responses:
+        '200':
+          description: The parts, each ok, none or unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bootstrap' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '426': { $ref: '#/components/responses/ClientUpdateRequired' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/v1/jurisdictions:
     get:
       tags: [cases]
@@ -6285,6 +6315,58 @@ components:
         given: { type: array, items: { $ref: '#/components/schemas/Grant' } }
         held: { type: array, items: { $ref: '#/components/schemas/Grant' } }
         invitations: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
+    Bootstrap:
+      type: object
+      description: The answers the entry gates need (GQ06); each part stands alone.
+      required: [me, flags, firm, portal]
+      properties:
+        me: { $ref: '#/components/schemas/BootstrapMe' }
+        flags: { $ref: '#/components/schemas/BootstrapFlags' }
+        firm: { $ref: '#/components/schemas/BootstrapFirm' }
+        portal: { $ref: '#/components/schemas/BootstrapPortal' }
+    BootstrapUnavailableCode:
+      type: string
+      enum: [upstream_timeout, upstream_error, not_available]
+    BootstrapMe:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        value: { $ref: '#/components/schemas/Me' }
+        code: { $ref: '#/components/schemas/BootstrapUnavailableCode' }
+    BootstrapFlags:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        value: { $ref: '#/components/schemas/ClientFlags' }
+        code: { $ref: '#/components/schemas/BootstrapUnavailableCode' }
+    BootstrapFirm:
+      type: object
+      description: '`value` is the answer of `GET /api/firm/v1/me` (bff-firm.yaml `Me`); `none` when the caller is not a firm member.'
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, none, unavailable] }
+        value:
+          type: object
+          required: [memberId, firmId, roles]
+          additionalProperties: true
+          properties:
+            memberId: { type: string, format: uuid }
+            firmId: { type: string, format: uuid }
+            roles: { type: array, items: { type: string } }
+        code: { $ref: '#/components/schemas/BootstrapUnavailableCode' }
+    BootstrapPortal:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, none, unavailable] }
+        value:
+          type: object
+          required: [contactId]
+          properties:
+            contactId: { type: string, format: uuid }
+        code: { $ref: '#/components/schemas/BootstrapUnavailableCode' }
     Me:
       type: object
       required: [id, roles, tier, via]

@@ -19,6 +19,7 @@ import { registerAccountantWorkspaceRoutes } from './routes/accountantWorkspaces
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerAnalyticsRoutes } from './routes/analytics.js';
 import { registerApprovalLinkRoutes } from './routes/approvalLinks.js';
+import { registerBootstrapRoute } from './routes/bootstrap.js';
 import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { registerCaseDocumentRoutes } from './routes/caseDocumentRoutes.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
@@ -42,6 +43,7 @@ import { registerPortalRoutes } from './routes/portal.js';
 import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerPortalInviteRoutes } from './routes/portalInvite.js';
 import { registerSignInRoutes } from './routes/signIn.js';
+import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
@@ -116,6 +118,16 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.portal) registerPortalRoutes(app, deps.portal, deps.portalLive);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
+  registerBootstrapRoute(
+    app,
+    new BootstrapService({
+      maxSessionMs: ctx.maxMs,
+      acting: deps.delegation?.acting,
+      flags: deps.flags,
+      firm: deps.firm?.account,
+      portal: deps.portal,
+    }),
+  );
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);

@@ -513,6 +513,12 @@ return with nothing answered. All of it sits behind flag `questionnaire.guide`
 (`features/flags/useFlag`: values from the BFF's `/api/v1/flags`, static defaults in
 `model/definitions.ts` while loading or offline; a test keeps them equal to `flags/registry.yaml`).
 
+**Bootstrap (GQ06)** — signing in is one call: `Api.bootstrap()` (`GET /api/v1/bootstrap`) gives `me` (auth state), the flag
+values (`setRemoteFlags`) and the firm and portal answers, which `Providers` keep in the query cache under `['bootstrap']`
+(`api/query/bootstrap.ts`). `FirmEntry` and `PortalEntry` (via `useFirmAccess`, `usePortalAccess`) read their part from it and
+ask their own endpoint only when the part is `unavailable` or missing; a BFF without the route (404) falls back to
+`GET /api/v1/me`. Later refreshes use the separate endpoints. Test `test/bootstrap.test.tsx` counts the requests.
+
 **Client version (PV16)** — the API client sends `X-Client-Version` (`expo.version` of app.json via
 `expo-constants`) and `X-Client-Platform` (`ios`, `android`, `web`) on every request
 (`features/update/model/clientInfo.ts`). On a 426 `client_update_required` the API client calls

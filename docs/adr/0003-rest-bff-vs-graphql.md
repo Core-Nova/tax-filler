@@ -254,7 +254,7 @@ removal of the pilot).
 
 If the owner confirms **no-go** (recommended):
 
-1. Build the REST bootstrap answer (`me`, flags, firm membership, portal contact) and change `FirmEntry` and
+1. (Done, `GET /api/v1/bootstrap`: Home needs 2 requests in 1 round trip before its own data, from 5 in 3; with `/home` and `/cases` 4 requests in 2 round trips, from 7 in 4. `test/bootstrap.test.tsx`.) Build the REST bootstrap answer (`me`, flags, firm membership, portal contact) and change `FirmEntry` and
    `PortalEntry` to read it: Home from 4 round trips to 2. Worth doing whatever is decided.
 2. Compression: gzip or brotli at Kong or the ingress for JSON answers (the BFF sends none; Kong and the ingress were
    not checked), then re-measure Home with `scripts/gq06-measure.mjs` against the dev stack.

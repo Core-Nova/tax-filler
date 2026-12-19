@@ -10,7 +10,8 @@ import {
 import type { ReactNode } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { Appearance, Platform, useColorScheme } from 'react-native';
-import { Api, type Me } from './api/client';
+import { Api, ApiError, type Me } from './api/client';
+import { BOOTSTRAP_KEY, storeBootstrap } from './api/query/bootstrap';
 import { createQueryClient } from './api/query/queryClient';
 import { jurisdictionsQuery } from './features/home/api/homeQueries';
 import { getChatOutbox } from './features/chat/api/chatOutboxInstance';
@@ -21,6 +22,7 @@ import { clientInfo } from './features/update/model/clientInfo';
 import { createNativeSignIn } from './features/auth/nativeSignIn';
 import type { TokenSession } from './features/auth/model/tokenSession';
 import { loadFlags } from './features/flags/api/loadFlags';
+import { setRemoteFlags } from './features/flags/model/flagStore';
 import { type PackUiMessages, packUiText } from './i18n/countryUi';
 import { type Language, type MessageKey, errorText, translate } from './i18n/messages';
 import { type ColorScheme, type Colors, palette } from './theme/tokens';
@@ -173,7 +175,9 @@ function useDropCacheOnPersonChange(queries: QueryClient, state: AuthState): voi
       : state.status;
   const last = useRef(scope);
   useEffect(() => {
-    if (last.current.includes(':') && last.current !== scope) queries.clear();
+    // the bootstrap answer was fetched for the new person (it is what changed the scope): it stays
+    if (last.current.includes(':') && last.current !== scope)
+      queries.removeQueries({ predicate: (q) => q.queryKey[0] !== BOOTSTRAP_KEY[0] });
     last.current = scope;
   }, [scope, queries]);
 }
@@ -194,6 +198,43 @@ function useDefaultJurisdiction(
       })
       .catch(() => undefined);
   }, [api, queries, flagUser, selectCountry]);
+}
+
+/**
+ * Who is signed in, from the one bootstrap call (GQ06): the flags and the firm and portal answers go to where their
+ * screens read them, so the entry gates do not ask again. A BFF without the route (404) or a bootstrap that cannot
+ * name the person falls back to `GET /api/v1/me`. Null: nobody is signed in.
+ */
+async function loadSession(
+  api: Api,
+  queries: QueryClient,
+  flagsFrom: { current: string },
+): Promise<Me | null> {
+  let answer;
+  try {
+    answer = await api.bootstrap();
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return api.me();
+    throw e;
+  }
+  if (!answer) return null;
+  if (answer.me.status !== 'ok' || !answer.me.value) return api.me();
+  storeBootstrap(queries, answer);
+  if (answer.flags.status === 'ok' && answer.flags.value) {
+    setRemoteFlags(answer.flags.value.flags);
+    flagsFrom.current = answer.me.value.id;
+  }
+  return answer.me.value;
+}
+
+/** Loads the flags for this caller unless the bootstrap answer (GQ06) carried them: nobody signed in, or a part that failed. */
+function useFlagsFor(api: Api, flagUser: string, flagsFrom: { current: string }): void {
+  useEffect(() => {
+    if (flagUser === 'loading') return;
+    if (flagsFrom.current === flagUser) return;
+    flagsFrom.current = '';
+    void loadFlags(api);
+  }, [api, flagUser, flagsFrom]);
 }
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -260,14 +301,16 @@ export function Providers({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // the user id whose flag values came with the bootstrap answer; those are not asked for again
+  const flagsFrom = useRef('');
   const reload = useCallback(async () => {
     try {
-      const me = await api.me();
+      const me = await loadSession(api, queries, flagsFrom);
       if (active.current) setState(me ? { status: 'signedIn', me } : { status: 'signedOut' });
     } catch {
       if (active.current) setState({ status: 'error' });
     }
-  }, [api]);
+  }, [api, queries]);
 
   useEffect(() => {
     void reload();
@@ -277,9 +320,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   // Flag values depend on who is signed in, so they are fetched again when that changes.
   const flagUser = state.status === 'signedIn' ? state.me.id : state.status;
-  useEffect(() => {
-    if (flagUser !== 'loading') void loadFlags(api);
-  }, [api, flagUser]);
+  useFlagsFor(api, flagUser, flagsFrom);
 
   useDefaultJurisdiction(api, queries, flagUser, selectCountry);
 

@@ -55,6 +55,7 @@ function json(body: unknown, status = 200): Response {
 /** A fake BFF whose interview read and answer write answer as given. */
 function serve(read: { status: number; code?: string }, write?: { status: number; code: string }) {
   vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/api/v1/bootstrap')) return json({ code: 'not_found' }, 404); // older BFF: /me instead
     if (url.endsWith('/api/v1/me')) return json({ id: 'u1', roles: [], via: 'cookie' });
     if (url.endsWith('/api/v1/flags')) return json({ flags: {}, revision: 1 });
     if (url.includes('/answers/') && write) return json({ code: write.code }, write.status);

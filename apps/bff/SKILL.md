@@ -67,6 +67,7 @@ GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymou
 POST /api/v1/auth/login|callback|logout      → web sign-in (OIDC code flow)
 POST /api/v1/auth/register · /api/v1/auth/verify-email · /api/v1/auth/password-reset/requests|confirm   (anonymous)
 GET  /api/v1/me
+GET  /api/v1/bootstrap                       → me, flags, firm member (firm me) and portal contact in one call (GQ06, `services/bootstrap.ts`, test `test/bootstrap.test.ts`); each part `ok | none | unavailable`, one failing part never fails the answer; 401 without a session
 POST /api/v1/cases · GET /api/v1/cases · GET /api/v1/cases/{id}
 GET  /api/v1/cases/{id}/interview            → next question(s) + progress; ?view=block for desktop pages
 PUT  /api/v1/cases/{id}/answers/{key}        → save one answer; ?view=block for desktop pages

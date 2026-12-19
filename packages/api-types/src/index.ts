@@ -37,6 +37,7 @@ export type AccountNotificationDevices = Schemas['AccountNotificationDevices'];
 export type AccountNotificationControls = Schemas['AccountNotificationControls'];
 export type AccountNotificationMute = Schemas['AccountNotificationMute'];
 export type ClientFlags = Schemas['ClientFlags'];
+export type Bootstrap = Schemas['Bootstrap'];
 /** A firm or client portal the person can open: one entry of the workspace switcher. */
 export type Workspace = Schemas['Workspace'];
 export type Problem = Schemas['Problem'];

@@ -5,7 +5,7 @@ import { sessionCookieName } from '../config.js';
 import { consentChannel } from '../models/account.js';
 import { newPkce } from '../oidc.js';
 import { type Session, randomId } from '../session.js';
-import { tierOf } from '../services/tierClaims.js';
+import { describeMe } from '../services/bootstrap.js';
 import { problem } from './problem.js';
 
 const LOGIN_COOKIE = 'tf_login';
@@ -141,24 +141,8 @@ async function verifyEmail(ctx: AppContext, req: FastifyRequest, reply: FastifyR
 }
 
 async function me(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
-  const { deps, maxMs } = ctx;
   if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-  const { userId, roles, via, session, token } = req.auth;
-  return {
-    id: userId,
-    roles,
-    // the account tier from the token (AC02); GET /api/v1/me/tier reads it fresh from identity
-    tier: tierOf(token),
-    via,
-    // the browser sends this back in the x-csrf-token header on changing requests
-    csrfToken: session?.csrfToken,
-    sessionExpiresAt: session ? new Date(session.createdAt + maxMs).toISOString() : undefined,
-    // the client an accountant currently acts for, if any (no token)
-    acting:
-      session && deps.delegation
-        ? ((await deps.delegation.acting.current(session.id)) ?? null)
-        : null,
-  };
+  return describeMe(req.auth, ctx.maxMs, ctx.deps.delegation?.acting);
 }
 
 /** Sign-in, sign-out, registration, e-mail verification and `GET /api/v1/me`. */

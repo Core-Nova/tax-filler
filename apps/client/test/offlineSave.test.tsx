@@ -42,6 +42,7 @@ function fakeServer(puts: PutResult[]) {
   const sent: { key: string; ifMatch: string | null; body: string }[] = [];
   let version = 7;
   const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/api/v1/bootstrap')) return json({ code: 'not_found' }, 404); // older BFF: /me instead
     if (url.endsWith('/api/v1/me')) return json({ id: 'u1', roles: [], via: 'cookie' });
     if (url.endsWith('/api/v1/flags')) return json({ flags: {}, revision: 1 });
     if (url.endsWith('/api/v1/cases')) return json({ ...reply('Q1', version).case });

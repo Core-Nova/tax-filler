@@ -398,6 +398,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the client's entry gates need, in one call (GQ06)
+         * @description One answer for the first screen of a signed-in person: `me` (as `GET /api/v1/me`), `flags` (as
+         *     `GET /api/v1/flags`), `firm` (as `GET /api/firm/v1/me`, only for a firm member) and `portal` (the portal contact
+         *     of `GET /api/portal/v1/account`, only for a contact with an active access). It replaces the round trips of
+         *     `me`, then `flags` and `firm/me`, then the portal home, before the first screen.
+         *
+         *     Each part is read on its own with the caller's own token and has a `status`: `ok` (with `value`), `none` (not
+         *     applicable: not a firm member, not a portal contact) or `unavailable` (with `code`: `upstream_timeout`,
+         *     `upstream_error` or `not_available` when this deployment has no such service). One failing part never fails the
+         *     answer: the rest are still 200. The separate endpoints stay for later refreshes. Without a session it is 401
+         *     (a signed-out client reads `GET /api/v1/flags` instead). `Cache-Control: no-store`.
+         */
+        get: operations["getBootstrap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jurisdictions": {
         parameters: {
             query?: never;
@@ -4339,6 +4368,51 @@ export interface components {
             held: components["schemas"]["Grant"][];
             invitations: components["schemas"]["Invitation"][];
         };
+        /** @description The answers the entry gates need (GQ06); each part stands alone. */
+        Bootstrap: {
+            me: components["schemas"]["BootstrapMe"];
+            flags: components["schemas"]["BootstrapFlags"];
+            firm: components["schemas"]["BootstrapFirm"];
+            portal: components["schemas"]["BootstrapPortal"];
+        };
+        /** @enum {string} */
+        BootstrapUnavailableCode: "upstream_timeout" | "upstream_error" | "not_available";
+        BootstrapMe: {
+            /** @enum {string} */
+            status: "ok" | "unavailable";
+            value?: components["schemas"]["Me"];
+            code?: components["schemas"]["BootstrapUnavailableCode"];
+        };
+        BootstrapFlags: {
+            /** @enum {string} */
+            status: "ok" | "unavailable";
+            value?: components["schemas"]["ClientFlags"];
+            code?: components["schemas"]["BootstrapUnavailableCode"];
+        };
+        /** @description `value` is the answer of `GET /api/firm/v1/me` (bff-firm.yaml `Me`); `none` when the caller is not a firm member. */
+        BootstrapFirm: {
+            /** @enum {string} */
+            status: "ok" | "none" | "unavailable";
+            value?: {
+                /** Format: uuid */
+                memberId: string;
+                /** Format: uuid */
+                firmId: string;
+                roles: string[];
+            } & {
+                [key: string]: unknown;
+            };
+            code?: components["schemas"]["BootstrapUnavailableCode"];
+        };
+        BootstrapPortal: {
+            /** @enum {string} */
+            status: "ok" | "none" | "unavailable";
+            value?: {
+                /** Format: uuid */
+                contactId: string;
+            };
+            code?: components["schemas"]["BootstrapUnavailableCode"];
+        };
         Me: {
             /** Format: uuid */
             id: string;
@@ -6317,6 +6391,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            426: components["responses"]["ClientUpdateRequired"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getBootstrap: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description The app's semantic version. Older than the platform's minimum is 426 `client_update_required`.
+                 *     Absent or not a semantic version: not checked. Applies to every `/api/v1` route except
+                 *     health, flags and version.
+                 */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description `ios`, `android` or `web`; selects the minimum version. Anything else: not checked. */
+                "X-Client-Platform"?: components["parameters"]["ClientPlatform"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parts, each ok, none or unavailable */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bootstrap"];
                 };
             };
             401: components["responses"]["Problem"];

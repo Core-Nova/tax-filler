@@ -253,6 +253,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/auth/password-reset/requests` | none (anonymous: always answers the same) | not compared |
 | POST | `/api/v1/auth/password-reset/confirm` | none (anonymous: the reset link token is the proof) | not compared |
 | GET | `/api/v1/me` | none (the caller's own session (who is signed in, CSRF token); no stored user data) | not compared |
+| GET | `/api/v1/bootstrap` | none (the caller's own session and the same answers the separate endpoints give the same caller; no further data) | not compared |
 | GET | `/api/v1/jurisdictions` | none (rule pack data (countries, years, currency); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/jurisdictions/{country}/{year}/ui` | none (rule pack data (texts); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |

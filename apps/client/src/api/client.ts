@@ -5,6 +5,7 @@
  */
 import type {
   AccountSessions as SessionList,
+  Bootstrap,
   ClientFlags,
   DataAccessPage,
   HomeView as HomeData,
@@ -152,6 +153,24 @@ export class Api {
       const me = await this.request<Me>('GET', '/api/v1/me');
       this.csrfToken = me.csrfToken;
       return me;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        this.csrfToken = undefined;
+        return null;
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Who is signed in, the flags, the firm member and the portal contact in one call (GQ06); null when nobody is signed
+   * in. Remembers the CSRF token like `me()`.
+   */
+  async bootstrap(): Promise<Bootstrap | null> {
+    try {
+      const answer = await this.request<Bootstrap>('GET', '/api/v1/bootstrap');
+      if (answer.me.status === 'ok') this.csrfToken = answer.me.value?.csrfToken;
+      return answer;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         this.csrfToken = undefined;
