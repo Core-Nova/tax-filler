@@ -29,6 +29,8 @@ data:
   # AF14a: e-mail attachments are filed with document-service (POST /v1/internal/firm-files) with this service's machine
   # token (scope files:ingest, audience document-service); empty: attachments are kept as type and size only
   CONVERSATION_DOCUMENTS_URL: http://document-service.taxfiller.svc:8085
+  # AX08: "opened" reports are taken only where the environment allows it (default off)
+  CONVERSATION_DELIVERY_ACCEPT_OPENED: 'false'
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -84,6 +86,12 @@ spec:
               valueFrom:
                 {
                   secretKeyRef: { name: conversation-inbound, key: SIGNING_SECRET, optional: true },
+                }
+            # AX08: the provider's delivery-report webhook key (own secret, same optional style); absent, every report is refused (401)
+            - name: CONVERSATION_DELIVERY_SECRET
+              valueFrom:
+                {
+                  secretKeyRef: { name: conversation-delivery, key: SIGNING_SECRET, optional: true },
                 }
             # AF14, P06: the same value as identity-service's (client taxfiller-conversation-service); absent, no sender is matched
             - name: CONVERSATION_SERVICE_CLIENT_SECRET

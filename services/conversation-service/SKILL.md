@@ -306,6 +306,9 @@ through `/transitions`). Code: `controller/DeliveryEventController.kt`, `service
   `openedAt`, `bouncedAt`, `bounceClass` (read-only; `resend` clears them).
 - **Opened** only where `taxfiller.conversation.delivery.accept-opened` (`CONVERSATION_DELIVERY_ACCEPT_OPENED`, default
   false) is on; the service adds no tracking pixel or link rewriting to outgoing mail.
+- **Deployment.** Kong route `webhook-mail-delivery`: `POST /webhooks/mail-delivery` → this endpoint (64 KB, no token; `/webhooks/mail/delivery-events` is
+  not routed). The Deployment reads the key from the optional Secret `conversation-delivery` (`SIGNING_SECRET`) and
+  `CONVERSATION_DELIVERY_ACCEPT_OPENED` (`false`) from its ConfigMap; the owner creates the Secret and picks the vendor.
 - **Replied.** When inbound mail (JSON webhook or raw) is taken into a thread, the sent mail whose provider id is its
   `In-Reply-To` / `References` (else the thread's newest sent mail, for the reply address with no headers) moves to
   `replied` by the same rule (`InboundHooks.replies`).

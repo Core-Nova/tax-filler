@@ -22,7 +22,7 @@ const cfg = (name, route) =>
     routes.find((r) => r.name === route),
     name,
   ).config;
-const WEBHOOKS = ['webhook-mail', 'webhook-payments', 'webhook-esign', 'webhook-text-events'];
+const WEBHOOKS = ['webhook-mail', 'webhook-mail-delivery', 'webhook-payments', 'webhook-esign', 'webhook-text-events'];
 const EVENTS = ['bff-events-bearer', 'bff-events'];
 const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = (kid) => ({ ...publicKey.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' });
@@ -58,7 +58,8 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/login(/|$)',
     '~/v1/email/unsubscribe/(?<token>[A-Za-z0-9_.-]{1,512})$',
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
-    '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',
+    '~/webhooks/mail-delivery$',
+    '~/webhooks/mail/(?!delivery-events$)(?<token>[A-Za-z0-9_-]{1,128})$',
     '~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$',
     '~/webhooks/text-events$',
   ]);
@@ -299,6 +300,12 @@ test('AX13-C: the event stream is not buffered, has an hour of read timeout and 
 test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the provider and checked by the service', () => {
   const targets = {
     'webhook-mail': ['/webhooks/mail/abc123', '/v1/inbound/$(uri_captures.token)', 1, 'megabytes'],
+    'webhook-mail-delivery': [
+      '/webhooks/mail-delivery',
+      '/v1/inbound/delivery-events',
+      64,
+      'kilobytes',
+    ],
     'webhook-payments': [
       '/webhooks/payments/fake-pay',
       '/v1/webhooks/payments/$(uri_captures.provider)',
@@ -331,6 +338,18 @@ test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the pro
     assert.equal(cfg('rate-limiting', name).limit_by, 'ip');
     assert.equal(cfg('rate-limiting', name).fault_tolerant, true);
   }
+});
+
+test('AX08: the delivery endpoint is reachable only through its own route, the token route keeps inbound and raw', () => {
+  assert.equal(routeOf('/webhooks/mail-delivery')?.name, 'webhook-mail-delivery');
+  assert.equal(routeOf('/webhooks/mail/delivery-events'), undefined);
+  assert.equal(routeOf('/webhooks/mail/raw')?.name, 'webhook-mail');
+  assert.equal(routeOf('/webhooks/mail/abc123')?.name, 'webhook-mail');
+  assert.equal(routeOf('/webhooks/mail/delivery-eventsx')?.name, 'webhook-mail');
+  assert.equal(routeOf('/v1/inbound/delivery-events'), undefined);
+  const r = routes.find((x) => x.name === 'webhook-mail-delivery');
+  assert.equal(plugin(r, 'jwt'), undefined, 'the service verifies the signature');
+  assert.equal(plugin(r, 'cors'), undefined);
 });
 
 test('U11: the one-click unsubscribe link: GET and POST, no token, no rewrite, no CORS, limited per IP', () => {

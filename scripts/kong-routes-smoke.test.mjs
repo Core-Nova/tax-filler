@@ -104,7 +104,7 @@ test('the identity routes carry the OIDC endpoints that the contract lists and t
 
 test('every webhook route rewrites onto a POST path of its service contract', () => {
   const webhooks = routes.filter((r) => r.name.startsWith('webhook-'));
-  assert.equal(webhooks.length, 4);
+  assert.equal(webhooks.length, 5);
   for (const r of webhooks) {
     assert.deepEqual(r.methods, ['POST'], r.name);
     const uri = plugin(r, 'request-transformer').config.replace.uri.replace(
@@ -179,7 +179,7 @@ test('no route is without a check: bearer routes verify the token, the rest are 
       `${path}: no security statement`,
     );
   }
-  // Everything else without a token is public by design: OIDC, login, the four signed webhooks (STOP texts: AF21) and the signed unsubscribe link (U11).
+  // Everything else without a token is public by design: OIDC, login, the five signed webhooks (STOP texts: AF21) and the signed unsubscribe link (U11).
   const publicRoutes = routes
     .filter((r) => hostOf(r.service) !== 'bff')
     .map((r) => r.name)
@@ -190,6 +190,7 @@ test('no route is without a check: bearer routes verify the token, the rest are 
     'identity-oidc',
     'webhook-esign',
     'webhook-mail',
+    'webhook-mail-delivery',
     'webhook-payments',
     'webhook-text-events',
   ]);

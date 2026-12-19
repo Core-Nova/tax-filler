@@ -542,7 +542,8 @@ services:
     url: http://conversation-service.taxfiller.svc:8093
     routes:
       - name: webhook-mail
-        paths: ['~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$']
+        # delivery-events is not a token: the delivery report has its own route below (own secret, 64 KB)
+        paths: ['~/webhooks/mail/(?!delivery-events$)(?<token>[A-Za-z0-9_-]{1,128})$']
         methods: [POST]
         strip_path: false
         preserve_host: true
@@ -555,6 +556,34 @@ services:
             config:
               allowed_payload_size: 1
               size_unit: megabytes
+              require_content_length: false
+          - name: rate-limiting
+            config:
+              minute: 600
+              limit_by: ip
+              fault_tolerant: true
+              policy: redis
+              redis:
+                host: redis.taxfiller-data.svc
+                port: 6379
+                password: '{vault://env/redis-password}'
+                timeout: 2000
+      # Delivery reports of the mail provider (AX08): signed like the inbound webhook but under its own secret
+      # (CONVERSATION_DELIVERY_SECRET); only this exact path reaches /v1/inbound/delivery-events. 64 KB, as the service's limit.
+      - name: webhook-mail-delivery
+        paths: ['~/webhooks/mail-delivery$']
+        methods: [POST]
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: request-transformer
+            config:
+              replace:
+                uri: /v1/inbound/delivery-events
+          - name: request-size-limiting
+            config:
+              allowed_payload_size: 64
+              size_unit: kilobytes
               require_content_length: false
           - name: rate-limiting
             config:

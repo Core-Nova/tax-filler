@@ -88,6 +88,8 @@ const HIDDEN_PATHS = [
   '/webhooks/payments', // no provider
   '/webhooks/unknown/x',
   '/webhooks/mail/abc/extra',
+  '/webhooks/mail/delivery-events', // AX08: the delivery report has its own route
+  '/webhooks/mail-delivery/x',
   '/webhooks/esign/not-a-uuid',
   '/webhooks/text-events/x', // AF21: only the exact path is routed
   '/webhooks/email-events',
@@ -236,6 +238,7 @@ function webhookAndStreamTests() {
     const proposal = '0b9d6c0e-1111-4222-8333-444455556666';
     const cases = [
       ['/webhooks/mail/tok_abc-1', 8093, '/v1/inbound/tok_abc-1'],
+      ['/webhooks/mail-delivery', 8093, '/v1/inbound/delivery-events'],
       ['/webhooks/payments/fake-pay', 8096, '/v1/webhooks/payments/fake-pay'],
       [`/webhooks/esign/${proposal}`, 8091, `/v1/proposals/${proposal}/sign-callback`],
     ];
@@ -265,6 +268,7 @@ function webhookAndStreamTests() {
     assert.equal((await hook('/webhooks/payments/fake-pay', 'x'.repeat(65 * 1024))).status, 413);
     assert.equal((await hook('/webhooks/mail/tok', 'x'.repeat(900 * 1024))).status, 200);
     assert.equal((await hook('/webhooks/mail/tok', 'x'.repeat(1024 * 1024 + 10))).status, 413);
+    assert.equal((await hook('/webhooks/mail-delivery', 'x'.repeat(65 * 1024))).status, 413);
   });
 
   test('AX13-C: the event stream is not buffered: the first frame arrives while the upstream still streams', async () => {

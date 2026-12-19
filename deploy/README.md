@@ -172,6 +172,12 @@ values and re-applies the Secret (it used to leave an existing Secret alone), `s
 same for local-vm. Run the first before Argo CD syncs a release that needs new keys, else identity, the BFF and
 notification-service stop at CreateContainerConfigError. Image: `scripts/docker-build-all.sh --push admin-web`.
 
+Mail webhook secrets of conversation-service (AX08): two optional Secrets in `taxfiller`, created by the owner and not generated
+(absent: every call to that webhook is refused with 401): `conversation-inbound` (key `SIGNING_SECRET`, inbound and raw mail) and
+`conversation-delivery` (key `SIGNING_SECRET`, the delivery reports at `POST /webhooks/mail-delivery`; read as
+`CONVERSATION_DELIVERY_SECRET`). Create with `kubectl -n taxfiller create secret generic conversation-delivery --from-literal=SIGNING_SECRET=<random>`
+and give the vendor the same value. The ConfigMap sets `CONVERSATION_DELIVERY_ACCEPT_OPENED: 'false'` (opened reports ignored).
+
 One-click unsubscribe from e-mail (U11, flag `notifications.email_unsubscribe`, off): the key `NOTIFICATION_UNSUBSCRIBE_SECRET` of
 `app-credentials` (optional, in `overlays/<env>/app-secrets.env`, 32 or more random bytes in base64, a different value in every environment) is the HMAC key of the
 signed link; notification-service reads it as `NOTIFICATION_UNSUBSCRIBE_SECRET` and adds no `List-Unsubscribe` header without it. The link is
