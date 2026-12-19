@@ -33,7 +33,11 @@ Names with the `__Host-` prefix are used on the live service (HTTPS only); the p
 
 ## Other browser storage (not cookies)
 
-- The web app can keep answers you typed while you are offline in the browser's local storage until they are sent to the server, so that nothing is lost; they are removed after sending. [verify: exact keys and removal in `apps/client/src/features/questionnaire/api`]
+- The web app keeps three entries in the browser's local storage (they are not cookies):
+  - `tf_cookie_consent`: your choice in the cookie box (version, time and choice per purpose; no personal data). It stays until you delete the site data; it is written when you make your choice.
+  - `tf.theme.mode`: the light, dark or system look you chose. It stays until you delete the site data; it is written when you change the look.
+  - `tf.portal.entity`: up to 20 ids of the firms you opened in the portal (ids only). It stays until you delete the site data; it is written when you choose a firm.
+- Answers you type while offline, until they are sent, are kept in the web app only in the memory of the page and are not written to the browser's storage; a reload loses them.
 - The web app keeps no access token in local or session storage; the session is only the HttpOnly cookie above.
 
 ## Managing cookies

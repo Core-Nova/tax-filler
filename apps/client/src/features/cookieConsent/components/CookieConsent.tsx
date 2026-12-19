@@ -17,6 +17,7 @@ import {
 } from '../model/consent';
 import { closeCookieSettings, openCookieSettings } from '../model/consentStore';
 import { PurposeSwitch } from './PurposeSwitch';
+import { StorageList } from './StorageList';
 import { focusCookieSettingsLink } from './CookieSettingsFooter';
 
 /** Focus lands here when the settings open, so a keyboard or screen-reader user starts at their top. */
@@ -124,6 +125,7 @@ function SettingsPanel({
           onChange={(value) => setDraft({ ...draft, [purpose]: value })}
         />
       ))}
+      <StorageList />
       <Area name="cookie-settings">
         <SecondaryButton
           testID="cookie-save"

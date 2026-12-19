@@ -29,6 +29,38 @@ export const cookieConsentMessages = {
     'cookies.account.title': 'Бисквитки',
     'cookies.account.body':
       'Вижте или променете какво сте разрешили. Можете да го направите по всяко време.',
+    'cookies.storage.title': 'Какво пазим в браузъра',
+    'cookies.storage.intro':
+      'Това е всичко, което уеб приложението оставя във вашия браузър. Нищо от него не служи за статистика или проследяване.',
+    'cookies.storage.kind.local': 'локално хранилище на браузъра',
+    'cookies.storage.kind.cookie': 'бисквитка',
+    'cookies.storage.by.client': 'записва го приложението',
+    'cookies.storage.by.server': 'задава го сървърът',
+    'cookies.storage.consent.purpose':
+      'Помни вашия избор в това прозорче (версия, час и избор по цели). Без лични данни.',
+    'cookies.storage.consent.lifetime':
+      'Остава, докато не изтриете данните на сайта; записва се, когато направите избор.',
+    'cookies.storage.theme.purpose': 'Помни дали сте избрали светъл, тъмен или системен изглед.',
+    'cookies.storage.theme.lifetime':
+      'Остава, докато не изтриеш данните на сайта; записва се, когато смените изгледа.',
+    'cookies.storage.portal.purpose':
+      'Помни кои фирми (само идентификатори, до 20) сте отваряли в портала, за да се отвори последната.',
+    'cookies.storage.portal.lifetime':
+      'Остава, докато не изтриеш данните на сайта; записва се, когато изберете фирма.',
+    'cookies.storage.session.purpose':
+      'Държи ви влезли в приложението (идентификатор на сесия; данните са на сървъра).',
+    'cookies.storage.session.lifetime':
+      'До затваряне на браузъра; на сървъра изтича след 30 минути неактивност.',
+    'cookies.storage.login.purpose': 'Свързва започнатия вход с този браузър.',
+    'cookies.storage.login.lifetime': '10 минути; изтрива се при завършване на входа.',
+    'cookies.storage.approval.purpose':
+      'Пази проверката с код, докато одобрите или откажете декларацията от еднократна връзка.',
+    'cookies.storage.approval.lifetime': 'До 15 минути; изтрива се след решението.',
+    'cookies.storage.identity.purpose': 'Сесия на страниците за вход, регистрация и втора стъпка.',
+    'cookies.storage.identity.lifetime':
+      'До затваряне на браузъра; на сървъра изтича след 30 минути неактивност.',
+    'cookies.storage.memory':
+      'Неизпратените отговори и данните за вход се пазят само в паметта на страницата в браузъра, не в хранилището му. При презареждане се губят.',
   },
   en: {
     'cookies.region': 'Cookies',
@@ -55,5 +87,38 @@ export const cookieConsentMessages = {
     'cookies.footer': 'Cookie settings',
     'cookies.account.title': 'Cookies',
     'cookies.account.body': 'See or change what you have allowed. You can do it at any time.',
+    'cookies.storage.title': 'What we keep in your browser',
+    'cookies.storage.intro':
+      'This is everything the web app leaves in your browser. None of it is used for statistics or tracking.',
+    'cookies.storage.kind.local': 'browser local storage',
+    'cookies.storage.kind.cookie': 'cookie',
+    'cookies.storage.by.client': 'written by the app',
+    'cookies.storage.by.server': 'set by the server',
+    'cookies.storage.consent.purpose':
+      'Remembers your choice in this box (version, time and choice per purpose). No personal data.',
+    'cookies.storage.consent.lifetime':
+      'Stays until you delete the site data; written when you make your choice.',
+    'cookies.storage.theme.purpose': 'Remembers whether you chose the light, dark or system look.',
+    'cookies.storage.theme.lifetime':
+      'Stays until you delete the site data; written when you change the look.',
+    'cookies.storage.portal.purpose':
+      'Remembers which firms (ids only, up to 20) you opened in the portal, so the last one opens next time.',
+    'cookies.storage.portal.lifetime':
+      'Stays until you delete the site data; written when you choose a firm.',
+    'cookies.storage.session.purpose':
+      'Keeps you signed in to the app (a session identifier; the data stays on the server).',
+    'cookies.storage.session.lifetime':
+      'Until the browser is closed; the server ends it after 30 minutes without activity.',
+    'cookies.storage.login.purpose': 'Ties a sign-in you started to this browser.',
+    'cookies.storage.login.lifetime': '10 minutes; removed when sign-in completes.',
+    'cookies.storage.approval.purpose':
+      'Keeps the code check while you approve or decline a return from a one-time link.',
+    'cookies.storage.approval.lifetime': 'Up to 15 minutes; removed after the decision.',
+    'cookies.storage.identity.purpose':
+      'Session of the sign-in, registration and second-step pages.',
+    'cookies.storage.identity.lifetime':
+      'Until the browser is closed; the server ends it after 30 minutes without activity.',
+    'cookies.storage.memory':
+      'Answers not yet sent and sign-in data are kept only in the memory of the page in your browser, not in its storage. A reload loses them.',
   },
 } as const;
