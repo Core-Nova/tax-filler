@@ -114,6 +114,34 @@ export function payTodos(body: unknown): PortalTodo[] {
   return todos;
 }
 
+/**
+ * A `request_item` to-do of each required line still without a file, in the requests that went out (AF09). `id` is the
+ * request (the upload route's first segment) and `itemId` the line; `view.client` narrows to one client group.
+ */
+export function requestTodos(body: unknown, view: PortalView = {}): PortalTodo[] {
+  if (!isObject(body) || !Array.isArray(body.items)) return [];
+  const todos: PortalTodo[] = [];
+  for (const request of body.items as Row[]) {
+    if (typeof request.id !== 'string' || request.status === 'complete') continue;
+    if (view.client && request.clientId !== view.client) continue;
+    if (!Array.isArray(request.lines)) continue;
+    for (const line of request.lines as Row[]) {
+      if (typeof line.id !== 'string' || line.received === true || line.required === false)
+        continue;
+      const todo: PortalTodo = {
+        kind: 'request_item',
+        id: request.id,
+        itemId: line.id,
+        title: String(line.title ?? ''),
+        actions: [],
+      };
+      if (typeof request.due === 'string') todo.due = request.due;
+      todos.push(todo);
+    }
+  }
+  return todos;
+}
+
 /** The newest message the firm wrote on one page of a chat (oldest first), cut to a short start of the text. */
 export function latestLine(body: unknown): PortalLatest | undefined {
   if (!isObject(body) || !Array.isArray(body.items)) return undefined;
@@ -209,16 +237,22 @@ export class PortalService {
   /**
    * The home: to-dos in rank order (`first` and `waiting`, ranked in `portalHomeRank`) and the latest line from the
    * firm. Each part is read on its own, so one that fails is named in `partial` and the others still answer.
-   * `pay` comes from billing-service and `latest` from conversation-service (the other kinds come when their services
+   * `pay` comes from billing-service, `request_item` from work-service (document requests) and `latest` from conversation-service (the other kinds come when their services
    * serve contacts). [view] is the client group and entity chosen in the portal header (AF27).
    */
   async home(caller: PortalCaller, view: PortalView = {}): Promise<PortalHome> {
-    const [pay, latest] = await Promise.all([
+    const [pay, items, latest] = await Promise.all([
       this.payTodos(caller, view),
+      this.requestItemTodos(caller, view),
       this.latestFromFirm(caller, view),
     ]);
-    const partial = [...(pay.ok ? [] : ['pay']), ...(latest.ok ? [] : ['messages'])];
-    const home: PortalHome = { todos: rankTodos(pay.value), ...splitFirst(pay.value) };
+    const partial = [
+      ...(pay.ok ? [] : ['pay']),
+      ...(items.ok ? [] : ['requests']),
+      ...(latest.ok ? [] : ['messages']),
+    ];
+    const todos = [...pay.value, ...items.value];
+    const home: PortalHome = { todos: rankTodos(todos), ...splitFirst(todos) };
     if (latest.value) home.latest = latest.value;
     if (partial.length > 0) home.partial = partial;
     return home;
@@ -236,6 +270,21 @@ export class PortalService {
         'invoices',
       );
       if (ok(res.status)) return { ok: true, value: payTodos(pageInView(res.body, view)) };
+      if (refusal(res.status)) return { ok: true, value: [] };
+    } catch {
+      // timeout or refused connection: the section is partial
+    }
+    return { ok: false, value: [] };
+  }
+
+  /** The open document request lines (work-service; 404 while the flag `firm.document_requests` is off: none). */
+  private async requestItemTodos(
+    caller: PortalCaller,
+    view: PortalView,
+  ): Promise<{ ok: boolean; value: PortalTodo[] }> {
+    try {
+      const res = await this.requests(caller);
+      if (ok(res.status)) return { ok: true, value: requestTodos(res.body, view) };
       if (refusal(res.status)) return { ok: true, value: [] };
     } catch {
       // timeout or refused connection: the section is partial

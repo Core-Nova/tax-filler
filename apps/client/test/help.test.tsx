@@ -8,6 +8,7 @@ import { SupportScreen } from '../src/features/help/components/SupportScreen';
 import { paragraphs, toRequest } from '../src/features/help/model/help';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { helpMessages } from '../src/i18n/helpMessages';
+import { useI18n } from '../src/providers';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
@@ -101,7 +102,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function LanguageSwitch() {
+  const { toggle } = useI18n();
+  return <button type="button" data-testid="lang" onClick={toggle} />;
+}
+
 describe('Help (OP08)', () => {
+  it('switching the language reloads the articles in the new language', async () => {
+    replies['GET /api/v1/help/articles?lang=en'] = {
+      status: 200,
+      body: { articles: [{ ...summary, language: 'en', title: 'How to upload a document' }] },
+    };
+    renderDom(
+      <>
+        <LanguageSwitch />
+        <HelpScreen />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByText('Как да кача документ')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('lang'));
+    await waitFor(() => expect(screen.getByText('How to upload a document')).toBeTruthy());
+    expect(screen.queryByText('Как да кача документ')).toBeNull();
+    expect(calls.map((c) => c.url)).toContain('/api/v1/help/articles?lang=en');
+  });
+
   it('lists the published articles in the person language and opens one', async () => {
     renderDom(<HelpScreen />);
     await waitFor(() => expect(screen.getByTestId('help-article-upload-a-document')).toBeTruthy());

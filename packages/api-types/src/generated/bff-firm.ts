@@ -3782,9 +3782,14 @@ export interface components {
             kind: components["schemas"]["TodoKind"];
             /**
              * Format: uuid
-             * @description Id of the record the to-do comes from
+             * @description Id of the record the to-do comes from (a `request_item`: the document request)
              */
             id: string;
+            /**
+             * Format: uuid
+             * @description A `request_item` only: the line of the request to upload to
+             */
+            itemId?: string;
             title: string;
             /** Format: date */
             due?: string;

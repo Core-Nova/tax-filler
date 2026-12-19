@@ -2,9 +2,13 @@
 // hides everything while the flag `support.help_center` is off); the admin routes check the staff role first.
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
-import type { AdminHelpSupportClient, HelpSupportClient } from '../src/clients/helpSupport.js';
+import {
+  HttpHelpSupportClient,
+  type AdminHelpSupportClient,
+  type HelpSupportClient,
+} from '../src/clients/helpSupport.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { Identity, OidcClient, TokenSet } from '../src/oidc.js';
 import { AdminProxyService } from '../src/services/adminProxy.js';
@@ -164,6 +168,27 @@ async function signIn(code: string): Promise<{ cookie: string; csrf: string }> {
   });
   return { cookie, csrf: (me.json() as { csrfToken: string }).csrfToken };
 }
+
+describe('help language reaches admin-service', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the list and the article are asked for in the language of the request', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: URL | string) => {
+      urls.push(String(url));
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const client = new HttpHelpSupportClient(ADMIN);
+    await client.articles('t', 'en', undefined);
+    await client.articles('t', 'bg', 'login');
+    await client.article('t', 'upload', 'en');
+    expect(urls).toEqual([
+      `${ADMIN}/v1/help/articles?lang=en`,
+      `${ADMIN}/v1/help/articles?lang=bg&q=login`,
+      `${ADMIN}/v1/help/articles/upload?lang=en`,
+    ]);
+  });
+});
 
 describe('help articles and support requests for a person', () => {
   it('lists articles in the language asked for, else the browser language, with the own token', async () => {

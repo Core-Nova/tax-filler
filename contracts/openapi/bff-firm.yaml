@@ -5426,7 +5426,8 @@ components:
       required: [kind, id, title]
       properties:
         kind: { $ref: '#/components/schemas/TodoKind' }
-        id: { type: string, format: uuid, description: Id of the record the to-do comes from }
+        id: { type: string, format: uuid, description: 'Id of the record the to-do comes from (a `request_item`: the document request)' }
+        itemId: { type: string, format: uuid, description: 'A `request_item` only: the line of the request to upload to' }
         title: { type: string }
         due: { type: string, format: date }
         status: { $ref: '#/components/schemas/Status' }

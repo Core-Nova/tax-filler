@@ -152,6 +152,71 @@ describe('portal home order (AF51)', () => {
   });
 });
 
+describe('portal home document requests', () => {
+  const request = (over: Record<string, unknown> = {}) => ({
+    id: ENTITY,
+    clientId: CLIENT,
+    status: 'sent',
+    due: '2026-12-20',
+    lines: [
+      { id: ACCESS, title: 'Sample statement', required: true, received: false },
+      { id: CONTACT, title: 'Sample receipt', required: true, received: true },
+      { id: KEY, title: 'Sample extra', required: false, received: false },
+    ],
+    ...over,
+  });
+
+  it('home: a request_item to-do per missing required line, ranked before payments', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = {
+      status: 200,
+      body: page([envelope('invoice', 'issued', { id: JOB, data: { number: '2' } })]),
+    };
+    ctx.upstream.answers['work GET /v1/portal/requests'] = {
+      status: 200,
+      body: { items: [request(), request({ id: OTHER_CLIENT, status: 'complete' })] },
+    };
+    const home = (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).json();
+    expect(home.first).toEqual({
+      kind: 'request_item',
+      id: ENTITY,
+      itemId: ACCESS,
+      title: 'Sample statement',
+      due: '2026-12-20',
+      actions: [],
+    });
+    expect(home.todos.map((t: { kind: string }) => t.kind)).toEqual(['request_item', 'pay']);
+    expect(home.partial).toBeUndefined();
+  });
+
+  it('home: the flag off (404) adds nothing; a request of another client group is left out', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['work GET /v1/portal/requests'] = { status: 404, body: undefined };
+    const off = (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).json();
+    expect(off.todos).toEqual([]);
+    expect(off.partial).toBeUndefined();
+    ctx.upstream.answers['work GET /v1/portal/requests'] = {
+      status: 200,
+      body: { items: [request({ clientId: OTHER_CLIENT })] },
+    };
+    const url = `/api/portal/v1/home?client=${CLIENT}`;
+    const other = (await ctx.app.inject({ url, headers: { cookie } })).json();
+    expect(other.todos).toEqual([]);
+  });
+
+  it('home: work down is partial (requests); the payments still come', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers['billing GET /v1/portal/invoices'] = {
+      status: 200,
+      body: page([envelope('invoice', 'overdue', { data: { number: '1' } })]),
+    };
+    ctx.upstream.answers['work GET /v1/portal/requests'] = 'throw';
+    const home = (await ctx.app.inject({ url: '/api/portal/v1/home', headers: { cookie } })).json();
+    expect(home.first.kind).toBe('pay');
+    expect(home.partial).toEqual(['requests']);
+  });
+});
+
 describe('portal routes (AX13 slice B)', () => {
   it('home: a pay to-do per invoice with something to pay, labelled', async () => {
     ctx = await portalApp();
