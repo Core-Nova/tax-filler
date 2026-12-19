@@ -127,21 +127,32 @@ versions in `docs/legal/versions.yaml` in the same change.
   the BFF `UMAMI_URL` and the optional Secret key `UMAMI_WEBSITE_ID` (still refused as a whole while admin-service is not
   deployed).
 
-### To do: the app half (apps/client)
+### Built: the app half (apps/client)
 
-1. **Template, not address**: one hook (`src/features/analytics/`) that takes the route template from Expo Router's
-   matched segments: `useSegments()`, route groups such as `(tabs)` dropped, joined with `/` and prefixed with `/`
-   (`/cases/[id]`; the start page is `/`). Never `usePathname()`, never search params, never anything typed or loaded.
-   A screen whose template the BFF would refuse (`+not-found`, a segment with a digit or capital) sends nothing.
-2. **Once per screen focus**: one `POST /api/analytics/view` with `{route}` when a screen gains focus (a change of the
-   template, or returning to it), fire-and-forget: no await in the render path, no retry, no queue, errors ignored
-   (also a 429). Same-origin `fetch` with the session cookie as for other calls; no CSRF header is needed.
-3. **Gates**: send only while `ops.product_analytics` is true in the client flags (saves the call; the BFF checks again)
-   and, on web, not when `navigator.doNotTrack === "1"` or `navigator.globalPrivacyControl === true` (the browser
-   usually sends the headers too, but not every one does). If the owner chooses consent (decision 3), also the consent purpose.
-4. **Native: nothing** until the owner decides (no Do Not Track signal exists there): the hook is a no-op on iOS and Android.
-5. **Tests**: a route with an id gives its template; a group segment is dropped; DNT, GPC and the flag off send nothing;
-   native sends nothing; one focus sends one call.
+`src/features/analytics/` (`PageViewTracker` in the root layout; README of apps/client, section "Product analytics"):
+
+- **Template, not address**: `routeTemplate(useSegments())` drops route groups, keeps placeholders, joins with `/`
+  (`/cases/[id]`, start page `/`) and gives null for anything the BFF would refuse; its rule is a copy of the BFF's,
+  and `apps/client/test/pageViews.test.tsx` keeps the BFF test's table row for row. Never `usePathname()`, the address,
+  search params or an id.
+- **Once per screen**: one `POST /api/analytics/view` with `{route}` when the template changes (the same template twice
+  in a row is one call; coming back after another screen counts again), through `Api.pageView`: one try, no retry, no
+  queue, every answer (also 429) and failure ignored, and a failure does not show the offline banner.
+- **Gates (all must hold)**: web only (`usePageViews.native.ts` does nothing on iOS and Android); `ops.product_analytics`
+  on; neither `navigator.doNotTrack === "1"` nor `navigator.globalPrivacyControl === true`; and the cookie choice allows
+  the existing consent purpose `analytics` (`cookies.consent_banner`, V09). The consent gate was applied because that
+  purpose already exists: so today **nothing is sent unless `cookies.consent_banner` is on too and the person said yes**.
+  If the owner settles decision 3 as "no consent needed", remove the `useConsentAllows('analytics')` line in
+  `usePageViews.ts` (and its tests); the consent panel keeps offering `analytics` until `CONSENT_PURPOSES` changes.
+- **Nothing stored** on the device (no storage, cookie or id); the session cookie goes to the BFF as on every call and
+  the BFF passes none of it on.
+
+### What remains (owner)
+
+1. Decisions 1 to 4 above, in particular 3 (consent or not; see the gate above) and whether the phone app counts at all.
+2. The notice texts (section above) and the versions in `docs/legal/versions.yaml`; the cookie notice names no analytics
+   purpose yet although the consent panel offers `analytics`.
+3. The install (section "Install") and a `UMAMI_WEBSITE_ID`; then turn on `ops.product_analytics` per environment.
 
 ## Kyverno
 

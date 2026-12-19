@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ConsentGate } from '../features/account/components/ConsentGate';
+import { PageViewTracker } from '../features/analytics';
 import { CookieConsent } from '../features/cookieConsent';
 import { AppErrorBoundary, RouteTracker, installErrorReporting } from '../features/errorReporting';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
@@ -69,6 +70,7 @@ export default function RootLayout() {
             <LegalFooter />
           </View>
           <RouteTracker />
+          <PageViewTracker />
           <UpdateGate />
           <ConsentGate />
           <LinkGate />

@@ -7,6 +7,7 @@ import {
   type Clock,
   type ConsentPurpose,
   type ConsentRecord,
+  allows,
   applicablePurposes,
   buildRecord,
   isCurrent,
@@ -30,6 +31,11 @@ export function useConsentActive(): boolean {
 
 export function useConsentState(): ConsentState {
   return useSyncExternalStore(subscribeConsent, getConsentState, getConsentState);
+}
+
+/** `isAllowed(purpose)` for a component: re-renders when the person's choice is read or changed. */
+export function useConsentAllows(purpose: ConsentPurpose): boolean {
+  return allows(useConsentState().record, purpose);
 }
 
 export interface CookieConsentController {

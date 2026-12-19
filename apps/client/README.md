@@ -104,6 +104,16 @@ One codebase for the phone and the web; no separate native apps. The reasons, th
 deep links, offline rules, testing and release are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
 Platform-specific code stays in the adapter layer (`src/platform/`, planned in MB02).
 
+## Product analytics (OP03, web only)
+
+`src/features/analytics/`: `PageViewTracker` (root layout) sends one `POST /api/analytics/view` with `{route}` per
+opened screen, where `route` is the Expo Router template of `useSegments()` (groups dropped, `/cases/[id]`), never the
+address. It sends only on the web, with flag `ops.product_analytics` on, without Do Not Track or Global Privacy
+Control, and when the cookie choice allows the `analytics` purpose (so `cookies.consent_banner` must be on too). The
+same template twice in a row is one call; errors are ignored; nothing is stored. The template rule copies the BFF's
+(`apps/bff/src/models/pageView.ts`): change both and the table in `test/pageViews.test.tsx` together. The phone
+build (`usePageViews.native.ts`) sends nothing. Owner decisions and install: [Umami README](../../deploy/platform/umami/README.md).
+
 ## Layout
 
 - `src/app/` screens only (Expo Router). The questionnaire has one address per question:

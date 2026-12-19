@@ -155,6 +155,19 @@ export class Api {
     return this.request('GET', `/api/v1/legal/${encodeURIComponent(document)}?lang=${lang}`);
   }
 
+  /**
+   * OP03: counts one opened screen by its route template (`POST /api/analytics/view`, body `{route}` only).
+   * Fire-and-forget: one try, never repeated, every answer (also 429) and failure ignored, and a failure never marks
+   * the app offline (a content blocker may refuse the call). Same headers and cookie as every call; the BFF passes
+   * none of them on.
+   */
+  pageView(route: string): Promise<void> {
+    return this.sendWith(undefined, 'POST', '/api/analytics/view', { route }).then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
   /** The `client: true` feature flags evaluated for the caller (anonymous allowed). */
   flags(): Promise<ClientFlags> {
     return this.request('GET', '/api/v1/flags');
