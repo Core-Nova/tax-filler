@@ -881,6 +881,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/proposals/{id}/history` | `client.read` | @Requires |
 | POST | `/v1/proposals/{id}/send` | `proposal.write` | @Requires |
 | POST | `/v1/proposals/{id}/fee-change` | `proposal.write` | @Requires |
+| GET | `/v1/proposals/{id}/fee-letter` | `client.read` | @Requires |
+| GET | `/v1/portal/proposals/{id}/fee-letter` | `portal.read` | @Requires |
+| GET | `/v1/portal/clients/{id}/fee-letters` | `portal.read` | @Requires |
 | GET | `/v1/portal/clients/{id}/proposals` | `portal.read` | @Requires |
 | GET | `/v1/portal/proposals/{id}` | `portal.read` | @Requires |
 | POST | `/v1/portal/proposals/{id}/accept` | `portal.sign` | @Requires |

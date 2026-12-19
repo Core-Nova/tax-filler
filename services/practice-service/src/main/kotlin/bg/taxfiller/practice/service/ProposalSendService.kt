@@ -35,7 +35,8 @@ data class SendCommand(
  * Sends a draft proposal for e-signature: the version read, the client not former, a draft (else 409
  * `transition_not_allowed`), ready to sign (at least one line, every line with an entity, an active signer of the
  * client, else 400), then the provider's signing request, `sent` with `sentAt`, a history line and
- * `practice.proposal.sent.v1`, in one transaction. `proposal.write` was decided before the handler.
+ * `practice.proposal.sent.v1`, in one transaction. With `firm.proposals` on, a fee-change letter drafted for it is sent
+ * with it ([FeeLetterIssuing]). `proposal.write` was decided before the handler.
  */
 class ProposalSendService(
     core: RecordCore,
@@ -43,6 +44,7 @@ class ProposalSendService(
     private val signatures: SignatureStore,
     private val events: PracticeEventRecorder,
     private val flags: FeatureFlags,
+    private val letters: FeeLetterIssuing,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -65,7 +67,10 @@ class ProposalSendService(
             val now = clock.instant()
             signatures.addRequest(SignatureRequestRow(UUID.randomUUID(), caller.firmId, id, ticket.provider, ticket.reference, now))
             val data = current.data.deepCopy().put(ProposalRules.SENT_AT, now.toString())
-            if (flags.enabled(FeatureFlags.PROPOSALS, caller.firmId.toString(), emptySet())) freeze(data, now)
+            if (flags.enabled(FeatureFlags.PROPOSALS, caller.firmId.toString(), emptySet())) {
+                freeze(data, now)
+                letters.issue(LetterSubject(caller.firmId, current.clientId, id, data, now))
+            }
             val updated = current.copy(version = current.version + 1, status = move.to, data = data, updatedAt = now)
             store.writer.update(kind.table, store.rows.toRow(updated))
             val line = HistoryLine(now, caller.actorId, HistoryKind.TRANSITION, from = current.status, to = move.to)

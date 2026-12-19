@@ -769,9 +769,73 @@ export interface paths {
          * Apply a percent fee change to a draft (flag `firm.proposals`)
          * @description Every line with a `previousFee` (a renewal's lines) gets `previousFee` plus the percent (decimal, two places,
          *     half up); the total is recomputed. Only a draft (409 `transition_not_allowed`), `If-Match` required, percent
-         *     from -50 to 100 (400 `out_of_range`). Flag off: 404.
+         *     from -50 to 100 (400 `out_of_range`). Also drafts the client's fee-change letter (`GET .../fee-letter`); a line
+         *     whose `from` is earlier than today plus the configured notice days is 400 `notice_period` on `lines[i].from`
+         *     and nothing changes. Flag off: 404.
          */
         post: operations["changeProposalFees"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/proposals/{id}/fee-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest fee-change letter of a proposal, draft or sent (flag `firm.proposals`)
+         * @description The letter the fee change drafted: per changed line the service, entity, period, old fee, new fee and the date
+         *     the new fee applies from, each in the currency of the line's year. It is sent with the proposal and read-only
+         *     from then on. No letter (no line changed): 404. Flag off: 404.
+         */
+        get: operations["getProposalFeeLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/proposals/{id}/fee-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sent fee-change letter of a proposal, as its portal contact reads it (flag `firm.proposals`)
+         * @description Only a sent letter of a proposal the client may see; marks nothing viewed. Flag off: 404.
+         */
+        get: operations["portalGetProposalFeeLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/clients/{id}/fee-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sent fee-change letters of a client group (flag `firm.proposals`)
+         * @description Newest first; only letters of proposals the client may see. Flag off: 404.
+         */
+        get: operations["portalListFeeLetters"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2125,6 +2189,42 @@ export interface components {
         FeeChangeRequest: {
             /** @example 3.5 */
             percent: string;
+        };
+        /** @description What a fee change did to one proposal line */
+        FeeLetterLine: {
+            serviceKey: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** Format: date */
+            periodFrom: string;
+            /** Format: date */
+            periodTo?: string | null;
+            previousFee: components["schemas"]["Money"];
+            newFee: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The day the new fee applies from
+             */
+            effectiveFrom: string;
+        };
+        /** @description The notice that goes with a fee-changed proposal (AF36); `sent` is read-only */
+        FeeLetter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            proposalId: string;
+            /** @enum {string} */
+            status: "draft" | "sent";
+            lines: components["schemas"]["FeeLetterLine"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt?: string | null;
+        };
+        FeeLetterPage: {
+            items: components["schemas"]["FeeLetter"][];
         };
         AcceptProposalRequest: {
             /** @description The client ticked that they accept the letter */
@@ -4391,6 +4491,84 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getProposalFeeLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetProposalFeeLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListFeeLetters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The letters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeLetterPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

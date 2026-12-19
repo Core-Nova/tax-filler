@@ -12,6 +12,7 @@ import bg.taxfiller.practice.repository.SignatureStore
 import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.EngagementEvents
 import bg.taxfiller.practice.service.EngagementFactory
+import bg.taxfiller.practice.service.FeeLetterIssuing
 import bg.taxfiller.practice.service.ProposalSendService
 import bg.taxfiller.practice.service.ProposalSigningService
 import bg.taxfiller.practice.service.RecordCore
@@ -36,13 +37,15 @@ class ProposalConfig {
     fun signatureStore(jdbc: JdbcClient): SignatureStore = JdbcSignatureRepository(jdbc)
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun proposalSendService(
         core: RecordCore,
         provider: SignatureProvider,
         signatures: SignatureStore,
         events: PracticeEventRecorder,
         flags: FeatureFlags,
-    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags)
+        letters: FeeLetterIssuing,
+    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, letters)
 
     @Bean
     fun engagementFactory(

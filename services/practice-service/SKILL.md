@@ -207,6 +207,18 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
   100) re-prices a draft's lines from `previousFee`. An engagement whose currency differs from the new term's year (the
   euro changeover) is skipped, never converted. Proposal lines take `to`, which `EngagementFactory` copies to
   the engagement, so a signed proposal with terms feeds the next renewal.
+- **Fee-change letter** (AF36, `FeeLetterRules`, `FeeLetterService`, table `proposal_fee_letter`, migration V9). The percent change
+  (`/fee-change`) drafts, in its own transaction, the client's letter: per line whose fee changed, service, entity, period,
+  old fee, new fee and `effectiveFrom` (the line's `from`), each in the currency of the line's year (`wrong_currency` /
+  `currency_mismatch` otherwise); one draft per proposal, rewritten by a repeat, removed when nothing changed. A line
+  whose `from` is earlier than today (Sofia) plus `taxfiller.practice.proposals.fee-change-notice-days` (14, `[verify]`:
+  contract law and the engagement letter decide) is 400 `notice_period` on `lines[i].from` and nothing changes. There
+  is no second acceptance: the client accepts the proposal, the letter is its notice. `/send` rebuilds the letter from
+  the frozen lines, marks it `sent` (never written again) and asks `notify.requested` (`practice.proposal.fee_letter`,
+  refs `proposalId`, `clientId`, `letterId`) for the client's active portal accounts; no amounts or names. Reads:
+  `GET /v1/proposals/{id}/fee-letter` (`client.read`, draft or sent; restricted clients are 404 as for the proposal),
+  `GET /v1/portal/proposals/{id}/fee-letter` and `GET /v1/portal/clients/{id}/fee-letters` (`portal.read`, sent only).
+  Tests: `FeeLetterTest`, `FeeLetterRulesTest`.
 - **Billing.** There is no billing schedule: billing-service draws invoice lines from the engagements' fees
   (`HttpEngagementFees`), so a signed proposal reaches billing through its engagements. A scheduled-invoice generator is a
   separate item.

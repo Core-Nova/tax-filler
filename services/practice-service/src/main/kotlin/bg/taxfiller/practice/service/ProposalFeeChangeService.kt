@@ -18,11 +18,14 @@ import java.util.UUID
  * A percent fee change on a draft (AF32, flag `firm.proposals`): every line that has a `previousFee` (a renewal's lines)
  * gets `previousFee` plus the percent, decimal, two places half up; the total is recomputed. Only a draft moves (else
  * 409 `record_locked` / `transition_not_allowed`), `If-Match` is required, a percent outside -50 to 100 is 400. The
- * history line names the field (`lines`) only. `proposal.write` was decided before the handler.
+ * history line names the field (`lines`) only. The fee-change letter for the client is drafted in the same transaction
+ * ([FeeLetterDrafting]; a date inside the notice period is 400 `notice_period`, nothing changes then). The client then
+ * signs the proposal: that is the acceptance, there is no second one. `proposal.write` was decided before the handler.
  */
 class ProposalFeeChangeService(
     core: RecordCore,
     private val flags: FeatureFlags,
+    private val letters: FeeLetterDrafting,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -52,6 +55,7 @@ class ProposalFeeChangeService(
             val total = totalOf(data.path(ProposalRules.LINES).map { it.path(ProposalRules.FEE) }, data)
             if (total == null) data.remove(ProposalRules.TOTAL) else data.set<ObjectNode>(ProposalRules.TOTAL, total)
             val now = clock.instant()
+            letters.draft(LetterSubject(caller.firmId, current.clientId, id, data, now))
             val updated = current.copy(version = current.version + 1, data = data, updatedAt = now)
             store.writer.update(ProposalKind.table, store.rows.toRow(updated))
             store.activity.add(

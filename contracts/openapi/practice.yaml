@@ -1453,7 +1453,9 @@ paths:
       description: |
         Every line with a `previousFee` (a renewal's lines) gets `previousFee` plus the percent (decimal, two places,
         half up); the total is recomputed. Only a draft (409 `transition_not_allowed`), `If-Match` required, percent
-        from -50 to 100 (400 `out_of_range`). Flag off: 404.
+        from -50 to 100 (400 `out_of_range`). Also drafts the client's fee-change letter (`GET .../fee-letter`); a line
+        whose `from` is earlier than today plus the configured notice days is 400 `notice_period` on `lines[i].from`
+        and nothing changes. Flag off: 404.
       x-permission: proposal.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1477,6 +1479,66 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/proposals/{id}/fee-letter:
+    get:
+      tags: [proposals]
+      operationId: getProposalFeeLetter
+      summary: 'The newest fee-change letter of a proposal, draft or sent (flag `firm.proposals`)'
+      description: |
+        The letter the fee change drafted: per changed line the service, entity, period, old fee, new fee and the date
+        the new fee applies from, each in the currency of the line's year. It is sent with the proposal and read-only
+        from then on. No letter (no line changed): 404. Flag off: 404.
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The letter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeLetter' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}/fee-letter:
+    get:
+      tags: [proposals]
+      operationId: portalGetProposalFeeLetter
+      summary: 'The sent fee-change letter of a proposal, as its portal contact reads it (flag `firm.proposals`)'
+      description: 'Only a sent letter of a proposal the client may see; marks nothing viewed. Flag off: 404.'
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The letter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeLetter' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/clients/{id}/fee-letters:
+    get:
+      tags: [proposals]
+      operationId: portalListFeeLetters
+      summary: 'The sent fee-change letters of a client group (flag `firm.proposals`)'
+      description: 'Newest first; only letters of proposals the client may see. Flag off: 404.'
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The letters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeeLetterPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/clients/{id}/proposals:
     get:
@@ -3407,6 +3469,39 @@ components:
       required: [percent]
       properties:
         percent: { type: string, pattern: '^-?[0-9]{1,3}(\.[0-9]{1,2})?$', example: '3.5' }
+    FeeLetterLine:
+      type: object
+      description: What a fee change did to one proposal line
+      required: [serviceKey, periodFrom, previousFee, newFee, effectiveFrom]
+      properties:
+        serviceKey: { type: string }
+        entityId: { type: [string, 'null'], format: uuid }
+        periodFrom: { type: string, format: date }
+        periodTo: { type: [string, 'null'], format: date }
+        previousFee: { $ref: '#/components/schemas/Money' }
+        newFee: { $ref: '#/components/schemas/Money' }
+        effectiveFrom: { type: string, format: date, description: The day the new fee applies from }
+    FeeLetter:
+      type: object
+      description: The notice that goes with a fee-changed proposal (AF36); `sent` is read-only
+      required: [id, clientId, proposalId, status, lines, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        status: { type: string, enum: [draft, sent] }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/FeeLetterLine' }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: [string, 'null'], format: date-time }
+    FeeLetterPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FeeLetter' }
     AcceptProposalRequest:
       type: object
       required: [consent, signerName, contentHash]

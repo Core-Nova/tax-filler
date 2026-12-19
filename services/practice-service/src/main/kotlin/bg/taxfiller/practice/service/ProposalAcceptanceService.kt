@@ -72,6 +72,17 @@ class ProposalAcceptanceService(
             portalView(visible(caller, id))
         }
 
+    /** 404 unless the client may see the proposal (sent or later); marks nothing viewed. */
+    fun requireVisible(
+        caller: Caller,
+        id: UUID,
+    ) {
+        transactions.inFirm(caller.firmId) {
+            requireOn(caller)
+            visible(caller, id)
+        }
+    }
+
     fun accept(
         caller: Caller,
         id: UUID,

@@ -274,3 +274,32 @@ data class PortalProposalData(
 data class PortalProposalPage(
     val items: List<PortalProposalData>,
 )
+
+/** `FeeLetterLine` (AF36): what a fee change did to one line, with decimal amounts in the currency of the line's year. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class FeeLetterLineData(
+    val serviceKey: String,
+    val entityId: String?,
+    val periodFrom: LocalDate,
+    val periodTo: LocalDate?,
+    val previousFee: MoneyData,
+    val newFee: MoneyData,
+    val effectiveFrom: LocalDate,
+)
+
+/** `FeeLetter` (AF36): the notice that goes with a fee-changed proposal; read-only (`sent`) once the proposal is sent. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class FeeLetterData(
+    val id: UUID,
+    val clientId: UUID,
+    val proposalId: UUID,
+    val status: String,
+    val lines: List<FeeLetterLineData>,
+    val createdAt: Instant,
+    val sentAt: Instant?,
+)
+
+/** `FeeLetterPage`: the sent fee-change letters of one client group for the portal, newest first. */
+data class FeeLetterPage(
+    val items: List<FeeLetterData>,
+)

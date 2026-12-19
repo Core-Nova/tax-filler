@@ -3,12 +3,19 @@ package bg.taxfiller.practice.config
 import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.event.ProposalSweepScheduler
+import bg.taxfiller.practice.mapper.FeeLetterMapper
 import bg.taxfiller.practice.mapper.PortalProposalMapper
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
+import bg.taxfiller.practice.repository.FeeLetterRepository
+import bg.taxfiller.practice.repository.JdbcFeeLetterRepository
 import bg.taxfiller.practice.repository.JdbcProposalFlow
 import bg.taxfiller.practice.repository.ProposalFlow
 import bg.taxfiller.practice.service.AcceptanceParts
+import bg.taxfiller.practice.service.FeeLetterDrafting
+import bg.taxfiller.practice.service.FeeLetterReadService
+import bg.taxfiller.practice.service.FeeLetterService
+import bg.taxfiller.practice.service.FeeLetterSettings
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.ProposalAcceptanceService
 import bg.taxfiller.practice.service.ProposalFeeChangeService
@@ -49,7 +56,40 @@ class ProposalFlowConfig {
     fun proposalFeeChangeService(
         core: RecordCore,
         flags: FeatureFlags,
-    ): ProposalFeeChangeService = ProposalFeeChangeService(core, flags)
+        letters: FeeLetterDrafting,
+    ): ProposalFeeChangeService = ProposalFeeChangeService(core, flags, letters)
+
+    @Bean
+    fun feeLetterRepository(
+        jdbc: JdbcClient,
+        json: ObjectMapper,
+    ): FeeLetterRepository = JdbcFeeLetterRepository(jdbc, json)
+
+    /** `[verify]` the notice before a changed fee applies: contract law and the engagement letter decide; configure per deployment. */
+    @Bean
+    fun feeLetterSettings(
+        @Value("\${taxfiller.practice.proposals.fee-change-notice-days:14}") noticeDays: Int,
+    ): FeeLetterSettings = FeeLetterSettings(noticeDays)
+
+    @Bean
+    fun feeLetterService(
+        letters: FeeLetterRepository,
+        flow: ProposalFlow,
+        events: PracticeEventRecorder,
+        currencies: CurrencyCalendar,
+        settings: FeeLetterSettings,
+    ): FeeLetterService = FeeLetterService(letters, flow, events, currencies, settings)
+
+    @Bean
+    fun feeLetterReadService(
+        core: RecordCore,
+        letters: FeeLetterRepository,
+        flags: FeatureFlags,
+        acceptance: ProposalAcceptanceService,
+    ): FeeLetterReadService = FeeLetterReadService(core, letters, flags, acceptance)
+
+    @Bean
+    fun feeLetterMapper(): FeeLetterMapper = FeeLetterMapper()
 
     @Bean
     fun proposalSweepSettings(

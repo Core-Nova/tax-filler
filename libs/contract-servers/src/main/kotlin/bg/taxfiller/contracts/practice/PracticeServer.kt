@@ -425,6 +425,14 @@ interface GetProposalEndpoint {
     ): ResponseEntity<Proposal>
 }
 
+/** `GET /v1/proposals/{id}/fee-letter` of practice-service (`getProposalFeeLetter`). */
+interface GetProposalFeeLetterEndpoint {
+    @GetMapping("/proposals/{id}/fee-letter")
+    fun getProposalFeeLetter(
+        @PathVariable("id") id: UUID,
+    ): FeeLetter
+}
+
 /** `GET /v1/public/branding/{firmId}` of practice-service (`getPublicBranding`). */
 interface GetPublicBrandingEndpoint {
     @GetMapping("/public/branding/{firmId}")
@@ -825,6 +833,22 @@ interface PortalGetProposalEndpoint {
     fun portalGetProposal(
         @PathVariable("id") id: UUID,
     ): PortalProposal
+}
+
+/** `GET /v1/portal/proposals/{id}/fee-letter` of practice-service (`portalGetProposalFeeLetter`). */
+interface PortalGetProposalFeeLetterEndpoint {
+    @GetMapping("/portal/proposals/{id}/fee-letter")
+    fun portalGetProposalFeeLetter(
+        @PathVariable("id") id: UUID,
+    ): FeeLetter
+}
+
+/** `GET /v1/portal/clients/{id}/fee-letters` of practice-service (`portalListFeeLetters`). */
+interface PortalListFeeLettersEndpoint {
+    @GetMapping("/portal/clients/{id}/fee-letters")
+    fun portalListFeeLetters(
+        @PathVariable("id") id: UUID,
+    ): FeeLetterPage
 }
 
 /** `GET /v1/portal/clients/{id}/proposals` of practice-service (`portalListProposals`). */
