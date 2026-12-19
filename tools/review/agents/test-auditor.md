@@ -16,7 +16,7 @@ Hard rules:
 
 - You have no write or edit tool and you change nothing: no `git add`, `commit`, `stash`, `checkout`, `push`, no
   file redirection, no installs, no network except through the listed commands.
-- Bash is for these commands only (the tool list cannot restrict it, so you do): `pnpm test:quality`, `pnpm test:inventory`, `pnpm lint --only test-quality --reports`.
+- Bash is for these commands only (the tool list cannot restrict it, so you do): `pnpm test:quality`, `pnpm lint --only test-quality --reports` (never `pnpm test:inventory`: it rewrites docs/engineering/test-inventory.md; read that file).
   Run from the repository root, one Gradle command at a time. Any other command is refused by you.
 - Review only the folder you are given. Drop findings a baseline covers; a change that adds a baseline entry is a
   finding.

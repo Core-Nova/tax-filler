@@ -6,8 +6,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import {
   REDACTED,
+  dismissalsOf,
   loadReports,
   mergeReports,
+  notesOf,
   pickAgents,
   renderMarkdown,
   reportErrors,
@@ -147,4 +149,27 @@ test('the report path follows docs/reviews/<date>-<folder with dashes>.md', () =
     'docs/reviews/2026-12-19-services-filing-service.md',
   );
   assert.equal(reportPath('./scripts/', '2026-12-19'), 'docs/reviews/2026-12-19-scripts.md');
+});
+
+test('a "dismissed:" line removes the linter finding and is counted without --dismissed', () => {
+  const linter = report('kotlin-linter', [finding({ line: 10 }), finding({ line: 99 })]);
+  const judge = report('architecture-reviewer', []);
+  judge.summary.text = 'dismissed: detekt:LongMethod at services/x/src/A.kt:99, a wiring method.';
+  const merged = mergeReports([linter, judge]);
+  assert.deepEqual(
+    merged.findings.map((f) => f.line),
+    [10],
+  );
+  assert.ok(merged.summary.text.includes('1 dismissed'));
+  assert.ok(mergeReports([linter, judge], { dismissed: 5 }).summary.text.includes('5 dismissed'));
+});
+
+test('dismissalsOf reads rule, file and line; notesOf keeps only the skipped-tool sentences, once', () => {
+  const a = report('infra-linter', []);
+  a.summary.text = 'Docker ran. k8s not run: Linux host is down. Markdown ran.';
+  const b = report('test-auditor', []);
+  b.summary.text = 'k8s not run: Linux host is down. dismissed: NN-pack-only at a/B.kt:3, a bound';
+  assert.deepEqual(dismissalsOf([a, b]), [{ ruleId: 'NN-pack-only', file: 'a/B.kt', line: 3 }]);
+  assert.deepEqual(notesOf([a, b]), ['k8s not run: Linux host is down.']);
+  assert.ok(mergeReports([a, b]).summary.text.endsWith('k8s not run: Linux host is down.'));
 });

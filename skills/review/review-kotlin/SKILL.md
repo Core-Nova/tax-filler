@@ -16,9 +16,9 @@ Run one Gradle command at a time (one shared daemon). Scope to the module; the W
 | What                                                                          | Command                                                                     | Where the report lands                                                                |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Format (ktlint) and static rules (detekt, incl. the custom `NoLocalFunction`) | `.\gradlew.bat :<kind>:<name>:ktlintCheck :<kind>:<name>:detekt --continue` | `<module>/build/reports/ktlint/` and `<module>/build/reports/detekt/detekt.sarif`     |
-| Layers (ArchUnit via `assertArchitecture(ServiceType.<type>, ...)`)           | `.\gradlew.bat :<kind>:<name>:test --tests '*ArchTest*'`                    | `<module>/build/test-results/test/*.xml`                                              |
+| Layers (ArchUnit via `assertArchitecture(ServiceType.<type>, ...)`)           | `.\gradlew.bat :<kind>:<name>:test --tests '*ArchitectureTest*'`            | `<module>/build/test-results/test/*.xml`                                              |
 | Contract wiring                                                               | `pnpm contracts:check`                                                      | console                                                                               |
-| All Kotlin checks at once, with SARIF                                         | `pnpm lint --only ktlint,detekt --reports`                                  | `build/reports/sarif/ktlint.sarif`, `detekt.sarif`, `build/reports/lint-summary.json` |
+| Every module at once, with SARIF (whole repository: not for one folder)       | `pnpm lint --only ktlint,detekt --reports`                                  | `build/reports/sarif/ktlint.sarif`, `detekt.sarif`, `build/reports/lint-summary.json` |
 
 `<kind>` is `services`, `libs` or `jurisdictions`. Read the SARIF or XML with Read; do not paste it into the
 report. Baseline: `detekt-baseline.xml` of the module.
@@ -35,15 +35,16 @@ document-service uses no LLM and no cloud OCR. Project rule ids: `CG-layers`, `C
 
 ## Severity of a tool rule
 
-| Finding                                                                         | Severity           | `ruleId`                         |
-| ------------------------------------------------------------------------------- | ------------------ | -------------------------------- |
-| detekt `LongMethod`, `NestedBlockDepth`, `NoLocalFunction`, `LongParameterList` | major              | `detekt:<Rule>`                  |
-| ArchUnit test failure (layer or dependency direction)                           | major, escalate    | `archunit:<test name>`           |
-| New entry in `detekt-baseline.xml`                                              | major, escalate    | `CG-baseline`                    |
-| `Double` or `Float` holding money, found by reading                             | critical, escalate | `NN-money-decimal`               |
-| Rate, threshold, deadline or year literal in service code                       | critical, escalate | `NN-pack-only`                   |
-| ktlint, other detekt rules                                                      | minor              | `ktlint:<rule>`, `detekt:<Rule>` |
-| A rule with no entry here                                                       | minor              | its tool id                      |
+| Finding                                                                                 | Severity           | `ruleId`                         |
+| --------------------------------------------------------------------------------------- | ------------------ | -------------------------------- |
+| detekt `LongMethod`, `NestedBlockDepth`, `NoLocalFunction`, `LongParameterList`         | major              | `detekt:<Rule>`                  |
+| ArchUnit test failure (layer or dependency direction)                                   | major, escalate    | `archunit:<test name>`           |
+| New entry in `detekt-baseline.xml`                                                      | major, escalate    | `CG-baseline`                    |
+| `Double` or `Float` holding money, found by reading                                     | critical, escalate | `NN-money-decimal`               |
+| Rate, threshold, deadline or year literal in service code                               | critical, escalate | `NN-pack-only`                   |
+| `@Suppress` of a detekt shape rule (for example `LongParameterList` on a wiring method) | minor, escalate    | `CG-shape`                       |
+| ktlint, other detekt rules                                                              | minor              | `ktlint:<rule>`, `detekt:<Rule>` |
+| A rule with no entry here                                                               | minor              | its tool id                      |
 
 ## How to review
 
@@ -52,8 +53,12 @@ document-service uses no LLM and no cloud OCR. Project rule ids: `CG-layers`, `C
    reading only, at `info`.
 3. Read the reports, group by file and rule, drop what the baseline covers.
 4. Grep main sources for `Double`, `Float`, `BigDecimal` misuse in money paths, tax-looking literals and logging
-   of request bodies; add them as findings with the severities above.
+   of request bodies (not a year range that bounds an input, such as `2000..2100`, and not literals in tests or fakes: those are not tax-year logic); add them as findings with the severities above.
 5. Write the report.
+
+Never run the whole-repository `pnpm lint` or a root `gradlew build` for one folder. `pnpm contracts:check` is
+repository-wide: report only findings whose file is in the folder and name an unrelated failure in `summary.text`
+("contracts:check not clean outside this folder").
 
 ## Escalation (RA06)
 

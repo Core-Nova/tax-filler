@@ -13,11 +13,11 @@ themselves.
 
 ## Commands
 
-| What                                                                                                      | Command                                   | Where the report lands                                 |
-| --------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
-| Sleeps, real clocks, fixtures that look like personal data, quarantined or skipped tests without an owner | `pnpm test:quality`                       | console; baseline `scripts/test-quality-baseline.json` |
-| Which tests exist per service and level                                                                   | `pnpm test:inventory`                     | console                                                |
-| The same with the rest of the lint                                                                        | `pnpm lint --only test-quality --reports` | `build/reports/lint-summary.json`                      |
+| What                                                                                                                | Command                                   | Where the report lands                                 |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
+| Sleeps, real clocks, fixtures that look like personal data, quarantined or skipped tests without an owner           | `pnpm test:quality`                       | console; baseline `scripts/test-quality-baseline.json` |
+| Which tests exist per service and level: read the committed file, do not run `pnpm test:inventory` (it rewrites it) | Read `docs/engineering/test-inventory.md` | the file                                               |
+| The same with the rest of the lint                                                                                  | `pnpm lint --only test-quality --reports` | `build/reports/lint-summary.json`                      |
 
 Rule catalogue (an agent never invents a rule: a finding names a tool rule or one of these):
 [code-guidelines.md](../../../docs/engineering/code-guidelines.md) section 1 (layers: controller to service to
@@ -43,7 +43,7 @@ document-service uses no LLM and no cloud OCR. Project rule ids: `CG-layers`, `C
 
 ## How to review
 
-1. `git ls-files <folder>` for the test files; run `pnpm test:quality` and `pnpm test:inventory`.
+1. `git ls-files <folder>` for the test files; run `pnpm test:quality` (repository-wide: keep the findings under the folder) and read `docs/engineering/test-inventory.md`. Never run `pnpm test:inventory`: it writes that file.
 2. Read the output; drop what the baseline covers.
 3. Check that a changed rate or threshold has a golden case, and that an endpoint has an authorization test
    for the wrong person (the two release-blocking kinds in the testing skill).

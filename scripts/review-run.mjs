@@ -6,6 +6,8 @@
 //   node scripts/review-run.mjs --merge <report.json>... [--folder <f>] [--date <d>] [--dismissed <n>] [--redact]
 //       validates each agent report against the RA05 schema (scripts/review-report.mjs), merges them into
 //       docs/reviews/<date>-<folder with / replaced by ->.md (and .json next to it) and prints a summary.
+//       A line "dismissed: <ruleId> at <file>:<line>, reason" in a judgement agent's summary.text removes the
+//       linter's original finding and is counted (--dismissed <n> overrides the count).
 //       A report with personal-data-looking text is rejected (exit 1) unless --redact replaces those strings.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -87,6 +89,32 @@ export function reportErrors(report) {
   return [...validate(report, schema), ...personalData(report)];
 }
 
+const DISMISSAL = /dismissed:\s*(\S+)\s+at\s+(\S+?):(\d+)/g;
+const SKIPPED = /\b(not run|skipped|unavailable|not installed)\b/i;
+
+/** The "dismissed: <ruleId> at <file>:<line>" lines of the judgement agents' summaries, as {ruleId, file, line}. */
+export function dismissalsOf(reports) {
+  return reports.flatMap((r) =>
+    [...r.summary.text.matchAll(DISMISSAL)].map((m) => ({
+      ruleId: m[1],
+      file: m[2],
+      line: Number(m[3]),
+    })),
+  );
+}
+
+/** The sentences of the agents' summaries that say a tool did not run, each once. */
+export function notesOf(reports) {
+  const sentences = reports.flatMap((r) => r.summary.text.split(/(?<=[.;])\s+/));
+  return [...new Set(sentences.filter((t) => SKIPPED.test(t)).map((t) => t.trim()))];
+}
+
+/** A finding a judgement agent dismissed goes with the linter's original (same rule, file and line). */
+function dropDismissed(findings, dismissals) {
+  const gone = new Set(dismissals.map((d) => `${d.ruleId}|${d.file}|${d.line}`));
+  return findings.filter((f) => f.escalatedFrom || !gone.has(`${f.ruleId}|${f.file}|${f.line}`));
+}
+
 /** An escalated finding replaces the linter finding it refines (same file and line, `escalatedFrom` = its agent). */
 function dropRefined(findings) {
   const refined = new Set(
@@ -121,7 +149,7 @@ function summaryText({ folder, agents, counts, escalated, dismissed, notes }) {
  * Merges validated agent reports into one report object. Throws on a folder mismatch; invalid reports are the
  * caller's to reject first (see reportErrors).
  */
-export function mergeReports(reports, { folder, date, dismissed = 0 } = {}) {
+export function mergeReports(reports, { folder, date, dismissed } = {}) {
   const folders = new Set(reports.map((r) => r.folder));
   const dates = new Set(reports.map((r) => r.date));
   if (folders.size > 1)
@@ -130,18 +158,26 @@ export function mergeReports(reports, { folder, date, dismissed = 0 } = {}) {
   const resolvedDate = date ?? [...dates].sort().at(-1);
   if (!resolvedFolder || !resolvedDate)
     throw new Error('folder and date are needed when there are no reports');
-  const findings = dropRefined(reports.flatMap((r) => r.findings)).sort(byPosition);
+  const dismissals = dismissalsOf(reports);
+  const findings = dropDismissed(dropRefined(reports.flatMap((r) => r.findings)), dismissals).sort(
+    byPosition,
+  );
   const agents = [...new Set(reports.flatMap((r) => r.summary.agents))];
   const counts = countBySeverity(findings);
-  const notes = reports
-    .map((r) => r.summary.text)
-    .filter((t) => /skipped|not run|unavailable/i.test(t));
+  const notes = notesOf(reports);
   const escalated = findings.filter((f) => f.escalatedFrom).length;
   return {
     folder: resolvedFolder,
     date: resolvedDate,
     summary: {
-      text: summaryText({ folder: resolvedFolder, agents, counts, escalated, dismissed, notes }),
+      text: summaryText({
+        folder: resolvedFolder,
+        agents,
+        counts,
+        escalated,
+        dismissed: dismissed ?? dismissals.length,
+        notes,
+      }),
       counts,
       agents,
     },
@@ -285,7 +321,8 @@ function merge(argv) {
     merged = mergeReports(reports, {
       folder: option(argv, '--folder'),
       date: option(argv, '--date') ?? (reports.length > 0 ? undefined : today),
-      dismissed: Number(option(argv, '--dismissed') ?? 0),
+      dismissed:
+        option(argv, '--dismissed') === undefined ? undefined : Number(option(argv, '--dismissed')),
     });
   } catch (error) {
     return fail(error.message);

@@ -11,12 +11,12 @@ Used by the `python-linter` agent (Haiku 5.5, read-only). Covers `*.py` below `s
 
 ## Commands
 
-| What                                                                                               | Command                                                                   | Where the report lands                                              |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| ruff (rule families in `pyproject.toml`, incl. `PLR`, `S`, `C90`), code shape, baseline comparison | `pnpm lint:python`                                                        | console                                                             |
-| Layers (import-linter contracts)                                                                   | `uv run --with import-linter lint-imports` in `services/document-service` | console                                                             |
-| ruff as SARIF                                                                                      | `pnpm lint --only ruff --reports`                                         | `build/reports/sarif/ruff.sarif`, `build/reports/lint-summary.json` |
-| Code shape alone                                                                                   | `node scripts/run.mjs python-shape` (`scripts/check-code-shape.py`)       | console                                                             |
+| What                                                                                                               | Command                                                                   | Where the report lands                                              |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| ruff (rule families in `pyproject.toml`, incl. `PLR`, `S`, `C90`), code shape, baseline comparison                 | `pnpm lint:python`                                                        | console                                                             |
+| Layers (import-linter contracts); `pnpm lint:python` already runs it, run it alone only to read the contract names | `uv run --with import-linter lint-imports` in `services/document-service` | console                                                             |
+| ruff as SARIF                                                                                                      | `pnpm lint --only ruff --reports`                                         | `build/reports/sarif/ruff.sarif`, `build/reports/lint-summary.json` |
+| Code shape alone                                                                                                   | `node scripts/run.mjs python-shape` (`scripts/check-code-shape.py`)       | console                                                             |
 
 Baselines: `config/quality/python-*` and `node scripts/check-python-baseline.mjs`, which compares findings per
 rule and file; a finding above the baseline fails. `mypy` is configured but not in force yet (CE06): an error
@@ -49,7 +49,7 @@ document-service uses no LLM and no cloud OCR. Project rule ids: `CG-layers`, `C
 ## How to review
 
 1. `git ls-files <folder>` for scope.
-2. Run `pnpm lint:python` and the import-linter command. Without `uv` say so in `summary.text`.
+2. Run `pnpm lint:python` (ruff, code shape, then the baseline check with strict ruff, mypy and the import-linter contracts: its last lines count findings against the baselines, "all in the baseline" is a pass). Without `uv` say so in `summary.text`.
 3. Group by file and rule, drop what the baseline covers.
 4. Grep for imports of LLM or cloud OCR clients, `float(` near amounts, `logging`/`print` of document text,
    and `# noqa` / `# type: ignore` that excuse a shape rule.

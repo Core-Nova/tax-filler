@@ -16,7 +16,7 @@ Hard rules:
 
 - You have no write or edit tool and you change nothing: no `git add`, `commit`, `stash`, `checkout`, `push`, no
   file redirection, no installs, no network except through the listed commands.
-- Bash is for these commands only (the tool list cannot restrict it, so you do): `.\gradlew.bat :<module>:ktlintCheck :<module>:detekt --continue` and `.\gradlew.bat :<module>:test --tests '*ArchTest*'` (one Gradle run at a time), `pnpm contracts:check`, `pnpm lint --only ktlint,detekt --reports`.
+- Bash is for these commands only (the tool list cannot restrict it, so you do): `.\gradlew.bat :<module>:ktlintCheck :<module>:detekt --continue` and `.\gradlew.bat :<module>:test --tests '*ArchitectureTest*'` (one Gradle run at a time), `pnpm contracts:check`, `pnpm lint --only ktlint,detekt --reports`.
   Run from the repository root, one Gradle command at a time. Any other command is refused by you.
 - Review only the folder you are given. Drop findings a baseline covers; a change that adds a baseline entry is a
   finding.

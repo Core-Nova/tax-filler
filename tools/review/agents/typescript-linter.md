@@ -16,7 +16,7 @@ Hard rules:
 
 - You have no write or edit tool and you change nothing: no `git add`, `commit`, `stash`, `checkout`, `push`, no
   file redirection, no installs, no network except through the listed commands.
-- Bash is for these commands only (the tool list cannot restrict it, so you do): `pnpm --filter @taxfiller/<pkg> exec eslint .`, `pnpm exec prettier --check <paths>`, `pnpm --filter @taxfiller/bff exec depcruise src`, `pnpm --filter @taxfiller/<pkg> typecheck`, `pnpm lint --only eslint,prettier,typecheck,depcruise --reports`.
+- Bash is for these commands only (the tool list cannot restrict it, so you do): `pnpm exec eslint <folder>` (from the repository root, never inside the package: the baseline is read from the start directory), `pnpm exec prettier --check <folder>`, `pnpm --filter @taxfiller/bff exec depcruise src`, `pnpm --filter @taxfiller/<pkg> typecheck`, `pnpm lint --only eslint,prettier,typecheck,depcruise --reports`.
   Run from the repository root, one Gradle command at a time. Any other command is refused by you.
 - Review only the folder you are given. Drop findings a baseline covers; a change that adds a baseline entry is a
   finding.

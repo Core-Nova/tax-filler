@@ -34,12 +34,12 @@ Both are installed into `.claude/` (section 8). The two Sonnet agents have skill
 
 | Agent                   | Folders and types covered                                                                                                                                                              | Model                            | Tools (read-only, plus)                                                                                                                                                                                               | Skill                 |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `kotlin-linter`         | `services/*` (REST service, rules engine, gateway config excluded), `libs/*`, `jurisdictions/*`: `*.kt`, `*.kts`                                                                       | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `.\gradlew.bat :<module>:ktlintCheck :<module>:detekt :<module>:test --tests '*ArchTest*'` (ktlint, detekt, ArchUnit), `pnpm contracts:check`                                                       | `review-kotlin`       |
-| `typescript-linter`     | `apps/bff` (BFF), `apps/client`, `apps/admin` (client app), `packages/*` (library): `*.ts`, `*.tsx`, `*.js`, `*.mjs`                                                                   | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm --filter @taxfiller/<pkg> exec eslint .`, `pnpm exec prettier --check <paths>`, `pnpm --filter @taxfiller/bff exec depcruise src`                                                             | `review-typescript`   |
+| `kotlin-linter`         | `services/*` (REST service, rules engine, gateway config excluded), `libs/*`, `jurisdictions/*`: `*.kt`, `*.kts`                                                                       | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `.\gradlew.bat :<module>:ktlintCheck :<module>:detekt :<module>:test --tests '*ArchitectureTest*'` (ktlint, detekt, ArchUnit), `pnpm contracts:check`                                               | `review-kotlin`       |
+| `typescript-linter`     | `apps/bff` (BFF), `apps/client`, `apps/admin` (client app), `packages/*` (library): `*.ts`, `*.tsx`, `*.js`, `*.mjs`                                                                   | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm exec eslint <folder>` (from the root), `pnpm exec prettier --check <folder>`, `pnpm --filter @taxfiller/bff exec depcruise src`                                                               | `review-typescript`   |
 | `python-linter`         | `services/document-service` (REST service and worker): `*.py`                                                                                                                          | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm lint:python` (ruff, `scripts/check-code-shape.py`), `uv run --with import-linter lint-imports` in the service folder                                                                          | `review-python`       |
 | `shell-linter`          | `scripts/` (scripts type) and every tracked `*.sh`                                                                                                                                     | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm lint:shell` (shellcheck, shfmt, `set -euo pipefail`, LF endings, run on the Linux host through `pnpm vm`)                                                                                     | `review-shell`        |
 | `infra-linter`          | `deploy/`, `contracts/`, `.github/`, `docker-compose.yml`, `Dockerfile`s, `*.yaml`, `*.yml`, Markdown; secrets and dependencies over the whole change                                  | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm k8s:render`, `pnpm k8s:check`, `pnpm lint:docker`, `pnpm lint:k8s`, `pnpm lint:workflows`, `pnpm lint:md`, `pnpm check:secrets` (gitleaks), `pnpm scan:deps` (osv-scanner), `pnpm docs:check` | `review-infra`        |
-| `test-auditor`          | Test sources of every language: `src/test/**`, `tests/`, `*.test.*`, `*.spec.*`, `packages/e2e`                                                                                        | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm test:quality` (sleeps, real clocks, personal-data-looking fixtures, unowned skips), `pnpm test:inventory`                                                                                     | `test-audit`          |
+| `test-auditor`          | Test sources of every language: `src/test/**`, `tests/`, `*.test.*`, `*.spec.*`, `packages/e2e`                                                                                        | Haiku 5.5 (`claude-haiku-5-5`)   | Read, Grep, Glob; `pnpm test:quality` (sleeps, real clocks, personal-data-looking fixtures, unowned skips); reads `test-inventory.md`, never runs `test:inventory` (it rewrites the file)                             | `test-audit`          |
 | `architecture-reviewer` | Any folder, on escalation (section 4): layers and dependency direction, SOLID, interfaces wired in config, feature flags, authorization on `sub` and audit on `act`, contracts vs code | Sonnet 5.5 (`claude-sonnet-5-5`) | Read, Grep, Glob; `pnpm contracts:check`, `pnpm flags:check`, `pnpm docs:check`; no other command                                                                                                                     | `review-architecture` |
 | `rule-pack-reviewer`    | `services/tax-engine/src/main/resources/rulepacks/**`, `jurisdictions/*` packs and adapters, `skills/tax-law/**`, golden cases                                                         | Sonnet 5.5 (`claude-sonnet-5-5`) | Read, Grep, Glob; `pnpm rulepacks:check`, `pnpm rulepacks:golden`                                                                                                                                                     | `review-rulepack`     |
 
@@ -119,7 +119,7 @@ reported them with a note in the summary.
 
 How `/review` hands them on: the orchestrator collects the escalations blocks of all linter agents, groups them by
 `to`, starts each Sonnet agent once with only its findings (file, line, rule, message, raising agent), saves its
-report next to the others and, for each dismissal, removes the linter's original finding and counts it. At merge
+report next to the others and, for each dismissal (a `dismissed: <ruleId> at <file>:<line>, reason` line in the Sonnet agent's summary), the merge removes the linter's original finding and counts it. At merge
 (`scripts/review-run.mjs --merge`) a finding with `escalatedFrom` replaces the linter finding with the same agent,
 file and line, and the markdown report lists escalated findings under their own heading, "Escalated findings".
 The Sonnet agents return a report in the same format; they never run a build.
@@ -233,6 +233,80 @@ load new agent files. Then, in Claude Code:
 ```
 
 `/review` runs the steps of sections 3 and 4: pick (`node scripts/review-run.mjs --pick <folder>`), the agents in
-parallel, escalation, then `node scripts/review-run.mjs --merge <reports> --dismissed <n>`, which writes
+parallel, escalation, then `node scripts/review-run.mjs --merge <reports>`, which writes
 `docs/reviews/<date>-<folder>.md` and the merged `.json`. The reports of the single agents are kept in
 `build/reports/review/`. The tests of the scripts: `pnpm review:test`.
+
+## 9. Trial (RA07)
+
+Run on 2026-12-20 on three folders: `services/document-service` (Python), `services/billing-service` (Kotlin) and
+`apps/bff` (TypeScript), each with the agents `pnpm review:pick` chose (a linter, `infra-linter`, `test-auditor`)
+and, for escalations, the two Sonnet agents. A short manual review of each folder followed (main controllers,
+services and repositories against code-guidelines.md and the non-negotiables).
+
+### Results
+
+| Folder                      | Agents picked                                       | Blocker | Critical | Major | Minor | Info | Dismissed |
+| --------------------------- | --------------------------------------------------- | ------- | -------- | ----- | ----- | ---- | --------- |
+| `services/document-service` | `python-linter`, `infra-linter`, `test-auditor`     | 0       | 0        | 0     | 0     | 0    | 0         |
+| `services/billing-service`  | `kotlin-linter`, `infra-linter`, `test-auditor`     | 0       | 0        | 0     | 4     | 0    | 2         |
+| `apps/bff`                  | `typescript-linter`, `infra-linter`, `test-auditor` | 0       | 0        | 1     | 0     | 0    | 0         |
+
+The Sonnet agents were used on six escalations in billing (four findings remain, two were dismissed) and one in
+the BFF. The BFF folder held another change's uncommitted work during the trial (a new route and its test);
+it was reviewed as it stood, read-only.
+
+### Notable true findings
+
+- `apps/bff/src/routes/firmStatementMatching.ts` (depcruise `routes-only-through-services`): a route imports a type
+  from `clients/records`; `pnpm lint` fails on it today. Only route that does. Confirmed by the architecture agent.
+- `services/billing-service/.../config/BillingProperties.kt` (`NN-pack-only`): default VAT rates are literals in
+  configuration with no source or validity date; overridable and marked `[verify]`, so downgraded to minor.
+- `services/billing-service/.../config/BillingConfig.kt`, `SavedMethodConfig.kt`, `StatementMatchConfig.kt`
+  (`CG-shape`): three wiring methods suppress `LongParameterList`; the guideline has no exemption for wiring (decide:
+  parameter objects, or write the exemption down).
+- `contracts/permissions/endpoints.md` (`pnpm contracts:check`): out of date against the controllers while the
+  trial ran (another change in progress, outside the three folders), so the check was red for an unrelated reason.
+- Tooling defects found by the trial (below); the folders themselves were otherwise clean: no ruff or mypy finding
+  above baseline, 14 import-linter contracts kept, ktlint, detekt and ArchUnit green, ESLint and Prettier green.
+
+### Manual review compared with the tooling
+
+The tooling found the one gate failure (depcruise) and, through the escalation step, the three suppressions and
+the VAT default. The manual review found nothing at `major` or above that the tools missed in billing and
+document-service: `@Requires` or `@DecidedInService` on every billing endpoint but the signed webhook, a constant-time
+signature compare, no floats for money, controllers without repository imports, structured logs without document
+text. What it found that the tools do not look at, all `minor`: `process.env` read outside `config` in the BFF
+(`errorReporting.ts`, `systemVersions.ts`, `server.ts`) and in document-service (`api/version.py`,
+`errortracking/settings.py`); `console.warn` as the logger of `apps/bff/src/server.ts`; the 151 ruff and 14 mypy
+findings hidden by the Python baselines (mostly `S311`, `N815`, `TRY400`) that a reviewer never sees; a request model
+(`CreateDocument.size`) with no bound in the schema (the service checks it). The lesson: the tools are exact on what
+they check and silent on configuration discipline and on what baselines hide.
+
+### Noise and defects observed, and what was tuned
+
+| Observation                                                                                                                                                             | Change                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESLint as the skill said (`pnpm --filter <pkg> exec eslint .`) ignores the root `eslint-suppressions.json`: 1326 false errors for the BFF, 0 from the root              | `review-typescript`, `typescript-linter`: `pnpm exec eslint <folder>` from the root, with the reason; Prettier on the folder                                                                                                                                                                                                       |
+| The ArchUnit filter `'*ArchTest*'` matches no class (they are `ArchitectureTest`); Gradle would fail with "no tests found"                                              | `review-kotlin`, `kotlin-linter`, this document: `'*ArchitectureTest*'`                                                                                                                                                                                                                                                            |
+| `pnpm test:inventory` writes `docs/engineering/test-inventory.md`: a read-only agent rewrote a tracked file (reverted)                                                  | `test-audit`, `test-auditor`: read the file, never run the command                                                                                                                                                                                                                                                                 |
+| `pnpm lint --only ...` and `pnpm contracts:check` check the whole repository; the infra checks (docker, markdown, docs, secrets, k8s, osv) are not per folder           | `review-kotlin`, `review-typescript`, `review-infra`: marked repository-wide, run once and filter by folder; which infra checks apply to which folder; unrelated failures named in `summary.text`                                                                                                                                  |
+| Wiring methods with `@Suppress("LongParameterList")` are `major` in the table and were escalated three times; year bounds such as `2000..2100` look like `NN-pack-only` | `review-kotlin`: suppression row at `minor`; bounds, tests and fakes are not tax-year literals (two dismissed after escalation in the trial)                                                                                                                                                                                       |
+| `lint:python` already runs import-linter and mypy; the separate command doubled the work                                                                                | `review-python`: says what `pnpm lint:python` covers                                                                                                                                                                                                                                                                               |
+| The merge copied whole agent summaries into the report when they contained "not run" (even "not relevant"); a dismissal needed a hand-edited linter report              | `scripts/review-run.mjs`: only the sentences about skipped tools, once each; `dismissed: <ruleId> at <file>:<line>, reason` removes the linter finding and is counted (`--dismissed` only overrides); tests added; `review-architecture` and `commands/review.md` describe the form and that a refined finding keeps file and line |
+
+Pick rules were checked on the three folders and found right: every tracked `.py`, `.kt`, `.ts` and test source
+reached its agent. Known gap, left as it is: files of no agent (`*.sql` migrations, `*.json`, `*.toml`,
+`*.properties`) are not counted, so a folder of only those reports "no reviewable files".
+
+### Limits of the trial
+
+- No agent was loaded by Claude Code from `.claude/agents`: one session played every linter and Sonnet agent by
+  reading its file and skill and running only the commands they allow, so Haiku-level behaviour (whether a small
+  model follows the severity table, writes valid JSON, or runs a forbidden command) is untested. The tuning above
+  makes the instructions more exact, not proven for that model.
+- Three clean-ish folders: most severity rows and the shell, infra (k8s, osv) and rule-pack paths were not exercised;
+  `k8s:*`, `scan:deps`, `lint:workflows` and `contracts:check` per folder were not run (memory, other session on the
+  stack), and `typecheck` ran for the BFF only.
+- The BFF was changing during the trial; its counts may differ on a later run.
+- The manual review was about 30 minutes per folder in effect, read by one person, so it is no ground truth.

@@ -24,6 +24,12 @@ Used by the `infra-linter` agent (Haiku 5.5, read-only). Covers `deploy/`, `cont
 | Contracts                                      | `pnpm contracts:check`                                                            | console                                                          |
 | Several at once, with SARIF                    | `pnpm lint --only docker,k8s,workflows,markdown,secrets,contracts,docs --reports` | `build/reports/sarif/*.sarif`, `build/reports/lint-summary.json` |
 
+Every command above checks the whole repository, not a folder. For a service or app folder run once, as one
+`pnpm lint --only docker,markdown,docs,secrets --reports`, keep the findings whose file is under the folder and
+say in `summary.text` which checks were left out ("k8s not run: folder has no manifests"). `k8s:*` and `lint:k8s`
+are for `deploy/`, `lint:workflows` for `.github/`, `contracts:check` for `contracts/` and API changes, `scan:deps`
+(network, osv-scanner) only when a lockfile or build file of the folder changed. A clean run is zero findings.
+
 Overlays are generated: a finding in `deploy/k8s/overlays` is fixed in `scripts/k8s-gen-overlays.mjs`, say so in
 `suggestedFix`. Credentials are in git-ignored `*.env` files; never open or quote them.
 

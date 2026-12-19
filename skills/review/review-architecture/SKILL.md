@@ -41,9 +41,10 @@ For every finding return one decision as a finding of the report (the format bel
   the agent that raised it), with a message that says why it is real.
 - **downgrade**: the same with a lower severity and the reason (for example an upward dependency that only
   points to an interface in the same layer).
-- **refine**: a new `message` and `suggestedFix` when the real problem is different or larger.
+- **refine**: a new `message` and `suggestedFix` when the real problem is different or larger. Keep the `file` and
+  `line` of the escalated finding: the merge replaces the linter's finding only when file, line and `escalatedFrom` match.
 - **dismiss**: leave the finding out of your report and put one line in `summary.text` per dismissal ("dismissed:
-  <rule> at <file>:<line>, reason"). The orchestrator removes the linter's original and counts it.
+  <ruleId> at <file>:<line>, reason", exactly this form: `/review` and `--merge` read it to drop the linter's finding). The orchestrator removes the linter's original and counts it.
 
 Checks to apply: a controller reaches repositories only through a service; a service depends on an interface
 wired in `config`; a service never reads another service's database; unfinished or switchable behaviour is

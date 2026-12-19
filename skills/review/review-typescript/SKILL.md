@@ -11,13 +11,17 @@ Used by the `typescript-linter` agent (Haiku 5.5, read-only). Covers `*.ts`, `*.
 
 ## Commands
 
-| What                                                                                       | Command                                                                                    | Where the report lands                                                |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| ESLint (shape rules, SonarJS, import cycles, hooks, a11y, with `eslint-suppressions.json`) | `pnpm --filter @taxfiller/<pkg> exec eslint .` (the package name is in its `package.json`) | console; JSON with `pnpm exec eslint <folder> --format json`          |
-| Format                                                                                     | `pnpm exec prettier --check <paths>`                                                       | console                                                               |
-| Layers of the BFF (`routes/ -> services/ -> clients/`)                                     | `pnpm --filter @taxfiller/bff exec depcruise src`                                          | console                                                               |
-| Types                                                                                      | `pnpm --filter @taxfiller/<pkg> typecheck` where the package has the script                | console; baseline `scripts/tsc-baseline.json`                         |
-| All TypeScript checks with SARIF                                                           | `pnpm lint --only eslint,prettier,typecheck,depcruise --reports`                           | `build/reports/sarif/eslint.sarif`, `build/reports/lint-summary.json` |
+| What                                                                                       | Command                                                                     | Where the report lands                                                |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| ESLint (shape rules, SonarJS, import cycles, hooks, a11y, with `eslint-suppressions.json`) | `pnpm exec eslint <folder>` from the repository root                        | console; JSON with `pnpm exec eslint <folder> --format json`          |
+| Format                                                                                     | `pnpm exec prettier --check <folder>`                                       | console                                                               |
+| Layers of the BFF (`routes/ -> services/ -> clients/`)                                     | `pnpm --filter @taxfiller/bff exec depcruise src`                           | console                                                               |
+| Types                                                                                      | `pnpm --filter @taxfiller/<pkg> typecheck` where the package has the script | console; baseline `scripts/tsc-baseline.json`                         |
+| All packages at once, with SARIF (whole repository: not for one folder)                    | `pnpm lint --only eslint,prettier,typecheck,depcruise --reports`            | `build/reports/sarif/eslint.sarif`, `build/reports/lint-summary.json` |
+
+Run ESLint from the repository root only: `eslint-suppressions.json` is read from the directory ESLint starts in, so
+`pnpm --filter <pkg> exec eslint .` ignores the baseline and reports every frozen finding (1326 for `apps/bff` on
+2026-12-20) as new. A run that reports hundreds of findings in a folder that `pnpm lint` passes is that mistake.
 
 Baselines: `eslint-suppressions.json`, `scripts/tsc-baseline.json`, `scripts/knip-baseline.json` (unused code,
 `pnpm lint:knip`).

@@ -22,11 +22,11 @@ written are under `build/reports/review/` and `docs/reviews/` (both git-ignored)
 4. **Escalate (RA06).** Take the escalations of all linter agents, highest severity of the finding first, at most 20. For each `to` target, start `architecture-reviewer` or `rule-pack-reviewer` once with only: the findings
    escalated to it (each with file, line, rule, message, raising agent), and the instruction to read the file
    around the line and the rule text. Not the whole report. Save its report as
-   `build/reports/review/<agent>-<folder with - for />.json`. For every escalated finding the Sonnet agent
-   dismissed (a "dismissed:" line in its `summary.text`), remove the linter's original from the linter's saved
-   report and count it. Escalated findings beyond 20 stay as the linters reported them.
+   `build/reports/review/<agent>-<folder with - for />.json`. Every escalated finding the Sonnet agent
+   dismissed is a "dismissed: <ruleId> at <file>:<line>, reason" line in its `summary.text`; the merge removes the
+   linter's original and counts it, so edit nothing by hand. Escalated findings beyond 20 stay as the linters reported them.
 5. **Merge.** Run
-   `node scripts/review-run.mjs --merge <every saved report> --dismissed <n>`. It validates each report against
+   `node scripts/review-run.mjs --merge <every saved report>` (`--dismissed <n>` only to override the count). It validates each report against
    `docs/engineering/review-report.schema.json`, rejects one with personal-data-looking text (exit 1, naming the
    path), replaces a linter finding by the escalated one that refines it (same file, line and `escalatedFrom`),
    sorts by severity, file and line, and writes `docs/reviews/<date>-<folder with - for />.md` (and a `.json`
