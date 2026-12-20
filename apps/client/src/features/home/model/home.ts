@@ -6,7 +6,7 @@ export type HomeData = HomeView;
 export type StageId = HomeData['stages'][number]['id'];
 export type StageState = HomeData['stages'][number]['state'];
 /** Where "Continue" goes; `key` (question, document or detail) absent means where the person left off. */
-export type HomeNext = HomeData['next'];
+type HomeNext = HomeData['next'];
 
 /** The route "Continue" opens. The server picked the place; the client only maps it to an address. */
 export function hrefForNext(next: HomeNext): string {

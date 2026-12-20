@@ -85,7 +85,7 @@ function Status({ exported, copyOf }: Readonly<{ exported: FirmExport; copyOf: C
 }
 
 /** The card for one state of the hook: pure, so a test can hand it any export. */
-export function FirmExportView({
+function FirmExportView({
   exported,
   starting,
   linking,

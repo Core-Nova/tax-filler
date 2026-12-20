@@ -259,7 +259,6 @@
   "src/features/help/model/help.ts#SupportStatus",
   "src/features/history/components/HistoryView.tsx#HistoryViewProps",
   "src/features/home/hooks/useHome.ts#HomeLoad",
-  "src/features/home/hooks/useHomeScreen.ts#HomeScreenRead",
   "src/features/home/hooks/useReturns.ts#ReturnsState",
   "src/features/home/model/returns.ts#countryOf",
   "src/features/legal/hooks/useLegalDocument.ts#LegalState",

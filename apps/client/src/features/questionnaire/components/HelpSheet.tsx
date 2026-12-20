@@ -1,4 +1,5 @@
 import { Modal, ScrollView, View, useWindowDimensions } from 'react-native';
+import { modalAnimation } from '../../../components/modalAnimation';
 import { LinkButton, Text, Tap } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { breakpoints, fixed, radius, size, space } from '../../../theme/tokens';
@@ -29,7 +30,7 @@ export function HelpSheet({
     <Modal
       visible={visible}
       transparent
-      animationType={side ? 'fade' : 'slide'}
+      animationType={modalAnimation(side ? 'fade' : 'slide')}
       onRequestClose={onClose}
       accessibilityViewIsModal
     >

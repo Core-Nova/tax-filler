@@ -417,7 +417,7 @@ export function initialInputs(
 }
 
 /** A field the person may leave empty: the contract says `required: false` (a missing flag counts as required). */
-export function isOptionalField(f: Pick<ProposalField, 'required'>): boolean {
+function isOptionalField(f: Pick<ProposalField, 'required'>): boolean {
   return f.required === false;
 }
 

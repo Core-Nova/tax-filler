@@ -111,7 +111,7 @@ export interface ApiOptions {
 }
 
 /** Where the phone app's access token comes from (`TokenSession`); null means signed out. */
-export interface BearerSource {
+interface BearerSource {
   accessToken(): Promise<string | null>;
   renew(): Promise<string | null>;
 }

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { saveTextFile } from '../../account';
 import { legalFileName } from '../model/format';
 
-export type SaveOutcome = 'idle' | 'saved' | 'shared';
+type SaveOutcome = 'idle' | 'saved' | 'shared';
 
 /** Saves (browser download) or shares (phone) the Markdown of one legal text; a failure or a cancel changes nothing. */
 export function useLegalSave(document: string, text: LegalDocument, language: string) {

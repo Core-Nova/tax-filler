@@ -3,7 +3,7 @@ import type { PanelProblem } from '../../records';
 import type { CallNotice } from './callNotice';
 
 /** Why a firm file is confidential (V23): the firm's own mark, or evidence of an anti-money-laundering file. */
-export type ConfidentialReason = 'firm' | 'aml_evidence';
+type ConfidentialReason = 'firm' | 'aml_evidence';
 
 /** What kind of evidence a file is in an AML file (compliance.yaml `AmlDocumentRef.kind`). */
 export const AML_DOCUMENT_KINDS = [
@@ -31,7 +31,7 @@ export function confidentialOf(record: RecordEnvelope): {
 }
 
 /** An AML file the member can attach evidence to: not yet handed to approval (a locked file takes no change). */
-export interface AmlChoice {
+interface AmlChoice {
   id: string;
   version: number;
   clientId: string | undefined;

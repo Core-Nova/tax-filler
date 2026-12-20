@@ -1,7 +1,7 @@
 /** Roles for which ARIA allows aria-selected. */
 const SELECTABLE_ROLES = ['tab', 'option', 'row', 'gridcell'] as const;
 
-export type SelectedRole = 'tab' | 'option' | 'row' | 'gridcell' | 'button' | 'link';
+type SelectedRole = 'tab' | 'option' | 'row' | 'gridcell' | 'button' | 'link';
 
 /**
  * The "selected" state of a tab, option or chip for both worlds: native reads `accessibilityState`, react-native-web 0.21

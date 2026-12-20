@@ -28,7 +28,7 @@ export const TABS = [
   { name: 'more', title: 'portal.tab.more' },
 ] as const;
 
-export type PortalTabName = (typeof TABS)[number]['name'];
+type PortalTabName = (typeof TABS)[number]['name'];
 
 /** Reached from the More tab on a phone (MB13): five items fit a 375 px bar, six cut "Съобщения". */
 const PHONE_MORE_TABS: readonly PortalTabName[] = ['proposals', 'account'];

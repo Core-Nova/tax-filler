@@ -5,7 +5,7 @@ import type { FeeLetter } from '../../feeLetter';
 import { useFirm } from './FirmProvider';
 
 /** The letter of a proposal: still loading, none (404: no line changed, or the flag is off), failed, or the letter. */
-export type FeeLetterState =
+type FeeLetterState =
   | { status: 'loading' }
   | { status: 'none' }
   | { status: 'error' }

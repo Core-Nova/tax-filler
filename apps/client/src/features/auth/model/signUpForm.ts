@@ -1,5 +1,5 @@
 /** What a sign-up form can be wrong about before it is sent; `field` says where the message belongs. */
-export type SignUpProblem = {
+type SignUpProblem = {
   field: 'email' | 'password' | 'form';
   /** An `error.<code>` message key. */
   code: 'invalid_email' | 'password_too_short' | 'terms_not_accepted';
