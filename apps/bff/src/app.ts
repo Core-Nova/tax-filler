@@ -45,6 +45,7 @@ import { registerPortalInviteRoutes } from './routes/portalInvite.js';
 import { registerSignInRoutes } from './routes/signIn.js';
 import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
+import { ownBuildInfo } from './services/systemVersions.js';
 import { registerWorkspaceRoutes } from './routes/workspaces.js';
 import { registerSecurityHeaders } from './securityHeaders.js';
 import { SingleFlightSessionRefresher, oidcRenewer, sessionRenewer } from './sessionRefresh.js';
@@ -182,7 +183,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   registerAuthHook(ctx, auth);
 
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
-  registerVersionRoute(app, deps.buildInfo);
+  registerVersionRoute(app, deps.buildInfo ?? (() => ownBuildInfo(deps.config)));
   await registerOptionalRoutes(ctx, sessionRenewer(refresher, store, renewTokens, idleSeconds));
 
   registerSignInRoutes(ctx);

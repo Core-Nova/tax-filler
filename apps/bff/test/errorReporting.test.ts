@@ -57,7 +57,6 @@ function reporterWith(flagOn: boolean, fetchImpl: typeof fetch, env: Record<stri
   const reporter = buildErrorReporter(config({ ERROR_TRACKING_DSN: DSN, ...env }), {
     enabled: async () => flagOn,
     log: (entry) => drops.push(entry.reason),
-    env: { TAXFILLER_COMMIT: 'abc1234' },
     fetchImpl,
   });
   return { reporter, drops };

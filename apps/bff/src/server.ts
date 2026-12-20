@@ -30,7 +30,7 @@ import {
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
-import { SystemVersionsService } from './services/systemVersions.js';
+import { SystemVersionsService, ownBuildInfo } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpLegalClient } from './clients/legal.js';
 import { LegalService } from './services/legal.js';
@@ -96,21 +96,23 @@ import {
   telemetrySettings,
 } from './telemetry.js';
 import { ERROR_REPORTING_FLAG, buildErrorReporter } from './errorReporting.js';
+import { JsonLineLogger, type Logger } from './logging/logger.js';
 import { buildProductAnalytics } from './productAnalytics.js';
 import { PRODUCT_ANALYTICS_FLAG } from './services/productAnalytics.js';
 
 const config = loadConfig();
+const logger: Logger = new JsonLineLogger();
 // C20: OpenTelemetry traces only when OTEL_EXPORTER_OTLP_ENDPOINT (or ..._TRACES_ENDPOINT) is set
-const tracingSettings = telemetrySettings(process.env);
+const tracingSettings = telemetrySettings(config);
 const tracing = tracingSettings ? startTelemetry(tracingSettings) : NO_TELEMETRY;
 configureTelemetry(tracing);
-configureDownstream(downstreamSettings(config, (entry) => console.warn(JSON.stringify(entry))));
+configureDownstream(downstreamSettings(config, (entry) => logger.warn(entry)));
 const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2, enableReadyCheck: true });
-const flags = await buildClientFlagService(config, (message) => console.warn(message));
+const flags = await buildClientFlagService(config, (msg) => logger.warn({ msg }));
 // OP01: GlitchTip reports only with ERROR_TRACKING_DSN set (empty by default) and while ops.error_reporting is on
 const errorReporter = buildErrorReporter(config, {
   enabled: () => flags.enabled(ERROR_REPORTING_FLAG),
-  log: (entry) => console.warn(JSON.stringify(entry)),
+  log: (entry) => logger.warn(entry),
 });
 // a crash is reported on a best-effort basis: the monitor does not change Node's behaviour (the process still exits)
 process.on('uncaughtExceptionMonitor', (error) => {
@@ -158,7 +160,7 @@ const portalHub = new FirmEventHub(new PortalChatAccess(), {
 const portalAccess = new RedisPortalAccessStore(redis);
 let bus: NatsFirmBus | undefined;
 if (config.NATS_URL) {
-  const log = (entry: object) => console.warn(JSON.stringify(entry));
+  const log = (entry: object) => logger.warn(entry);
   void NatsFirmBus.connect(config.NATS_URL, log, {
     user: config.NATS_USER,
     password: config.NATS_PASSWORD,
@@ -287,7 +289,7 @@ const app = await buildApp({
     records: new RecordProxy(firmUpstream),
     screens: new FirmScreenService(firmUpstream, {
       timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
-      log: (entry) => console.warn(JSON.stringify({ msg: 'firm screen part failed', ...entry })),
+      log: (entry) => logger.warn({ msg: 'firm screen part failed', ...entry }),
     }),
     account: new FirmAccountService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
     events: { hub },
@@ -346,6 +348,7 @@ const app = await buildApp({
         { name: 'admin-service', baseUrl: config.ADMIN_URL },
       ],
       config.VERSION_ENVIRONMENT ?? config.FLAGS_ENVIRONMENT,
+      () => ownBuildInfo(config),
     ),
     proxy: new AdminProxyService(
       new HttpAdminFlagsClient(config.ADMIN_URL),

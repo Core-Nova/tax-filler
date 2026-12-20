@@ -1,13 +1,16 @@
+import type { Config } from '../config.js';
 import type { VersionClient, VersionTarget } from '../clients/version.js';
 import type { BuildInfo, ServiceVersion, SystemVersions } from '../models/version.js';
 
 /** The BFF's own build, from the environment it was built or deployed with (never from the source). */
-export function ownBuildInfo(env: NodeJS.ProcessEnv = process.env): BuildInfo {
+export function ownBuildInfo(
+  config: Pick<Config, 'TAXFILLER_VERSION' | 'TAXFILLER_COMMIT' | 'TAXFILLER_BUILT_AT'>,
+): BuildInfo {
   return {
     service: 'bff',
-    version: env.TAXFILLER_VERSION || 'dev',
-    commit: env.TAXFILLER_COMMIT || 'unknown',
-    builtAt: env.TAXFILLER_BUILT_AT || 'unknown',
+    version: config.TAXFILLER_VERSION,
+    commit: config.TAXFILLER_COMMIT,
+    builtAt: config.TAXFILLER_BUILT_AT,
   };
 }
 
@@ -28,7 +31,7 @@ export class SystemVersionsService {
     private client: VersionClient,
     private targets: VersionTarget[],
     private environment: string,
-    private own: () => BuildInfo = ownBuildInfo,
+    private own: () => BuildInfo,
   ) {}
 
   async collect(): Promise<SystemVersions> {

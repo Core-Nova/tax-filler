@@ -14,7 +14,6 @@ export interface ErrorReportingWiring {
   /** The flag, read through the flag client at every report. */
   enabled: () => Promise<boolean>;
   log: (entry: { msg: string; reason: string }) => void;
-  env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
 }
 
@@ -36,11 +35,10 @@ export function buildErrorReporter(config: Config, wiring: ErrorReportingWiring)
     wiring.log({ msg: 'error reporting off', reason: 'patterns' });
     return NO_ERROR_REPORTER;
   }
-  const env = wiring.env ?? process.env;
   return new ScrubbingErrorReporter(
     {
       environment: config.VERSION_ENVIRONMENT ?? config.FLAGS_ENVIRONMENT,
-      release: env.TAXFILLER_COMMIT || 'unknown',
+      release: config.TAXFILLER_COMMIT,
       service: 'bff',
       maxPerMinute: config.ERROR_TRACKING_MAX_PER_MINUTE,
     },

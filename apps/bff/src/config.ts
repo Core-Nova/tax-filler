@@ -126,6 +126,24 @@ const Schema = z.object({
   SESSION_IDLE_MINUTES: z.coerce.number().int().positive().default(30),
   SESSION_MAX_HOURS: z.coerce.number().int().positive().default(12),
   LOG_LEVEL: z.string().default('info'),
+  /** This build, answered by `GET /version` and sent as the release of an error report; set by the image build or the deployment. */
+  TAXFILLER_VERSION: z
+    .string()
+    .default('')
+    .transform((v) => v || 'dev'),
+  TAXFILLER_COMMIT: z
+    .string()
+    .default('')
+    .transform((v) => v || 'unknown'),
+  TAXFILLER_BUILT_AT: z
+    .string()
+    .default('')
+    .transform((v) => v || 'unknown'),
+  /** C20: the standard OpenTelemetry variables; traces start only with an endpoint (see telemetry.ts). */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.string().optional(),
+  OTEL_TRACES_SAMPLER_ARG: z.string().optional(),
+  OTEL_SERVICE_NAME: z.string().optional(),
   /**
    * OP01: GlitchTip DSN for reports of unexpected errors. Empty (the default): no reporter is created and no network
    * call is made. Set, reports are still sent only while the flag `ops.error_reporting` is on. From a Secret only.

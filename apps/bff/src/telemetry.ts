@@ -72,9 +72,20 @@ function blankToUndefined(value: string | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+/** The OpenTelemetry variables the settings read (a subset of the validated config). */
+export type TelemetryEnv = Partial<
+  Record<
+    | 'OTEL_EXPORTER_OTLP_ENDPOINT'
+    | 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT'
+    | 'OTEL_TRACES_SAMPLER_ARG'
+    | 'OTEL_SERVICE_NAME',
+    string | undefined
+  >
+>;
+
 /** The settings from the standard OpenTelemetry variables; undefined (tracing off) without an endpoint. */
 export function telemetrySettings(
-  env: Record<string, string | undefined>,
+  env: TelemetryEnv,
   defaultName = 'bff',
 ): TelemetrySettings | undefined {
   const base = blankToUndefined(env.OTEL_EXPORTER_OTLP_ENDPOINT);

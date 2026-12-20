@@ -95,18 +95,20 @@ describe('SystemVersionsService', () => {
 
 describe('ownBuildInfo', () => {
   it('defaults to dev and unknown, and reads the environment otherwise', () => {
-    expect(ownBuildInfo({})).toEqual({
+    expect(ownBuildInfo(loadConfig({}))).toEqual({
       service: 'bff',
       version: 'dev',
       commit: 'unknown',
       builtAt: 'unknown',
     });
     expect(
-      ownBuildInfo({
-        TAXFILLER_VERSION: '2.0.0',
-        TAXFILLER_COMMIT: 'abc',
-        TAXFILLER_BUILT_AT: BUILT,
-      }),
+      ownBuildInfo(
+        loadConfig({
+          TAXFILLER_VERSION: '2.0.0',
+          TAXFILLER_COMMIT: 'abc',
+          TAXFILLER_BUILT_AT: BUILT,
+        }),
+      ),
     ).toEqual({ service: 'bff', version: '2.0.0', commit: 'abc', builtAt: BUILT });
   });
 });
