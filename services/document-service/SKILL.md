@@ -591,11 +591,27 @@ serves old versions over HTTP yet.
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
-`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.closed` (retention clock).
+`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.closed` (retention clock).
 On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
 `taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.
 A failure in any step naks; the step is repeatable (M14).
+
+**`case.deleted` (V33).** filing-service publishes it (stream FILING) when a draft case is purged (V17). The worker
+(`docscan.events.casedeleted`, durable `document-case-deleted`) deletes every document with that `caseId`: objects in S3
+(originals, page images), the `document` rows with their `extraction` and `extraction_version` rows (cascade) and
+unfinished upload rows (`awaiting_upload`; there is no other session table). It reuses the deletion steps of a deleted
+user (`services/retention.py`, `_delete_documents`: objects first, then rows). Payload ids only; a `taxpayerId`, when the
+event has one, narrows the deletion to that owner (a personal case has none: case ids are server-made UUIDs). Other
+cases, other taxpayers' documents and **firm files** are untouched: firm files are in `firm_file` and its tables, which
+have no case column and are never queried by this path, so a taxpayer case id cannot match them (they keep their own
+retention, AF28). The taxpayer's data key stays (the account lives on). No flag: like `user.deleted`, a deletion that
+follows another service's deletion is not switchable; the publisher is behind `privacy.draft_purge`. Idempotent: a
+redelivery or a case with nothing finds no rows and acknowledges; a database or storage failure naks (5 s) and repeats;
+an unreadable payload (not JSON, no UUID `caseId`) is terminated. Logs hold the case id and a count; the counter
+`docscan_case_documents_deleted_total` is on the worker's `/metrics`. Not published: `document.deleted` (as for a deleted
+user). A file the browser puts to a pre-signed URL after its row was deleted leaves one orphan object (the row is gone,
+so it is never completed); a case id written in upper case by a client does not match the canonical one.
 
 ## Quality targets (measured on the golden set, per doc type)
 

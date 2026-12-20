@@ -9,6 +9,7 @@ Durable JetStream consumers:
     ``document-scan``) for one release; see ``Settings.legacy_scan_subject``.
   * ``user.deleted``   - delete every document of that user (originals, page images, rows), then
     publish ``user.erasure_completed`` and ack; a failure naks and the whole step repeats.
+  * ``case.deleted`` (V33) - delete the documents of that case (docscan.events.casedeleted).
   * firm access (AX11) - ``identity.member.*`` and ``practice.*`` events feed the access projection
     of firm files (docscan.firm.consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
@@ -48,6 +49,7 @@ from docscan.errortracking import (
     install,
     report_error,
 )
+from docscan.events.casedeleted import CaseDeletedConsumer
 from docscan.events.metrics import record_stop, serve_metrics
 from docscan.firm.config import (
     build_access_follower,
@@ -198,11 +200,15 @@ class Worker:
         metrics = asyncio.create_task(serve_metrics(self.s, self.scan_pending, self._stop))
         access = AccessConsumer(self.s, self.bus, build_access_follower(self.s, self.db))
         await access.setup()
+        cases = CaseDeletedConsumer(self.s, self.bus, self.db, self.storage)  # V33
+        await cases.setup()
+        case_deleted = asyncio.create_task(self._loop(cases.poll))
         firm_access = asyncio.create_task(self._loop(access.poll))
         try:
             await self._loop(self.poll_scan)
         finally:
             firm_access.cancel()
+            case_deleted.cancel()
             sweeper.cancel()
             binner.cancel()
             exporter.cancel()

@@ -57,6 +57,14 @@ class Settings:
     identity_stream_subjects: str = field(
         default_factory=lambda: _env("IDENTITY_STREAM_SUBJECTS", "user.>")
     )
+    # V33: filing-service's FILING stream; the worker follows ``case.deleted`` on it
+    filing_stream: str = field(default_factory=lambda: _env("FILING_STREAM", "FILING"))
+    case_deleted_subject: str = field(
+        default_factory=lambda: _env("CASE_DELETED_SUBJECT", "case.deleted")
+    )
+    filing_stream_subjects: str = field(
+        default_factory=lambda: _env("FILING_STREAM_SUBJECTS", "case.>")
+    )
     consumer_prefix: str = field(default_factory=lambda: _env("CONSUMER_PREFIX", "document"))
     # CY14: the worker also drains the old country-less subject (as BG) until this is switched off
     scan_legacy_subject: bool = field(

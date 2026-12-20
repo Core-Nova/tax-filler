@@ -89,6 +89,9 @@ def settings() -> Settings:
         user_deleted_subject=f"t{u}.user.deleted",
         erasure_completed_subject=f"t{u}.user.erasure_completed",
         identity_stream_subjects=f"t{u}.user.>",
+        filing_stream=f"FIL_{u}",
+        case_deleted_subject=f"t{u}.case.deleted",
+        filing_stream_subjects=f"t{u}.case.>",
         consumer_prefix=f"c{u}",
         audit_stream=f"AUD_{u}",
         audit_subject_prefix=f"t{u}.audit",
@@ -115,6 +118,7 @@ async def comps(settings, rsa_key) -> Components:
         for name in (
             settings.stream,
             settings.identity_stream,
+            settings.filing_stream,
             settings.audit_stream,
             settings.search_stream,
             settings.grants_stream,

@@ -55,6 +55,11 @@ keys:
     { type: string, default: 'user.erasure_completed', binding: env, reader: docscan/config.py }
   IDENTITY_STREAM_SUBJECTS:
     { type: string, default: 'user.>', binding: env, reader: docscan/config.py }
+  FILING_STREAM: { type: string, default: 'FILING', binding: env, reader: docscan/config.py }
+  CASE_DELETED_SUBJECT:
+    { type: string, default: 'case.deleted', binding: env, reader: docscan/config.py }
+  FILING_STREAM_SUBJECTS:
+    { type: string, default: 'case.>', binding: env, reader: docscan/config.py }
   CONSUMER_PREFIX: { type: string, default: 'document', binding: env, reader: docscan/config.py }
   SCAN_LEGACY_SUBJECT: { type: boolean, default: 'true', binding: env, reader: docscan/config.py }
   METRICS_PORT: { type: int, default: '0', binding: env, reader: docscan/config.py }

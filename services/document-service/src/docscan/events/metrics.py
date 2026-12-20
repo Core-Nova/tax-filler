@@ -11,6 +11,8 @@ KEDA's ``prometheus`` scaler can scale ``document-worker-<cc>`` on it (``sum(doc
 port with no worker endpoint. The figure holds counts only: no document, user or file name.
 ``docscan_scan_stopped_total{country,cause}`` counts scans the sandbox stopped (``timeout``,
 ``crash``) since the worker started, whether the job was tried again or not.
+``docscan_case_documents_deleted_total`` counts the documents removed after a
+``case.deleted`` (V33).
 A failed read of NATS answers 503 so the scaler keeps the last replica count.
 """
 
@@ -52,6 +54,20 @@ def stopped_counts() -> dict[str, int]:
         return dict(_stopped)
 
 
+CASE_HELP = (
+    "# HELP docscan_case_documents_deleted_total Documents deleted because their case was.\n"
+    "# TYPE docscan_case_documents_deleted_total counter\n"
+)
+_case_documents = 0
+
+
+def record_case_documents(count: int) -> None:
+    """V33: count the documents removed after a ``case.deleted``. A number only."""
+    global _case_documents  # noqa: PLW0603 - a process-wide counter, like ``_stopped``
+    with _stopped_lock:
+        _case_documents += count
+
+
 def render(country: str, pending: int) -> str:
     lines = [f'docscan_scan_pending{{country="{country}"}} {pending}\n']
     counts = stopped_counts()
@@ -59,6 +75,8 @@ def render(country: str, pending: int) -> str:
         lines.append(STOPPED_HELP)
     for cause, n in sorted(counts.items()):
         lines.append(f'docscan_scan_stopped_total{{country="{country}",cause="{cause}"}} {n}\n')
+    if _case_documents:
+        lines.append(CASE_HELP + f"docscan_case_documents_deleted_total {_case_documents}\n")
     return PENDING_HELP + "".join(lines)
 
 

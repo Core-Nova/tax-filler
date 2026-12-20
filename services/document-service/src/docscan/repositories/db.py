@@ -295,6 +295,16 @@ class Database:
         with self.pool.connection() as c:
             return c.execute("select * from document where owner_id = %s", (owner_id,)).fetchall()
 
+    def documents_of_case(self, case_id: str, owner_id: str | None = None) -> list[dict[str, Any]]:
+        """Every document of one case (upload rows included); ``owner_id`` narrows it to that
+        taxpayer's documents when the caller knows the owner."""
+        sql, args = "select * from document where case_id = %s", [case_id]
+        if owner_id is not None:
+            sql += " and owner_id = %s"
+            args.append(owner_id)
+        with self.pool.connection() as c:
+            return c.execute(sql, args).fetchall()
+
     def stale_uploads(
         self, older_than_seconds: int, now: datetime | None = None
     ) -> list[dict[str, Any]]:

@@ -898,6 +898,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/caseDeleted' }
     title: billing-service frees the slot of a case deleted before preparation (AC08; durable `billing-filing-case-deleted`; published since V17 by the draft purge, which deletes only personal cases)
+  documentService_receiveCaseDeleted:
+    action: receive
+    channel: { $ref: '#/channels/caseDeleted' }
+    title: document-service worker deletes the documents of a deleted case (V33; durable `document-case-deleted`, stream FILING; originals and page images in S3, document rows with extractions and versions, unfinished upload rows; other cases and firm files stay; a `taxpayerId` in the payload narrows it to that owner; no flag, a deletion that follows another service's deletion is not switchable; idempotent, an unreadable payload is terminated)
   billing-service_receiveDocumentStatementImported:
     action: receive
     channel: { $ref: '#/channels/documentStatementImported' }
