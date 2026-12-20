@@ -49,6 +49,9 @@ fun interface FeatureFlags {
 
         /** AF41c: the firm's own statement lines matched to its invoices; off, the event is not taken and the routes answer 404. */
         const val STATEMENT_MATCHING = "billing.statement_matching"
+
+        /** V14: a person's paid plans and the withdrawal function; off, the `/v1/plan-purchases` routes answer 404. Key: the account. */
+        const val WITHDRAWAL = "billing.withdrawal"
     }
 }
 

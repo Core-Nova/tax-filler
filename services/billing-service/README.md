@@ -50,6 +50,7 @@ the webhook is signed with a made-up key.
 | `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                               | identity-service, asked who belongs to a workspace (client slots, AC08)        |
 | `BILLING_FLAGS_ENABLED`                                    | empty                                                                 | Flags on for everyone here, e.g. `firm.billing` (default off: 404)             |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                     | `http://localhost:8081/...`                                           | Token verification                                                             |
+| `taxfiller.billing.plans.*` (no variable)                  | no plan; 14 days, Europe/Sofia; text versions `2026-12`               | V14: plans on offer and the withdrawal period and text versions `[verify]` (README, "Paid plans and withdrawal") |
 
 ## Layout
 
@@ -65,7 +66,36 @@ series, `JdbcPaymentRepository`, `JdbcSettingsRepository`, `JdbcPortalRepository
 ports, payments, `InvoiceMath`, `InvoicePolicy`, problems), `mapper/`, `event/` (outbox events, consumers, relay and
 sweep timers), `config/`.
 Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`; V6:
-`requires_action`, `authentication_failed`, `action_url`).
+`requires_action`, `authentication_failed`, `action_url`; V7: `plan_purchase`). Paid plans and withdrawal (V14):
+`PlanPurchaseController`, `PlanPurchaseService`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`,
+`PlanPurchaseConfig`.
+
+## Paid plans and withdrawal (V14)
+
+Behind `billing.withdrawal` (`BILLING_FLAGS_ENABLED=billing.withdrawal`); rules in [SKILL.md](SKILL.md). Configuration
+(`application.yml`, `taxfiller.billing.plans`), all `[verify]` until a lawyer has checked them:
+
+- `catalogue.<key>.price` (decimal, the currency of the purchase year) and `catalogue.<key>.term-days`: none set; the owner
+  prices the plans.
+- `withdrawal.period-days` (14), `withdrawal.zone` (Europe/Sofia): the period ends at the end of the 14th day after the
+  day the contract was made.
+- `withdrawal.request-versions`, `acknowledgement-versions`, `statement-versions` (`2026-12`): the versions of the texts
+  the client shows (the express request to start early, the acknowledgement about the right of withdrawal, the
+  withdrawal statement). Add a version here when a text changes; any other version is refused.
+
+What the confirmations on a durable medium need (notification-service, not built): a consumer of
+`billing.plan.purchased.v1` and `billing.plan.withdrawn.v1` that looks up the account's address and language at send
+time and sends, without delay:
+
+- `plan_purchase_confirmed`: the plan, the day the contract was made, the last day of withdrawal (`withdrawalEndsAt`
+  minus one second, Sofia date) and, when `earlyStart`, that the person asked for the service to start at once and
+  acknowledged that the right ends once the service is performed in full (with both text versions); a link to the
+  account page with the withdrawal function and to the terms (Annex 1 model form).
+- `plan_withdrawal_received`: confirmation that the withdrawal statement (its version) was received on `receivedAt`
+  (date), that any refund is paid within 14 days by the means used (`refundDue`), and a link to the account page.
+
+Both carry dates, versions and links only (the `date`, `version` and `link` kinds of contracts/events/notify.md); the
+refund amount is not in the event: the account page reads it from `GET /v1/plan-purchases`.
 
 ## The sandbox provider (OP14)
 

@@ -597,6 +597,18 @@ channels:
       A firm invoice was credited: its credit note (`creditNoteId`, numbered in the same series) was issued and the invoice is `credited`. Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingFirmInvoiceCredited' }
+  billingPlanPurchased:
+    address: billing.plan.purchased.v1
+    description: |
+      A person bought a paid plan (V14, flag `billing.withdrawal`): the contract was made at `concludedAt`, the right of withdrawal runs until `withdrawalEndsAt` (exclusive, `[verify]` ЗЗП чл. 50) and the service starts at `serviceStartsAt`. With `earlyStart` the person expressly asked that the service start within the withdrawal period and acknowledged what that means for the right of withdrawal (ЗЗП чл. 55, 57 `[verify]`): both with the version of their text and the time billing-service received them. Meant for notification-service to confirm the contract and the request and acknowledgement on a durable medium (e-mail; consumer not built yet, see services/billing-service/SKILL.md). Published by billing-service through its outbox. Account event (no firm): ids, codes, versions and times only, never the price, a name or an address. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingPlanPurchased' }
+  billingPlanWithdrawn:
+    address: billing.plan.withdrawn.v1
+    description: |
+      The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail; consumer not built yet). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times only. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingPlanWithdrawn' }
   documentReceived:
     address: document.received
     description: |
@@ -1752,6 +1764,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/billingFirmInvoiceCredited' }
     title: insights-service consumes billing.firm_invoice.credited.v1 (AX12; durable `insights-billing-firm-invoice-credited`)
+  billing-service_publishBillingPlanPurchased:
+    action: send
+    channel: { $ref: '#/channels/billingPlanPurchased' }
+    title: billing-service publishes billing.plan.purchased.v1 (V14, outbox; Nats-Msg-Id = eventId)
+  billing-service_publishBillingPlanWithdrawn:
+    action: send
+    channel: { $ref: '#/channels/billingPlanWithdrawn' }
+    title: billing-service publishes billing.plan.withdrawn.v1 (V14, outbox; Nats-Msg-Id = eventId)
   document-service_publishDocumentReceived:
     action: send
     channel: { $ref: '#/channels/documentReceived' }
@@ -2384,6 +2404,16 @@ components:
       name: billing.firm_invoice.credited.v1
       summary: "A firm invoice was credited with a credit note. Published by billing-service through its outbox (AX10)."
       payload: { $ref: '#/components/schemas/BillingFirmInvoiceCredited' }
+    BillingPlanPurchased:
+      x-schema-version: 1
+      name: billing.plan.purchased.v1
+      summary: "A person bought a paid plan, with or without an early start. Published by billing-service through its outbox (V14)."
+      payload: { $ref: '#/components/schemas/BillingPlanPurchased' }
+    BillingPlanWithdrawn:
+      x-schema-version: 1
+      name: billing.plan.withdrawn.v1
+      summary: "A person withdrew from a paid plan's contract online. Published by billing-service through its outbox (V14)."
+      payload: { $ref: '#/components/schemas/BillingPlanWithdrawn' }
     DocumentReceived:
       x-schema-version: 1
       name: document.received
@@ -3474,6 +3504,41 @@ components:
         invoiceId: { type: string, format: uuid, description: The invoice that was credited }
         clientId: { type: string, format: uuid }
         creditNoteId: { type: string, format: uuid }
+    BillingPlanPurchased:
+      type: object
+      description: "A person bought a paid plan (V14). Ids, codes, versions and times only; never the price, a name or an address."
+      required: [eventId, occurredAt, accountId, purchaseId, planKey, concludedAt, withdrawalEndsAt, serviceStartsAt, earlyStart]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        accountId: { type: string, format: uuid, description: The account the plan belongs to (token `sub`); the e-mail goes to its address }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`' }
+        purchaseId: { type: string, format: uuid }
+        planKey: { type: string }
+        concludedAt: { type: string, format: date-time, description: When the contract was made }
+        withdrawalEndsAt: { type: string, format: date-time, description: 'The withdrawal period ends at this instant (exclusive) `[verify]`' }
+        serviceStartsAt: { type: string, format: date-time }
+        earlyStart: { type: boolean, description: The person asked for an early start and acknowledged its effect on the right of withdrawal }
+        earlyStartRequestVersion: { type: string, description: 'Version of the express request text (only with `earlyStart`)' }
+        earlyStartRequestedAt: { type: string, format: date-time }
+        acknowledgementVersion: { type: string, description: 'Version of the acknowledgement text (only with `earlyStart`)' }
+        acknowledgedAt: { type: string, format: date-time }
+    BillingPlanWithdrawn:
+      type: object
+      description: "A person withdrew from a paid plan's contract with the online withdrawal statement (V14). Never an amount."
+      required: [eventId, occurredAt, accountId, purchaseId, planKey, statementVersion, receivedAt, refundDue]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        accountId: { type: string, format: uuid, description: The account the plan belongs to (token `sub`) }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`' }
+        purchaseId: { type: string, format: uuid }
+        planKey: { type: string }
+        statementVersion: { type: string, description: The version of the withdrawal statement text the person confirmed }
+        receivedAt: { type: string, format: date-time, description: When billing-service received the statement }
+        refundDue: { type: boolean, description: Whether a refund is owed (its amount is never in an event) }
     DocumentReceived:
       type: object
       description: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."

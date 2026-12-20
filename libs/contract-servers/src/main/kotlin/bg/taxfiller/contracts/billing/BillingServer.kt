@@ -185,6 +185,12 @@ interface ListPaymentsEndpoint {
     ): PaymentPage
 }
 
+/** `GET /v1/plan-purchases` of billing-service (`listPlanPurchases`). */
+interface ListPlanPurchasesEndpoint {
+    @GetMapping("/plan-purchases")
+    fun listPlanPurchases(): PlanPurchaseList
+}
+
 /** `GET /v1/record-kinds` of billing-service (`listRecordKinds`). */
 interface ListRecordKindsEndpoint {
     @GetMapping("/record-kinds")
@@ -296,6 +302,16 @@ interface ProposeStatementMatchesEndpoint {
     ): StatementMatchList
 }
 
+/** `POST /v1/plan-purchases` of billing-service (`purchasePlan`). */
+interface PurchasePlanEndpoint {
+    @PostMapping("/plan-purchases")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun purchasePlan(
+        @RequestBody request: PlanPurchaseInput,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): PlanPurchase
+}
+
 /** `POST /v1/invoices/{id}/payments` of billing-service (`recordInvoicePayment`). */
 interface RecordInvoicePaymentEndpoint {
     @PostMapping("/invoices/{id}/payments")
@@ -388,4 +404,13 @@ interface UpdateInvoiceEndpoint {
         @RequestBody request: InvoiceData,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<Invoice>
+}
+
+/** `POST /v1/plan-purchases/{id}/withdrawal` of billing-service (`withdrawFromPlan`). */
+interface WithdrawFromPlanEndpoint {
+    @PostMapping("/plan-purchases/{id}/withdrawal")
+    fun withdrawFromPlan(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: PlanWithdrawalInput,
+    ): PlanPurchase
 }

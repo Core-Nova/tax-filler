@@ -1,6 +1,6 @@
 ---
 name: svc-billing-service
-description: Contract and rules for billing-service — the firm invoicing module (AX10; invoices of a firm to its client groups with lines from engagements' fees and extra work, VAT per line, Bulgarian numbering per firm from the firm's first number, issue and lock, credit notes instead of edits, extra work and write-offs; payments by hand and from the payment provider's signed webhook, the portal's invoices and checkout, reminders, the overdue sweep, the firm's billing settings and pause on overdue; the issued, paid, overdue and credited events that work-service and others read) and the platform billing module still to come (plans, checkout, payment webhooks, accountant subscriptions). Use when changing invoices, numbering, VAT, credit notes, extra work, payment providers or the paid/unpaid gate before filing.
+description: Contract and rules for billing-service — a person's paid plan purchases with the early-start request, acknowledgement and online withdrawal (V14), the firm invoicing module (AX10; invoices of a firm to its client groups with lines from engagements' fees and extra work, VAT per line, Bulgarian numbering per firm from the firm's first number, issue and lock, credit notes instead of edits, extra work and write-offs; payments by hand and from the payment provider's signed webhook, the portal's invoices and checkout, reminders, the overdue sweep, the firm's billing settings and pause on overdue; the issued, paid, overdue and credited events that work-service and others read) and the platform billing module still to come (plans, checkout, payment webhooks, accountant subscriptions). Use when changing invoices, numbering, VAT, credit notes, extra work, payment providers or the paid/unpaid gate before filing.
 ---
 
 # billing-service
@@ -276,9 +276,56 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   before the access check; the webhook checks the checkout's firm itself). `BILLING_FLAGS_ENABLED=firm.billing` turns it
   on until the service reads admin-service's snapshot.
 
+## Paid plans and the right of withdrawal (V14, flag `billing.withdrawal`)
+
+The first part of platform billing: a person's paid plan purchase with the consumer's withdrawal rights (ЗЗП чл. 50,
+52а, 55, 57 `[verify]`; terms of service 7.3, 7.4 and Annex 1; legal review TOS1). Built before the first paid plan; no
+money moves here (the platform checkout below is still to come). Code: `PlanPurchaseController` ->
+`PlanPurchaseService` (+ `PlanPurchaseRules`) -> `JdbcPlanPurchaseRepository`; `WithdrawalMath` (pure);
+`OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, beans, `PlanWithdrawalFlagGate`). Table `plan_purchase` (V7).
+
+- **Whose.** The account: the token `sub` is the holder (authorised on it, `account.manage` on `self`, in person, so a
+  delegate's token is 403); `purchased_by` / `withdrawn_by` keep `act.sub`, else `sub`, for the audit trail. Forced RLS on
+  `holder_id` through `app.firm_id` bound to the account id (as the slot tables bind a workspace id); another account's
+  purchase is 404. These routes are outside `firm.billing` (`FlagConfig` leaves `/v1/plan-purchases/**` out); their own
+  gate is `billing.withdrawal` (default off, targeting key = the account).
+- **Buying** (`POST /v1/plan-purchases`, `Idempotency-Key`): `{planKey, expressRequest?: {textVersion},
+  withdrawalAcknowledgement?: {textVersion}}`. The plan comes from `taxfiller.billing.plans.catalogue` (price decimal in the
+  currency of the purchase year, `currency-since`; `term-days`); none is priced in `application.yml` until the owner
+  decides (400 `unknown_plan`). The two consents go together (one alone: 400 `required` on the other) and name a version
+  the service knows (`plans.withdrawal.request-versions`, `acknowledgement-versions`; else 400 `unknown_version`); each is
+  recorded with that version and the time the service received it. **Without them (the default, law-neutral)** the
+  service starts only when the withdrawal period ends (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds
+  the whole price; with them the service starts at once. Answers 201 with the purchase; a retry answers the first one.
+- **Period** `[verify]`: ends at the end of the `period-days`th (14) day after the day the contract was made, in the
+  calendar of `plans.withdrawal.zone` (Europe/Sofia); `withdrawalEndsAt` is that instant (exclusive). `canWithdraw` in
+  every answer: active and within the period now.
+- **Withdrawing** (`POST /v1/plan-purchases/{id}/withdrawal`, `{statementVersion}`, a version of
+  `plans.withdrawal.statement-versions`): within the period the purchase becomes `withdrawn` with the statement version,
+  the time received, who sent it and the refund; after it 409 `withdrawal_period_over`. A second statement answers the
+  first (the row is locked `for update`, so two at once give one record and one event). Refund `[verify]`: the whole
+  price without an early start; with one, the price less price x served time / the plan's term (the term stored with
+  the purchase), half up to cents, never below 0 (ЗЗП чл. 55, ал. 5 read as time served; the owner may choose another
+  measure). The refund is recorded only: paying it back (within 14 days, by the means used) is the platform checkout's job.
+- **Lists** (`GET /v1/plan-purchases`): the account's purchases, newest first, at most 100.
+- **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund):
+  `billing.plan.purchased.v1` (`accountId`, `actorId`, `purchaseId`, `planKey`, `concludedAt`, `withdrawalEndsAt`,
+  `serviceStartsAt`, `earlyStart`, and with it `earlyStartRequestVersion`, `earlyStartRequestedAt`,
+  `acknowledgementVersion`, `acknowledgedAt`) and `billing.plan.withdrawn.v1` (`accountId`, `actorId`, `purchaseId`,
+  `planKey`, `statementVersion`, `receivedAt`, `refundDue`). They are the hook for the confirmations on a durable medium:
+  notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
+  does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
+- Not built: the client screen and BFF routes, the notification consumer and templates, the platform checkout (payment
+  and refund), marking a plan performed in full (after which the right ends, ЗЗП чл. 57, т. 1), prices.
+- Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
+  versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
+  last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
+  `EventContractTest` (both events against the catalogue).
+
 ## Platform billing (design, a later module)
 
-The platform's own checkout for taxpayers and accountant plans; not built, not in billing.yaml.
+The platform's own checkout for taxpayers and accountant plans; not built, not in billing.yaml (except the plan
+purchases and withdrawal above).
 
 - Product catalogue and prices per season, in EUR; checkout sessions; webhook handling; payment state per case.
 - Accountant plans: subscription with a number of client cases included.

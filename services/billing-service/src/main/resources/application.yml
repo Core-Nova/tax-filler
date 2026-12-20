@@ -46,6 +46,21 @@ taxfiller:
     currency-since:
       '1999': BGN
       '2026': EUR
+    plans:
+      # V14 (flag billing.withdrawal): a person's paid plans, data until the platform's product catalogue exists. Price
+      # is decimal, in the currency of the purchase year (currency-since); term-days is what the price covers (a refund
+      # after an early start is the price less the part of the term served). No plan is priced yet: the owner sets them.
+      catalogue: {}
+      withdrawal:
+        # [verify] ЗЗП чл. 50: 14 days from the day the contract is made, counted in this zone's calendar
+        period-days: 14
+        zone: Europe/Sofia
+        # [verify] the versions of the texts the client shows: the express request to start within the period, the
+        # acknowledgement about the right of withdrawal (ЗЗП чл. 57, т. 1) and the withdrawal statement (ЗЗП чл. 52а).
+        # Any other version is refused, so every record names a text that exists. Add a version when its text changes.
+        request-versions: '2026-12'
+        acknowledgement-versions: '2026-12'
+        statement-versions: '2026-12'
     outbox:
       # publishes billing.* events and audit.decision.v1 records written in the change's transaction
       relay-enabled: ${BILLING_OUTBOX_RELAY_ENABLED:true}

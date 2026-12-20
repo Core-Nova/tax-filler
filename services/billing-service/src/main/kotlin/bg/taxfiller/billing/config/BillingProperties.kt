@@ -27,7 +27,32 @@ data class BillingProperties(
     val flags: Flags = Flags(),
     /** First year of each currency of invoices and extra work, from the country's packs' `pack.yaml` (CY06). */
     val currencySince: Map<Int, String> = emptyMap(),
+    val plans: Plans = Plans(),
 ) {
+    /**
+     * A person's paid plans and the right of withdrawal (V14, flag `billing.withdrawal`). The plans are data until the
+     * platform's product catalogue exists; the withdrawal values are `[verify]` against ЗЗП чл. 50, 52а, 55, 57.
+     */
+    data class Plans(
+        /** Plans on offer by key: the price (decimal, in the currency of the purchase year) and the term it covers. */
+        val catalogue: Map<String, Plan> = emptyMap(),
+        val withdrawal: Withdrawal = Withdrawal(),
+    ) {
+        data class Plan(
+            val price: String = "0",
+            val termDays: Long = 365,
+        )
+
+        /** `[verify]`: the period in days, the calendar's zone and the versions of the texts a person can be shown. */
+        data class Withdrawal(
+            val periodDays: Long = 14,
+            val zone: String = "Europe/Sofia",
+            val requestVersions: List<String> = emptyList(),
+            val acknowledgementVersions: List<String> = emptyList(),
+            val statementVersions: List<String> = emptyList(),
+        )
+    }
+
     /** The payment provider portal checkouts go to and its webhook (`/v1/webhooks/payments/{provider}`). */
     data class Payments(
         /**

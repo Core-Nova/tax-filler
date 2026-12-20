@@ -5,6 +5,11 @@ import bg.taxfiller.billing.event.InvoiceFacts
 import bg.taxfiller.billing.event.InvoiceSearchFacts
 import bg.taxfiller.billing.event.NotifyCommand
 import bg.taxfiller.billing.event.OutboxBillingEventRecorder
+import bg.taxfiller.billing.event.OutboxPlanEventRecorder
+import bg.taxfiller.billing.event.PlanEventSubjects
+import bg.taxfiller.billing.model.EarlyStart
+import bg.taxfiller.billing.model.PlanPurchase
+import bg.taxfiller.billing.model.PlanWithdrawal
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.SearchEvents
@@ -14,6 +19,7 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -71,6 +77,32 @@ class EventContractTest {
             NotifyCommand(firm, "billing.invoice.overdue", listOf(id().toString()), mapOf("invoiceId" to id().toString())),
         )
         assertAllValid(SearchEvents.DOC_UPSERTED, SearchEvents.DOC_REMOVED, "notify.requested")
+    }
+
+    @Test
+    fun `the paid plan events match the catalogue`() {
+        val plans = OutboxPlanEventRecorder(outbox, json, Clock.fixed(now, ZoneOffset.UTC))
+        val bought =
+            PlanPurchase(
+                id(),
+                id(),
+                "test-plan",
+                BigDecimal("30.00"),
+                300,
+                "EUR",
+                PlanPurchase.ACTIVE,
+                now,
+                now.plusSeconds(1_209_600),
+                now.plusSeconds(1_209_600),
+                null,
+                actor,
+            )
+        plans.purchased(bought)
+        plans.purchased(bought.copy(earlyStart = EarlyStart("2026-12", now, "2026-12", now), serviceStartsAt = now))
+        plans.withdrawn(
+            bought.copy(status = PlanPurchase.WITHDRAWN, withdrawal = PlanWithdrawal("2026-12", now, actor, BigDecimal("30.00"))),
+        )
+        assertAllValid(PlanEventSubjects.PURCHASED, PlanEventSubjects.WITHDRAWN)
     }
 
     @Test

@@ -10,7 +10,10 @@ info:
     credit notes, extra work and write-offs (slice A); payments recorded by hand or reported by the payment provider's
     webhook, reminders, overdue detection, the portal's view and online payment of invoices, and the firm's billing
     settings (slice B, the operations tagged `payments`, `portal`, `webhooks` and `settings`). The platform's own checkout for taxpayers (services/billing-service/SKILL.md, "Platform billing") is a separate later
-    module and is not described here; both share the Bulgarian invoice rules.
+    module and is not described here; both share the Bulgarian invoice rules. Its first part is here: a person's paid
+    plan purchases with the early-start request and acknowledgement and the function to withdraw from the contract
+    (tag `plans`, V14, flag `billing.withdrawal`); those belong to the account (token `sub`), not to a firm, and sit
+    outside `firm.billing`.
 
     **Invoices.** One invoice per client group and period (`YYYY-MM`), with lines from engagements' fees in
     practice-service (`engagementId`: the service reads the fee with the caller's token), from extra work
@@ -77,6 +80,8 @@ tags:
     description: Matches between the firm's own bank statement lines and its open invoices (AF41c, flag `billing.statement_matching`)
   - name: slots
     description: A workspace's client slots per season (AC08, flag `accountant.slots`)
+  - name: plans
+    description: A person's paid plans, the early-start request and acknowledgement, and the withdrawal function (V14, flag `billing.withdrawal`)
   - name: record-kinds
     description: The lifecycles of the record types (AF52)
   - name: ops
@@ -706,6 +711,97 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/plan-purchases:
+    get:
+      tags: [plans]
+      operationId: listPlanPurchases
+      summary: The caller's paid plan purchases and their right of withdrawal (V14)
+      description: |
+        The account's purchases (the token `sub`), newest first, at most 100. `canWithdraw` is true while the purchase is
+        `active` and the withdrawal period has not ended (`withdrawalEndsAt`): the client then shows the function
+        "Withdraw from the contract here". Flag `billing.withdrawal` (off: 404; targeting key the account).
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The purchases
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchaseList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [plans]
+      operationId: purchasePlan
+      summary: Buy a paid plan, with or without an early start (V14)
+      description: |
+        Records the contract for a plan of the configured catalogue (`taxfiller.billing.plans.catalogue`; an unknown key
+        is 400 `unknown_plan`) at the plan's price in the currency of the purchase year. ЗЗП чл. 50, 55, 57 `[verify]`:
+        `expressRequest` is the person's express request that the service start within the withdrawal period and
+        `withdrawalAcknowledgement` their acknowledgement of what that means for the right of withdrawal; each names the
+        version of the text the person ticked (a version the service does not know is 400 `unknown_version`), and the
+        service records each with the time it received it. Both or neither: one alone is 400 `required` on the other.
+        Neither is the default and is law-neutral: the service starts when the withdrawal period ends
+        (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds the whole price. With both it starts at once.
+        The period ends at the end of the 14th day `[verify]` (configured) after the day the contract was made,
+        Europe/Sofia. Publishes `billing.plan.purchased.v1` (ids, versions and times; notification-service confirms the
+        contract and the early start on a durable medium). No money moves here: the platform checkout is a later item.
+        The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanPurchaseInput' }
+      responses:
+        '201':
+          description: The purchase
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/plan-purchases/{id}/withdrawal:
+    post:
+      tags: [plans]
+      operationId: withdrawFromPlan
+      summary: Withdraw from the contract (the online withdrawal statement, V14)
+      description: |
+        The function to withdraw from the contract (ЗЗП чл. 52а `[verify]`): the account holder confirms the withdrawal
+        statement, naming the version of its text (unknown: 400 `unknown_version`). Within the period the purchase becomes
+        `withdrawn` and `withdrawal` records the version, the time received and the refund: the whole price without an
+        early start; with one, the price less the part of the plan's term served until the statement arrived (ЗЗП чл. 55,
+        ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. Sending it again
+        answers the purchase as withdrawn the first time (nothing is recorded twice). Another account's purchase: 404.
+        Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms receipt on a durable medium
+        (e-mail). The refund is recorded, not paid: the platform checkout (a later item) pays it back within 14 days.
+        Flag `billing.withdrawal` (off: 404).
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanWithdrawalInput' }
+      responses:
+        '200':
+          description: The purchase, withdrawn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/statement-matching/settings:
     get:
@@ -1585,6 +1681,66 @@ components:
       required: [count]
       properties:
         count: { type: integer, minimum: 0, maximum: 100000 }
+    TextConsent:
+      type: object
+      description: The version of the text the person ticked; the service records the time it received it
+      required: [textVersion]
+      properties:
+        textVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', example: '2026-12' }
+    PlanPurchaseInput:
+      type: object
+      description: |
+        `expressRequest` is the express request that the service start within the withdrawal period;
+        `withdrawalAcknowledgement` the acknowledgement that the right of withdrawal ends once the service is performed
+        in full and that a withdrawal before then pays for what was served. Both or neither.
+      required: [planKey]
+      properties:
+        planKey: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,59}$', description: A plan of the configured catalogue }
+        expressRequest: { $ref: '#/components/schemas/TextConsent' }
+        withdrawalAcknowledgement: { $ref: '#/components/schemas/TextConsent' }
+    PlanWithdrawalInput:
+      type: object
+      required: [statementVersion]
+      properties:
+        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: The version of the withdrawal statement text the person confirmed, example: '2026-12' }
+    PlanEarlyStart:
+      type: object
+      description: The express request and the acknowledgement as recorded
+      required: [requestVersion, requestedAt, acknowledgementVersion, acknowledgedAt]
+      properties:
+        requestVersion: { type: string }
+        requestedAt: { type: string, format: date-time }
+        acknowledgementVersion: { type: string }
+        acknowledgedAt: { type: string, format: date-time }
+    PlanWithdrawal:
+      type: object
+      description: The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout)
+      required: [statementVersion, receivedAt, refund]
+      properties:
+        statementVersion: { type: string }
+        receivedAt: { type: string, format: date-time }
+        refund: { $ref: '#/components/schemas/Money' }
+    PlanPurchase:
+      type: object
+      required: [id, planKey, price, status, concludedAt, withdrawalEndsAt, serviceStartsAt, canWithdraw]
+      properties:
+        id: { type: string, format: uuid }
+        planKey: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+        status: { type: string, description: '`active` or `withdrawn` (an open enum)', example: active }
+        concludedAt: { type: string, format: date-time, description: When the contract was made }
+        withdrawalEndsAt: { type: string, format: date-time, description: 'The withdrawal period ends at this instant (exclusive) `[verify]`' }
+        serviceStartsAt: { type: string, format: date-time, description: 'At once with an early start, else when the withdrawal period ends' }
+        canWithdraw: { type: boolean, description: Active and within the withdrawal period now }
+        earlyStart: { $ref: '#/components/schemas/PlanEarlyStart' }
+        withdrawal: { $ref: '#/components/schemas/PlanWithdrawal' }
+    PlanPurchaseList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlanPurchase' }
     BillingSettings:
       type: object
       properties:

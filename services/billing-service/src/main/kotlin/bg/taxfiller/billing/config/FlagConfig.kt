@@ -94,7 +94,10 @@ class SlotsFlagGate(
     }
 }
 
-/** The flags `firm.billing` and `accountant.slots`: the configured snapshot, the OpenFeature client over it and the gate on every `/v1` route. */
+/**
+ * The flags `firm.billing` and `accountant.slots`: the configured snapshot, the OpenFeature client over it and the gate
+ * on every `/v1` route (a person's plans, V14, sit behind `billing.withdrawal` in [PlanPurchaseConfig] instead).
+ */
 @Configuration
 class FlagConfig {
     @Bean
@@ -120,7 +123,7 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(WEBHOOKS, SLOT_ROUTES)
+                    .excludePathPatterns(WEBHOOKS, SLOT_ROUTES, PlanPurchaseConfig.ROUTES)
                     .order(Ordered.HIGHEST_PRECEDENCE)
                 registry
                     .addInterceptor(SlotsFlagGate(flags))

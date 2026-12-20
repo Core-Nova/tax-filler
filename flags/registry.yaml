@@ -457,6 +457,17 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # V14: a person's paid plans with the express request and acknowledgement for an early start, and the function to
+  # withdraw from the contract online (ЗЗП чл. 50, 52а, 55, 57 [verify]). Off, /v1/plan-purchases answers 404. Read by
+  # billing-service (BILLING_FLAGS_ENABLED). Targeting key is the account. Needed before the first paid plan.
+  billing.withdrawal:
+    description: billing-service records paid plan purchases with the early-start request and acknowledgement and takes withdrawal statements online
+    owner: billing
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX11): notification-service's catalogue path; off, `notify.requested` commands are acknowledged and
   # counted (`flag_off`) but nothing is sent, and every /v1/notifications route answers 404. Targeting key is the firm.
   firm.notifications:

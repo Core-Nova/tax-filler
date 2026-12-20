@@ -1,0 +1,69 @@
+package bg.taxfiller.billing.dto
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import jakarta.validation.Valid
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
+import java.time.Instant
+import java.util.UUID
+
+// V14 schemas of contracts/openapi/billing.yaml: a person's paid plans and the right of withdrawal. Versions and times
+// only: never a name, an address or payment details.
+
+private const val PLAN_KEY = "^[a-z0-9][a-z0-9_-]{0,59}$"
+private const val TEXT_VERSION = "^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$"
+
+/** `TextConsent`: the version of the text the person ticked (the time is the service's, when it received it). */
+data class TextConsentInput(
+    @field:NotNull @field:Pattern(regexp = TEXT_VERSION) val textVersion: String? = null,
+)
+
+/**
+ * `PlanPurchaseInput`: the plan and, for an early start, the express request and the acknowledgement (both or
+ * neither; neither is the default: the service starts when the withdrawal period has ended).
+ */
+data class PlanPurchaseInput(
+    @field:NotNull @field:Pattern(regexp = PLAN_KEY) val planKey: String? = null,
+    @field:Valid val expressRequest: TextConsentInput? = null,
+    @field:Valid val withdrawalAcknowledgement: TextConsentInput? = null,
+)
+
+/** `PlanWithdrawalInput`: the version of the withdrawal statement the person confirmed. */
+data class PlanWithdrawalInput(
+    @field:NotNull @field:Pattern(regexp = TEXT_VERSION) val statementVersion: String? = null,
+)
+
+/** `PlanEarlyStart`: what was recorded of the express request and the acknowledgement. */
+data class PlanEarlyStartData(
+    val requestVersion: String,
+    val requestedAt: Instant,
+    val acknowledgementVersion: String,
+    val acknowledgedAt: Instant,
+)
+
+/** `PlanWithdrawal`: the statement as received and the refund it gives. */
+data class PlanWithdrawalData(
+    val statementVersion: String,
+    val receivedAt: Instant,
+    val refund: MoneyData,
+)
+
+/** `PlanPurchase`: one purchase of a paid plan and the state of its right of withdrawal. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PlanPurchaseData(
+    val id: UUID,
+    val planKey: String,
+    val price: MoneyData,
+    val status: String,
+    val concludedAt: Instant,
+    val withdrawalEndsAt: Instant,
+    val serviceStartsAt: Instant,
+    val canWithdraw: Boolean,
+    val earlyStart: PlanEarlyStartData? = null,
+    val withdrawal: PlanWithdrawalData? = null,
+)
+
+/** `PlanPurchaseList`: the account's purchases, newest first. */
+data class PlanPurchaseList(
+    val items: List<PlanPurchaseData>,
+)
