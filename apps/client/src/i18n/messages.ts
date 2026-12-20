@@ -10,6 +10,7 @@ import { phoneMessages } from './phoneMessages';
 import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { consentMessages } from './consentMessages';
+import { healthConsentMessages } from './healthConsentMessages';
 import { legalMessages } from './legalMessages';
 import { helpMessages } from './helpMessages';
 import { delegationMessages } from './delegationMessages';
@@ -286,6 +287,7 @@ const core = {
     ...notificationMessages.bg,
     ...phoneMessages.bg,
     ...consentMessages.bg,
+    ...healthConsentMessages.bg,
     ...legalMessages.bg,
     ...helpMessages.bg,
     ...accountantProfileMessages.bg,
@@ -555,6 +557,7 @@ const core = {
     ...notificationMessages.en,
     ...phoneMessages.en,
     ...consentMessages.en,
+    ...healthConsentMessages.en,
     ...legalMessages.en,
     ...helpMessages.en,
     ...accountantProfileMessages.en,

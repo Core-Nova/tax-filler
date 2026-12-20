@@ -133,6 +133,18 @@ describe('consent routes', () => {
     ]);
   });
 
+  it('V13: the health_data purpose goes through like any other; a delegate is refused by identity (owner in person)', async () => {
+    const payload = { purpose: 'health_data', version: '1', decision: 'given' };
+    await app.inject({ method: 'POST', url: URL_, headers, payload });
+    expect(identity.calls).toEqual([
+      { op: 'decideConsent', args: [{ ...payload, channel: 'web' }] },
+    ]);
+    identity.answer = { status: 403, body: { code: 'owner_in_person_required' } };
+    const refused = await app.inject({ method: 'POST', url: URL_, headers, payload });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json<{ code: string }>().code).toBe('owner_in_person_required');
+  });
+
   it('refuses a body with unknown fields or a bad decision before identity is called', async () => {
     for (const payload of [
       { purpose: 'terms', version: '1', decision: 'given', channel: 'app' },

@@ -7,6 +7,7 @@ export type { ConsentPurpose, Consents };
 const PURPOSE_NAMES: Record<string, MessageKey> = {
   terms: 'consents.purpose.terms',
   privacy: 'consents.purpose.privacy',
+  health_data: 'consents.purpose.health_data',
 };
 
 const STATUS_NAMES: Record<ConsentPurpose['status'], MessageKey> = {

@@ -1,9 +1,11 @@
 import { ActivityIndicator, View } from 'react-native';
+import { DangerAction } from '../../../components/ConfirmDialog';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import type { Language } from '../../../i18n/messages';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
 import type { ConsentsState } from '../hooks/useConsents';
 import {
   type ConsentPurpose,
@@ -14,6 +16,7 @@ import {
   versionLabel,
 } from '../model/consents';
 import { formatWhen } from '../model/format';
+import { HEALTH_PURPOSE } from '../model/healthConsent';
 
 export interface ConsentsSectionProps {
   state: ConsentsState;
@@ -35,6 +38,44 @@ function detailLine(
   return p.decidedAt
     ? `${version} ${fill(t('consents.when'), { when: formatWhen(p.decidedAt, lang) })}`
     : version;
+}
+
+/**
+ * The withdraw button. For health data (V13) it asks first and says what withdrawing does: the disability answers of
+ * unfiled returns are deleted and such a return goes back to in progress.
+ */
+function WithdrawAction({
+  purpose,
+  name,
+  busy,
+  onDecide,
+}: { purpose: ConsentPurpose; name: string } & Pick<ConsentsSectionProps, 'busy' | 'onDecide'>) {
+  const { t } = useI18n();
+  const label = fill(t('consents.withdrawLabel'), { name });
+  if (purpose.purpose === HEALTH_PURPOSE) {
+    return (
+      <DangerAction
+        testID="consent-health_data-withdraw"
+        label={label}
+        confirmLabel={t('consents.health.withdrawConfirm')}
+        title={t('consents.health.withdrawTitle')}
+        message={t('consents.health.withdrawWarning')}
+        busy={busy === purpose.purpose}
+        onConfirm={() => {
+          if (!busy) onDecide(purpose, 'withdrawn');
+        }}
+      />
+    );
+  }
+  return (
+    <SecondaryButton
+      testID={`consent-${purpose.purpose}-withdraw`}
+      label={label}
+      onPress={() => {
+        if (!busy) onDecide(purpose, 'withdrawn');
+      }}
+    />
+  );
 }
 
 function PurposeRow({
@@ -67,14 +108,11 @@ function PurposeRow({
           {t('consents.required')}
         </Text>
       ) : null}
+      {purpose.purpose === HEALTH_PURPOSE ? (
+        <Text testID="consent-health_data-description">{t('consents.health.description')}</Text>
+      ) : null}
       {canWithdraw(purpose) ? (
-        <SecondaryButton
-          testID={`consent-${purpose.purpose}-withdraw`}
-          label={fill(t('consents.withdrawLabel'), { name })}
-          onPress={() => {
-            if (!busy) onDecide(purpose, 'withdrawn');
-          }}
-        />
+        <WithdrawAction purpose={purpose} name={name} busy={busy} onDecide={onDecide} />
       ) : null}
       {canGive(purpose) ? (
         <SecondaryButton
@@ -93,6 +131,7 @@ function PurposeRow({
 export function ConsentsSection({ state, busy, error, onDecide, onRetry }: ConsentsSectionProps) {
   const { t, errorText } = useI18n();
   const colors = useColors();
+  const healthOn = useFlag('consent.health_data');
   if (state.status === 'hidden') return null;
   return (
     <View style={{ gap: space.md }} testID="consents-section">
@@ -112,9 +151,9 @@ export function ConsentsSection({ state, busy, error, onDecide, onRetry }: Conse
         </View>
       ) : null}
       {state.status === 'ready'
-        ? state.consents.purposes.map((p) => (
-            <PurposeRow key={p.purpose} purpose={p} busy={busy} onDecide={onDecide} />
-          ))
+        ? state.consents.purposes
+            .filter((p) => healthOn || p.purpose !== HEALTH_PURPOSE)
+            .map((p) => <PurposeRow key={p.purpose} purpose={p} busy={busy} onDecide={onDecide} />)
         : null}
       {error ? (
         <Text color={colors.error} accessibilityRole="alert" testID="consents-error">

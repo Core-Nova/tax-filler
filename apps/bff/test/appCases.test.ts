@@ -89,6 +89,12 @@ function defineCaseErrorTests(h: AppHarness) {
     h.filing.next = { status: 409, body: { code: 'case_changed' } };
     expect((await putAnswer(h, cookie, csrf)).json().code).toBe('case_changed');
 
+    // V13: a health answer without the health_data consent: the code reaches the client, which opens the consent step
+    h.filing.next = { status: 403, body: { code: 'health_consent_required' } };
+    const noConsent = await putAnswer(h, cookie, csrf);
+    expect(noConsent.statusCode).toBe(403);
+    expect(noConsent.json<{ code: string }>().code).toBe('health_consent_required');
+
     h.filing.next = { status: 404, body: { code: 'case_not_found' } };
     expect((await putAnswer(h, cookie, csrf)).statusCode).toBe(404);
 

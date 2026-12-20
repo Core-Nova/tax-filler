@@ -23,6 +23,7 @@ import {
 import type { ChildFields, DetailsResponse } from '../../../api/finishTypes';
 import { serverReliefErrors } from '../model/reliefParties';
 import { useChildForms } from './useChildForms';
+import { useDetailsHealthConsent } from './useDetailsHealthConsent';
 import { useReliefForms } from './useReliefForms';
 import { codeOf } from './useCaseData';
 
@@ -95,6 +96,7 @@ export function useDetailsForm(
   const [residenceError, setResidenceError] = useState<string | undefined>(undefined);
   const kids = useChildForms(loaded.children, loaded.childrenContext);
   const kidsShown = showChildren(loaded.childrenContext, loaded.children);
+  const health = useDetailsHealthConsent(kids, setBanner);
   const relief = useReliefForms(loaded.spouse, loaded.repairedHome, loaded.reliefContext);
 
   const setEgn = useCallback((egn: string) => setForm((f) => ({ ...f, egn })), []);
@@ -110,6 +112,18 @@ export function useDetailsForm(
     setResidence(value);
     setResidenceError(undefined);
   }, []);
+
+  /** A conflict reloads the case; a missing health-data consent opens the consent step. */
+  const handled = useCallback(
+    (e: unknown): boolean => {
+      if (e instanceof ApiError && e.status === 409) {
+        onConflict();
+        return true;
+      }
+      return health.refused(e);
+    },
+    [health, onConflict],
+  );
 
   const onSave = useCallback(async () => {
     const found = validateForm(form, loaded.maskedEgn);
@@ -130,7 +144,7 @@ export function useDetailsForm(
       await api.putDetails(caseId, toPutBody(form, loaded, edited), loaded.version);
       onSaved();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) return onConflict();
+      if (handled(e)) return;
       const list = e instanceof ApiError ? e.errors : undefined;
       setErrors(serverErrors(list));
       kids.showServerErrors(serverChildErrors(list));
@@ -149,10 +163,10 @@ export function useDetailsForm(
     caseId,
     errorText,
     form,
+    handled,
     kids,
     kidsShown,
     loaded,
-    onConflict,
     onSaved,
     relief,
     residence,
@@ -171,7 +185,8 @@ export function useDetailsForm(
     residence,
     residenceError,
     onResidence,
-    kids: kidsShown ? kids : null,
+    kids: kidsShown ? { ...kids, setFlag: health.setFlag } : null,
+    health,
     relief: relief.spouseShown || relief.homeShown ? relief : null,
   };
 }

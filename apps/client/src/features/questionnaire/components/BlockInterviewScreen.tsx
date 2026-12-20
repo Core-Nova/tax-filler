@@ -63,6 +63,7 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
         caseId={data.case.id}
         onOpenQuestion={(key) => goBackTo(router, key)}
         currency={data.case.currency}
+        {...(data.case.country ? { country: data.case.country } : {})}
         busyKeys={block.busyKeys}
         errors={block.errors}
         pageError={block.pageError}

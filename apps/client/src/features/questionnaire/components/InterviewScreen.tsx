@@ -3,6 +3,7 @@ import { type Href, useRouter } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
 import { isSupportedSchema } from '../../../interview/logic';
 import type { InterviewResponse } from '../../../interview/types';
+import { HealthConsentGate } from '../../account';
 import { useFlag } from '../../flags/useFlag';
 import { usesBlockPage } from '../model/blockPage';
 import { type Load, useInterviewStep } from '../hooks/useInterviewStep';
@@ -71,21 +72,31 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
       caseId={data.case.id}
       currency={data.case.currency}
     >
-      <QuestionScreen
-        step={data.step}
+      <HealthConsentGate
         question={question}
-        currency={data.case.currency}
-        caseId={data.case.id}
-        onOpenQuestion={(key) => void goTo(key)}
-        stored={step.pendingValue ?? data.currentValue}
-        busy={busy}
+        country={data.case.country}
         serverError={serverError}
-        saveState={step.saveState}
-        onRetrySave={() => void step.retrySave()}
-        onSubmit={(v) => void submit(v)}
-        onGoBack={() => void goBack()}
-        onHome={home}
-      />
+        layout="screen"
+        onDecline={(none) => (none === null ? void goBack() : void submit(none))}
+      >
+        {(shownError) => (
+          <QuestionScreen
+            step={data.step}
+            question={question}
+            currency={data.case.currency}
+            caseId={data.case.id}
+            onOpenQuestion={(key) => void goTo(key)}
+            stored={step.pendingValue ?? data.currentValue}
+            busy={busy}
+            serverError={shownError}
+            saveState={step.saveState}
+            onRetrySave={() => void step.retrySave()}
+            onSubmit={(v) => void submit(v)}
+            onGoBack={() => void goBack()}
+            onHome={home}
+          />
+        )}
+      </HealthConsentGate>
     </SectionBreakGate>
   );
 }

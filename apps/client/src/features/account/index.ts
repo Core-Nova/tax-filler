@@ -1,2 +1,7 @@
 export { formatWhen } from './model/format';
 export { saveTextFile } from './api/saveFile';
+// V13: the health-data consent step before a disability question or a disabled child
+export { HealthConsentGate } from './components/HealthConsentGate';
+export { HealthConsentStep } from './components/HealthConsentStep';
+export { useHealthConsent } from './hooks/useHealthConsent';
+export { HEALTH_CONSENT_REQUIRED } from './model/healthConsent';

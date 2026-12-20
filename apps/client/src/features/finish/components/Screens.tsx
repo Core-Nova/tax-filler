@@ -7,6 +7,7 @@ import { CorrectionSection } from '../../corrections/components/CorrectionSectio
 import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loaders';
 import { runApprove, runPrepare } from '../api/prepare';
 import { useCaseData } from '../hooks/useCaseData';
+import { HealthConsentStep } from '../../account';
 import { useDetailsForm } from '../hooks/useDetailsForm';
 import { fieldForKey } from '../model/details';
 import { toggleTicked } from '../model/review';
@@ -44,6 +45,18 @@ function DetailsForm({
     router.replace((await nextAfter(api, caseId)) as Href);
   }, [api, caseId, router]);
   const form = useDetailsForm(resp, caseId, () => void onSaved(), onConflict);
+  if (form.health.open) {
+    return (
+      <HealthConsentStep
+        layout="screen"
+        ownerOnly={form.health.ownerOnly}
+        saving={form.health.saving}
+        error={form.health.error}
+        onAgree={form.health.agree}
+        onDecline={form.health.decline}
+      />
+    );
+  }
   return (
     <DetailsView
       form={form.form}

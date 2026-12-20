@@ -131,6 +131,13 @@ describe('details', () => {
     expect(res.body).not.toContain(person.egn);
   });
 
+  it('V13: a disabled child without the health_data consent is 403 with its code', async () => {
+    filing.by.putDetails = { status: 403, body: { code: 'health_consent_required' } };
+    const res = await app.inject({ method: 'PUT', url: `${base}/details`, payload: {}, headers });
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ code: string }>().code).toBe('health_consent_required');
+  });
+
   it('relays a stale version as 409 case_changed', async () => {
     filing.by.putDetails = { status: 409, body: { code: 'case_changed' } };
     const res = await app.inject({ method: 'PUT', url: `${base}/details`, payload: {}, headers });

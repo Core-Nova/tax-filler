@@ -82,6 +82,12 @@ export function useChildForms(stored: readonly ChildFields[], ctx: ChildrenConte
     setErrors({});
   }, []);
 
+  /** Takes the disability mark off every child (the person declined the health-data consent). */
+  const clearDisabled = useCallback(() => {
+    setForms((list) => list.map((f) => (f.disabled ? { ...f, disabled: false } : f)));
+    setErrors({});
+  }, []);
+
   const toggle = useCallback(
     (key: string) => setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key])),
     [],
@@ -109,7 +115,19 @@ export function useChildForms(stored: readonly ChildFields[], ctx: ChildrenConte
     [forms],
   );
 
-  return { forms, errors, open, add, setText, setFlag, remove, toggle, validate, showServerErrors };
+  return {
+    forms,
+    errors,
+    open,
+    add,
+    setText,
+    setFlag,
+    remove,
+    toggle,
+    clearDisabled,
+    validate,
+    showServerErrors,
+  };
 }
 
 export type ChildFormsState = ReturnType<typeof useChildForms>;

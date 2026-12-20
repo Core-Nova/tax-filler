@@ -6,6 +6,7 @@ import { localText } from '../../../interview/logic';
 import type { AnswerValue, BlockPage, Question, Step } from '../../../interview/types';
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
+import { HealthConsentGate } from '../../account';
 import { useFlag } from '../../flags/useFlag';
 import { useFrameMode } from '../hooks/useFrameMode';
 import { useInterviewFrame } from './useInterviewFrame';
@@ -21,6 +22,8 @@ export interface BlockPageScreenProps {
   step: Step;
   page: BlockPage;
   currency: string;
+  /** The case's country (the health-data consent step knows its questions by it). */
+  country?: string;
   /** The case, for the stage list and the running amount in the side panel. */
   caseId?: string;
   /** Opens an answered question (a done stage of the stage list); left out, stages are not links. */
@@ -265,17 +268,29 @@ export function BlockPageScreen(props: BlockPageScreenProps) {
           onFocus={() => setFocused(q.key)}
           style={{ gap: space.md }}
         >
-          <QuestionRenderer
-            key={q.key}
-            inline
+          <HealthConsentGate
             question={q}
-            currency={currency}
-            stored={page.values[q.key] ?? null}
+            country={props.country}
             serverError={errors[q.key]}
-            busy={busyKeys.includes(q.key)}
-            header={<PageQuestionHeading question={q} />}
-            onSubmit={(v) => props.onAnswer(q.key, v)}
-          />
+            layout="inline"
+            onDecline={(none) => {
+              if (none !== null) props.onAnswer(q.key, none);
+            }}
+          >
+            {(shownError) => (
+              <QuestionRenderer
+                key={q.key}
+                inline
+                question={q}
+                currency={currency}
+                stored={page.values[q.key] ?? null}
+                serverError={shownError}
+                busy={busyKeys.includes(q.key)}
+                header={<PageQuestionHeading question={q} />}
+                onSubmit={(v) => props.onAnswer(q.key, v)}
+              />
+            )}
+          </HealthConsentGate>
         </View>
       ))}
       {pageError ? (
