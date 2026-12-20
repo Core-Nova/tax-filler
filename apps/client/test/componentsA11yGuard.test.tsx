@@ -19,6 +19,7 @@ import {
   Card,
   Field,
   LinkButton,
+  ButtonSpinner,
   PrimaryButton,
   SecondaryButton,
   Tap,
@@ -74,6 +75,7 @@ const MINIMAL: Record<string, () => ReactElement> = {
   ),
   Field: () => <Field label="Име" />,
   LinkButton: () => <LinkButton label="Още" onPress={noop} />,
+  ButtonSpinner: () => <ButtonSpinner color="#000000" />,
   PrimaryButton: () => <PrimaryButton label="Напред" onPress={noop} />,
   SecondaryButton: () => <SecondaryButton label="Назад" onPress={noop} />,
   Tap: () => (

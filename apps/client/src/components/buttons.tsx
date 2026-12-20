@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useColors } from '../providers';
 import { radius, size, space } from '../theme/tokens';
-import { Tap, Text } from './ui';
+import { ButtonSpinner, Tap, Text } from './ui';
 
 /**
  * The four button variants (AF48). The hierarchy: one `primary` per area, `secondary` for rows and further actions,
@@ -67,7 +67,7 @@ export function DangerButton({
     <Tap
       testID={testID}
       accessibilityRole="button"
-      {...(accessibilityLabel ? { accessibilityLabel } : {})}
+      accessibilityLabel={accessibilityLabel ?? (loading ? label : undefined)}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
       aria-busy={Boolean(loading)}
       disabled={inactive}
@@ -86,7 +86,7 @@ export function DangerButton({
       })}
     >
       {loading ? (
-        <ActivityIndicator color={colors.error} />
+        <ButtonSpinner color={colors.error} />
       ) : (
         // a11y-ok: the red label of a button, not an error message
         <Text variant={compact ? 'label' : 'answer'} color={colors.error}>

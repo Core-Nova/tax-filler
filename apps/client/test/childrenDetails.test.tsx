@@ -202,9 +202,23 @@ describe('children on Your details', () => {
       'Премахни Дете 1: Мила',
     );
     expect(screen.getByTestId('child-0-toggle').getAttribute('aria-label')).toBe(
-      'Свий Дете 1: Мила',
+      'Готово, свий Дете 1: Мила',
     );
     expect(screen.getByRole('radiogroup', { name: 'Къде живее детето?' })).toBeTruthy();
+  });
+
+  it('keeps the visible text of the toggle inside its name, open and closed, in both languages', async () => {
+    await open();
+    click('children-add');
+    const toggle = screen.getByTestId('child-0-toggle');
+    expect(toggle.textContent).toBe(messages.bg['children.done']);
+    expect(toggle.getAttribute('aria-label')).toContain(messages.bg['children.done']);
+    click('child-0-toggle');
+    const closed = screen.getByTestId('child-0-toggle');
+    expect(closed.textContent).toBe(messages.bg['children.edit']);
+    expect(closed.getAttribute('aria-label')).toContain(messages.bg['children.edit']);
+    expect(messages.en['children.doneLabel']).toContain(messages.en['children.done']);
+    expect(messages.en['children.editLabel']).toContain(messages.en['children.edit']);
   });
 });
 

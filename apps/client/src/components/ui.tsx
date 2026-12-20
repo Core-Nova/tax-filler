@@ -207,6 +207,21 @@ function ScreenBody({ scroll, children }: { scroll?: boolean | undefined; childr
   );
 }
 
+/**
+ * The spinner inside a loading button. Decorative: the button keeps its own name (its label) and says `busy`, so the
+ * spinner is hidden from assistive technology on the web (aria-hidden) and on iOS and Android.
+ */
+export function ButtonSpinner({ color }: Readonly<{ color: string }>) {
+  return (
+    <ActivityIndicator
+      color={color}
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}
+
 /** The one way forward on a screen: a pill in the brand colour, pinned to the bottom. */
 export function PrimaryButton({
   label,
@@ -233,6 +248,7 @@ export function PrimaryButton({
     <Tap
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={loading ? label : undefined}
       accessibilityState={{ disabled: Boolean(inactive), busy: Boolean(loading) }}
       aria-busy={Boolean(loading)}
       accessibilityHint={hint}
@@ -251,7 +267,7 @@ export function PrimaryButton({
       })}
     >
       {loading ? (
-        <ActivityIndicator color={colors.onBrand} />
+        <ButtonSpinner color={colors.onBrand} />
       ) : (
         <Text variant="answer" color={colors.onBrand}>
           {label}

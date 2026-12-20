@@ -36,6 +36,15 @@ describe('PrimaryButton', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('loading: keeps the label as its name and hides the spinner from assistive tech', () => {
+    renderDom(<PrimaryButton testID="go" label="Напред" loading onPress={() => undefined} />);
+    const button = screen.getByTestId('go');
+    expect(button.getAttribute('aria-label')).toBe('Напред');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    const spinner = button.querySelector('[role="progressbar"]');
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('exposes the role and the description link for assistive tech', () => {
     renderDom(
       <PrimaryButton
