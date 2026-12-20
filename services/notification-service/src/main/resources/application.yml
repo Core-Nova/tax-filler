@@ -114,6 +114,11 @@ taxfiller:
     # out only with the flag email.accountant_network (NOTIFICATION_FLAGS_ENABLED).
     case-mail:
       enabled: ${NOTIFICATION_CASE_MAIL_ENABLED:true}
+    # V17: the warning that an unfinished return will be deleted (filing-service's case.draft_expiring on the FILING
+    # stream; durable notification-case-draft-expiring; template draft_deletion_warning). No flag of its own: filing-service
+    # publishes it only behind privacy.draft_purge.
+    draft-mail:
+      enabled: ${NOTIFICATION_DRAFT_MAIL_ENABLED:true}
     # V14: confirmation e-mails for a paid plan (billing-service's billing.plan.purchased.v1 and billing.plan.withdrawn.v1
     # on the BILLING stream; durables notification-billing-plan-purchased-v1 and notification-billing-plan-withdrawn-v1).
     # No flag of their own: billing-service publishes them only behind billing.withdrawal. The dates are in zone; refund-days

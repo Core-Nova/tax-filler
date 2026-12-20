@@ -41,6 +41,13 @@ keys:
   BILLING_URL:
     { property: taxfiller.filing.slots.billing-url, type: url, default: 'http://localhost:8096' }
   FILING_FLAGS_ENABLED: { property: taxfiller.filing.flags.enabled, type: list, default: '' }
+  # V17: the draft purge (flag privacy.draft_purge); the days are proposals for the owner
+  FILING_DRAFT_PURGE_ENABLED:
+    { property: taxfiller.filing.draft.enabled, type: boolean, default: 'true' }
+  FILING_DRAFT_PERIOD_DAYS:
+    { property: taxfiller.filing.draft.period-days, type: int, default: '365' }
+  FILING_DRAFT_WARNING_DAYS:
+    { property: taxfiller.filing.draft.warning-days, type: int, default: '30' }
   # OP01c: error reports to GlitchTip (libs/web, bg.taxfiller.web.errors; ADR 0005). Empty DSN: no reporter at all; the
   # flag ops.error_reporting must also be on. Read through Spring's environment by name; set by the overlay generator
   # (scripts/k8s-gen-overlays.mjs) only for an environment with errorTracking: true.

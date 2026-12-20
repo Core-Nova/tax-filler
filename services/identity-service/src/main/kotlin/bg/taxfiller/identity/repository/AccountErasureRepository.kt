@@ -125,6 +125,7 @@ class AccountErasureRepository(
                 "account_phone",
                 "phone_verification",
                 "legal_change_notice",
+                "inactivity_warning",
             )
     }
 }

@@ -27,6 +27,8 @@ class AccountAndReminderTemplatesTest {
             "return_unfinished" to listOf("link"),
             "deadline_reminder" to listOf("date", "link"),
             "terms_changed" to listOf("date", "link", "close_link"),
+            "account_inactivity_warning" to listOf("date", "link"),
+            "draft_deletion_warning" to listOf("date", "link"),
         )
 
     /** Each link param gets its own address, so a test can tell them apart; `link` keeps [link]. */
@@ -128,5 +130,22 @@ class AccountAndReminderTemplatesTest {
         render("terms_changed", TemplateLocale.BG).text shouldContain "прекратиш договора"
         render("terms_changed", TemplateLocale.EN).html shouldContain "End the contract"
         render("terms_changed", TemplateLocale.EN).text shouldContain "end the contract"
+    }
+
+    @Test
+    fun `V17 the deletion warnings are transactional, name the day and the link, and say nothing of the content`() {
+        listOf("account_inactivity_warning", "draft_deletion_warning").forEach { name ->
+            RealTemplates.repository.find(name)!!.category shouldBe EmailCategory.TRANSACTIONAL
+            TemplateLocale.entries.forEach { locale ->
+                val out = render(name, locale)
+                out.text shouldContain "16.11.2026"
+                out.text shouldContain link
+                out.html shouldContain "href=\"$link\""
+                listOf("EGN", "ЕГН", "salary", "заплата", "employer", "работодател").forEach { out.text shouldNotContain it }
+            }
+        }
+        render("account_inactivity_warning", TemplateLocale.BG).text shouldContain "изтегли данните си"
+        render("account_inactivity_warning", TemplateLocale.EN).text shouldContain "download your data"
+        render("draft_deletion_warning", TemplateLocale.EN).text shouldContain "Your account stays"
     }
 }

@@ -113,6 +113,21 @@ tolerant readers (unknown fields and a newer `schemaVersion` ignored), hand ids 
 Tests: `CaseMailTest` (one mail per event, duplicates, flag off, own move, no address, identity away, tolerant reader, no
 address in logs), `CaseMailTemplatesTest`.
 
+## Deletion warnings (V17)
+
+- `account_inactivity_warning` (params `date`, `link`; category `transactional`): requested by identity-service through
+  `notify.email.requested` before an unused account is deleted (its SKILL, "Inactivity purge"; flag
+  `privacy.inactivity_purge` there). Nothing to build here beyond the template.
+- `draft_deletion_warning` (params `date`, `link`; category `transactional`): from filing-service's `case.draft_expiring`
+  (durable `notification-case-draft-expiring` on the FILING stream, `config/DraftExpiryMailConfig`, off with
+  `taxfiller.notification.draft-mail.enabled=false` as in tests; tolerant reader) through `DraftExpiryMailService`: the
+  address from `RecipientDirectory` at send time (none: nothing sent), the language from the preferences (else `bg`),
+  `link` `<NOTIFICATION_WEB_BASE>/return`, `messageId` `draft_deletion_warning-<eventId>`, `reason` `case.draft_expiring`;
+  through `EmailDispatchService`, so a redelivery sends nothing more. No flag of its own: filing-service publishes only
+  behind `privacy.draft_purge`, and a warning dropped here could not come back before the deletion. Not optional
+  (a deletion notice cannot be unsubscribed from). Test: `DraftExpiryMailTest`; templates in
+  `AccountAndReminderTemplatesTest`.
+
 ## Paid plan confirmations (V14)
 
 Confirmation on a durable medium for a paid plan (ЗЗП чл. 50, 52а, 55, 57 `[verify]`; all wording is a draft until a lawyer has read it). Two

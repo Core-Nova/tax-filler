@@ -34,10 +34,11 @@ class DevTemplateControllerTest {
         mvc.get("/dev/templates").andExpect {
             status { isOk() }
             jsonPath("$[*].name") { value(org.hamcrest.Matchers.hasItems("verify_email", "password_reset")) }
-            jsonPath("$[0].name") { value("approval_code") }
+            // alphabetical: account_inactivity_warning (V17) comes first
+            jsonPath("$[0].name") { value("account_inactivity_warning") }
             jsonPath("$[0].locales[0]") { value("bg") }
             jsonPath("$[0].locales[1]") { value("en") }
-            jsonPath("$[0].params[0].kind") { value("code") }
+            jsonPath("$[0].params[0].kind") { value("date") }
         }
     }
 

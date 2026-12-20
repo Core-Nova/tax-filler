@@ -1,10 +1,8 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.entity.DeletableAccountEntity
-import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.DeletionRequester
 import bg.taxfiller.identity.repository.AccountErasureRepository
-import bg.taxfiller.identity.repository.ManagedClientRepository
 import bg.taxfiller.security.authz.DenyReason
 import bg.taxfiller.web.ConflictException
 import bg.taxfiller.web.ForbiddenException
@@ -28,18 +26,14 @@ import java.time.Instant
  * deletion is refused with 409 `workspace_holds_clients` (AC06): the clients' records are not the accountant's to erase,
  * and they can neither be handed over nor deleted yet. The last active partner of a firm that has other active members is
  * refused with 409 `last_partner`; otherwise every firm membership ends like a deactivation ([MembershipErasureService]).
+ * The erasure itself is [AccountErasureService], the same path the inactivity purge (V17) takes.
  */
-@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 @Service
 class AccountDeletionService(
     private val accounts: AccountErasureRepository,
     private val encoder: PasswordEncoder,
     private val reauthentication: AccountReauthenticationService,
-    private val events: UserEventRecorder,
-    private val sessions: UserSessions,
-    private val grants: DelegationGrantService,
-    private val managedClients: ManagedClientRepository,
-    private val firms: MembershipErasureService,
+    private val erasure: AccountErasureService,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(AccountDeletionService::class.java)
@@ -61,21 +55,7 @@ class AccountDeletionService(
             throw ProblemException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Try again later")
         }
         confirmPerson(requester, account, password)
-        // AC06 (A-AC-03d): a workspace's managed clients are not the owner's to erase, and there is no transfer yet
-        if (managedClients.unclaimedInOwnWorkspace(account.id) > 0) {
-            throw ConflictException("workspace_holds_clients", "Your workspace still holds clients")
-        }
-        // AX04: the last partner of a firm with other active members hands the role on first (409 last_partner)
-        firms.requireNoFirmLeftWithoutPartner(account.id)
-        if (!accounts.markDeleted(account.id, now)) throw ConflictException("already_deleted", "This account is already deleted")
-        accounts.deleteDependents(account.id)
-        events.userDeleted(account.id, now)
-        // memberships end as a deactivation does (identity.member.deactivated.v1); absences, covers, invitations go too
-        firms.leaveAll(account.id, account.emailHash)
-        // grants given or held end with the account (identity.grant.revoked.v1 for each)
-        grants.endAllOf(account.id)
-        // in-memory sessions: ended now; access tokens already issued expire within their 10 minutes
-        sessions.revokeAll(account.id)
+        erasure.erase(account, now)
         log.info("account deleted {}", account.id)
         return now
     }

@@ -42,5 +42,12 @@ interface FeatureFlags {
 
         /** V07: the `terms_changed` e-mail before a material new version of the terms or the privacy notice applies. */
         const val EMAIL_TERMS_CHANGED = "email.terms_changed"
+
+        /**
+         * V17: the inactivity purge (warning e-mail, then deletion of accounts unused for `inactive-account.period-days`).
+         * Off (the default) until the owner has chosen the period and the privacy notice states it: nothing is warned or
+         * deleted.
+         */
+        const val INACTIVITY_PURGE = "privacy.inactivity_purge"
     }
 }

@@ -292,12 +292,24 @@ channels:
   caseDeleted:
     address: case.deleted
     description: |
-      AC08, **planned**: filing-service publishes it when a case is deleted (the owner's or a workspace's own deletion,
-      not erasure of the whole account), in the transaction of the deletion (outbox, stream FILING). Same payload as
-      `case.created`; `workspaceId` and `taxpayerId` are present on a case a workspace holds. billing-service gives the
-      client's slot back when the case had not been prepared (no `case.prepared` before it). Nothing publishes it yet.
+      AC08: filing-service publishes it when a case is deleted (not erasure of the whole account), in the transaction of
+      the deletion (outbox, stream FILING). Same payload as `case.created`; `workspaceId` and `taxpayerId` are present on
+      a case a workspace holds. billing-service gives the client's slot back when the case had not been prepared (no
+      `case.prepared` before it). V17: published by the draft purge (flag `privacy.draft_purge`), which deletes only a
+      taxpayer's own unfinished returns, so today it never carries `workspaceId`; no other deletion publishes it yet.
     messages:
       deleted: { $ref: '#/components/messages/CaseEvent' }
+  caseDraftExpiring:
+    address: case.draft_expiring
+    description: |
+      V17: a taxpayer's own unfinished return (no workspace; statuses `taxfiller.filing.draft.statuses`) has not changed
+      for `draft.period-days` minus `draft.warning-days` and will be deleted from `deleteOn` unless it changes. Outbox
+      event of filing-service (stream FILING), written in the transaction that records the warning, once per warning
+      (a change cancels it; a later period of no change warns again). Flag `privacy.draft_purge`. notification-service
+      e-mails the owner (template `draft_deletion_warning`; the address is looked up by `taxpayerId`). Ids, the year and
+      the day only.
+    messages:
+      expiring: { $ref: '#/components/messages/CaseDraftExpiring' }
   notifyEmailRequested:
     address: notify.email.requested
     description: The only way a service asks for an e-mail to be sent. Details in `contracts/events/notify.md`.
@@ -885,7 +897,7 @@ operations:
   billing-service_receiveCaseDeleted:
     action: receive
     channel: { $ref: '#/channels/caseDeleted' }
-    title: billing-service frees the slot of a case deleted before preparation (AC08; durable `billing-filing-case-deleted`; planned, nothing publishes it yet)
+    title: billing-service frees the slot of a case deleted before preparation (AC08; durable `billing-filing-case-deleted`; published since V17 by the draft purge, which deletes only personal cases)
   billing-service_receiveDocumentStatementImported:
     action: receive
     channel: { $ref: '#/channels/documentStatementImported' }
@@ -902,6 +914,18 @@ operations:
     action: send
     channel: { $ref: '#/channels/caseApproved' }
     title: filing-service, the client approved a return in person (outbox, Nats-Msg-Id = eventId)
+  filingService_publishDraftExpiring:
+    action: send
+    channel: { $ref: '#/channels/caseDraftExpiring' }
+    title: filing-service, an own unfinished return will be deleted unless it changes (V17, flag `privacy.draft_purge`; outbox, Nats-Msg-Id = eventId)
+  filingService_publishDeleted:
+    action: send
+    channel: { $ref: '#/channels/caseDeleted' }
+    title: filing-service, a case was deleted (V17, the draft purge; outbox, Nats-Msg-Id = eventId)
+  notification-service_receiveDraftExpiring:
+    action: receive
+    channel: { $ref: '#/channels/caseDraftExpiring' }
+    title: notification-service e-mails the owner "your unfinished return will be deleted" (V17; durable `notification-case-draft-expiring`; tolerant reader; no flag of its own, the publisher is behind `privacy.draft_purge`; one mail per event, template `draft_deletion_warning`, category `transactional`)
   filingService_publishDocumentsRequested:
     action: send
     channel: { $ref: '#/channels/caseDocumentsRequested' }
@@ -960,7 +984,7 @@ operations:
   identityService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
-    title: identity-service asks for a verification e-mail (template `verify_email`; V15, with the accepted terms and privacy-notice versions and a link to each, `terms_version`, `terms_link`, `privacy_version`, `privacy_link`, left out for an account with no consent on record), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07; `sign_in_method_changed`, GS07), and `terms_changed` 14 days before a material new version of the terms or the privacy notice applies (V07, flag `email.terms_changed`; `date`, never sooner than 14 days after the e-mail, `link` to the text and, V16, `close_link` to the account page where the contract is ended; nothing else, message id `terms_changed-<32 hex>` per account, document and version)
+    title: identity-service asks for a verification e-mail (template `verify_email`; V15, with the accepted terms and privacy-notice versions and a link to each, `terms_version`, `terms_link`, `privacy_version`, `privacy_link`, left out for an account with no consent on record), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07; `sign_in_method_changed`, GS07), and `terms_changed` 14 days before a material new version of the terms or the privacy notice applies (V07, flag `email.terms_changed`; `date`, never sooner than 14 days after the e-mail, `link` to the text and, V16, `close_link` to the account page where the contract is ended; nothing else, message id `terms_changed-<32 hex>` per account, document and version), and `account_inactivity_warning` before an unused account is deleted (V17, flag `privacy.inactivity_purge`; `date` the first day of deletion, `link` the account page; through the identity outbox, once per warning)
   filingService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
@@ -2169,6 +2193,10 @@ components:
       x-schema-version: 1
       name: case.documents_requested
       payload: { $ref: '#/components/schemas/CaseDocumentsRequested' }
+    CaseDraftExpiring:
+      x-schema-version: 1
+      name: case.draft_expiring
+      payload: { $ref: '#/components/schemas/CaseDraftExpiring' }
     CaseDataAccessed:
       x-schema-version: 1
       name: case.data_accessed
@@ -2728,6 +2756,18 @@ components:
             requestId: { type: string, format: uuid, description: 'The document request (filing.yaml `/v1/cases/{id}/document-requests`)' }
             itemCount: { type: integer, minimum: 1, maximum: 20, description: How many documents were asked for }
             actorId: { type: string, format: uuid, description: 'Token `act.sub`: the accountant who asked' }
+    CaseDraftExpiring:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [taxpayerId, deleteOn]
+          description: '`occurredAt` is the time of the warning. Ids, the year and the day only: no status, no answers.'
+          properties:
+            taxpayerId: { type: string, format: uuid, description: 'Whose return it is (the owner to tell)' }
+            deleteOn:
+              type: string
+              format: date
+              description: 'The first day (Europe/Sofia) the return may be deleted: never before the whole period without a change, never sooner than `draft.warning-days` after the warning'
     CaseDataAccessed:
       deprecated: true
       allOf:

@@ -1,0 +1,12 @@
+# V17: filing-service's case.draft_expiring: an unfinished return of the person's own, unchanged for the configured period,
+# is deleted from this day on (flag privacy.draft_purge)
+category: transactional
+params:
+  # the first day the unfinished return may be deleted
+  date:
+    kind: date
+    sample: '2027-03-01'
+  # the web app's return page: any change keeps the return
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/return

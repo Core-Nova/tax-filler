@@ -1,0 +1,11 @@
+# V17: identity-service warns an account unused for the configured period before it deletes it (flag privacy.inactivity_purge)
+category: transactional
+params:
+  # the first day the account may be deleted
+  date:
+    kind: date
+    sample: '2027-03-01'
+  # the web app's account page: signing in keeps the account; the data can be downloaded there
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account

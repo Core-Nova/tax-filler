@@ -1,0 +1,9 @@
+Hello,
+
+you have not signed in to your Tax Filler account for a long time. We do not keep data longer than needed, so on or after {{date}} we will delete your account and everything in it: your tax cases, documents and prepared returns.
+
+If you want to keep it, just sign in before that day. If not, download your data before we delete it: keeping the documents behind your return is your duty.
+
+Sign in to your account:
+
+{{link}}

@@ -362,7 +362,7 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`, `user.consent_decided` (V13, "Health data consent" below).
-Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
+Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
@@ -680,6 +680,35 @@ type, value or amount) through `EmailRequester` (NATS, `NOTIFY` stream). Off unl
 idempotent: `document_ready` at most once an hour per taxpayer (`ProposalIntake` calls `DocumentReminders` after a pending proposal is
 stored); `return_unfinished` for an `in_progress` case unchanged 3 days and again 10 days (not once idle 30 days), once per last
 change, found by `ReminderScheduler` (hourly). A publish that fails releases its claim. Test: `ReminderTest` (fake clock).
+
+### Draft purge (V17)
+
+Art. 5(1)(e) GDPR (storage limitation; legal review PN12). Behind the flag `privacy.draft_purge` (default **off**: nothing
+is warned or deleted until the owner has chosen the period). Code: `DraftPurgeService`, `DraftPurgeRepository`
+(table `draft_warning`, V29), `DraftEventRecorder`, `config/DraftPurgeConfig` (`DraftPurgeJob`), model `DraftPurge.kt`.
+Test: `DraftPurgeTest` (own clock per run, in the year 2000, so other tests' cases in the shared schema are never touched).
+
+- **Settings** `taxfiller.filing.draft.*`: `period-days` (`FILING_DRAFT_PERIOD_DAYS`) and `warning-days`
+  (`FILING_DRAFT_WARNING_DAYS`) are **proposals for the owner: [365] and [30]**; `statuses` (default `in_progress`,
+  `ready_for_review`, `abandoned`; `prepared`, `awaiting_client_approval` and `approved` may be added, a filed or filing
+  status is refused at start: the person may have filed a prepared return with the NRA and kept only this copy),
+  `batch-size` 100, `interval` PT6H, `enabled` (the timer; tests false).
+- **Which returns**: a taxpayer's own (`workspace_id` null: a workspace's cases are the firm's, a controller of its own)
+  in those statuses, unchanged (`tax_case.updated_at`, moved by every data write and status change) for
+  `period - warning`. The account and its other returns stay. Inactive accounts as a whole are identity-service's
+  inactivity purge (its SKILL, "Inactivity purge"), which erases everything through `user.deleted`.
+- **Warning**: filing-service has no account address and sends no mail for this: the `draft_warning` row and the outbox
+  event `case.draft_expiring {caseId, taxYear, taxpayerId, deleteOn}` share a transaction; notification-service mails
+  the owner (template `draft_deletion_warning`, address from identity-service). `deleteOn` is never before the whole
+  period and never sooner than `warning-days` after the warning. Any change of the case cancels the warning (so does a
+  move out of the statuses or into a workspace); a new period without a change warns again.
+- **Deletion**: a warned return whose day has come is locked again (`for update ... skip locked`, all conditions checked
+  again) and deleted (`tax_case` row; answers, proposals, items, details, computations, history, requests and the warning
+  go by `on delete cascade`, its `reminder_log` rows too), with `case.deleted` (the `case.created` payload) in the same
+  transaction. **Not built**: document-service does not follow `case.deleted` yet, so the uploaded files of a purged draft
+  stay until the account is deleted (the privacy notice says so); submission-service keeps nothing for a draft.
+- **Metrics**: counter `taxfiller.filing.draft.purge` (tag `outcome`: warned, cancelled, deleted, skipped, failed). Logs
+  carry counts and ids only.
 
 ### Deadline reminders (O07)
 

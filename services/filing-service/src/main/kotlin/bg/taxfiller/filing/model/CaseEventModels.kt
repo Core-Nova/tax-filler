@@ -17,6 +17,12 @@ object CaseEventSubjects {
 
     /** N12: an accountant acting for the client asked for documents (notification-service may e-mail the client). */
     const val DOCUMENTS_REQUESTED = "case.documents_requested"
+
+    /** V17: an unfinished return of the owner will be deleted from a day on unless it changes (notification-service mails the owner). */
+    const val DRAFT_EXPIRING = "case.draft_expiring"
+
+    /** AC08, V17: a case was deleted (today only by the draft purge); billing-service frees a workspace slot from it. */
+    const val DELETED = "case.deleted"
 }
 
 /**

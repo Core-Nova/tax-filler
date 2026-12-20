@@ -136,6 +136,12 @@ keys:
     { property: taxfiller.identity.delegation.countries, type: list, default: 'BG' }
   IDENTITY_LEGAL_NOTICES_ENABLED:
     { property: taxfiller.identity.legal-notices.enabled, type: boolean, default: 'true' }
+  IDENTITY_INACTIVE_ACCOUNT_ENABLED:
+    { property: taxfiller.identity.inactive-account.enabled, type: boolean, default: 'true' }
+  IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS:
+    { property: taxfiller.identity.inactive-account.period-days, type: int, default: '730' }
+  IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS:
+    { property: taxfiller.identity.inactive-account.warning-days, type: int, default: '30' }
   IDENTITY_FLAGS_ENABLED: { property: taxfiller.identity.flags.enabled, type: list, default: '' }
   TAXFILLER_ENVIRONMENT:
     { property: taxfiller.identity.flags.environment, type: string, default: 'local' }

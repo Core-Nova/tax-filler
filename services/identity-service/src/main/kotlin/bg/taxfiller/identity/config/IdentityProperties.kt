@@ -32,7 +32,20 @@ data class IdentityProperties(
     val flags: Flags = Flags(),
     val consents: Consents = Consents(),
     val legalNotices: LegalNotices = LegalNotices(),
+    val inactiveAccount: InactiveAccount = InactiveAccount(),
 ) {
+    /**
+     * V17: the inactivity purge. An account unused for [periodDays] is deleted, after an e-mail [warningDays] before; at
+     * most [batchSize] warnings and deletions per run, every `interval` (application.yml), only with the flag
+     * `privacy.inactivity_purge` on. Both day counts are proposals for the owner [730 and 30]. `enabled` (application.yml,
+     * tests: false) switches the timer itself.
+     */
+    data class InactiveAccount(
+        val periodDays: Long = 730,
+        val warningDays: Long = 30,
+        val batchSize: Int = 100,
+    )
+
     /**
      * V07: the `terms_changed` e-mail goes [leadDays] days before a material new version of the terms or the privacy notice
      * applies; the job reads [batchSize] accounts per query, every `interval` (application.yml), with the flag

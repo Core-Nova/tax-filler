@@ -46,6 +46,9 @@ service refuses to start when the issuer is https. New cases start in the jurisd
 (`GET /v1/jurisdictions`, CY09), cached per caller for `FILING_JURISDICTIONS_TTL` (default `30s`); there is no list of
 supported years in the configuration any more. `FILING_COUNTRY` (default `BG`) is only the country of the deadline
 reminders.
+Draft purge (V17, flag `privacy.draft_purge`, off): `FILING_DRAFT_PERIOD_DAYS` and `FILING_DRAFT_WARNING_DAYS` (proposals
+[365] and [30], not decided), `FILING_DRAFT_PURGE_ENABLED` (the timer), `taxfiller.filing.draft.statuses`; see "Draft purge" in
+SKILL.md.
 
 ## Quality gates
 

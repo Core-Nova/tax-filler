@@ -151,6 +151,15 @@ taxfiller:
       interval: PT1H # ISO-8601, read by @Scheduled
       lead-days: 14
       batch-size: 200
+    # V17: inactivity purge (flag privacy.inactivity_purge, off by default): an account unused for period-days is deleted
+    # through the "Delete my account" path, after a warning e-mail warning-days before. PROPOSALS for the owner, not
+    # decided: period-days [730], warning-days [30]. The privacy notice (docs/legal, section 6) states the same numbers.
+    inactive-account:
+      enabled: ${IDENTITY_INACTIVE_ACCOUNT_ENABLED:true}
+      interval: PT6H # ISO-8601, read by @Scheduled
+      period-days: ${IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS:730}
+      warning-days: ${IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS:30}
+      batch-size: 100
     # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google
     # paths answer 404; with the flag on behind an https issuer a blank GOOGLE_CLIENT_SECRET stops the start.
     # GOOGLE_ISSUER is Google's issuer; the dev stack can point it at the mock OIDC container instead (README).

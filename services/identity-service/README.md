@@ -49,6 +49,9 @@ the Markdown and served at `GET /v1/legal/{document}`; see "Consents" and "Legal
 Signing keys and sessions are in PostgreSQL (V6, V7), so restarts and replicas share them; rotation runbook and the
 open KEK-rotation point: "Signing keys" in [SKILL.md](SKILL.md). Defaults are development-only. Headers, CORS and cookie rules: see
 "Web hardening" in [SKILL.md](SKILL.md).
+Inactivity purge (V17, flag `privacy.inactivity_purge`, off): `IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS` and
+`IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS` (proposals [730] and [30], not decided), `IDENTITY_INACTIVE_ACCOUNT_ENABLED` (the
+timer); see "Inactivity purge" in [SKILL.md](SKILL.md).
 
 ## Quality gates
 

@@ -59,6 +59,8 @@ client_claim(id, taxpayer_id, email_hash, code_hash, status open|used|cancelled,
 consent(user_id, kind, version, given_at)                    -- legacy (V1): still written for given consents until a later release drops it
 consent_record(id, user_id, purpose, version, decision given|withdrawn, channel web|app|null, decided_at) -- V18, D15, append-only
 legal_change_notice(user_id, document, version, notified_at) -- V26, V07: who was told about a material version, once each
+app_user.inactivity_since                                    -- V28, V17: inactivity is counted from here at the earliest
+inactivity_warning(user_id, warned_at, delete_after)         -- V28, V17: the open warning before an inactivity purge
 ```
 
 A user can hold both roles: an accountant also files their own return.
@@ -766,6 +768,8 @@ admin-service's durable consumers keep working; only the delivery changed: the r
   already what the password reset (the other way for such an account) rests on. Tests: `AccountReauthenticationTest`.
 - Refused with 409 `workspace_holds_clients` while the account's own workspace holds unclaimed managed clients (AC06,
   "Managed clients").
+- The erasure steps below live in `AccountErasureService`, shared with the inactivity purge (V17, section "Inactivity
+  purge"); `AccountDeletionService` only proves the person first.
 - Firms (AX04, `MembershipErasureService`): refused with 409 `last_partner` while the account is the last active partner of a
   firm with other active members (the sole member of a firm may leave it, the firm then has no active member). Otherwise every
   active membership ends through `MemberService`'s deactivation path (`identity.member.deactivated.v1`, actor = the person, no
@@ -784,6 +788,43 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 - `GET /v1/users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
   confirmation time and `complete`.
 - Tests switch the relay and the consumer off (`src/test/resources/application.properties`).
+
+## Inactivity purge (V17)
+
+Art. 5(1)(e) GDPR (storage limitation; legal review PN12, DPIA G5/G7). Behind the flag `privacy.inactivity_purge` (default
+**off**: nothing is warned or deleted until the owner has chosen the period and the privacy notice states it). Code:
+`InactiveAccountPurgeService` (wired in `config/InactivityPurgeConfig`, with `InactiveAccountPurgeJob`),
+`InactiveAccountRepository`, `AccountErasureService` (the erasure steps of "Delete my account", now shared),
+`NotifyInactivityNotifier`, `PurgeAuditMapper`, model `InactivityPurge.kt`, migration V28. Tests: `InactiveAccountPurgeTest`
+(own clock per run, in the year 2000, so the shared schema's other accounts are never touched),
+`unit/InactivityPurgeSettingsTest`.
+
+- **Settings** `taxfiller.identity.inactive-account.*`: `period-days` (`IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS`) and
+  `warning-days` (`IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS`) are **proposals for the owner: [730] and [30]**; `batch-size`
+  100, `interval` PT6H, `enabled` (the timer; tests false). The start fails when the warning is not shorter than the period.
+- **Activity**: the latest of `app_user.inactivity_since` (creation; accounts older than V28 got the migration time, so
+  nobody is counted inactive from before the rule existed), `last_sign_in_at` (every completed sign-in, `SignInService`)
+  and the last refresh of any session (`authorization_session.last_seen_at`).
+- **Never purged** (filtered in SQL, so they never fill a batch; counted in the gauge `taxfiller.identity.inactivity.held`,
+  tag `reason`): staff roles (`staff`), active firm members (`firm_member`), owners of a workspace with unclaimed managed
+  clients (`workspace_clients`), accounts without a verified address (`unverified`: nobody can be warned) and accounts
+  staff locked (`locked`). **Filed returns**: today nothing retains them (legal review PN11: the whole case goes on
+  deletion; the duty to keep the documents is the taxpayer's, ДОПК чл. 38), so they hold no account back; the e-mail
+  tells the person to download first. If the owner chooses a minimal record (to-do V21), filing-service must keep it on
+  `user.deleted` or a hold must be added here [verify].
+- **Run** (every replica; claims and row locks keep them apart): (1) warnings of accounts used since `warned_at`, or no
+  longer purgeable, are deleted (a sign-in cancels); (2) up to `batch-size` accounts unused for `period - warning` are
+  warned: the `inactivity_warning` row and the `account_inactivity_warning` e-mail (identity outbox, OP21; `date` the
+  first day of deletion, `link` `<web app>/account`, `reason` `account.inactivity_warning`) share a transaction;
+  `delete_after` is never before the whole period and never sooner than `warning-days` after the e-mail; (3) up to
+  `batch-size` warned accounts whose day has come are locked again (`for update ... skip locked`, all conditions checked
+  again) and erased through `AccountErasureService`, the very path of `DELETE /v1/users/me` (tombstone, dependants,
+  `user.deleted` so every service erases, memberships, grants, sessions), with one `audit.decision.v1` record in the same
+  transaction: subject `identity-service`, relationship `service`, bundle `inactivity_purge`, permission `account.delete`,
+  owner the account (so it shows in the person's access history). A refusal of the erasure (409) is a skip; a write that
+  fails rolls the account back and the next run tries again.
+- **Metrics**: counter `taxfiller.identity.inactivity.purge` (tag `outcome`: warned, cancelled, deleted, skipped, failed)
+  and the held gauge. Logs carry counts and account ids only.
 
 ## Sessions and refresh tokens (D10, D11)
 

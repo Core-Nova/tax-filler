@@ -1,0 +1,7 @@
+Hello,
+
+you have an unfinished return in Tax Filler that has not changed for a long time. We do not keep data longer than needed, so on or after {{date}} we will delete it with the answers in it. Your account stays.
+
+If you want to keep it, open it and carry on before that day:
+
+{{link}}

@@ -35,5 +35,11 @@ interface FeatureFlags {
          * until the client asks for the consent. A withdrawal deletes the health answers whether the flag is on or not.
          */
         const val HEALTH_DATA_CONSENT = "consent.health_data"
+
+        /**
+         * V17: the draft purge (a warning, then deletion of a taxpayer's own unfinished returns unchanged for
+         * `draft.period-days`). Off (default) until the owner has chosen the period: nothing is warned or deleted.
+         */
+        const val DRAFT_PURGE = "privacy.draft_purge"
     }
 }

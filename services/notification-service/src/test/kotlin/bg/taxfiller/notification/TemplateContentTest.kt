@@ -48,6 +48,8 @@ class TemplateContentTest {
                 "meeting_invite",
                 "meeting_cancelled",
                 "terms_changed",
+                "account_inactivity_warning",
+                "draft_deletion_warning",
             )
     }
 
