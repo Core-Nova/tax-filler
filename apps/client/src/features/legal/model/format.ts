@@ -9,3 +9,9 @@ export function formatDay(day: string, lang: Language): string {
     timeZone: 'UTC',
   }).format(date);
 }
+
+/** The name of a saved legal text: `terms-2026-12.bg.md` (only letters, digits and dashes from the version). */
+export function legalFileName(document: string, version: string, language: string): string {
+  const safe = version.replace(/[^0-9A-Za-z-]/g, '-');
+  return `${document}-${safe}.${language === 'en' ? 'en' : 'bg'}.md`;
+}

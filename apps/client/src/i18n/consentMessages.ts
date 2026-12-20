@@ -5,6 +5,10 @@
 export const consentMessages = {
   bg: {
     'signUp.acceptTerms': 'Приемам общите условия и прочетох уведомлението за поверителност.',
+    'signUp.readTerms': 'Прочети общите условия (можеш да ги запазиш или отпечаташ)',
+    'signUp.readPrivacy': 'Прочети уведомлението за поверителност',
+    'signUp.readLabel': 'Текстове, които приемаш с профила',
+    'error.password_too_short': 'Паролата е твърде къса: поне 10 знака.',
     'error.terms_not_accepted': 'За да създадеш профил, приеми общите условия.',
     'error.outdated_version':
       'Текстът междувременно е обновен. Зареди отново и прочети новата версия.',
@@ -43,6 +47,10 @@ export const consentMessages = {
   },
   en: {
     'signUp.acceptTerms': 'I accept the terms of service and have read the privacy notice.',
+    'signUp.readTerms': 'Read the terms of service (you can save or print them)',
+    'signUp.readPrivacy': 'Read the privacy notice',
+    'signUp.readLabel': 'Texts you accept with the account',
+    'error.password_too_short': 'The password is too short: at least 10 characters.',
     'error.terms_not_accepted': 'To create an account, accept the terms of service.',
     'error.outdated_version':
       'The text was updated in the meantime. Reload and read the new version.',

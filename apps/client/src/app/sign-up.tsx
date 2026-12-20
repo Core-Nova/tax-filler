@@ -2,8 +2,16 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ApiError } from '../api/client';
 import { Field, LinkButton, PrimaryButton, Screen, Text } from '../components/ui';
+import { signUpProblem } from '../features/auth/model/signUpForm';
 import { AckCheckbox } from '../features/finish/components/AckCheckbox';
-import { useAuth, useI18n } from '../providers';
+import { LegalReadLinks } from '../features/legal/components/LegalReadLinks';
+import { useAuth, useColors, useI18n } from '../providers';
+
+/** A message to correct something, and the part of the form it belongs to. */
+interface Shown {
+  field: 'email' | 'password' | 'form';
+  text: string;
+}
 
 interface SubmitArgs {
   api: ReturnType<typeof useAuth>['api'];
@@ -12,19 +20,24 @@ interface SubmitArgs {
   accepted: boolean;
   errorText: ReturnType<typeof useI18n>['errorText'];
   setBusy: (busy: boolean) => void;
-  setError: (error: string | undefined) => void;
+  setShown: (shown: Shown | undefined) => void;
   setSent: (sent: boolean) => void;
 }
 
 async function submitSignUp(args: SubmitArgs) {
-  const { api, email, password, accepted, errorText, setBusy, setError, setSent } = args;
+  const { api, email, password, accepted, errorText, setBusy, setShown, setSent } = args;
+  const problem = signUpProblem(email, password, accepted);
+  if (problem) {
+    setShown({ field: problem.field, text: errorText(problem.code) });
+    return;
+  }
   setBusy(true);
-  setError(undefined);
+  setShown(undefined);
   try {
     await api.register(email.trim(), password, accepted);
     setSent(true);
   } catch (e) {
-    setError(errorText(e instanceof ApiError ? e.code : undefined));
+    setShown({ field: 'form', text: errorText(e instanceof ApiError ? e.code : undefined) });
   } finally {
     setBusy(false);
   }
@@ -33,16 +46,18 @@ async function submitSignUp(args: SubmitArgs) {
 export default function SignUp() {
   const { api, signIn } = useAuth();
   const { t, errorText } = useI18n();
+  const colors = useColors();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // D15: the terms and the privacy notice are accepted with the account; identity records the versions in force
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  // V15: a message stays until the person changes something, so it never describes input that was already corrected
+  const [shown, setShown] = useState<Shown>();
   const [sent, setSent] = useState(false);
 
-  const submitArgs = { api, email, password, accepted, errorText, setBusy, setError, setSent };
+  const submitArgs = { api, email, password, accepted, errorText, setBusy, setShown, setSent };
 
   if (sent) {
     return (
@@ -65,7 +80,7 @@ export default function SignUp() {
             label={t('signUp.submit')}
             onPress={() => void submitSignUp(submitArgs)}
             loading={busy}
-            disabled={!email || !password || !accepted}
+            disabled={!email || !password}
           />
           <LinkButton label={t('signUp.haveAccount')} onPress={() => router.replace('/')} />
         </>
@@ -77,8 +92,12 @@ export default function SignUp() {
       <Field
         testID="email"
         label={t('signUp.email')}
+        {...(shown?.field === 'email' ? { error: shown.text } : {})}
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(v) => {
+          setEmail(v);
+          setShown(undefined);
+        }}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -88,21 +107,31 @@ export default function SignUp() {
         testID="password"
         label={t('signUp.password')}
         hint={t('signUp.passwordHint')}
-        {...(error ? { error } : {})}
+        {...(shown?.field === 'password' ? { error: shown.text } : {})}
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(v) => {
+          setPassword(v);
+          setShown(undefined);
+        }}
         secureTextEntry
         autoComplete="new-password"
-        onSubmitEditing={() => {
-          if (accepted) void submitSignUp(submitArgs);
-        }}
+        onSubmitEditing={() => void submitSignUp(submitArgs)}
       />
+      <LegalReadLinks />
       <AckCheckbox
         testID="accept-terms"
         label={t('signUp.acceptTerms')}
         checked={accepted}
-        onToggle={() => setAccepted((v) => !v)}
+        onToggle={() => {
+          setAccepted(!accepted);
+          setShown(undefined);
+        }}
       />
+      {shown?.field === 'form' ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="sign-up-error">
+          {shown.text}
+        </Text>
+      ) : null}
     </Screen>
   );
 }
