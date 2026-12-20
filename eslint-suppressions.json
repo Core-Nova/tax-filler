@@ -2393,7 +2393,7 @@
   },
   "apps/client/src/app/sign-up.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/client/src/app/update-app.tsx": {
@@ -4778,11 +4778,6 @@
       "count": 2
     }
   },
-  "apps/client/src/features/firm/hooks/useFirmAccess.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "apps/client/src/features/firm/hooks/useFirmMail.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
@@ -5308,11 +5303,6 @@
       "count": 2
     },
     "sonarjs/no-misleading-array-reverse": {
-      "count": 1
-    }
-  },
-  "apps/client/src/features/legal/components/LegalFooter.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },

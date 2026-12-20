@@ -7,8 +7,7 @@ import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import type { Load } from '../../../api/query/useLoad';
-import { LegalLinks } from '../../legal/components/LegalLinks';
-import { showsLegalLinksInMore } from '../../legal/model/footerVisibility';
+import { MoreLegalLinks } from '../../legal/components/MoreLegalLinks';
 import { PartialNote } from './FirmParts';
 
 function SettingRow({ label, value }: { label: string; value: string | undefined }) {
@@ -179,7 +178,7 @@ export function MoreView({
         label={copyOf('firm.more.signOut')}
         onSignOut={onSignOut}
       />
-      {showsLegalLinksInMore(width) ? <LegalLinks /> : null}
+      <MoreLegalLinks width={width} />
     </View>
   );
 }

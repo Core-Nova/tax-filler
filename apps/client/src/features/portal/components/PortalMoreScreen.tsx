@@ -3,8 +3,7 @@ import { useWindowDimensions } from 'react-native';
 import { SecondaryButton } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { FirmFrame } from '../../firm/components/FirmParts';
-import { LegalLinks } from '../../legal/components/LegalLinks';
-import { showsLegalLinksInMore } from '../../legal/model/footerVisibility';
+import { MoreLegalLinks } from '../../legal/components/MoreLegalLinks';
 
 /**
  * The More tab of the portal on a phone (MB13, MB14): Proposals and Account, which no longer have a button in the five-item
@@ -30,7 +29,7 @@ export function PortalMoreScreen() {
           router.push('/portal/account');
         }}
       />
-      {showsLegalLinksInMore(width) ? <LegalLinks /> : null}
+      <MoreLegalLinks width={width} />
     </FirmFrame>
   );
 }
