@@ -12,6 +12,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.core.io.DefaultResourceLoader
@@ -118,6 +119,24 @@ class CatalogueTest {
                     entry.audience shouldBe Audience.CONTACT
                     entry.defaults[channel] shouldBe false
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `every compliance notice is for firm members only, so none can reach a client or a taxpayer (V25)`() {
+        val keys = catalogue.entries.values.filter { it.key.startsWith("compliance.") }
+        keys.map { it.key } shouldBe listOf("compliance.aml.rereview_due")
+        val renderer = NoticeRenderer()
+        keys.forEach { entry ->
+            entry.audience shouldBe Audience.MEMBER
+            // no text channel (they are offered to portal contacts only) and a link into the firm workspace, never the portal
+            entry.allows(Channel.SMS) shouldBe false
+            entry.allows(Channel.VIBER) shouldBe false
+            val home = catalogue.home.getValue(Audience.MEMBER)
+            TemplateLocale.entries.forEach { locale ->
+                renderer.render(catalogue, entry, locale, emptyMap()).path shouldBe home
+                renderer.render(catalogue, entry, locale, mapOf("amlFileId" to "f1")).path shouldStartWith "/firm/"
             }
         }
     }

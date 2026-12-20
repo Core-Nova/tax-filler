@@ -27,6 +27,8 @@ or release cadence demands.
 - Channel preferences and unsubscribe; quiet hours (Europe/Sofia).
 - Delivery log with provider message ids; retries with backoff; dead-letter queue.
 
+**No tipping-off:** every `compliance.*` key has audience `member` and a link into the firm workspace, never a client contact or taxpayer; `CatalogueTest` enforces it (the recipient is only an account id here, so the senders choose recipients and the catalogue key is the guard; compliance-service must address firm members only).
+
 ## The email command (the only way to send email)
 
 Services never send email themselves and never hold SMTP settings. They publish
