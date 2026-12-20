@@ -1625,7 +1625,12 @@ components:
             characters) and the service answers 400 `unsupported_content_type` for anything else.
         size:
           type: integer
-          description: Bytes. Must be between 1 and 20971520 (20 MB), else `file_too_large` (400 for 0, 413 above).
+          minimum: 1
+          maximum: 20971520
+          description: |
+            Bytes. Must be between 1 and 20971520 (20 MB), else `file_too_large` (400 for 0, 413 above; the
+            service itself answers these, the schema bounds are documentation of its limits). 20971520 is the
+            default of the service's `UPLOAD_MAX_BYTES` and the ceiling this contract promises.
         filename: { type: string, maxLength: 255 }
     UploadTicket:
       type: object

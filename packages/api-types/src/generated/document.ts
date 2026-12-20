@@ -1060,7 +1060,11 @@ export interface components {
              *     characters) and the service answers 400 `unsupported_content_type` for anything else.
              */
             contentType: string;
-            /** @description Bytes. Must be between 1 and 20971520 (20 MB), else `file_too_large` (400 for 0, 413 above). */
+            /**
+             * @description Bytes. Must be between 1 and 20971520 (20 MB), else `file_too_large` (400 for 0, 413 above; the
+             *     service itself answers these, the schema bounds are documentation of its limits). 20971520 is the
+             *     default of the service's `UPLOAD_MAX_BYTES` and the ceiling this contract promises.
+             */
             size: number;
             filename: string;
         };

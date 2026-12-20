@@ -10,9 +10,16 @@ from docscan.pipeline.adapters import configured_country
 
 MB = 1024 * 1024
 
+BUILD_ENV_NAMES = ("TAXFILLER_VERSION", "TAXFILLER_COMMIT", "TAXFILLER_BUILT_AT")
+
 
 def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
+
+
+def build_env() -> dict[str, str]:
+    """The image build labels (``TAXFILLER_VERSION``, ``_COMMIT``, ``_BUILT_AT``) that are set."""
+    return {n: os.environ[n] for n in BUILD_ENV_NAMES if n in os.environ}
 
 
 @dataclass(frozen=True)

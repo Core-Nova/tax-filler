@@ -4,10 +4,11 @@ image was built or deployed with, never from the source."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 
 from fastapi import APIRouter
+
+from docscan.config import build_env
 
 SERVICE = "document-service"
 
@@ -16,7 +17,7 @@ router = APIRouter()
 
 def build_info(env: Mapping[str, str] | None = None) -> dict[str, str]:
     """The answer of ``/version``; ``env`` is injectable so tests need no process environment."""
-    source = os.environ if env is None else env
+    source = build_env() if env is None else env
     return {
         "service": SERVICE,
         "version": source.get("TAXFILLER_VERSION") or "dev",

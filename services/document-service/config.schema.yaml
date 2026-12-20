@@ -117,9 +117,9 @@ keys:
   DOCSCAN_PACKS: { type: string, default: '', binding: env, reader: docscan/pipeline/packs.py }
   TESSERACT_CMD: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
   TESSDATA_DIR: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }
-  TAXFILLER_COMMIT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
-  TAXFILLER_VERSION: { type: string, default: '', binding: env, reader: docscan/api/version.py }
-  TAXFILLER_BUILT_AT: { type: string, default: '', binding: env, reader: docscan/api/version.py }
+  TAXFILLER_COMMIT: { type: string, default: '', binding: env, reader: docscan/config.py }
+  TAXFILLER_VERSION: { type: string, default: '', binding: env, reader: docscan/config.py }
+  TAXFILLER_BUILT_AT: { type: string, default: '', binding: env, reader: docscan/config.py }
   VERSION_ENVIRONMENT:
     { type: string, default: '', binding: env, reader: docscan/errortracking/settings.py }
   # OP01, ADR 0005: error reports to GlitchTip. Off while the DSN is empty; it also needs the flag ops.error_reporting.
