@@ -62,7 +62,8 @@ fun Project.registerModuleBoundaryCheck(forbiddenPrefix: String, rule: String, r
             configuration.dependencies
                 .withType<ProjectDependency>()
                 .map { it.dependencyProject.path to it }
-                .filter { (depPath, _) -> depPath.startsWith(forbiddenPrefix) }
+                // A dependency on the project itself (Kover's `kover` configuration adds one) crosses no boundary.
+                .filter { (depPath, _) -> depPath != projectPath && depPath.startsWith(forbiddenPrefix) }
                 .map { (depPath, _) ->
                     "$projectPath: configuration '${configuration.name}' depends on project '$depPath'"
                 }
@@ -83,7 +84,7 @@ private fun Project.runtimeOnlyViolations(projectPath: String, prefix: String?):
             .withType<ProjectDependency>()
             .filterNot { isTestConfiguration(configuration.name) && isTestFixtures(it) }
             .map { it.dependencyProject.path }
-            .filter { it.startsWith(prefix) }
+            .filter { it != projectPath && it.startsWith(prefix) }
             .map { "$projectPath: configuration '${configuration.name}' compiles against adapter '$it' (use runtimeOnly)" }
     }
 }
@@ -114,7 +115,7 @@ private fun Project.testOnlyViolations(projectPath: String): List<String> =
         configuration.dependencies
             .withType<ProjectDependency>()
             .map { it.dependencyProject.path }
-            .filter(::isTestOnlyProject)
+            .filter { it != projectPath && isTestOnlyProject(it) }
             .map { "$projectPath: configuration '${configuration.name}' uses the test-only module '$it' (use testRuntimeOnly)" }
     }
 
