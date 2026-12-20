@@ -559,6 +559,7 @@ and Grafana Tempo (Y13, OP04, section 6.4) are written and checked offline and n
   `.github/workflows/security-nightly.yml`; **unverified** that it runs anywhere while nothing is pushed).
 - Application signals other than logs: audit events (`audit.decision.v1`, [contracts/events/audit.md](../../contracts/events/audit.md))
   and flags (admin panel `admin.<env host>`). A dashboard or alert on them does not exist (the Y12 stack watches infrastructure and service metrics, not these).
+- Requests from people about their own data (access, erasure, objection and the rest): [data-subject-requests.md](data-subject-requests.md).
 
 ### 6.2 Prometheus and Grafana (Y12; after the owner installs them)
 
@@ -1167,6 +1168,7 @@ Then in Grafana: scan queue, 5xx, p95, volume free space, last successful backup
 - **Payment provider or the NRA portal down at the deadline**: a product decision, not an operations one (design considerations
   names a grace window for filing-guide access with payment pending; the guided filing never submits for the user). Pass it to the owner.
 - **Personal data found in logs**: section 6.4, as at any other time.
+- **Personal-data breach** (any incident that may expose, change or lose personal data): [breach-runbook.md](breach-runbook.md); the 72-hour clock starts when you become aware.
 
 **9.2.4 Releases.** Only fixes, one at a time, never in the last three working days before 31 March or 30 April, never while an
 incident is open. Before each: `pnpm lint` and the service's tests (CLAUDE.md), after it `pnpm k8s:check` and `pnpm k8s:smoke`. The

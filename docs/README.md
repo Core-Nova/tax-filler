@@ -33,6 +33,8 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Capacity and load test of prod: k6 scenarios, profiles, smoke results, what to watch, owner run template (OP11)](operations/capacity.md)
 - [Chaos drills: method, alerting that exists, results and findings (OP12)](operations/chaos-drills.md)
 - [Chaos drills, December 2026: the first live run in dev, results, findings and follow-ups (OP12)](operations/chaos-drills-2026-12.md)
+- [Personal-data breach runbook: who decides, the 72-hour clock, notices to the authority, people and firms, record, templates, drill (V19)](operations/breach-runbook.md)
+- [Data-subject requests: procedure per right, identity check, one-month deadline, refusals, tracker (V20)](operations/data-subject-requests.md)
 - [E-mail in production](operations/email-production.md): sending subdomain, SPF, DKIM, DMARC ramp, bounces, List-Unsubscribe, owner checklist, weekly sandbox check from staging (U14)
 - [Session security review, December 2026](security/session-review-2026-12.md): cookie flags, CSRF on every changing route, fixation, sign-out everywhere, timeouts (P09)
 - [Internal legal review, December 2026](legal/legal-review-2026-12.md): the legal drafts against ЗЗЛД, ЗЕТ, ЗЗП, ДОПК, ЗМИП, the GDPR and EDPB guidance, findings, fixes and what the owner must still supply (internal review as preparation for V12; engineering reference, not legal advice)
