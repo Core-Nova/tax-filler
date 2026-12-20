@@ -414,7 +414,8 @@ class UsageCountingTest {
         // test-quality: allow-clock the usage summary windows are cut from the service clock, which is the real time
         val base = Instant.now()
         val now = base.toString()
-        val weekAgo = base.minusSeconds(6L * 86_400 + 3600).toString()
+        // Six whole days back: one hour more falls on the eighth day when the test runs in the first hour after midnight
+        val weekAgo = base.minusSeconds(6L * 86_400).toString()
         val monthAgo = base.minusSeconds(20L * 86_400).toString()
         val ancient = base.minusSeconds(45L * 86_400).toString()
         send("user.registered", userJson(UUID.randomUUID(), now))
