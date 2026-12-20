@@ -3,7 +3,7 @@ import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
-import type { PaletteEntry, PaletteGroup } from '../model/palette';
+import { optionName, type PaletteEntry, type PaletteGroup } from '../model/palette';
 
 /** `listbox` is a web role that React Native's `Role` type leaves out; the DOM gets it as is. */
 const LISTBOX = { role: 'listbox' } as unknown as ViewProps;
@@ -24,13 +24,15 @@ function Option({
   const colors = useColors();
   const copyOf = useCopy();
   const disabled = entry.action.kind === 'none';
-  const detail = [entry.detail, recent ? copyOf('firm.palette.recent') : null].filter(Boolean);
+  const detail = [entry.detail, recent ? copyOf('firm.palette.recent') : null].filter(
+    (d): d is string => Boolean(d),
+  );
   return (
     <Tap
       testID={entry.testId}
       nativeID={optionId(entry)}
       role="option"
-      accessibilityLabel={[entry.label, ...detail].join(', ')}
+      accessibilityLabel={optionName(entry, detail, Platform.OS === 'web')}
       aria-selected={active}
       accessibilityState={{ disabled }}
       disabled={disabled}

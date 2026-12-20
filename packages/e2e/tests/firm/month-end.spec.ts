@@ -262,7 +262,7 @@ test.describe('firm month end to end', () => {
     await ctx.close();
   });
 
-  test('8b the Reports screen shows the revenue report', async ({ page }) => {
+  test('8b the Reports screen shows the revenue report', async ({ page }, testInfo) => {
     test.setTimeout(SLOW);
     // routes hidden from the tab bar must open by address, after a reload, and stay on the address
     // the report reads invoice facts projected from events and totals from billing: wait until the API has them,
@@ -270,6 +270,17 @@ test.describe('firm month end to end', () => {
     await expectRevenueReady(w.firm.members.partner.tokens.accessToken);
     await signInMember(page, w.firm.members.partner.account);
     await page.goto(`${APP_URL}/firm/reports`);
+    if (testInfo.project.name !== 'desktop') {
+      // a phone: reports is a web screen (ADR 0001), so the address shows the "open on a computer" note and no
+      // controls; the revenue figures are checked on the desktop project and through the API in step 8
+      await expect(page.getByTestId('web-only-note')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('report-controls')).toHaveCount(0);
+      await expect(page).toHaveURL(/\/firm\/reports$/);
+      await page.reload();
+      await expect(page.getByTestId('web-only-note')).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(/\/firm\/reports$/);
+      return;
+    }
     await expect(page.getByTestId('report-controls')).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/firm\/reports$/);
     await expect(page.getByTestId('report-forbidden')).toHaveCount(0);

@@ -10,6 +10,7 @@ import {
   commandEntries,
   filterEntries,
   moveActive,
+  optionName,
   pageEntries,
   recentFirst,
   remember,
@@ -226,6 +227,37 @@ function sources(dir: string): string[] {
     return statSync(path).isDirectory() ? sources(path) : [path];
   });
 }
+
+const nameOf = (id: string, lang: 'bg' | 'en', recent = false) => {
+  const entry = pageEntries(partner, (k) => copy(lang, k)).find((e) => e.id === id);
+  if (!entry) throw new Error(`no page entry ${id}`);
+  return optionName(entry, recent ? [copy(lang, 'firm.palette.recent')] : [], true);
+};
+
+describe('palette option names (WCAG 2.5.3)', () => {
+  it('contains the label and the shortcut hint of Workflows and Settings, in both languages', () => {
+    expect(nameOf('page:workflows', 'en')).toBe(`${copy('en', 'firm.wf.title')} G W`);
+    expect(nameOf('page:settings', 'bg')).toBe(`${copy('bg', 'firm.area.settings.title')} G S`);
+  });
+
+  it('follows the drawn order: label, hint, second line; no hint where none is shown', () => {
+    expect(nameOf('page:workflows', 'bg', true)).toBe(
+      `${copy('bg', 'firm.wf.title')} G W ${copy('bg', 'firm.palette.recent')}`,
+    );
+    const entry = pageEntries(partner, label).find((e) => e.id === 'page:workflows');
+    expect(entry && optionName(entry, [], false)).toBe(copy('bg', 'firm.wf.title'));
+  });
+
+  it('the rendered Workflows option carries the hint in its name', async () => {
+    open();
+    await waitFor(() => {
+      expect(dom.getByTestId('palette-page-workflows')).toBeTruthy();
+    });
+    expect(dom.getByTestId('palette-page-workflows').getAttribute('aria-label')).toBe(
+      `${copy('bg', 'firm.wf.title')} G W`,
+    );
+  });
+});
 
 describe('client portal', () => {
   it('has no palette and no firm search: no portal source reaches them', () => {
