@@ -10,7 +10,7 @@ The zip (``export.zip``) holds:
 - ``records/<part>/<type>.csv``: one row per record (id, status, times and the ``data`` fields;
   nested values as JSON; a cell that a spreadsheet would read as a formula starts with ``'``);
 - ``files/<entity or group>/<year>/<id8>-<name>``: the current version of each firm file of the
-  client (not the bin, not the replaced versions).
+  client (not the bin, not the replaced versions, never a confidential file: V23).
 
 Nothing here reads a file's content; logs carry ids and counts only.
 """
@@ -180,7 +180,7 @@ class ExportBuilder:
             zf.writestr("README.txt", README)
             for name in PARTS:
                 manifest["records"][name] = self._write_part(zf, job, name)
-            for row in self.store.client_files(job["firmId"], job["clientId"]):
+            for row in self.store.client_files(job["firmId"], job["clientId"], for_client=True):
                 manifest["files"].append(self._write_file(zf, row))
             zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
         return manifest

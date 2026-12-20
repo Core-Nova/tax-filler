@@ -31,7 +31,11 @@ DATA_COLUMNS = (
     ("request_item_id", "requestItemId"),
     ("uploaded_by", "uploadedBy"),
     ("failure_reason", "failureReason"),
+    ("confidential", "confidential"),
+    ("confidential_reason", "confidentialReason"),
 )
+# V23, no tipping-off (ЗМИП чл. 80 [verify]): the firm's own fields, never in a contact's view
+FIRM_ONLY = frozenset({"note", "confidential", "confidentialReason"})
 # FileData property -> column, for the fields an edit may change
 EDITABLE = {
     "clientId": "client_id",
@@ -64,18 +68,20 @@ def sorting_of(row: dict[str, Any]) -> dict[str, Any] | None:
 
 def file_data(
     row: dict[str, Any],
-    with_sorting: bool = True,
+    for_firm: bool = True,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """``for_firm`` False is a portal contact's view: no sorting, note or confidentiality fields."""
     data: dict[str, Any] = {}
     for column, name in DATA_COLUMNS:
         value = row.get(column)
-        if value is not None:
+        if value is not None and (for_firm or name not in FIRM_ONLY):
             data[name] = str(value) if column.endswith("_id") and column != "uploaded_by" else value
     data["folder"] = f"{row['year']}/{row['kind'] or 'to_sort'}"
-    data["visibility"] = "shared" if row.get("shared") else "internal"
+    shared = row.get("shared") and not row.get("confidential")
+    data["visibility"] = "shared" if shared else "internal"
     data.update(extra or {})
-    sorting = sorting_of(row) if with_sorting else None
+    sorting = sorting_of(row) if for_firm else None
     if sorting is not None:
         data["sorting"] = sorting
     if row.get("deleted_at") is not None:
@@ -107,17 +113,18 @@ def actions_of(row: dict[str, Any], may_write: bool) -> list[dict[str, Any]]:
 def to_envelope(
     row: dict[str, Any],
     may_write: bool,
-    with_sorting: bool = True,
+    for_firm: bool = True,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """``extra``: derived data (``retention``, ``isNew``) the service adds to ``FileData``."""
+    """``extra``: derived data (``retention``, ``isNew``) the service adds to ``FileData``;
+    ``for_firm`` False leaves out what only the firm sees (:data:`FIRM_ONLY`, sorting)."""
     path = f"{PATH}/{row['id']}"
     return Envelope(
         id=str(row["id"]),
         type=RECORD_TYPE,
         version=row["version"],
         firm_id=str(row["firm_id"]),
-        data=file_data(row, with_sorting, extra),
+        data=file_data(row, for_firm, extra),
         status=FILES.status(row["status"]),
         actions=actions_of(row, may_write),
         lock=lock_of(row),

@@ -1,5 +1,6 @@
 """The document store use cases beyond the files themselves (AF11): restore from the bin, versions
-of a file (new upload, list, download of an older one) and the last-visit marker.
+of a file (new upload, list, download of an older one), the last-visit marker and the confidential
+mark (V23).
 
 Every read and change goes through ``FileService.visible`` first: the same decision, the same
 decision record (``audit.decision.v1`` with ``firmId``), 404 for what the caller may not know.
@@ -23,7 +24,7 @@ from docscan.schemas.records import require_unlocked, require_version
 
 from .access import READ, WRITE, is_contact
 from .mapper import lock_of
-from .model import REJECTED, UPLOADING, Activity
+from .model import AML_EVIDENCE, REJECTED, UPLOADING, Activity
 from .service import FileService
 from .store_repository import StoreRepository
 from .upload import creation_problem, inspect
@@ -77,6 +78,47 @@ class StoreService:
         saved = self.files.save(row, {"deleted_at": None}, [line])
         self.files.announce_from_thread(principal, saved)
         log.info("firm file restored", extra=ctx(fileId=str(row["id"])))
+        return self.files.view(principal, saved)
+
+    # ---------------------------------------------------------------- confidential mark, V23
+    def mark_confidential(
+        self, principal: Principal, file_id: str, reason: str, if_match: str | None
+    ) -> dict[str, Any]:
+        """V23, no tipping-off (ЗМИП чл. 80 [verify]): the file never reaches a portal contact and
+        is left out of the client export; it is unshared too (unmarking does not share it again).
+        ``aml_evidence`` outranks ``firm``: marking again may raise the reason, never lower it.
+        Idempotent, so ``If-Match`` is optional (checked when given). Any state, bin and lock
+        included: confidentiality changes no content."""
+        row = self._member_row(principal, file_id, WRITE)
+        if if_match is not None:
+            require_version(if_match, row["version"])
+        wanted = AML_EVIDENCE if AML_EVIDENCE in (row["confidential_reason"], reason) else reason
+        if row["confidential"] and row["confidential_reason"] == wanted and not row["shared"]:
+            return self.files.view(principal, row)
+        changes = {"confidential": True, "confidential_reason": wanted, "shared": False}
+        names = ("confidential", "shared") if row["shared"] else ("confidential",)
+        line = Activity(principal.audit_actor, "edited", changes=names)
+        saved = self.files.save(row, changes, [line])
+        log.info("firm file confidential", extra=ctx(fileId=str(row["id"]), reason=wanted))
+        return self.files.view(principal, saved)
+
+    def unmark_confidential(
+        self, principal: Principal, file_id: str, if_match: str | None
+    ) -> dict[str, Any]:
+        """Takes a member's mark away (``If-Match`` required); the file stays unshared. A file
+        attached to an AML file stays confidential: 409 ``confidential_evidence``."""
+        row = self._member_row(principal, file_id, WRITE)
+        require_version(if_match, row["version"])
+        if not row["confidential"]:
+            return self.files.view(principal, row)
+        if row["confidential_reason"] == AML_EVIDENCE:
+            raise ProblemError(
+                409, "confidential_evidence", "Evidence of an AML file stays confidential"
+            )
+        changes = {"confidential": False, "confidential_reason": None}
+        line = Activity(principal.audit_actor, "edited", changes=("confidential",))
+        saved = self.files.save(row, changes, [line])
+        log.info("firm file no longer confidential", extra=ctx(fileId=str(row["id"])))
         return self.files.view(principal, saved)
 
     # ---------------------------------------------------------------- versions

@@ -502,7 +502,7 @@ async def test_migrations_are_idempotent(comps):
     comps.db.migrate()
     with comps.db.pool.connection() as c:
         assert (
-            c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0012"
+            c.execute("select version_num from alembic_version").fetchone()["version_num"] == "0013"
         )
 
 

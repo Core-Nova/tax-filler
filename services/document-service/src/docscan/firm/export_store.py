@@ -86,9 +86,12 @@ class ExportStore:
             self.storage.delete_object(key)
 
     # the client's firm files ---------------------------------------------------------------
-    def client_files(self, firm: str, client: str) -> list[dict[str, Any]]:
+    def client_files(
+        self, firm: str, client: str, for_client: bool = False
+    ) -> list[dict[str, Any]]:
         """The client's stored firm files (not in the bin, not refused or still uploading), the
-        current version of each."""
+        current version of each. ``for_client``: the export handed to the client (AF28) leaves
+        out confidential files (V23, no tipping-off); the firm's own export (AF27) keeps them."""
         with self.fdb.bound(firm) as c:
             return c.execute(
                 """select id, entity_id, year, kind, period, name, content_type, size,
@@ -97,6 +100,7 @@ class ExportStore:
                    where firm_id = %s and client_id = %s and deleted_at is null
                      and erased_at is null
                      and status not in ('uploading', 'rejected')
+                     and not (%s and confidential)
                    order by year, name, id""",
-                (firm, client),
+                (firm, client, for_client),
             ).fetchall()

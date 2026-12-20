@@ -33,7 +33,7 @@ from docscan.schemas.records import (
 from docscan.services.uploads import UploadInspector
 
 from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
-from .mapper import EDITABLE, file_data, lock_of, to_envelope
+from .mapper import EDITABLE, FIRM_ONLY, file_data, lock_of, to_envelope
 from .model import (
     ARCHIVED,
     ARRIVALS,
@@ -46,6 +46,7 @@ from .model import (
     UPLOADING,
     Activity,
     FileQuery,
+    confidential_problem,
 )
 from .repository import FileRepository
 from .sorting import SortingService
@@ -72,14 +73,26 @@ def _target(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _hidden_from(principal: Principal, row: dict[str, Any]) -> bool:
-    """Someone else's upload still in progress; for a portal contact also a binned file and one
-    neither shared nor their own."""
+    """Someone else's upload still in progress; for a portal contact also a binned file, one
+    neither shared nor their own and a confidential one (V23), even their own upload."""
     if row["status"] == UPLOADING and row["uploaded_by"] != principal.subject:
         return True
     return is_contact(principal) and (
         row["deleted_at"] is not None
+        or bool(row.get("confidential"))
         or not (row["shared"] or row["uploaded_by"] == principal.subject)
     )
+
+
+def _line_for(principal: Principal, line: dict[str, Any]) -> dict[str, Any]:
+    """A history line as the caller may see it: a portal contact gets no comment and no name of a
+    field only the firm sees (V23)."""
+    if not is_contact(principal):
+        return line
+    out = {k: v for k, v in line.items() if k != "note"}
+    if "changes" in out:
+        out["changes"] = [c for c in out["changes"] if c not in FIRM_ONLY]
+    return out
 
 
 class FileService:
@@ -226,7 +239,7 @@ class FileService:
         more = len(lines) > limit
         lines = lines[:limit]
         return {
-            "items": [history_line(r) for r in lines],
+            "items": [_line_for(principal, history_line(r)) for r in lines],
             "nextCursor": encode_cursor(lines[-1]["at"], str(lines[-1]["id"])) if more else None,
         }
 
@@ -484,6 +497,8 @@ class FileService:
                 raise ProblemError(422, "field_required", f"{required} cannot be removed")
         if not changed:
             return self.view(principal, row)
+        if "shared" in changed and wanted.get("shared") and row.get("confidential"):
+            raise confidential_problem()
         if wanted.get("entityId") and not wanted.get("clientId"):
             raise ProblemError(422, "client_required", "An entity needs its client")
         if {"clientId", "entityId"} & set(changed):

@@ -28,20 +28,34 @@ export function pageInView(body: unknown, view: PortalView): unknown {
   return { ...body, items: body.items.filter((item) => inView(item, view)) };
 }
 
-/** The file record without the firm's own `data.note` (anything else is kept as it came). */
+/** The firm's own fields of a file (document.yaml `FileData`), never sent to a portal contact (V22, V23). */
+const FIRM_ONLY = new Set(['note', 'confidential', 'confidentialReason', 'sorting']);
+
+/** The file record without the firm's own fields (anything else is kept as it came). */
 function fileForContact(item: unknown): unknown {
-  if (!isObject(item) || !isObject(item.data) || !('note' in item.data)) return item;
-  const data = Object.fromEntries(Object.entries(item.data).filter(([key]) => key !== 'note'));
+  if (!isObject(item) || !isObject(item.data)) return item;
+  if (!Object.keys(item.data).some((key) => FIRM_ONLY.has(key))) return item;
+  const data = Object.fromEntries(Object.entries(item.data).filter(([key]) => !FIRM_ONLY.has(key)));
   return { ...item, data };
 }
 
+/** A file the firm marked confidential (V23); document-service already leaves it out for a contact. */
+const isConfidential = (item: unknown): boolean =>
+  isObject(item) && isObject(item.data) && item.data.confidential === true;
+
 /**
- * V22, no tipping-off (ЗМИП чл. 80 [verify]): a firm file's `note` is the firm's internal remark (document-service keeps
- * it on the file whether or not the file is shared), so a contact never receives it, in a page or a single file.
+ * No tipping-off (ЗМИП чл. 80 [verify]): a firm file's `note` is the firm's internal remark and a confidential file
+ * (V23: marked by the firm, or evidence of an AML file) is not the client's to see. document-service already answers a
+ * contact without them; the BFF drops them again so a contact never receives them, in a page or a single file.
  */
 export function filesForContact(body: unknown): unknown {
   if (!isObject(body)) return body;
-  if (Array.isArray(body.items)) return { ...body, items: body.items.map(fileForContact) };
+  if (Array.isArray(body.items)) {
+    return {
+      ...body,
+      items: body.items.filter((item) => !isConfidential(item)).map(fileForContact),
+    };
+  }
   return fileForContact(body);
 }
 

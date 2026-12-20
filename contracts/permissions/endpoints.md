@@ -136,6 +136,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/files/{id}/sort` | `firm.read`; document-service decides (`job.write`). The file is `to_sort`, or `received` with its kind given by the rules; anything else is 409 `transition_not_allowed`. The decision is kept as a labelled example (ids and codes); `learn` also teaches the firm a keyword for the kind (422 `keyword_not_allowed` for a phrase with a long number). | not compared |
 | POST | `/api/firm/v1/files/visits` | `firm.read`; document-service decides (`client.read`). Sets the member's last-visit marker; the answer carries the earlier one. | not compared |
 | POST | `/api/firm/v1/files/{id}/restore` | `firm.read`; document-service decides (`job.write`); 409 `transition_not_allowed` for a file that is not in the bin. | not compared |
+| POST | `/api/firm/v1/files/{id}/confidential` | `firm.read`; document-service decides (`job.write`); a portal contact gets 404. | not compared |
+| DELETE | `/api/firm/v1/files/{id}/confidential` | `firm.read`; document-service decides (`job.write`); 409 `confidential_evidence` for a file attached to an AML file. | not compared |
 | GET | `/api/firm/v1/files/{id}/versions` | `firm.read`; document-service decides (`client.read`). | not compared |
 | POST | `/api/firm/v1/files/{id}/versions` | `firm.read`; document-service decides (`job.write`). The answer carries the pre-signed `upload` address; the bytes are sent there, then `.../versions/{number}/complete` makes the file hold them. | not compared |
 | POST | `/api/firm/v1/files/{id}/versions/{number}/complete` | `firm.read`; document-service decides (`job.write`); a refused version changes nothing. | not compared |
@@ -150,6 +152,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/api/firm/v1/aml-files/{id}/answers` | `firm.read`; compliance-service decides (`aml.write`); a submitted, approved or rejected file is 409 `record_locked`. | not compared |
 | PUT | `/api/firm/v1/aml-files/{id}/checks/{key}` | `firm.read`; compliance-service decides (`aml.write`). A done `reg` check needs the extract's `evidenceDate`; one older than 6 months is 422 `extract_too_old` `[verify]`. The `partner` check is set by approval, not here. | not compared |
 | POST | `/api/firm/v1/aml-files/{id}/owners` | `firm.read`; compliance-service decides (`aml.write`); owner details are encrypted at rest and never come back in events or logs. | not compared |
+| POST | `/api/firm/v1/aml-files/{id}/documents` | `firm.read`; document-service decides the mark (`job.write`), compliance-service the reference (`aml.write`). | not compared |
+| DELETE | `/api/firm/v1/aml-files/{id}/documents/{documentId}` | `firm.read`; compliance-service decides (`aml.write`). | not compared |
 | POST | `/api/firm/v1/invoices/{id}/payments` | `firm.read`; billing-service decides (`invoice.issue`). More than is still open is 422 `overpayment`; a draft or paid invoice is 409 `transition_not_allowed`. The bank reference is never card data. | not compared |
 | POST | `/api/firm/v1/invoices/{id}/remind` | `firm.read`; billing-service decides (`invoice.issue`); the answer is 202 whether or not the client group has portal contacts. | not compared |
 | POST | `/api/firm/v1/requests/{id}/remind` | `firm.read`; work-service decides (`job.write`); a request that is not open is 409 `transition_not_allowed`. | not compared |
@@ -246,6 +250,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
 | GET | `/api/v1/health` | none (liveness or readiness probe; no data) | not compared |
+| GET | `/api/v1/health/deep` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/api/v1/flags` | none (client flag values; the same for everyone in a segment, no stored user data) | not compared |
 | GET | `/api/v1/legal` | none (public: lists the legal documents in force and their versions; no account data) | not compared |
 | GET | `/api/v1/legal/{document}` | none (public: the text of a legal document in force, the same for everyone; no account data) | not compared |
@@ -610,6 +615,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/entity-retention/{entityId}/erasures` | `client.offboard` | not compared |
 | POST | `/v1/entity-retention/{entityId}/erasures` | `client.offboard` | not compared |
 | POST | `/v1/files/{fileId}/restore` | `job.write` | not compared |
+| POST | `/v1/files/{fileId}/confidential` | `job.write`; Members only: a portal contact gets 404. | not compared |
+| DELETE | `/v1/files/{fileId}/confidential` | `job.write`; Members only: a portal contact gets 404. | not compared |
 | GET | `/v1/files/{fileId}/versions` | `client.read`; Members only: a portal contact gets 404. | not compared |
 | POST | `/v1/files/{fileId}/versions` | `job.write` | not compared |
 | POST | `/v1/files/{fileId}/versions/{number}/complete` | `job.write` | not compared |

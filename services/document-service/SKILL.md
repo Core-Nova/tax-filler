@@ -325,6 +325,30 @@ Built on the firm files above; migration `0009_document_store.py` (expand only).
   on re-filing, purge: flag off, 30 days, versions' bytes, idempotence, retention hold, per-firm flag, sweep policy),
   `tests/test_firmretention.py`, `tests/service/test_migrations.py` (0009).
 
+## Confidential files (V23, no tipping-off, flag `firm.files` only)
+
+ЗМИП чл. 80 `[verify]`: a client must not learn of the firm's anti-money-laundering work
+([check](../../docs/legal/aml-tipping-off-check-2026-12.md)). Migration `0013_confidential_firm_files.py` (expand only):
+`firm_file.confidential` (default false) and `confidential_reason` (`firm` | `aml_evidence`). No feature flag: a
+confidentiality rule is not a behaviour to switch off.
+
+- **Mark.** `POST /v1/files/{id}/confidential {reason}` (`job.write`, members only, contacts 404; `If-Match` optional, the
+  call is idempotent; any status, the bin and a booked file included) sets the mark and `shared: false`.
+  `aml_evidence` is never lowered to `firm`. `DELETE .../confidential` (`If-Match` required) takes a `firm` mark away; the
+  file stays unshared; `aml_evidence` is 409 `confidential_evidence`. History lines name the field only.
+  Code: `firm/store.py` (`mark_confidential`, `unmark_confidential`), `firm/store_controller.py`.
+- **AML evidence.** compliance-service keeps references to firm files (`AmlDocumentRef`) and is reached only through the
+  BFF; the BFF's `POST /api/firm/v1/aml-files/{id}/documents` marks the file `aml_evidence` here with the member's token
+  first and adds the reference only when that succeeded (`apps/bff/src/services/amlEvidence.ts`). No service calls
+  another and nothing reads compliance-service's database.
+- **Contacts.** A confidential file is left out of a contact's list, counts, folders and periods (`_viewer_filter`) and
+  is 404 on read, content and history (`_hidden_from`), the contact's own upload included. Sharing it is 409
+  `file_confidential`. A contact's view never carries `note`, `confidential`, `confidentialReason` or `sorting`
+  (`mapper.FIRM_ONLY`), and their history lines carry no comment and no such field name.
+- **Exports.** The client export (AF28) leaves confidential files out (`ExportStore.client_files(for_client=True)`); the
+  firm's own export (AF27) and the bookkeeping files index keep them.
+- Tests: `tests/service/test_confidential_files.py`, `tests/service/test_migrations.py` (0013).
+
 ## Client export (AF28, flag `firm.data_protection`)
 
 A partner's export of one client group (`client.offboard`, partners only: another firm role 403 `partner_only`; another
@@ -341,7 +365,7 @@ No migration: an export lives in the object store only, under `client-exports/<f
 - **Build** (worker loop, every `CLIENT_EXPORT_INTERVAL_SECONDS`): `README.txt` (Bulgarian and English), `records/<part>.json`
   as sent, `records/<part>/<type>.csv` for each `{type: {items}}` (cells that start with `= + - @` are made inert), and
   `files/<entity or group>/<year>/<id>-<name>`: the current version of each file of the client that is not binned,
-  uploading or rejected. Streamed through a spooled temporary file; the parts are deleted once the zip is stored.
+  uploading, rejected or confidential (V23). Streamed through a spooled temporary file; the parts are deleted once the zip is stored.
   `ready` with `expiresAt` 7 days on (`CLIENT_EXPORT_TTL_DAYS`); an error is `failed` (`build_failed`).
 - **Download.** `POST /{id}/link`: a pre-signed GET of 15 minutes, `attachment; filename=client-export-<date>.zip`; each
   link is a decision record. An expired export loses its zip (`expired`).
@@ -371,8 +395,7 @@ security per firm; the worker finds due jobs across firms with `app.sweep = 'fir
   (21600, 6 hours) after it first started: `failed`, `timed_out`; after `firm_export_max_attempts` (3) unfinished runs:
   `failed`, `build_failed`. Staged objects are deleted when ready or failed.
 - **Poll and download.** `GET /v1/firm-exports`, `GET /{id}` (`clientsDone` of `clientsTotal`), `POST /{id}/link`
-  (pre-signed GET of `client_export_link_ttl`, 15 minutes); any partner of the firm, each a recorded decision; another firm
-  404. Object keys are `firm-exports/<firm>/<export>/` with a random export id, reached only through a pre-signed link.
+  (pre-signed GET of `client_export_link_ttl`, 15 minutes); any partner of the firm, each a recorded decision; another firm 404. Object keys are `firm-exports/<firm>/<export>/` with a random export id, reached only through a pre-signed link.
   No event is published; logs and decision records carry ids and counts only. Migration 0012 has a downgrade (drops both
   tables). Ready for `CLIENT_EXPORT_TTL_DAYS` (7), then the archive is deleted (`expired`). Tests:
   `tests/service/test_firm_export.py`, `tests/test_firm_export_stream.py`.

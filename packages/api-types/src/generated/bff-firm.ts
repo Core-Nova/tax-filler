@@ -1213,6 +1213,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/files/{id}/confidential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a firm file confidential (V23, no tipping-off)
+         * @description A confidential file never reaches a portal contact and is left out of the client export; marking also unshares it,
+         *     and sharing it is 409 `file_confidential`. `reason` `firm` (default) or `aml_evidence` (set when the file is
+         *     attached to an AML file). The firm's UI control is a follow-up.
+         */
+        post: operations["markFirmFileConfidential"];
+        /** Take the firm's confidential mark away (V23); the file stays unshared */
+        delete: operations["unmarkFirmFileConfidential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/files/{id}/versions": {
         parameters: {
             query?: never;
@@ -1430,6 +1453,46 @@ export interface paths {
         /** Add a beneficial owner to an AML file */
         post: operations["addAmlOwner"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/aml-files/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a firm file to an AML file as evidence (V23)
+         * @description No tipping-off (ЗМИП чл. 80 [verify]): the BFF first marks the firm file confidential in document-service
+         *     (`reason: aml_evidence`: unshared, never to a portal contact, never in the client export, the mark cannot be taken
+         *     away), then adds the reference in compliance-service. A refused mark (an unknown file, another firm's, a
+         *     restricted client's) comes back unchanged and no reference is added. 409 `duplicate` for a file already attached.
+         */
+        post: operations["addAmlDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/aml-files/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a firm file from an AML file (V23: the file stays confidential) */
+        delete: operations["removeAmlDocument"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3200,6 +3263,22 @@ export interface components {
             /** Format: date */
             evidenceDate?: string;
             note?: string;
+        };
+        AmlDocumentInput: {
+            /**
+             * Format: uuid
+             * @description The firm file in document-service (it is marked confidential first)
+             */
+            documentId: string;
+            /** @enum {string} */
+            kind: "id_card" | "register_extract" | "ownership_declaration" | "funds_evidence" | "other";
+        };
+        FileConfidentialInput: {
+            /**
+             * @default firm
+             * @enum {string}
+             */
+            reason: "firm" | "aml_evidence";
         };
         AmlOwnerInput: {
             name: string;
@@ -7408,6 +7487,84 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    markFirmFileConfidential: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileConfidentialInput"];
+            };
+        };
+        responses: {
+            /** @description The file, confidential */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    unmarkFirmFileConfidential: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, no longer confidential */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listFirmFileVersions: {
         parameters: {
             query?: never;
@@ -7886,6 +8043,88 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    addAmlDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmlDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description The AML file with the reference added */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    removeAmlDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The AML file without the reference */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

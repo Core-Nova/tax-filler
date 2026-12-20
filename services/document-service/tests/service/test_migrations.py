@@ -120,13 +120,15 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     assert {"export_id", "client_id", "position", "done_at"} <= _columns(
         conninfo, schema, "firm_export_client"
     )
-    assert _version(conninfo, schema) == ["0012"]
+    # V23 (0013): the confidential mark of a firm file and why it is set
+    assert {"confidential", "confidential_reason"} <= _columns(conninfo, schema, "firm_file")
+    assert _version(conninfo, schema) == ["0013"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0012"]
+    assert _version(conninfo, schema) == ["0013"]
 
 
 def _downgrade(conninfo: str, schema: str, revision: str) -> None:
@@ -147,8 +149,18 @@ def test_0012_downgrades_to_0011_and_upgrades_again(conninfo, schema):
     assert _columns(conninfo, schema, "firm_export") == set()
     assert _columns(conninfo, schema, "firm_export_client") == set()
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0012"]
+    assert _version(conninfo, schema) == ["0013"]
     assert "lease_token" in _columns(conninfo, schema, "firm_export")
+
+
+def test_0013_downgrades_to_0012_and_upgrades_again(conninfo, schema):
+    upgrade(conninfo, schema)
+    _downgrade(conninfo, schema, "0012")
+    assert _version(conninfo, schema) == ["0012"]
+    assert not {"confidential", "confidential_reason"} & _columns(conninfo, schema, "firm_file")
+    upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0013"]
+    assert "confidential" in _columns(conninfo, schema, "firm_file")
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -162,7 +174,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0012"]
+    assert _version(conninfo, schema) == ["0013"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(_count(schema, "document")).fetchone()[0] == 1
         assert c.execute(_count(schema, "schema_migrations")).fetchone()[0] == 2

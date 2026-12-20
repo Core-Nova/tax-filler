@@ -219,7 +219,7 @@ export interface paths {
          *     properties are ignored, and `clientId`, `year` and `name` cannot be removed (422 `field_required`). Moving to
          *     another client or entity is decided on the target too. Giving a `to_sort` file a kind moves it to `received`.
          *     409 `record_locked` (`file_booked`) for a booked file; 409 `transition_not_allowed` for one in the bin or not
-         *     uploaded yet.
+         *     uploaded yet; 409 `file_confidential` for `shared: true` on a confidential file (V23).
          */
         patch: operations["editFile"];
         trace?: never;
@@ -519,6 +519,38 @@ export interface paths {
          */
         post: operations["restoreFile"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{fileId}/confidential": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a firm file confidential (V23, no tipping-off)
+         * @description A confidential file never reaches a portal contact (read, content, history, list and its counts: 404 and left
+         *     out, even the contact's own upload) and is left out of the client export (AF28); the firm's own export (AF27)
+         *     keeps it. Marking also unshares it (`shared: false`); taking the mark away does not share it again, and sharing a
+         *     confidential file is 409 `file_confidential`. `reason`: `firm` (a member's mark, default) or `aml_evidence` (the
+         *     file is attached to an anti-money-laundering file; the BFF sets it before it adds the reference, and it is never
+         *     lowered back to `firm`). Idempotent: `If-Match` is optional and checked when given. Any status, the bin and a
+         *     booked file included. Members only; a portal contact gets 404.
+         */
+        post: operations["markFileConfidential"];
+        /**
+         * Take a member's confidential mark away (V23)
+         * @description The file stays unshared. 409 `confidential_evidence` for a file attached to an AML file (`confidentialReason`
+         *     `aml_evidence`): it stays confidential. A file that is not confidential is answered as it is. Members only; a
+         *     portal contact gets 404.
+         */
+        delete: operations["unmarkFileConfidential"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1426,6 +1458,14 @@ export interface components {
             shared?: boolean;
             docStatus?: components["schemas"]["DocStatus"];
         };
+        ConfidentialRequest: {
+            /**
+             * @description `aml_evidence` when the file is attached to an AML file (it then stays confidential)
+             * @default firm
+             * @enum {string}
+             */
+            reason: "firm" | "aml_evidence";
+        };
         /**
          * @description Where the file came from (AF11): the firm (`upload`, `email`, `scan`), the client (`portal`, always for a portal contact), the NRA or a bank. Default `upload`.
          * @enum {string}
@@ -1720,7 +1760,7 @@ export interface components {
             pageCount?: number;
             shared: boolean;
             /**
-             * @description AF11: `shared` when `shared` is true
+             * @description AF11: `shared` when `shared` is true and the file is not confidential
              * @enum {string}
              */
             visibility?: "internal" | "shared";
@@ -1730,7 +1770,15 @@ export interface components {
             /** @description AF11: new since the caller's last visit (members only; only on a list, only when true) */
             isNew?: boolean;
             retention?: components["schemas"]["FileRetention"];
+            /** @description The firm's own remark; never in a portal contact's view (V23) */
             note?: string;
+            /** @description V23: never to a portal contact, never in the client export (members only) */
+            confidential?: boolean;
+            /**
+             * @description V23: why (present only when confidential; members only)
+             * @enum {string}
+             */
+            confidentialReason?: "firm" | "aml_evidence";
             /** Format: uuid */
             requestId?: string;
             /** Format: uuid */
@@ -1926,7 +1974,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `record_changed` (stale `If-Match`, with `currentVersion`), `record_locked` (with `lockReason`) or `transition_not_allowed` */
+        /** @description `record_changed` (stale `If-Match`, with `currentVersion`), `record_locked` (with `lockReason`), `transition_not_allowed`, or for firm files `file_confidential` and `confidential_evidence` (V23) */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1946,6 +1994,8 @@ export interface components {
         CsvDelimiter: "comma" | "semicolon";
         /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
         IfMatch: string;
+        /** @description The record `version` the caller last read, quoted (`"7"`); checked when given (stale 409 `record_changed`). */
+        IfMatchOptional: string;
         /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
         IdempotencyKey: string;
         /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
@@ -3004,6 +3054,74 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    markFileConfidential: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); checked when given (stale 409 `record_changed`). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfidentialRequest"];
+            };
+        };
+        responses: {
+            /** @description The file, confidential */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    unmarkFileConfidential: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, no longer confidential */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

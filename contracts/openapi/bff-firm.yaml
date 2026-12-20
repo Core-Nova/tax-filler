@@ -1967,6 +1967,64 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/files/{id}/confidential:
+    post:
+      tags: [firm-records]
+      operationId: markFirmFileConfidential
+      summary: 'Mark a firm file confidential (V23, no tipping-off)'
+      description: |
+        A confidential file never reaches a portal contact and is left out of the client export; marking also unshares it,
+        and sharing it is 409 `file_confidential`. `reason` `firm` (default) or `aml_evidence` (set when the file is
+        attached to an AML file). The firm's UI control is a follow-up.
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`); a portal contact gets 404.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/OptionalIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileConfidentialInput' }
+      responses:
+        '200':
+          description: The file, confidential
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [firm-records]
+      operationId: unmarkFirmFileConfidential
+      summary: 'Take the firm''s confidential mark away (V23); the file stays unshared'
+      x-permission: firm.read
+      x-permission-note: 'document-service decides (`job.write`); 409 `confidential_evidence` for a file attached to an AML file.'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The file, no longer confidential
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/files/{id}/versions:
     get:
       tags: [firm-records]
@@ -2317,6 +2375,72 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/documents:
+    post:
+      tags: [firm-records]
+      operationId: addAmlDocument
+      summary: 'Attach a firm file to an AML file as evidence (V23)'
+      description: |
+        No tipping-off (ЗМИП чл. 80 [verify]): the BFF first marks the firm file confidential in document-service
+        (`reason: aml_evidence`: unshared, never to a portal contact, never in the client export, the mark cannot be taken
+        away), then adds the reference in compliance-service. A refused mark (an unknown file, another firm's, a
+        restricted client's) comes back unchanged and no reference is added. 409 `duplicate` for a file already attached.
+      x-permission: firm.read
+      x-permission-note: 'document-service decides the mark (`job.write`), compliance-service the reference (`aml.write`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlDocumentInput' }
+      responses:
+        '201':
+          description: The AML file with the reference added
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/documents/{documentId}:
+    delete:
+      tags: [firm-records]
+      operationId: removeAmlDocument
+      summary: 'Remove a firm file from an AML file (V23: the file stays confidential)'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.write`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - name: documentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The AML file without the reference
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/invoices/{id}/payments:
     post:
@@ -4816,6 +4940,18 @@ components:
         done: { type: boolean }
         evidenceDate: { type: string, format: date }
         note: { type: string, maxLength: 500 }
+    AmlDocumentInput:
+      type: object
+      additionalProperties: false
+      required: [documentId, kind]
+      properties:
+        documentId: { type: string, format: uuid, description: 'The firm file in document-service (it is marked confidential first)' }
+        kind: { type: string, enum: [id_card, register_extract, ownership_declaration, funds_evidence, other] }
+    FileConfidentialInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, enum: [firm, aml_evidence], default: firm }
     AmlOwnerInput:
       type: object
       required: [name, sharePercent]

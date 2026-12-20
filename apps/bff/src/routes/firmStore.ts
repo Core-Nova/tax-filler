@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { RecordCall } from '../models/records.js';
 import {
+  ConfidentialBody,
   FileVersionBody,
   FileVersionParams,
   FileVisitBody,
@@ -54,6 +55,7 @@ async function download(
  * the permission, writes the decision record and its problems come back unchanged.
  */
 export function registerFirmStoreRoutes(app: FastifyInstance, records: RecordProxy): void {
+  registerConfidentialRoutes(app, records);
   app.post('/api/firm/v1/files/visits', async (req, reply) => {
     const body = FileVisitBody.safeParse(req.body);
     if (!body.success) return invalid(req, reply);
@@ -125,5 +127,35 @@ export function registerFirmStoreRoutes(app: FastifyInstance, records: RecordPro
       reply,
       `/v1/files/${params.data.id}/versions/${params.data.number}/content`,
     );
+  });
+}
+
+/** V23: the firm marks a file confidential (or takes its own mark away); the UI control is a follow-up. */
+function registerConfidentialRoutes(app: FastifyInstance, records: RecordProxy): void {
+  /** A confidential file never reaches a portal contact and is left out of the client export. */
+  app.post('/api/firm/v1/files/:id/confidential', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = ConfidentialBody.safeParse(req.body ?? {});
+    const ifMatch = IfMatch.optional().safeParse(req.headers['if-match']);
+    if (!body.success || !ifMatch.success) return invalid(req, reply);
+    return run(records, req, reply, {
+      method: 'POST',
+      path: `/v1/files/${params.data.id}/confidential`,
+      body: body.data,
+      headers: ifMatch.data === undefined ? {} : { 'if-match': ifMatch.data },
+    });
+  });
+
+  app.delete('/api/firm/v1/files/:id/confidential', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const ifMatch = IfMatch.safeParse(req.headers['if-match']);
+    if (!ifMatch.success) return invalid(req, reply);
+    return run(records, req, reply, {
+      method: 'DELETE',
+      path: `/v1/files/${params.data.id}/confidential`,
+      headers: { 'if-match': ifMatch.data },
+    });
   });
 }

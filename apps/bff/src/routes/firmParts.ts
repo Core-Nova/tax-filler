@@ -4,6 +4,8 @@ import {
   AmlAnswersBody,
   AmlCheckBody,
   AmlCheckParams,
+  AmlDocumentBody,
+  AmlDocumentParams,
   AmlOwnerBody,
   BillingSettingsBody,
   IdempotencyKey,
@@ -15,6 +17,7 @@ import {
   TimesheetActionParams,
   TimesheetParams,
 } from '../schemas/firm.js';
+import { attachAmlEvidence } from '../services/amlEvidence.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerFirmBridgeRoutes } from './firmBridges.js';
@@ -181,6 +184,34 @@ function registerAmlRoutes(app: FastifyInstance, records: RecordProxy) {
       path: `/v1/aml-files/${params.data.id}/owners`,
       body: body.data,
       headers: { ...key, 'if-match': ifMatch },
+    };
+    return send(req, reply, records, 'compliance', call);
+  });
+
+  /** V23: the firm file is marked confidential (`aml_evidence`) in document-service first, then referenced. */
+  app.post('/api/firm/v1/aml-files/:id/documents', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = AmlDocumentBody.safeParse(req.body);
+    const ifMatch = ifMatchOf(req);
+    const key = keyHeaders(req);
+    if (!body.success || !ifMatch || !key) return invalid(req, reply);
+    const headers = { ...key, 'if-match': ifMatch };
+    return upstreamOr502(req, reply, () =>
+      attachAmlEvidence(records, callerOf(req).token, params.data.id, body.data, headers),
+    );
+  });
+
+  /** Removes the reference only: the file stays confidential (document-service refuses to lift `aml_evidence`). */
+  app.delete('/api/firm/v1/aml-files/:id/documents/:documentId', async (req, reply) => {
+    const params = AmlDocumentParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const ifMatch = ifMatchOf(req);
+    if (!ifMatch) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'DELETE',
+      path: `/v1/aml-files/${params.data.id}/documents/${params.data.documentId}`,
+      headers: { 'if-match': ifMatch },
     };
     return send(req, reply, records, 'compliance', call);
   });

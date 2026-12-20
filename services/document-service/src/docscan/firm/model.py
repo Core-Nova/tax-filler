@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
+from docscan.schemas.problems import ProblemError
 from docscan.schemas.records import Move, StateMachine
 
 KINDS = (
@@ -45,6 +46,17 @@ FILE_TYPE = "file"
 CHANGE_PERMISSION = "job.write"  # uploading and every change of a file (members)
 UPLOAD_CHECKED = "upload.checked"  # POST /v1/files/{id}/complete checked the bytes
 SORTING_RULES = "sorting.rules"  # AF12: the template rules placed a file that came without a kind
+
+# V23, no tipping-off (ЗМИП чл. 80 [verify]): why a file is confidential. ``firm``: a member marked
+# it and may unmark it; ``aml_evidence``: attached to an anti-money-laundering file, it stays so.
+CONFIDENTIAL_REASONS = ("firm", "aml_evidence")
+MARKED, AML_EVIDENCE = CONFIDENTIAL_REASONS
+
+
+def confidential_problem() -> ProblemError:
+    """409 ``file_confidential``: a confidential file is never shared with a portal contact."""
+    return ProblemError(409, "file_confidential", "A confidential file cannot be shared")
+
 
 TONES = {
     "uploading": "info",

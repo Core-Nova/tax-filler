@@ -26,7 +26,7 @@ EDITABLE_COLUMNS = frozenset(
      "locked_at", "deleted_at", "page_count", "failure_reason", "size",
      "sort_by", "sort_doc_type", "sort_confidence", "sort_reason", "sort_rules_version",
      "sort_fields", "doc_status", "archived_at", "revision", "revision_by", "revision_at",
-     "storage_key", "content_type"}
+     "storage_key", "content_type", "confidential", "confidential_reason"}
 )  # fmt: skip
 # what a new row may carry besides firm_id: the editable columns and the ones set only at creation
 INSERT_COLUMNS = EDITABLE_COLUMNS | {"id", "source", "uploaded_by", "request_id", "request_item_id"}
@@ -281,9 +281,10 @@ def _new_parts(viewer: Viewer) -> tuple[sql.Composable, sql.Composable, list[Any
 def _viewer_filter(viewer: Viewer) -> tuple[list[sql.Composable], list[Any]]:
     """A member does not see restricted clients they are not assigned to (unless their role reads
     restricted clients); a contact sees shared files and their own uploads of the clients (and
-    entities) their portal access covers."""
+    entities) their portal access covers, never a confidential one (V23)."""
     if viewer.contact:
         return [
+            sql.SQL("not f.confidential"),
             sql.SQL("(f.shared or f.uploaded_by = %s)"),
             sql.SQL("""exists (select 1 from portal_access pa where pa.firm_id = f.firm_id
                and pa.account_sub = %s and pa.client_id = f.client_id

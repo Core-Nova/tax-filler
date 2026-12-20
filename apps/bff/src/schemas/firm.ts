@@ -266,6 +266,27 @@ export const AmlOwnerBody = z
   })
   .strict();
 
+/** A firm file attached to an AML file as evidence (compliance.yaml `AmlDocumentRef`); V23 marks it confidential. */
+export const AmlDocumentBody = z
+  .object({
+    documentId: Uuid,
+    kind: z.enum([
+      'id_card',
+      'register_extract',
+      'ownership_declaration',
+      'funds_evidence',
+      'other',
+    ]),
+  })
+  .strict();
+
+export const AmlDocumentParams = z.object({ id: Uuid, documentId: Uuid });
+
+/** V23: why a firm file is confidential; `aml_evidence` is set by attaching it to an AML file. */
+export const ConfidentialBody = z
+  .object({ reason: z.enum(['firm', 'aml_evidence']).optional() })
+  .strict();
+
 /** A payment received outside the portal; `reference` is a bank reference, never card data. */
 export const PaymentBody = z
   .object({
