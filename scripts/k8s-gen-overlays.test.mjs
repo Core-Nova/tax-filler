@@ -209,9 +209,11 @@ test('OP01: the BFF gets the GlitchTip DSN only from an optional Secret key, and
     assert.match(patch, /taxfiller\.io~1error-reports/);
     if (flagsVar) {
       assert.match(patch, new RegExp(`target: \\{ kind: ConfigMap, name: ${n}-config \\}`));
+      // V16: the environment's own flags for the service come first (prod: email.terms_changed for identity-service)
+      const own = (ENVS.prod.flags?.[n] ?? []).map((f) => `${f.replace('.', '\\.')},`).join('');
       assert.match(
         patch,
-        new RegExp(`"path": "/data/${flagsVar}",\\s+"value": "ops.error_reporting"`),
+        new RegExp(`"path": "/data/${flagsVar}",\\s+"value": "${own}ops.error_reporting"`),
       );
     }
   }
@@ -323,4 +325,40 @@ test('OP03: the analytics preview forces the switch on, skips the reader only wh
   // where admin-service is deployed the reader part is applied even in the preview
   assert.match(analyticsPatch(on, { 'admin-service': 1 }), /admin-service-config/);
   assert.match(analyticsPatch(on, { 'admin-service': 1 }), /UMAMI_PASSWORD/);
+});
+
+test('V16: an environment flag lands in the service flag variable after the base, once, and only where it is set', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { parse } = await import('yaml');
+  const { ENVS, envFlagPatch, flagsVarOf } = await import('./k8s-gen-overlays.mjs');
+  assert.deepEqual(ENVS.prod.flags, { 'identity-service': ['email.terms_changed'] });
+  assert.equal(ENVS.dev.flags, undefined);
+  assert.equal(ENVS.staging.flags, undefined);
+  assert.equal(flagsVarOf('identity-service'), 'IDENTITY_FLAGS_ENABLED');
+  const registry = parse(readFileSync('flags/registry.yaml', 'utf8'));
+  for (const flags of Object.values(ENVS.prod.flags)) {
+    for (const f of flags) assert.ok(registry.flags[f], `${f} is in flags/registry.yaml`);
+  }
+  const patch = envFlagPatch({ ...ENVS.prod, errorTracking: false });
+  assert.match(patch, /name: identity-service-config/);
+  assert.match(patch, /"path": "\/data\/IDENTITY_FLAGS_ENABLED",\s+"value": "email.terms_changed"/);
+  assert.equal(envFlagPatch(ENVS.dev), '');
+  // with error tracking on, the error patch writes the variable and carries the flag
+  assert.equal(
+    envFlagPatch({ ...ENVS.prod, errorTracking: true }, undefined, {
+      'identity-service': 'IDENTITY_FLAGS_ENABLED',
+    }),
+    '',
+  );
+  assert.throws(() => envFlagPatch({ flags: { 'no-such-service': ['x'] } }), /no \*_FLAGS_ENABLED/);
+});
+
+test('V16: with error tracking on, the error flags carry the environment flags too', async () => {
+  const { errorFlagsValue } = await import('./k8s-gen-overlays.mjs');
+  assert.equal(
+    errorFlagsValue('identity-service', 'IDENTITY_FLAGS_ENABLED', undefined, [
+      'email.terms_changed',
+    ]),
+    'email.terms_changed,ops.error_reporting',
+  );
 });

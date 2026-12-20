@@ -181,6 +181,9 @@ export const ENVS = {
     // nor in DEPLOYMENTS (deploy/README.md, "Not yet in the base").
     analytics: false,
     adminAllow: ADMIN_ALLOW,
+    // Flags this environment turns on per service, on top of its base ConfigMap (envFlagPatch). V16: the e-mail 14 days
+    // before a material new version of the terms or the privacy notice applies (ЗЗП чл. 147б; legal review TOS2).
+    flags: { 'identity-service': ['email.terms_changed'] },
     // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
     // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
     // then the database URLs name pg-rw. `retireOldPostgres: true` (later, after the rollback period) removes the old
@@ -688,16 +691,48 @@ export function baseFlags(service, flagsVar, rootDir = root) {
     .map((f) => f.trim())
     .filter(Boolean);
 }
-/** The value of a service's flag variable with error reporting on: what the base sets, then ops.error_reporting. */
-export function errorFlagsValue(service, flagsVar, rootDir = root) {
-  return [...new Set([...baseFlags(service, flagsVar, rootDir), 'ops.error_reporting'])].join(',');
+/** The value of a service's flag variable with error reporting on: what the base sets, the environment's, then ops.error_reporting. */
+export function errorFlagsValue(service, flagsVar, rootDir = root, extra = []) {
+  return envFlagsValue(service, flagsVar, [...extra, 'ops.error_reporting'], rootDir);
+}
+/** What the base sets for a service's flag variable, then [extra], once each, comma-separated. */
+export function envFlagsValue(service, flagsVar, extra, rootDir = root) {
+  return [...new Set([...baseFlags(service, flagsVar, rootDir), ...extra])].join(',');
+}
+/** The `*_FLAGS_ENABLED` variable of a service's config.schema.yaml, or null when it has none. */
+export function flagsVarOf(service, rootDir = root) {
+  const schemaFile = path.join(rootDir, 'services', service, 'config.schema.yaml');
+  const schema = existsSync(schemaFile) ? readFileSync(schemaFile, 'utf8') : '';
+  return /^ {2}(\w+_FLAGS_ENABLED):/m.exec(schema)?.[1] ?? null;
+}
+// V16: an environment's `flags` (service -> flag keys) go into the service's *_FLAGS_ENABLED, after what the base sets.
+// With error tracking on, the Kotlin services' error patch writes that variable already, so it carries them instead.
+export function envFlagPatch(env, rootDir = root, errorServices = KOTLIN_ERROR_SERVICES) {
+  return Object.entries(env.flags ?? {})
+    .filter(([service]) => !(env.errorTracking && errorServices[service]))
+    .map(([service, flags]) => {
+      const flagsVar = flagsVarOf(service, rootDir);
+      if (!flagsVar) throw new Error(`${service}: no *_FLAGS_ENABLED in its config.schema.yaml`);
+      return jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
+        {
+          op: 'add',
+          path: `/data/${flagsVar}`,
+          value: envFlagsValue(service, flagsVar, flags, rootDir),
+        },
+      ]);
+    })
+    .join('');
 }
 function kotlinErrorPatches(env) {
   return Object.entries(KOTLIN_ERROR_SERVICES).flatMap(([service, flagsVar]) => [
     ...(flagsVar
       ? [
           jsonPatch({ kind: 'ConfigMap', name: `${service}-config` }, [
-            { op: 'add', path: `/data/${flagsVar}`, value: errorFlagsValue(service, flagsVar) },
+            {
+              op: 'add',
+              path: `/data/${flagsVar}`,
+              value: errorFlagsValue(service, flagsVar, root, env.flags?.[service] ?? []),
+            },
             { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
           ]),
         ]
@@ -812,7 +847,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${envFlagPatch(env)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 /** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */

@@ -14,7 +14,30 @@ object Placeholders {
     /** Names the layout fills itself; a template parameter may not use them. */
     val LAYOUT_NAMES = setOf("content", "subject", "footer", "lang")
 
-    fun namesIn(text: String): List<String> = PATTERN.findAll(text).map { it.groupValues[1] }.toList()
+    /**
+     * A section (V15): `{{#name}}...{{/name}}` is printed when the optional param `name` was given and left out when it was
+     * not. Sections do not nest.
+     */
+    val SECTION = Regex("""\{\{#([a-z][a-z0-9_]*)}}(.*?)\{\{/\1}}""", RegexOption.DOT_MATCHES_ALL)
+
+    /** Every name in [text], placeholders and section markers alike (`#name` and `/name` count as `name`). */
+    fun namesIn(text: String): List<String> =
+        PATTERN
+            .findAll(text)
+            .map { it.groupValues[1].removePrefix("#").removePrefix("/") }
+            .toList()
+
+    /** The names that open a section in [text]. */
+    fun sectionsIn(text: String): List<String> = SECTION.findAll(text).map { it.groupValues[1] }.toList()
+
+    /** [text] without its sections: what a reader gets when no optional param is given. */
+    fun withoutSections(text: String): String = SECTION.replace(text, "")
+
+    /** Keeps the body of each section whose name is in [given] and drops the others, markers included. */
+    fun resolveSections(
+        text: String,
+        given: Set<String>,
+    ): String = SECTION.replace(text) { if (it.groupValues[1] in given) it.groupValues[2] else "" }
 
     /** One pass over [text]: a value that itself contains braces is never looked at again. */
     fun fill(
@@ -41,7 +64,7 @@ class TemplateRenderer(
         val innerHtml =
             Placeholders
                 .fill(
-                    body.html,
+                    Placeholders.resolveSections(body.html, params.keys),
                     params.mapValues { (name, value) -> htmlValue(template.params[name]?.kind, value) },
                 ).replace(BUTTON_CLASS, "style=\"${layout.buttonStyle}\"")
         val html =
@@ -56,7 +79,7 @@ class TemplateRenderer(
                     "content" to
                         Placeholders
                             .fill(
-                                body.text,
+                                Placeholders.resolveSections(body.text, params.keys),
                                 params.mapValues { (name, value) ->
                                     textValue(template.params[name]?.kind, value)
                                 },

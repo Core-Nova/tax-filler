@@ -23,7 +23,7 @@ publish this command and never send email themselves.
     "userId": "0f8fad5b-d9cb-469f-a165-70867728950e",   // stored in the message log
     "email": "user@example.com"                         // used to deliver; never stored, never logged
   },
-  "params": {                                           // only the template's allowed params, all required
+  "params": {                                           // only the template's allowed params; all required but its optional ones
     "link": "https://app.taxfiller.localhost/verify-email?token=..."
   },
   "reason": "user.registered"                           // why, for the log; a short code, no personal data
@@ -33,7 +33,9 @@ publish this command and never send email themselves.
 ### Parameters
 
 `params` is checked against the template's `params.yaml`. A key that is not listed is refused, a
-listed key that is missing is refused. Each param has a kind:
+listed key that is missing is refused, unless the template marks it `optional` (V15): a template's optional params are
+given all together or not at all (one without the others is refused as missing), and the template prints them only in a
+section that is left out when they are absent. Each param has a kind:
 
 | kind | Accepts | Printed as |
 | --- | --- | --- |
@@ -41,6 +43,7 @@ listed key that is missing is refused. Each param has a kind:
 | `first_name` | letters, spaces, `'`, `.`, `-`; 1 to 60 characters | as given |
 | `date` | ISO date `yyyy-mm-dd` | `dd.mm.yyyy` |
 | `code` | 6 to 8 digits: a one-time code the reader types (AC07) | as given |
+| `version` | the version label of a legal document (V15): a letter or digit, then letters, digits, `.` or `-`; 1 to 32 characters | as given |
 
 There is no kind for amounts, identifiers (ЕГН, IBAN) or tax data. Do not put any in `params`,
 in a template or in `reason`.
@@ -49,7 +52,7 @@ in a template or in `reason`.
 
 | `template` | Params | Used by |
 | --- | --- | --- |
-| `verify_email` | `link` | identity-service, registration and resend |
+| `verify_email` | `link`; optional (V15, all four or none): `terms_version`, `terms_link`, `privacy_version`, `privacy_link` | identity-service, registration and resend (a repeated sign-up of an unverified address, the admin resend). The optional params name the versions of the terms and the privacy notice the account accepted (its newest decision on each purpose is a consent), each `..._link` to `<web app>/legal/<document>`; an account with no consent on record gets the e-mail without them |
 | `welcome` | `first_name`, `link` | not wired yet |
 | `password_reset` | `link` | identity-service, `POST /v1/password-reset/requests` (link to `<web app>/reset-password?token=...`, valid 30 minutes, single use; `reason` `password_reset.requested`) |
 | `password_changed` | `date`, `link` | identity-service (U06): after a completed password reset and after a change while signed in (`POST /v1/users/me/password`, G17a); to the account's address; `date` the day (Europe/Sofia), `link` to `<web app>/account/security`; `reason` `password.changed` |
@@ -70,7 +73,7 @@ in a template or in `reason`.
 | `client_claim_invitation` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/invite` (AC06): link to `<web app>/claim?code=...` where the managed taxpayer signs up with the contact address and the account becomes theirs; `date` the last day the code works (7 days, single use, a new invite replaces it); `recipient.userId` is the inviting member's id (the client has no account yet); `reason` `client.claim_invited` |
 | `client_approval_request` | `link`, `date` | identity-service, `POST /v1/workspaces/{id}/clients/{taxpayerId}/approval-links` (AC07, flag `accountant.client_approval_link`): to the managed client's contact address, link to `<web app>/approve/<token>` (7 days, single use, bound to one version of the return, a newer link revokes it), `date` the last day it works; `recipient.userId` is the managed taxpayer's id (no account); `reason` `approval_link.sent`; category `transactional`; no amounts, name or return content |
 | `approval_code` | `code` | identity-service, `POST /v1/approval-links/code` (AC07): the 6-digit code the link page asks for, to the same address; valid 10 minutes, at most one a minute and five per link; `recipient.userId` the managed taxpayer's id; `reason` `approval_link.code`; category `security` |
-| `terms_changed` | `date`, `link` | identity-service (V07, flag `email.terms_changed`): an hourly job, 14 days before a material new version of `terms` or `privacy` (docs/legal/versions.yaml `material: true` with `effective`) applies, up to that day; to every account with a verified address that has not accepted that version, once per account, document and version (`legal_change_notice`); `date` the day it applies, `link` to `<web app>/legal/<document>`; `messageId` `terms_changed-` and 32 hex characters of SHA-256 over document, version and account; `reason` `legal.terms_changed`; category `transactional`; one wording for both documents, no name or content of the change |
+| `terms_changed` | `date`, `link`, `close_link` | identity-service (V07, flag `email.terms_changed`): an hourly job, 14 days before a material new version of `terms` or `privacy` (docs/legal/versions.yaml `material: true` with `effective`) applies, up to that day; to every account with a verified address that has not accepted that version, once per account, document and version (`legal_change_notice`); `date` the day it applies to that account, never sooner than 14 days after the e-mail (V16: an account told late gets, and is asked to accept from, the later day), `link` to `<web app>/legal/<document>`, `close_link` (V16) to `<web app>/account`, where the account is deleted, which ends the contract; `messageId` `terms_changed-` and 32 hex characters of SHA-256 over document, version and account; `reason` `legal.terms_changed`; category `transactional`; one wording for both documents, no name or content of the change |
 
 ## Attachments and meeting invitations (AF16)
 

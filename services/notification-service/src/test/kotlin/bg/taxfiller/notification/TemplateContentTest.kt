@@ -129,6 +129,29 @@ class TemplateContentTest {
         problems.any { it.contains("suspicious word 'ЕГН'") } shouldBe true
     }
 
+    private fun optionalLink(name: String) = name to ParamSpec(name, ParamKind.LINK, "https://localhost/o", optional = true)
+
+    @Test
+    fun `lint fails on an optional param outside a section and on a section of a required param`() {
+        val outside = linter.lint(template(mapOf(link(), optionalLink("extra")), "{{link}} {{extra}}"))
+        outside.any { it.contains("optional param 'extra' is outside a section") } shouldBe true
+        val required = linter.lint(template(mapOf(link()), "{{#link}}{{link}}{{/link}}"))
+        required.any { it.contains("section 'link' is not an optional param") } shouldBe true
+    }
+
+    @Test
+    fun `lint passes an optional param inside its section`() {
+        linter.lint(template(mapOf(link(), optionalLink("extra")), "{{link}} {{#extra}}see {{extra}}{{/extra}}")) shouldBe emptyList()
+    }
+
+    @Test
+    fun `a section is printed with its param and left out without it`() {
+        val text = "a {{#extra}}b {{extra}} {{/extra}}c"
+        Placeholders.resolveSections(text, setOf("extra")) shouldBe "a b {{extra}} c"
+        Placeholders.resolveSections(text, emptySet()) shouldBe "a c"
+        Placeholders.namesIn(text) shouldContainAll listOf("extra")
+    }
+
     @Test
     fun `placeholders are filled in one pass`() {
         Placeholders.fill("{{a}}", mapOf("a" to "{{b}}", "b" to "x")) shouldBe "{{b}}"

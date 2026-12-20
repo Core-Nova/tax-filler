@@ -6,3 +6,7 @@ params:
   link:
     kind: link
     sample: https://app.taxfiller.localhost/legal/terms
+  # V16: where the account is closed (the web app's account page, "Delete my account"), so the reader can end the contract
+  close_link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account

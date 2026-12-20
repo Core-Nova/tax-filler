@@ -139,7 +139,12 @@ the outbox").
 ## Email
 
 identity-service sends no email itself. The verification link is requested with the command
-`notify.email.requested` (template `verify_email`, param `link`). Since OP18 the command is written to
+`notify.email.requested` (template `verify_email`, param `link`; V15: plus `terms_version`, `terms_link`,
+`privacy_version` and `privacy_link`, the versions of the terms and the privacy notice the account accepted, each with
+`<web app>/legal/<document>`). `UserService` reads them through `SignUpConsents.acceptedVersions` (`ConsentService`: the
+newest decision on the purpose naming each document, when it is a consent) at sign-up, at a repeated sign-up of an
+unverified address and at the admin resend; an account with no consent on record (old data, a client that did not ask)
+gets the e-mail without them, never a failure. Since OP18 the command is written to
 the identity outbox (`outbox_event`, `OutboxEmailChannel`) in the transaction that creates the account
 or the token, and the outbox relay publishes it (creation order, retry with backoff, NOTIFY stream made
 sure of by `identityStreamPublisher`). So sign-up answers 202 while NATS is away, a rolled-back
@@ -265,7 +270,7 @@ Package `bg.taxfiller.identity` holds only `IdentityApplication`; everything els
 | `service/`                             | business rules (`UserService`: sign-up, verification, the `me` profile) and the ports they need: the mail notifiers (`VerificationNotifier`, `PasswordResetNotifier`, the invitation and claim notifiers, `ApprovalLinkNotifier`, `SecurityNotifier`, ...) |
 | `repository/`                          | SQL only (`UserRepository`: accounts, roles, one-time tokens)                                                                                                                                                                                              |
 | `entity/`, `dto/`, `model/`, `mapper/` | rows, request and response shapes (`UserDtos`), domain types (`UserRecord`, `UserProfile`, `TokenTimes`, `NO_PASSWORD`), pure mappers (`UserMapper`)                                                                                                       |
-| `event/`                               | outbox recorders, JetStream consumers, the e-mail command senders (`EmailCommandSender` with its channel `OutboxEmailChannel`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)        |
+| `event/`                               | outbox recorders, JetStream consumers, the e-mail command senders (`EmailCommandSender` with its channel `OutboxEmailChannel`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)                                       |
 | `config/`                              | `IdentityProperties`, wiring (`NotifyConfig`, ...) and the security set-up: `SecurityConfig` (both filter chains, unchanged), `PasswordSignIn` (`DatabaseUserDetailsService`, `AccountStateAfterPassword`), `TokenAudienceValidators`                      |
 
 `ArchitectureTest` enforces the layer rules (freeze store empty), that nothing but `IdentityApplication` sits in the root,
@@ -995,14 +1000,24 @@ the BFF's), no consent screen.
   `legal-notices.interval` (PT1H), for each required purpose whose document has a material version with a date, from
   `lead-days` (14) before that date up to the date itself, every account with a verified address and no consent to that
   version gets `notify.email.requested` with template `terms_changed` (`date` the day it applies, `link`
-  `<web app>/legal/<document>`, `reason` `legal.terms_changed`, the default locale). One per account, document and
+  `<web app>/legal/<document>`, V16 `close_link` `<web app>/account`, the page where the account is deleted, which ends
+  the contract; `reason` `legal.terms_changed`, the default locale). One per account, document and
   version: the row in `legal_change_notice` and the publish share a transaction (a failed publish rolls the row back and
   the run stops after its batch; the next run tries again), and the message id `terms_changed-<32 hex>` is derived from
   document, version and account, so a publish repeated after a lost commit is dropped by notification-service. Logs
   carry counts and user ids only. `legal-notices.enabled` false (the tests) switches the timer off.
-- Tests: `ConsentMaterialChangeTest` (who is asked when), `LegalVersionsMapperTest` (the fields and their checks),
+- **14 days' notice (V16, ЗЗП чл. 147б, terms 1.5)**: `NoticePeriod` (model): a material version applies to an account no
+  sooner than 14 days after that account's e-mail (`legal_change_notice.notified_at`, Europe/Sofia). The job puts the
+  later of `effective` and the e-mail day plus 14 in `date`, and `ConsentStatus` (with `noticedOn`, read by
+  `ConsentService` through `LegalChangeNoticeRepository.noticesOf`) does not ask that account before that day. The
+  model has no separate "affects consumers" mark: `material` is the one that changes what people agreed to (a version
+  that is not material asks nobody again), so the rule covers every material version. An account never told (address
+  not verified, or the flag off) is asked from `effective`, as before. The flag is on in the prod overlay
+  (`ENVS.prod.flags` in `scripts/k8s-gen-overlays.mjs` → `IDENTITY_FLAGS_ENABLED`); the registry default stays off.
+- Tests: `ConsentMaterialChangeTest` (who is asked when, V16 the notice period), `LegalVersionsMapperTest` (the fields and their checks),
   `LegalChangeNoticeTest` (the window, once only, who is left out, a failed publish retried, the message id; own clock
-  per run), `ConsentTest` (the new fields in the answer).
+  per run; V16: a late notice names and enforces the later day, the params with `close_link`), `VerificationEmailTest`
+  (V15: the accepted versions in the command, none without consent, through the outbox in the transaction), `ConsentTest` (the new fields in the answer).
 
 ## Legal documents (V05)
 

@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.event
 
 import bg.taxfiller.identity.config.IdentityProperties
+import bg.taxfiller.identity.model.AcceptedLegalVersions
 import bg.taxfiller.identity.service.ClientClaimNotifier
 import bg.taxfiller.identity.service.DelegationInvitationNotifier
 import bg.taxfiller.identity.service.FirmInvitationNotifier
@@ -14,11 +15,13 @@ import java.util.UUID
  * Requests `notify.email.requested` with the template `verify_email` (sign-up, a repeated sign-up of an unverified
  * address, the admin resend). [channel] is the identity outbox (OP18): the command is stored with the account in one
  * transaction, so sign-up answers 202 while NATS is away, a rolled-back registration sends nothing, and the relay
- * sends the e-mail when the broker is back.
+ * sends the e-mail when the broker is back. V15: with the versions the account accepted, the params also carry
+ * `terms_version`, `terms_link`, `privacy_version` and `privacy_link` (the public text, `<web app>/legal/<document>`);
+ * without them only `link`.
  */
 class NotifyVerificationNotifier(
     channel: EmailCommandChannel,
-    props: IdentityProperties,
+    private val props: IdentityProperties,
 ) : VerificationNotifier {
     private val sender = EmailCommandSender(channel, props)
 
@@ -27,10 +30,24 @@ class NotifyVerificationNotifier(
         email: String,
         link: String,
         reason: String,
-    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to link), reason)
+        accepted: AcceptedLegalVersions?,
+    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to link) + versionParams(accepted), reason)
+
+    private fun versionParams(accepted: AcceptedLegalVersions?): Map<String, String> =
+        if (accepted == null) {
+            emptyMap()
+        } else {
+            mapOf(
+                "terms_version" to accepted.termsVersion,
+                "terms_link" to "${props.publicBaseUrl}$LEGAL_PATH/${accepted.termsDocument}",
+                "privacy_version" to accepted.privacyVersion,
+                "privacy_link" to "${props.publicBaseUrl}$LEGAL_PATH/${accepted.privacyDocument}",
+            )
+        }
 
     private companion object {
         const val TEMPLATE = "verify_email"
+        const val LEGAL_PATH = "/legal"
     }
 }
 

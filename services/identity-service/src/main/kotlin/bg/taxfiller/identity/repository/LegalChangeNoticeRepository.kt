@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.repository
 
+import bg.taxfiller.identity.entity.LegalNoticeEntity
 import bg.taxfiller.identity.entity.NoticeRecipientEntity
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
@@ -42,6 +43,15 @@ class LegalChangeNoticeRepository(
                     "on conflict do nothing",
             ).params(userId, document, version, Timestamp.from(at))
             .update() == 1
+
+    /** V16: every notice [userId] was sent, so the version it announced applies to the account no sooner than 14 days after. */
+    fun noticesOf(userId: UUID): List<LegalNoticeEntity> =
+        jdbc
+            .sql("select document, version, notified_at from legal_change_notice where user_id = ?")
+            .param(userId)
+            .query { rs, _ ->
+                LegalNoticeEntity(rs.getString("document"), rs.getString("version"), rs.getTimestamp("notified_at").toInstant())
+            }.list()
 
     private companion object {
         val DUE_SQL =

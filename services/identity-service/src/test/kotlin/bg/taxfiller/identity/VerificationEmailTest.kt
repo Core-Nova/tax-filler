@@ -3,12 +3,18 @@ package bg.taxfiller.identity
 import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.NotifyVerificationNotifier
 import bg.taxfiller.identity.event.OutboxEmailChannel
+import bg.taxfiller.identity.model.AcceptedLegalVersions
+import bg.taxfiller.identity.model.ConsentCatalogue
+import bg.taxfiller.identity.service.UserService
 import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxStore
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -56,6 +62,10 @@ class VerificationEmailTest {
 
     @Autowired lateinit var txManager: PlatformTransactionManager
 
+    @Autowired lateinit var catalogue: ConsentCatalogue
+
+    @Autowired lateinit var users: UserService
+
     @Autowired
     @Qualifier("identityOutboxStore")
     lateinit var outbox: OutboxStore
@@ -66,6 +76,26 @@ class VerificationEmailTest {
                 contentType = MediaType.APPLICATION_JSON
                 content = json.writeValueAsString(mapOf("email" to email, "password" to "correct horse battery"))
             }.andExpect { status { isAccepted() } }
+
+    private fun registerAccepting(email: String) =
+        mvc
+            .post("/v1/users") {
+                contentType = MediaType.APPLICATION_JSON
+                content =
+                    json.writeValueAsString(
+                        mapOf("email" to email, "password" to "correct horse battery", "acceptTerms" to true, "channel" to "web"),
+                    )
+            }.andExpect { status { isAccepted() } }
+
+    /** What a sign-up accepts today: the versions in force of the two documents the consent purposes name. */
+    private fun versionsInForce(): AcceptedLegalVersions {
+        val purposes = catalogue.purposes()
+        val terms = purposes.single { it.document?.key == "terms" }.currentVersion
+        val privacy = purposes.single { it.document?.key == "privacy" }.currentVersion
+        return AcceptedLegalVersions("terms", terms, "privacy", privacy)
+    }
+
+    private val accepted = AcceptedLegalVersions("terms", "2027-01", "privacy", "2027-02")
 
     private fun newEmail() = "verify-${UUID.randomUUID().toString().take(8)}@example.test"
 
@@ -85,6 +115,33 @@ class VerificationEmailTest {
                 .query(UUID::class.java)
                 .single()
         sent.userId shouldBe userId
+    }
+
+    @Test
+    fun `a sign-up that accepted the terms names the accepted versions in the verification email (V15)`() {
+        val email = newEmail()
+        registerAccepting(email)
+        sentTo(email).single().accepted shouldBe versionsInForce()
+    }
+
+    @Test
+    fun `an account with no recorded consent gets the email without the versions (V15)`() {
+        val email = newEmail()
+        register(email)
+        sentTo(email).single().accepted.shouldBeNull()
+    }
+
+    @Test
+    fun `a repeated sign-up and the admin resend name the versions that account accepted (V15)`() {
+        val email = newEmail()
+        registerAccepting(email)
+        clock.advance(Duration.ofSeconds(61))
+        register(email)
+        clock.advance(Duration.ofSeconds(61))
+        val userId = sentTo(email).first().userId
+        users.resendVerification(userId, email)
+        sentTo(email).map { it.reason } shouldBe listOf("user.registered", "verification.resent", "verification.resent")
+        sentTo(email).forEach { it.accepted shouldBe versionsInForce() }
     }
 
     @Test
@@ -139,21 +196,52 @@ class VerificationEmailTest {
     }
 
     @Test
+    fun `with accepted versions the command adds each version and a link to its public text (V15)`() {
+        val sent = CopyOnWriteArrayList<EmailRequested>()
+        val real = NotifyVerificationNotifier({ _, command -> sent.add(command) }, props)
+
+        real.requestVerification(
+            UUID.randomUUID(),
+            "a@example.test",
+            "http://localhost:8082/verify-email?token=t",
+            "user.registered",
+            accepted,
+        )
+
+        val command = sent.single()
+        command.template shouldBe "verify_email"
+        command.params shouldBe
+            mapOf(
+                "link" to "http://localhost:8082/verify-email?token=t",
+                "terms_version" to "2027-01",
+                "terms_link" to "${props.publicBaseUrl}/legal/terms",
+                "privacy_version" to "2027-02",
+                "privacy_link" to "${props.publicBaseUrl}/legal/privacy",
+            )
+        command.reason shouldBe "user.registered"
+    }
+
+    @Test
     fun `the command is stored in the outbox with the caller's transaction only (OP18)`() {
         val real = NotifyVerificationNotifier(OutboxEmailChannel(outbox, json, clock), props)
         val tx = TransactionTemplate(txManager)
         val kept = UUID.randomUUID()
         val dropped = UUID.randomUUID()
 
+        val bare = UUID.randomUUID()
         tx.executeWithoutResult {
-            real.requestVerification(kept, "a@example.test", "http://localhost:8082/verify-email?token=t", "user.registered")
+            real.requestVerification(kept, "a@example.test", "http://localhost:8082/verify-email?token=t", "user.registered", accepted)
+            real.requestVerification(bare, "c@example.test", "http://localhost:8082/verify-email?token=v", "user.registered")
         }
         tx.executeWithoutResult {
-            real.requestVerification(dropped, "b@example.test", "http://localhost:8082/verify-email?token=u", "user.registered")
+            real.requestVerification(dropped, "b@example.test", "http://localhost:8082/verify-email?token=u", "user.registered", accepted)
             it.setRollbackOnly()
         }
 
         rowsFor(kept) shouldHaveSize 1
+        rowsFor(kept).single() shouldContain "\"terms_version\": \"2027-01\""
+        rowsFor(kept).single() shouldContain "/legal/privacy"
+        rowsFor(bare).single() shouldNotContain "terms_version"
         rowsFor(dropped) shouldHaveSize 0
     }
 

@@ -25,3 +25,10 @@ data class NoticeRecipientEntity(
     val userId: java.util.UUID,
     val email: String,
 )
+
+/** V16: one row of `legal_change_notice`: the account was told about [document] at [version] at [notifiedAt]. */
+data class LegalNoticeEntity(
+    val document: String,
+    val version: String,
+    val notifiedAt: Instant,
+)

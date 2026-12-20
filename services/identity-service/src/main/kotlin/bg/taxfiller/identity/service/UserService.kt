@@ -5,7 +5,7 @@ import bg.taxfiller.identity.event.UserEventRecorder
 import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.OneTimeTokens
-import bg.taxfiller.identity.model.SignUpConsentRecorder
+import bg.taxfiller.identity.model.SignUpConsents
 import bg.taxfiller.identity.model.TokenTimes
 import bg.taxfiller.identity.model.UserProfile
 import bg.taxfiller.identity.repository.UserRepository
@@ -28,7 +28,7 @@ class UserService(
     private val events: UserEventRecorder,
     private val props: IdentityProperties,
     private val clock: Clock,
-    private val consents: SignUpConsentRecorder,
+    private val consents: SignUpConsents,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
 
@@ -100,7 +100,9 @@ class UserService(
         val token = OneTimeTokens.generate()
         val now = clock.instant()
         users.saveToken(sha256(token), userId, PURPOSE_VERIFY, TokenTimes(now, now.plus(Duration.ofHours(24))))
-        notifier.requestVerification(userId, email, "${props.publicBaseUrl}/verify-email?token=$token", reason)
+        // V15: the versions this account accepted (at sign-up, or later); none on record leaves the line out
+        val link = "${props.publicBaseUrl}/verify-email?token=$token"
+        notifier.requestVerification(userId, email, link, reason, consents.acceptedVersions(userId))
     }
 
     companion object {

@@ -606,6 +606,15 @@ patches:
           "value": "127.0.0.0/8,10.42.0.0/16,172.16.0.0/12"
         }
       ]
+  - target: { kind: ConfigMap, name: identity-service-config }
+    patch: |-
+      [
+        {
+          "op": "add",
+          "path": "/data/IDENTITY_FLAGS_ENABLED",
+          "value": "email.terms_changed"
+        }
+      ]
   - target: { kind: Deployment }
     patch: |-
       {"apiVersion":"v1","kind":"Deployment","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-prod"}}}}

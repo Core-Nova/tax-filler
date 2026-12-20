@@ -52,7 +52,11 @@ with its sealed text; it is not a notice. Every system notice (sign-in, reminder
   folder, not code. See the service README for the rules (placeholders, button, no images).
 - **Unknown template: refused.** Params are checked against `params.yaml`: a param not listed is
   refused, a listed one is checked by kind (`link` on an allowed host, `first_name`, `date`, `code`: 6 to 8 digits, a
-  one-time code the reader types, AC07's `approval_code`).
+  one-time code the reader types, AC07's `approval_code`; `version`: the label of a legal document, V15).
+  A param marked `optional: true` (V15) may be left out: a template's optional params come all together or not at all
+  (otherwise `PARAM_MISSING`), and the bodies print them only inside a section `{{#name}}...{{/name}}`, which is left out
+  when they are absent (`Placeholders.resolveSections`; `TemplateLinter` refuses an optional param outside a section, a
+  section on a required param and an optional param in a subject, and renders every template with and without them).
   There is no kind for amounts or identifiers, on purpose.
 - **Idempotent by `messageId`** through `message_log`. Refused messages are logged and acknowledged;
   provider failures retry (in process, then via the queue, then `dead`). A delivery first takes a 60 s lease (`message_log.claimed_until`, V6):
@@ -68,7 +72,9 @@ with its sealed text; it is not a notice. Every system notice (sign-in, reminder
   `dev` and `local`.
 
 Templates in place: `verify_email` and `password_reset` (both used by identity-service; reset link valid 30 minutes, param
-`link`), `delegation_invitation` (identity-service, PV10: a client invites an accountant; params `link` to the web app's
+`link`; V15: `verify_email` also takes the optional `terms_version`, `terms_link`, `privacy_version` and `privacy_link`, the
+versions the account accepted and their public texts, one line per language, left out for an account with no consent on
+record; `VerifyEmailTemplateTest`), `delegation_invitation` (identity-service, PV10: a client invites an accountant; params `link` to the web app's
 accept page with the code, `date` the last day the code works; filed under the inviting client's id), `portal_invitation` (identity-service: a firm
 invites a client's contact to its portal; the same params, `link` to `<web app>/portal/invitations/accept?code=...`), `firm_invitation`
 (identity-service, AX04: a partner invites someone to join the firm; params `link` to `<web app>/firm/invitations/accept?code=...`,
@@ -80,7 +86,7 @@ the change; params `date` and `link` only, so it can never show the new address)
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).
-Legal notice (V07): `terms_changed` (identity-service, 14 days before a material new version of the terms or the privacy notice applies; params `date`, the day it applies, and `link`, the text; category `transactional`). `welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
+Legal notice (V07): `terms_changed` (identity-service, 14 days before a material new version of the terms or the privacy notice applies; params `date`, the day it applies, `link`, the text, and (V16) `close_link`, the web app's account page where the account is deleted, which ends the contract ("End the contract" / "Прекрати договора"); category `transactional`). `welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
 only; category `transactional`), sent by this service itself from filing-service's case events (section "Case events to the
 client" below), not through the command.
 

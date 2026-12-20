@@ -1,11 +1,13 @@
 package bg.taxfiller.identity.service
 
+import bg.taxfiller.identity.model.AcceptedLegalVersions
 import java.time.LocalDate
 import java.util.UUID
 
 /**
  * Asks for a verification email. identity-service does not send email itself: notification-service
- * owns templates and the SMTP provider (see `contracts/events/notify.md`).
+ * owns templates and the SMTP provider (see `contracts/events/notify.md`). [accepted] (V15): the terms and
+ * privacy-notice versions the account accepted, named in the e-mail with a link to each; null leaves that line out.
  */
 interface VerificationNotifier {
     fun requestVerification(
@@ -13,6 +15,7 @@ interface VerificationNotifier {
         email: String,
         link: String,
         reason: String,
+        accepted: AcceptedLegalVersions? = null,
     )
 }
 

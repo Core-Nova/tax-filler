@@ -12,7 +12,37 @@ class TemplateLinter(
     private val layout: EmailLayout,
     private val renderer: TemplateRenderer,
 ) {
-    fun lint(template: EmailTemplate): List<String> = paramProblems(template) + contentProblems(template) + renderProblems(template)
+    fun lint(template: EmailTemplate): List<String> =
+        paramProblems(template) + sectionProblems(template) + contentProblems(template) + renderProblems(template)
+
+    /**
+     * V15: a section opens on an optional param, an optional param is printed only inside a section (so leaving the
+     * optional params out never leaves a placeholder), and the subject has no optional part.
+     */
+    private fun sectionProblems(template: EmailTemplate): List<String> {
+        val optional =
+            template.params.values
+                .filter { it.optional }
+                .map { it.name }
+                .toSet()
+        val bodies =
+            template.bodies.flatMap { (locale, body) ->
+                listOf("${locale.code}.html" to body.html, "${locale.code}.txt" to body.text)
+            }
+        val problems = mutableListOf<String>()
+        bodies.forEach { (file, text) ->
+            Placeholders.sectionsIn(text).filter { it !in optional }.forEach {
+                problems += "${template.name}/$file: section '$it' is not an optional param"
+            }
+            Placeholders.namesIn(Placeholders.withoutSections(text)).filter { it in optional }.distinct().forEach {
+                problems += "${template.name}/$file: optional param '$it' is outside a section"
+            }
+        }
+        template.subjects.values.flatMap(Placeholders::namesIn).filter { it in optional }.distinct().forEach {
+            problems += "${template.name}: optional param '$it' in a subject"
+        }
+        return problems
+    }
 
     private fun paramProblems(template: EmailTemplate): List<String> {
         val problems = mutableListOf<String>()
@@ -68,14 +98,24 @@ class TemplateLinter(
 
     private fun layoutTexts(): List<String> = listOf(layout.html, layout.text) + layout.footers.values.flatMap { listOf(it.html, it.text) }
 
-    private fun renderProblems(template: EmailTemplate): List<String> =
-        TemplateLocale.entries.mapNotNull { locale ->
-            try {
-                val rendered = renderer.render(template, locale, template.params.mapValues { it.value.sample })
-                leftovers(rendered.html, rendered.text, rendered.subject)?.let { "${template.name}/${locale.code}: $it" }
-            } catch (e: IllegalStateException) {
-                "${template.name}/${locale.code}: ${e.message}"
-            }
+    /** Renders with every sample, and when the template has optional params, once more without them. */
+    private fun renderProblems(template: EmailTemplate): List<String> {
+        val all = template.params.mapValues { it.value.sample }
+        val required = template.params.filterValues { !it.optional }.mapValues { it.value.sample }
+        val sets = if (required.size == all.size) listOf(all) else listOf(all, required)
+        return sets.flatMap { params -> TemplateLocale.entries.mapNotNull { locale -> renderProblem(template, locale, params) } }
+    }
+
+    private fun renderProblem(
+        template: EmailTemplate,
+        locale: TemplateLocale,
+        params: Map<String, String>,
+    ): String? =
+        try {
+            val rendered = renderer.render(template, locale, params)
+            leftovers(rendered.html, rendered.text, rendered.subject)?.let { "${template.name}/${locale.code}: $it" }
+        } catch (e: IllegalStateException) {
+            "${template.name}/${locale.code}: ${e.message}"
         }
 
     private fun leftovers(vararg texts: String): String? =

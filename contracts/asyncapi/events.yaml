@@ -922,7 +922,7 @@ operations:
   identityService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
-    title: identity-service asks for a verification e-mail (template `verify_email`), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07; `sign_in_method_changed`, GS07), and `terms_changed` 14 days before a material new version of the terms or the privacy notice applies (V07, flag `email.terms_changed`; date and link only, message id `terms_changed-<32 hex>` per account, document and version)
+    title: identity-service asks for a verification e-mail (template `verify_email`; V15, with the accepted terms and privacy-notice versions and a link to each, `terms_version`, `terms_link`, `privacy_version`, `privacy_link`, left out for an account with no consent on record), and for its security notices (`password_reset`, `password_changed`, `new_sign_in`, `two_factor_changed`; U06, U07; `sign_in_method_changed`, GS07), and `terms_changed` 14 days before a material new version of the terms or the privacy notice applies (V07, flag `email.terms_changed`; `date`, never sooner than 14 days after the e-mail, `link` to the text and, V16, `close_link` to the account page where the contract is ended; nothing else, message id `terms_changed-<32 hex>` per account, document and version)
   filingService_publishEmailRequested:
     action: send
     channel: { $ref: '#/channels/notifyEmailRequested' }
@@ -2696,7 +2696,7 @@ components:
             email: { type: string, description: Used to deliver; never stored, never logged }
         params:
           type: object
-          description: Only the template's allowed params (kinds link, first_name, date), all required. Never amounts, identifiers or tax data.
+          description: Only the template's allowed params (kinds link, first_name, date, code, counts, version), all required except the template's optional ones (V15, given all together or not at all, e.g. verify_email's terms_version, terms_link, privacy_version, privacy_link). Never amounts, identifiers or tax data.
           additionalProperties: { type: string }
         reason: { type: string, description: Short code for the log, no personal data }
     EmailDelivery:

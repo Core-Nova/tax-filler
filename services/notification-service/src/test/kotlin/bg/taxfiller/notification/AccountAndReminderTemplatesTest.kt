@@ -1,6 +1,7 @@
 package bg.taxfiller.notification
 
 import bg.taxfiller.notification.model.EmailCategory
+import bg.taxfiller.notification.model.ParamKind
 import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.TemplateLinter
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -25,15 +26,18 @@ class AccountAndReminderTemplatesTest {
             "document_ready" to listOf("link"),
             "return_unfinished" to listOf("link"),
             "deadline_reminder" to listOf("date", "link"),
-            "terms_changed" to listOf("date", "link"),
+            "terms_changed" to listOf("date", "link", "close_link"),
         )
+
+    /** Each link param gets its own address, so a test can tell them apart; `link` keeps [link]. */
+    private fun link(name: String) = if (name == "link") link else "https://app.taxfiller.localhost/$name"
 
     private fun render(
         name: String,
         locale: TemplateLocale,
     ): bg.taxfiller.notification.model.RenderedEmail {
         val template = RealTemplates.repository.find(name)!!
-        val params = template.params.keys.associateWith { if (it == "link") link else "2026-11-16" }
+        val params = template.params.mapValues { (name, spec) -> if (spec.kind == ParamKind.LINK) link(name) else "2026-11-16" }
         return RealTemplates.renderer.render(template, locale, RealTemplates.validator.validate(template, params))
     }
 
@@ -107,8 +111,22 @@ class AccountAndReminderTemplatesTest {
         val template = RealTemplates.repository.find("terms_changed")!!
         template.category shouldBe EmailCategory.TRANSACTIONAL
         render("terms_changed", TemplateLocale.BG).text shouldContain "16.11.2026"
-        render("terms_changed", TemplateLocale.BG).text shouldContain "изтриеш профила"
+        render("terms_changed", TemplateLocale.BG).text shouldContain "изтрий профила"
         render("terms_changed", TemplateLocale.EN).text shouldContain "16.11.2026"
         render("terms_changed", TemplateLocale.EN).text shouldContain "delete your account"
+    }
+
+    @Test
+    fun `the terms notice links to the page where the contract is ended, in both languages and both formats`() {
+        val close = link("close_link")
+        TemplateLocale.entries.forEach { locale ->
+            val out = render("terms_changed", locale)
+            out.html shouldContain "href=\"$close\""
+            out.text shouldContain close
+        }
+        render("terms_changed", TemplateLocale.BG).html shouldContain "Прекрати договора"
+        render("terms_changed", TemplateLocale.BG).text shouldContain "прекратиш договора"
+        render("terms_changed", TemplateLocale.EN).html shouldContain "End the contract"
+        render("terms_changed", TemplateLocale.EN).text shouldContain "end the contract"
     }
 }

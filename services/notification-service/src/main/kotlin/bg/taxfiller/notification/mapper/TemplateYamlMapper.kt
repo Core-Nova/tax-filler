@@ -47,7 +47,13 @@ class TemplateYamlMapper {
         val fields = body as? Map<*, *> ?: error("$template/params.yaml: $name must be a map with kind and sample")
         val kind = ParamKind.fromCode(fields["kind"].toString()) ?: error("$template/params.yaml: $name has an unknown kind")
         val sample = fields["sample"]?.toString() ?: error("$template/params.yaml: $name has no sample")
-        return ParamSpec(name, kind, sample)
+        val optional =
+            when (val value = fields["optional"]) {
+                null -> false
+                is Boolean -> value
+                else -> error("$template/params.yaml: $name has an optional: that is not true or false")
+            }
+        return ParamSpec(name, kind, sample, optional)
     }
 
     private fun parse(

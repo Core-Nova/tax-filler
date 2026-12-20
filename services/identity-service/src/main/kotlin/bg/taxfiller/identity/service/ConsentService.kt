@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.entity.ConsentRecordEntity
+import bg.taxfiller.identity.model.AcceptedLegalVersions
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentChannel
 import bg.taxfiller.identity.model.ConsentDecision
@@ -8,9 +9,10 @@ import bg.taxfiller.identity.model.ConsentOverview
 import bg.taxfiller.identity.model.ConsentRefusal
 import bg.taxfiller.identity.model.ConsentRefusedException
 import bg.taxfiller.identity.model.ConsentStatus
-import bg.taxfiller.identity.model.SignUpConsentRecorder
+import bg.taxfiller.identity.model.SignUpConsents
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.ConsentRepository
+import bg.taxfiller.identity.repository.LegalChangeNoticeRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -37,7 +39,8 @@ class ConsentService(
     private val users: AdminUserRepository,
     private val catalogue: ConsentCatalogue,
     private val clock: Clock,
-) : SignUpConsentRecorder {
+    private val notices: LegalChangeNoticeRepository,
+) : SignUpConsents {
     private val log = LoggerFactory.getLogger(ConsentService::class.java)
 
     fun overview(userId: UUID): ConsentOverview {
@@ -86,10 +89,41 @@ class ConsentService(
         }
     }
 
+    /**
+     * V15: the versions of the terms and the privacy notice the account accepted, for the verification e-mail: the newest
+     * decision on the purpose that names each document, when it is a consent. Null when either is missing or withdrawn,
+     * so the e-mail goes without the line rather than naming half of it.
+     */
+    override fun acceptedVersions(userId: UUID): AcceptedLegalVersions? {
+        val history = consents.history(userId)
+        val terms = acceptedOf(history, TERMS) ?: return null
+        val privacy = acceptedOf(history, PRIVACY) ?: return null
+        return AcceptedLegalVersions(TERMS, terms, PRIVACY, privacy)
+    }
+
+    private fun acceptedOf(
+        history: List<ConsentRecordEntity>,
+        document: String,
+    ): String? {
+        val purpose = catalogue.purposes().firstOrNull { it.document?.key == document } ?: return null
+        val latest = history.firstOrNull { it.purpose == purpose.key } ?: return null
+        return latest.version.takeIf { latest.decision == ConsentDecision.GIVEN.wire }
+    }
+
     private fun overviewOf(userId: UUID): ConsentOverview {
         val history = consents.history(userId)
         val today = clock.instant().atZone(ZONE).toLocalDate()
-        val purposes = catalogue.purposes().map { p -> ConsentStatus(p, history.firstOrNull { it.purpose == p.key }, today) }
+        val told = notices.noticesOf(userId)
+        val purposes =
+            catalogue.purposes().map { p ->
+                val noticedOn =
+                    told
+                        .firstOrNull { it.document == p.document?.key && it.version == p.document?.version }
+                        ?.notifiedAt
+                        ?.atZone(ZONE)
+                        ?.toLocalDate()
+                ConsentStatus(p, history.firstOrNull { it.purpose == p.key }, today, noticedOn)
+            }
         return ConsentOverview(purposes, history)
     }
 
@@ -97,6 +131,10 @@ class ConsentService(
         ConsentRecordEntity(request.purpose, request.version, request.decision.wire, request.channel.wire, clock.instant())
 
     private companion object {
+        /** The legal documents the verification e-mail names (V15), as keys in docs/legal/versions.yaml. */
+        const val TERMS = "terms"
+        const val PRIVACY = "privacy"
+
         /** The day a legal version applies from is a day in Bulgaria. */
         val ZONE: ZoneId = ZoneId.of("Europe/Sofia")
     }

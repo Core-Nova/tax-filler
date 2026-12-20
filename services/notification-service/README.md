@@ -112,11 +112,14 @@ Every template says what it is for in `params.yaml`: `category: security | trans
 
 `templates/<name>/` holds `bg.html`, `bg.txt`, `en.html`, `en.txt`, `subject.yaml` (`bg:` and `en:`
 subjects) and `params.yaml` (the `category:` and the allowed parameters, each with a `kind` of `link`, `first_name` or
-`date` or `counts` (digest only: lines of a count, a tab and a catalogue label) and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
+`date` or `counts` (digest only: lines of a count, a tab and a catalogue label), `code` or `version` (a legal document's
+version label, V15) and a `sample` used for previews and tests). `templates/_layout/` is the shared frame:
 600 px single column, one Indigo `#4338CA` button, no images, footer per language.
 
 - Placeholders are `{{name}}`. Every placeholder must be in `params.yaml`, and every param must
-  appear in every body (html and txt, both languages). In HTML a button is
+  appear in every body (html and txt, both languages). A param with `optional: true` (V15) may be left out (a
+  template's optional params come together or not at all) and appears only inside a section
+  `{{#name}}...{{/name}}`, printed when it is given and dropped when not; the subject has no optional part. In HTML a button is
   `<a class="btn" href="{{link}}">Label</a>`; the layout inlines the button style.
 - Values in HTML are escaped. Links must be http(s) on a host from `allowed-link-hosts`.
 - No amounts, identifiers or tax data: only links, first names and dates exist as parameter kinds,

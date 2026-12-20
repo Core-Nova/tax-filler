@@ -771,7 +771,8 @@ paths:
         counts for the version in force (never decided, withdrawn, or an older version): the client then asks for the new
         version. V07: a consent to an earlier version still counts when the version in force is not material and lists it
         as still accepted; and until the version's `effectiveDate` an account that consented to an earlier version is not
-        asked yet (it gets the `terms_changed` e-mail 14 days before). Each purpose names its `document`, the
+        asked yet (it gets the `terms_changed` e-mail 14 days before; V16: an account told later is asked no sooner than
+        14 days after its e-mail). Each purpose names its `document`, the
         `effectiveDate`, whether the version is `material` and what changed (`changes`, per language).
       x-permission: account.manage
       responses:

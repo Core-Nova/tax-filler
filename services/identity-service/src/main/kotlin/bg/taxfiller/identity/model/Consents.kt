@@ -52,12 +52,15 @@ data class ConsentPurpose(
  *
  * V07: a required purpose asks for acceptance when the newest decision is not a consent that counts for the version in
  * force. Until the day a new version applies ([LegalDocument.effective]) someone who consented to an earlier version is
- * not asked yet: they are told by e-mail 14 days before, and asked at the first sign-in from that day.
+ * not asked yet: they are told by e-mail 14 days before, and asked at the first sign-in from that day. V16: an account told
+ * later than that is asked no sooner than 14 days after its e-mail ([noticedOn], [NoticePeriod]).
  */
 data class ConsentStatus(
     val purpose: ConsentPurpose,
     val latest: ConsentRecordEntity?,
     val today: LocalDate,
+    /** V16: the day this account was told about the version in force by e-mail, if it was ([NoticePeriod]). */
+    val noticedOn: LocalDate? = null,
 ) {
     val requiresAcceptance: Boolean
         get() = purpose.required && !acceptedNow() && !inNoticePeriod()
@@ -68,7 +71,7 @@ data class ConsentStatus(
 
     private fun inNoticePeriod(): Boolean {
         val effective = purpose.document?.effective ?: return false
-        return given() && today.isBefore(effective)
+        return given() && today.isBefore(NoticePeriod.appliesOn(effective, noticedOn))
     }
 }
 
@@ -105,3 +108,25 @@ fun interface SignUpConsentRecorder {
         channel: ConsentChannel,
     )
 }
+
+/**
+ * V15: the versions of the terms and the privacy notice one account accepted (its newest decision on each is a consent),
+ * named in the verification e-mail with a link to each text. [termsDocument] and [privacyDocument] are the legal document
+ * keys (`/legal/<key>` in the web app).
+ */
+data class AcceptedLegalVersions(
+    val termsDocument: String,
+    val termsVersion: String,
+    val privacyDocument: String,
+    val privacyVersion: String,
+)
+
+/** Reads what an account accepted (V15); null when either document has no consent on record (old data, or withdrawn). */
+fun interface AcceptedVersionsReader {
+    fun acceptedVersions(userId: UUID): AcceptedLegalVersions?
+}
+
+/** What account creation needs of the consents: record the sign-up's acceptance and read it back for the verification e-mail. */
+interface SignUpConsents :
+    SignUpConsentRecorder,
+    AcceptedVersionsReader

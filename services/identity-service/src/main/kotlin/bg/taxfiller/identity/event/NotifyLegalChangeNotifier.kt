@@ -14,7 +14,8 @@ import java.util.HexFormat
 
 /**
  * Publishes `notify.email.requested` with template `terms_changed` (V07): `date` the day the version applies from, `link`
- * the text in the web app (`/legal/<document>`). The message id is derived from document, version and account, so a
+ * the text in the web app (`/legal/<document>`) and (V16) `close_link`, the account page (`/account`) where the account
+ * is deleted, which ends the contract. The message id is derived from document, version and account, so a
  * request sent again (a run that published but could not commit) is dropped by notification-service's message log.
  */
 class NotifyLegalChangeNotifier(
@@ -34,7 +35,12 @@ class NotifyLegalChangeNotifier(
                 template = TEMPLATE,
                 locale = props.defaultLocale,
                 recipient = EmailRecipient(recipient.userId, recipient.email),
-                params = mapOf("date" to effective.toString(), "link" to "${props.publicBaseUrl}$LEGAL_PATH/$document"),
+                params =
+                    mapOf(
+                        "date" to effective.toString(),
+                        "link" to "${props.publicBaseUrl}$LEGAL_PATH/$document",
+                        "close_link" to "${props.publicBaseUrl}$ACCOUNT_PATH",
+                    ),
                 reason = REASON,
             )
         publisher.publish(NotifyContract.EMAIL_REQUESTED, command.messageId, json.writeValueAsBytes(command))
@@ -44,6 +50,9 @@ class NotifyLegalChangeNotifier(
         const val TEMPLATE = "terms_changed"
         const val REASON = "legal.terms_changed"
         const val LEGAL_PATH = "/legal"
+
+        /** V16: the web app's account page, where the account is deleted, which ends the contract. */
+        const val ACCOUNT_PATH = "/account"
 
         /** `terms_changed-` and 32 hex characters of SHA-256 over document, version and account id. */
         fun messageId(

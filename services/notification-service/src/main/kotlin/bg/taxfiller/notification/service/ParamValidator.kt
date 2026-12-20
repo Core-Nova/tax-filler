@@ -23,8 +23,13 @@ class ParamValidator(
         params: Map<String, String>,
     ): Map<String, String> {
         if (params.keys.any { it !in template.params }) throw RefusedException(RefusalCode.PARAM_NOT_ALLOWED)
-        if (template.params.keys.any { it !in params }) throw RefusedException(RefusalCode.PARAM_MISSING)
-        return template.params.mapValues { (name, spec) -> normalise(spec, params.getValue(name)) }
+        val missing = template.params.values.filter { it.name !in params }
+        if (missing.any { !it.optional }) throw RefusedException(RefusalCode.PARAM_MISSING)
+        if (missing.isNotEmpty() && missing.size != template.params.values.count { it.optional }) {
+            // the optional params come together (V15): one without the others would print half a sentence
+            throw RefusedException(RefusalCode.PARAM_MISSING)
+        }
+        return template.params.filterKeys { it in params }.mapValues { (name, spec) -> normalise(spec, params.getValue(name)) }
     }
 
     private fun normalise(
@@ -37,6 +42,7 @@ class ParamValidator(
             ParamKind.DATE -> formatDate(value)
             ParamKind.COUNTS -> value.takeIf(::isCounts)
             ParamKind.CODE -> value.takeIf { CODE.matches(it) }
+            ParamKind.VERSION -> value.takeIf { VERSION.matches(it) }
         } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
 
     private fun isAllowedLink(value: String): Boolean {
@@ -67,6 +73,7 @@ class ParamValidator(
         val COUNT_LINE = Regex("^[0-9]{1,4}\t[\\p{L}\\p{N}][\\p{L}\\p{N} ,.'()/:-]{0,79}$")
         val SAFE_LINK = Regex("^[A-Za-z0-9\\-._~:/?#\\[\\]@!$&()*+,;=%]+$")
         val CODE = Regex("^[0-9]{6,8}$")
+        val VERSION = Regex("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$")
         val FIRST_NAME = Regex("^\\p{L}[\\p{L} '.\\-]{0,59}$")
         val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }

@@ -4,4 +4,6 @@ thanks for creating a Tax Filler account. Confirm your email to continue:
 
 {{link}}
 
-The link is valid for 24 hours. If you did not create an account, you can ignore this message.
+{{#terms_version}}When you signed up you accepted the terms of service, version {{terms_version}} ({{terms_link}}), and the privacy notice, version {{privacy_version}} ({{privacy_link}}).
+
+{{/terms_version}}The link is valid for 24 hours. If you did not create an account, you can ignore this message.

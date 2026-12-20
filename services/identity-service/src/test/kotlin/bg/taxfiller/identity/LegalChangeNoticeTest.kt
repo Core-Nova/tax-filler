@@ -5,10 +5,15 @@ import bg.taxfiller.identity.event.NotifyLegalChangeNotifier
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentPurpose
 import bg.taxfiller.identity.model.LegalDocument
+import bg.taxfiller.identity.repository.AdminUserRepository
+import bg.taxfiller.identity.repository.ConsentRepository
 import bg.taxfiller.identity.repository.LegalChangeNoticeRepository
+import bg.taxfiller.identity.service.ConsentService
 import bg.taxfiller.identity.service.LegalChangeNoticeService
 import bg.taxfiller.identity.service.LegalChangeNotifier
 import bg.taxfiller.identity.service.LegalNoticeSettings
+import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.EmailRequested
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
@@ -33,6 +38,10 @@ class LegalChangeNoticeTest : IdentityTestBase() {
     @Autowired lateinit var notices: LegalChangeNoticeRepository
 
     @Autowired lateinit var transactions: PlatformTransactionManager
+
+    @Autowired lateinit var consentRecords: ConsentRepository
+
+    @Autowired lateinit var adminUsers: AdminUserRepository
 
     private val effective = LocalDate.of(2027, 3, 1)
 
@@ -122,6 +131,60 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         val after = Capture()
         service(terms(newVersion()), after, on(effective.plusDays(1))).sendDue() shouldBe 0
         after.sent shouldBe emptyList()
+    }
+
+    @Test
+    fun `V16 an account told late is told the day 14 days after its e-mail, and asked to accept from that day`() {
+        val version = newVersion()
+        val (user, _) = createUser()
+        accepted(user, "older")
+        val notifier = Capture()
+        val told = effective.minusDays(3)
+        service(terms(version), notifier, on(told)).sendDue()
+        notifier.sent shouldContain (user to "terms:$version:${told.plusDays(14)}")
+
+        asked(user, version, effective) shouldBe false
+        asked(user, version, told.plusDays(13)) shouldBe false
+        asked(user, version, told.plusDays(14)) shouldBe true
+    }
+
+    /** Whether [user] is asked on [day] to accept [version], through the consent service with the notices on record. */
+    private fun asked(
+        user: UUID,
+        version: String,
+        day: LocalDate,
+    ): Boolean {
+        val catalogue = ConsentCatalogue { listOf(ConsentPurpose("terms", version, true, false, terms(version))) }
+        return ConsentService(consentRecords, adminUsers, catalogue, on(day), notices)
+            .overview(user)
+            .purposes
+            .single()
+            .requiresAcceptance
+    }
+
+    @Test
+    fun `V16 the e-mail carries the day, the text and the page where the contract is ended`() {
+        val published = mutableListOf<EmailRequested>()
+        val publisher =
+            object : CommandPublisher {
+                override fun publish(
+                    subject: String,
+                    messageId: String,
+                    data: ByteArray,
+                ) {
+                    published.add(json.readValue(data, EmailRequested::class.java))
+                }
+            }
+        val recipient = NoticeRecipientEntity(UUID.fromString("0f8fad5b-d9cb-469f-a165-70867728950e"), "someone@example.test")
+        NotifyLegalChangeNotifier(publisher, json, props).materialChange(recipient, "terms", "2027-03", effective)
+        val command = published.single()
+        command.template shouldBe "terms_changed"
+        command.params shouldBe
+            mapOf(
+                "date" to effective.toString(),
+                "link" to "${props.publicBaseUrl}/legal/terms",
+                "close_link" to "${props.publicBaseUrl}/account",
+            )
     }
 
     @Test

@@ -3,3 +3,21 @@ params:
   link:
     kind: link
     sample: https://app.taxfiller.localhost/verify-email?token=sample-token
+  # V15: the versions the account accepted at sign-up, each with its public text; left out for an account with no
+  # recorded consent (all four or none)
+  terms_version:
+    kind: version
+    sample: '2027-01'
+    optional: true
+  terms_link:
+    kind: link
+    sample: https://app.taxfiller.localhost/legal/terms
+    optional: true
+  privacy_version:
+    kind: version
+    sample: '2027-01'
+    optional: true
+  privacy_link:
+    kind: link
+    sample: https://app.taxfiller.localhost/legal/privacy
+    optional: true

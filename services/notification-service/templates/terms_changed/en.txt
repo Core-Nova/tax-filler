@@ -6,4 +6,6 @@ Read the new text and what changes:
 
 {{link}}
 
-If you do not agree, you can download your data and delete your account from your account page.
+If you do not agree, you can end the contract free of charge before the new version applies: download your data and delete your account here:
+
+{{close_link}}

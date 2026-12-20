@@ -24,6 +24,9 @@ enum class ParamKind {
 
     /** A one-time code of 6 to 8 digits (AC07: the approval link's second step); nothing else passes. */
     CODE,
+
+    /** The version label of a legal document (V15: `draft`, `2027-01`): letters, digits, dots and hyphens, at most 32. */
+    VERSION,
     ;
 
     companion object {
@@ -31,11 +34,16 @@ enum class ParamKind {
     }
 }
 
-/** One allowed parameter of a template, with the value used for previews and the build test. */
+/**
+ * One allowed parameter of a template, with the value used for previews and the build test. An [optional] one (V15) may
+ * be left out; it is used only inside a section `{{#name}}...{{/name}}` of the same name or of another optional param,
+ * and the optional params of a template are given all together or not at all.
+ */
 data class ParamSpec(
     val name: String,
     val kind: ParamKind,
     val sample: String,
+    val optional: Boolean = false,
 )
 
 /** The HTML and plain-text version of one piece of copy. */

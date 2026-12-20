@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.model.AcceptedLegalVersions
 import bg.taxfiller.identity.service.ApprovalLinkNotifier
 import bg.taxfiller.identity.service.ClientClaimNotifier
 import bg.taxfiller.identity.service.DelegationInvitationNotifier
@@ -74,6 +75,7 @@ class CapturingNotifier : VerificationNotifier {
         val email: String,
         val link: String,
         val reason: String,
+        val accepted: AcceptedLegalVersions? = null,
     )
 
     val sent = CopyOnWriteArrayList<Sent>()
@@ -83,8 +85,9 @@ class CapturingNotifier : VerificationNotifier {
         email: String,
         link: String,
         reason: String,
+        accepted: AcceptedLegalVersions?,
     ) {
-        sent.add(Sent(userId, email, link, reason))
+        sent.add(Sent(userId, email, link, reason, accepted))
     }
 
     fun tokenFor(email: String): String =

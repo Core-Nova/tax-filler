@@ -3,6 +3,7 @@ package bg.taxfiller.identity.service
 import bg.taxfiller.identity.entity.NoticeRecipientEntity
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentPurpose
+import bg.taxfiller.identity.model.NoticePeriod
 import bg.taxfiller.identity.repository.LegalChangeNoticeRepository
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
@@ -24,7 +25,8 @@ data class LegalNoticeSettings(
 /**
  * V07: tells every account by e-mail, [LegalNoticeSettings.leadDays] days before, that a material new version of a
  * required legal document (terms, privacy notice) applies from its date. Runs from the first day of that window up to the
- * day itself (a version published late is announced at once). Each account is told once per document and version: the
+ * day itself (a version published late is announced at once, and V16: then applies to the account 14 days after its
+ * e-mail, the day the e-mail names, see [NoticePeriod]). Each account is told once per document and version: the
  * claim (`legal_change_notice`) and the publish share one transaction; a publish that fails rolls the claim back and ends
  * the run, the next run tries again. Accounts that already accepted the version are not told. Logs carry counts only.
  */
@@ -77,10 +79,13 @@ class LegalChangeNoticeService(
     ): Boolean {
         val document = purpose.document ?: return false
         val effective = document.effective ?: return false
+        val now = clock.instant()
+        // V16: never less than 14 days' notice; an account told late is told (and asked) the later day
+        val appliesOn = NoticePeriod.appliesOn(effective, now.atZone(ZONE).toLocalDate())
         return try {
             tx.execute {
-                val claimed = notices.claim(recipient.userId, document.key, document.version, clock.instant())
-                if (claimed) notifier.materialChange(recipient, document.key, document.version, effective)
+                val claimed = notices.claim(recipient.userId, document.key, document.version, now)
+                if (claimed) notifier.materialChange(recipient, document.key, document.version, appliesOn)
                 claimed
             } ?: false
         } catch (e: DataAccessException) {

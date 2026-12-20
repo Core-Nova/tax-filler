@@ -25,6 +25,25 @@ data class LegalDocument(
     fun accepts(accepted: String): Boolean = accepted == version || accepted in stillAccepted
 }
 
+/**
+ * V16 (ЗЗП чл. 147б; terms 1.5): a material version of a legal document applies to an account no sooner than [MIN_DAYS]
+ * days after that account was told by e-mail (`terms_changed`). The model has no separate "affects consumers" flag: a
+ * material version is the one that changes what people agreed to (the others ask nobody again), so the rule covers every
+ * material version. An account told late gets the later day, in the e-mail and in when it is asked to accept.
+ */
+object NoticePeriod {
+    const val MIN_DAYS = 14L
+
+    /** The day the version applies to an account told on [noticedOn] (null: not told, the version's own date). */
+    fun appliesOn(
+        effective: LocalDate,
+        noticedOn: LocalDate?,
+    ): LocalDate {
+        val earliest = noticedOn?.plusDays(MIN_DAYS) ?: return effective
+        return if (earliest.isAfter(effective)) earliest else effective
+    }
+}
+
 /** The Markdown of one document in one language, as packaged; [etag] changes with the version. */
 data class LegalText(
     val document: LegalDocument,
