@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DRILLS, ENVS, notReady, parseArgs } from './chaos-drill.mjs';
+import { DRILLS, ENVS, REFUSED, notReady, parseArgs } from './chaos-drill.mjs';
 
 test('dev with all drills maps to the dev namespace and its host', () => {
   const o = parseArgs(['--env', 'dev', '--drill', 'all']);
@@ -43,17 +43,16 @@ test('bad values and unknown arguments are refused', () => {
   assert.match(parseArgs(['--env', 'dev', '--drill', 'pod', '--force']).error, /unknown/);
 });
 
-test('prod needs --yes-prod, also for a dry run', () => {
-  assert.match(parseArgs(['--env', 'prod', '--drill', 'pod', '--dry-run']).error, /refused/);
-  assert.equal(
-    parseArgs(['--env', 'prod', '--drill', 'pod', '--yes-prod']).namespace,
-    'taxfiller-prod',
-  );
+test('prod and staging are refused, also for a dry run, and --yes-prod no longer exists', () => {
+  for (const env of REFUSED) {
+    assert.match(parseArgs(['--env', env, '--drill', 'pod', '--dry-run']).error, /refused/);
+    assert.equal(ENVS[env], undefined);
+  }
+  assert.match(parseArgs(['--env', 'dev', '--drill', 'pod', '--yes-prod']).error, /refused/);
 });
 
 test('every environment has a namespace the shell runner accepts', () => {
-  for (const e of Object.values(ENVS))
-    assert.match(e.namespace, /^taxfiller(-dev|-staging|-prod)?$/);
+  for (const e of Object.values(ENVS)) assert.match(e.namespace, /^taxfiller(-dev)?$/);
 });
 
 test('notReady lists workloads below their wanted replicas and ignores parked ones', () => {

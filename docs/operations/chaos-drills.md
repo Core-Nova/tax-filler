@@ -2,7 +2,17 @@
 
 Three drills each kill one thing in one environment and time the way back: a service pod, the PostgreSQL primary, NATS. The
 runbook (section 10, [runbook.md](runbook.md)) has the options, exit codes and targets; this page has the method, what alerting
-exists, the results and the findings.
+exists, the results and the findings. **Drills run in dev only, never in prod or staging** (owner decision 2026-12-20; the tools
+refuse both, with no override). The first live run and its findings: [chaos-drills-2026-12.md](chaos-drills-2026-12.md).
+
+```sh
+pnpm vm chaos-drill.sh dev up        # dev from this checkout, one replica of the drill set (see the results page)
+pnpm vm chaos-drill.sh dev pod|db|nats [--deployment NAME] [--dry-run]
+pnpm vm chaos-drill.sh dev down      # scale dev to zero, volumes kept
+```
+
+`scripts/chaos-drill.sh` wraps the runner below with an ingress probe on `/api/v1/health` and `/api/v1/flags`, restart counts,
+a readiness sampler, the database contents check (db), a sign-up while NATS is down and the identity outbox check (nats).
 
 ## Method
 
@@ -12,8 +22,8 @@ pnpm chaos:drill --env dev --drill pod               # or db, nats, all (sequent
 pnpm chaos:report                                    # result files as rows for the table below
 ```
 
-`scripts/chaos-drill.mjs` (arguments: `--env dev|staging|local-vm|prod`, `--drill pod|db|nats|all`, `--deployment`, `--timeout`,
-`--dry-run`, `--yes-prod`) does, per run:
+`scripts/chaos-drill.mjs` (arguments: `--env dev|local-vm`, `--drill pod|db|nats|all`, `--deployment`, `--timeout`,
+`--dry-run`; `prod` and `staging` are refused) does, per run:
 
 1. **Baseline**: every Deployment and StatefulSet of the environment and its `-data` namespace must have all wanted replicas Ready,
    and the BFF health endpoint (`/api/v1/health`) must answer through the ingress. An unhealthy baseline stops the run (exit 4):
@@ -24,7 +34,7 @@ pnpm chaos:report                                    # result files as rows for 
    drill a probe asks the ingress every 0.5 s meanwhile and counts failed requests (with 2 or more replicas none may fail).
 3. **After**: the baseline checks again, so a service that did not reconnect (not Ready, or BFF health failing) shows as a failure.
 
-Read-only except for the one deleted pod. No PVC, volume or data is touched; prod is refused without `--yes-prod`. Results are
+Read-only except for the one deleted pod. No PVC, volume or data is touched; prod and staging are refused. Results are
 written to `packages/e2e/chaos-results/drills/` (git-ignored, no personal data).
 
 ## What alerting exists (and which alert a drill would trigger)
@@ -41,13 +51,13 @@ reaches no person.
 
 ## Results
 
-| Date (UTC) | Drill | Environment                     | Recovery | Alert | Result                                                                                                                                                                                                                                                                                       |
-| ---------- | ----- | ------------------------------- | -------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-19 | all   | dev                             | not run  | n/a   | Namespace `taxfiller-dev` does not exist in the cluster (dev is not deployed; only `taxfiller`, `taxfiller-prod` and a parked `taxfiller-staging` exist). The VM had about 4.6 GB available with the prod rollout test running; deploying dev (about 4 GB, as `taxfiller`) was not attempted |
-| 2026-12-19 | all   | local-vm (`taxfiller`), dry run | n/a      | n/a   | Baseline: 24 workloads, BFF health ok, `document-worker-bg` at 0/1 (not running). Plans resolved: pod `bff` (1 replica, requests will fail while it restarts), plain PostgreSQL `postgres-0` (no CloudNativePG), NATS with 13 streams and 73 consumers, backlog 0. Nothing was changed       |
+| Date (UTC) | Drill                               | Environment                     | Recovery      | Alert         | Result                                                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------- | ------------------------------- | ------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-19 | all                                 | dev                             | not run       | n/a           | Namespace `taxfiller-dev` does not exist in the cluster (dev is not deployed; only `taxfiller`, `taxfiller-prod` and a parked `taxfiller-staging` exist). The VM had about 4.6 GB available with the prod rollout test running; deploying dev (about 4 GB, as `taxfiller`) was not attempted |
+| 2026-12-19 | all                                 | local-vm (`taxfiller`), dry run | n/a           | n/a           | Baseline: 24 workloads, BFF health ok, `document-worker-bg` at 0/1 (not running). Plans resolved: pod `bff` (1 replica, requests will fail while it restarts), plain PostgreSQL `postgres-0` (no CloudNativePG), NATS with 13 streams and 73 consumers, backlog 0. Nothing was changed       |
+| 2026-12-20 | pod (bff, filing-service), db, nats | dev (trimmed)                   | 7.5 to 17.5 s | none possible | All passed; no container restarted. Details, the alert analysis and eight findings: [chaos-drills-2026-12.md](chaos-drills-2026-12.md)                                                                                                                                                       |
 
-**No drill has been executed against a live environment.** The first real run is `pnpm chaos:drill --env dev --drill all` once dev
-is deployed, or on `taxfiller` when no e2e run depends on it; replace the first row above with the numbers then.
+The first two rows are history: the live run is the third.
 
 ## Findings
 
@@ -61,5 +71,5 @@ Static, from reading the manifests and clients (to be confirmed by the first liv
    database drill is an outage of the length of a pod restart (CloudNativePG, `vm-k8s-cnpg.sh`, is written but not installed);
    NATS is a single pod; `taxfiller` runs one replica of everything, so its pod drill cannot pass the zero-failures rule.
 
-Assumption A-OP12: dev is not deployed on this machine and is not created by a drill task; the drills were therefore verified by
-dry run on the one running local environment and by unit tests of the wrapper, not by a kill.
+Assumption A-OP12 (2026-12-19, superseded on 2026-12-20): dev was not deployed and the drills were verified by dry run only. On
+2026-12-20 dev was brought up from the checkout with `chaos-drill.sh dev up` and the drills ran live there.

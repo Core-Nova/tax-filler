@@ -1,10 +1,12 @@
 // OP12: chaos drills on one environment from any OS.
-//   node scripts/chaos-drill.mjs --env dev --drill pod|db|nats|all [--deployment bff] [--dry-run] [--timeout 300] [--yes-prod]
+//   node scripts/chaos-drill.mjs --env dev --drill pod|db|nats|all [--deployment bff] [--dry-run] [--timeout 300]
 //   pnpm chaos:drill --env dev --drill all
 // Records a baseline first (every Deployment and StatefulSet of the environment ready, the BFF health endpoint through the
 // ingress), then runs scripts/vm-chaos-drill.sh on the Linux host (it kills one pod, polls until recovery, times it and
 // reports the alert that exists), then repeats the health checks and prints what is still unhealthy. Nothing is deleted
 // except the one pod; volumes and data are never touched. A drill that fails its baseline is not started.
+// prod and staging are refused with no override (owner decision 2026-12-20); scripts/chaos-drill.sh is the Linux-host
+// wrapper with the ingress probe, restart counts, database and outbox checks.
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,22 +18,23 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Environment name to application namespace and ingress host (scripts/k8s-gen-overlays.mjs has the same hosts). */
 export const ENVS = {
   dev: { namespace: 'taxfiller-dev', host: 'dev.taxfiller.localhost' },
-  staging: { namespace: 'taxfiller-staging', host: 'staging.taxfiller.localhost' },
   'local-vm': { namespace: 'taxfiller', host: 'taxfiller.localhost' },
-  prod: { namespace: 'taxfiller-prod', host: 'prod.taxfiller.localhost' },
 };
+/** Environments a drill never runs in, whatever the flags (owner decision 2026-12-20). */
+export const REFUSED = ['prod', 'staging'];
 export const DRILLS = ['pod', 'db', 'nats'];
 const USAGE =
-  'usage: chaos-drill.mjs --env dev|staging|local-vm|prod --drill pod|db|nats|all [--deployment NAME] [--timeout S] [--dry-run] [--yes-prod]';
+  'usage: chaos-drill.mjs --env dev|local-vm --drill pod|db|nats|all [--deployment NAME] [--timeout S] [--dry-run]';
 
-/** Parsed command line, or {error} with the reason; prod needs --yes-prod, there is no default environment. */
+/** Parsed command line, or {error} with the reason; prod and staging are refused, there is no default environment. */
 export function parseArgs(argv) {
-  const out = { drills: [], deployment: 'bff', timeout: 300, dryRun: false, yesProd: false };
+  const out = { drills: [], deployment: 'bff', timeout: 300, dryRun: false };
   const takes = new Set(['--env', '--drill', '--deployment', '--timeout']);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--dry-run') out.dryRun = true;
-    else if (arg === '--yes-prod') out.yesProd = true;
+    else if (arg === '--yes-prod')
+      return { error: 'refused: --yes-prod was removed; chaos drills never run in prod' };
     else if (takes.has(arg)) {
       const value = argv[(i += 1)];
       if (value === undefined || value.startsWith('--')) return { error: `${arg} needs a value` };
@@ -41,14 +44,16 @@ export function parseArgs(argv) {
       if (arg === '--timeout') out.timeout = Number(value);
     } else return { error: `unknown argument ${arg}` };
   }
+  if (REFUSED.includes(out.env))
+    return {
+      error: `refused: chaos drills never run in ${out.env} (owner decision 2026-12-20); use dev`,
+    };
   if (!ENVS[out.env]) return { error: `--env must be one of ${Object.keys(ENVS).join(', ')}` };
   if (out.drill !== 'all' && !DRILLS.includes(out.drill))
     return { error: '--drill must be pod, db, nats or all' };
   if (!Number.isInteger(out.timeout) || out.timeout < 10 || out.timeout > 99999)
     return { error: '--timeout must be a whole number of seconds from 10' };
   if (!/^[a-z0-9-]{1,63}$/.test(out.deployment)) return { error: '--deployment is not a name' };
-  if (out.env === 'prod' && !out.yesProd)
-    return { error: 'refused: prod is production; add --yes-prod to confirm' };
   out.drills = out.drill === 'all' ? DRILLS : [out.drill];
   out.namespace = ENVS[out.env].namespace;
   out.host = ENVS[out.env].host;
@@ -131,7 +136,6 @@ async function main() {
     const args = [drill, opts.namespace, '--timeout', String(opts.timeout)];
     if (drill === 'pod') args.push('--deployment', opts.deployment);
     if (opts.dryRun) args.push('--dry-run');
-    if (opts.yesProd) args.push('--yes-prod');
     console.log(`\n=== drill ${drill} on ${opts.env} (${opts.namespace}) ===`);
     worst = Math.max(worst, runRepoScript('vm-chaos-drill.sh', args));
   }

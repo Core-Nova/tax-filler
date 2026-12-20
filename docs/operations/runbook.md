@@ -1213,25 +1213,36 @@ alert rules (`deploy/platform/monitoring/rules.yaml`) in the same commit as the 
 
 ## 10. Chaos drills (OP12)
 
-Three drills kill one thing in one environment and measure the way back: a pod, the database primary, NATS. One runner,
-`scripts/vm-chaos-drill.sh <pod|db|nats> <namespace>`, where the namespace is the application namespace (`taxfiller`,
-`taxfiller-dev`, `taxfiller-staging`, `taxfiller-prod`); the data namespace is `<namespace>-data`. They are separate from the
+Three drills kill one thing in one environment and measure the way back: a pod, the database primary, NATS. **They run in dev,
+never in prod or staging** (owner decision 2026-12-20; refused with no override). The entry point is
+`scripts/chaos-drill.sh <dev|local-vm> <up|pod|db|nats|status|down>`, which wraps the runner
+`scripts/vm-chaos-drill.sh <pod|db|nats> <namespace>` (namespace `taxfiller-dev` or `taxfiller`; the data namespace is
+`<namespace>-data`) with an ingress probe, restart counts, a readiness sampler, a database contents check and an outbox check.
+First live run and findings: [chaos-drills-2026-12.md](chaos-drills-2026-12.md). They are separate from the
 slow-database and scaled-to-zero faults of the Playwright suite (`vm-chaos-service.sh`, `vm-chaos-db.sh`, `packages/e2e/tests/chaos`),
 which keep the processes alive and test what users see.
 
-**Safe by default.** The runner refuses any namespace that is not in the list above and refuses `taxfiller-prod` without
-`--yes-prod` (also for `--dry-run`). It prints what it will do before it does it. `--dry-run` only reads (names, replicas,
+**Safe by default.** Both scripts refuse any environment or namespace that is not dev or local-vm, and refuse prod and staging
+(also for `--dry-run`; the old `--yes-prod` is refused too). It prints what it will do before it does it. `--dry-run` only reads (names, replicas,
 whether CloudNativePG and Prometheus exist, the JetStream state) and changes nothing. Run a drill outside business hours, with the
 owner's word, and never while another session depends on the same environment: a drill is a short outage of the thing it kills.
 On `taxfiller` (one replica of everything) the pod drill WILL interrupt requests; that is the expected finding there.
 
 ```powershell
-pnpm vm vm-chaos-drill.sh pod  taxfiller --dry-run                  # look first: what would be deleted
-pnpm vm vm-chaos-drill.sh pod  taxfiller-prod --yes-prod --deployment bff   # 2 replicas: no request may fail
-pnpm vm vm-chaos-drill.sh db   taxfiller                            # plain PostgreSQL or CloudNativePG, says which
-pnpm vm vm-chaos-drill.sh nats taxfiller
-pnpm chaos:report                                                   # result files as table rows for 10.3
+pnpm vm vm-k8s-env-secrets.sh dev                     # once: namespaces and Secrets of dev
+pnpm vm chaos-drill.sh dev up                         # dev from this checkout, one replica of the drill set, the rest at 0
+pnpm vm chaos-drill.sh dev pod --dry-run              # look first: what would be deleted
+pnpm vm chaos-drill.sh dev pod --deployment bff       # 1 replica in dev: requests WILL fail for a few seconds
+pnpm vm chaos-drill.sh dev db                         # plain PostgreSQL or CloudNativePG, says which
+pnpm vm chaos-drill.sh dev nats                       # also: a sign-up while NATS is down, then the identity outbox
+pnpm vm chaos-drill.sh dev down                       # scale dev to zero, volumes kept
+pnpm chaos:report                                     # result files as table rows for 10.3
 ```
+
+`chaos-drill.sh dev up` keeps `CHAOS_APPS` (default `kong bff identity-service filing-service notification-service`) and
+`CHAOS_DATA` (default `postgres redis nats mailpit`) at one replica and two workarounds of the 2026-12-20 run in its generated
+`build/chaos-dev/kustomization.yaml`: the Kong look-ahead route (finding 1, OP16) and NATS without users while the `:dev` images
+predate P06a (`CHAOS_NATS_AUTH=off`, finding 2, OP17).
 
 Options: `--deployment <name>` (pod drill, default `bff`), `--timeout <s>` (default 300), `CHAOS_TARGET_S` (override the target),
 `CHAOS_DRAIN_TIMEOUT` (NATS backlog wait, default 120 s), `CHAOS_ALERT_TIMEOUT` (wait for an alert to resolve, default 180 s).
@@ -1267,12 +1278,17 @@ Method, alerting inventory and results of the runs: [chaos-drills.md](chaos-dril
 
 ### 10.3 Results (fill in; `pnpm chaos:report` prints rows in this format)
 
-None of the drills has been run on any environment yet (2026-12-19: written, statically checked and dry-run only). The cluster at that
-date: plain PostgreSQL StatefulSet `postgres` (no CloudNativePG), Prometheus not installed.
+First live run on 2026-12-20 in dev (plain PostgreSQL StatefulSet, no CloudNativePG, Prometheus not installed); details in
+[chaos-drills-2026-12.md](chaos-drills-2026-12.md). Recovery times and verdicts are from the result files; the probe counts,
+pool reconnects, database contents and the sign-up's 500 were printed by the wrapper only and are not verified (see that page).
+No alert was checked: OP12's alert part is open until monitoring is installed (OP20).
 
-| Date (UTC) | Drill | Namespace | Recovery | Target | Alert | Result |
-| ---------- | ----- | --------- | -------- | ------ | ----- | ------ |
-|            |       |           |          |        |       |        |
+| Date (UTC) | Drill                | Namespace     | Recovery | Target | Alert                | Result                                                                                     |
+| ---------- | -------------------- | ------------- | -------- | ------ | -------------------- | ------------------------------------------------------------------------------------------ |
+| 2026-12-20 | pod (bff)            | taxfiller-dev | 7.5 s    | 90 s   | none (not installed) | PASS; 1 replica: 2 of 61 probe requests failed (502, timeout) over about 3 s               |
+| 2026-12-20 | pod (filing-service) | taxfiller-dev | 12.2 s   | 90 s   | none (not installed) | PASS; no probe failure, no restart elsewhere                                               |
+| 2026-12-20 | db                   | taxfiller-dev | 17.5 s   | 120 s  | none (not installed) | PASS; no restart, pools reconnected, all databases intact                                  |
+| 2026-12-20 | nats                 | taxfiller-dev | 5.1 s    | 90 s   | none (not installed) | PASS; streams and consumers back, outbox event published; sign-up answered 500 (finding 4) |
 
 After a drill: `pnpm k8s:smoke` (or `pnpm e2e` against the environment) must pass, and `kubectl -n <ns> get pods` must show no pod in
 `CrashLoopBackOff`. Unverified until run: that the services reconnect to a restarted database and to NATS without a restart of their

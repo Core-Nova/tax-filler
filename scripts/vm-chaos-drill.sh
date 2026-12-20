@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # OP12 chaos drills: kill a pod, a database primary or NATS in one environment, measure the recovery, check the alert.
 # Run (any OS; see scripts/lib/linux-host.mjs). <namespace> is the application namespace; the data namespace is
-# <namespace>-data (taxfiller -> taxfiller-data, taxfiller-prod -> taxfiller-prod-data):
+# <namespace>-data (taxfiller-dev -> taxfiller-dev-data, taxfiller -> taxfiller-data):
 #   pnpm vm vm-chaos-drill.sh pod  <namespace> [--deployment bff] [--dry-run]
 #   pnpm vm vm-chaos-drill.sh db   <namespace> [--dry-run]
 #   pnpm vm vm-chaos-drill.sh nats <namespace> [--dry-run]
 # Options: --dry-run   resolve and print the targets and the plan, change nothing (read-only kubectl calls only)
-#          --yes-prod  allow namespace taxfiller-prod (without it prod is REFUSED, also for --dry-run)
 #          --timeout S seconds to wait for recovery (default 300)
+# Namespaces: taxfiller-dev (the dev environment, the normal target) and taxfiller (local-vm). prod and staging are REFUSED,
+#          also for --dry-run, with no override (owner decision 2026-12-20). Wrapper with probes and checks: chaos-drill.sh.
 # What each drill does:
 #   pod   deletes one pod of a Deployment (default bff); times the way back to "all replicas ready, old pod gone"; a probe
 #         requests https://<ingress host>/api/v1/me (any answer below 500 counts as served) every half second meanwhile and
@@ -25,12 +26,11 @@ set -euo pipefail
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 OUTDIR="$REPO/packages/e2e/chaos-results/drills"
-CA="$REPO/deploy/k8s/local-ca.crt"
+CA="${CHAOS_CA:-$REPO/deploy/k8s/local-ca.crt}"
 
 KIND="${1:-}"
 NS="${2:-}"
 DRY=0
-YES_PROD=0
 DEPLOY=bff
 TIMEOUT=300
 DRAIN_TIMEOUT="${CHAOS_DRAIN_TIMEOUT:-120}"
@@ -46,7 +46,7 @@ FAILS=()
 
 say() { echo "$(date -u +%FT%TZ) chaos-drill: $*"; }
 usage() {
-  echo "usage: vm-chaos-drill.sh pod|db|nats <namespace> [--deployment NAME] [--dry-run] [--yes-prod] [--timeout S]" >&2
+  echo "usage: vm-chaos-drill.sh pod|db|nats <namespace> [--deployment NAME] [--dry-run] [--timeout S]" >&2
   exit 2
 }
 now_ms() { echo $(($(date +%s%N) / 1000000)); }
@@ -60,7 +60,10 @@ shift 2 2>/dev/null || usage
 while [ $# -gt 0 ]; do
   case "$1" in
   --dry-run) DRY=1 ;;
-  --yes-prod) YES_PROD=1 ;;
+  --yes-prod)
+    echo "refused: --yes-prod was removed; chaos drills never run in prod (owner decision 2026-12-20)" >&2
+    exit 2
+    ;;
   --deployment)
     DEPLOY="${2:-}"
     shift
@@ -78,16 +81,15 @@ case "$KIND" in pod | db | nats) ;; *) usage ;; esac
 [[ "$DEPLOY" =~ ^[a-z0-9-]{1,63}$ ]] || usage
 
 # ---- namespace guard: nothing below runs before this passes -------------------------------------------------------
+# Owner decision 2026-12-20: drills run in dev (or the local-vm env), never in prod or staging; there is no override.
 case "$NS" in
-taxfiller | taxfiller-dev | taxfiller-staging) ;;
-taxfiller-prod)
-  if [ "$YES_PROD" != 1 ]; then
-    echo "refused: namespace taxfiller-prod is production; add --yes-prod to confirm (a --dry-run needs it too)" >&2
-    exit 2
-  fi
+taxfiller | taxfiller-dev) ;;
+*prod* | *staging*)
+  echo "refused: namespace $NS: chaos drills never run in prod or staging (owner decision 2026-12-20); use taxfiller-dev" >&2
+  exit 2
   ;;
 *)
-  echo "refused: namespace '$NS' is not a chaos target (taxfiller, taxfiller-dev, taxfiller-staging, taxfiller-prod)" >&2
+  echo "refused: namespace '$NS' is not a chaos target (taxfiller-dev, taxfiller)" >&2
   exit 2
   ;;
 esac
