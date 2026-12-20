@@ -297,6 +297,37 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
   is started from Home (`start-BG-2025`, needs the registry to list 2025 as open) and every later screen is reached inside the app
   (`goInApp`), because a full page load goes back to the default return.
 
+## Milestone checks (G16, L15)
+
+Two specs that check a milestone against the running stack.
+
+- `tests/milestone-1.spec.ts` (G16): a fresh person signs up and signs in on the web app, then every cookie of the browser
+  context is checked: it is an essential cookie of `docs/legal/cookies.yaml`, HttpOnly (the allow list of readable cookies
+  is empty), SameSite Lax or Strict, never visible in `document.cookie`, and Secure exactly when the target is https
+  (`E2E_TARGET=cluster`; then the session cookie is `__Host-tf_session`, host-only, path `/`; on http://localhost it is
+  `tf_session`, not Secure). The roles: `GET /api/v1/me` answers exactly `TAX_USER` (tier personal, via cookie) and Home shows
+  that one role and none of ACCOUNTANT, ADMIN, SUPPORT. The same file serves V11 (cookie flags on staging) with
+  `E2E_TARGET=cluster`. The Expo app on a phone is not driven here (no Android SDK, no iOS on Windows).
+- `tests/milestone-3.spec.ts` (L15): one synthetic document of each type the scanner reads (`sb_45_1`, `sb_45_5`,
+  `smetka_izplateni_sumi` from `services/document-service/tests/fixtures`; `invoice`, `bank_statement`, `payroll`,
+  `nra_income_statement` written by the seeded generator `python -m docscan_bg.samples` through `uv run`, as no sample of them
+  is committed) goes through the BFF (register, PUT to the object store, complete), document-service, the scan worker, the
+  `extracted` event and filing-service. The classification and every expected field of the sample are compared with the
+  proposal; a differing value fails the test with the field name only. `sb_45_1` also goes through the tile and the check
+  screen of the app and is confirmed (desktop project). A worker that stays silent for 2 minutes skips the test with the
+  status seen (as journey 5).
+
+```bash
+pnpm --filter @taxfiller/e2e exec playwright test tests/milestone-1.spec.ts tests/milestone-3.spec.ts
+```
+
+Status 2026-12-20 (local stack from a clean checkout, `dev-stack.mjs --e2e`): 19 passed, 1 skipped (the check-screen test in the
+mobile project, by design) in both projects. Cookies after sign-in: `tf_session` (BFF) and `identity_session` (identity-service),
+both HttpOnly, SameSite Lax, not Secure on http. Fields matched: sb_45_1 11 of 11, sb_45_5 13 of 13, smetka_izplateni_sumi 15
+of 15, invoice 10 of 10, bank_statement 8 of 8, payroll 8 of 8, nra_income_statement 28 of 28; the check screen shows 10 of 10
+input fields of `sb_45_1` (the yes/no field `main_employer` is not an input and is compared in the BFF test). Not run: the
+cluster target (V11) and the Expo app.
+
 ## Isolation specs (AC12)
 
 `tests/isolation/` (desktop project): one accountant (own solo workspace, accountant tier), a managed client (made by the
