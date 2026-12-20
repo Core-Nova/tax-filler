@@ -342,7 +342,7 @@ export function CountryField({
                 testID={`country-${c.code}`}
                 accessibilityRole="button"
                 accessibilityLabel={countryName(c.code, lang)}
-                {...selectedProps(selected)}
+                {...selectedProps(selected, false, 'button')}
                 onPress={() => onChange(c.code)}
                 style={{
                   minHeight: size.touchTarget,

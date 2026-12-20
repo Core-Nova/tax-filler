@@ -57,7 +57,7 @@ function SidebarItem({
       testID={`nav-${item.key || 'today'}`}
       accessibilityRole="link"
       accessibilityLabel={spoken}
-      {...selectedProps(current)}
+      {...selectedProps(current, false, 'link')}
       aria-current={current ? 'page' : undefined}
       onPress={() => onNavigate(hrefOf(item.key))}
       style={{
@@ -114,13 +114,14 @@ export function WorkspaceSidebar({
             {copyOf(`firm.nav.group.${group.key}`)}
           </Text>
           {group.items.map((item) => (
-            <SidebarItem
-              key={item.key}
-              item={item}
-              current={isCurrent(pathname, item.key)}
-              badges={badges}
-              onNavigate={onNavigate}
-            />
+            <View key={item.key} accessibilityRole="listitem">
+              <SidebarItem
+                item={item}
+                current={isCurrent(pathname, item.key)}
+                badges={badges}
+                onNavigate={onNavigate}
+              />
+            </View>
           ))}
         </View>
       ))}

@@ -51,8 +51,8 @@ export const HIDDEN_TABS = [
   ['aml', 'firm.aml.title'],
   ['intake', 'firm.intake.title'],
   ['leads', 'firm.leads.title'],
-  ['billing/index', 'firm.area.billing.title'],
-  ['settings/index', 'firm.area.settings.title'],
+  ['billing', 'firm.area.billing.title'],
+  ['settings', 'firm.area.settings.title'],
   ['time', 'firm.time.title'],
   ['nra', 'firm.nra.title'],
   ['templates', 'firm.tpl.title'],
@@ -94,8 +94,6 @@ export function FirmTabs({ frame }: { frame: boolean }) {
         <Tabs.Screen key={name} name={name} options={hiddenTabOptions(copyOf(title))} />
       ))}
       <Tabs.Screen name="record/[type]/[id]" options={hiddenTabOptions()} />
-      <Tabs.Screen name="billing/[tab]" options={hiddenTabOptions()} />
-      <Tabs.Screen name="settings/[tab]" options={hiddenTabOptions()} />
     </Tabs>
   );
 }

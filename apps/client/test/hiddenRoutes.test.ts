@@ -17,8 +17,6 @@ const SHELLS = [
 /** Folders whose dynamic route is declared with its full name in the layout. */
 const NESTED: Record<string, string> = {
   record: 'record/[type]/[id]',
-  billing: 'billing/[tab]',
-  settings: 'settings/[tab]',
 };
 
 const routeNames = (dir: string): string[] =>

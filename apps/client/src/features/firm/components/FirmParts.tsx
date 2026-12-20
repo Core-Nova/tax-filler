@@ -103,7 +103,7 @@ export function ChipButton({
   disabled?: boolean;
   /** When the spoken name needs more than the chip shows (a grid cell also names its row). */
   accessibilityLabel?: string;
-  /** `tab` or `option` where the chips choose one of a set (they then carry aria-selected on the web). */
+  /** `tab` or `option` where the chips choose one of a set (they then carry aria-selected on the web; a button carries aria-pressed). */
   role?: 'button' | 'tab' | 'option';
 }) {
   const colors = useColors();
@@ -112,7 +112,7 @@ export function ChipButton({
       testID={testID}
       accessibilityRole={role}
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
-      {...selectedProps(Boolean(selected), disabled)}
+      {...selectedProps(Boolean(selected), disabled, role)}
       disabled={disabled}
       onPress={onPress}
       {...MARK_SECONDARY_CHIP}

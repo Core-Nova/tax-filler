@@ -15,6 +15,18 @@ describe('selected state on the web', () => {
     });
   });
 
+  it('allows aria-selected only where the role does (tab, option, row, gridcell)', () => {
+    for (const role of ['tab', 'option', 'row', 'gridcell'] as const) {
+      expect(selectedProps(true, false, role)).toMatchObject({ 'aria-selected': true });
+    }
+    const button = selectedProps(true, false, 'button');
+    expect(button).not.toHaveProperty('aria-selected');
+    expect(button).toMatchObject({ 'aria-pressed': true });
+    const link = selectedProps(true, false, 'link');
+    expect(link).not.toHaveProperty('aria-selected');
+    expect(link).not.toHaveProperty('aria-pressed');
+  });
+
   it('tabs of a side sheet say which one is selected', () => {
     renderFirm(
       createElement(SheetTabBar, {

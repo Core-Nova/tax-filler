@@ -26,6 +26,7 @@ const params = vi.hoisted(() => ({ tab: undefined as string | undefined }));
 vi.mock('expo-router', () => ({
   useRouter: () => router,
   useFocusEffect: () => undefined,
+  useIsFocused: () => true,
   useLocalSearchParams: () => params,
   Redirect: ({ href }: { href: string }) =>
     createElement('div', { 'data-testid': 'redirect', 'data-href': href }),
@@ -87,10 +88,10 @@ describe('tab addresses (AF49)', () => {
     expect(parseTab('settings', undefined)).toBeNull();
   });
 
-  it('the routes are declared hidden in the firm navigator (index and [tab])', () => {
+  it('the routes are declared hidden in the firm navigator (a stack each, so every tab is a history entry)', () => {
     const names = HIDDEN_TABS.map(([name]) => name);
-    expect(names).toContain('billing/index');
-    expect(names).toContain('settings/index');
+    expect(names).toContain('billing');
+    expect(names).toContain('settings');
   });
 
   it('an unknown tab goes back to the area, a known one renders its page', async () => {

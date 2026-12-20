@@ -29,7 +29,7 @@ function Thumb({
       testID={`scan-page-${page.id}`}
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...selectedProps(selected)}
+      {...selectedProps(selected, false, 'button')}
       onPress={onSelect}
       style={{
         borderRadius: radius.input,

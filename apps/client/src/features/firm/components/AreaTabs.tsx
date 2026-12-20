@@ -1,4 +1,4 @@
-import { type Href, Redirect, useRouter } from 'expo-router';
+import { type Href, Redirect, useIsFocused, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { Card, LinkButton, Tap, Text } from '../../../components/ui';
@@ -41,7 +41,7 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
             key={key}
             testID={`area-tab-${key}`}
             accessibilityRole="link"
-            {...selectedProps(current)}
+            {...selectedProps(current, false, 'link')}
             aria-current={current ? 'page' : undefined}
             onPress={() => router.push(tabHref(area, key) as Href)}
             style={{
@@ -106,6 +106,8 @@ export function AreaPage({
   const copyOf = useCopy();
   const router = useRouter();
   const phone = useIsPhone();
+  // Each tab is a stack screen (its own history entry); the screens left behind stay mounted, only the focused one shows.
+  if (!useIsFocused()) return null;
   if (phone) {
     return (
       <FirmFrame
