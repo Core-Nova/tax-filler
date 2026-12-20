@@ -168,6 +168,13 @@ export const FLAG_DEFINITIONS = {
       'On the phone, cover the app in the app switcher and block screenshots and screen recordings on screens with tax data, documents and client files',
     removeBy: '2027-06-30',
   },
+  'billing.withdrawal': {
+    default: false,
+    owner: 'billing',
+    description:
+      'Paid plans record the early-start request and acknowledgement, and the account page offers withdrawal from the contract online',
+    removeBy: '2027-12-31',
+  },
 } as const satisfies Record<string, FlagDefinition>;
 
 export type FlagKey = keyof typeof FLAG_DEFINITIONS;
