@@ -193,6 +193,7 @@ class PaymentTest : BillingTestBase() {
                     issued.id
             }
         notice["recipientIds"].map { it.asText() } shouldContainExactly listOf(contact.sub)
+        notice["recipientAudience"].asText() shouldBe "contact"
         notice["refs"]["clientId"].asText() shouldBe client
         notice["actorId"].asText() shouldBe partner.sub
         val line = get("invoices/${issued.id}/history", partner).body!!["items"][0]

@@ -15,6 +15,7 @@ import bg.taxfiller.billing.model.StoredRecord
 import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.repository.PaymentStore
 import bg.taxfiller.billing.repository.PortalDirectory
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.IfMatch
@@ -109,7 +110,10 @@ class PaymentService(
             val contacts = parts.portal.contacts(caller.firmId, clientId, entityOf(invoice))
             if (contacts.isNotEmpty()) {
                 val refs = mapOf(INVOICE_ID to invoice.id.toString(), CLIENT_ID to clientId.toString())
-                parts.events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, REMINDER_EVENT, contacts, refs))
+                parts.events.notifyRequested(
+                    caller.eventActorId,
+                    NotifyCommand(caller.firmId, REMINDER_EVENT, contacts, refs, RecipientAudience.CONTACT),
+                )
             }
             val line = HistoryLine(clock.instant(), caller.actorId, HistoryKind.SYSTEM, note = REMINDER_NOTE)
             store.activity.add(RecordRef(caller.firmId, InvoiceKind.type, invoice.id), line)

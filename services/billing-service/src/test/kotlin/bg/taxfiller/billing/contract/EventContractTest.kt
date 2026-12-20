@@ -74,8 +74,9 @@ class EventContractTest {
         recorder.searchDocRemoved(null, doc)
         recorder.notifyRequested(
             actor,
-            NotifyCommand(firm, "billing.invoice.overdue", listOf(id().toString()), mapOf("invoiceId" to id().toString())),
+            NotifyCommand(firm, "billing.invoice.overdue", listOf(id().toString()), mapOf("invoiceId" to id().toString()), "contact"),
         )
+        json.readTree(sent.single { it.first == "notify.requested" }.second)["recipientAudience"].asText() shouldBe "contact"
         assertAllValid(SearchEvents.DOC_UPSERTED, SearchEvents.DOC_REMOVED, "notify.requested")
     }
 

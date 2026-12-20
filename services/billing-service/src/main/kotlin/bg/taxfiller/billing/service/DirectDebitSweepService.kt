@@ -21,6 +21,7 @@ import bg.taxfiller.billing.repository.AttemptStore
 import bg.taxfiller.billing.repository.DebitSweepReader
 import bg.taxfiller.billing.repository.PortalDirectory
 import bg.taxfiller.billing.repository.SavedMethodStore
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -135,7 +136,7 @@ class DirectDebitSweepService(
         val contacts = parts.directory.contacts(firm, clientId, PaymentService.entityOf(invoice))
         if (contacts.isNotEmpty()) {
             val refs = mapOf(PaymentService.INVOICE_ID to invoice.id.toString(), PaymentService.CLIENT_ID to clientId.toString())
-            parts.events.notifyRequested(null, NotifyCommand(firm, DEBIT_NOTICE_EVENT, contacts, refs))
+            parts.events.notifyRequested(null, NotifyCommand(firm, DEBIT_NOTICE_EVENT, contacts, refs, RecipientAudience.CONTACT))
         }
         return true
     }

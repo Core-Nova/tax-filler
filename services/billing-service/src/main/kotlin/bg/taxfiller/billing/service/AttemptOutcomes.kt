@@ -14,6 +14,7 @@ import bg.taxfiller.billing.repository.AttemptChange
 import bg.taxfiller.billing.repository.AttemptStore
 import bg.taxfiller.billing.repository.PortalDirectory
 import bg.taxfiller.billing.repository.SavedMethodStore
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -51,7 +52,7 @@ class AttemptOutcomes(
         val contacts = directory.contacts(firm, attempt.clientId, PaymentService.entityOf(invoice))
         if (contacts.isEmpty()) return
         val refs = mapOf(PaymentService.INVOICE_ID to invoice.id.toString(), PaymentService.CLIENT_ID to attempt.clientId.toString())
-        events.notifyRequested(null, NotifyCommand(firm, PAYMENT_FAILED_EVENT, contacts, refs))
+        events.notifyRequested(null, NotifyCommand(firm, PAYMENT_FAILED_EVENT, contacts, refs, RecipientAudience.CONTACT))
     }
 
     /**

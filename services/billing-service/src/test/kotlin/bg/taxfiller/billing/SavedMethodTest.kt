@@ -105,8 +105,11 @@ class SavedMethodTest : SavedMethodTestBase() {
         listOf(failed["status"].asText(), failed["failureReason"].asText()) shouldContainExactly listOf("failed", "card_declined")
         get("invoices/${issued.id}/history", partner).body!!["items"][0]["note"].asText() shouldBe "payment_failed:card_declined"
         outboxWhere(NotifyContract.REQUESTED, "eventKey", "billing.invoice.payment_failed")
-            .single { it["refs"]["invoiceId"].asText() == issued.id }["recipientIds"]
-            .map { it.asText() } shouldContainExactly listOf(payer.sub)
+            .single { it["refs"]["invoiceId"].asText() == issued.id }
+            .let { notice ->
+                notice["recipientIds"].map { it.asText() } shouldContainExactly listOf(payer.sub)
+                notice["recipientAudience"].asText() shouldBe "contact"
+            }
         webhook(chargeNotice(attempt.id, "charge.succeeded")).status shouldBe 204
         get("invoices/${issued.id}", partner).body!!["status"]["key"].asText() shouldBe "issued"
         charge(issued.id, payer, card).status shouldBe 202

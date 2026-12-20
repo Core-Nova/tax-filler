@@ -71,6 +71,8 @@ class OverdueAndSettingsTest : BillingTestBase() {
         event["pauseWork"].asBoolean() shouldBe false
         event["clientId"].asText() shouldBe client
         notices("billing.invoice.overdue", late.id).single()["recipientIds"].map { it.asText() } shouldContainExactly listOf(contact.sub)
+        notices("billing.invoice.overdue", late.id).single()["recipientAudience"].asText() shouldBe "contact"
+        notices("billing.invoice.overdue_lead", late.id).single()["recipientAudience"].asText() shouldBe "member"
         notices("billing.invoice.overdue_lead", late.id).single()["recipientIds"].map { it.asText() } shouldContainExactly
             listOf(partner.sub)
         drain()

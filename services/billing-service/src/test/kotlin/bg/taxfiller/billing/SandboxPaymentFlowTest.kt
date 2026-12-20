@@ -132,8 +132,11 @@ class SandboxPaymentFlowTest : SavedMethodTestBase() {
         status(issued.id, partner) shouldBe "issued"
         get("invoices/${issued.id}/history", partner).body!!["items"][0]["note"].asText() shouldBe "payment_failed:card_declined"
         outboxWhere(NotifyContract.REQUESTED, "eventKey", "billing.invoice.payment_failed")
-            .single { it["refs"]["invoiceId"].asText() == issued.id }["recipientIds"]
-            .map { it.asText() } shouldContainExactly listOf(payer.sub)
+            .single { it["refs"]["invoiceId"].asText() == issued.id }
+            .let { notice ->
+                notice["recipientIds"].map { it.asText() } shouldContainExactly listOf(payer.sub)
+                notice["recipientAudience"].asText() shouldBe "contact"
+            }
         get("payments?invoice=${issued.id}", partner).body!!["items"].size() shouldBe 0
         charge(issued.id, payer, card).body!!["status"].asText() shouldBe "failed"
     }

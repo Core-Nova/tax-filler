@@ -74,8 +74,11 @@ class DirectDebitTest : SavedMethodTestBase() {
         attempts(unrelated, contact(firm, elsewhere)).size shouldBe 0
         get("invoices/${soon.id}/history", partner).body!!["items"][0]["note"].asText() shouldBe "debit_scheduled"
         outboxWhere(NotifyContract.REQUESTED, "eventKey", "billing.invoice.debit_notice")
-            .single { it["refs"]["invoiceId"].asText() == soon.id }["recipientIds"]
-            .map { it.asText() } shouldContainExactly listOf(payer.sub)
+            .single { it["refs"]["invoiceId"].asText() == soon.id }
+            .let { notice ->
+                notice["recipientIds"].map { it.asText() } shouldContainExactly listOf(payer.sub)
+                notice["recipientAudience"].asText() shouldBe "contact"
+            }
         dayHasCome(firm, first["id"].asText())
         sweep.runOnce(500)
         attempts(soon, payer).single()["status"].asText() shouldBe "pending"

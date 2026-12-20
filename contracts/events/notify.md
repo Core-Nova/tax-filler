@@ -119,8 +119,9 @@ reaches both kinds is two commands). notification-service checks it against the 
 
 A refused command is acknowledged (never retried), counted in `notification.refused{reason}`, logged with the event id,
 key and code only, and leaves no delivery record. Publishers fill it from what they already know about the recipient
-(the firm's member list or the client group's portal contacts); `libs/messaging` `NotifyRequested` does not have the
-field yet, so no publisher sends it today and strict mode stays off until they do.
+(the firm's member list or the client group's portal contacts); `libs/messaging` `NotifyRequested` has the field and
+every publisher (billing, compliance, conversation, practice and work) sends it. `notifications.audience_strict` stays off until
+the `notification.audience.would_refuse` metric has been watched and shows no undeclared notice.
 
 ## Texts: `notify.sms.requested` (AF21)
 

@@ -12,6 +12,7 @@ import bg.taxfiller.billing.model.TransitionContext
 import bg.taxfiller.billing.repository.OverdueSweepReader
 import bg.taxfiller.billing.repository.PortalDirectory
 import bg.taxfiller.messaging.BillingEvents
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -84,7 +85,12 @@ class OverdueSweepService(
         val firmId = invoice.firmId
         val refs = mapOf(PaymentService.INVOICE_ID to invoice.id.toString(), PaymentService.CLIENT_ID to clientId.toString())
         val contacts = parts.directory.contacts(firmId, clientId, PaymentService.entityOf(invoice))
-        if (contacts.isNotEmpty()) parts.events.notifyRequested(null, NotifyCommand(firmId, OVERDUE_EVENT, contacts, refs))
+        if (contacts.isNotEmpty()) {
+            parts.events.notifyRequested(
+                null,
+                NotifyCommand(firmId, OVERDUE_EVENT, contacts, refs, RecipientAudience.CONTACT),
+            )
+        }
         val issuer =
             invoice.data
                 .path(InvoiceKind.ISSUED_BY)
@@ -92,7 +98,12 @@ class OverdueSweepService(
                 ?.asText()
                 ?.takeIf { runCatching { UUID.fromString(it) }.isSuccess }
         val leads = listOfNotNull(issuer) - parts.directory.inactiveAmong(firmId, listOfNotNull(issuer))
-        if (leads.isNotEmpty()) parts.events.notifyRequested(null, NotifyCommand(firmId, OVERDUE_LEAD_EVENT, leads, refs))
+        if (leads.isNotEmpty()) {
+            parts.events.notifyRequested(
+                null,
+                NotifyCommand(firmId, OVERDUE_LEAD_EVENT, leads, refs, RecipientAudience.MEMBER),
+            )
+        }
     }
 
     private fun dueDateOf(invoice: StoredRecord): LocalDate? =
