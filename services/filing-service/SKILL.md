@@ -361,7 +361,7 @@ the accountant may have the same case open.
 ## Events
 
 Consumes: `document.extracted`, `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
-`user.deleted`.
+`user.deleted`, `user.consent_decided` (V13, "Health data consent" below).
 Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
@@ -385,6 +385,27 @@ to the outbox only the first time. Outbox rows of the erased cases stay until th
 retention purges them: they hold ids, statuses and counts only. Acknowledged after commit; no
 idempotency store (the erasure itself is idempotent). AC09: the same transaction shreds the taxpayer's data key
 (see "Per-taxpayer data keys").
+
+**Health data consent (V13, Art. 9(2)(a) GDPR).** identity-service's `user.consent_decided` (durable
+`filing-consent-decided` on stream IDENTITY, `ConsentDecidedConsumer` → `HealthConsentService`) keeps the newest
+`health_data` decision per account in `health_consent` (V28; an older event never overwrites a newer one; other purposes
+are ignored; erased with the account). Which answers and details are health data is configuration per country until the
+rule packs mark their questions (`taxfiller.filing.health-data.countries.<CC>`: BG `answers` L2, L3, `details`
+`children.disabled_count`, `free-values` `no`, `0` [verify]); a child's `disabled` mark and `disabilityDecision` count in
+every country.
+
+- **Rule** (`HealthDataGate`, `HealthDataService`; flag `consent.health_data`, default off until the client asks for the
+  consent): on a taxpayer's own case (no workspace) without a current consent, an answer to a health question other than
+  a free value is 403 `health_consent_required` (`InterviewService.answer`), details that mark a child disabled are the
+  same (`TaxpayerDetailsService.save`), and `CaseInputBuilder` leaves the health answers and details out of the engine
+  input, so tax-engine applies no disability relief (rule packs unchanged). A case held by an accountant workspace is
+  left to the firm, a controller with its own Art. 9(2) basis (DPA 3.3) [verify].
+- **Withdrawal** (`HealthDataErasureService`, whether the flag is on or not): in every own case whose data is editable,
+  the health answers and their `answer_*` history entries are deleted, the children's marks and the health details are
+  cleared in the stored details and in every sealed `details_changed` snapshot (opened and sealed again), the stored
+  computations are deleted, and a changed case moves to a new version (back to `in_progress`, as any change) with one
+  `answer_cleared` entry `health_data` without values. Frozen cases (filing, filed, closed, abandoned) are left as filed
+  [verify: owner decision]. Idempotent; acknowledged after commit. Tests `HealthDataConsentTest`, `unit/HealthDataTest`.
 
 ## Document requests (N12)
 

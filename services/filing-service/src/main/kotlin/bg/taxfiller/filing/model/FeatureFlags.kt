@@ -28,5 +28,12 @@ interface FeatureFlags {
          * approval token identity-service issues after the link and the mailed code). Off (default): those routes are 404.
          */
         const val CLIENT_APPROVAL_LINK = "accountant.client_approval_link"
+
+        /**
+         * V13: a taxpayer's own case uses and accepts disability answers and details only with the taxpayer's
+         * `health_data` consent (identity-service, followed through `user.consent_decided`). Off (default): as before,
+         * until the client asks for the consent. A withdrawal deletes the health answers whether the flag is on or not.
+         */
+        const val HEALTH_DATA_CONSENT = "consent.health_data"
     }
 }

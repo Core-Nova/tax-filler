@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.entity.ConsentRecordEntity
+import bg.taxfiller.identity.event.ConsentEventRecorder
 import bg.taxfiller.identity.model.AcceptedLegalVersions
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentChannel
@@ -31,7 +32,8 @@ data class ConsentRequest(
 /**
  * Records and reads the consents of an account (D15): an append-only history per purpose, the newest decision wins. Only
  * the configured purposes exist; a consent is given only to the version in force; a required purpose cannot be withdrawn
- * (the way out is deleting the account). Logs carry the account id and the purpose, never an address.
+ * (the way out is deleting the account). Every recorded decision is announced as `user.consent_decided` through the
+ * outbox in the same transaction (V13). Logs carry the account id and the purpose, never an address.
  */
 @Service
 class ConsentService(
@@ -40,6 +42,7 @@ class ConsentService(
     private val catalogue: ConsentCatalogue,
     private val clock: Clock,
     private val notices: LegalChangeNoticeRepository,
+    private val events: ConsentEventRecorder,
 ) : SignUpConsents {
     private val log = LoggerFactory.getLogger(ConsentService::class.java)
 
@@ -66,7 +69,10 @@ class ConsentService(
         }
         val latest = consents.history(userId).firstOrNull { it.purpose == purpose.key }
         if (latest == null || latest.decision != request.decision.wire || latest.version != request.version) {
-            consents.append(userId, record(request))
+            val record = record(request)
+            consents.append(userId, record)
+            // V13: data owners follow the decision (filing-service deletes health answers on a withdrawal); same transaction
+            events.decided(userId, record.purpose, record.version, record.decision, record.decidedAt)
             log.info(
                 "consent recorded user={} purpose={} version={} decision={}",
                 userId,

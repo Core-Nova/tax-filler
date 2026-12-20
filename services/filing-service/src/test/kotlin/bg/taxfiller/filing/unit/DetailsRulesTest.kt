@@ -155,8 +155,8 @@ class DetailsRulesTest {
 
     @Test
     fun `every problem is reported at once by path and code and no value is carried`() {
-        val validator =
-            DetailsValidator(rules(listOf(FieldProblem("egn", "invalid_egn"), FieldProblem("children[0].personalId", "invalid_egn"))))
+        val problems = listOf(FieldProblem("egn", "invalid_egn"), FieldProblem("children[0].personalId", "invalid_egn"))
+        val validator = DetailsValidator(rules(problems), OpenHealthData)
         val e = shouldThrow<FieldValidationException> { validator.validate(jurisdiction, blank.copy(egn = "999")) }
         e.errors.map { it.field to it.code } shouldBe listOf("egn" to "invalid_egn", "children[0].personalId" to "invalid_egn")
         e.message shouldBe "validation_failed"
@@ -164,7 +164,8 @@ class DetailsRulesTest {
 
     @Test
     fun `valid details come back normalised`() {
-        DetailsValidator(rules(emptyList())).validate(jurisdiction, blank.copy(firstName = " Ana ")).firstName shouldBe "Ana"
+        val validator = DetailsValidator(rules(emptyList()), OpenHealthData)
+        validator.validate(jurisdiction, blank.copy(firstName = " Ana ")).firstName shouldBe "Ana"
     }
 
     @Test
@@ -176,6 +177,7 @@ class DetailsRulesTest {
                     children = listOf(ChildDetails(personalId = "1234567890"), ChildDetails(personalId = "short")),
                 ),
             )
-        DetailsValidator(rules(emptyList())).schemes(jurisdiction, details) shouldBe mapOf("1234567890" to "toy_personal")
+        val validator = DetailsValidator(rules(emptyList()), OpenHealthData)
+        validator.schemes(jurisdiction, details) shouldBe mapOf("1234567890" to "toy_personal")
     }
 }

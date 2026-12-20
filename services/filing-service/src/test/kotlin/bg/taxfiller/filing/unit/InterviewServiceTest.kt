@@ -28,7 +28,7 @@ class InterviewServiceTest {
     private val usage = RecordingUsage()
     private val events = RecordingEvents()
     private val guard = mock(PermissionGuard::class.java)
-    private val service = InterviewService(cases, engine, usage, events, guard, FixedFlags())
+    private val service = InterviewService(cases, engine, usage, events, guard, FixedFlags(), OpenHealthData)
     private val case = aCase()
     private val owner = ownerOf(case)
     private val token = "synthetic-token"
@@ -138,7 +138,7 @@ class InterviewServiceTest {
         val noReason = mock(CaseRepository::class.java)
         `when`(noReason.answers(case.id)).thenReturn(emptyMap())
         engine.steps = mutableListOf(step("""{"question":null,"outcome":{"key":"o1"}}"""))
-        InterviewService(noReason, engine, usage, events, guard, FixedFlags())
+        InterviewService(noReason, engine, usage, events, guard, FixedFlags(), OpenHealthData)
             .interview(case, owner, token, null, null)
             .case.outcome shouldBe null
         verify(noReason, never()).setOutcome(anyK(), anyK())

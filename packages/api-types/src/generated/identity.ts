@@ -379,12 +379,14 @@ export interface paths {
         /**
          * My consents (D15)
          * @description Every configured purpose (`taxfiller.identity.consents.purposes`: today `terms` and `privacy`, both required and
-         *     not withdrawable) with the version of the document in force and the account's newest decision on it, and the
+         *     not withdrawable, and V13 `health_data`, the explicit consent to health data under Art. 9(2)(a) GDPR, optional,
+         *     withdrawable, with a version of its own and no document) with the version of the document in force and the account's newest decision on it, and the
          *     whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent that
          *     counts for the version in force (never decided, withdrawn, or an older version): the client then asks for the new
          *     version. V07: a consent to an earlier version still counts when the version in force is not material and lists it
          *     as still accepted; and until the version's `effectiveDate` an account that consented to an earlier version is not
-         *     asked yet (it gets the `terms_changed` e-mail 14 days before). Each purpose names its `document`, the
+         *     asked yet (it gets the `terms_changed` e-mail 14 days before; V16: an account told later is asked no sooner than
+         *     14 days after its e-mail). Each purpose names its `document`, the
          *     `effectiveDate`, whether the version is `material` and what changed (`changes`, per language).
          */
         get: operations["listMyConsents"];
@@ -394,7 +396,10 @@ export interface paths {
          * @description Appends one decision; the same decision on the same version as the newest one adds nothing. A consent is given
          *     only to the version in force (409 `outdated_version`); a required purpose cannot be withdrawn (409
          *     `withdrawal_not_allowed`: the way out is deleting the account). `channel` (`web` or `app`, default `web`) is
-         *     set by the BFF from the client platform. Answers the new state.
+         *     set by the BFF from the client platform. Answers the new state. V13: every recorded decision is announced as
+         *     `user.consent_decided` (contracts/asyncapi/events.yaml) in the same transaction; withdrawing `health_data` makes
+         *     filing-service delete the health answers of the account's own returns. The client asks for `health_data` on its
+         *     own screen before any disability question or upload, never bundled with the terms.
          */
         post: operations["decideMyConsent"];
         delete?: never;
@@ -2666,7 +2671,10 @@ export interface components {
             channel?: "web" | "app";
         };
         ConsentDecisionRequest: {
-            /** @example terms */
+            /**
+             * @example terms
+             * @example health_data
+             */
             purpose: string;
             version: string;
             /** @enum {string} */

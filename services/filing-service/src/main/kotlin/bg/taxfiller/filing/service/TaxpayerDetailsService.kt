@@ -51,7 +51,8 @@ class TaxpayerDetailsService(
 
     /**
      * Replaces the details. The details are case data: the case version moves up (409 `case_changed` when
-     * [expectedVersion] is stale), so a stored computation of the old version is never shown again.
+     * [expectedVersion] is stale), so a stored computation of the old version is never shown again. A child's disability
+     * marks need the taxpayer's `health_data` consent (403 `health_consent_required`, V13).
      */
     @Transactional
     fun save(
@@ -62,7 +63,7 @@ class TaxpayerDetailsService(
     ): DetailsView {
         val case = access.authorize(id, principal, Permission.CASE_WRITE)
         val before = stored(case.id)
-        val validated = validator.validate(case.jurisdiction, keepStoredNumbers(input, before))
+        val validated = validator.validateFor(case, keepStoredNumbers(input, before))
         val actor = UUID.fromString(principal.auditActor)
         val version =
             cases.bumpVersion(case.id, expectedVersion, actor)

@@ -23,7 +23,7 @@ description: Contract and rules for the user service — accounts, authenticatio
   tokens are JWTs (10 min); refresh tokens rotate and are revocable.
 - Roles and accountant verification.
 - The accountant network: invitations, grants, revocation.
-- Consents (terms, privacy notice) with version, decision, channel and time; append-only history (D15, "Consents" below).
+- Consents (terms, privacy notice, V13 health data) with version, decision, channel and time; append-only history (D15, "Consents" below).
 - GDPR: export and erasure requests fan out from here as events (erasure: M14, below).
 
 ## Model
@@ -959,11 +959,22 @@ the BFF's), no consent screen.
 ## Consents (D15)
 
 - **Purposes** come from configuration only (`taxfiller.identity.consents.purposes.<key>`: `document`, `required`,
-  `withdrawable`): `terms` and `privacy` (the privacy notice acknowledgement), both required and not withdrawable. A purpose
+  `withdrawable`): `terms` and `privacy` (the privacy notice acknowledgement), both required and not withdrawable, and
+  `health_data` (V13, below). A purpose
   names a legal `document` and takes its version from `docs/legal/versions.yaml` (V05, "Legal documents" below), the version
   `GET /v1/legal/{document}` serves; only a purpose without a document may set its own `version` (both: the start fails). Only purposes the legal documents in `docs/legal` define belong there; the privacy notice
-  also names health data (Art. 9 consent), reminders beyond the service and marketing as voluntary, but none of them is
-  built, so none is configured yet [verify before adding one: wording and the code path that honours a withdrawal].
+  also names reminders beyond the service and marketing as voluntary; they are not built, so they are not configured
+  [verify before adding one: wording and the code path that honours a withdrawal].
+- **Health data (V13, Art. 9(2)(a) GDPR)**: purpose `health_data`, version `1` of its own (no legal document yet: the
+  consent text is the client's screen; raise the version when it changes [verify: wording reviewed by counsel]), not
+  required, withdrawable. The client asks for it on its own screen before any disability question or upload, never
+  bundled with the terms. Withdrawing it stops the use and deletes the data: filing-service follows
+  `user.consent_decided` and deletes the health answers of the person's own returns (filing-service SKILL, "Health
+  data consent"); document-service does not follow it yet (no disability document kind today).
+- **Events (V13)**: every recorded decision (not the sign-up's acceptance, not a repeat) is written to the outbox as
+  `user.consent_decided {userId, purpose, version, decision}` in the deciding transaction (`ConsentEventRecorder`,
+  `OutboxConsentEventRecorder`, wired in `ConsentConfig`); the subject sits under `user.>` on the IDENTITY stream.
+  Authorised on the token `sub` with no `act` (owner in person), so the decider recorded is the actor.
 - **Model**: `consent_record` is append-only; the newest row of a purpose wins (`id` order). V18 copied the legacy rows
   as `given` with channel null. A given consent is also written to the legacy `consent` table (expand then contract).
 - **API**: `GET /v1/users/me/consents` (each purpose with `currentVersion`, newest decision, `requiresAcceptance`, and the
@@ -978,8 +989,8 @@ the BFF's), no consent screen.
   notice says ("while the account exists"). No consent evidence outlives the account [verify: whether proof of
   acceptance must be kept for a limitation period].
 - **Export**: the identity part lists the history (`kind`, `version`, `givenAt` = time of the decision, `decision`, `channel`).
-- Code: `ConsentController`, `ConsentService`, `ConsentRepository`, `ConsentMapper`, `ConsentConfig`, model `Consents.kt`;
-  test `ConsentTest`.
+- Code: `ConsentController`, `ConsentService`, `ConsentRepository`, `ConsentMapper`, `ConsentConfig`, model `Consents.kt`,
+  event `ConsentEventRecorder.kt`; tests `ConsentTest`, `contract/EventContractTest`.
 
 ## Material changes of the legal documents (V07)
 

@@ -168,6 +168,13 @@ export const FLAG_DEFINITIONS = {
       'On the phone, cover the app in the app switcher and block screenshots and screen recordings on screens with tax data, documents and client files',
     removeBy: '2027-06-30',
   },
+  'consent.health_data': {
+    default: false,
+    owner: 'privacy',
+    description:
+      'Disability answers and details are asked for only after the separate health-data consent',
+    removeBy: '2027-04-30',
+  },
   'billing.withdrawal': {
     default: false,
     owner: 'billing',

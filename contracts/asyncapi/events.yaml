@@ -135,6 +135,16 @@ channels:
       address or password. Meant for abuse detection; no consumer yet (admin-service does not count it).
     messages:
       failed: { $ref: '#/components/messages/LoginFailed' }
+  userConsentDecided:
+    address: user.consent_decided
+    description: |
+      V13: an account gave or withdrew a consent (`POST /v1/users/me/consents`); every recorded decision, once (the same
+      decision again records nothing). The subject sits under `user.>`, so it travels on the IDENTITY stream. Outbox
+      event of identity-service, written in the deciding transaction and relayed with the row id as `Nats-Msg-Id`.
+      Payload: ids and codes only, never the answers a consent covers. filing-service keeps the `health_data`
+      decisions (durable `filing-consent-decided`) and deletes the health answers on a withdrawal.
+    messages:
+      decided: { $ref: '#/components/messages/ConsentDecided' }
   userDeleted:
     address: user.deleted
     description: |
@@ -748,6 +758,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/userLoginFailed' }
     title: identity-service, a sign-in failed (outbox; reason bad_credentials, unverified, locked or mfa_failed; Nats-Msg-Id = eventId)
+  identityService_publishConsentDecided:
+    action: send
+    channel: { $ref: '#/channels/userConsentDecided' }
+    title: identity-service, a consent was given or withdrawn (V13; outbox, Nats-Msg-Id = eventId)
   identityService_publishUserDeleted:
     action: send
     channel: { $ref: '#/channels/userDeleted' }
@@ -776,6 +790,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/grantRevoked' }
     title: identity-service, a grant was revoked or expired (outbox, Nats-Msg-Id = eventId)
+  filingService_receiveConsentDecided:
+    action: receive
+    channel: { $ref: '#/channels/userConsentDecided' }
+    title: filing-service keeps the health_data consent of each account and deletes the health answers on a withdrawal (V13; durable `filing-consent-decided`)
   filingService_receiveUserDeleted:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
@@ -2099,6 +2117,10 @@ components:
       x-schema-version: 1
       name: user.login_failed
       payload: { $ref: '#/components/schemas/LoginFailed' }
+    ConsentDecided:
+      x-schema-version: 1
+      name: user.consent_decided
+      payload: { $ref: '#/components/schemas/ConsentDecided' }
     UserDeleted:
       x-schema-version: 1
       name: user.deleted
@@ -2581,6 +2603,19 @@ components:
           type: [string, 'null']
           enum: [password, google, null]
           description: GS12, the way the person tried to sign in; absent in events written before it existed
+    ConsentDecided:
+      type: object
+      required: [eventId, occurredAt, userId, purpose, version, decision]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header (the outbox row id) }
+        occurredAt: { type: string, format: date-time, description: When the decision was made }
+        userId: { type: string, format: uuid, description: The account that decided (the token `sub`; the owner in person only) }
+        purpose:
+          type: string
+          description: A configured purpose (`terms`, `privacy`, `health_data`; GET /v1/users/me/consents); consumers ignore the ones they do not hold data for
+        version: { type: string, description: The version decided on }
+        decision: { type: string, enum: [given, withdrawn] }
     GrantCreated:
       type: object
       required: [eventId, occurredAt, grantId, clientUserId, accountantUserId, scopes, taxYears, countries, expiresAt]

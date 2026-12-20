@@ -9,8 +9,10 @@ import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineJurisdiction
 import bg.taxfiller.filing.model.FeatureFlags
 import bg.taxfiller.filing.model.FieldCounts
+import bg.taxfiller.filing.model.HealthDataGate
 import bg.taxfiller.filing.model.Identifiers
 import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.jurisdiction.IdentifierKind
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
@@ -224,6 +226,25 @@ class FixedFlags(
         key: String,
         subject: String?,
     ) = on
+}
+
+/** A [HealthDataGate] that lets everything through: the health-data rule (V13) off, as before it existed. */
+object OpenHealthData : HealthDataGate {
+    override fun checkAnswer(
+        case: TaxCase,
+        key: String,
+        value: Any?,
+    ) = Unit
+
+    override fun checkDetails(
+        case: TaxCase,
+        details: TaxpayerDetails,
+    ) = Unit
+
+    override fun forEngine(
+        case: TaxCase,
+        input: EngineCaseInput,
+    ) = input
 }
 
 /** Mockito's `any()` for a Kotlin parameter that cannot be null: registers the matcher, hands back a null the callee never reads. */

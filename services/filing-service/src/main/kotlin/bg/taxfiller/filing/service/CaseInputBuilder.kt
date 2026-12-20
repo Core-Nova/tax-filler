@@ -2,6 +2,7 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.model.EngineCaseInput
 import bg.taxfiller.filing.model.EngineItem
+import bg.taxfiller.filing.model.HealthDataGate
 import bg.taxfiller.filing.model.Item
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.repository.CaseRepository
@@ -9,19 +10,26 @@ import bg.taxfiller.filing.repository.ItemRepository
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
 import org.springframework.stereotype.Component
 
-/** Turns a case into tax-engine's `CaseInput`: stored answers, confirmed items by document, and the computation details. */
+/**
+ * Turns a case into tax-engine's `CaseInput`: stored answers, confirmed items by document, and the computation details;
+ * without the health answers and details when the case may not use them (V13, [HealthDataGate]).
+ */
 @Component
 class CaseInputBuilder(
     private val cases: CaseRepository,
     private val items: ItemRepository,
     private val details: TaxpayerDetailsRepository,
+    private val health: HealthDataGate,
 ) {
     fun build(case: TaxCase): EngineCaseInput =
-        EngineCaseInput(
-            answers = cases.answers(case.id),
-            items = engineItems(items.forCase(case.id)),
-            details = details.detailValues(case.id),
-            packVersion = case.packVersion ?: case.rulePackVersion,
+        health.forEngine(
+            case,
+            EngineCaseInput(
+                answers = cases.answers(case.id),
+                items = engineItems(items.forCase(case.id)),
+                details = details.detailValues(case.id),
+                packVersion = case.packVersion ?: case.rulePackVersion,
+            ),
         )
 
     /** One engine item per document. Names, personal numbers and IBANs are left out: the computation never needs them. */

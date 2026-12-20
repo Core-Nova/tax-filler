@@ -155,7 +155,7 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         day: LocalDate,
     ): Boolean {
         val catalogue = ConsentCatalogue { listOf(ConsentPurpose("terms", version, true, false, terms(version))) }
-        return ConsentService(consentRecords, adminUsers, catalogue, on(day), notices)
+        return ConsentService(consentRecords, adminUsers, catalogue, on(day), notices) { _, _, _, _, _ -> }
             .overview(user)
             .purposes
             .single()

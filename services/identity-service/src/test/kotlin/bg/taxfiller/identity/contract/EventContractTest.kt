@@ -1,5 +1,7 @@
 package bg.taxfiller.identity.contract
 
+import bg.taxfiller.identity.event.ConsentEvents
+import bg.taxfiller.identity.event.OutboxConsentEventRecorder
 import bg.taxfiller.identity.event.OutboxFirmEventRecorder
 import bg.taxfiller.identity.event.OutboxGrantEventRecorder
 import bg.taxfiller.identity.event.OutboxTaxpayerEventRecorder
@@ -87,6 +89,14 @@ class EventContractTest {
         users.loginFailed(null, LoginFailureReason.BAD_CREDENTIALS, "google")
         users.userDeleted(id(), now)
         assertAllValid("user.registered", "user.verified", "user.login_failed", "user.deleted")
+    }
+
+    @Test
+    fun `the consent events match the catalogue`() {
+        val consents = OutboxConsentEventRecorder(outbox, json)
+        consents.decided(id(), "health_data", "1", "given", now)
+        consents.decided(id(), "health_data", "1", "withdrawn", now)
+        assertAllValid(ConsentEvents.DECIDED)
     }
 
     @Test

@@ -174,7 +174,10 @@ export interface paths {
          * Save the answer to one question; returns the next step
          * @description The value is validated by tax-engine first; a refusal is 400 with the engine's code as `code`
          *     (`not_an_option`, `too_large`, `not_a_date`, ...). Publishes `case.answered` once per case
-         *     (the first answer).
+         *     (the first answer). V13 (flag `consent.health_data`): on a taxpayer's own case an answer to a health question
+         *     (`taxfiller.filing.health-data`, BG: L2, L3) other than "none" (`no`) needs the taxpayer's `health_data` consent
+         *     (identity-service `POST /v1/users/me/consents`); without it the answer is 403 `health_consent_required` and the
+         *     client asks for the consent on its own screen. A withdrawal deletes those answers (`user.consent_decided`).
          */
         put: operations["putAnswer"];
         post?: never;
@@ -476,7 +479,10 @@ export interface paths {
          *     stored one. `repairedHome` is the address of the repaired home of Part VIII т. 3: `settlement` and `street`
          *     required when given, `postcode` four digits. An empty object is "not given". Both are field-encrypted at rest as
          *     one JSON value each and never sent to tax-engine (it reads the answer L7B for the spouse). Every problem is
-         *     reported at once, by field path.
+         *     reported at once, by field path. V13 (flag `consent.health_data`): on a taxpayer's own case a child marked
+         *     `disabled` or with a `disabilityDecision`, or a `children.disabled_count` above 0, needs the taxpayer's
+         *     `health_data` consent: without it 403 `health_consent_required`. Without the consent the health details are not
+         *     sent to tax-engine, and a withdrawal clears them (stored and in the history).
          */
         put: operations["putDetails"];
         post?: never;

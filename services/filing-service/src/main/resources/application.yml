@@ -43,6 +43,16 @@ taxfiller:
       # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.
       enabled: ${FILING_FLAGS_ENABLED:}
       environment: ${TAXFILLER_ENVIRONMENT:local}
+    # V13: the answers and computation details that are health data, per country, until the rule packs mark them
+    # [verify]. Without the health_data consent (flag consent.health_data) they are refused, left out of the engine input,
+    # and deleted when the consent is withdrawn; a free value ("none") is not health data. The children's disability
+    # marks of "Your details" count in every country. BG 2025/2026: L2 a child with a disability decision, L3 the person's own.
+    health-data:
+      countries:
+        BG:
+          answers: L2,L3
+          details: children.disabled_count
+          free-values: 'no,0'
     # New cases start in the jurisdictions of tax-engine's registry (GET /v1/jurisdictions, CY09), kept this long per caller
     jurisdictions-ttl: ${FILING_JURISDICTIONS_TTL:30s}
     # The country of the deadline reminders (per tax year, not per case); cases carry their own country (CY09)

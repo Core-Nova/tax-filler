@@ -4,8 +4,10 @@ import bg.taxfiller.filing.model.ChildDetails
 import bg.taxfiller.filing.model.CountryRules
 import bg.taxfiller.filing.model.DetailsInput
 import bg.taxfiller.filing.model.EngineJurisdiction
+import bg.taxfiller.filing.model.HealthDataGate
 import bg.taxfiller.filing.model.HomeAddress
 import bg.taxfiller.filing.model.SpouseDetails
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.TaxpayerDetails
 import bg.taxfiller.jurisdiction.IdentifierKind
 import bg.taxfiller.web.Problem
@@ -25,7 +27,21 @@ class FieldValidationException(
 @Component
 class DetailsValidator(
     private val rules: CountryRules,
+    private val health: HealthDataGate,
 ) {
+    /**
+     * [validate] in the case's jurisdiction, then V13: details that mark a child disabled need the taxpayer's
+     * `health_data` consent (403 `health_consent_required`, [HealthDataGate]).
+     */
+    fun validateFor(
+        case: TaxCase,
+        input: DetailsInput,
+    ): TaxpayerDetails {
+        val details = validate(case.jurisdiction, input)
+        health.checkDetails(case, details)
+        return details
+    }
+
     fun validate(
         jurisdiction: EngineJurisdiction,
         input: DetailsInput,

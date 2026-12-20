@@ -20,6 +20,7 @@ events:
   user.registered: 1
   user.verified: 1
   user.login_failed: 1
+  user.consent_decided: 1
   user.deleted: 1
   user.erasure_completed: 1
   identity.grant.created.v1: 1

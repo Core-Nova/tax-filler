@@ -1,8 +1,13 @@
 package bg.taxfiller.identity.config
 
+import bg.taxfiller.identity.event.ConsentEventRecorder
+import bg.taxfiller.identity.event.OutboxConsentEventRecorder
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentPurpose
 import bg.taxfiller.identity.model.LegalCatalogue
+import bg.taxfiller.messaging.OutboxStore
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -28,6 +33,13 @@ class ConsentConfig {
         }
         return ConsentCatalogue { purposes }
     }
+
+    /** V13: every consent decision as `user.consent_decided` through identity's outbox, in the deciding transaction. */
+    @Bean
+    fun consentEventRecorder(
+        @Qualifier("identityOutboxStore") outbox: OutboxStore,
+        json: ObjectMapper,
+    ): ConsentEventRecorder = OutboxConsentEventRecorder(outbox, json)
 
     private fun version(
         key: String,

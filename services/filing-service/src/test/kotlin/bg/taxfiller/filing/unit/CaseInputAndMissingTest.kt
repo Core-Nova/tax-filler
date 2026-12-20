@@ -29,7 +29,7 @@ class CaseInputAndMissingTest {
     private val cases = mock(CaseRepository::class.java)
     private val items = mock(ItemRepository::class.java)
     private val detailsRepo = mock(TaxpayerDetailsRepository::class.java)
-    private val builder = CaseInputBuilder(cases, items, detailsRepo)
+    private val builder = CaseInputBuilder(cases, items, detailsRepo, OpenHealthData)
     private val case = aCase()
 
     @Test

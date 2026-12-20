@@ -72,7 +72,7 @@ class ConsentTest : IdentityTestBase() {
         consents(id).andExpect {
             status { isOk() }
             jsonPath("$.requiresAcceptance") { value(false) }
-            jsonPath("$.purposes.length()") { value(3) }
+            jsonPath("$.purposes.length()") { value(4) }
             jsonPath("$.purposes[0].purpose") { value("privacy") }
             jsonPath("$.purposes[1].purpose") { value("terms") }
             jsonPath("$.purposes[1].status") { value("given") }
@@ -83,10 +83,15 @@ class ConsentTest : IdentityTestBase() {
             jsonPath("$.purposes[1].material") { value(true) }
             jsonPath("$.purposes[1].effectiveDate") { value(legal.document("terms")!!.effective?.toString()) }
             jsonPath("$.purposes[1].changes") { isMap() }
-            jsonPath("$.purposes[2].purpose") { value("optional_test") }
-            jsonPath("$.purposes[2].document") { value(null) }
+            jsonPath("$.purposes[2].purpose") { value("health_data") }
+            jsonPath("$.purposes[2].required") { value(false) }
+            jsonPath("$.purposes[2].withdrawable") { value(true) }
             jsonPath("$.purposes[2].status") { value("none") }
             jsonPath("$.purposes[2].requiresAcceptance") { value(false) }
+            jsonPath("$.purposes[3].purpose") { value("optional_test") }
+            jsonPath("$.purposes[3].document") { value(null) }
+            jsonPath("$.purposes[3].status") { value("none") }
+            jsonPath("$.purposes[3].requiresAcceptance") { value(false) }
             jsonPath("$.history.length()") { value(2) }
         }
     }
@@ -170,13 +175,54 @@ class ConsentTest : IdentityTestBase() {
         clock.advance(java.time.Duration.ofMinutes(5))
         decide(id, mapOf("purpose" to "optional_test", "version" to "1", "decision" to "withdrawn", "channel" to "web")).andExpect {
             status { isOk() }
-            jsonPath("$.purposes[2].status") { value("withdrawn") }
-            jsonPath("$.purposes[2].channel") { value("web") }
+            jsonPath("$.purposes[3].status") { value("withdrawn") }
+            jsonPath("$.purposes[3].channel") { value("web") }
             jsonPath("$.history.length()") { value(2) }
             jsonPath("$.history[0].decision") { value("withdrawn") }
             jsonPath("$.history[1].decision") { value("given") }
         }
         records(id) shouldBe listOf("optional_test:1:given:app", "optional_test:1:withdrawn:web")
+    }
+
+    /** The `user.consent_decided` events of [id] in the outbox, oldest first, as `purpose:version:decision`. */
+    private fun announced(id: UUID): List<String> =
+        jdbc
+            .sql(
+                "select payload->>'purpose' || ':' || (payload->>'version') || ':' || (payload->>'decision') from outbox_event " +
+                    "where subject = 'user.consent_decided' and payload->>'userId' = ? order by created_at, id",
+            ).param(id.toString())
+            .query(String::class.java)
+            .list()
+
+    @Test
+    fun `V13 health data is its own optional purpose, given and withdrawn, and every decision is announced once`() {
+        val (id, _) = createUser()
+        decide(id, mapOf("purpose" to "health_data", "version" to "2", "decision" to "given")).andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("outdated_version") }
+        }
+        decide(id, mapOf("purpose" to "health_data", "version" to "1", "decision" to "given", "channel" to "app")).andExpect {
+            status { isOk() }
+            jsonPath("$.requiresAcceptance") { value(true) }
+            jsonPath("$.purposes[2].purpose") { value("health_data") }
+            jsonPath("$.purposes[2].status") { value("given") }
+        }
+        // the same decision again records and announces nothing
+        decide(id, mapOf("purpose" to "health_data", "version" to "1", "decision" to "given")).andExpect { status { isOk() } }
+        clock.advance(java.time.Duration.ofMinutes(1))
+        decide(id, mapOf("purpose" to "health_data", "version" to "1", "decision" to "withdrawn")).andExpect {
+            status { isOk() }
+            jsonPath("$.purposes[2].status") { value("withdrawn") }
+        }
+        records(id) shouldBe listOf("health_data:1:given:app", "health_data:1:withdrawn:web")
+        announced(id) shouldBe listOf("health_data:1:given", "health_data:1:withdrawn")
+    }
+
+    @Test
+    fun `a refused decision announces nothing`() {
+        val (id, _) = createUser()
+        decide(id, mapOf("purpose" to "terms", "version" to terms, "decision" to "withdrawn")).andExpect { status { isConflict() } }
+        announced(id) shouldBe emptyList()
     }
 
     @Test

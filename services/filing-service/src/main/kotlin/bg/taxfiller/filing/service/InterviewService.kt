@@ -7,6 +7,7 @@ import bg.taxfiller.filing.model.AnswerInput
 import bg.taxfiller.filing.model.CaseResources
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.FeatureFlags
+import bg.taxfiller.filing.model.HealthDataGate
 import bg.taxfiller.filing.model.InterviewStep
 import bg.taxfiller.filing.model.ReadOnlyCallers
 import bg.taxfiller.filing.model.SavedOutcome
@@ -38,6 +39,7 @@ class InterviewService(
     private val events: CaseEventRecorder,
     private val guard: PermissionGuard,
     private val flags: FeatureFlags,
+    private val health: HealthDataGate,
 ) {
     /**
      * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
@@ -80,8 +82,9 @@ class InterviewService(
     }
 
     /**
-     * Checks the answer with the engine (400 with the engine's code), stores it (409 `case_changed` when the expected
-     * version is stale), announces the case's first answer once, and returns the next step.
+     * Checks the answer with the engine (400 with the engine's code), refuses a health answer without the taxpayer's
+     * `health_data` consent (403 `health_consent_required`, V13), stores it (409 `case_changed` when the expected version
+     * is stale), announces the case's first answer once, and returns the next step.
      */
     @Transactional
     fun answer(
@@ -92,6 +95,7 @@ class InterviewService(
     ): InterviewStep {
         val problem = engine.validate(case.jurisdiction, input.key, input.value, bearerToken)
         if (problem != null) throw ProblemException(HttpStatus.BAD_REQUEST, problem, "The answer is not valid")
+        health.checkAnswer(case, input.key, input.value)
 
         val actor = UUID.fromString(principal.auditActor)
         cases.saveAnswer(case.id, input.key, input.value!!, actor, input.expectedVersion)

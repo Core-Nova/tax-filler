@@ -787,6 +787,14 @@ flags:
     client: false
     removeBy: '2027-09-30'
 
+  consent.health_data:
+    description: Disability answers and details are used, and new ones accepted, only with the person's health_data consent (V13); off until the client asks for it
+    owner: privacy
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-04-30'
+
   # Country flags of the pack registry (CY07), one per country: `jurisdiction.<cc>_enabled` (flag keys are lower case
   # `area.behaviour`). Off for a caller, tax-engine's GET /v1/jurisdictions leaves that country out (a new country is
   # tested behind its flag, default false); the pack itself is still served, so existing cases keep working. A country

@@ -766,7 +766,8 @@ paths:
       summary: My consents (D15)
       description: |
         Every configured purpose (`taxfiller.identity.consents.purposes`: today `terms` and `privacy`, both required and
-        not withdrawable) with the version of the document in force and the account's newest decision on it, and the
+        not withdrawable, and V13 `health_data`, the explicit consent to health data under Art. 9(2)(a) GDPR, optional,
+        withdrawable, with a version of its own and no document) with the version of the document in force and the account's newest decision on it, and the
         whole append-only history, newest first. `requiresAcceptance` is true when a required purpose has no consent that
         counts for the version in force (never decided, withdrawn, or an older version): the client then asks for the new
         version. V07: a consent to an earlier version still counts when the version in force is not material and lists it
@@ -797,7 +798,10 @@ paths:
         Appends one decision; the same decision on the same version as the newest one adds nothing. A consent is given
         only to the version in force (409 `outdated_version`); a required purpose cannot be withdrawn (409
         `withdrawal_not_allowed`: the way out is deleting the account). `channel` (`web` or `app`, default `web`) is
-        set by the BFF from the client platform. Answers the new state.
+        set by the BFF from the client platform. Answers the new state. V13: every recorded decision is announced as
+        `user.consent_decided` (contracts/asyncapi/events.yaml) in the same transaction; withdrawing `health_data` makes
+        filing-service delete the health answers of the account's own returns. The client asks for `health_data` on its
+        own screen before any disability question or upload, never bundled with the terms.
       x-permission: account.manage
       requestBody:
         required: true
@@ -3851,7 +3855,7 @@ components:
       type: object
       required: [purpose, version, decision]
       properties:
-        purpose: { type: string, maxLength: 40, examples: [terms] }
+        purpose: { type: string, maxLength: 40, examples: [terms, health_data] }
         version: { type: string, maxLength: 40 }
         decision: { type: string, enum: [given, withdrawn] }
         channel: { type: string, enum: [web, app] }

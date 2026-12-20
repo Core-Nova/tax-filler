@@ -138,6 +138,13 @@ taxfiller:
           document: privacy
           required: true
           withdrawable: false
+        # V13: explicit consent to health data (Art. 9(2)(a) GDPR), asked on its own before any disability question or
+        # upload; optional and withdrawable at any time. A withdrawal is announced (user.consent_decided) and
+        # filing-service deletes the health answers. Raise the version when the consent text changes [verify].
+        health_data:
+          version: '1'
+          required: false
+          withdrawable: true
     # V07: the terms_changed e-mail, lead-days before a material version (versions.yaml) applies; flag email.terms_changed
     legal-notices:
       enabled: ${IDENTITY_LEGAL_NOTICES_ENABLED:true}

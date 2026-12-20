@@ -21,8 +21,12 @@ class ErasureRepository(
             .params(userId, Timestamp.from(at))
             .update() == 1
 
-    /** Deletes every case of the taxpayer; answers, proposals, items, details and computations go with them (cascade). */
+    /**
+     * Deletes every case of the taxpayer; answers, proposals, items, details and computations go with them (cascade).
+     * The account's health_data consent decision (V13) goes too.
+     */
     fun deleteCasesOf(userId: UUID): Int {
+        jdbc.sql("delete from health_consent where taxpayer_id = ?").param(userId).update()
         jdbc
             .sql("delete from reminder_log where subject = ? or subject in (select id from tax_case where taxpayer_id = ?)")
             .params(userId, userId)
