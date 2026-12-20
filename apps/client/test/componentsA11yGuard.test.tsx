@@ -5,6 +5,7 @@ import { screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AnswerTile } from '../src/components/AnswerTile';
+import { SignOutAction } from '../src/components/SignOutAction';
 import { ConfirmDialog, DangerAction } from '../src/components/ConfirmDialog';
 import { DocumentTile } from '../src/components/DocumentTile';
 import { FixItCard } from '../src/components/FixItCard';
@@ -52,6 +53,7 @@ const MINIMAL: Record<string, () => ReactElement> = {
       onRemove={() => Promise.resolve()}
     />
   ),
+  SignOutAction: () => <SignOutAction onSignOut={noop} />,
   ShortcutsDialog: () => <ShortcutsDialog visible onClose={noop} />,
   SkipToMain: () => <SkipToMain />,
   SummaryCard: () => (

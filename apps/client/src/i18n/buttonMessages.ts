@@ -12,6 +12,10 @@ export const buttonMessages = {
     'record.confirm.body': 'Потвърдете, за да се изпълни. Действието може да не се върне.',
     'record.input.reason': 'Причина',
     'firm.move.confirm': 'Потвърдете: {action}.',
+    'signout.button': 'Излез',
+    'signout.title': 'Да излезеш ли?',
+    'signout.body': 'Отговорите ти са запазени. Ще трябва да влезеш отново.',
+    'signout.confirm': 'Излез',
   },
   en: {
     'confirm.title': 'Are you sure?',
@@ -22,5 +26,9 @@ export const buttonMessages = {
     'record.confirm.body': 'Confirm to carry it out. It may not be possible to undo.',
     'record.input.reason': 'Reason',
     'firm.move.confirm': 'Confirm: {action}.',
+    'signout.button': 'Sign out',
+    'signout.title': 'Sign out?',
+    'signout.body': 'Your answers are saved. You will need to sign in again.',
+    'signout.confirm': 'Sign out',
   },
 };

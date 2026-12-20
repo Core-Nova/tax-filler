@@ -1,6 +1,7 @@
 import type { FirmMe, FirmSettings } from '@taxfiller/api-types';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { SignOutAction } from '../../../components/SignOutAction';
 import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -170,10 +171,10 @@ export function MoreView({
         {copyOf('firm.more.laterNote')}
       </Text>
       <LinkButton testID="more-lang" label={langLabel} onPress={onToggleLang} />
-      <SecondaryButton
+      <SignOutAction
         testID="more-sign-out"
         label={copyOf('firm.more.signOut')}
-        onPress={onSignOut}
+        onSignOut={onSignOut}
       />
     </View>
   );

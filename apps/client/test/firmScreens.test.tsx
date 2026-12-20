@@ -315,6 +315,8 @@ describe('More', () => {
       return new Response(null, { status: 204 });
     });
     click('more-sign-out');
+    expect(calls).toEqual([]);
+    click('more-sign-out-confirm');
     await waitFor(() => expect(calls).toContain('POST /api/v1/auth/logout'));
   });
 });

@@ -32,11 +32,14 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Runbook](operations/runbook.md): start, stop, deploy, roll back, restore, rotate secrets, read alerts; what is unverified or not built (Y17)
 - [Capacity and load test of prod: k6 scenarios, profiles, smoke results, what to watch, owner run template (OP11)](operations/capacity.md)
 - [Chaos drills: method, alerting that exists, results and findings (OP12)](operations/chaos-drills.md)
+- [Chaos drills, December 2026: the first live run in dev, results, findings and follow-ups (OP12)](operations/chaos-drills-2026-12.md)
 - [E-mail in production](operations/email-production.md): sending subdomain, SPF, DKIM, DMARC ramp, bounces, List-Unsubscribe, owner checklist, weekly sandbox check from staging (U14)
 - [Session security review, December 2026](security/session-review-2026-12.md): cookie flags, CSRF on every changing route, fixation, sign-out everywhere, timeouts (P09)
-- Legal drafts (V01 to V04, each needs a lawyer's review, V12): [terms of service](legal/terms-of-service.en.md) ([bg](legal/terms-of-service.bg.md)), [privacy notice](legal/privacy-notice.en.md) ([bg](legal/privacy-notice.bg.md)), [cookie notice](legal/cookie-notice.en.md) ([bg](legal/cookie-notice.bg.md)), [terms for accountants and firms](legal/accountant-terms.en.md) ([bg](legal/accountant-terms.bg.md)), [data processing addendum](legal/data-processing-addendum.en.md) ([bg](legal/data-processing-addendum.bg.md)); the cookie tables are generated from the [cookie registry](legal/cookies.yaml) by `scripts/legal-cookies.mjs` (`pnpm legal:check`)
+- [Internal legal review, December 2026](legal/legal-review-2026-12.md): the legal drafts against ЗЗЛД, ЗЕТ, ЗЗП, ДОПК, ЗМИП, the GDPR and EDPB guidance, findings, fixes and what the owner must still supply (internal review as preparation for V12; engineering reference, not legal advice)
+- Legal drafts (V01 to V04; internal review as preparation for V12 done, V12 itself, a qualified Bulgarian lawyer's review, still open before real users): [terms of service](legal/terms-of-service.en.md) ([bg](legal/terms-of-service.bg.md)), [privacy notice](legal/privacy-notice.en.md) ([bg](legal/privacy-notice.bg.md)), [cookie notice](legal/cookie-notice.en.md) ([bg](legal/cookie-notice.bg.md)), [terms for accountants and firms](legal/accountant-terms.en.md) ([bg](legal/accountant-terms.bg.md)), [data processing addendum](legal/data-processing-addendum.en.md) ([bg](legal/data-processing-addendum.bg.md)); the cookie tables are generated from the [cookie registry](legal/cookies.yaml) by `scripts/legal-cookies.mjs` (`pnpm legal:check`)
 - [Data protection impact assessment (draft) and retention schedule](legal/dpia-draft.md): GDPR Art. 35 structure, risks with the controls in the repository, retention per data store, gaps and who decides (P12; engineering draft, `[verify]` items need counsel)
 - [Clickable demo](demo/README.md): the client with no backend and switchable themes, for design feedback
+- [Demo feedback (DM07)](demo/dm07-demo-feedback.md): owner comments and what was done, theme not yet decided (Indigo kept by default), token comparison with Calm professional, the five layout ideas (DM07 open)
 
 ## Decisions
 
@@ -140,6 +143,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [ingress-nginx controller settings: response compression (GQ06)](../deploy/platform/ingress-nginx/README.md)
 - [CloudNativePG: prod database cluster, WAL archive, nightly backups (Y09)](../deploy/platform/cnpg/README.md)
 - [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
+- [Mobile web walkthrough: taxpayer, firm and portal at phone size, fixes and gaps (MB04, MB12, R12)](testing/mobile-web-walkthrough-2026-12.md)
 - [Zero-downtime deploy test: the app keeps answering while every Deployment restarts (Y15)](testing/zero-downtime.md)
 - [Load test: k6 model of the end-of-March peak, thresholds, results and limits (Q08)](../perf/README.md)
 

@@ -180,6 +180,7 @@ function SignedInAccount() {
   const withGoogle = signIn.state.status === 'ready' && !signIn.state.view.hasPassword;
   return (
     <AccountView
+      onSignOut={afterSignOutEverywhere}
       sessions={{
         state: sessions.state,
         busy: sessions.busy,

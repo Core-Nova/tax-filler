@@ -15,7 +15,7 @@ export interface ShortcutRow {
 }
 
 /** Gives focus back to the element that had it when the dialog opened, once it closes. */
-function useFocusReturn(visible: boolean) {
+export function useFocusReturn(visible: boolean) {
   const opener = useRef<HTMLElement | null>(null);
   const was = useRef(false);
   if (visible && !was.current && typeof document !== 'undefined') {

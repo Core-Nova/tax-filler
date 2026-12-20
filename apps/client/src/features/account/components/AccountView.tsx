@@ -1,4 +1,5 @@
 import { ScrollView, View } from 'react-native';
+import { SignOutAction } from '../../../components/SignOutAction';
 import { LinkButton, Screen, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -72,6 +73,8 @@ export interface AccountViewProps {
   tier?: TierSectionProps | undefined;
   /** Opens the accountant workspace area (AC11); given only to accountant-tier accounts. */
   onWorkspace?: (() => void) | undefined;
+  /** Signs out of this device after the "Sign out?" dialog (DM07); absent in tests that do not look at it. */
+  onSignOut?: () => void;
 }
 
 /** "Who saw my data": a short line and the way to the list. */
@@ -145,6 +148,7 @@ export function AccountView({
   onAccountant,
   tier,
   onWorkspace,
+  onSignOut,
 }: AccountViewProps) {
   const { t } = useI18n();
   return (
@@ -190,6 +194,7 @@ export function AccountView({
           />
         ) : null}
         <DeleteSection {...deletion} />
+        {onSignOut ? <SignOutAction onSignOut={onSignOut} /> : null}
       </ScrollView>
     </Screen>
   );
