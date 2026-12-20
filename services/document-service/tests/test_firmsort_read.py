@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import contextlib
 import random
 
 import cv2
+import numpy as np
 import pytest
 
 from docscan.firm.model import KINDS
 from docscan.firmsort.engine import build_sorter
-from docscan.firmsort.read import InProcessReader, read_text
+from docscan.firmsort.read import InProcessReader, SandboxedReader, read_text
+from docscan.pipeline.engine import ScanError
+from docscan.pipeline.ocr import OcrError
 from docscan_bg import samples as bg
 
 from . import firmsort_samples as samples
@@ -36,5 +40,25 @@ def test_a_scanned_image_is_read_by_tesseract_and_sorted():
 
 
 def test_something_that_is_not_a_document_is_refused():
-    with pytest.raises(ValueError, match=r"unsupported file type|could not decode"):
+    with pytest.raises(ScanError, match="ValueError"):
         read_text(b"hello, this is not a pdf or an image", "x.pdf")
+
+
+def test_a_file_that_breaks_a_decoder_is_a_scan_error_not_a_crash():
+    tiny = cv2.imencode(".png", np.zeros((1, 1, 3), np.uint8))[1].tobytes()
+    broken_pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
+    for data in (tiny, broken_pdf):
+        with contextlib.suppress(ScanError, OcrError):
+            read_text(data, "f")  # a refusal of the file; anything else ends a child
+
+
+def test_the_sandbox_child_survives_a_file_it_cannot_read():
+    reader = SandboxedReader(timeout=60)
+    try:
+        for _ in range(2):
+            with pytest.raises(ScanError):
+                reader.read(b"hello, this is not a pdf or an image", "x.pdf")
+        assert reader._box is not None
+        assert reader._box.started == 1  # the same child answered both reads
+    finally:
+        reader.close()

@@ -48,7 +48,6 @@ from .model import (
     FileQuery,
 )
 from .repository import FileRepository
-from .sort_model import Arrival
 from .sorting import SortingService
 from .statement import StatementService
 from .upload import creation_problem, inspect, inspect_statement, is_statement_type
@@ -318,14 +317,8 @@ class FileService:
         status = ARRIVALS.move(UPLOADING, RECEIVED if row["kind"] else TO_SORT, system=True).to
         changes: dict[str, Any] = {"status": status, "page_count": pages}
         lines = [Activity(principal.audit_actor, "transition", UPLOADING, status)]
-        arrival = await self._sort_on_arrival(row)
-        if arrival is not None:
-            changes.update(arrival.changes)
-            lines += arrival.lines
         done = await to_thread.run_sync(self._save, row, changes, lines)
         await self._announce(principal, done)
-        if self.sorting is not None:
-            await self.sorting.announce(arrival, principal.audit_actor)
         return await to_thread.run_sync(self.view, principal, done)
 
     async def _complete_statement(
@@ -364,11 +357,33 @@ class FileService:
             changes["period"] = f"{parsed.statements[0].period_to:%Y-%m}"
         return changes
 
-    async def _sort_on_arrival(self, row: dict[str, Any]) -> Arrival | None:
-        """AF12: a file that came without a kind is sorted by the template rules (None: off)."""
-        if self.sorting is None or row["kind"]:
-            return None
-        return await to_thread.run_sync(self.sorting.arrival, row)
+    def sorting_due(self, record: dict[str, Any]) -> bool:
+        """AF12: whether a completed upload (the view ``complete`` answered) is to be sorted by
+        the template rules: it waits in ``to_sort`` and the sorting is wired."""
+        return self.sorting is not None and record["status"]["key"] == TO_SORT
+
+    async def sort_after_upload(self, principal: Principal, file_id: str) -> None:
+        """AF12: reads and sorts a file that ``complete`` left in ``to_sort``. Runs after the answer
+        (a background task): the reading starts a child process and may take seconds, and the
+        upload is already accepted. Whatever goes wrong here is logged (ids only) and leaves the
+        file in the queue for a person; it never reaches the caller."""
+        sorting = self.sorting
+        if sorting is None:
+            return
+        try:
+            row = await to_thread.run_sync(self._visible, principal, file_id, UPLOAD)
+            if row["status"] != TO_SORT or row["kind"]:
+                return
+            arrival = await to_thread.run_sync(sorting.arrival, row)
+            if arrival is None:
+                return
+            await to_thread.run_sync(self._save, row, arrival.changes, arrival.lines)
+            await sorting.announce(arrival, principal.audit_actor)
+        except Exception as exc:
+            log.warning(
+                "sorting after upload failed",
+                extra=ctx(fileId=file_id, error=type(exc).__name__),
+            )
 
     def _reject(self, principal: Principal, row: dict[str, Any], reason: str) -> None:
         ARRIVALS.move(UPLOADING, REJECTED, system=True)

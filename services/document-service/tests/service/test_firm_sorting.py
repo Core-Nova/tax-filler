@@ -43,6 +43,13 @@ class Unreadable:
         raise ValueError("cannot read")
 
 
+PAYROLL = samples.payroll(random.Random(1))
+
+
+def broken(row):
+    raise RuntimeError
+
+
 @pytest.fixture
 def on(comps):
     comps.flags.set_rule(FIRM_FILES, FlagRule(everyone=True))
@@ -59,7 +66,10 @@ async def arrive(client, headers, text: str, **over) -> dict:
     await put_bytes(r.json(), data)
     done = await client.post(f"/v1/files/{r.json()['id']}/complete", headers=headers)
     assert done.status_code == 200, done.text
-    return done.json()
+    # the answer comes before the sorting (a background task, done when the call returns here)
+    sorted_ = await client.get(f"/v1/files/{r.json()['id']}", headers=headers)
+    assert sorted_.status_code == 200, sorted_.text
+    return sorted_.json()
 
 
 def statuses(record: dict) -> tuple[str, str | None]:
@@ -96,7 +106,7 @@ async def test_with_the_flag_off_a_file_without_a_kind_waits_as_before(client, c
 
 
 async def test_a_known_document_gets_its_kind_period_and_fields(client, on, comps, member):
-    sample = samples.payroll(random.Random(1))
+    sample = PAYROLL
     f = await arrive(client, member(), sample.text)
     assert statuses(f) == ("received", "payroll")
     assert f["data"]["folder"].endswith("/payroll")
@@ -153,7 +163,7 @@ async def test_a_person_sorts_a_file_and_it_is_kept_as_a_labelled_example(
     r = await client.post(
         f"/v1/files/{f['id']}/sort",
         json={"kind": "sales_invoices"},
-        headers=if_match(member(), 2),
+        headers=if_match(member(), f["version"]),
     )
     assert r.status_code == 200, r.text
     done = r.json()
@@ -182,7 +192,7 @@ async def test_a_person_can_correct_a_kind_the_rules_gave(client, on, member):
     f = await arrive(client, member(), samples.contract(random.Random(1)).text)
     assert statuses(f) == ("received", "contracts")
     r = await client.post(
-        f"/v1/files/{f['id']}/sort", json={"kind": "other"}, headers=if_match(member(), 2)
+        f"/v1/files/{f['id']}/sort", json={"kind": "other"}, headers=if_match(member(), f["version"])
     )
     assert statuses(r.json()) == ("received", "other")
     assert r.json()["data"]["sorting"]["decidedBy"] == "person"
@@ -205,7 +215,7 @@ async def test_a_taught_keyword_places_the_next_document_and_is_the_firms_own(cl
     r = await client.post(
         f"/v1/files/{first['id']}/sort",
         json={"kind": "other", "learn": {"text": "Заповед  за командировка"}},
-        headers=if_match(member(), 2),
+        headers=if_match(member(), first["version"]),
     )
     assert statuses(r.json()) == ("received", "other")
     [keyword] = (await client.get("/v1/files/sort-keywords", headers=member())).json()["items"]
@@ -256,6 +266,31 @@ async def test_a_file_whose_text_cannot_be_read_waits_for_a_person(client, on, m
     assert f["data"]["sorting"]["reason"] == "unreadable"
 
 
+async def test_complete_answers_before_the_sorting_and_does_not_wait_for_it(
+    client, on, member
+):
+    data = samples.pdf_of(PAYROLL.text)
+    r = await create(client, member(), data, kind=None, period=None)
+    await put_bytes(r.json(), data)
+    done = await client.post(f"/v1/files/{r.json()['id']}/complete", headers=member())
+    assert done.status_code == 200
+    assert statuses(done.json()) == ("to_sort", None)  # the sorting has not run for this answer
+    assert "sorting" not in done.json()["data"]
+    later = (await client.get(f"/v1/files/{r.json()['id']}", headers=member())).json()
+    assert statuses(later) == ("received", "payroll")
+
+
+async def test_a_sorting_that_fails_does_not_fail_the_upload(client, on, member):
+    on.files.sorting.arrival = broken  # the whole sorting step fails, not only the reading
+    data = samples.pdf_of(letter())
+    r = await create(client, member(), data, kind=None, period=None)
+    await put_bytes(r.json(), data)
+    done = await client.post(f"/v1/files/{r.json()['id']}/complete", headers=member())
+    assert done.status_code == 200, done.text
+    after = (await client.get(f"/v1/files/{r.json()['id']}", headers=member())).json()
+    assert statuses(after) == ("to_sort", None)
+
+
 async def test_portal_contacts_see_neither_the_queue_nor_what_the_rules_found(
     client, on, comps, member, contact
 ):
@@ -266,7 +301,7 @@ async def test_portal_contacts_see_neither_the_queue_nor_what_the_rules_found(
     for path in ("/v1/files/sort-queue", "/v1/files/sort-keywords"):
         assert (await client.get(path, headers=contact)).status_code in (403, 404)
     r = await client.post(
-        f"/v1/files/{f['id']}/sort", json={"kind": "other"}, headers=if_match(contact, 2)
+        f"/v1/files/{f['id']}/sort", json={"kind": "other"}, headers=if_match(contact, f["version"])
     )
     assert r.status_code in (403, 404)
     as_member = (await client.get(f"/v1/files/{f['id']}", headers=member())).json()

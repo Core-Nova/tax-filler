@@ -88,6 +88,8 @@ info:
     (`/v1/files/sort-keywords`). An invoice also needs its direction (sales or purchase): until the client's own
     identifier is known to the service it waits as `direction_unknown`. Events: `document.sorted` and
     `document.to_sort`, ids and codes only. Off, the sort routes answer 404 and a file without a kind waits as before.
+    The sorting runs after `POST /v1/files/{fileId}/complete` has answered (the answer shows `to_sort`; read the file
+    again for the result), and a sorting that fails leaves the file in the queue: it never fails the upload.
 servers:
   - url: http://localhost:8085
 security:

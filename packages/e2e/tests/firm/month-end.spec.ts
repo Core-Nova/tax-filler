@@ -77,6 +77,21 @@ async function noSideScroll(page: Page) {
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }
 
+/** Waits until the revenue report holds the paid invoice (facts arrive by events, amounts from billing). */
+async function expectRevenueReady(token: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const rep = await api(SVC.bff, token, 'GET', '/api/firm/v1/reports/revenue');
+        const rows = (rep.body?.sections ?? []).find((x: { key: string }) => x.key === 'rows');
+        const row = rows?.items?.[0];
+        return row ? [row.invoicesIssued, row.invoicesPaid, row.paid.amount] : null;
+      },
+      { timeout: 60_000, intervals: [500, 1_000, 2_000] },
+    )
+    .toEqual([1, 1, '72.00']);
+}
+
 test.describe.configure({ mode: 'serial' });
 
 // eslint-disable-next-line max-lines-per-function -- one describe holds the steps of the month in order
@@ -239,15 +254,7 @@ test.describe('firm month end to end', () => {
     });
     await expect(boss.getByTestId('count-invoices-unpaid')).toHaveText('0');
     // the revenue report (its screen is checked in 8b): one invoice issued and paid
-    const rep = await api(
-      SVC.bff,
-      partner.tokens.accessToken,
-      'GET',
-      '/api/firm/v1/reports/revenue',
-    );
-    expect(rep.status).toBe(200);
-    const row = rep.body.sections.find((x: { key: string }) => x.key === 'rows').items[0];
-    expect([row.invoicesIssued, row.invoicesPaid, row.paid.amount]).toEqual([1, 1, '72.00']);
+    await expectRevenueReady(partner.tokens.accessToken);
     const wip = await api(SVC.bff, partner.tokens.accessToken, 'GET', '/api/firm/v1/reports/wip');
     expect(wip.body.sections.find((x: { key: string }) => x.key === 'rows').items[0].openJobs).toBe(
       4,
@@ -258,6 +265,9 @@ test.describe('firm month end to end', () => {
   test('8b the Reports screen shows the revenue report', async ({ page }) => {
     test.setTimeout(SLOW);
     // routes hidden from the tab bar must open by address, after a reload, and stay on the address
+    // the report reads invoice facts projected from events and totals from billing: wait until the API has them,
+    // else the screen may be read first and show no row
+    await expectRevenueReady(w.firm.members.partner.tokens.accessToken);
     await signInMember(page, w.firm.members.partner.account);
     await page.goto(`${APP_URL}/firm/reports`);
     await expect(page.getByTestId('report-controls')).toBeVisible({ timeout: 30_000 });

@@ -20,6 +20,8 @@ import numpy as np
 import pypdfium2 as pdfium
 
 from docscan.pipeline import imaging, ocr, textlayer
+from docscan.pipeline.engine import ScanError
+from docscan.pipeline.ocr import OcrError
 from docscan.pipeline.sandbox import ScanSandbox
 from docscan.pipeline.upload_check import render_scale, sniff_kind
 from docscan.pipeline.words import PageWords, group_lines
@@ -68,8 +70,19 @@ def _ocr(images: list[np.ndarray]) -> TextRead:
 
 
 def read_text(data: bytes, filename: str = "") -> TextRead:
-    """Raises ``ocr.OcrError`` when Tesseract is missing and ``ValueError`` for a file it cannot
-    read."""
+    """Raises ``ocr.OcrError`` when Tesseract is missing and ``ScanError`` for a file it cannot
+    read. A file that fails to decode, render or preprocess is a fact about the *file*: it is
+    answered as ``ScanError`` so the sandbox child stays up (any other exception ends the child,
+    the next read starts a new one, seconds each, and the parent calls it a host failure)."""
+    try:
+        return _read(data)
+    except (ScanError, OcrError, MemoryError):
+        raise
+    except Exception as exc:
+        raise ScanError(type(exc).__name__) from None
+
+
+def _read(data: bytes) -> TextRead:
     kind = sniff_kind(data)
     if kind == "pdf":
         pages = textlayer.extract_pages(data, MAX_PAGES)

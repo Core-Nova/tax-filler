@@ -220,6 +220,7 @@ async def test_sorting_and_visits(client, on, member, sample):
     h = member()
     hit = Recorder(client, h, None)
     f = await new_file(hit, h, sample.pdf, kind=None)
+    f = (await hit("GET", f"/v1/files/{f['id']}", FILE)).json()  # sorted after complete
     assert (await hit("GET", "/v1/files/sort-queue", "/v1/files/sort-queue")).status_code == 200
     assert (
         await hit("GET", "/v1/files/sort-keywords", "/v1/files/sort-keywords")

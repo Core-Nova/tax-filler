@@ -8,7 +8,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from docscan.api.principal import authenticate
@@ -176,8 +176,14 @@ def delete_file(file_id: str, call: Caller, if_match: IfMatch = None) -> Respons
 
 
 @router.post("/{file_id}/complete")
-async def complete_file(file_id: str, p: Auth, files: Files, response: Response) -> dict[str, Any]:
-    return _with_etag(response, await files.complete(p, file_id))
+async def complete_file(
+    file_id: str, p: Auth, files: Files, response: Response, later: BackgroundTasks
+) -> dict[str, Any]:
+    """The upload is checked and accepted now; the sorting rules (AF12) run after the answer."""
+    record = await files.complete(p, file_id)
+    if files.sorting_due(record):
+        later.add_task(files.sort_after_upload, p, file_id)
+    return _with_etag(response, record)
 
 
 @router.post("/{file_id}/transitions")
