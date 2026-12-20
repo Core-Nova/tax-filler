@@ -19,6 +19,7 @@ import {
   weekDays,
 } from '../model/calendar';
 import { addDays, isoWeekOf, mondayOf } from '../../../i18n/dates';
+import { FiltersToggle, activeFilters } from './CalendarFilters';
 import { AgendaList, WeekGrid } from './CalendarLists';
 import { ChipButton } from './FirmParts';
 import { MeetingPanel } from './MeetingPanel';
@@ -34,10 +35,13 @@ function Switches(props: {
   onMode: (mode: Mode) => void;
   onScope: (scope: CalendarScope) => void;
   onLayer: (layer: CalendarLayer) => void;
+  /** On a phone the view switch stays and scope and layers show only when this is set (the Filters panel). */
+  folded?: { open: boolean };
 }) {
   const copyOf = useCopy();
   const colors = useColors();
-  const { mode, scope, layers } = props;
+  const { mode, scope, layers, folded } = props;
+  const showFilters = !folded || folded.open;
   return (
     <View style={{ gap: space.sm }}>
       <View
@@ -54,7 +58,7 @@ function Switches(props: {
             onPress={() => props.onMode(m)}
           />
         ))}
-        {(['firm', 'me'] as const).map((s) => (
+        {(showFilters ? (['firm', 'me'] as const) : []).map((s) => (
           <ChipButton
             key={s}
             testID={`cal-scope-${s}`}
@@ -64,24 +68,26 @@ function Switches(props: {
           />
         ))}
       </View>
-      <View
-        accessibilityRole="group"
-        accessibilityLabel={copyOf('firm.cal.layersLabel')}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}
-      >
-        <Text variant="label" color={colors.textSecondary}>
-          {copyOf('firm.cal.layersLabel')}
-        </Text>
-        {CALENDAR_LAYERS.map((layer) => (
-          <ChipButton
-            key={layer}
-            testID={`cal-layer-${layer}`}
-            label={copyOf(`firm.cal.layer.${layer}`)}
-            selected={layers.includes(layer)}
-            onPress={() => props.onLayer(layer)}
-          />
-        ))}
-      </View>
+      {showFilters ? (
+        <View
+          accessibilityRole="group"
+          accessibilityLabel={copyOf('firm.cal.layersLabel')}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}
+        >
+          <Text variant="label" color={colors.textSecondary}>
+            {copyOf('firm.cal.layersLabel')}
+          </Text>
+          {CALENDAR_LAYERS.map((layer) => (
+            <ChipButton
+              key={layer}
+              testID={`cal-layer-${layer}`}
+              label={copyOf(`firm.cal.layer.${layer}`)}
+              selected={layers.includes(layer)}
+              onPress={() => props.onLayer(layer)}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -140,6 +146,8 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
   const [scope, setScope] = useState<CalendarScope>('firm');
   const [layers, setLayers] = useState<CalendarLayer[]>([...CALENDAR_LAYERS]);
   const [panel, setPanel] = useState<Panel>(null);
+  // on a phone the switches fold into one Filters button (closed until asked for)
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const monday = addDays(mondayOf(today), offset * 7);
   const query: CalendarQuery = { from: monday, to: addDays(monday, 6), scope, layers };
   const firstQuery: CalendarQuery = {
@@ -163,6 +171,7 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
   const lists = { items: view.items, days, today, lang, directory, onOpen: open };
   // on a phone an open meeting takes the whole screen (the form or the answer buttons first, no scrolling to find them)
   const focused = narrow && panel !== null;
+  const folded = narrow ? { folded: { open: filtersOpen } } : {};
   return (
     <ScrollView
       style={{ flex: 1 }}
@@ -172,6 +181,15 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
     >
       {focused ? null : (
         <>
+          {narrow ? (
+            <FiltersToggle
+              open={filtersOpen}
+              active={activeFilters(scope, layers)}
+              onPress={() => {
+                setFiltersOpen((o) => !o);
+              }}
+            />
+          ) : null}
           <Switches
             mode={mode}
             scope={scope}
@@ -179,6 +197,7 @@ export function CalendarBoard({ today, first }: { today: string; first: View_ })
             onMode={setMode}
             onScope={setScope}
             onLayer={onLayer}
+            {...folded}
           />
           <WeekBar
             week={isoWeekOf(monday)}

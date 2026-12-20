@@ -17,7 +17,8 @@ import { PenaltiesScreen } from '../src/features/firm/components/PenaltiesScreen
 import { TemplatesScreen } from '../src/features/firm/components/TemplatesScreen';
 import { TimeScreen } from '../src/features/firm/components/TimeScreen';
 import { isoDay } from '../src/i18n/dates';
-import { isoWeekOf, weekDays } from '../src/features/firm/model/time';
+import { isoWeekOf, timeStatusText, weekDays } from '../src/features/firm/model/time';
+import { copy } from '../src/i18n/copy';
 import { PlatformProvider } from '../src/platform';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';
 import { MEMBER, fakeApi, me, record, renderFirm } from './firmFixtures';
@@ -526,6 +527,36 @@ describe('Time and timesheets (AF24)', () => {
     await settle();
     expect(dom.queryByTestId('entry-form')).toBeNull();
     expect(dom.queryByTestId('week-submit')).toBeNull();
+  });
+
+  it.each(['open', 'submitted', 'approved', 'reopened'])(
+    'the week card and the entry rows print a translated status, never the raw key (%s)',
+    async (key) => {
+      const api = lists(
+        { 'time-entries': [{ ...entry, status: status(key) }] },
+        { timesheet: ok(sheet(key)) },
+      );
+      renderFirm(<TimeScreen onOpen={open} />, api);
+      await waitFor(() => dom.getByTestId('week-status'));
+      await settle();
+      expect(text('week-status')).not.toBe(key);
+      expect(text('week-status').length).toBeGreaterThan(0);
+      expect(text('entries-n1')).not.toMatch(new RegExp(`(^|· )${key}$`));
+    },
+  );
+
+  it('every status value has a label in both languages and an unknown one never shows its key', () => {
+    for (const lang of ['bg', 'en'] as const) {
+      for (const key of ['open', 'submitted', 'approved']) {
+        const words = timeStatusText({ key, label: key }, (k) => copy(lang, k));
+        expect(words).not.toBe(key);
+        expect(words).not.toContain('firm.time.status');
+      }
+      expect(timeStatusText({ key: 'x_raw', label: 'x_raw' }, (k) => copy(lang, k))).not.toContain(
+        'x_raw',
+      );
+      expect(timeStatusText({ key: 'x_raw', label: 'Sent' }, (k) => copy(lang, k))).toBe('Sent');
+    }
   });
 
   it("an approver approves or sends back a colleague's submitted week", async () => {

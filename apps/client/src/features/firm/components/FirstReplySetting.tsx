@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Field, Text } from '../../../components/ui';
+import { Card, Field, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { can } from '../model/more';
 import { useCopy } from '../../../i18n/useCopy';
-import type { useInboxSettings } from '../hooks/useInboxTools';
+import { useInboxSettings } from '../hooks/useInboxTools';
 import { ChipButton } from './FirmParts';
 
 /**
- * The firm's first-reply time (AF37): how many hours a new item may wait for a first answer before the inbox calls it
+ * The firm's first-reply time (AF37, on the Settings tab for inboxes): how many hours a new item may wait for a first answer before the inbox calls it
  * overdue. Everyone sees it; a member who manages the firm changes it. Nothing shows while the inbox tools are off.
  */
 export function FirstReplySetting({ settings }: { settings: ReturnType<typeof useInboxSettings> }) {
@@ -62,5 +62,22 @@ export function FirstReplySetting({ settings }: { settings: ReturnType<typeof us
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** The first-reply time as a card of the firm settings: the same setting and call as before, off while the tools are off. */
+export function FirstReplyCard() {
+  const copyOf = useCopy();
+  const settings = useInboxSettings();
+  if (!settings.tools) return null;
+  return (
+    <Card>
+      <View style={{ gap: space.sm }} testID="settings-first-reply">
+        <Text variant="answer" accessibilityRole="header" aria-level={2}>
+          {copyOf('firm.inbox.sla.title')}
+        </Text>
+        <FirstReplySetting settings={settings} />
+      </View>
+    </Card>
   );
 }

@@ -15,6 +15,7 @@ import { CapacitySettings } from './CapacitySettings';
 import { FirmDefaults } from './FirmDefaults';
 import { FirmExportCard } from './FirmExportCard';
 import { FirmMailCard } from './FirmMailCard';
+import { FirstReplyCard } from './FirstReplySetting';
 import { SettingsCard } from './MoreView';
 import { StatementMatchingSetting } from './StatementMatchingSetting';
 import { PortalBrandingCard } from './PortalBrandingCard';
@@ -155,7 +156,12 @@ const BODIES: Record<SettingsTab, () => ReactNode> = {
   profile: () => <Profile />,
   team: () => <Team />,
   timesheets: () => <Timesheets />,
-  inboxes: () => <FirmMailCard />,
+  inboxes: () => (
+    <>
+      <FirmMailCard />
+      <FirstReplyCard />
+    </>
+  ),
   notifications: () => <Notifications />,
   automations: () => <Automations />,
   portal: () => <Portal />,

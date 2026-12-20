@@ -1,6 +1,21 @@
 import type { RecordEnvelope, TimeEntryData, TimesheetData } from '@taxfiller/api-types';
 import { addDays, isoWeekOf, mondayOf } from '../../../i18n/dates';
 
+const KNOWN_STATUSES = ['open', 'submitted', 'approved'];
+
+/**
+ * The words for the status of a time entry or a week: a translated label for each known status key, otherwise the label
+ * the server sent when it is more than the key itself, otherwise a neutral word. The raw key is never shown.
+ */
+export function timeStatusText(
+  status: { key: string; label?: string },
+  copyOf: (key: string) => string,
+): string {
+  if (KNOWN_STATUSES.includes(status.key)) return copyOf(`firm.time.status.${status.key}`);
+  if (status.label && status.label !== status.key) return status.label;
+  return copyOf('firm.time.status.unknown');
+}
+
 /** The seven days of the ISO week that holds `day`, Monday first. */
 export function weekDays(day: string): string[] {
   const monday = mondayOf(day);

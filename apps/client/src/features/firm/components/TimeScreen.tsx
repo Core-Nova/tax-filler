@@ -22,6 +22,7 @@ import {
   sheetView,
   shiftWeek,
   timeProblemKey,
+  timeStatusText,
   weekDays,
   weekSummary,
 } from '../model/time';
@@ -143,7 +144,7 @@ function MyWeek({ day, onOpen }: { day: string; onOpen: (type: string, id: strin
         </Text>
         {view ? (
           <Text testID="week-status" variant="caption" color={colors.textSecondary}>
-            {view.record.status.label ?? view.statusKey}
+            {timeStatusText(view.record.status, copyOf)}
           </Text>
         ) : null}
         {view?.canSubmit ? (
@@ -177,7 +178,7 @@ function MyWeek({ day, onOpen }: { day: string; onOpen: (type: string, id: strin
               [
                 r.note,
                 copyOf(r.billable ? 'firm.time.billable' : 'firm.time.notBillable'),
-                record.status.label ?? r.statusKey,
+                timeStatusText(record.status, copyOf),
               ]
                 .filter(Boolean)
                 .join(' · '),

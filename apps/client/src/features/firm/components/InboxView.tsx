@@ -9,7 +9,6 @@ import { rowOf } from '../model/rows';
 import type { useInboxSettings } from '../hooks/useInboxTools';
 import { clockOf } from '../model/inbox';
 import { type TriageList, quickActions, triageLists } from '../model/triage';
-import { FirstReplySetting } from './FirstReplySetting';
 import { ChipButton, PartialNote, RowCard } from './FirmParts';
 
 interface InboxProps {
@@ -80,7 +79,6 @@ export function InboxView(props: InboxProps) {
           />
         ))}
       </View>
-      <FirstReplySetting settings={settings} />
       {notice ? (
         <Text color={colors.error} accessibilityRole="alert" testID="inbox-notice">
           {copyOf(notice === 'changed' ? 'firm.inbox.changed' : 'firm.inbox.failed')}

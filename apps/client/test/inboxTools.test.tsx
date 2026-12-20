@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen as dom, waitFor } from '@testing-library/rea
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxScreen } from '../src/features/firm/components/InboxScreen';
+import { SettingsTabScreen } from '../src/features/firm/components/SettingsTabs';
 import { InboxToolsSection } from '../src/features/firm/components/InboxToolsSection';
 import {
   clockOf,
@@ -28,6 +29,7 @@ vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
   useFocusEffect: () => undefined,
+  useIsFocused: () => true,
   Redirect: ({ href }: { href: string }) => createElement('div', { 'data-href': href }),
 }));
 
@@ -182,7 +184,7 @@ const inboxLists = () =>
   );
 
 describe('inbox tools: the inbox screen', () => {
-  it('with the tools on: more lists, the first-reply time, an overdue mark and the wait button', async () => {
+  it('with the tools on: more lists, an overdue mark and the wait button', async () => {
     bff({ 'GET /api/firm/v1/inbox/settings': { firstReplyHours: 4 } });
     const triageCommand = ok(waitingItem());
     renderFirm(
@@ -192,11 +194,23 @@ describe('inbox tools: the inbox screen', () => {
     );
     await waitFor(() => dom.getByTestId('inbox-list-overdue'));
     expect(dom.getByTestId('inbox-list-waiting')).toBeTruthy();
-    expect(dom.getByTestId('first-reply-setting').textContent).toContain('4');
+    // the first-reply time lives in the firm settings now, not above the list (MB16)
+    expect(dom.queryByTestId('first-reply-setting')).toBeNull();
     expect(dom.getByTestId('overdue-mail-9')).toBeTruthy();
     click('wait-mail-9');
     await waitFor(() => expect(triageCommand).toHaveBeenCalledTimes(1));
     expect(triageCommand).toHaveBeenCalledWith('mail-9', 7, 'wait', {});
+  });
+
+  it('the first-reply time is on the settings tab for inboxes and shows the current hours', async () => {
+    bff({ 'GET /api/firm/v1/inbox/settings': { firstReplyHours: 4 } });
+    renderFirm(
+      <SettingsTabScreen tab="inboxes" />,
+      fakeApi({}),
+      me({ permissions: ['firm.read', 'firm.manage'] }),
+    );
+    await waitFor(() => dom.getByTestId('first-reply-setting'));
+    expect(dom.getByTestId('first-reply-setting').textContent).toContain('4');
   });
 
   it('a manager sets and clears the first-reply time', async () => {
@@ -205,8 +219,8 @@ describe('inbox tools: the inbox screen', () => {
       'PUT /api/firm/v1/inbox/settings': { firstReplyHours: 6 },
     });
     renderFirm(
-      <InboxScreen />,
-      fakeApi({ triage: ok(inboxLists()) }),
+      <SettingsTabScreen tab="inboxes" />,
+      fakeApi({}),
       me({ permissions: ['firm.read', 'firm.manage'] }),
     );
     await waitFor(() => dom.getByTestId('sla-hours'));
@@ -224,6 +238,19 @@ describe('inbox tools: the inbox screen', () => {
     await waitFor(() => dom.getByTestId('inbox-list-new'));
     expect(dom.queryByTestId('inbox-list-overdue')).toBeNull();
     expect(dom.queryByTestId('first-reply-setting')).toBeNull();
+  });
+
+  it('with the tools off the settings tab has no first-reply card', async () => {
+    const calls = bff({});
+    renderFirm(
+      <SettingsTabScreen tab="inboxes" />,
+      fakeApi({}),
+      me({ permissions: ['firm.read', 'firm.manage'] }),
+    );
+    await waitFor(() => {
+      expect(calls.some((c) => c.path.endsWith('/inbox/settings'))).toBe(true);
+    });
+    expect(dom.queryByTestId('settings-first-reply')).toBeNull();
   });
 });
 

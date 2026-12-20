@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import { RespondScreen } from '../src/features/calendarLink/RespondScreen';
+import { activeFilters } from '../src/features/firm/components/CalendarFilters';
 import { CalendarScreen } from '../src/features/firm/components/CalendarScreen';
 import {
   type CalendarItem,
@@ -261,6 +262,57 @@ const reply = (status: number, body: unknown) =>
       headers: { 'content-type': 'application/json' },
     });
   });
+
+describe('Calendar controls on a phone (MB15)', () => {
+  beforeEach(() => {
+    // jsdom has no layout width, which reads as a phone
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      value: 390,
+      configurable: true,
+    });
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  it('folds scope and layers into one Filters button that opens and closes them', async () => {
+    const calendar = vi.fn((_q: unknown) => Promise.resolve(view()));
+    renderFirm(<CalendarScreen now={NOW} />, fakeApi({ calendar }));
+    await waitFor(() => dom.getByTestId('cal-filters'));
+    expect(dom.queryByTestId('cal-layer-deadlines')).toBeNull();
+    expect(dom.queryByTestId('cal-scope-me')).toBeNull();
+    // the day/week view switch stays outside the panel
+    expect(dom.getByTestId('cal-mode-week')).toBeTruthy();
+    expect(dom.queryByTestId('cal-filters-count')).toBeNull();
+    // the week navigation and the new-meeting button stay in the header
+    expect(dom.getByTestId('week-prev')).toBeTruthy();
+    expect(dom.getByTestId('cal-new')).toBeTruthy();
+    const button = dom.getByTestId('cal-filters');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('Филтри');
+
+    click('cal-filters');
+    expect(dom.getByTestId('cal-filters').getAttribute('aria-expanded')).toBe('true');
+    click('cal-layer-deadlines');
+    click('cal-scope-me');
+    await waitFor(() => {
+      expect(calendar).toHaveBeenLastCalledWith(
+        expect.objectContaining({ layers: ['meetings', 'absences'], scope: 'me' }),
+      );
+    });
+    // two filters are active and the count is in the name
+    expect(dom.getByTestId('cal-filters-count').textContent).toBe('2');
+    expect(dom.getByTestId('cal-filters').getAttribute('aria-label')).toBe('Филтри, активни: 2');
+    click('cal-filters');
+    expect(dom.queryByTestId('cal-layer-deadlines')).toBeNull();
+    expect(dom.getByTestId('cal-filters').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('counts a hidden layer and a non-default scope, and nothing at the defaults', () => {
+    expect(activeFilters('firm', [...CALENDAR_LAYERS])).toBe(0);
+    expect(activeFilters('me', [...CALENDAR_LAYERS])).toBe(1);
+    expect(activeFilters('firm', ['meetings'])).toBe(2);
+    expect(activeFilters('me', ['meetings'])).toBe(3);
+  });
+});
 
 describe('the answer page of a mailed link (AF16)', () => {
   beforeEach(() => {
