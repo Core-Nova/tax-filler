@@ -8,7 +8,10 @@
 # Add an entry here in the same change that adds a cookie in apps/bff or services/identity-service.
 # `names` lists every name the code can use (the `__Host-` form is used behind TLS, the plain form in
 # development). `category` is `essential` only when the service cannot work without the cookie.
-# Everything below was read from the code on 2026-12-10; lifetimes marked [verify] need a second look.
+# Everything below was read from the code on 2026-12-10; lifetimes and the identity cookie path were checked against
+# the code again in the legal review of 2026-12-20 (docs/legal/legal-review-2026-12.md): the idle limits are the
+# defaults of SESSION_IDLE_MINUTES and ADMIN_SESSION_IDLE_MINUTES (apps/bff/src/config.ts) and Spring Boot's
+# server.servlet.session.timeout (not overridden in identity-service); change the text here if a deployment overrides them.
 cookies:
   - id: bff-session
     names: ['__Host-tf_session', 'tf_session']
@@ -18,8 +21,8 @@ cookies:
       bg: Поддържа входа ви в приложението в браузъра (идентификатор на сесия; данните са на сървъра).
       en: Keeps you signed in to the web app (a session identifier; the data stays on the server).
     lifetime:
-      bg: до затваряне на браузъра; на сървъра изтича след 30 минути неактивност [verify]
-      en: until the browser is closed; the server ends it after 30 minutes without activity [verify]
+      bg: до затваряне на браузъра; на сървъра изтича след 30 минути неактивност
+      en: until the browser is closed; the server ends it after 30 minutes without activity
     path: /
     httpOnly: true
     secure: tls
@@ -60,8 +63,8 @@ cookies:
       bg: Сесия на административния панел; само за служители, не се задава на гражданите, които подават декларация.
       en: Session of the admin panel; for staff only, not set for people filing a return.
     lifetime:
-      bg: до затваряне на браузъра; на сървъра изтича след 15 минути неактивност [verify]
-      en: until the browser is closed; the server ends it after 15 minutes without activity [verify]
+      bg: до затваряне на браузъра; на сървъра изтича след 15 минути неактивност
+      en: until the browser is closed; the server ends it after 15 minutes without activity
     path: /
     httpOnly: true
     secure: tls
@@ -88,9 +91,9 @@ cookies:
       bg: Сесия на страниците за вход, регистрация и втора стъпка (разпознава ви при пренасочването от приложението и пази защитата срещу подправени заявки).
       en: Session of the sign-in, registration and second-step pages (recognises you on the redirect from the app and holds the protection against forged requests).
     lifetime:
-      bg: до затваряне на браузъра; продължителността на сървъра е по подразбиране на Spring Boot, 30 минути [verify]
-      en: until the browser is closed; the server side uses the Spring Boot default of 30 minutes [verify]
-    path: / [verify]
+      bg: до затваряне на браузъра; на сървъра изтича след 30 минути неактивност
+      en: until the browser is closed; the server ends it after 30 minutes without activity
+    path: /
     httpOnly: true
     secure: https
     sameSite: Lax

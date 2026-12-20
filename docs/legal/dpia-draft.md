@@ -6,6 +6,16 @@ Related: [privacy notice](privacy-notice.en.md) (the promises made to users; thi
 
 Status of this draft: version 0.1, for review. Owner decision needed on every row of section 5.
 
+**Note of 2026-12-20 (internal legal review as preparation for V12, [legal-review-2026-12.md](legal-review-2026-12.md); not a lawyer's sign-off, V12 stays open).** Checked against the primary sources listed there; the review changes this draft as follows, without rewriting the sections below:
+
+- Legal bases (2.1): security, logs and the audit trail rest on legitimate interest (Art. 6(1)(f), recital 49), not on Art. 32 or a legal obligation; deadline reminders the person switches on are contract, only marketing needs consent (ЗЕТ чл. 6, ал. 4); health data stays explicit consent (G1 remains open and is must-fix, to-do V13).
+- ЕГН: the ЗЗЛД rule is чл. 25ж (no public access, never the only means of remote identification); the design meets it.
+- Retention (4.1, G15): ДОПК чл. 38 binds the taxpayer, not the operator, so the operator has no statutory duty to keep a user's case; full deletion on account deletion is lawful. A minimal record would need a legitimate-interest basis (defence of claims, чл. 110 ЗЗД, five years) and an owner decision (to-do V21). AML files: ЗМИП чл. 67, five years from the end of the relationship, up to two more by order. Tax-control documents: ДОПК чл. 38, five years after the limitation of the related tax. The audit trail's five years match the general limitation period (чл. 110 ЗЗД), which answers part of G13.
+- Transfers (1.5, G11): Expo relies on the EU-US Data Privacy Framework adequacy decision (EU) 2023/1795, subject to an active list entry at launch; Expo forwards to Apple APNs and Google FCM. Google sign-in is not a transfer by the operator (EDPB Guidelines 05/2021).
+- Roles (1.6, G12): operator is controller of a taxpayer's own account and cases; a firm given access is a separate controller of what it receives; the firm is controller and the operator processor for the firm workspace. The terms, accountant terms and DPA now say the same.
+- New risk to add at the next revision: firms are obliged entities under ЗМИП чл. 4, т. 13 and must not tip off clients (чл. 80); whether the operator itself is an obliged entity is an open question for counsel (to-dos V21, V22).
+- Cookies (G19): the cookie rule is ЗЕТ чл. 4а, not ЗЕС; page statistics and error reports are consent-gated and now described in both notices.
+
 ## 0. Why a DPIA, and the screening result
 
 Article 35 GDPR requires an assessment where processing is likely to result in a high risk. The design already says one is required before launch. The reasons, from the criteria of the European Data Protection Board guidelines on DPIA (WP248 rev.01) and the КЗЛД list of processing operations that need a DPIA [verify: the current КЗЛД list and its exact wording]:
