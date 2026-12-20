@@ -1,14 +1,13 @@
 package bg.taxfiller.identity.config
 
+import bg.taxfiller.identity.event.EmailCommandChannel
 import bg.taxfiller.identity.event.NotifyBreakGlassNotifier
 import bg.taxfiller.identity.model.BreakGlassSession
 import bg.taxfiller.identity.model.BreakGlassToken
 import bg.taxfiller.identity.service.BreakGlassNotifier
 import bg.taxfiller.identity.service.BreakGlassTokenIssuer
-import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.security.Role
 import bg.taxfiller.security.TokenClaims
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -71,8 +70,7 @@ class BreakGlassConfig {
 
     @Bean
     fun breakGlassNotifier(
-        @Qualifier("notifyPublisher") publisher: CommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): BreakGlassNotifier = NotifyBreakGlassNotifier(publisher, json, props)
+    ): BreakGlassNotifier = NotifyBreakGlassNotifier(channel, props)
 }

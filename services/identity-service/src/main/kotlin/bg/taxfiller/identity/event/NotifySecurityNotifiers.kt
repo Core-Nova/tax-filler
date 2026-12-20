@@ -3,21 +3,21 @@ package bg.taxfiller.identity.event
 import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.service.EmailChangeNotifier
 import bg.taxfiller.identity.service.SecurityNotifier
-import bg.taxfiller.messaging.CommandPublisher
-import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-/** Publishes the security notices as `notify.email.requested` (templates `password_changed`, `new_sign_in`, `two_factor_changed`,
- * `sign_in_method_changed`, `email_changed_notice`). */
+/**
+ * Requests the security notices as `notify.email.requested` (templates `password_changed`, `new_sign_in`,
+ * `two_factor_changed`, `sign_in_method_changed`, `email_changed_notice`) through the identity outbox, in the transaction
+ * of the change (OP21).
+ */
 class NotifySecurityNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     private val props: IdentityProperties,
 ) : SecurityNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "security notice")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun passwordChanged(
         userId: UUID,
@@ -58,7 +58,7 @@ class NotifySecurityNotifier(
         at: Instant,
     ) {
         val day = at.atZone(ZoneId.of(SOFIA)).toLocalDate().toString()
-        sender.requestAfterCommit(template, userId, email, mapOf("date" to day, "link" to "${props.publicBaseUrl}$SECURITY_PATH"), reason)
+        sender.request(template, userId, email, mapOf("date" to day, "link" to "${props.publicBaseUrl}$SECURITY_PATH"), reason)
     }
 
     companion object {
@@ -72,20 +72,19 @@ class NotifySecurityNotifier(
     }
 }
 
-/** Publishes the confirmation of an e-mail change to the new address (template `email_change_confirm`, params `link`, `date`). */
+/** Requests the confirmation of an e-mail change to the new address through the identity outbox (OP21) (template `email_change_confirm`, params `link`, `date`). */
 class NotifyEmailChangeNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : EmailChangeNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "email change confirmation")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestConfirmation(
         userId: UUID,
         newEmail: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(TEMPLATE, userId, newEmail, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+    ) = sender.request(TEMPLATE, userId, newEmail, mapOf("link" to link, "date" to lastDay.toString()), REASON)
 
     companion object {
         const val TEMPLATE = "email_change_confirm"

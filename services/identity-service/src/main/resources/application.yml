@@ -120,6 +120,9 @@ taxfiller:
     outbox:
       relay-enabled: true
       interval-ms: 2000
+      # OP21: published notify.* rows lose their payload (address, link) this long after publishing, checked every interval
+      notify-payload-keep-seconds: 0
+      notify-cleanup-interval: PT1M # ISO-8601, read by @Scheduled
     dev-seed:
       file: ${DEV_ADMINS_FILE:dev-admins.env}
     # D15: consent purposes, each naming the legal document whose version is in force. V05: the version comes from

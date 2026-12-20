@@ -41,6 +41,14 @@ class SecurityNoticesTest : IdentityTestBase() {
     }
 
     @Test
+    fun `the new-device notice is asked for inside the sign-in's transaction, so its outbox row commits with the device (OP21)`() {
+        val (id, _) = createUser()
+        signIns.completed(id, chrome)
+        signIns.completed(id, firefox)
+        notices.newSignInInTransaction[id] shouldBe true
+    }
+
+    @Test
     fun `devices of different accounts do not mix`() {
         val (a, _) = createUser()
         val (b, _) = createUser()

@@ -21,5 +21,6 @@ class ScheduleConfigTest {
         Duration.parse(yaml.getProperty("taxfiller.identity.signing.check-interval")) shouldBe Duration.ofMinutes(5)
         Duration.parse(yaml.getProperty("taxfiller.identity.sessions.purge-interval")) shouldBe Duration.ofHours(1)
         Duration.parse(yaml.getProperty("taxfiller.identity.legal-notices.interval")) shouldBe Duration.ofHours(1)
+        Duration.parse(yaml.getProperty("taxfiller.identity.outbox.notify-cleanup-interval")) shouldBe Duration.ofMinutes(1)
     }
 }

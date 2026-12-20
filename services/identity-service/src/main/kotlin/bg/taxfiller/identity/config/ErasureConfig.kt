@@ -44,7 +44,10 @@ data class ErasureProperties(
     val durable: String = "identity-erasure-completed",
 )
 
-/** `taxfiller.identity.outbox`: the relay is on by default; tests switch it off and drive [OutboxRelay] themselves. */
+/**
+ * `taxfiller.identity.outbox`: the relay (and the notify payload cleanup, OP21) is on by default; tests switch it off and drive
+ * [OutboxRelay] themselves.
+ */
 @ConfigurationProperties("taxfiller.identity.outbox")
 data class IdentityOutboxProperties(
     val relayEnabled: Boolean = true,
@@ -53,6 +56,8 @@ data class IdentityOutboxProperties(
     val baseBackoffSeconds: Long = 5,
     val maxBackoffSeconds: Long = 900,
     val retentionDays: Long = 7,
+    /** OP21: how long a published `notify.*` row keeps its payload (address and link) before the cleanup blanks it. */
+    val notifyPayloadKeepSeconds: Long = 0,
 )
 
 /** [TransactionRunner] on Spring's transaction manager. */

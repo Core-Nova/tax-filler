@@ -1,12 +1,11 @@
 package bg.taxfiller.identity.config
 
+import bg.taxfiller.identity.event.EmailCommandChannel
 import bg.taxfiller.identity.event.NotifyEmailChangeNotifier
 import bg.taxfiller.identity.event.NotifySecurityNotifier
 import bg.taxfiller.identity.service.EmailChangeMail
 import bg.taxfiller.identity.service.EmailChangeNotifier
 import bg.taxfiller.identity.service.SecurityNotifier
-import bg.taxfiller.messaging.CommandPublisher
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -15,17 +14,15 @@ import org.springframework.context.annotation.Configuration
 class SecurityNoticeConfig {
     @Bean
     fun securityNotifier(
-        @Qualifier("notifyPublisher") publisher: CommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): SecurityNotifier = NotifySecurityNotifier(publisher, json, props)
+    ): SecurityNotifier = NotifySecurityNotifier(channel, props)
 
     @Bean
     fun emailChangeNotifier(
-        @Qualifier("notifyPublisher") publisher: CommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): EmailChangeNotifier = NotifyEmailChangeNotifier(publisher, json, props)
+    ): EmailChangeNotifier = NotifyEmailChangeNotifier(channel, props)
 
     @Bean
     fun emailChangeMail(

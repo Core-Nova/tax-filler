@@ -146,16 +146,31 @@ sure of by `identityStreamPublisher`). So sign-up answers 202 while NATS is away
 registration sends nothing, and the mail goes out when the broker is back. The row id is the command's
 `messageId`: the relay publishes it as `Nats-Msg-Id`, and notification-service's message log skips a
 `messageId` it already handled, so a row published twice sends one mail. The payload holds the address and
-the link (needed to deliver; never logged) until the relay's retention purges the published row (7 days).
+the link (needed to deliver; never logged) only until the row is published: see "Link retention" below.
 Resend limits per account: 1 a minute and 5 a
 day (counted from `one_time_token.created_at`); over the limit the endpoint answers as usual and
 sends nothing. Contract: `contracts/events/notify.md`. Needs notification-service running to
 deliver (see `scripts/smoke-identity.mjs`).
 
-The other e-mail notifiers (invitations, claim and approval links, security and break-glass notices, e-mail
-change) still publish after the commit on the request thread (`AfterCommitEmailChannel`): while NATS is away
-the request waits for the connect timeout and that mail is lost. Moving one is a change of its bean in
-`NotifyConfig` to the `outboxEmailChannel`.
+Since OP21 every other e-mail notifier goes the same way (`outboxEmailChannel`, wired in `NotifyConfig`,
+`ApprovalLinkConfig`, `BreakGlassConfig`, `SecurityNoticeConfig`): the delegation, firm and portal invitations, the client
+claim, the approval link and its code, the break-glass notice, the security notices (`password_changed`, `new_sign_in`,
+`two_factor_changed`, `sign_in_method_changed`, `email_changed_notice`) and the e-mail change confirmation. Each is asked for
+inside the transaction that changes the state (the service methods are `@Transactional`; `SignInService.completed`, called
+from the sign-in success handler, got its own transaction in OP21 so the new-device notice commits with the device row), so
+no request depends on the broker and a rolled-back change mails nothing. The after-commit channel is gone. Two commands
+still publish themselves: the phone code text (`notify.sms.requested`, after commit, see "Phone number") and the legal
+change notices (`terms_changed`, a background job that claims and publishes per account in one transaction, with a
+message id derived from document, version and account, see V07).
+
+Link retention (OP21): `NotifyOutboxCleanupService` (`NotifyOutboxRepository`, scheduled by `NotifyOutboxCleanupScheduler`
+every `taxfiller.identity.outbox.notify-cleanup-interval`, default `PT1M`, on and off with the relay) replaces the payload of
+every published `notify.*` row with `{}` once it has been published for `notify-payload-keep-seconds` (default 0), so the
+address and the plain link or code live in the outbox only until the relay has handed them to the broker (within about a
+minute after). The row itself (id, subject, timestamps, attempts) stays for de-duplication and the outbox meters until the
+relay's purge after the normal retention (7 days), as every other subject's rows. Unpublished rows are never touched, and
+other subjects keep their payload. The cleanup logs a count only. Service-level on purpose: `libs/messaging`'s purge stays
+generic.
 
 ## Password reset (D12)
 
@@ -172,8 +187,8 @@ the request waits for the connect timeout and that mail is lost. Moving one is a
 - Email: `notify.email.requested`, template `password_reset`, param `link` = `PUBLIC_BASE_URL/reset-password?token=...` (the base URL
   of the verification mail), reason `password_reset.requested`, locale `taxfiller.identity.default-locale`. Through the identity
   outbox like the verification mail (OP18, `OutboxEmailChannel`): the request answers 202 while NATS is away and the mail goes out
-  when the relay can publish. The outbox row holds the plain link (the `one_time_token` row only its hash) until the published row is
-  purged; the token itself expires after 30 minutes.
+  when the relay can publish. The outbox row holds the plain link (the `one_time_token` row only its hash) until the row is published;
+  the cleanup then blanks it (OP21, "Link retention" under Email); the token itself expires after 30 minutes.
 - Limits (`rate_limit_hit` table, hashed keys, window `window-minutes` = 60): `per-address-limit` 3 and `per-ip-limit` 10; over a limit
   nothing is sent and the answer is the same. Unknown addresses count too. The IP comes from `X-Client-Ip` (the BFF sets it), else the
   socket address. Known weakness: someone who keeps asking for a victim's address uses up that address's three requests per hour (the
@@ -250,7 +265,7 @@ Package `bg.taxfiller.identity` holds only `IdentityApplication`; everything els
 | `service/`                             | business rules (`UserService`: sign-up, verification, the `me` profile) and the ports they need: the mail notifiers (`VerificationNotifier`, `PasswordResetNotifier`, the invitation and claim notifiers, `ApprovalLinkNotifier`, `SecurityNotifier`, ...) |
 | `repository/`                          | SQL only (`UserRepository`: accounts, roles, one-time tokens)                                                                                                                                                                                              |
 | `entity/`, `dto/`, `model/`, `mapper/` | rows, request and response shapes (`UserDtos`), domain types (`UserRecord`, `UserProfile`, `TokenTimes`, `NO_PASSWORD`), pure mappers (`UserMapper`)                                                                                                       |
-| `event/`                               | outbox recorders, JetStream consumers, the e-mail command senders (`EmailCommandSender` with its channels `OutboxEmailChannel` and `AfterCommitEmailChannel`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)        |
+| `event/`                               | outbox recorders, JetStream consumers, the e-mail command senders (`EmailCommandSender` with its channel `OutboxEmailChannel`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)        |
 | `config/`                              | `IdentityProperties`, wiring (`NotifyConfig`, ...) and the security set-up: `SecurityConfig` (both filter chains, unchanged), `PasswordSignIn` (`DatabaseUserDetailsService`, `AccountStateAfterPassword`), `TokenAudienceValidators`                      |
 
 `ArchitectureTest` enforces the layer rules (freeze store empty), that nothing but `IdentityApplication` sits in the root,
@@ -393,7 +408,7 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   AC05; services refuse a record of another country with `grant_country_mismatch`, AC04), `lastDay` from today up to 15 months ahead; the grant ends at the start of the next day in Europe/Sofia. Not oneself
   (`cannot_invite_self`). The code is 32 random bytes, single use, 7 days; only its SHA-256 is stored, and the address only as the
   SHA-256 of its trimmed lower-case form. The mail is `notify.email.requested` template `delegation_invitation` (`link` to
-  `<PUBLIC_BASE_URL>/accountant/invitations/accept?code=...`, `date` the last day), after commit, filed under the client's id (the
+  `<PUBLIC_BASE_URL>/accountant/invitations/accept?code=...`, `date` the last day), through the identity outbox (OP21), filed under the client's id (the
   accountant may have no account yet). The answer is the same whether or not the address has an account.
 - **Cancel** `DELETE /v1/delegations/invitations/{id}` (`grant.create` on the invitation record, loaded by `InvitationOwnerLoader`;
   another person's is 404 `invitation_not_found`).
@@ -698,7 +713,7 @@ platform records (no person is known before the lookup; follow-up). Tests: `Data
   approval. The token: `sub` = the support member, roles `[SUPPORT]`, no scopes, the caller's `amr`, `azp`
   `taxfiller-admin`, 30 minutes, claim `bg` `{id, ticket, sub}`. The decision function (`breakGlass` condition) lets it
   read (`case.read`, `document.read`) only records whose owner is `bg.sub`; everything else is refused.
-- The user is mailed `break_glass_opened` (date and a link to `/data-access`) after the commit. Every call and every read
+- The user is mailed `break_glass_opened` (date and a link to `/data-access`) through the identity outbox, in the transaction that opens the session (OP21). Every call and every read
   with the token is a decision record (`audit.decision.v1`), so the user's access history lists the reads.
 - `GET /admin/break-glass/mine` (`breakglass.request`, PV13b): the caller's own requests, newest first, at most 50.
 - `POST /admin/break-glass/{id}/end` (`breakglass.request`, PV13b): the requester ends an opened session early; status
@@ -1062,7 +1077,7 @@ Never the password hash, the second-factor secret, recovery codes or tokens. Own
 
 ## Security notices (U06, U07)
 
-`SecurityNotifier` (`service/`) asks notification-service, through the same after-commit `EmailCommandSender`, for `password_changed`
+`SecurityNotifier` (`service/`) asks notification-service, through the same `EmailCommandSender` and the identity outbox (OP21), for `password_changed`
 (after a completed reset or a change while signed in, G17a), `two_factor_changed` (second factor activated, recovery codes replaced), `sign_in_method_changed`
 (Google linked or unlinked, GS07) and `new_sign_in`. Params are the
 day (Europe/Sofia) and a link to `<publicBaseUrl>/account/security`; never a device, place, address or code. A sign-in counts as new

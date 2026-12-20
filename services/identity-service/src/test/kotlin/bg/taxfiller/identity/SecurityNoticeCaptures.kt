@@ -1,7 +1,9 @@
 package bg.taxfiller.identity
 
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Captures the account-security notices (U06, U07) identity-service would have asked notification-service to send. */
@@ -14,6 +16,9 @@ class CapturingSecurityNotifier : bg.taxfiller.identity.service.SecurityNotifier
     )
 
     val sent = CopyOnWriteArrayList<Sent>()
+
+    /** Per account, whether its last new-device notice was asked for inside a transaction (OP21: the outbox row joins it). */
+    val newSignInInTransaction = ConcurrentHashMap<UUID, Boolean>()
 
     override fun passwordChanged(
         userId: UUID,
@@ -28,6 +33,7 @@ class CapturingSecurityNotifier : bg.taxfiller.identity.service.SecurityNotifier
         email: String,
         at: Instant,
     ) {
+        newSignInInTransaction[userId] = TransactionSynchronizationManager.isActualTransactionActive()
         sent.add(Sent("new_sign_in", userId, email, at))
     }
 

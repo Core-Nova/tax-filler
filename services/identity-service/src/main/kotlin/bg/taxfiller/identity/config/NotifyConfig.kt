@@ -23,7 +23,11 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.time.Clock
 
-/** Wiring for the email command: a lazily connecting publisher, so the service starts without NATS. */
+/**
+ * Wiring for the e-mail command: every identity e-mail notifier (here, `ApprovalLinkConfig`, `BreakGlassConfig`,
+ * `SecurityNoticeConfig`) writes to the identity outbox through [outboxEmailChannel] (OP18, OP21). The lazily connecting
+ * `notifyPublisher` is left for the phone code text and the legal change notices, which publish themselves.
+ */
 @Configuration
 class NotifyConfig {
     @Bean
@@ -33,7 +37,7 @@ class NotifyConfig {
     fun notifyPublisher(props: IdentityProperties): JetStreamCommandPublisher =
         JetStreamCommandPublisher(props.natsUrl, "identity-service", NotifyContract.streamSpec)
 
-    /** OP18: e-mail commands stored in the identity outbox with the change that asks for them; the outbox relay publishes them. */
+    /** OP18, OP21: e-mail commands stored in the identity outbox with the change that asks for them; the outbox relay publishes them. */
     @Bean
     fun outboxEmailChannel(
         @Qualifier("identityOutboxStore") outbox: OutboxStore,
@@ -55,29 +59,25 @@ class NotifyConfig {
 
     @Bean
     fun delegationInvitationNotifier(
-        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): DelegationInvitationNotifier = NotifyDelegationInvitationNotifier(publisher, json, props)
+    ): DelegationInvitationNotifier = NotifyDelegationInvitationNotifier(channel, props)
 
     @Bean
     fun firmInvitationNotifier(
-        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): FirmInvitationNotifier = NotifyFirmInvitationNotifier(publisher, json, props)
+    ): FirmInvitationNotifier = NotifyFirmInvitationNotifier(channel, props)
 
     @Bean
     fun portalInvitationNotifier(
-        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): PortalInvitationNotifier = NotifyPortalInvitationNotifier(publisher, json, props)
+    ): PortalInvitationNotifier = NotifyPortalInvitationNotifier(channel, props)
 
     @Bean
     fun clientClaimNotifier(
-        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): ClientClaimNotifier = NotifyClientClaimNotifier(publisher, json, props)
+    ): ClientClaimNotifier = NotifyClientClaimNotifier(channel, props)
 }

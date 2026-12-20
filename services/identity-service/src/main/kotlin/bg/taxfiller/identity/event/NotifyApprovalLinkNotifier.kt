@@ -2,31 +2,28 @@ package bg.taxfiller.identity.event
 
 import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.service.ApprovalLinkNotifier
-import bg.taxfiller.messaging.CommandPublisher
-import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.LocalDate
 import java.util.UUID
 
-/** [ApprovalLinkNotifier] through the after-commit e-mail command, as every identity mail. */
+/** [ApprovalLinkNotifier] through the identity outbox, in the transaction that stores the link or the code (OP21). */
 class NotifyApprovalLinkNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : ApprovalLinkNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "approval link email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestLink(
         taxpayerId: UUID,
         email: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(LINK_TEMPLATE, taxpayerId, email, mapOf("link" to link, "date" to lastDay.toString()), LINK_REASON)
+    ) = sender.request(LINK_TEMPLATE, taxpayerId, email, mapOf("link" to link, "date" to lastDay.toString()), LINK_REASON)
 
     override fun requestCode(
         taxpayerId: UUID,
         email: String,
         code: String,
-    ) = sender.requestAfterCommit(CODE_TEMPLATE, taxpayerId, email, mapOf("code" to code), CODE_REASON)
+    ) = sender.request(CODE_TEMPLATE, taxpayerId, email, mapOf("code" to code), CODE_REASON)
 
     companion object {
         const val LINK_TEMPLATE = "client_approval_request"

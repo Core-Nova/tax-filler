@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.entity.ApprovalLinkEntity
+import bg.taxfiller.identity.event.EmailCommandChannel
 import bg.taxfiller.identity.event.NotifyApprovalLinkNotifier
 import bg.taxfiller.identity.model.ApprovalToken
 import bg.taxfiller.identity.repository.ApprovalLinkRepository
@@ -10,8 +11,6 @@ import bg.taxfiller.identity.service.ApprovalLinkNotifier
 import bg.taxfiller.identity.service.ApprovalLinkStores
 import bg.taxfiller.identity.service.ApprovalTokenIssuer
 import bg.taxfiller.identity.service.SecretCipher
-import bg.taxfiller.messaging.JetStreamCommandPublisher
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -33,10 +32,9 @@ class ApprovalLinkConfig {
 
     @Bean
     fun approvalLinkNotifier(
-        @Qualifier("notifyPublisher") publisher: JetStreamCommandPublisher,
-        json: ObjectMapper,
+        @Qualifier("outboxEmailChannel") channel: EmailCommandChannel,
         props: IdentityProperties,
-    ): ApprovalLinkNotifier = NotifyApprovalLinkNotifier(publisher, json, props)
+    ): ApprovalLinkNotifier = NotifyApprovalLinkNotifier(channel, props)
 
     @Bean
     fun approvalLinkStores(

@@ -7,8 +7,6 @@ import bg.taxfiller.identity.service.FirmInvitationNotifier
 import bg.taxfiller.identity.service.PasswordResetNotifier
 import bg.taxfiller.identity.service.PortalInvitationNotifier
 import bg.taxfiller.identity.service.VerificationNotifier
-import bg.taxfiller.messaging.CommandPublisher
-import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.LocalDate
 import java.util.UUID
 
@@ -29,7 +27,7 @@ class NotifyVerificationNotifier(
         email: String,
         link: String,
         reason: String,
-    ) = sender.requestAfterCommit(TEMPLATE, userId, email, mapOf("link" to link), reason)
+    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to link), reason)
 
     private companion object {
         const val TEMPLATE = "verify_email"
@@ -47,7 +45,7 @@ class NotifyPasswordResetNotifier(
         userId: UUID,
         email: String,
         link: String,
-    ) = sender.requestAfterCommit(TEMPLATE, userId, email, mapOf("link" to link), REASON)
+    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to link), REASON)
 
     companion object {
         const val TEMPLATE = "password_reset"
@@ -55,19 +53,19 @@ class NotifyPasswordResetNotifier(
     }
 }
 
+/** `delegation_invitation` (link, last day) through the identity outbox, in the transaction that stores the invitation (OP21). */
 class NotifyDelegationInvitationNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : DelegationInvitationNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "delegation invitation email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestInvitation(
         clientUserId: UUID,
         email: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(TEMPLATE, clientUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+    ) = sender.request(TEMPLATE, clientUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
 
     companion object {
         const val TEMPLATE = "delegation_invitation"
@@ -75,19 +73,19 @@ class NotifyDelegationInvitationNotifier(
     }
 }
 
+/** `firm_invitation` (link, last day) through the identity outbox, in the transaction that stores the invitation (OP21). */
 class NotifyFirmInvitationNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : FirmInvitationNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "firm invitation email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestInvitation(
         inviterUserId: UUID,
         email: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+    ) = sender.request(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
 
     companion object {
         const val TEMPLATE = "firm_invitation"
@@ -95,19 +93,19 @@ class NotifyFirmInvitationNotifier(
     }
 }
 
+/** `portal_invitation` (link, last day) through the identity outbox, in the transaction that stores the invitation (OP21). */
 class NotifyPortalInvitationNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : PortalInvitationNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "portal invitation email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestInvitation(
         inviterUserId: UUID,
         email: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+    ) = sender.request(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
 
     companion object {
         const val TEMPLATE = "portal_invitation"
@@ -115,19 +113,19 @@ class NotifyPortalInvitationNotifier(
     }
 }
 
+/** `client_claim_invitation` (link, last day) through the identity outbox, in the transaction that stores the invitation (OP21). */
 class NotifyClientClaimNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : ClientClaimNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "client claim email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestClaim(
         inviterUserId: UUID,
         email: String,
         link: String,
         lastDay: LocalDate,
-    ) = sender.requestAfterCommit(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
+    ) = sender.request(TEMPLATE, inviterUserId, email, mapOf("link" to link, "date" to lastDay.toString()), REASON)
 
     companion object {
         const val TEMPLATE = "client_claim_invitation"

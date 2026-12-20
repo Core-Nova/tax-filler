@@ -91,6 +91,8 @@ class SignInService(
     private val notices: SecurityNotifier,
     private val clock: Clock,
 ) {
+    /** One transaction, so the sign-in time, the device and the new-device notice (an outbox row, OP21) are stored together. */
+    @Transactional
     fun completed(
         userId: UUID,
         userAgent: String? = null,
