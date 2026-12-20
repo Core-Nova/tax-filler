@@ -8,6 +8,8 @@ WORKDIR /src
 COPY gradlew settings.gradle.kts ./
 COPY gradle ./gradle
 COPY buildSrc ./buildSrc
+# the convention plugin reads the coverage minimums from here (TP03)
+COPY docs/engineering/service-types.yaml ./docs/engineering/service-types.yaml
 RUN sed -i 's/\r$//' gradlew && chmod +x gradlew && ./gradlew --version
 
 # 2. Shared libraries (every service may depend on them), the country adapters this service loads
