@@ -63,6 +63,7 @@ class BudgetAlertsTest {
         subject.check(caller, job, BigDecimal("8.00"))
         val command = sent().single()
         command.eventKey shouldBe "work.budget.warning"
+        command.recipientAudience shouldBe "member"
         command.recipientIds shouldBe listOf(preparer, reviewer)
         command.refs shouldBe mapOf("jobId" to job.id.toString(), "percent" to "80")
     }
@@ -77,6 +78,7 @@ class BudgetAlertsTest {
     fun `a hundred per cent is exceeded`() {
         subject.check(caller, job(), BigDecimal("10"))
         sent().single().eventKey shouldBe "work.budget.exceeded"
+        sent().single().recipientAudience shouldBe "member"
     }
 
     @Test

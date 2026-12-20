@@ -224,6 +224,7 @@ class ThreadMessageTest : ConversationTestBase() {
         val asked = outboxWhere(NotifyContract.REQUESTED, "firmId", firm).filter { it["refs"]["messageId"].asText() == written.id }
         asked.size shouldBe 1
         asked[0]["eventKey"].asText() shouldBe "conversation.chat_message"
+        asked[0]["recipientAudience"].asText() shouldBe "contact"
         asked[0]["recipientIds"].map { it.asText() }.toSet() shouldBe setOf(first.sub, second.sub)
         asked[0]["refs"]["clientId"].asText() shouldBe client
         asked[0]["refs"]["threadId"].asText() shouldBe written.body!!["data"]["threadId"].asText()

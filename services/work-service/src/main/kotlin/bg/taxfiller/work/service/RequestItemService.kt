@@ -2,6 +2,7 @@ package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.DocumentEvents
 import bg.taxfiller.messaging.DocumentReceived
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
@@ -112,7 +113,10 @@ class RequestItemService(
             val clientId = current.clientId!!
             val recipients = portal.contacts(caller.firmId, clientId, UPLOAD)
             val refs = mapOf(REQUEST_ID to current.id.toString(), CLIENT_ID to clientId.toString())
-            events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, REMINDER_KEY, recipients, refs))
+            events.notifyRequested(
+                caller.eventActorId,
+                NotifyCommand(caller.firmId, REMINDER_KEY, recipients, refs, RecipientAudience.CONTACT),
+            )
         }
     }
 

@@ -86,8 +86,19 @@ class EventContractTest {
     fun `the notify and create-task commands match the catalogue`() {
         recorder.notifyRequested(
             actor,
-            NotifyCommand(firm, "conversation.mention", listOf(id().toString()), mapOf("threadId" to id().toString())),
+            NotifyCommand(firm, "conversation.mention", listOf(id().toString()), mapOf("threadId" to id().toString()), "member"),
         )
+        recorder.notifyRequested(
+            actor,
+            NotifyCommand(firm, "conversation.chat_message", listOf(id().toString()), mapOf("threadId" to id().toString()), "contact"),
+        )
+        recorder.notifyRequested(
+            actor,
+            NotifyCommand(firm, "conversation.client_message", listOf(id().toString()), mapOf("threadId" to id().toString()), "member"),
+        )
+        sent
+            .filter { it.first == "notify.requested" }
+            .map { json.readTree(it.second)["recipientAudience"].asText() } shouldBe listOf("member", "contact", "member")
         val ref = "conversation:triage-item:${id()}"
         recorder.taskRequested(actor, TaskCommand(firm, id(), ref, id(), id(), id(), LocalDate.of(2027, 2, 1), true))
         recorder.taskRequested(null, TaskCommand(firm, id(), ref, null, null, null, null, false))

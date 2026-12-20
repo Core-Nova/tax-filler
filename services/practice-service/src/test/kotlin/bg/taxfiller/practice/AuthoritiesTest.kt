@@ -233,6 +233,7 @@ class AuthoritiesTest : PracticeTestBase() {
         sweep.runOn(today.plusDays(1))
         val first = notices("poaId", poa.id).single()
         first["eventKey"].asText() shouldBe "practice.poa.expiring_30"
+        first["recipientAudience"].asText() shouldBe "member"
         first["recipientIds"].map { it.asText() } shouldContainExactlyInAnyOrder listOf(s.lead.sub, holder.sub)
         first["refs"]["clientId"].asText() shouldBe s.clientId
         first.toString() shouldNotContain "Example"
@@ -304,6 +305,7 @@ class AuthoritiesTest : PracticeTestBase() {
         sweep.runOn(today())
         val sent = notices("kepId", kep.id).single()
         sent["eventKey"].asText() shouldBe "practice.kep.expiring_7"
+        sent["recipientAudience"].asText() shouldBe "member"
         sent["recipientIds"].map { it.asText() } shouldContainExactly listOf(holder.sub)
         notices("kepId", goneKep.id).size shouldBe 0
         notices("poaId", revoked.id).size shouldBe 0

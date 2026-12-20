@@ -103,12 +103,13 @@ interface PracticeEventRecorder {
         status: String,
     )
 
-    /** The command `notify.requested` (AF33: an expiring power of attorney or KEP); [recipientIds] are member account ids, [refs] ids only. */
+    /** The command `notify.requested` (AF33: an expiring power of attorney or KEP); [recipientIds] are account ids of one [recipientAudience] (V27, `member` or `contact`, the key's), [refs] ids only. */
     fun notifyRequested(
         firmId: UUID,
         eventKey: String,
         recipientIds: List<String>,
         refs: Map<String, String>,
+        recipientAudience: String,
     )
 
     /** What a record is called now, for the global search (AX12): its `label` is the name as practice shows it, never a sealed field. */
@@ -291,9 +292,10 @@ class OutboxPracticeEventRecorder(
         eventKey: String,
         recipientIds: List<String>,
         refs: Map<String, String>,
+        recipientAudience: String,
     ) {
         val id = UUID.randomUUID()
-        val payload = NotifyRequested(id, clock.instant(), firmId, null, eventKey, recipientIds, refs)
+        val payload = NotifyRequested(id, clock.instant(), firmId, null, eventKey, recipientIds, refs, recipientAudience)
         outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(payload), clock.instant())
     }
 

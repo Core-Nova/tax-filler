@@ -188,6 +188,7 @@ class FeeLetterTest : PracticeTestBase() {
         val notices = s.notices(draft.id)
         notices.size shouldBe 1
         notices[0]["recipientIds"].map { it.asText() } shouldContainExactly listOf(s.account)
+        notices[0]["recipientAudience"].asText() shouldBe "contact"
         notices[0]["refs"]
             .fieldNames()
             .asSequence()

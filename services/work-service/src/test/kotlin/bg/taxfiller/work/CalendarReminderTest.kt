@@ -51,6 +51,8 @@ class CalendarReminderTest : CalendarTestBase() {
             listOf(organiser.sub, accepted.sub)
         sent.first { it["eventKey"].asText() == "work.meeting.reminder_contact" }["recipientIds"].map { it.asText() } shouldBe
             listOf(contact.sub)
+        sent.associate { it["eventKey"].asText() to it["recipientAudience"].asText() } shouldBe
+            mapOf("work.meeting.reminder" to "member", "work.meeting.reminder_contact" to "contact")
         sent.forEach {
             it["refs"].properties().map { (k, _) -> k } shouldBe listOf("meetingId")
             it.toString() shouldNotContain "Private title"

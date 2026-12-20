@@ -101,6 +101,7 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         due[0]["clientId"].asText() shouldBe file.body!!["data"]["clientId"].asText()
         val notice = notifications(file.id).single()
         notice["eventKey"].asText() shouldBe "compliance.aml.rereview_due"
+        notice["recipientAudience"].asText() shouldBe "member"
         notice["recipientIds"].map { it.asText() } shouldContainExactlyInAnyOrder listOf(preparer.sub, reviewer.sub)
         notice["refs"].fieldNames().asSequence().toList() shouldContainExactlyInAnyOrder listOf("amlFileId", "clientId")
         get("aml-files/${file.id}", preparer).body!!["status"]["key"].asText() shouldBe "approved"

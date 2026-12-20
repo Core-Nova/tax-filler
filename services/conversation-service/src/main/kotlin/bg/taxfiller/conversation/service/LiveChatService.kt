@@ -11,6 +11,7 @@ import bg.taxfiller.conversation.model.StoredRecord
 import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.repository.ChatReadStore
 import bg.taxfiller.conversation.repository.ChatReader
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.web.NotFoundException
 import java.time.Clock
 import java.time.Instant
@@ -113,7 +114,10 @@ class LiveChatService(
         }
         val lead = ports.leads.leadOf(caller.firmId, clientId) ?: return
         val refs = mapOf("messageId" to message.id.toString(), "threadId" to thread.id.toString(), "clientId" to clientId.toString())
-        ports.notices.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, CLIENT_MESSAGE, listOf(lead), refs))
+        ports.notices.notifyRequested(
+            caller.eventActorId,
+            NotifyCommand(caller.firmId, CLIENT_MESSAGE, listOf(lead), refs, RecipientAudience.MEMBER),
+        )
     }
 
     private fun viewOf(

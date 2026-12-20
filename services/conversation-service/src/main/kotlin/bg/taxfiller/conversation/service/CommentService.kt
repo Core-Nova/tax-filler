@@ -18,6 +18,7 @@ import bg.taxfiller.conversation.model.StoredComment
 import bg.taxfiller.conversation.model.ValidationFailedException
 import bg.taxfiller.conversation.repository.CommentStore
 import bg.taxfiller.conversation.repository.MemberDirectory
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
@@ -204,7 +205,10 @@ class CommentService(
         val recipients = mentioned.filter { it != comment.authorId }
         if (recipients.isEmpty()) return
         val refs = mapOf("commentId" to comment.id.toString(), "record" to comment.record)
-        effects.events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, MENTION_EVENT, recipients, refs))
+        effects.events.notifyRequested(
+            caller.eventActorId,
+            NotifyCommand(caller.firmId, MENTION_EVENT, recipients, refs, RecipientAudience.MEMBER),
+        )
     }
 
     private fun readable(

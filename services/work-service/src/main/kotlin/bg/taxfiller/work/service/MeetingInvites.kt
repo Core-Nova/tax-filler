@@ -5,6 +5,7 @@ import bg.taxfiller.messaging.InviteAttendee
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.work.model.AttendeeKind
 import bg.taxfiller.work.model.CalendarMeeting
 import bg.taxfiller.work.model.Response
@@ -98,7 +99,8 @@ class MeetingInvites(
         recipients
             .groupBy({ it.kind }, { it.accountId })
             .forEach { (kind, ids) ->
-                val key = if (kind == AttendeeKind.CONTACT) REMINDER_CONTACT else REMINDER_MEMBER
+                val contact = kind == AttendeeKind.CONTACT
+                val key = if (contact) REMINDER_CONTACT else REMINDER_MEMBER
                 val id = UUID.randomUUID()
                 val command =
                     NotifyRequested(
@@ -109,6 +111,7 @@ class MeetingInvites(
                         key,
                         ids.sorted(),
                         mapOf("meetingId" to meeting.id.toString()),
+                        if (contact) RecipientAudience.CONTACT else RecipientAudience.MEMBER,
                     )
                 outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(command), clock.instant())
             }

@@ -59,6 +59,7 @@ class CommentTest : ConversationTestBase() {
         val sent = notifications(first.id)
         sent.size shouldBe 1
         sent[0]["eventKey"].asText() shouldBe "conversation.mention"
+        sent[0]["recipientAudience"].asText() shouldBe "member"
         sent[0]["recipientIds"].map { it.asText() } shouldContainExactly listOf(colleague.sub)
         sent[0]["refs"]["record"].asText() shouldBe record
         sent[0].toString() shouldNotContain "Example note"

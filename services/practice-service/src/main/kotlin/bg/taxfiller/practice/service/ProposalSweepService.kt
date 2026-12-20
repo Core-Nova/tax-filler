@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.service
 
 import bg.taxfiller.common.CurrencyCalendar
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.Actor
 import bg.taxfiller.practice.model.FeatureFlags
@@ -126,7 +127,7 @@ class ProposalSweepService(
         val accounts = flow.portalAccounts(firm, proposal.clientId)
         if (accounts.isEmpty() || !flow.markSlot(firm, proposal.id, slot, clock.instant())) return 0
         val refs = mapOf(PROPOSAL_ID to proposal.id.toString(), CLIENT_ID to proposal.clientId.toString())
-        parts.events.notifyRequested(firm, REMINDER, accounts, refs)
+        parts.events.notifyRequested(firm, REMINDER, accounts, refs, RecipientAudience.CONTACT)
         return 1
     }
 
@@ -189,7 +190,7 @@ class ProposalSweepService(
         refs: Map<String, String>,
     ) {
         val lead = flow.leadOf(firm, clientId)?.takeIf { it.isNotBlank() && parts.projection.isActiveMember(firm, it) } ?: return
-        parts.events.notifyRequested(firm, key, listOf(lead), refs)
+        parts.events.notifyRequested(firm, key, listOf(lead), refs, RecipientAudience.MEMBER)
     }
 
     companion object {

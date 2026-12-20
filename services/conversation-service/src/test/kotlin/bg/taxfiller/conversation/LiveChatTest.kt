@@ -91,6 +91,7 @@ class LiveChatTest : ConversationTestBase() {
             }
         notices.size shouldBe 1
         notices[0]["recipientIds"].map { it.asText() } shouldBe listOf(lead.sub)
+        notices[0]["recipientAudience"].asText() shouldBe "member"
         notices[0]["refs"]["threadId"].asText() shouldBe threadId
         notices[0]["refs"]["clientId"].asText() shouldBe client
         notices[0].toString() shouldNotContain "Example question text"

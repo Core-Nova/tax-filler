@@ -113,6 +113,7 @@ class AutomationTest : WorkTestBase() {
         val sent = outboxWhere(NotifyContract.REQUESTED, "eventKey", "work.example").filter { it["firmId"].asText() == firm }
         sent.size shouldBe 1
         sent[0]["recipientIds"].map { it.asText() } shouldContainExactly listOf(preparer.sub)
+        sent[0]["recipientAudience"].asText() shouldBe "member"
         sent[0]["refs"]["jobId"].asText() shouldBe job.id
         sent[0]["refs"]["automationId"].asText() shouldBe automation.id
         sent[0].toString().contains("Example Secret Title") shouldBe false

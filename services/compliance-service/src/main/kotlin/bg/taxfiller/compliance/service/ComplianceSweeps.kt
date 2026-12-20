@@ -13,6 +13,7 @@ import bg.taxfiller.compliance.repository.InactiveMembers
 import bg.taxfiller.compliance.repository.ReminderStore
 import bg.taxfiller.compliance.repository.SweepReader
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.RecipientAudience
 import java.time.LocalDate
 import java.util.UUID
 
@@ -93,7 +94,7 @@ class ReviewReminderService(
         val recipients = people - ports.inactive.among(file.firmId, people)
         if (recipients.isEmpty()) return
         val refs = mapOf(AML_FILE_ID to file.id.toString(), CLIENT_ID to file.clientId.toString())
-        events.notifyRequested(null, NotifyCommand(file.firmId, REREVIEW_EVENT, recipients, refs))
+        events.notifyRequested(null, NotifyCommand(file.firmId, REREVIEW_EVENT, recipients, refs, RecipientAudience.MEMBER))
     }
 
     companion object {

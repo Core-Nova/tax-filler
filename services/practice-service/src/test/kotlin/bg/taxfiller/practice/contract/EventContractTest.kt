@@ -83,7 +83,14 @@ class EventContractTest {
         recorder.searchDocUpserted(firm, actor, doc)
         recorder.searchDocUpserted(firm, null, doc.copy(state = null, label = null))
         recorder.searchDocRemoved(firm, actor, doc)
-        recorder.notifyRequested(firm, "practice.poa.expiring", listOf(id().toString()), mapOf("poaId" to id().toString()))
+        recorder.notifyRequested(firm, "practice.poa.expiring_7", listOf(id().toString()), mapOf("poaId" to id().toString()), "member")
+        recorder.notifyRequested(
+            firm,
+            "practice.proposal.reminder",
+            listOf(id().toString()),
+            mapOf("proposalId" to id().toString()),
+            "contact",
+        )
         assertAllValid(SearchEvents.DOC_UPSERTED, SearchEvents.DOC_REMOVED, "notify.requested")
     }
 

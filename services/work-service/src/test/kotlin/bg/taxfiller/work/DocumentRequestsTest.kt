@@ -176,6 +176,7 @@ class DocumentRequestsTest : WorkTestBase() {
         reminders.sweep() shouldBe 1
         remindedFor(first.id).size shouldBe 1
         remindedFor(first.id)[0]["recipientIds"].map { it.asText() } shouldContainExactly listOf(uploader.sub)
+        remindedFor(first.id)[0]["recipientAudience"].asText() shouldBe "contact"
         remindedFor(first.id)[0].toString() shouldNotContain "November"
         remindedFor(second.id).size shouldBe 0
         reminders.sweep() shouldBe 0

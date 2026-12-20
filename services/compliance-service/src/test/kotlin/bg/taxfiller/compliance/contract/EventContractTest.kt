@@ -58,8 +58,15 @@ class EventContractTest {
     fun `the notify command matches the catalogue`() {
         recorder.notifyRequested(
             actor,
-            NotifyCommand(firm, "compliance.aml.rereview_due", listOf(id().toString()), mapOf("amlFileId" to id().toString())),
+            NotifyCommand(
+                firm,
+                "compliance.aml.rereview_due",
+                listOf(id().toString()),
+                mapOf("amlFileId" to id().toString()),
+                "member",
+            ),
         )
+        json.readTree(sent.single { it.first == "notify.requested" }.second)["recipientAudience"].asText() shouldBe "member"
         assertAllValid("notify.requested")
     }
 

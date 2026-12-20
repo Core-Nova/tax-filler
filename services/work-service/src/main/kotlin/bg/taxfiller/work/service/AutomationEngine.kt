@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.CreateFromTemplate
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.work.entity.AutomationRunRow
 import bg.taxfiller.work.entity.DueRun
@@ -193,10 +194,19 @@ class AutomationEngine(
         if (recipients.isEmpty()) return false
         val refs = facts.filterKeys { it.endsWith(ID_SUFFIX) && it != ACTOR_ID } + (AUTOMATION_ID to rule.id.toString())
         val id = UUID.randomUUID()
-        val command = NotifyRequested(id, now, rule.firmId, null, params.path(AutomationRules.EVENT_KEY).asText(), recipients, refs)
+        val key = params.path(AutomationRules.EVENT_KEY).asText()
+        val command = NotifyRequested(id, now, rule.firmId, null, key, recipients, refs, audienceOf(params))
         ports.outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(command), now)
         return true
     }
+
+    /** V27: who the recipients are is the rule's own choice (`recipients`), so the audience is declared from it. */
+    private fun audienceOf(params: JsonNode): String? =
+        when (params.path(AutomationRules.RECIPIENTS).asText()) {
+            AutomationRules.JOB_MEMBERS -> RecipientAudience.MEMBER
+            AutomationRules.CLIENT_CONTACTS -> RecipientAudience.CONTACT
+            else -> null
+        }
 
     private fun recipientsOf(
         firmId: UUID,

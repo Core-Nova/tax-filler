@@ -16,6 +16,7 @@ import bg.taxfiller.conversation.model.StoredRecord
 import bg.taxfiller.conversation.model.ThreadKind
 import bg.taxfiller.conversation.model.ValidationFailedException
 import bg.taxfiller.conversation.repository.PortalContacts
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -167,7 +168,10 @@ class MessageService(
         val recipients = parts.chat.contacts.of(caller.firmId, clientId)
         if (recipients.isEmpty()) return
         val refs = mapOf("messageId" to message.id.toString(), "threadId" to thread.id.toString(), "clientId" to clientId.toString())
-        parts.chat.events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, CHAT_MESSAGE, recipients, refs))
+        parts.chat.events.notifyRequested(
+            caller.eventActorId,
+            NotifyCommand(caller.firmId, CHAT_MESSAGE, recipients, refs, RecipientAudience.CONTACT),
+        )
         parts.chat.feedback.request(FeedbackSubject(caller.firmId, clientId, FeedbackKinds.MESSAGE, message.id, caller.sub))
     }
 

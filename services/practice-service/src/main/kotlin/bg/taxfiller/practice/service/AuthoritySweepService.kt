@@ -1,5 +1,6 @@
 package bg.taxfiller.practice.service
 
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.Authorities
 import bg.taxfiller.practice.model.ExpiryThreshold
@@ -62,7 +63,7 @@ class AuthoritySweepService(
         if (!parts.alerts.markSent(firm, item, threshold.code, clock.instant())) return false
         val idRef = (if (item.type == POA) POA_ID else KEP_ID) to item.id.toString()
         val refs = mapOf(idRef) + clientRef(item)
-        parts.events.notifyRequested(firm, "practice.${item.type}.expiring_${threshold.code}", recipients, refs)
+        parts.events.notifyRequested(firm, "practice.${item.type}.expiring_${threshold.code}", recipients, refs, RecipientAudience.MEMBER)
         return true
     }
 

@@ -16,12 +16,16 @@ data class AmlFileFacts(
     val rating: String?,
 )
 
-/** A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only. */
+/**
+ * A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only.
+ * [recipientAudience] (V27, `member` or `contact`) is the one audience of all the recipients and must be the key's.
+ */
 data class NotifyCommand(
     val firmId: UUID,
     val eventKey: String,
     val recipientIds: List<String>,
     val refs: Map<String, String>,
+    val recipientAudience: String? = null,
 )
 
 /**
@@ -64,7 +68,17 @@ class OutboxComplianceEventRecorder(
         command: NotifyCommand,
     ) {
         val id = UUID.randomUUID()
-        val payload = NotifyRequested(id, clock.instant(), command.firmId, actorId, command.eventKey, command.recipientIds, command.refs)
+        val payload =
+            NotifyRequested(
+                id,
+                clock.instant(),
+                command.firmId,
+                actorId,
+                command.eventKey,
+                command.recipientIds,
+                command.refs,
+                command.recipientAudience,
+            )
         outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(payload), clock.instant())
     }
 }

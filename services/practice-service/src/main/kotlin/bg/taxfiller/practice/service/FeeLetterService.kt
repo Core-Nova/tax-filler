@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.service
 
 import bg.taxfiller.common.CurrencyCalendar
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.FeeLetter
 import bg.taxfiller.practice.repository.FeeLetterRepository
@@ -62,7 +63,7 @@ class FeeLetterService(
         val sent = letters.markSent(subject.firmId, subject.proposalId, subject.at) ?: return
         val accounts = flow.portalAccounts(subject.firmId, subject.clientId)
         if (accounts.isEmpty()) return
-        events.notifyRequested(subject.firmId, NOTIFY_KEY, accounts, refsOf(sent))
+        events.notifyRequested(subject.firmId, NOTIFY_KEY, accounts, refsOf(sent), RecipientAudience.CONTACT)
     }
 
     /** Writes the draft from the proposal's data; false when no line's fee changed (then there is no letter). */

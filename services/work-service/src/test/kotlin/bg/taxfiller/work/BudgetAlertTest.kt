@@ -30,6 +30,7 @@ class BudgetAlertTest : WorkTestBase() {
         val warning = alerts(firm, "work.budget.warning", job.id).single()
         warning["recipientIds"].map { it.asText() }.toSet() shouldBe setOf(me.sub, partner.sub)
         warning["refs"]["percent"].asText() shouldBe "80"
+        warning["recipientAudience"].asText() shouldBe "member"
         warning.toString() shouldNotContain "hours"
         log(me, job.id, 30) shouldBe 201
         alerts(firm, "work.budget.warning", job.id).size shouldBe 1

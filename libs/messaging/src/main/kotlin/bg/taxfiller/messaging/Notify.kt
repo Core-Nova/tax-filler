@@ -1,5 +1,6 @@
 package bg.taxfiller.messaging
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -38,9 +39,20 @@ data class EmailRequested(
     val reason: String,
 )
 
+/** The codes of `NotifyRequested.recipientAudience` (V27): who all the recipients of one command are. */
+object RecipientAudience {
+    /** A firm member. */
+    const val MEMBER = "member"
+
+    /** A client's portal contact. */
+    const val CONTACT = "contact"
+}
+
 /**
  * Payload of the command `notify.requested`: notify [recipientIds] (account ids) by [eventKey] (a template or rule
- * code). [refs] holds ids only, never a name, a title or an amount.
+ * code). [refs] holds ids only, never a name, a title or an amount. [recipientAudience] (V27, optional: [RecipientAudience]
+ * `member` or `contact`, one value for every recipient; a command that reaches both is two commands) lets
+ * notification-service check the key's audience; it is left out of the JSON when null.
  */
 data class NotifyRequested(
     val eventId: UUID,
@@ -50,6 +62,8 @@ data class NotifyRequested(
     val eventKey: String,
     val recipientIds: List<String>,
     val refs: Map<String, String>,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val recipientAudience: String? = null,
 )
 
 /** One invited person as the invitation lists them: the account id and the answer so far (`needs_action`, `accepted`, `declined`, `tentative`). */

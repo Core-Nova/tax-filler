@@ -210,6 +210,7 @@ class ProposalFlowTest : PracticeTestBase() {
         expired.body!!["status"]["key"].asText() shouldBe "expired"
         s.notices("practice.proposal.expired", proposal.id).single()["recipientIds"].map { it.asText() } shouldContainExactly
             listOf(s.lead.sub)
+        s.notices("practice.proposal.expired", proposal.id).single()["recipientAudience"].asText() shouldBe "member"
         portal("proposals/${proposal.id}", s.contactToken).body!!["open"].asBoolean() shouldBe false
         move("proposals/${proposal.id}", s.lead, expired.ifMatch(), "draft").status shouldBe 200
     }
@@ -238,6 +239,7 @@ class ProposalFlowTest : PracticeTestBase() {
         }
         val first = s.notices("practice.proposal.reminder", proposal.id)[0]
         first["recipientIds"].map { it.asText() } shouldContainExactly listOf(s.account)
+        first["recipientAudience"].asText() shouldBe "contact"
         first.toString() shouldNotContain "Bookkeeping"
         val other = s.sent()
         s.backdate(other.id, 7)
@@ -292,6 +294,7 @@ class ProposalFlowTest : PracticeTestBase() {
         draft["data"]["lines"][0]["previousFee"]["amount"].asText() shouldBe "150.00"
         s.notices("practice.proposal.renewal_ready", draft["id"].asText()).single()["recipientIds"].map { it.asText() } shouldContainExactly
             listOf(s.lead.sub)
+        s.notices("practice.proposal.renewal_ready", draft["id"].asText()).single()["recipientAudience"].asText() shouldBe "member"
 
         val changed =
             read(

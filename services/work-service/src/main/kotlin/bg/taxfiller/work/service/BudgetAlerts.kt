@@ -1,5 +1,6 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.work.event.NotifyCommand
 import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.Caller
@@ -76,7 +77,7 @@ class BudgetAlerts(
         if (recipients.isEmpty()) return
         val key = if (top >= HUNDRED_PERCENT) EXCEEDED else WARNING
         val refs = mapOf("jobId" to job.id.toString(), "percent" to top.toString())
-        events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, key, recipients, refs))
+        events.notifyRequested(caller.eventActorId, NotifyCommand(caller.firmId, key, recipients, refs, RecipientAudience.MEMBER))
     }
 
     companion object {
