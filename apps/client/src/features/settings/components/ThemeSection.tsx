@@ -1,5 +1,10 @@
 import { View } from 'react-native';
 import { AnswerTile } from '../../../components/AnswerTile';
+import {
+  RememberedNote,
+  keepsChoiceInBrowser,
+  rememberedNoteId,
+} from '../../../components/RememberedNote';
 import { Text } from '../../../components/ui';
 import type { MessageKey } from '../../../i18n/messages';
 import { useColors, useI18n, useTheme } from '../../../providers';
@@ -21,6 +26,7 @@ export function ThemeSection() {
         style={{ gap: space.sm }}
         accessibilityRole="radiogroup"
         accessibilityLabel={t('theme.title')}
+        aria-describedby={keepsChoiceInBrowser() ? rememberedNoteId('theme') : undefined}
       >
         {THEME_MODES.map((m) => (
           <AnswerTile
@@ -32,6 +38,7 @@ export function ThemeSection() {
           />
         ))}
       </View>
+      <RememberedNote control="theme" />
     </View>
   );
 }

@@ -9,6 +9,7 @@ export const themeMessages = {
     'theme.system': 'Като устройството',
     'theme.light': 'Светъл',
     'theme.dark': 'Тъмен',
+    'storage.rememberedNote': 'Изборът се помни на това устройство.',
   },
   en: {
     'theme.title': 'Appearance',
@@ -16,5 +17,6 @@ export const themeMessages = {
     'theme.system': 'Same as device',
     'theme.light': 'Light',
     'theme.dark': 'Dark',
+    'storage.rememberedNote': 'Your choice is remembered on this device.',
   },
 } as const;

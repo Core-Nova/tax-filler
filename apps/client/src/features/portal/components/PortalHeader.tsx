@@ -1,4 +1,9 @@
 import { Image, ScrollView, View } from 'react-native';
+import {
+  RememberedNote,
+  keepsChoiceInBrowser,
+  rememberedNoteId,
+} from '../../../components/RememberedNote';
 import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -70,6 +75,7 @@ export function EntityPicker() {
         horizontal
         accessibilityRole="radiogroup"
         aria-labelledby="portal-entity-label"
+        aria-describedby={keepsChoiceInBrowser() ? rememberedNoteId('portal-entity') : undefined}
         contentContainerStyle={{ gap: space.sm }}
       >
         {entities.map((e) => (
@@ -82,6 +88,7 @@ export function EntityPicker() {
           />
         ))}
       </ScrollView>
+      <RememberedNote control="portal-entity" />
     </View>
   );
 }

@@ -9,6 +9,7 @@ import { SignOutAction } from '../src/components/SignOutAction';
 import { ConfirmDialog, DangerAction } from '../src/components/ConfirmDialog';
 import { DocumentTile } from '../src/components/DocumentTile';
 import { FixItCard } from '../src/components/FixItCard';
+import { RememberedNote } from '../src/components/RememberedNote';
 import { RepeaterTile } from '../src/components/RepeaterTile';
 import { ShortcutsDialog } from '../src/components/ShortcutsHost';
 import { SkipToMain } from '../src/components/SkipToMain';
@@ -53,6 +54,7 @@ const MINIMAL: Record<string, () => ReactElement> = {
       onRemove={() => Promise.resolve()}
     />
   ),
+  RememberedNote: () => <RememberedNote control="x" />,
   SignOutAction: () => <SignOutAction onSignOut={noop} />,
   ShortcutsDialog: () => <ShortcutsDialog visible onClose={noop} />,
   SkipToMain: () => <SkipToMain />,
