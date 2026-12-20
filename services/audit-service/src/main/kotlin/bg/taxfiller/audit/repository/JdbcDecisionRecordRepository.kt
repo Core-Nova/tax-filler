@@ -87,6 +87,9 @@ class JdbcDecisionRecordRepository(
                 """
                 select * from decision_record
                 where (subject = ? or owner = ?) and coalesce(actor, subject) <> ?
+                  and service <> all(string_to_array(?, ','))
+                  and permission <> all(string_to_array(?, ','))
+                  and resource_type <> all(string_to_array(?, ','))
                   and (?::timestamptz is null or (decided_at, decision_id) < (?::timestamptz, ?::uuid))
                 order by decided_at desc, decision_id desc
                 limit ?
@@ -95,6 +98,9 @@ class JdbcDecisionRecordRepository(
                 query.subject,
                 query.subject,
                 query.subject,
+                listParam(query.exclude.services),
+                listParam(query.exclude.permissions),
+                listParam(query.exclude.resourceTypes),
                 query.beforeTime?.let(Timestamp::from),
                 query.beforeTime?.let(Timestamp::from),
                 query.beforeId,
@@ -169,6 +175,12 @@ class JdbcDecisionRecordRepository(
             .sql("delete from erased_subject where erased_at < ?")
             .param(Timestamp.from(cutoff))
             .update()
+
+    /** A set of codes as one comma-separated parameter for `string_to_array` (empty: an empty array, nothing left out). */
+    private fun listParam(values: Set<String>): String {
+        require(values.none { ',' in it }) { "a code to leave out holds a comma" }
+        return values.sorted().joinToString(",")
+    }
 
     private fun entity(rs: ResultSet): DecisionRecordEntity =
         DecisionRecordEntity(

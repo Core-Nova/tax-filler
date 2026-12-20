@@ -28,6 +28,23 @@ export function pageInView(body: unknown, view: PortalView): unknown {
   return { ...body, items: body.items.filter((item) => inView(item, view)) };
 }
 
+/** The file record without the firm's own `data.note` (anything else is kept as it came). */
+function fileForContact(item: unknown): unknown {
+  if (!isObject(item) || !isObject(item.data) || !('note' in item.data)) return item;
+  const data = Object.fromEntries(Object.entries(item.data).filter(([key]) => key !== 'note'));
+  return { ...item, data };
+}
+
+/**
+ * V22, no tipping-off (ЗМИП чл. 80 [verify]): a firm file's `note` is the firm's internal remark (document-service keeps
+ * it on the file whether or not the file is shared), so a contact never receives it, in a page or a single file.
+ */
+export function filesForContact(body: unknown): unknown {
+  if (!isObject(body)) return body;
+  if (Array.isArray(body.items)) return { ...body, items: body.items.map(fileForContact) };
+  return fileForContact(body);
+}
+
 const HEX = /^#[0-9a-f]{6}$/;
 const ON_COLOURS = new Set<string>(['#ffffff', '#111111']);
 

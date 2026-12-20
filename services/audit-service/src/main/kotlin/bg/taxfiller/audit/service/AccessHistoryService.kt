@@ -5,6 +5,8 @@ import bg.taxfiller.audit.mapper.AccessCursorCodec
 import bg.taxfiller.audit.mapper.DecisionEntityMapper
 import bg.taxfiller.audit.model.AccessCursor
 import bg.taxfiller.audit.model.AccessPage
+import bg.taxfiller.audit.model.TaxpayerView
+import bg.taxfiller.audit.repository.AccessExclusion
 import bg.taxfiller.audit.repository.AccessQuery
 import bg.taxfiller.audit.repository.DecisionAccessReader
 import bg.taxfiller.audit.repository.FirmAccessQuery
@@ -22,7 +24,8 @@ data class PageRequest(
 /**
  * "Who saw my data": records about the caller (`subject` or `owner` = token `sub`) made by someone else: a delegate
  * acting for them, a staff member or a service on their data. Their own actions are left out, newest first. The permission check
- * (`audit.read.own` on the caller's own account) runs before this.
+ * (`audit.read.own` on the caller's own account) runs before this. A firm's anti-money-laundering records are never
+ * listed here (V22, [TaxpayerView]); they stay in the firm's own log.
  *
  * A firm's access log (AX11): every record about the firm's records (`firmId` = the caller's active firm), by members,
  * portal contacts, staff and services, refusals included, newest first. The check (`audit.read.firm` on the active
@@ -40,10 +43,8 @@ class AccessHistoryService(
     ): AccessPage {
         val size = limitOf(limit)
         val after = cursorOf(cursor)
-        return pageOf(
-            reader.actedOnBySomeoneElse(AccessQuery(subject, after?.time, after?.decisionId?.let(UUID::fromString), size + 1)),
-            size,
-        )
+        val query = AccessQuery(subject, after?.time, after?.decisionId?.let(UUID::fromString), size + 1, TAXPAYER_EXCLUSION)
+        return pageOf(reader.actedOnBySomeoneElse(query), size)
     }
 
     fun forFirm(
@@ -111,5 +112,9 @@ class AccessHistoryService(
         const val DEFAULT_LIMIT = 20
         const val MAX_LIMIT = 100
         private const val MAX_FILTER = 100
+
+        /** V22: the firm's anti-money-laundering work never reaches the person's own view (ЗМИП чл. 80 `[verify]`). */
+        val TAXPAYER_EXCLUSION =
+            AccessExclusion(TaxpayerView.HIDDEN_SERVICES, TaxpayerView.HIDDEN_PERMISSIONS, TaxpayerView.HIDDEN_RESOURCE_TYPES)
     }
 }

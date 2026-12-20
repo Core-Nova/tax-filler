@@ -35,6 +35,15 @@ data class AccessQuery(
     val beforeTime: Instant?,
     val beforeId: UUID?,
     val limit: Int,
+    /** Records to leave out, whatever they name as subject or owner (V22: the firm's confidential work). */
+    val exclude: AccessExclusion = AccessExclusion(),
+)
+
+/** Values of `service`, `permission` and `resource_type` whose records a list leaves out (in the query, so pages stay full). */
+data class AccessExclusion(
+    val services: Set<String> = emptySet(),
+    val permissions: Set<String> = emptySet(),
+    val resourceTypes: Set<String> = emptySet(),
 )
 
 /** Position in the newest-first list of a firm's records. */

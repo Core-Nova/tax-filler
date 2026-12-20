@@ -26,7 +26,7 @@ import {
   type ActionUrlPolicy,
 } from './paymentAttempts.js';
 import { rankTodos, splitFirst } from './portalHomeRank.js';
-import { brandingOf, pageInView, type PortalView } from './portalView.js';
+import { brandingOf, filesForContact, pageInView, type PortalView } from './portalView.js';
 import { withLabels } from './records.js';
 
 /** Who asks: the contact's own token and claims, their active accesses in the firm, and the label language. */
@@ -447,12 +447,13 @@ export class PortalService {
       data.requestItemId === target.itemId &&
       data.uploadedBy === caller.claims.accountId;
     if (!mine) return { status: 404, body: undefined };
-    return this.labelled(
+    const res = await this.labelled(
       'document',
       caller,
       { method: 'POST', path: `${path}/complete`, headers: {} },
       'files',
     );
+    return ok(res.status) ? { ...res, body: filesForContact(res.body) } : res;
   }
 
   /** The contact's answer to an approval (work-service: `comment` is its `question`). */
@@ -672,8 +673,11 @@ export class PortalService {
     return this.call('conversation', caller, { method: 'PUT', path, headers: {}, body });
   }
 
-  /** The shared files of the client group; `entity` (AF27) narrows them in document-service, which decides access. */
-  documents(
+  /**
+   * The shared files of the client group; `entity` (AF27) narrows them in document-service, which decides access. The
+   * firm's internal note on each file is left out (V22, `filesForContact`).
+   */
+  async documents(
     caller: PortalCaller,
     clientId: string,
     page: string,
@@ -681,7 +685,13 @@ export class PortalService {
   ): Promise<UpstreamResponse> {
     const narrowed = entity ? `&entity=${encodeURIComponent(entity)}` : '';
     const path = `/v1/files?client=${clientId}${narrowed}${page ? `&${page}` : ''}`;
-    return this.labelled('document', caller, { method: 'GET', path, headers: {} }, 'files');
+    const res = await this.labelled(
+      'document',
+      caller,
+      { method: 'GET', path, headers: {} },
+      'files',
+    );
+    return ok(res.status) ? { ...res, body: filesForContact(res.body) } : res;
   }
 
   /** The contact as the portal access names them. */

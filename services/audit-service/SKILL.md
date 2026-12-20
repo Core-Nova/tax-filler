@@ -63,6 +63,11 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
   acting in person is not. Items:
   `decisionId`, `time`, `actor {relationship, bundle, id}`, `service`, `permission`, `resourceType`, `result`. The
   client shows a label from `relationship`/`bundle` ("your accountant", "support", "service filing-service").
+  **No tipping-off (V22, ЗМИП чл. 80 `[verify]`):** records of `compliance-service`, of an `aml.*` permission or of the
+  types `aml_file` and `training_entry` are never listed here, whatever they name as subject or owner (in the query, so
+  pages stay full); they stay in the firm's log below. `model/TaxpayerView.kt` decides the visibility of every `firm`
+  permission of the catalogue, and `TaxpayerViewGuardTest` fails when one is added without a decision
+  ([check](../../docs/legal/aml-tipping-off-check-2026-12.md)).
 - `GET /v1/audit/firm?cursor=&limit=` (`audit.read.firm` on the active firm, `ResourceTypes.ACTIVE_FIRM`; only the
   `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws` with `ws_roles`; a solo `ws` is 404), by anyone
   (members, portal contacts, staff, services, the partners' own reads), allows and refusals, newest first. Same items
