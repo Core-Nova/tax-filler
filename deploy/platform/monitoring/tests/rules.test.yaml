@@ -93,3 +93,167 @@ tests:
             exp_annotations:
               summary: 'Backup job backup-28000000 failed in taxfiller-data'
               description: 'kubectl -n taxfiller-data logs job/backup-28000000; the last good backup is the one to restore from.'
+  # OP19: data stores page after 2 minutes
+  - interval: 1m
+    input_series:
+      - series: 'kube_statefulset_status_replicas_ready{namespace="taxfiller-prod-data",statefulset="postgres"}'
+        values: '1 0x6'
+      - series: 'kube_statefulset_replicas{namespace="taxfiller-prod-data",statefulset="postgres"}'
+        values: '1x6'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TaxfillerStatefulSetDown
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: TaxfillerStatefulSetDown
+        exp_alerts:
+          - exp_labels:
+              { severity: critical, namespace: taxfiller-prod-data, statefulset: postgres }
+            exp_annotations:
+              summary: 'postgres has no ready pod in taxfiller-prod-data'
+              description: 'Every service that needs postgres fails or queues; outboxes keep their rows. Section 4 before any restore.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  # OP19: the messaging path (libs/messaging MessagingMetrics)
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_outbox_oldest_unpublished_seconds{environment="taxfiller-prod",service="identity-service",outbox="outbox",pod="a"}'
+        values: '0+60x10'
+      - series: 'taxfiller_outbox_oldest_unpublished_seconds{environment="taxfiller-prod",service="filing-service",outbox="outbox",pod="b"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerOutboxStuck
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: TaxfillerOutboxStuck
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: critical,
+                environment: taxfiller-prod,
+                service: identity-service,
+                outbox: outbox,
+              }
+            exp_annotations:
+              summary: 'identity-service (taxfiller-prod): an outbox row waits 8m 0s to be published'
+              description: 'Events of identity-service are not reaching NATS. Check NATS, then the relay warnings (outbox event not published) in the service logs. Rows are kept, nothing is lost.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_outbox_publish_failures_total{environment="taxfiller-prod",service="work-service",outbox="outbox",kind="publish"}'
+        values: '0+1x12'
+      - series: 'taxfiller_outbox_publish_failures_total{environment="taxfiller-prod",service="tax-engine",outbox="outbox",kind="publish"}'
+        values: '0 1 1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: TaxfillerOutboxRelayFailing
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: warning,
+                environment: taxfiller-prod,
+                service: work-service,
+                outbox: outbox,
+              }
+            exp_annotations:
+              summary: 'work-service (taxfiller-prod): 5 outbox publishes or passes failed in 5 minutes'
+              description: 'kind=publish: NATS refused or is away; kind=pass: the relay cannot read its table (database). The relay retries with backoff.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_messaging_consumer_pending{environment="taxfiller-prod",service="notification-service",stream="NOTIFY",consumer="notification-email"}'
+        values: '150x10'
+      - series: 'taxfiller_messaging_consumer_pending{environment="taxfiller-prod",service="audit-service",stream="AUDIT",consumer="audit-decisions"}'
+        values: '3x20'
+      - series: 'taxfiller_messaging_consumer_pending{environment="taxfiller-prod",service="filing-service",stream="DOCUMENTS",consumer="filing-documents"}'
+        values: '1+1x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TaxfillerConsumerLagHigh
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: TaxfillerConsumerLagHigh
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: warning,
+                environment: taxfiller-prod,
+                service: notification-service,
+                stream: NOTIFY,
+                consumer: notification-email,
+              }
+            exp_annotations:
+              summary: 'notification-email on NOTIFY (taxfiller-prod) has 150 messages waiting'
+              description: "The consumer in notification-service is slow or stuck: its logs (consumer ... will retry), the handler's dependencies, NATS."
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+      - eval_time: 20m
+        alertname: TaxfillerConsumerLagGrowing
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: warning,
+                environment: taxfiller-prod,
+                service: filing-service,
+                stream: DOCUMENTS,
+                consumer: filing-documents,
+              }
+            exp_annotations:
+              summary: 'filing-documents on DOCUMENTS (taxfiller-prod) falls behind: never caught up in 10 minutes'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_messaging_nats_disconnected{environment="taxfiller-prod",service="filing-service",client="filing-service"}'
+        values: '0 0 1x6'
+      - series: 'taxfiller_messaging_nats_connect_failures_total{environment="taxfiller-prod",service="billing-service",client="billing-service"}'
+        values: '0+12x8'
+      - series: 'taxfiller_messaging_nats_disconnected{environment="taxfiller-prod",service="work-service",client="work-service"}'
+        values: '0 1 0x6'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerNatsClientDisconnected
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: critical,
+                environment: taxfiller-prod,
+                service: filing-service,
+                client: filing-service,
+              }
+            exp_annotations:
+              summary: 'filing-service (taxfiller-prod): NATS client filing-service has no connection'
+              description: 'Disconnected or failing to connect for over a minute; the client keeps retrying. TaxfillerStatefulSetDown (statefulset nats) names NATS itself; otherwise check the NATS user and password (runbook 5.5) and the NetworkPolicy.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+          - exp_labels:
+              {
+                severity: critical,
+                environment: taxfiller-prod,
+                service: billing-service,
+                client: billing-service,
+              }
+            exp_annotations:
+              summary: 'billing-service (taxfiller-prod): NATS client billing-service has no connection'
+              description: 'Disconnected or failing to connect for over a minute; the client keeps retrying. TaxfillerStatefulSetDown (statefulset nats) names NATS itself; otherwise check the NATS user and password (runbook 5.5) and the NetworkPolicy.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  # OP19: the synthetic check through the database (GET /api/v1/health/deep, probed by Uptime Kuma)
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{environment="taxfiller-prod",service="bff",method="GET",uri="/api/v1/health/deep",status="200"}'
+        values: '0+1x3 3x10'
+      - series: 'http_server_requests_seconds_count{environment="taxfiller-prod",service="bff",method="GET",uri="/api/v1/health/deep",status="503"}'
+        values: '0x3 1+1x10'
+      - series: 'http_server_requests_seconds_count{environment="taxfiller-dev",service="bff",method="GET",uri="/api/v1/health/deep",status="200"}'
+        values: '0+1x13'
+      - series: 'http_server_requests_seconds_count{environment="taxfiller-dev",service="bff",method="GET",uri="/api/v1/health/deep",status="503"}'
+        values: '0+1x13'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerDeepHealthFailing
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: TaxfillerDeepHealthFailing
+        exp_alerts:
+          - exp_labels: { severity: critical, environment: taxfiller-prod }
+            exp_annotations:
+              summary: 'The synthetic check through the database fails in taxfiller-prod'
+              description: 'GET /api/v1/health/deep answered only 503 for 2 minutes: identity-service or its database is down. kubectl -n taxfiller-prod logs deploy/identity-service; then the data namespace.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'

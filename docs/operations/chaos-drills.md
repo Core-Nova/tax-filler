@@ -81,6 +81,11 @@ the main checkout, outside business hours, with the owner's word.
    has no look-around, `scripts/kong-config-parse.test.mjs` (in `pnpm gateway:check`) loads it and every overlay copy in a
    real `kong:3.8.0` with `kong config parse`, and `chaos-drill.sh dev up` applies the dev overlay's Kong configuration
    unchanged (it no longer writes a rewritten `kong.yml`).
+8. Alerts to expect once monitoring is installed (OP19, held past the window): **db** `TaxfillerStatefulSetDown` (postgres, 2 min),
+   `TaxfillerDeepHealthFailing` (2 min of 503 from `/api/v1/health/deep`, needs Uptime Kuma) and `TaxfillerOutboxRelayFailing`
+   (`kind=pass`); **nats** `TaxfillerStatefulSetDown` (nats, 2 min), `TaxfillerNatsClientDisconnected` (1 min),
+   `TaxfillerOutboxRelayFailing` (`kind=publish`), then `TaxfillerOutboxStuck` once a row is 5 min old; **pod** none with 2
+   replicas. A drill shorter than the window shows them `pending` at most.
 
 ## What alerting exists (and which alert a drill would trigger)
 

@@ -135,6 +135,25 @@ down", restart, memory, PVC, certificate and clamd alerts do not depend on servi
 - **Safety**: recording never breaks a request (a throwing collector is swallowed); a failed render answers 503 on the
   scrape only.
 
+### The messaging path (OP19, libs/messaging)
+
+Every Kotlin service with an outbox relay, a durable NATS consumer or a NATS connection exports these through
+`/actuator/prometheus` (libs/messaging `MessagingMetrics` registers them on Micrometer's global registry, to which Spring Boot
+binds the service's registry; nothing to configure). Tags are names fixed in code, never a subject with an id or a payload:
+
+| Series                                                                                                   | Tags                 | Alert                                                     |
+| -------------------------------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------- |
+| `taxfiller_outbox_unpublished`, `taxfiller_outbox_oldest_unpublished_seconds` (every 15 s)               | `outbox`             | `TaxfillerOutboxStuck` (oldest row over 5 min)            |
+| `taxfiller_outbox_published_total`, `taxfiller_outbox_publish_failures_total`                            | `outbox`, `kind`     | `TaxfillerOutboxRelayFailing`                             |
+| `taxfiller_messaging_consumer_pending`, `taxfiller_messaging_consumer_ack_pending` (every 30 s)          | `stream`, `consumer` | `TaxfillerConsumerLagHigh`, `TaxfillerConsumerLagGrowing` |
+| `taxfiller_messaging_nats_disconnected`, `..._nats_disconnects_total`, `..._nats_connect_failures_total` | `client`             | `TaxfillerNatsClientDisconnected`                         |
+
+`kind` is `publish` (one row) or `pass` (the relay could not read its table). The alerts **wait for** images built with this
+change; filing-service runs its own relay (`bg.taxfiller.filing.event.OutboxRelay`) and has no outbox series until it moves
+to the library's. The synthetic check `TaxfillerDeepHealthFailing` reads the BFF's own `http_server_requests_seconds` for
+`GET /api/v1/health/deep`, which Uptime Kuma calls every minute (monitor "API with database", `../uptime-kuma`); the BFF
+answers 200 only when identity-service's `/actuator/health` (its database included) is `UP`.
+
 ## Dashboards
 
 `pnpm monitoring:dashboards` writes one JSON per folder of `deploy/k8s/base/apps` that has a Deployment (kind by name:

@@ -30,6 +30,8 @@ import {
 import { HttpAdminFlagsClient } from './clients/adminFlags.js';
 import { HttpAdminUsageClient } from './clients/adminUsage.js';
 import { HttpVersionClient } from './clients/version.js';
+import { HttpDependencyHealthClient } from './clients/deepHealth.js';
+import { DeepHealthService } from './services/deepHealth.js';
 import { SystemVersionsService, ownBuildInfo } from './services/systemVersions.js';
 import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpLegalClient } from './clients/legal.js';
@@ -185,6 +187,11 @@ const app = await buildApp({
   config,
   store,
   errorReporter,
+  // OP19: the synthetic check reads identity-service's health, its database included
+  deepHealth: {
+    service: new DeepHealthService(new HttpDependencyHealthClient(config.IDENTITY_INTERNAL_URL)),
+    limiter,
+  },
   refresher: new SingleFlightSessionRefresher(new RedisSessionStore(redis), {
     idleSeconds: config.SESSION_IDLE_MINUTES * 60,
     lock: refreshLock,

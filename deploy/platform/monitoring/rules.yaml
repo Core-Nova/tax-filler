@@ -26,15 +26,18 @@ spec:
             summary: '{{ $labels.deployment }} has no available pod in {{ $labels.namespace }}'
             description: 'Deployment {{ $labels.deployment }} wants replicas but none is ready for 5 minutes.'
             runbook: 'docs/operations/runbook.md#6-read-alerts'
+        # OP19: every StatefulSet of ours is a data store (PostgreSQL, NATS, Redis, SeaweedFS, Mailpit) that requests or events
+        # need, so it pages after 2 minutes, not 5 (the chaos drills of 2026-12 recovered in under 20 s, below this window).
         - alert: TaxfillerStatefulSetDown
           expr: |
             kube_statefulset_status_replicas_ready{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} == 0
             and on (namespace, statefulset)
             kube_statefulset_replicas{namespace=~"taxfiller(-dev|-staging|-prod)?(-data)?"} > 0
-          for: 5m
+          for: 2m
           labels: { severity: critical }
           annotations:
             summary: '{{ $labels.statefulset }} has no ready pod in {{ $labels.namespace }}'
+            description: 'Every service that needs {{ $labels.statefulset }} fails or queues; outboxes keep their rows. Section 4 before any restore.'
             runbook: 'docs/operations/runbook.md#6-read-alerts'
         - alert: TaxfillerPodRestartingOften
           expr: |
@@ -63,6 +66,70 @@ spec:
           annotations:
             summary: 'Node {{ $labels.node }} reports {{ $labels.condition }}'
             description: 'pnpm k8s:mem, pnpm k8s:park <env> for an environment you do not need, check the free space of drive C:.'
+    # OP19: the synthetic check through a database. Uptime Kuma (deploy/platform/uptime-kuma, monitor "API with database")
+    # calls GET /api/v1/health/deep through the ingress and Kong every minute; the BFF answers 200 only when identity-service
+    # reports itself UP, its database included. Prometheus sees the answers in the BFF's own request series. Waits for
+    # Uptime Kuma: without the probe there are no such requests and the alert stays silent.
+    - name: taxfiller.synthetic
+      rules:
+        - alert: TaxfillerDeepHealthFailing
+          expr: |
+            sum by (environment) (increase(http_server_requests_seconds_count{service="bff", uri="/api/v1/health/deep", status="503"}[2m])) > 0
+            unless on (environment)
+            sum by (environment) (increase(http_server_requests_seconds_count{service="bff", uri="/api/v1/health/deep", status="200"}[2m])) > 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: 'The synthetic check through the database fails in {{ $labels.environment }}'
+            description: 'GET /api/v1/health/deep answered only 503 for 2 minutes: identity-service or its database is down. kubectl -n {{ $labels.environment }} logs deploy/identity-service; then the data namespace.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+    # OP19: the messaging path (libs/messaging MessagingMetrics, every Kotlin service with an outbox or a NATS consumer).
+    # `outbox`, `stream`, `consumer` and `client` are names fixed in code; `service` and `environment` come from the scrape.
+    - name: taxfiller.messaging
+      rules:
+        - alert: TaxfillerOutboxStuck
+          expr: max by (environment, service, outbox) (taxfiller_outbox_oldest_unpublished_seconds) > 300
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): an outbox row waits {{ $value | humanizeDuration }} to be published'
+            description: 'Events of {{ $labels.service }} are not reaching NATS. Check NATS, then the relay warnings (outbox event not published) in the service logs. Rows are kept, nothing is lost.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerOutboxRelayFailing
+          expr: sum by (environment, service, outbox) (increase(taxfiller_outbox_publish_failures_total[5m])) >= 3
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): {{ $value | humanize }} outbox publishes or passes failed in 5 minutes'
+            description: 'kind=publish: NATS refused or is away; kind=pass: the relay cannot read its table (database). The relay retries with backoff.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerConsumerLagHigh
+          expr: max by (environment, service, stream, consumer) (taxfiller_messaging_consumer_pending) > 100
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.consumer }} on {{ $labels.stream }} ({{ $labels.environment }}) has {{ $value | humanize }} messages waiting'
+            description: "The consumer in {{ $labels.service }} is slow or stuck: its logs (consumer ... will retry), the handler's dependencies, NATS."
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerConsumerLagGrowing
+          expr: |
+            min_over_time(taxfiller_messaging_consumer_pending[10m]) > 0
+            and delta(taxfiller_messaging_consumer_pending[10m]) > 0
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.consumer }} on {{ $labels.stream }} ({{ $labels.environment }}) falls behind: never caught up in 10 minutes'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerNatsClientDisconnected
+          expr: |
+            max by (environment, service, client) (taxfiller_messaging_nats_disconnected) > 0
+            or sum by (environment, service, client) (increase(taxfiller_messaging_nats_connect_failures_total[2m])) >= 3
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): NATS client {{ $labels.client }} has no connection'
+            description: 'Disconnected or failing to connect for over a minute; the client keeps retrying. TaxfillerStatefulSetDown (statefulset nats) names NATS itself; otherwise check the NATS user and password (runbook 5.5) and the NetworkPolicy.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
     - name: taxfiller.red
       rules:
         # Spring Boot services: /actuator/prometheus from libs/web (README, "What is scraped"); `uri` is a route template

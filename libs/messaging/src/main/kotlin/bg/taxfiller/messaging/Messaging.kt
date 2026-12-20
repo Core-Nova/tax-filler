@@ -11,6 +11,7 @@ import io.nats.client.api.ConsumerConfiguration
 import io.nats.client.api.StorageType
 import io.nats.client.api.StreamConfiguration
 import org.slf4j.LoggerFactory
+import java.io.IOException
 import java.time.Duration
 import javax.sql.DataSource
 
@@ -101,18 +102,29 @@ data class NatsCredentials(
 }
 
 object Bus {
-    /** Connects with unlimited reconnects; the client buffers publishes while the server is away. */
+    /**
+     * Connects with unlimited reconnects; the client buffers publishes while the server is away. OP19: a failed first
+     * connect and every later disconnect are counted under the client [name] ([MessagingMetrics]).
+     */
     fun connect(
         url: String,
         name: String,
         credentials: NatsCredentials = NatsCredentials.fromEnvironment(),
-    ): Connection = Nats.connect(options(url, name, credentials))
+        metrics: MessagingMetrics = MessagingMeters,
+    ): Connection =
+        try {
+            Nats.connect(options(url, name, credentials, metrics))
+        } catch (e: IOException) {
+            metrics.natsConnectFailed(name)
+            throw e
+        }
 
     /** The connection options; with a user, its password and its own reply inbox. */
     fun options(
         url: String,
         name: String,
         credentials: NatsCredentials,
+        metrics: MessagingMetrics = MessagingMeters,
     ): Options {
         val builder =
             Options
@@ -122,6 +134,7 @@ object Bus {
                 .maxReconnects(-1)
                 .reconnectWait(Duration.ofSeconds(1))
                 .connectionTimeout(Duration.ofSeconds(5))
+                .connectionListener(NatsConnectionMeter(name, metrics))
         val user = credentials.user ?: return builder.build()
         return builder
             .userInfo(user, credentials.password.orEmpty())
@@ -196,6 +209,9 @@ class DurableConsumer(
 ) : AutoCloseable {
     private val log = LoggerFactory.getLogger(DurableConsumer::class.java)
 
+    /** OP19: the consumer's backlog in the stream, sampled every 30 s on the fetch thread. */
+    private val lag = ConsumerLagSampler(settings.stream, settings.durable)
+
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -244,6 +260,7 @@ class DurableConsumer(
                     )
                 while (running) {
                     sub.fetch(settings.batchSize, settings.fetchWait).forEach(::process)
+                    lag.sample { sub.consumerInfo }
                 }
             } catch (_: InterruptedException) {
                 return

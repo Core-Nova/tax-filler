@@ -53,7 +53,17 @@ interface OutboxStore : OutboxWriter {
     )
 
     fun purgePublishedBefore(cutoff: Instant): Int
+
+    /** OP19: how many rows wait and how old the oldest is; null when the store cannot tell (then no backlog meter). */
+    fun backlog(now: Instant): OutboxBacklog? = null
 }
+
+/** OP19: the unpublished rows of an outbox, as counts and an age only. */
+data class OutboxBacklog(
+    val rows: Long,
+    /** Age of the oldest unpublished row; zero when there is none. */
+    val oldestAge: Duration,
+)
 
 /**
  * [OutboxStore] on a PostgreSQL table the service creates in its own migration:
@@ -141,6 +151,17 @@ class JdbcOutboxStore(
     override fun purgePublishedBefore(cutoff: Instant): Int =
         update("delete from $table where published_at is not null and published_at < ?", Timestamp.from(cutoff))
 
+    override fun backlog(now: Instant): OutboxBacklog =
+        dataSource.connection.use { c ->
+            c.prepareStatement("select count(*) as n, min(created_at) as oldest from $table where published_at is null").use { st ->
+                st.executeQuery().use { rs ->
+                    rs.next()
+                    val oldest = rs.getTimestamp("oldest")?.toInstant()
+                    OutboxBacklog(rs.getLong("n"), oldest?.let { Duration.between(it, now) } ?: Duration.ZERO)
+                }
+            }
+        }
+
     private fun update(
         sql: String,
         vararg params: Any,
@@ -164,6 +185,10 @@ data class OutboxSettings(
     val baseBackoff: Duration = Duration.ofSeconds(5),
     val maxBackoff: Duration = Duration.ofMinutes(15),
     val retention: Duration = Duration.ofDays(7),
+    /** OP19: the `outbox` tag of the relay's meters; a fixed word per relay, never data. */
+    val name: String = "outbox",
+    /** OP19: how often the backlog (count and oldest age) is measured, at most. */
+    val backlogEvery: Duration = Duration.ofSeconds(15),
 )
 
 /**
@@ -180,21 +205,45 @@ class OutboxRelay(
     private val settings: OutboxSettings = OutboxSettings(),
     /** OP01c: told once per failed publish and once per failed pass (not per row it did not try), without a payload. */
     private val failures: DeliveryFailureReporter = DeliveryFailures,
+    /** OP19: published and failed counts, and the backlog (rows, oldest age) at most every [OutboxSettings.backlogEvery]. */
+    private val metrics: MessagingMetrics = MessagingMeters,
 ) {
     private val log = LoggerFactory.getLogger(OutboxRelay::class.java)
 
+    @Volatile private var lastBacklog: Instant? = null
+
     /** One pass; returns how many rows were published. Never throws, so a scheduler keeps calling it. */
     @Suppress("TooGenericExceptionCaught") // the relay must survive any failure and try again on the next run
-    fun runOnce(): Int =
+    fun runOnce(): Int {
+        val published =
+            try {
+                val published = tx.inTransaction { publishDue() }
+                tx.inTransaction { store.purgePublishedBefore(clock.instant().minus(settings.retention)) }
+                published
+            } catch (e: Exception) {
+                failures.failed(e, DeliveryFailure(DeliveryFailure.OUTBOX, OUTBOX_NAME, PASS, 0))
+                metrics.outboxFailed(settings.name, MessagingMetrics.PASS)
+                log.warn("outbox relay pass failed error={}", e.javaClass.simpleName)
+                0
+            }
+        if (published > 0) metrics.outboxPublished(settings.name, published)
+        sampleBacklog()
+        return published
+    }
+
+    /** Measures the backlog when [OutboxSettings.backlogEvery] has passed; a failure (database away) skips the sample. */
+    @Suppress("TooGenericExceptionCaught") // a failed measurement must not fail the pass; the pass failure is already told
+    private fun sampleBacklog() {
+        val now = clock.instant()
+        val previous = lastBacklog
+        if (previous != null && now.isBefore(previous.plus(settings.backlogEvery))) return
+        lastBacklog = now
         try {
-            val published = tx.inTransaction { publishDue() }
-            tx.inTransaction { store.purgePublishedBefore(clock.instant().minus(settings.retention)) }
-            published
+            store.backlog(now)?.let { metrics.outboxBacklog(settings.name, it) }
         } catch (e: Exception) {
-            failures.failed(e, DeliveryFailure(DeliveryFailure.OUTBOX, OUTBOX_NAME, PASS, 0))
-            log.warn("outbox relay pass failed error={}", e.javaClass.simpleName)
-            0
+            log.debug("outbox backlog not measured error={}", e.javaClass.simpleName)
         }
+    }
 
     @Suppress("TooGenericExceptionCaught") // any publish failure is recorded and retried with backoff
     private fun publishDue(): Int {
@@ -204,6 +253,7 @@ class OutboxRelay(
                 publisher.publish(row.subject, row.id.toString(), row.payload.toByteArray(Charsets.UTF_8))
             } catch (e: Exception) {
                 failures.failed(e, DeliveryFailure(DeliveryFailure.OUTBOX, OUTBOX_NAME, row.subject, row.attempts + 1L))
+                metrics.outboxFailed(settings.name, MessagingMetrics.PUBLISH)
                 store.markFailed(row.id, row.attempts + 1, clock.instant().plus(backoff(row.attempts)))
                 log.warn(
                     "outbox event not published subject={} attempts={} error={}",

@@ -48,14 +48,15 @@ The dashboard, the setup page and the Socket.IO endpoint are not routed on the p
 ## The monitors
 
 `monitors.json` lists **components** (health path, host prefix, public yes/no) and **environments** (host, name prefix,
-enabled). Every environment gets every component: 4 x 4 = 16 HTTP monitors, GET, every 60 s, 2 retries, 30 s timeout, 200 to 299.
+enabled). Every environment gets every component: 4 x 5 = 20 HTTP monitors, GET, every 60 s, 2 retries, 30 s timeout, 200 to 299.
 
-| Component       | URL                                               | What it proves                                   | On the status page |
-| --------------- | ------------------------------------------------- | ------------------------------------------------ | ------------------ |
-| Web application | `https://<host>/healthz`                          | ingress, nginx of the client (`apps/client`)     | yes                |
-| Sign-in         | `https://<host>/.well-known/openid-configuration` | ingress, Kong, identity-service                  | yes                |
-| API             | `https://<host>/api/v1/health`                    | ingress, Kong, BFF                               | yes                |
-| Admin panel     | `https://admin.<host>/healthz`                    | the admin host and its allow list (`apps/admin`) | no                 |
+| Component         | URL                                               | What it proves                                                                                                                  | On the status page |
+| ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Web application   | `https://<host>/healthz`                          | ingress, nginx of the client (`apps/client`)                                                                                    | yes                |
+| Sign-in           | `https://<host>/.well-known/openid-configuration` | ingress, Kong, identity-service                                                                                                 | yes                |
+| API               | `https://<host>/api/v1/health`                    | ingress, Kong, BFF                                                                                                              | yes                |
+| API with database | `https://<host>/api/v1/health/deep`               | ingress, Kong, BFF, identity-service and its database (OP19; alert `TaxfillerDeepHealthFailing` reads the BFF's request series) | no                 |
+| Admin panel       | `https://admin.<host>/healthz`                    | the admin host and its allow list (`apps/admin`)                                                                                | no                 |
 
 Hosts: `prod.taxfiller.localhost`, `taxfiller.localhost` (local-vm), `staging.` and `dev.`; they are the hosts of `ENVS` in
 `scripts/k8s-gen-overlays.mjs` plus local-vm, and `monitors.test.mjs` fails if they diverge. Monitors of **staging and dev

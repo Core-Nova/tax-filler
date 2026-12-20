@@ -30,6 +30,7 @@ import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
 import type { DocumentClient, FilingClient } from './upstream.js';
 import type { ErrorReporter } from './services/errorReporting.js';
+import type { DeepHealthDeps } from './routes/deepHealth.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -113,4 +114,6 @@ export interface Deps {
   proposalTimeoutMs?: number;
   /** OP01: reports the error handler's unexpected 500s to GlitchTip; the no-op reporter when absent. */
   errorReporter?: ErrorReporter;
+  /** OP19: the synthetic check through a service's database; when absent `/api/v1/health/deep` does not exist. */
+  deepHealth?: DeepHealthDeps;
 }

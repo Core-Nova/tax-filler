@@ -11,6 +11,9 @@ dependencies {
     api(project(":libs:security"))
     // Reads the payload of identity.grant.revoked.v1 (RevokedGrantCache); the version Spring Boot also manages.
     implementation(libs.jackson.kotlin)
+    // OP19: outbox, consumer and connection meters (MessagingMetrics); the version comes from the Spring Boot BOM, as in libs/web.
+    implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
+    implementation("io.micrometer:micrometer-core")
 }
 
 // PV15: the event version table ships inside the jar (EventVersions), so publishers stamp the contract's numbers.

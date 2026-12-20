@@ -25,6 +25,7 @@ import { registerCaseDocumentRoutes } from './routes/caseDocumentRoutes.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
 import { registerCaseRoutes } from './routes/caseRoutes.js';
 import { registerCorrectionRoutes } from './routes/corrections.js';
+import { registerDeepHealthRoute } from './routes/deepHealth.js';
 import { registerDelegationRoutes } from './routes/delegation.js';
 import { registerDocumentRequestRoutes } from './routes/documentRequests.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
@@ -183,6 +184,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   registerAuthHook(ctx, auth);
 
   app.get('/api/v1/health', async () => ({ status: 'UP' }));
+  if (deps.deepHealth) registerDeepHealthRoute(app, deps.deepHealth); // OP19: through a service's database
   registerVersionRoute(app, deps.buildInfo ?? (() => ownBuildInfo(deps.config)));
   await registerOptionalRoutes(ctx, sessionRenewer(refresher, store, renewTokens, idleSeconds));
 

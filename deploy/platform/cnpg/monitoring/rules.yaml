@@ -13,7 +13,7 @@ spec:
       rules:
         - alert: TaxfillerPgInstanceDown
           expr: cnpg_collector_up{namespace="taxfiller-prod-data"} == 0
-          for: 3m
+          for: 2m # OP19: data stores page after 2 minutes
           labels: { severity: critical }
           annotations:
             summary: 'PostgreSQL instance {{ $labels.pod }} is not answering'

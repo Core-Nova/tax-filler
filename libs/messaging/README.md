@@ -68,6 +68,17 @@ libs/security on the outbox: an allow joins the caller's transaction, a deny is 
 (PV08, [contracts/events/audit.md](../../contracts/events/audit.md)). `JetStreamCommandPublisher` takes more streams to
 make sure of (`alsoStreams`), so a relay can publish decision records beside its own events.
 Never log message data: events can carry personal data.
+Metrics (OP19, `MessagingMetrics.kt`): the port `MessagingMetrics`, its Micrometer adapter `MicrometerMessagingMetrics` and the
+process-wide `MessagingMeters` (Micrometer's global registry, which Spring Boot binds to the service's registry; a test
+`install`s its own, a throwing recorder is ignored). `OutboxRelay` counts `taxfiller.outbox.published` and
+`taxfiller.outbox.publish.failures` (`kind` `publish` or `pass`) and, at most every `OutboxSettings.backlogEvery` (15 s), sets
+`taxfiller.outbox.unpublished` and `taxfiller.outbox.oldest.unpublished.seconds` from `OutboxStore.backlog` (implemented by
+`JdbcOutboxStore`; other stores report none); tag `outbox` is `OutboxSettings.name`. `DurableConsumer` samples
+`taxfiller.messaging.consumer.pending` and `.ack_pending` (tags `stream`, `consumer`) every 30 s (`ConsumerLagSampler`).
+`Bus.connect` counts `taxfiller.messaging.nats.connect.failures` and its `NatsConnectionMeter` keeps
+`taxfiller.messaging.nats.disconnected` (connections of that `client` without a server) and `.disconnects`. Tags are names
+fixed in code, never a subject with an id, a message id or a payload. Alerts: `deploy/platform/monitoring/rules.yaml`
+(group `taxfiller.messaging`). Tests: `MessagingMetricsTest`.
 
 - Build and test: `.\gradlew.bat :libs:messaging:build` (needs `pnpm infra:up`, NATS on localhost:4222)
 - Source: `src/main/kotlin/bg/taxfiller/messaging`

@@ -24,6 +24,13 @@
     },
     { "key": "api", "name": "API", "hostPrefix": "", "path": "/api/v1/health", "public": true },
     {
+      "key": "data",
+      "name": "API with database",
+      "hostPrefix": "",
+      "path": "/api/v1/health/deep",
+      "public": false
+    },
+    {
       "key": "admin",
       "name": "Admin panel",
       "hostPrefix": "admin.",

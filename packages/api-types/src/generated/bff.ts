@@ -21,6 +21,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/deep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Synthetic check through a service's database (OP19)
+         * @description `UP` when identity-service answers its health with `UP`, its database included; `DOWN` (503) otherwise. No
+         *     session and no detail: which part failed stays in the service's own health and logs. The answer is kept for 5
+         *     seconds, so the service is asked at most once per period; limited to 30 calls a minute per address (429 with
+         *     `Retry-After`). Probed by the monitoring stack (`deploy/platform/monitoring`, alert `TaxfillerDeepHealthFailing`).
+         */
+        get: operations["deepHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/flags": {
         parameters: {
             query?: never;
@@ -5889,6 +5912,42 @@ export interface operations {
                 };
             };
             404: components["responses"]["Problem"];
+        };
+    };
+    deepHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up, database included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "UP";
+                    };
+                };
+            };
+            429: components["responses"]["Problem"];
+            /** @description A dependency is down */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "DOWN";
+                    };
+                };
+            };
         };
     };
     getFlags: {

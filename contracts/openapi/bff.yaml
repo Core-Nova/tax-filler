@@ -149,6 +149,39 @@ paths:
                 properties:
                   status: { type: string, const: UP }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/health/deep:
+    get:
+      tags: [system]
+      operationId: deepHealth
+      summary: Synthetic check through a service's database (OP19)
+      description: |
+        `UP` when identity-service answers its health with `UP`, its database included; `DOWN` (503) otherwise. No
+        session and no detail: which part failed stays in the service's own health and logs. The answer is kept for 5
+        seconds, so the service is asked at most once per period; limited to 30 calls a minute per address (429 with
+        `Retry-After`). Probed by the monitoring stack (`deploy/platform/monitoring`, alert `TaxfillerDeepHealthFailing`).
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200':
+          description: Up, database included
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: UP }
+        '503':
+          description: A dependency is down
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: DOWN }
+        '429': { $ref: '#/components/responses/Problem' }
   /api/v1/flags:
     get:
       tags: [system]
