@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinkButton, PrimaryButton, SecondaryButton, Text, Tap } from '../components/ui';
 import { useAuth, useColors, useI18n } from '../providers';
@@ -9,6 +9,13 @@ import { type PickedFile, canPickFiles, isMobileWeb, pickFile } from './io';
 import { ManualForm } from './ManualForm';
 
 type Step = 'choose' | 'manual';
+
+/**
+ * react-native-web marks the modal `aria-modal` at once but gives it `role="dialog"` only when the slide has ended, so
+ * an animated sheet is a role-less `aria-modal` element for a quarter of a second on the way in and out (axe
+ * `aria-allowed-attr`, MB19). On the web the sheet appears without sliding; the phone apps keep the slide.
+ */
+const SHEET_ANIMATION = Platform.OS === 'web' ? 'none' : 'slide';
 
 interface ChooseOptions {
   docType: string | undefined;
@@ -134,7 +141,7 @@ export function CaptureSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={SHEET_ANIMATION}
       onRequestClose={onClose}
       accessibilityViewIsModal
     >
