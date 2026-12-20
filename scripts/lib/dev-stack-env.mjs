@@ -71,7 +71,10 @@ const E2E_SECRETS = {
   billing: { BILLING_PAYMENT_WEBHOOK_SECRET: 'e2e-pay-secret' },
 };
 
-const E2E_ADMIN_REDIRECT = 'http://localhost:8088/api/admin/auth/callback';
+const E2E_ADMIN_REDIRECTS = [
+  'http://localhost:8080/api/admin/auth/callback',
+  'http://localhost:8088/api/admin/auth/callback',
+];
 
 /** Extra environment of one Kotlin service. `base` is the environment the child inherits. */
 export function serviceEnv(name, e2e, base = {}) {
@@ -79,8 +82,12 @@ export function serviceEnv(name, e2e, base = {}) {
   const env = {};
   if (name === 'identity') {
     env.TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT = '1000';
-    // the admin panel runs on :8088 in development and the admin specs sign in through it (tests/admin)
-    env.ADMIN_REDIRECT_URI = base.ADMIN_REDIRECT_URI ?? E2E_ADMIN_REDIRECT;
+    // staff sign in through the BFF on :8080 (tests/firm/identity.ts) and through the admin panel on :8088
+    // (tests/admin): both callbacks are registered, as the two entries of the admin client's list
+    E2E_ADMIN_REDIRECTS.forEach((uri, i) => {
+      const key = `TAXFILLER_IDENTITY_CLIENTS_ADMIN_REDIRECTURIS_${i}`;
+      env[key] = base[key] ?? uri;
+    });
   }
   for (const [key, value] of Object.entries(E2E_SECRETS[name] ?? {})) env[key] = base[key] ?? value;
   const entry = E2E_FLAGS[name];

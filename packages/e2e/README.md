@@ -220,8 +220,8 @@ Each file signs in once per role (`beforeAll`) because a time step of a code is 
 `apps/admin` and `apps/bff` and are unconfirmed against a live run.
 
 ```bash
-# stack: pnpm dev:stack -- --e2e  (sets identity's ADMIN_REDIRECT_URI to the panel origin,
-#   http://localhost:8088/api/admin/auth/callback, unless the shell already sets it)
+# stack: pnpm dev:stack -- --e2e  (registers both admin callbacks with identity: the BFF's on :8080, which the firm
+#   specs sign staff in through, and the panel's on :8088; a single ADMIN_REDIRECT_URI would refuse one of them)
 # a clean checkout also needs the git-ignored dev-admins.env of the database's staff accounts at its root
 # notification-service with NOTIFICATION_FLAGS_ENABLED=admin.email_templates (else the Email templates screen says 404)
 pnpm --filter @taxfiller/admin dev                         # the panel on :8088, /api proxied to the BFF on :8080
