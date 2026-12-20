@@ -171,6 +171,10 @@ keys:
     { property: taxfiller.notification.flags.environment, type: string, default: local }
   NOTIFICATION_CASE_MAIL_ENABLED:
     { property: taxfiller.notification.case-mail.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_PLAN_MAIL_ENABLED:
+    { property: taxfiller.notification.plan-mail.enabled, type: boolean, default: 'true' }
+  NOTIFICATION_DRAFT_MAIL_ENABLED:
+    { property: taxfiller.notification.draft-mail.enabled, type: boolean, default: 'true' }
   NOTIFICATION_ACCOUNT_EVENTS_ENABLED:
     { property: taxfiller.notification.account-events.enabled, type: boolean, default: 'true' }
   NOTIFICATION_CALENDAR_INVITES_ENABLED:
