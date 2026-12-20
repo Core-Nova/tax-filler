@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
-import { DRILLS, ENVS, REFUSED, notReady, parseArgs } from './chaos-drill.mjs';
+import {
+  DRILLS,
+  ENVS,
+  REFUSED,
+  evidencePath,
+  healthEvidence,
+  notReady,
+  parseArgs,
+  stampOf,
+  writeHealthEvidence,
+} from './chaos-drill.mjs';
+
+test('the stamp has the runner format and names the evidence file beside the result file', () => {
+  const stamp = stampOf(new Date(Date.UTC(2026, 11, 20, 10, 58, 15, 123)));
+  assert.equal(stamp, '20261220T105815Z');
+  assert.match(stamp, /^\d{8}T\d{6}Z$/);
+  assert.equal(
+    path.basename(evidencePath('/x', stamp, 'pod', 'taxfiller-dev')),
+    '20261220T105815Z-pod-taxfiller-dev.evidence.log',
+  );
+});
+
+test('baseline and after health are appended to the evidence file of every drill', () => {
+  const dir = path.join(mkdtempSync(path.join(os.tmpdir(), 'chaos-ev-')), 'drills');
+  const files = ['pod', 'nats'].map((d) =>
+    evidencePath(dir, '20261220T105815Z', d, 'taxfiller-dev'),
+  );
+  const before = { total: 9, failed: [], bff: 'ok' };
+  const after = {
+    total: 9,
+    failed: ['not ready: bff 0/1', 'BFF health HTTP 502'],
+    bff: 'HTTP 502',
+  };
+  writeHealthEvidence(files, [
+    healthEvidence('baseline', before, 'dev.taxfiller.localhost'),
+    healthEvidence('after', after, 'dev.taxfiller.localhost'),
+  ]);
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    assert.match(text, /^## baseline health \(chaos-drill\.mjs\)\nworkloads: 9\n/m);
+    assert.match(text, /^failed: none$/m);
+    assert.match(text, /^failed: not ready: bff 0\/1; BFF health HTTP 502$/m);
+    assert.ok(!text.includes('@'));
+  }
+});
 
 test('dev with all drills maps to the dev namespace and its host', () => {
   const o = parseArgs(['--env', 'dev', '--drill', 'all']);

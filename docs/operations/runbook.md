@@ -1290,6 +1290,19 @@ No alert was checked: OP12's alert part is open until monitoring is installed (O
 | 2026-12-20 | db                   | taxfiller-dev | 17.5 s   | 120 s  | none (not installed) | PASS; no restart, pools reconnected, all databases intact                                  |
 | 2026-12-20 | nats                 | taxfiller-dev | 5.1 s    | 90 s   | none (not installed) | PASS; streams and consumers back, outbox event published; sign-up answered 500 (finding 4) |
 
+**Evidence.** Each live drill also writes `<stamp>-<drill>-<namespace>.evidence.log` beside its result file in
+`packages/e2e/chaos-results/drills/` (git-ignored; same time stamp, which the wrapper and `pnpm chaos:drill` pass to the runner
+with `--stamp`): probe samples with counts by status code and the failure window, readiness samples, restarts before and after,
+the database and outbox checks, stream and Mailpit counts, `/actuator/health`, counts of known log lines, memory. Counts, names
+and status codes only; the NATS drill's fixed account (`chaos-drill-<env>@example.test`, reused each run) and its password are
+never written. `chaos-drill.sh dev up` writes `<stamp>-up-<namespace>.evidence.log`. `pnpm chaos:report` reads only the `.txt`
+result files. Contents in detail: [chaos-drills.md](chaos-drills.md#where-the-evidence-lands).
+
+**Next live run**, so the items marked not verified in [chaos-drills-2026-12.md](chaos-drills-2026-12.md) get evidence: `dev up`,
+the `bff` pod drill twice, the `filing-service` pod drill, `db`, `nats` at least twice, `pnpm chaos:report`, `dev down`; then list
+the new result and evidence files on a new results page. Alerts stay unchecked until Prometheus and Alertmanager are installed
+(Y09 to Y13, OP04; then OP20). The checklist: [chaos-drills.md](chaos-drills.md#next-live-run-checklist).
+
 After a drill: `pnpm k8s:smoke` (or `pnpm e2e` against the environment) must pass, and `kubectl -n <ns> get pods` must show no pod in
 `CrashLoopBackOff`. Unverified until run: that the services reconnect to a restarted database and to NATS without a restart of their
 own, and how long the ingress keeps sending requests to a terminating pod (the pod drill measures exactly that).

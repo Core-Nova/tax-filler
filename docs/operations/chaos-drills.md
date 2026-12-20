@@ -37,6 +37,47 @@ pnpm chaos:report                                    # result files as rows for 
 Read-only except for the one deleted pod. No PVC, volume or data is touched; prod and staging are refused. Results are
 written to `packages/e2e/chaos-results/drills/` (git-ignored, no personal data).
 
+## Where the evidence lands
+
+Every live drill writes two files with the same UTC time stamp in `packages/e2e/chaos-results/drills/` (git-ignored), in the
+checkout the drill was started from (a run in a worktree writes into that worktree; copy the folder before removing it):
+
+| File                                       | Written by                                                                         | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<stamp>-<drill>-<namespace>.txt`          | `vm-chaos-drill.sh`                                                                | the result, `key=value` (recovery, target, alert, verdict, `evidence=` the file below); `pnpm chaos:report` reads these                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `<stamp>-<drill>-<namespace>.evidence.log` | `vm-chaos-drill.sh`, `chaos-drill.sh` and `chaos-drill.mjs`, each its own sections | runner: its `/api/v1/me` probe samples, counts by status code and the failure window after the fault, the deleted pod, the database mode and primary, JetStream streams and consumers with their backlog before and after, the alert states. Wrapper: its probe samples on `/api/v1/health` and `/api/v1/flags` with counts by path and status and the failure window, readiness samples every 2 s, container restarts before and after, `flyway_schema_history` rows per database before and after (db), the identity outbox before, after the sign-up and after recovery, stream message counts and the Mailpit message count (nats), the HTTP status of the sign-up, `/actuator/health` per service, counts of known log lines per Deployment (`Failed to validate connection`, `Connection refused`, `outbox event not published`, `verification email not published`, `AuthenticationException`, `AuthorizationError`), pod and host memory before and after. `chaos-drill.mjs`: the baseline and after health |
+| `<stamp>-up-<namespace>.evidence.log`      | `chaos-drill.sh dev up`                                                            | how long `up` took and the memory afterwards                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+The evidence holds counts, names, times and status codes only: no log text, no tokens or passwords, no e-mail address. The NATS
+drill signs up **one fixed drill account per environment** (`chaos-drill-<env>@example.test`; identity has no account deletion a
+script can use without a signed-in session, so the account is reused rather than a new one made each run, and no database row is
+edited). Its random password goes to `curl` on stdin; neither the address nor the password is printed or written. Only the first
+NATS drill in an environment creates the account and its `user.registered` outbox row; a later one re-registers it, which writes
+no outbox row and only asks for a new verification link, and the evidence says which of the two happened. A dry run writes no
+file. `pnpm chaos:test` (also part of `pnpm test`; the CI `scripts` job runs every `scripts/*.test.mjs`) checks all of this
+against fakes of `kubectl` and `curl`.
+
+## Next live run (checklist)
+
+What to rerun so the items marked **not verified** in [chaos-drills-2026-12.md](chaos-drills-2026-12.md) get evidence. Run from
+the main checkout, outside business hours, with the owner's word.
+
+1. `pnpm vm vm-k8s-env-secrets.sh dev`, then `pnpm vm chaos-drill.sh dev up`: the `up` evidence records the time it took and the
+   memory (the "5-minute `up`" and the memory figures).
+2. `pnpm vm chaos-drill.sh dev pod --deployment bff`, twice: the wrapper's probe counts, the 502 and the timeout, the failure
+   window, readiness samples and restarts; compare the runner's failed count with the wrapper's (2 against 3 last time).
+3. `pnpm vm chaos-drill.sh dev pod --deployment filing-service`: the readiness samples of `filing-service`, no restarts.
+4. `pnpm vm chaos-drill.sh dev db`: `flyway_schema_history` rows before and after, `/actuator/health` after, the count of
+   `Failed to validate connection` (the Hikari reconnects).
+5. `pnpm vm chaos-drill.sh dev nats`, at least twice (it ran once): the sign-up's HTTP status, the outbox counts, the `IDENTITY`
+   stream count, the Mailpit count (finding 4) and the counts of `verification email not published` and `Connection refused`.
+   The first run creates the drill account; the second shows the repeat sign-up path.
+6. `pnpm chaos:report` for the table rows; name the new result and evidence files on a new results page; then
+   `pnpm vm chaos-drill.sh dev down`.
+7. Not covered by these files: Kong's refusal of the look-ahead route (finding 1; keep the `kong config parse` output of OP16)
+   and **alerts**, which need Prometheus and Alertmanager installed first (Y09 to Y13, OP04) and then a fault held past the
+   `for:` window (OP20).
+
 ## What alerting exists (and which alert a drill would trigger)
 
 | Piece                                                                                                | State on 2026-12-19                     | Would see a drill?                                                                                                                                                                                     |

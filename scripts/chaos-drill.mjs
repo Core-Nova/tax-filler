@@ -7,13 +7,18 @@
 // except the one pod; volumes and data are never touched. A drill that fails its baseline is not started.
 // prod and staging are refused with no override (owner decision 2026-12-20); scripts/chaos-drill.sh is the Linux-host
 // wrapper with the ingress probe, restart counts, database and outbox checks.
-import { existsSync } from 'node:fs';
+// Evidence: each live drill gets a time stamp (passed to the runner with --stamp); the baseline and the after check are
+// appended to packages/e2e/chaos-results/drills/<stamp>-<drill>-<namespace>.evidence.log, beside the runner's result
+// file (workload counts, not-ready names, the BFF health status; nothing personal). A dry run writes nothing.
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { trustLocalCa } from './cluster-access.mjs';
 import { linuxBash, linuxScript, runRepoScript } from './lib/linux-host.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** Folder of the runner's result files and the evidence files (git-ignored). */
+export const RESULTS_DIR = join(root, 'packages/e2e/chaos-results/drills');
 
 /** Environment name to application namespace and ingress host (scripts/k8s-gen-overlays.mjs has the same hosts). */
 export const ENVS = {
@@ -91,6 +96,31 @@ async function bffHealth(host) {
   }
 }
 
+/** UTC time stamp that names a drill's result and evidence files (the runner's --stamp format). */
+export function stampOf(date) {
+  return date
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replaceAll(/[-:]/g, '');
+}
+
+/** Evidence file of one drill, beside the runner's <stamp>-<drill>-<namespace>.txt result file. */
+export function evidencePath(dir, stamp, drill, namespace) {
+  return join(dir, `${stamp}-${drill}-${namespace}.evidence.log`);
+}
+
+/** Evidence section of one health check: workload count, BFF status and what failed (names and codes only). */
+export function healthEvidence(label, check, host) {
+  return [
+    `## ${label} health (chaos-drill.mjs)`,
+    `workloads: ${check.total}`,
+    `BFF health through the ingress (https://${host}/api/v1/health): ${check.bff}`,
+    `failed: ${check.failed.join('; ') || 'none'}`,
+    '',
+    '',
+  ].join('\n');
+}
+
 /** Health lines of the environment: failed ones are returned in `failed`. */
 export async function healthCheck(opts, label) {
   const { total, bad } = workloadsNotReady(opts.namespace);
@@ -102,7 +132,15 @@ export async function healthCheck(opts, label) {
   console.log(
     `${label}: ${total} workloads, BFF health through ingress ${bff}, failed: ${failed.join('; ') || 'none'}`,
   );
-  return { total, failed };
+  return { total, failed, bff };
+}
+
+/** Appends the baseline and the after check to the evidence file of every drill that ran. */
+export function writeHealthEvidence(files, sections) {
+  for (const file of files) {
+    mkdirSync(dirname(file), { recursive: true });
+    appendFileSync(file, sections.join(''));
+  }
 }
 
 async function main() {
@@ -132,16 +170,27 @@ async function main() {
     return 4;
   }
   let worst = 0;
+  const files = [];
   for (const drill of opts.drills) {
     const args = [drill, opts.namespace, '--timeout', String(opts.timeout)];
     if (drill === 'pod') args.push('--deployment', opts.deployment);
     if (opts.dryRun) args.push('--dry-run');
+    else {
+      const stamp = stampOf(new Date());
+      args.push('--stamp', stamp);
+      files.push(evidencePath(RESULTS_DIR, stamp, drill, opts.namespace));
+    }
     console.log(`\n=== drill ${drill} on ${opts.env} (${opts.namespace}) ===`);
     worst = Math.max(worst, runRepoScript('vm-chaos-drill.sh', args));
   }
   if (!opts.dryRun) {
     const after = await healthCheck(opts, 'after');
     if (after.failed.length > 0) worst = Math.max(worst, 1);
+    writeHealthEvidence(files, [
+      healthEvidence('baseline', before, opts.host),
+      healthEvidence('after', after, opts.host),
+    ]);
+    console.log(`evidence: ${files.join(', ')}`);
   }
   return worst;
 }

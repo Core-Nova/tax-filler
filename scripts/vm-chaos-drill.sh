@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 # OP12 chaos drills: kill a pod, a database primary or NATS in one environment, measure the recovery, check the alert.
 # Run (any OS; see scripts/lib/linux-host.mjs). <namespace> is the application namespace; the data namespace is
 # <namespace>-data (taxfiller-dev -> taxfiller-dev-data, taxfiller -> taxfiller-data):
@@ -7,6 +8,8 @@
 #   pnpm vm vm-chaos-drill.sh nats <namespace> [--dry-run]
 # Options: --dry-run   resolve and print the targets and the plan, change nothing (read-only kubectl calls only)
 #          --timeout S seconds to wait for recovery (default 300)
+#          --stamp T   UTC time (YYYYMMDDTHHMMSSZ) that names the result and evidence files (chaos-drill.sh and
+#                      chaos-drill.mjs pass theirs so all three write beside each other; default: now)
 # Namespaces: taxfiller-dev (the dev environment, the normal target) and taxfiller (local-vm). prod and staging are REFUSED,
 #          also for --dry-run, with no override (owner decision 2026-12-20). Wrapper with probes and checks: chaos-drill.sh.
 # What each drill does:
@@ -20,12 +23,14 @@
 #         times the way to a Ready pod, checks every stream and consumer is back and that backlog is delivered afterwards.
 # Alert check: when Prometheus (namespace monitoring, service monitoring-prometheus) exists, the expected alert is looked
 # up while waiting (pending counts) and after recovery (it must resolve); otherwise "monitoring not installed, alert check
-# skipped". Result file: packages/e2e/chaos-results/drills/<UTC time>-<drill>-<namespace>.txt (git-ignored, key=value).
+# skipped". Result file: packages/e2e/chaos-results/drills/<UTC time>-<drill>-<namespace>.txt (git-ignored, key=value);
+# beside it <same name>.evidence.log with what was measured (probe samples and counts by status code, the failure window,
+# JetStream objects before and after, alert states). Counts, names and status codes only: no secrets or personal data.
+# A dry run writes neither. CHAOS_OUTDIR overrides the folder (tests).
 # Exit: 0 pass (or dry run), 1 drill failed, 2 refused or bad usage, 4 target not found.
-set -euo pipefail
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-OUTDIR="$REPO/packages/e2e/chaos-results/drills"
+OUTDIR="${CHAOS_OUTDIR:-$REPO/packages/e2e/chaos-results/drills}"
 CA="${CHAOS_CA:-$REPO/deploy/k8s/local-ca.crt}"
 
 KIND="${1:-}"
@@ -33,6 +38,7 @@ NS="${2:-}"
 DRY=0
 DEPLOY=bff
 TIMEOUT=300
+STAMP=""
 DRAIN_TIMEOUT="${CHAOS_DRAIN_TIMEOUT:-120}"
 ALERT_TIMEOUT="${CHAOS_ALERT_TIMEOUT:-180}"
 PROM_PATH="/api/v1/namespaces/monitoring/services/monitoring-prometheus:9090/proxy/api/v1/alerts"
@@ -72,6 +78,10 @@ while [ $# -gt 0 ]; do
     TIMEOUT="${2:-}"
     shift
     ;;
+  --stamp)
+    STAMP="${2:-}"
+    shift
+    ;;
   *) usage ;;
   esac
   shift
@@ -79,6 +89,7 @@ done
 case "$KIND" in pod | db | nats) ;; *) usage ;; esac
 [[ "$TIMEOUT" =~ ^[0-9]{1,5}$ ]] || usage
 [[ "$DEPLOY" =~ ^[a-z0-9-]{1,63}$ ]] || usage
+[ -z "$STAMP" ] || [[ "$STAMP" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || usage
 
 # ---- namespace guard: nothing below runs before this passes -------------------------------------------------------
 # Owner decision 2026-12-20: drills run in dev (or the local-vm env), never in prod or staging; there is no override.
@@ -98,6 +109,19 @@ kubectl get ns "$NS" "$DATA_NS" >/dev/null 2>&1 || {
   say "namespace $NS or $DATA_NS does not exist in this cluster"
   exit 4
 }
+STAMP="${STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
+RESULT_FILE="$OUTDIR/$STAMP-$KIND-$NS.txt"
+EVIDENCE="$OUTDIR/$STAMP-$KIND-$NS.evidence.log"
+
+# appends a titled section (body on stdin) to the evidence file; never called in a dry run
+evidence() {
+  mkdir -p "$OUTDIR"
+  {
+    echo "## $1 (vm-chaos-drill.sh, $(date -u +%FT%TZ))"
+    cat
+    echo
+  } >>"$EVIDENCE"
+}
 
 # ---- helpers: pods, probe, alerts, result -------------------------------------------------------------------------
 pod_uid() { kubectl -n "$1" get pod "$2" -o jsonpath='{.metadata.uid}' 2>/dev/null || true; }
@@ -111,7 +135,7 @@ probe_loop() {
   local code
   while :; do
     code="$(curl -s -o /dev/null -m 3 -w '%{http_code}' --cacert "$CA" --resolve "$HOST:443:$ING_IP" "https://$HOST/api/v1/me" || true)"
-    echo "${code:-000}" >>"$PROBE_FILE"
+    echo "$(date +%s.%N | cut -c1-14) ${code:-000}" >>"$PROBE_FILE"
     sleep 0.5
   done
 }
@@ -128,7 +152,23 @@ stop_probe() {
 trap stop_probe EXIT
 
 probe_total() { wc -l <"$PROBE_FILE" | tr -d ' '; }
-probe_failed() { { grep -vcE '^[1-4][0-9][0-9]$' "$PROBE_FILE" || true; } | head -n1; }
+# probe lines are "epoch code"; a status of 100 to 499 counts as served
+probe_failed() { awk '$2 !~ /^[1-4][0-9][0-9]$/ { n++ } END { print n + 0 }' "$PROBE_FILE"; }
+
+# the probe in the evidence file: counts by status code, the failure window (seconds after the fault), every sample
+probe_evidence() {
+  if [ -z "$PROBE_FILE" ] || [ ! -f "$PROBE_FILE" ]; then return 0; fi
+  local t0="${START_MS:-0}"
+  {
+    echo "path: /api/v1/me through the ingress, every 0.5 s; requests=$(probe_total) failed=$(probe_failed)"
+    awk '{ c[$2]++ } END { for (k in c) print "status " k ": " c[k] }' "$PROBE_FILE" | sort
+    awk -v t0="$t0" '$2 !~ /^[1-4][0-9][0-9]$/ { if (!n++) a = $1; b = $1 }
+      END { if (n && t0 > 0) printf "failure window: %.1f s to %.1f s after the fault\n", a - t0 / 1000, b - t0 / 1000;
+            else if (n) printf "failure window: %.1f s long (before the fault started)\n", b - a; else print "failure window: none" }' "$PROBE_FILE"
+    echo "samples (epoch seconds, status):"
+    cat "$PROBE_FILE"
+  } | evidence "ingress probe"
+}
 
 prom_available() { kubectl -n monitoring get svc monitoring-prometheus >/dev/null 2>&1; }
 
@@ -163,6 +203,7 @@ alert_report() {
   if [ "$PROM" != 1 ]; then
     note alert_check "monitoring not installed, alert check skipped"
     say "monitoring not installed, alert check skipped"
+    echo "monitoring not installed (no service monitoring-prometheus in namespace monitoring): alert check skipped" | evidence "alert check"
     return 0
   fi
   local t0 left resolved=no
@@ -180,6 +221,7 @@ alert_report() {
   note alert_expected "$ALERTS ($ALERT_NS)"
   note alert_seen "${ALERT_SEEN:-none (outage shorter than the for-window of the rule or the scrape interval)}"
   note alert_resolved "$resolved"
+  printf 'expected: %s in %s\nseen (name:state while waiting):%s\nresolved: %s\n' "$ALERTS" "$ALERT_NS" "${ALERT_SEEN:- none}" "$resolved" | evidence "alert check"
   say "alert check: expected $ALERTS, seen:${ALERT_SEEN:- none}, resolved: $resolved"
   [ "$resolved" = yes ] || fail "alert $ALERTS still active ${ALERT_TIMEOUT}s after recovery"
 }
@@ -197,14 +239,14 @@ wait_until() {
 }
 
 finish() {
-  local target="$1" secs verdict=PASS file stamp
+  local target="$1" secs verdict=PASS file="$RESULT_FILE"
   secs="$(awk -v ms="$RECOVERY_MS" 'BEGIN { printf "%.1f", ms / 1000 }')"
   [ "$RECOVERY_MS" -gt 0 ] || fail "no recovery within ${TIMEOUT}s"
   awk -v s="$secs" -v t="$target" 'BEGIN { exit !(s <= t) }' || fail "recovery ${secs}s is over the target ${target}s"
   [ "${#FAILS[@]}" -eq 0 ] || verdict=FAIL
-  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-  mkdir -p "$OUTDIR"
-  file="$OUTDIR/$stamp-$KIND-$NS.txt"
+  note evidence "$(basename "$EVIDENCE")"
+  printf 'recovery: %ss (target %ss), started %s\nfailed checks: %s\nverdict: %s (result file %s)\n' \
+    "$secs" "$target" "$START_UTC" "${FAILS[*]:-none}" "$verdict" "$(basename "$file")" | evidence "runner verdict"
   {
     echo "drill=$KIND"
     echo "namespace=$NS"
@@ -256,6 +298,7 @@ run_pod() {
     sleep 3
     if [ "$(probe_failed)" != 0 ]; then
       say "the ingress probe fails before the fault ($(probe_failed) of $(probe_total)); not starting"
+      probe_evidence
       exit 1
     fi
   fi
@@ -267,13 +310,17 @@ run_pod() {
   note deployment "$DEPLOY"
   note replicas "$WANT"
   note pod_deleted "$VICTIM"
+  printf 'Deployment %s in %s, replicas %s, pod deleted %s at %s\nready replicas after: %s\n' "$DEPLOY" "$NS" "$WANT" "$VICTIM" "$START_UTC" \
+    "$(kubectl -n "$NS" get deploy "$DEPLOY" -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)" | evidence "pod drill"
   if [ "$probing" = 1 ]; then
+    probe_evidence
     note probe_total "$(probe_total)"
     note probe_failed "$(probe_failed)"
     say "ingress probe: $(probe_failed) failed of $(probe_total)"
     if [ "$WANT" -ge 2 ] && [ "$(probe_failed)" != 0 ]; then fail "$(probe_failed) requests through the ingress failed with $WANT replicas"; fi
   else
     note probe_total skipped
+    echo "skipped: no ingress host or address" | evidence "ingress probe"
   fi
   alert_report
   finish "$TARGET"
@@ -341,6 +388,8 @@ run_db() {
   note pod_deleted "$DB_POD"
   note primary_after "$(db_primary_now)"
   say "primary after: $(db_primary_now)"
+  printf 'mode: %s\ninstances: %s\npod deleted: %s at %s\nprimary after: %s (Ready, answers pg_isready: %s)\n' "$DB_MODE" "${DB_INSTANCES:-?}" \
+    "$DB_POD" "$START_UTC" "$(db_primary_now)" "$([ "$RECOVERY_MS" -gt 0 ] && echo yes || echo no)" | evidence "db drill"
   alert_report
   finish "$TARGET"
 }
@@ -394,6 +443,21 @@ nats_recovered() {
 
 nats_drained() { [ -z "$(stuck_of "$BEFORE" "$AFTER")" ]; }
 
+# JetStream before and after in the evidence file: "S stream messages" and "C stream consumer pending" lines
+jsz_evidence() {
+  {
+    echo "pod deleted: nats-0 at $START_UTC"
+    echo "streams before=$(grep -c '^S' "$BEFORE" || true) after=$(grep -c '^S' "$AFTER" || true)"
+    echo "consumers before=$(grep -c '^C' "$BEFORE" || true) after=$(grep -c '^C' "$AFTER" || true)"
+    echo "missing after the restart: ${1:-none}"
+    echo "backlog not drained: $(stuck_of "$BEFORE" "$AFTER" | tr '\n' ' ')"
+    echo "before:"
+    tr '\t' ' ' <"$BEFORE"
+    echo "after:"
+    tr '\t' ' ' <"$AFTER"
+  } | evidence "JetStream"
+}
+
 run_nats() {
   local missing t0
   NATS_UID="$(pod_uid "$DATA_NS" nats-0)"
@@ -414,6 +478,7 @@ run_nats() {
   note consumers_after "$(grep -c '^C' "$AFTER" || true)"
   note backlog_not_drained "$(stuck_of "$BEFORE" "$AFTER" | tr '\n' ',' | sed 's/,$//')"
   if ! nats_drained; then say "WARNING: backlog not drained for: $(stuck_of "$BEFORE" "$AFTER" | tr '\n' ' ') (is their worker running?)"; fi
+  jsz_evidence "$missing"
   alert_report
   finish "$TARGET"
 }
