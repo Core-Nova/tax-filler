@@ -97,7 +97,9 @@ export function SearchHost({
           style={{ justifyContent: 'center', paddingHorizontal: space.md }}
         >
           <Text variant="label" color={colors.brand}>
-            {Platform.OS === 'web' ? copyOf('firm.search.openKeys') : copyOf('firm.search.open')}
+            {Platform.OS === 'web' && topBar
+              ? copyOf('firm.search.openKeys')
+              : copyOf('firm.search.open')}
           </Text>
         </Tap>
       </View>

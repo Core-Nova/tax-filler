@@ -5,6 +5,7 @@
 //   pnpm mobile:dev -- --host 192.168.1.20  use this address (when several adapters qualify)
 //   pnpm mobile:dev -- --tunnel           let Expo tunnel the bundle (the stack is still reached on the host address)
 //   pnpm mobile:dev -- --port 8099        port of the Expo dev server (default 8099; 8081 is identity's)
+//   pnpm mobile:web                       serve the web app (mobile UI) on the LAN address for a phone browser (no native app)
 //   pnpm mobile:dev -- --dry-run          print the command, the environment and the pre-flight, start nothing
 //   pnpm mobile:dev -- --no-preflight     skip the port checks
 import { spawn } from 'node:child_process';
@@ -28,6 +29,7 @@ export function parseArgs(argv) {
     host: null,
     tunnel: false,
     devClient: false,
+    web: false,
     dryRun: false,
     preflight: true,
     port: DEFAULT_EXPO_PORT,
@@ -39,6 +41,7 @@ export function parseArgs(argv) {
     if (a === '--') continue;
     if (a === '--tunnel') out.tunnel = true;
     else if (a === '--dev-client') out.devClient = true;
+    else if (a === '--web') out.web = true;
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--no-preflight') out.preflight = false;
     else if (a === '--help' || a === '-h') out.help = true;
@@ -121,8 +124,18 @@ export function buildEnv(host) {
   };
 }
 
+/**
+ * The environment for the web app opened in a phone browser (owner decision 2026-12-20: the phone runs use the mobile web UI).
+ * The browser calls the BFF on the host address; the app is served on it too.
+ */
+export function buildWebEnv(host) {
+  const urls = stackUrls(host);
+  return { EXPO_PUBLIC_BFF_URL: urls.bff, EXPO_PUBLIC_WEB_URL: urls.web };
+}
+
 /** The command line of `expo start` for the options; the working directory is apps/client. */
 export function expoArgs(options) {
+  if (options.web) return ['exec', 'expo', 'start', '--web', '--port', '8082', '--lan'];
   const args = ['exec', 'expo', 'start', '--port', String(options.port)];
   args.push(options.devClient ? '--dev-client' : '--go');
   args.push(options.tunnel ? '--tunnel' : '--lan');
@@ -132,6 +145,15 @@ export function expoArgs(options) {
 /** What identity and the BFF must have been started with, so that tokens issued to the phone are accepted. */
 export function stackSettings(host) {
   return { IDENTITY_ISSUER: stackUrls(host).identity };
+}
+
+/**
+ * What the stack needs for a phone browser: the BFF allows CORS and redirects only for its own APP_URL and builds its
+ * callback from PUBLIC_URL, so both name the host address; the issuer as for the native app.
+ */
+export function webStackSettings(host) {
+  const urls = stackUrls(host);
+  return { IDENTITY_ISSUER: urls.identity, APP_URL: urls.web, PUBLIC_URL: urls.bff };
 }
 
 function finish(socket, resolve, ok) {
@@ -220,7 +242,20 @@ function printPlan(options, host, env) {
   }
 }
 
-function printPreflight(results, issuer, host) {
+function printWebPlan(host, env) {
+  const urls = stackUrls(host);
+  console.log(`[mobile:web] host address ${host}; the phone browser opens ${urls.web}`);
+  console.log(`  the web app calls the BFF at ${urls.bff}`);
+  console.log(`  set in the app environment: ${Object.keys(env).join(', ')}`);
+  const settings = Object.entries(webStackSettings(host))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(' ');
+  console.log(
+    `  the stack must run with: ${settings}   (start it with --skip web; this serves the web app)`,
+  );
+}
+
+function printPreflight(results, issuer, host, options = {}) {
   console.log('[mobile:dev] pre-flight (from this machine; the firewall is not tested by it):');
   for (const r of results) console.log(`  ${r.status.padEnd(8)} ${r.name} :${r.port}  ${r.note}`);
   if (issuer.status === 'differs') {
@@ -230,9 +265,12 @@ function printPreflight(results, issuer, host) {
   } else if (issuer.status === 'unknown') {
     console.log('  issuer   not read from identity (not running, or no discovery document)');
   } else console.log('  issuer   identity reports the same issuer');
-  console.log(
-    `  Stack must be started with IDENTITY_ISSUER=${stackSettings(host).IDENTITY_ISSUER} (see apps/client/README.md).`,
-  );
+  const needs = options.web
+    ? Object.entries(webStackSettings(host))
+        .map(([k, v]) => `${k}=${v}`)
+        .join(' ')
+    : `IDENTITY_ISSUER=${stackSettings(host).IDENTITY_ISSUER}`;
+  console.log(`  Stack must be started with ${needs} (see apps/client/README.md).`);
   if (process.platform === 'win32') {
     console.log(
       '  Windows: allow Node/Java through the firewall for private networks when Windows asks, or the phone times out.',
@@ -254,14 +292,16 @@ async function main() {
     process.exitCode = 2;
     return undefined;
   }
-  const env = buildEnv(choice.address);
-  printPlan(options, choice.address, env);
+  const env = options.web ? buildWebEnv(choice.address) : buildEnv(choice.address);
+  if (options.web) printWebPlan(choice.address, env);
+  else printPlan(options, choice.address, env);
   if (options.preflight) {
     const results = [];
     for (const [name, port] of Object.entries(STACK_PORTS)) {
+      if (options.web && name === 'web') continue;
       results.push(await preflightPort(name, port, choice.address));
     }
-    printPreflight(results, await issuerCheck(choice.address, fetchJson), choice.address);
+    printPreflight(results, await issuerCheck(choice.address, fetchJson), choice.address, options);
   }
   const args = expoArgs(options);
   if (options.dryRun) {
@@ -272,7 +312,7 @@ async function main() {
 }
 
 function readHelp() {
-  return 'pnpm mobile:dev [-- --host <ip>] [--tunnel] [--dev-client] [--port <n>] [--dry-run] [--no-preflight]';
+  return 'pnpm mobile:dev [-- --host <ip>] [--web] [--tunnel] [--dev-client] [--port <n>] [--dry-run] [--no-preflight]';
 }
 
 function run(args, env) {

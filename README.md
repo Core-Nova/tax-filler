@@ -140,6 +140,7 @@ Shared code: `libs/` (Kotlin), `packages/` (TypeScript). Every folder's README i
 | `pnpm infra:status`            | List containers                                   |
 | `pnpm dev:stack`               | Run every service and the web app (way A)         |
 | `pnpm mobile:dev`              | Expo for a real phone, pointed at this machine    |
+| `pnpm mobile:web`              | Web app on the LAN address for a phone browser    |
 | `pnpm setup:check`             | Check the installed tools                         |
 | `pnpm lint`                    | ESLint and Prettier check                         |
 | `pnpm test`                    | TypeScript, Kotlin and Python tests               |

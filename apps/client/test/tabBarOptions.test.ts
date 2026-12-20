@@ -33,4 +33,13 @@ describe('tabBarOptions', () => {
     expect(phone.tabBarLabelStyle.marginStart).toBe(0);
     expect(tabBarOptions(palette.light, true)).not.toHaveProperty('tabBarIconStyle');
   });
+
+  it('a bottom bar has no side padding that cuts a label, and a six-item bar uses a smaller label', () => {
+    const five = tabBarOptions(palette.light, false);
+    const six = tabBarOptions(palette.light, false, 6);
+    expect(five.tabBarLabelStyle.marginEnd).toBe(0);
+    expect(five.tabBarItemStyle).toEqual({ paddingHorizontal: 2 });
+    expect(six.tabBarLabelStyle.fontSize).toBeLessThan(five.tabBarLabelStyle.fontSize);
+    expect(tabBarOptions(palette.light, true)).not.toHaveProperty('tabBarItemStyle');
+  });
 });

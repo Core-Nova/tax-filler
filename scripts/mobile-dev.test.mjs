@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildEnv,
+  buildWebEnv,
   candidateAddresses,
   chooseAddress,
   expoArgs,
@@ -10,6 +11,7 @@ import {
   parseArgs,
   preflightPort,
   stackSettings,
+  webStackSettings,
 } from './mobile-dev.mjs';
 
 const nic = (address, internal = false) => ({ family: 'IPv4', address, internal });
@@ -107,4 +109,19 @@ test('issuer check compares the reported issuer with the phone address', async (
   const other = await issuerCheck('10.0.0.4', async () => ({ issuer: 'http://localhost:8081' }));
   assert.equal(other.status, 'differs');
   assert.equal((await issuerCheck('10.0.0.4', async () => null)).status, 'unknown');
+});
+
+test('web mode serves the web app on the LAN with the BFF at the host address', () => {
+  const web = parseArgs(['--web']);
+  assert.equal(web.web, true);
+  assert.deepEqual(expoArgs(web), ['exec', 'expo', 'start', '--web', '--port', '8082', '--lan']);
+  assert.deepEqual(buildWebEnv('192.168.1.20'), {
+    EXPO_PUBLIC_BFF_URL: 'http://192.168.1.20:8080',
+    EXPO_PUBLIC_WEB_URL: 'http://192.168.1.20:8082',
+  });
+  assert.deepEqual(webStackSettings('192.168.1.20'), {
+    IDENTITY_ISSUER: 'http://192.168.1.20:8081',
+    APP_URL: 'http://192.168.1.20:8082',
+    PUBLIC_URL: 'http://192.168.1.20:8080',
+  });
 });

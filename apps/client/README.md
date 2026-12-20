@@ -66,6 +66,26 @@ bound beyond loopback but cannot see the firewall.
 the phone through, and the sign-in round trip on a development build. Verified here: the address selection, the
 environment and Expo's manifest advertising the LAN address (node tests in `scripts/mobile-dev.test.mjs`).
 
+## Phone in the browser (mobile web UI, MB04)
+
+Owner decision 2026-12-20: the phone runs use the mobile web UI, not a native build. `pnpm mobile:web` (script
+`scripts/mobile-dev.mjs --web`) serves the web app on the computer's LAN address, so a phone browser on the same Wi-Fi
+opens `http://<address>:8082`.
+
+1. Find the address with `pnpm mobile:web -- --dry-run` (it skips WSL, Hyper-V, Docker, VPN and link-local adapters; with
+   several candidates add `--host <ip>`). It prints the settings the stack needs.
+2. Start the stack without its own web app, with those settings in the same shell (PowerShell: `$env:NAME='...'`):
+   `IDENTITY_ISSUER=http://<address>:8081 APP_URL=http://<address>:8082 PUBLIC_URL=http://<address>:8080 pnpm dev:stack -- --skip web`.
+   The BFF allows CORS and redirects only for its own `APP_URL` and builds the sign-in callback from `PUBLIC_URL`, so both
+   must name the address the phone uses.
+3. `pnpm mobile:web`. It sets `EXPO_PUBLIC_BFF_URL` (the app calls the BFF at `http://<address>:8080`) and serves the web
+   app on port 8082, bound to the LAN. Open `http://<address>:8082` on the phone.
+4. Windows asks once to let Node (and Java) through the firewall: allow private networks.
+
+Not verified without a phone: the firewall and router (no client isolation) letting the phone through. The same screens
+are walked at phone size by Playwright (`pnpm e2e --project=mobile`, report in
+`docs/testing/mobile-web-walkthrough-2026-12.md`). The native route above stays for a later development build.
+
 ## Maestro flows (Q07, MB08)
 
 Phone flows for an Android emulator or a USB phone, in `apps/client/.maestro/` (Maestro 2.x). **Maestro and the Android SDK are

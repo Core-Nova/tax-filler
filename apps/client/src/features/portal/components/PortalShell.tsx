@@ -36,7 +36,7 @@ function PortalTabs() {
   const { width } = useWindowDimensions();
   const unread = usePortalUnread();
   return (
-    <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop)}>
+    <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop, TABS.length)}>
       {TABS.map((tab) => (
         <Tabs.Screen
           key={tab.name}

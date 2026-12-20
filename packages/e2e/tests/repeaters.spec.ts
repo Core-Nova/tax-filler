@@ -93,11 +93,16 @@ test('two employers are added, one is removed, two donations of two classes are 
 
   // the stored list: one employer left, named
   const id = (await interview(page)).case.id;
-  const docs = await bff<{ documents: { docType: string; label?: string }[] }>(
-    page,
-    `/api/v1/cases/${id}/documents`,
-  );
-  expect(docs.documents.filter((d) => d.docType === 'sb_45_1')).toHaveLength(1);
+  // the tile goes at once; the delete reaches the service a moment later (slower on a phone-size page), so wait for it
+  await expect
+    .poll(async () => {
+      const stored = await bff<{ documents: { docType: string }[] }>(
+        page,
+        `/api/v1/cases/${id}/documents`,
+      );
+      return stored.documents.filter((d) => d.docType === 'sb_45_1').length;
+    })
+    .toBe(1);
 
   // donations: one entry each, two classes
   const donation = { 'Получател на дарението': 'Test Charity A', 'Сума на дарението': '200' };
