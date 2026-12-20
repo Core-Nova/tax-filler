@@ -18,7 +18,7 @@ import { CookieConsent } from '../features/cookieConsent';
 import { AppErrorBoundary, RouteTracker, installErrorReporting } from '../features/errorReporting';
 import { ConnectionBanner } from '../features/connection/components/ConnectionBanner';
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
-import { LegalFooter } from '../features/legal/components/LegalFooter';
+import { LegalFooterSlot } from '../features/legal/components/LegalFooterSlot';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
 import { PlatformProvider } from '../platform';
 import { ShortcutsHost } from '../components/ShortcutsHost';
@@ -75,7 +75,7 @@ export default function RootLayout() {
                 </AppErrorBoundary>
               </View>
               <CookieConsent />
-              <LegalFooter />
+              <LegalFooterSlot />
             </View>
             <RouteTracker />
             <PageViewTracker />

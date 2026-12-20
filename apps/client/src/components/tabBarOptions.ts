@@ -5,9 +5,12 @@ import { type Colors, type as typeTokens } from '../theme/tokens';
  * browser. The active tab gets the brand wash as its background; left to the navigation library
  * it is its default blue (#007AFF) under indigo text, which cannot be read (WCAG 1.4.3).
  */
-export function tabBarOptions(colors: Colors, wide: boolean, tabCount = 5) {
-  // a bottom bar of six items (the portal) gives each 62 px on a 375 px phone: a smaller label keeps "Съобщения" whole
-  const bottomLabel = tabCount > 5 ? 11 : typeTokens.caption.fontSize;
+export function tabBarOptions(colors: Colors, wide: boolean, tabCount = 5, longestLabel = 0) {
+  // a bottom bar gives each item 75 px (five) or 62 px (six) on a 375 px phone: a smaller label keeps a long word such as
+  // "Съобщения" whole; the portal's phone bar has five items (MB13), its longest label 9 letters
+  let bottomLabel: number = typeTokens.caption.fontSize;
+  if (tabCount > 5) bottomLabel = 11;
+  else if (longestLabel >= 9) bottomLabel = 12;
   return {
     headerShown: false,
     tabBarPosition: wide ? ('left' as const) : ('bottom' as const),

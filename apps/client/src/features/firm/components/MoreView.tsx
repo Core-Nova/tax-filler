@@ -1,12 +1,14 @@
 import type { FirmMe, FirmSettings } from '@taxfiller/api-types';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { SignOutAction } from '../../../components/SignOutAction';
 import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import type { Load } from '../../../api/query/useLoad';
+import { LegalLinks } from '../../legal/components/LegalLinks';
+import { showsLegalLinksInMore } from '../../legal/model/footerVisibility';
 import { PartialNote } from './FirmParts';
 
 function SettingRow({ label, value }: { label: string; value: string | undefined }) {
@@ -106,6 +108,7 @@ export function MoreView({
 }) {
   const copyOf = useCopy();
   const colors = useColors();
+  const { width } = useWindowDimensions();
   return (
     <View style={{ gap: space.md }}>
       <Card>
@@ -176,6 +179,7 @@ export function MoreView({
         label={copyOf('firm.more.signOut')}
         onSignOut={onSignOut}
       />
+      {showsLegalLinksInMore(width) ? <LegalLinks /> : null}
     </View>
   );
 }

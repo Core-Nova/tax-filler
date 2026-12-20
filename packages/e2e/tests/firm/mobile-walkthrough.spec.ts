@@ -37,6 +37,7 @@ const PORTAL_SCREENS: [string, string][] = [
   ['/portal/invoices', 'portal-04-invoices'],
   ['/portal/proposals', 'portal-05-proposals'],
   ['/portal/account', 'portal-06-account'],
+  ['/portal/more', 'portal-07-more'],
 ];
 
 const signIn = (page: Page, account: Account) =>
@@ -75,6 +76,6 @@ test('firm partner and a client contact on a phone: every main screen fits and c
     await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
     findings.push(await audit(page, name));
   }
-  // MB13: six portal tabs leave 62 px each; these three words still do not fit at 11 px
-  reportFindings(findings, 'findings-firm', ['Документи', 'Съобщения', 'Предложения']);
+  // MB13: the phone bar has five tabs (Proposals and Account sit under More), so no label is on a known-clipped list
+  reportFindings(findings, 'findings-firm');
 });

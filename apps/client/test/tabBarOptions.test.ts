@@ -42,4 +42,12 @@ describe('tabBarOptions', () => {
     expect(six.tabBarLabelStyle.fontSize).toBeLessThan(five.tabBarLabelStyle.fontSize);
     expect(tabBarOptions(palette.light, true)).not.toHaveProperty('tabBarItemStyle');
   });
+
+  it('a five-item bar with a nine-letter label uses a 12 px label (MB13: "Съобщения" in a 75 px item)', () => {
+    const portal = tabBarOptions(palette.light, false, 5, 9);
+    expect(portal.tabBarLabelStyle.fontSize).toBe(12);
+    expect(tabBarOptions(palette.light, true, 5, 9).tabBarLabelStyle.fontSize).toBe(
+      tabBarOptions(palette.light, true).tabBarLabelStyle.fontSize,
+    );
+  });
 });

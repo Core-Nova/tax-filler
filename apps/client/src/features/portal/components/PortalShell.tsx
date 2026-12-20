@@ -18,34 +18,51 @@ import { usePortalUnread } from '../hooks/usePortalUnread';
 import type { PortalApi } from '../api/portalApi';
 import { PortalHeader } from './PortalHeader';
 
-const TABS = [
+export const TABS = [
   { name: 'index', title: 'portal.tab.home' },
   { name: 'documents', title: 'portal.tab.documents' },
   { name: 'messages', title: 'portal.tab.messages' },
   { name: 'invoices', title: 'portal.tab.invoices' },
   { name: 'proposals', title: 'portal.tab.proposals' },
   { name: 'account', title: 'portal.tab.account' },
-];
+  { name: 'more', title: 'portal.tab.more' },
+] as const;
+
+export type PortalTabName = (typeof TABS)[number]['name'];
+
+/** Reached from the More tab on a phone (MB13): five items fit a 375 px bar, six cut "Съобщения". */
+const PHONE_MORE_TABS: readonly PortalTabName[] = ['proposals', 'account'];
+
+/** Whether a tab has a button in the bar: the phone bar has five (More replaces two), the desktop side bar six. */
+export function showsInBar(name: PortalTabName, wide: boolean): boolean {
+  if (name === 'more') return !wide;
+  return wide || !PHONE_MORE_TABS.includes(name);
+}
 
 /** Screens reached from a card or a link only (AF17: the booking page from Home); declared, but not in the bar. */
 const HIDDEN_TABS = [['booking', 'portal.booking.title']] as const;
+
+function tabOptions(tab: { name: PortalTabName }, wide: boolean, unread: number, title: string) {
+  if (!showsInBar(tab.name, wide)) return hiddenTabOptions(title);
+  if (tab.name === 'messages' && unread > 0) return { title, tabBarBadge: unread };
+  return { title };
+}
 
 function PortalTabs() {
   const colors = useColors();
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
   const unread = usePortalUnread();
+  const wide = width >= breakpoints.desktop;
+  const inBar = TABS.filter((tab) => showsInBar(tab.name, wide));
+  const longest = Math.max(...inBar.map((tab) => copyOf(tab.title).length));
   return (
-    <Tabs screenOptions={tabBarOptions(colors, width >= breakpoints.desktop, TABS.length)}>
+    <Tabs screenOptions={tabBarOptions(colors, wide, inBar.length, longest)}>
       {TABS.map((tab) => (
         <Tabs.Screen
           key={tab.name}
           name={tab.name}
-          options={
-            tab.name === 'messages' && unread > 0
-              ? { title: copyOf(tab.title), tabBarBadge: unread }
-              : { title: copyOf(tab.title) }
-          }
+          options={tabOptions(tab, wide, unread, copyOf(tab.title))}
         />
       ))}
       {HIDDEN_TABS.map(([name, title]) => (
