@@ -32,7 +32,9 @@ function Option({
       testID={entry.testId}
       nativeID={optionId(entry)}
       role="option"
-      accessibilityLabel={optionName(entry, detail, Platform.OS === 'web')}
+      // on the web the name comes from the option's own text (the hint is hidden from it), so it always matches
+      // what is drawn (WCAG 2.5.3); native screen readers get the label and the second line
+      accessibilityLabel={Platform.OS === 'web' ? undefined : optionName(entry, detail)}
       aria-selected={active}
       accessibilityState={{ disabled }}
       disabled={disabled}

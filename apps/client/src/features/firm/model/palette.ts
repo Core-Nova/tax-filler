@@ -27,13 +27,9 @@ export interface PaletteEntry {
   hint?: string;
 }
 
-/**
- * The accessible name of an option. It starts with the visible text in the order it is drawn (the label, the shortcut
- * hint where one is shown, then the second line) so the name contains what is on screen (WCAG 2.5.3).
- */
-export function optionName(entry: PaletteEntry, detail: string[], showHint: boolean): string {
-  const hint = showHint ? entry.hint : undefined;
-  return [entry.label, hint, detail.join(' · ')].filter(Boolean).join(' ');
+/** The name of an option for native screen readers: the label, then the second line. The web names it by its text. */
+export function optionName(entry: PaletteEntry, detail: string[]): string {
+  return [entry.label, detail.join(' · ')].filter(Boolean).join(', ');
 }
 
 type Label = (key: string) => string;
