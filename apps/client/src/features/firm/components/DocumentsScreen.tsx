@@ -40,6 +40,7 @@ import {
 import { titleOf } from '../model/rows';
 import { Caption, ChoiceRow, Section } from './FileParts';
 import { BulkUploadBox, FolderChip, Periods, ViewSwitch } from './DocumentViews';
+import { confidentialProblemKey } from '../model/confidential';
 import { FileRowTools } from './FileRowTools';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';
@@ -502,11 +503,10 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
   const copyOf = useCopy();
   const colors = useColors();
   const directory = useDirectory();
-  const today = isoDay(new Date());
-  const years = yearChoices(today);
+  const years = yearChoices(isoDay(new Date()));
   const [clientId, setClientId] = useState('');
   const [entityId, setEntityId] = useState('');
-  const [year, setYear] = useState(years[0] ?? Number(today.slice(0, 4)));
+  const [year, setYear] = useState(years[0] ?? new Date().getFullYear());
   const [folder, setFolder] = useState<Folder | null>(null);
   const [view, setView] = useState<DocView>('folders');
   const [period, setPeriod] = useState('');
@@ -592,6 +592,7 @@ export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string)
           params={params}
           paramsKey={JSON.stringify(params) + stamp}
           describe={(record) => describeFile(record, copyOf)}
+          keyOf={confidentialProblemKey}
           onOpen={bin ? undefined : onOpen}
           empty={copyOf('firm.doc.empty')}
           rowExtra={(record, ctx) => <FileRowExtra record={record} ctx={ctx} bin={bin} />}

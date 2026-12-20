@@ -8,6 +8,7 @@ import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
+import { confidentialOf } from '../model/confidential';
 import { useLoad } from '../../../api/query/useLoad';
 import {
   FILE_KINDS,
@@ -28,6 +29,12 @@ import {
 import { isoDay } from '../../../i18n/dates';
 import { useDragSource } from './dragDrop';
 import { Caption, ChoiceRow } from './FileParts';
+import {
+  ConfidentialBadge,
+  ConfidentialControl,
+  EvidenceAction,
+  ShareReason,
+} from './ConfidentialTools';
 import { FindMatchesButton } from './FindMatchesButton';
 import { ChipButton } from './FirmParts';
 import type { ListContext } from './RecordSections';
@@ -235,6 +242,52 @@ function toggled(what: 'versions' | 'move' | 'statement'): (open: OpenPanel) => 
   return (open) => (open === what ? null : what);
 }
 
+/** What a member who may edit does with a file: move, share (off for a confidential file), mark, evidence, archive. */
+function MemberTools({
+  record,
+  ctx,
+  open,
+  onToggle,
+}: Readonly<{
+  record: RecordEnvelope;
+  ctx: ListContext;
+  open: OpenPanel;
+  onToggle: (what: 'versions' | 'move' | 'statement') => void;
+}>) {
+  const copyOf = useCopy();
+  const archived = docStatusOf(record) === 'archived';
+  const secret = confidentialOf(record).confidential;
+  return (
+    <>
+      <ChipButton
+        testID={`file-move-${record.id}`}
+        label={copyOf('firm.doc.moveTo')}
+        selected={open === 'move'}
+        onPress={() => {
+          onToggle('move');
+        }}
+      />
+      <ChipButton
+        testID={`file-share-${record.id}`}
+        label={copyOf(isShared(record) ? 'firm.doc.unshare' : 'firm.doc.share')}
+        disabled={ctx.busy || (secret && !isShared(record))}
+        onPress={() => void ctx.writes.edit(record, { shared: !isShared(record) })}
+      />
+      <ConfidentialControl record={record} ctx={ctx} />
+      <EvidenceAction record={record} ctx={ctx} />
+      <ChipButton
+        testID={`file-archive-${record.id}`}
+        label={copyOf(archived ? 'firm.doc.unarchive' : 'firm.doc.archive')}
+        disabled={ctx.busy}
+        onPress={() =>
+          void ctx.writes.edit(record, { docStatus: archived ? 'processed' : 'archived' })
+        }
+      />
+      <DragHandle id={record.id} />
+    </>
+  );
+}
+
 /**
  * What a member can do with a file under its row (AF11): in the bin, restore (and until when a rule keeps it); else
  * download, versions, "Move to…" (and a handle to drag it on the web), share with the client or keep internal, archive,
@@ -256,10 +309,11 @@ export function FileRowTools({
   const matchingOn = useFlag('billing.statement_matching');
   const isStatement = (record.data as { kind?: string }).kind === 'bank_statements';
   const may = record.actions.some((a) => a.key === 'edit');
-  const archived = docStatusOf(record) === 'archived';
+  const secret = confidentialOf(record).confidential;
   if (bin) {
     return (
       <View style={{ gap: space.sm }}>
+        <ConfidentialBadge record={record} />
         <RetentionLine record={record} />
         {record.actions.some((a) => a.key === 'restore') ? (
           <ChipButton
@@ -274,6 +328,7 @@ export function FileRowTools({
   }
   return (
     <View style={{ gap: space.sm }}>
+      <ConfidentialBadge record={record} />
       <RetentionLine record={record} />
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', alignItems: 'center' }}>
         <DownloadButton record={record} ctx={ctx} />
@@ -293,31 +348,17 @@ export function FileRowTools({
           onPress={() => setOpen(toggled('versions'))}
         />
         {may ? (
-          <>
-            <ChipButton
-              testID={`file-move-${record.id}`}
-              label={copyOf('firm.doc.moveTo')}
-              selected={open === 'move'}
-              onPress={() => setOpen(toggled('move'))}
-            />
-            <ChipButton
-              testID={`file-share-${record.id}`}
-              label={copyOf(isShared(record) ? 'firm.doc.unshare' : 'firm.doc.share')}
-              disabled={ctx.busy}
-              onPress={() => void ctx.writes.edit(record, { shared: !isShared(record) })}
-            />
-            <ChipButton
-              testID={`file-archive-${record.id}`}
-              label={copyOf(archived ? 'firm.doc.unarchive' : 'firm.doc.archive')}
-              disabled={ctx.busy}
-              onPress={() =>
-                void ctx.writes.edit(record, { docStatus: archived ? 'processed' : 'archived' })
-              }
-            />
-            <DragHandle id={record.id} />
-          </>
+          <MemberTools
+            record={record}
+            ctx={ctx}
+            open={open}
+            onToggle={(what) => {
+              setOpen(toggled(what));
+            }}
+          />
         ) : null}
       </View>
+      {may && secret ? <ShareReason record={record} /> : null}
       {open === 'versions' ? <VersionsPanel record={record} ctx={ctx} /> : null}
       {open === 'statement' ? <StatementPanel fileId={record.id} /> : null}
       {open === 'move' ? (

@@ -40,6 +40,7 @@ import type {
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FeeLetter } from '../../feeLetter';
+import type { AmlDocumentKind } from '../model/confidential';
 import type { FirmExport } from '../model/firmExport';
 import type { FilingAuthority } from '../model/authorities';
 import type {
@@ -196,6 +197,16 @@ export interface FirmApi {
   putFileBytes(upload: FileUploadTarget, bytes: Blob): Promise<void>;
   /** Takes a file out of the bin (`POST /files/{id}/restore`, AF11). */
   restoreFile(id: string, version: number): Promise<RecordEnvelope>;
+  /** V23: marks a file confidential; it is unshared and no portal contact sees it (`POST /files/{id}/confidential`). */
+  markFileConfidential(id: string, version: number): Promise<RecordEnvelope>;
+  /** V23: takes the firm's own mark away; the file stays unshared, evidence stays confidential (409 `confidential_evidence`). */
+  unmarkFileConfidential(id: string, version: number): Promise<RecordEnvelope>;
+  /** V23: attaches a firm file to an AML file as evidence; the BFF marks it confidential first (`POST /aml-files/{id}/documents`). */
+  addAmlDocument(
+    amlId: string,
+    version: number,
+    body: { documentId: string; kind: AmlDocumentKind },
+  ): Promise<RecordEnvelope>;
   /** The versions of a file, the current one first (`GET /files/{id}/versions`, AF11). */
   fileVersions(id: string): Promise<FileVersionList>;
   /** Registers the next version of a file; the answer carries the pre-signed `upload` address (AF11). */
@@ -633,6 +644,41 @@ export class HttpFirmApi implements FirmApi {
       ifMatch: `"${version}"`,
       language: this.language(),
     });
+  }
+
+  markFileConfidential(id: string, version: number) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/files/${seg(id)}/confidential`,
+      { reason: 'firm' },
+      { ifMatch: `"${String(version)}"`, language: this.language() },
+    );
+  }
+
+  unmarkFileConfidential(id: string, version: number) {
+    return this.api.request<RecordEnvelope>(
+      'DELETE',
+      `${BASE}/files/${seg(id)}/confidential`,
+      undefined,
+      { ifMatch: `"${String(version)}"`, language: this.language() },
+    );
+  }
+
+  addAmlDocument(
+    amlId: string,
+    version: number,
+    body: { documentId: string; kind: AmlDocumentKind },
+  ) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/aml-files/${seg(amlId)}/documents`,
+      body,
+      {
+        ifMatch: `"${String(version)}"`,
+        idempotencyKey: newIdempotencyKey(),
+        language: this.language(),
+      },
+    );
   }
 
   fileVersions(id: string) {
