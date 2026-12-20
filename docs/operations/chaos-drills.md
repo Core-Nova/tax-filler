@@ -74,9 +74,11 @@ the main checkout, outside business hours, with the owner's word.
    The first run creates the drill account; the second shows the repeat sign-up path.
 6. `pnpm chaos:report` for the table rows; name the new result and evidence files on a new results page; then
    `pnpm vm chaos-drill.sh dev down`.
-7. Not covered by these files: Kong's refusal of the look-ahead route (finding 1; keep the `kong config parse` output of OP16)
-   and **alerts**, which need Prometheus and Alertmanager installed first (Y09 to Y13, OP04) and then a fault held past the
-   `for:` window (OP20).
+7. Not covered by these files: **alerts**, which need Prometheus and Alertmanager installed first (Y09 to Y13, OP04) and then a
+   fault held past the `for:` window (OP20). Kong's refusal of the look-ahead route (finding 1) is fixed (OP16): `kong.yml`
+   has no look-around, `scripts/kong-config-parse.test.mjs` (in `pnpm gateway:check`) loads it and every overlay copy in a
+   real `kong:3.8.0` with `kong config parse`, and `chaos-drill.sh dev up` applies the dev overlay's Kong configuration
+   unchanged (it no longer writes a rewritten `kong.yml`).
 
 ## What alerting exists (and which alert a drill would trigger)
 

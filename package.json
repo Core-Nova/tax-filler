@@ -105,7 +105,7 @@
     "scan:test": "node --test scripts/scan-policy.test.mjs scripts/scan-targets.test.mjs scripts/scan-semgrep.test.mjs",
     "new:service": "node scripts/new-service.mjs",
     "ci:affected": "node scripts/ci-affected.mjs",
-    "gateway:check": "node --test scripts/ingress-compression.test.mjs scripts/kong-config.test.mjs scripts/kong-routes-smoke.test.mjs scripts/web-headers.test.mjs",
+    "gateway:check": "node --test scripts/ingress-compression.test.mjs scripts/kong-config.test.mjs scripts/kong-config-parse.test.mjs scripts/kong-routes-smoke.test.mjs scripts/web-headers.test.mjs",
     "load:firm": "k6 run --summary-export perf/results/last-summary.json perf/firm-day.js",
     "load:portal": "k6 run --summary-export perf/results/last-summary.json perf/portal.js",
     "load:k6": "node scripts/load-k6.mjs",

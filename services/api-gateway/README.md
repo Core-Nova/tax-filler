@@ -14,7 +14,7 @@ The edge: Kong OSS 3.8 in DB-less mode. There is no code here; the configuration
 | `/oauth2`, `/logout`, `/userinfo`, `/connect`, `/.well-known` | identity-service                                      | none (public OIDC endpoints)                                                                                    |
 | `/api/firm/v1/events`, `/api/portal/v1/events` (SSE, AF15)    | bff                                                   | the `/api` checks and limits; response buffering off, one hour read timeout (own service entity `bff-events`)   |
 | `POST /webhooks/mail/<token>`                                 | conversation-service (`/v1/inbound/<token>`)          | none: the service checks the provider's HMAC; 1 MB, 600 a minute per IP, open if Redis is down                  |
-| `POST /webhooks/mail-delivery` (delivery reports, AX08)       | conversation-service (`/v1/inbound/delivery-events`)  | same, 64 KB; own signing secret; `/webhooks/mail/delivery-events` is not routed                               |
+| `POST /webhooks/mail-delivery` (delivery reports, AX08)       | conversation-service (`/v1/inbound/delivery-events`)  | same, 64 KB; own signing secret; `POST /webhooks/mail/delivery-events` gets 404 from Kong itself (OP16)         |
 | `POST /webhooks/payments/<provider>`                          | billing-service (`/v1/webhooks/payments/<provider>`)  | same, 64 KB                                                                                                     |
 | `POST /webhooks/esign/<proposal id>`                          | practice-service (`/v1/proposals/<id>/sign-callback`) | same, 64 KB                                                                                                     |
 | `POST /webhooks/text-events` (STOP texts, AF21)               | notification-service (`/v1/webhooks/text-events`)     | same, 64 KB; the service checks the HMAC over timestamp, a dot and the body, the five-minute window and repeats |
@@ -75,6 +75,13 @@ tests limits or the edge refusals; use the Docker mode or `pnpm gateway:e2e`.
 
 - `pnpm gateway:check` (part of `pnpm lint`; includes `scripts/kong-routes-smoke.test.mjs`, TP04h: every route against the contracts, the service folders and the public list): parses `kong.yml`, checks the upstream and path allow list, the bearer and
   cookie routes, the limit scopes, security headers, size limits, CORS, that no secret is in the file, the key block writer and the compose entry.
+- `scripts/kong-config-parse.test.mjs` (also in `pnpm gateway:check`, OP16): runs `kong config parse` on `kong.yml` and every
+  overlay copy in the pinned image of the Deployment (`kong:3.8.0`, same `KONG_*` settings), in the Docker Engine of the Linux
+  host (`scripts/lib/linux-host.mjs`), so a path Kong's router refuses fails here and not at the next rollout. Skipped, with
+  the reason, when no Linux host with Docker is reachable or the image is not there (`docker pull kong:3.8.0` on that host;
+  `KONG_PARSE_SKIP=1` skips it on purpose). Route paths are evaluated by the Rust regex engine: no look-ahead or look-behind
+  (`kong-config.test.mjs` refuses them); to keep one segment out of a regex route, add a route for it with a higher
+  `regex_priority`, the same `methods` and only `request-termination` (as `deny-webhook-mail-delivery-events`).
 - `scripts/vm-sse-check.sh` (`SSE_TOKEN=<member token> pnpm vm vm-sse-check.sh`): in the cluster, checks that the event stream reaches the client unbuffered through ingress-nginx (`taxfiller-events` Ingress) and Kong; needs a BFF image with the stream route deployed.
 - `pnpm gateway:e2e` with `KONG_E2E=1` (needs the Linux host): `scripts/kong-e2e.test.mjs` starts stub upstreams and Kong
   with a freshly generated test key (`scripts/vm-kong-e2e.sh`) and checks over HTTP that only the public paths reach an

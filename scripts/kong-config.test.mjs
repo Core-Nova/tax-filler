@@ -63,7 +63,8 @@ test('the public paths are exactly the known ones, each matched on a path bounda
     '~/v1/email/unsubscribe/(?<token>[A-Za-z0-9_.-]{1,512})$',
     '~/webhooks/esign/(?<proposal>[0-9a-fA-F-]{36})$',
     '~/webhooks/mail-delivery$',
-    '~/webhooks/mail/(?!delivery-events$)(?<token>[A-Za-z0-9_-]{1,128})$',
+    '~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$',
+    '~/webhooks/mail/delivery-events$',
     '~/webhooks/payments/(?<provider>[a-z][a-z0-9-]{1,30})$',
     '~/webhooks/text-events$',
   ]);
@@ -344,16 +345,67 @@ test('AX13-C: provider webhooks: POST only, no token, no CORS, signed by the pro
   }
 });
 
+// Which route Kong 3.8 picks (router_flavor traditional_compatible): of the routes whose path regex and method match, the
+// one with more match fields (methods, headers) first, then the higher regex_priority. Enough for these routes.
+const matchFields = (r) => (r.methods ? 1 : 0) + (r.headers ? 1 : 0);
+
+function kongRouteOf(path, method = 'POST') {
+  return routes
+    .filter((r) => !r.methods || r.methods.includes(method))
+    .filter((r) => r.paths.some((p) => new RegExp(`^${p.replace(/^~/, '')}`).test(path)))
+    .sort(
+      (a, b) =>
+        matchFields(b) - matchFields(a) || (b.regex_priority ?? 0) - (a.regex_priority ?? 0),
+    )[0];
+}
+
 test('AX08: the delivery endpoint is reachable only through its own route, the token route keeps inbound and raw', () => {
-  assert.equal(routeOf('/webhooks/mail-delivery')?.name, 'webhook-mail-delivery');
-  assert.equal(routeOf('/webhooks/mail/delivery-events'), undefined);
-  assert.equal(routeOf('/webhooks/mail/raw')?.name, 'webhook-mail');
-  assert.equal(routeOf('/webhooks/mail/abc123')?.name, 'webhook-mail');
-  assert.equal(routeOf('/webhooks/mail/delivery-eventsx')?.name, 'webhook-mail');
-  assert.equal(routeOf('/v1/inbound/delivery-events'), undefined);
+  assert.equal(kongRouteOf('/webhooks/mail-delivery')?.name, 'webhook-mail-delivery');
+  assert.equal(kongRouteOf('/webhooks/mail/raw')?.name, 'webhook-mail');
+  assert.equal(kongRouteOf('/webhooks/mail/abc123')?.name, 'webhook-mail');
+  assert.equal(kongRouteOf('/webhooks/mail/delivery-eventsx')?.name, 'webhook-mail');
+  assert.equal(kongRouteOf('/webhooks/mail/xdelivery-events')?.name, 'webhook-mail');
+  assert.equal(kongRouteOf('/webhooks/mail/delivery-events/x'), undefined);
+  assert.equal(kongRouteOf('/v1/inbound/delivery-events'), undefined);
   const r = routes.find((x) => x.name === 'webhook-mail-delivery');
   assert.equal(plugin(r, 'jwt'), undefined, 'the service verifies the signature');
   assert.equal(plugin(r, 'cors'), undefined);
+});
+
+test('OP16: /webhooks/mail/delivery-events answers 404 at the edge and never reaches conversation-service', () => {
+  const blocked = routes.find((x) => x.name === 'deny-webhook-mail-delivery-events');
+  const token = routes.find((x) => x.name === 'webhook-mail');
+  assert.equal(kongRouteOf('/webhooks/mail/delivery-events')?.name, blocked.name);
+  assert.deepEqual(blocked.methods, token.methods, 'same match fields, so regex_priority decides');
+  assert.ok(blocked.regex_priority > (token.regex_priority ?? 0));
+  assert.deepEqual(
+    blocked.plugins.map((p) => p.name),
+    ['request-termination'],
+    'terminated before any upstream call or rewrite',
+  );
+  assert.equal(cfg('request-termination', blocked.name).status_code, 404);
+  assert.equal(kongRouteOf('/webhooks/mail/delivery-events', 'GET'), undefined);
+});
+
+// Kong 3.8 evaluates route regexes with the Rust regex crate (no look-around); one such path refuses the whole file
+// (finding 1 of the December 2026 chaos drills). scripts/kong-config-parse.test.mjs loads the file in a real Kong.
+const LOOK_AROUND = /\(\?<?[=!]/;
+
+test('OP16: no route path or header regex uses look-ahead or look-behind, in the base file and every overlay', () => {
+  const files = [
+    'base/apps/kong/kong.yml',
+    ...['dev', 'staging', 'prod'].map((e) => `overlays/${e}/apps/kong.yml`),
+  ];
+  for (const f of files) {
+    const doc = parse(readFileSync(new URL(`../deploy/k8s/${f}`, import.meta.url), 'utf8'));
+    for (const r of doc.services.flatMap((s) => s.routes)) {
+      const regexes = [...r.paths, ...Object.values(r.headers ?? {}).flat()];
+      for (const re of regexes) assert.doesNotMatch(re, LOOK_AROUND, `${f}: ${r.name}`);
+    }
+  }
+  assert.match('(?!x)', LOOK_AROUND);
+  assert.match('(?<=x)', LOOK_AROUND);
+  assert.doesNotMatch('(?<token>x)', LOOK_AROUND);
 });
 
 test('U11: the one-click unsubscribe link: GET and POST, no token, no rewrite, no CORS, limited per IP', () => {

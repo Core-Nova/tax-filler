@@ -151,14 +151,6 @@ write_trimmed_overlay() {
       echo "  - target: { kind: StatefulSet, name: nats }"
       echo "    patch: '[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/args\",\"value\":[\"-js\",\"-sd\",\"/data\",\"-m\",\"8222\"]}]'"
     fi
-    # Finding of the 2026-12-20 run: Kong 3.8 rejects the look-ahead in the webhook-mail route of kong.yml (the
-    # expressions router has no look-around), so Kong crash-loops on the current checkout. The drill copy drops the
-    # look-ahead (delivery-events then also matches webhook-mail; nothing in a drill posts there). Remove once fixed.
-    if grep -q '(?!delivery-events\$)' "$REPO/deploy/k8s/overlays/dev/apps/kong.yml"; then
-      sed 's/(?!delivery-events\$)//' "$REPO/deploy/k8s/overlays/dev/apps/kong.yml" >"$dir/kong.yml"
-      echo "configMapGenerator:"
-      echo "  - { name: kong-declarative-config, namespace: $NS, behavior: replace, files: [kong.yml] }"
-    fi
     echo "replicas:"
     while read -r name; do
       count=0

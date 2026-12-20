@@ -379,9 +379,22 @@ services:
   - name: conversation
     url: http://conversation-service.taxfiller.svc:8093
     routes:
+      # delivery-events is not a token: the delivery report has its own route (webhook-mail-delivery, own secret, 64 KB).
+      # Kong 3.8's router has no look-around (OP16), so this route answers 404 itself for that one segment and wins over
+      # webhook-mail by regex_priority (same fields, POST and a path, so the priority decides); nothing reaches the service.
+      - name: deny-webhook-mail-delivery-events
+        paths: ['~/webhooks/mail/delivery-events$']
+        methods: [POST]
+        regex_priority: 10
+        strip_path: false
+        preserve_host: true
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              message: no Route matched with those values # Kong's own answer when no route matches
       - name: webhook-mail
-        # delivery-events is not a token: the delivery report has its own route below (own secret, 64 KB)
-        paths: ['~/webhooks/mail/(?!delivery-events$)(?<token>[A-Za-z0-9_-]{1,128})$']
+        paths: ['~/webhooks/mail/(?<token>[A-Za-z0-9_-]{1,128})$']
         methods: [POST]
         strip_path: false
         preserve_host: true

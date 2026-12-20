@@ -174,6 +174,14 @@ test('the wrapper refuses prod and staging, also for a dry run', { skip: !hasBas
   assert.equal(bash([...withStub(wrapper), 'dev']).status, 2);
 });
 
+// OP16: kong.yml loads in Kong 3.8 again (scripts/kong-config-parse.test.mjs), so `up` applies the dev overlay's own Kong
+// configuration and no longer writes a rewritten copy of it.
+test('up keeps the Kong configuration of the dev overlay (no rewritten kong.yml)', () => {
+  const text = read(wrapper);
+  assert.doesNotMatch(text, /kong\.yml/);
+  assert.doesNotMatch(text, /configMapGenerator|kong-declarative-config/);
+});
+
 test('the wrapper keeps up and down to dev', { skip: !hasBash }, () => {
   const r = bash([...withStub(wrapper), 'local-vm', 'down']);
   assert.equal(r.status, 2);

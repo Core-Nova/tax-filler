@@ -134,9 +134,12 @@ test('the event stream paths are a GET in the firm contract', () => {
   }
 });
 
+const answersItself = (r) => r.plugins?.every((p) => p.name === 'request-termination');
+
 test('every route is rate limited and carries the security headers; /api routes also answer CORS', () => {
-  for (const r of routes.filter((x) => x.name !== 'identity-oidc')) {
-    // The public OIDC endpoints have no limit at the edge (README, "What the configuration does").
+  for (const r of routes.filter((x) => x.name !== 'identity-oidc' && !answersItself(x))) {
+    // The public OIDC endpoints have no limit at the edge (README, "What the configuration does"); a route that only
+    // answers itself (request-termination, OP16) reaches no upstream, like a path with no route.
     assert.ok(plugin(r, 'rate-limiting'), `${r.name}: no rate limit`);
   }
   const all = [...(config.plugins ?? []), ...routes.flatMap((r) => r.plugins ?? [])];
@@ -185,6 +188,7 @@ test('no route is without a check: bearer routes verify the token, the rest are 
     .map((r) => r.name)
     .sort();
   assert.deepEqual(publicRoutes, [
+    'deny-webhook-mail-delivery-events', // OP16: answers 404 itself, reaches no service
     'email-unsubscribe',
     'identity-login',
     'identity-oidc',
