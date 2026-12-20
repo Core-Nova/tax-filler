@@ -2,11 +2,12 @@ package bg.taxfiller.identity
 
 import bg.taxfiller.identity.event.LoginAttemptListener
 import bg.taxfiller.identity.event.NotifyPasswordResetNotifier
+import bg.taxfiller.identity.event.OutboxEmailChannel
 import bg.taxfiller.identity.model.OneTimeTokens
 import bg.taxfiller.identity.service.UserService
-import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.messaging.OutboxStore
 import com.fasterxml.jackson.module.kotlin.readValue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
@@ -34,6 +36,10 @@ class PasswordResetTest : IdentityTestBase() {
     @Autowired lateinit var resets: CapturingResetNotifier
 
     @Autowired lateinit var encoder: PasswordEncoder
+
+    @Autowired
+    @Qualifier("identityOutboxStore")
+    lateinit var outboxStore: OutboxStore
 
     private val newPassword = "a much longer passphrase 42"
     private lateinit var start: Instant
@@ -341,30 +347,16 @@ class PasswordResetTest : IdentityTestBase() {
         log shouldNotContain newPassword
     }
 
-    private class RecordingPublisher : CommandPublisher {
-        val published = CopyOnWriteArrayList<Pair<String, ByteArray>>()
-
-        override fun publish(
-            subject: String,
-            messageId: String,
-            data: ByteArray,
-        ) {
-            published.add(subject to data)
-        }
-    }
-
     @Test
     fun `the notify command names the template, carries only the link and reason,`() {
-        val publisher = RecordingPublisher()
-        val notifier = NotifyPasswordResetNotifier(publisher, json, props)
+        val sent = CopyOnWriteArrayList<EmailRequested>()
+        val notifier = NotifyPasswordResetNotifier({ _, command -> sent.add(command) }, props)
         val userId = UUID.randomUUID()
         val link = "http://localhost:8082/reset-password?token=abc"
 
         notifier.requestReset(userId, "who@example.test", link)
 
-        val (subject, data) = publisher.published.single()
-        subject shouldBe NotifyContract.EMAIL_REQUESTED
-        val command = json.readValue<EmailRequested>(data)
+        val command = sent.single()
         command.template shouldBe "password_reset"
         command.locale shouldBe props.defaultLocale
         command.recipient.userId shouldBe userId
@@ -374,20 +366,21 @@ class PasswordResetTest : IdentityTestBase() {
     }
 
     @Test
-    fun `a publish failure does not break the request`() {
-        val failing =
-            object : CommandPublisher {
-                override fun publish(
-                    subject: String,
-                    messageId: String,
-                    data: ByteArray,
-                ) = error("nats is away")
-            }
-        NotifyPasswordResetNotifier(
-            failing,
-            json,
-            props,
-        ).requestReset(UUID.randomUUID(), "c@example.test", "http://localhost:8082/reset-password?token=t")
+    fun `the wired notifier stores the command in the outbox under its message id and never publishes itself (OP18)`() {
+        val notifier = NotifyPasswordResetNotifier(OutboxEmailChannel(outboxStore, json, clock), props)
+        val userId = UUID.randomUUID()
+
+        notifier.requestReset(userId, "c@example.test", "http://localhost:8082/reset-password?token=t")
+
+        val (id, payload) =
+            jdbc
+                .sql("select id, payload::text from outbox_event where subject = ? and payload->'recipient'->>'userId' = ?")
+                .params(NotifyContract.EMAIL_REQUESTED, userId.toString())
+                .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getString(2) }
+                .single()
+        val command = json.readValue<EmailRequested>(payload)
+        command.messageId shouldBe id.toString()
+        command.template shouldBe "password_reset"
     }
 
     @Test

@@ -2,16 +2,17 @@ package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.NotifyVerificationNotifier
-import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.identity.event.OutboxEmailChannel
 import bg.taxfiller.messaging.EmailRequested
 import bg.taxfiller.messaging.NotifyContract
+import bg.taxfiller.messaging.OutboxStore
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
@@ -27,7 +28,7 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** The verification email is requested through the notify command, with the resend limits in front of it. */
+/** The verification email is requested through the notify command (stored in the identity outbox), with the resend limits in front of it. */
 @SpringBootTest(properties = ["taxfiller.identity.default-locale=bg"])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
@@ -54,6 +55,10 @@ class VerificationEmailTest {
     @Autowired lateinit var props: IdentityProperties
 
     @Autowired lateinit var txManager: PlatformTransactionManager
+
+    @Autowired
+    @Qualifier("identityOutboxStore")
+    lateinit var outbox: OutboxStore
 
     private fun register(email: String) =
         mvc
@@ -116,58 +121,46 @@ class VerificationEmailTest {
         limited shouldBe first
     }
 
-    private class RecordingPublisher : CommandPublisher {
-        val published = CopyOnWriteArrayList<Pair<String, ByteArray>>()
-
-        override fun publish(
-            subject: String,
-            messageId: String,
-            data: ByteArray,
-        ) {
-            published.add(subject to data)
-        }
-    }
-
-    private class FailingPublisher : CommandPublisher {
-        override fun publish(
-            subject: String,
-            messageId: String,
-            data: ByteArray,
-        ) = error("nats is away")
-    }
-
     @Test
-    fun `the command has the agreed shape and is published after commit only`() {
-        val publisher = RecordingPublisher()
-        val real = NotifyVerificationNotifier(publisher, json, props)
+    fun `the command has the agreed shape`() {
+        val sent = CopyOnWriteArrayList<EmailRequested>()
+        val real = NotifyVerificationNotifier({ _, command -> sent.add(command) }, props)
         val userId = UUID.randomUUID()
-        val tx = TransactionTemplate(txManager)
 
-        tx.executeWithoutResult {
-            real.requestVerification(userId, "a@example.test", "http://localhost:8082/verify-email?token=t", "user.registered")
-            publisher.published shouldHaveSize 0
-        }
-        publisher.published shouldHaveSize 1
-        val (subject, data) = publisher.published.single()
-        subject shouldBe NotifyContract.EMAIL_REQUESTED
-        val command = json.readValue<EmailRequested>(data)
+        real.requestVerification(userId, "a@example.test", "http://localhost:8082/verify-email?token=t", "user.registered")
+
+        val command = sent.single()
         command.template shouldBe "verify_email"
         command.locale shouldBe "bg"
         command.recipient.userId shouldBe userId
         command.params shouldBe mapOf("link" to "http://localhost:8082/verify-email?token=t")
         command.reason shouldBe "user.registered"
         UUID.fromString(command.messageId)
-
-        tx.executeWithoutResult {
-            real.requestVerification(userId, "b@example.test", "http://localhost:8082/verify-email?token=u", "user.registered")
-            it.setRollbackOnly()
-        }
-        publisher.published shouldHaveSize 1
     }
 
     @Test
-    fun `a publish failure does not break registration`() {
-        val real = NotifyVerificationNotifier(FailingPublisher(), json, props)
-        real.requestVerification(UUID.randomUUID(), "c@example.test", "http://localhost:8082/verify-email?token=t", "user.registered")
+    fun `the command is stored in the outbox with the caller's transaction only (OP18)`() {
+        val real = NotifyVerificationNotifier(OutboxEmailChannel(outbox, json, clock), props)
+        val tx = TransactionTemplate(txManager)
+        val kept = UUID.randomUUID()
+        val dropped = UUID.randomUUID()
+
+        tx.executeWithoutResult {
+            real.requestVerification(kept, "a@example.test", "http://localhost:8082/verify-email?token=t", "user.registered")
+        }
+        tx.executeWithoutResult {
+            real.requestVerification(dropped, "b@example.test", "http://localhost:8082/verify-email?token=u", "user.registered")
+            it.setRollbackOnly()
+        }
+
+        rowsFor(kept) shouldHaveSize 1
+        rowsFor(dropped) shouldHaveSize 0
     }
+
+    private fun rowsFor(userId: UUID): List<String> =
+        jdbc
+            .sql("select payload::text from outbox_event where subject = ? and payload->'recipient'->>'userId' = ?")
+            .params(NotifyContract.EMAIL_REQUESTED, userId.toString())
+            .query(String::class.java)
+            .list()
 }

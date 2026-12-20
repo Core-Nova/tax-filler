@@ -138,13 +138,24 @@ the outbox").
 
 ## Email
 
-identity-service sends no email itself. The verification link is requested by publishing
-`notify.email.requested` (template `verify_email`, param `link`) through `libs/messaging`; the
-publish runs after the transaction commits. There is no outbox yet: if NATS is away at that moment
-the mail is lost and the user asks for a new link. Resend limits per account: 1 a minute and 5 a
+identity-service sends no email itself. The verification link is requested with the command
+`notify.email.requested` (template `verify_email`, param `link`). Since OP18 the command is written to
+the identity outbox (`outbox_event`, `OutboxEmailChannel`) in the transaction that creates the account
+or the token, and the outbox relay publishes it (creation order, retry with backoff, NOTIFY stream made
+sure of by `identityStreamPublisher`). So sign-up answers 202 while NATS is away, a rolled-back
+registration sends nothing, and the mail goes out when the broker is back. The row id is the command's
+`messageId`: the relay publishes it as `Nats-Msg-Id`, and notification-service's message log skips a
+`messageId` it already handled, so a row published twice sends one mail. The payload holds the address and
+the link (needed to deliver; never logged) until the relay's retention purges the published row (7 days).
+Resend limits per account: 1 a minute and 5 a
 day (counted from `one_time_token.created_at`); over the limit the endpoint answers as usual and
 sends nothing. Contract: `contracts/events/notify.md`. Needs notification-service running to
 deliver (see `scripts/smoke-identity.mjs`).
+
+The other e-mail notifiers (invitations, claim and approval links, security and break-glass notices, e-mail
+change) still publish after the commit on the request thread (`AfterCommitEmailChannel`): while NATS is away
+the request waits for the connect timeout and that mail is lost. Moving one is a change of its bean in
+`NotifyConfig` to the `outboxEmailChannel`.
 
 ## Password reset (D12)
 
@@ -153,14 +164,16 @@ deliver (see `scripts/smoke-identity.mjs`).
 
 - `POST /v1/password-reset/requests {email}`: always 202 `{"status":"reset_requested"}` for every address, verified or not, deleted or
   not, over a limit or not (no account enumeration). The service generates and hashes a token and runs the limiter and the account
-  lookup for every address, so the work is the same; the only extra work for a real account is two small writes and the after-commit
-  publish (timing is "constant-ish", not constant).
+  lookup for every address, so the work is the same; the only extra work for a real account is three small writes (the token, the
+  older tokens, the outbox row) (timing is "constant-ish", not constant).
 - Token: 32 random bytes (`OneTimeTokens`, base64url, 43 characters), stored as SHA-256 in `one_time_token` with purpose
   `reset_password`, expiry 30 minutes (`taxfiller.identity.password-reset.token-minutes`), single use (`used_at`), checked against
   the injected `Clock`. A new request marks every older open reset token of that account as used.
 - Email: `notify.email.requested`, template `password_reset`, param `link` = `PUBLIC_BASE_URL/reset-password?token=...` (the base URL
-  of the verification mail), reason `password_reset.requested`, locale `taxfiller.identity.default-locale`. Same after-commit,
-  no-outbox publisher as the verification mail (`EmailCommandSender`): a lost publish means the person asks again.
+  of the verification mail), reason `password_reset.requested`, locale `taxfiller.identity.default-locale`. Through the identity
+  outbox like the verification mail (OP18, `OutboxEmailChannel`): the request answers 202 while NATS is away and the mail goes out
+  when the relay can publish. The outbox row holds the plain link (the `one_time_token` row only its hash) until the published row is
+  purged; the token itself expires after 30 minutes.
 - Limits (`rate_limit_hit` table, hashed keys, window `window-minutes` = 60): `per-address-limit` 3 and `per-ip-limit` 10; over a limit
   nothing is sent and the answer is the same. Unknown addresses count too. The IP comes from `X-Client-Ip` (the BFF sets it), else the
   socket address. Known weakness: someone who keeps asking for a victim's address uses up that address's three requests per hour (the
@@ -237,7 +250,7 @@ Package `bg.taxfiller.identity` holds only `IdentityApplication`; everything els
 | `service/`                             | business rules (`UserService`: sign-up, verification, the `me` profile) and the ports they need: the mail notifiers (`VerificationNotifier`, `PasswordResetNotifier`, the invitation and claim notifiers, `ApprovalLinkNotifier`, `SecurityNotifier`, ...) |
 | `repository/`                          | SQL only (`UserRepository`: accounts, roles, one-time tokens)                                                                                                                                                                                              |
 | `entity/`, `dto/`, `model/`, `mapper/` | rows, request and response shapes (`UserDtos`), domain types (`UserRecord`, `UserProfile`, `TokenTimes`, `NO_PASSWORD`), pure mappers (`UserMapper`)                                                                                                       |
-| `event/`                               | outbox recorders, JetStream consumers, the e-mail command publishers (`EmailCommandSender`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)                                                                          |
+| `event/`                               | outbox recorders, JetStream consumers, the e-mail command senders (`EmailCommandSender` with its channels `OutboxEmailChannel` and `AfterCommitEmailChannel`, every `Notify*Notifier`) and `LoginAttemptListener` (failed sign-in counter and lock)        |
 | `config/`                              | `IdentityProperties`, wiring (`NotifyConfig`, ...) and the security set-up: `SecurityConfig` (both filter chains, unchanged), `PasswordSignIn` (`DatabaseUserDetailsService`, `AccountStateAfterPassword`), `TokenAudienceValidators`                      |
 
 `ArchitectureTest` enforces the layer rules (freeze store empty), that nothing but `IdentityApplication` sits in the root,

@@ -13,17 +13,16 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * Publishes `notify.email.requested` with the template `verify_email`. The publish happens after the
- * surrounding transaction commits, so a rolled-back registration sends nothing. There is no outbox:
- * if NATS is away at that moment the email is lost and the user asks for a new link (limited to 1 a
- * minute and 5 a day), which is acceptable for this message.
+ * Requests `notify.email.requested` with the template `verify_email` (sign-up, a repeated sign-up of an unverified
+ * address, the admin resend). [channel] is the identity outbox (OP18): the command is stored with the account in one
+ * transaction, so sign-up answers 202 while NATS is away, a rolled-back registration sends nothing, and the relay
+ * sends the e-mail when the broker is back.
  */
 class NotifyVerificationNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : VerificationNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "verification email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestVerification(
         userId: UUID,
@@ -37,12 +36,12 @@ class NotifyVerificationNotifier(
     }
 }
 
+/** `password_reset` through the identity outbox, like the verification e-mail (OP18). */
 class NotifyPasswordResetNotifier(
-    publisher: CommandPublisher,
-    json: ObjectMapper,
+    channel: EmailCommandChannel,
     props: IdentityProperties,
 ) : PasswordResetNotifier {
-    private val sender = EmailCommandSender(publisher, json, props, "password reset email")
+    private val sender = EmailCommandSender(channel, props)
 
     override fun requestReset(
         userId: UUID,

@@ -71,7 +71,9 @@ the main checkout, outside business hours, with the owner's word.
    `Failed to validate connection` (the Hikari reconnects).
 5. `pnpm vm chaos-drill.sh dev nats`, at least twice (it ran once): the sign-up's HTTP status, the outbox counts, the `IDENTITY`
    stream count, the Mailpit count (finding 4) and the counts of `verification email not published` and `Connection refused`.
-   The first run creates the drill account; the second shows the repeat sign-up path.
+   The first run creates the drill account; the second shows the repeat sign-up path. Since OP18 (needs an identity image
+   built from that change) the sign-up answers 202 with NATS down, its `notify.email.requested` row waits in the identity
+   outbox and is sent once NATS is back (one message in Mailpit); `verification email not published` should no longer appear.
 6. `pnpm chaos:report` for the table rows; name the new result and evidence files on a new results page; then
    `pnpm vm chaos-drill.sh dev down`.
 7. Not covered by these files: **alerts**, which need Prometheus and Alertmanager installed first (Y09 to Y13, OP04) and then a
