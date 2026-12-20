@@ -100,6 +100,7 @@ test('the random request id of a log line is not taken for an IBAN', () => {
   assert.deepEqual(genericKinds(line), []);
   // an IBAN anywhere else in the line is still found
   assert.deepEqual(
+    // test-quality: synthetic the documentation IBAN of the standard's examples: the detector must flag it
     genericKinds('{"reqId":"ev38krrrQ3vr1eZ754-mqA","msg":"GB82WEST12345698765432"}'),
     ['iban'],
   );
