@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- the services' JSON bodies are read field by field in the journey */
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../base';
 
@@ -33,17 +32,37 @@ import {
  * companies, taken through a month. Synthetic data only. The data is made through the services' own APIs with the
  * members' tokens; the screens are then read in a real browser at phone and desktop size.
  */
+interface Doc {
+  id: string;
+  status: { key: string };
+  data: Record<string, unknown>;
+}
+
+interface ReportRow {
+  invoicesIssued: number;
+  invoicesPaid: number;
+  openJobs: number;
+  paid: { amount: string };
+}
+
+interface Report {
+  sections: { key: string; items: ReportRow[] }[];
+}
+
 interface World {
   firm: Firm;
   practice?: Practice;
-  jobs: any[];
-  filed?: any;
-  review?: any;
-  request?: any;
-  triage?: any;
-  invoice?: any;
-  unpaid?: any;
+  jobs: Doc[];
+  filed?: Doc;
+  review?: Doc;
+  request?: Doc;
+  triage?: Doc;
+  invoice?: Doc;
 }
+
+/** The services answer with JSON bodies the helpers type loosely: the steps below name the shape they read. */
+const reportRows = (body: unknown): ReportRow[] =>
+  (body as Report | undefined)?.sections.find((x) => x.key === 'rows')?.items ?? [];
 
 const worlds = new Map<string, World>();
 const SLOW = 600_000;
@@ -83,8 +102,7 @@ async function expectRevenueReady(token: string): Promise<void> {
     .poll(
       async () => {
         const rep = await api(SVC.bff, token, 'GET', '/api/firm/v1/reports/revenue');
-        const rows = (rep.body?.sections ?? []).find((x: { key: string }) => x.key === 'rows');
-        const row = rows?.items?.[0];
+        const row = reportRows(rep.body)[0];
         return row ? [row.invoicesIssued, row.invoicesPaid, row.paid.amount] : null;
       },
       { timeout: 60_000, intervals: [500, 1_000, 2_000] },
@@ -109,7 +127,7 @@ test.describe('firm month end to end', () => {
     const partner = new Caller(IDENTITY, w.firm.members.partner.tokens.accessToken);
     const members = must(await partner.get('/v1/members'), 'members').body;
     expect(itemsOf(members)).toHaveLength(4);
-    const roles = itemsOf(members).map((m) => m.data.roles.join());
+    const roles = itemsOf(members).map((m) => (m.data.roles as string[]).join());
     expect(roles.sort()).toEqual(['accountant', 'accountant', 'assistant', 'partner']);
     expect(absence.data.coverMembershipId).toBe(w.firm.members.accountantA.membershipId);
   });
@@ -119,7 +137,7 @@ test.describe('firm month end to end', () => {
     w.practice = await makePractice(w.firm);
     expect(w.practice.companies).toHaveLength(5);
     expect(w.practice.person.data.entityKind).toBe('person');
-    w.jobs = await signProposal(w.firm, w.practice);
+    w.jobs = (await signProposal(w.firm, w.practice)) as Doc[];
     expect(w.jobs).toHaveLength(5);
     const names = new Set(w.jobs.map((j) => j.data.entityId));
     expect(names.size).toBe(5);
@@ -129,12 +147,13 @@ test.describe('firm month end to end', () => {
 
   test('3 document request: the firm records what arrived', async () => {
     test.setTimeout(SLOW);
-    const created = await documentRequest(w.firm, w.practice!, w.jobs[1]);
+    const created = (await documentRequest(w.firm, w.practice!, w.jobs[1])) as Doc;
     const done = await receiveItem(w.firm, created);
     expect(done.status, JSON.stringify(done.body)).toBe(200);
-    const items = done.body.data.items as { received?: boolean }[];
+    const body = done.body as Doc;
+    const items = body.data.items as { received?: boolean }[];
     expect(items.filter((i) => i.received)).toHaveLength(1);
-    w.request = done.body;
+    w.request = body;
   });
 
   test('3b document request answered through the portal by a contact', async () => {
@@ -185,7 +204,7 @@ test.describe('firm month end to end', () => {
 
   test('4 inbound e-mail through the signed webhook is triaged and filed', async () => {
     test.setTimeout(SLOW);
-    const { item } = await inboundMail(w.firm, w.practice!);
+    const { item } = (await inboundMail(w.firm, w.practice!)) as { item: Doc };
     expect(item.status.key).toBe('assigned');
     expect(item.data.clientId).toBe(w.practice!.client.id);
     expect(item.data.assigneeId).toBe(w.firm.members.accountantA.userId);
@@ -194,28 +213,34 @@ test.describe('firm month end to end', () => {
 
   test('5 a job through review (reviewer is not the preparer) to filing with an NRA number', async () => {
     test.setTimeout(SLOW);
-    w.filed = await fileJob(w.firm, w.jobs[0], 'NRA-2026-000123');
-    expect(w.filed.status.key).toBe('filed');
-    expect(w.filed.data.nraNumber).toBe('NRA-2026-000123');
-    w.review = await sendToReview(w.firm, w.jobs[2]);
-    expect(w.review.status.key).toBe('review');
+    const filed = (await fileJob(w.firm, w.jobs[0], 'NRA-2026-000123')) as Doc;
+    expect(filed.status.key).toBe('filed');
+    expect(filed.data.nraNumber).toBe('NRA-2026-000123');
+    const review = (await sendToReview(w.firm, w.jobs[2])) as Doc;
+    expect(review.status.key).toBe('review');
+    w.filed = filed;
+    w.review = review;
   });
 
   test('6 timesheet submitted and approved by someone else', async () => {
     test.setTimeout(SLOW);
-    const { sheet } = await timesheet(w.firm, w.jobs[0]);
+    const { sheet } = (await timesheet(w.firm, w.jobs[0])) as { sheet: Doc };
     expect(sheet.status.key).toBe('approved');
     expect(sheet.data.totalMinutes).toBe(135);
   });
 
   test('7 invoice issued, a first part paid by bank transfer (recorded by the firm)', async () => {
     test.setTimeout(SLOW);
-    const paid = await invoiceAndPartPay(
+    const job = w.jobs[0] as Doc;
+    const paid = (await invoiceAndPartPay(
       w.firm,
       w.practice!,
-      [w.jobs[0].data.engagementId],
-      w.jobs[0].id,
-    );
+      [job.data.engagementId as string],
+      job.id,
+    )) as {
+      invoice: Doc;
+      issued: Doc;
+    };
     expect(paid.invoice.status.key).toBe('partial');
     expect(paid.issued.data.number).toMatch(/^[0-9]{10}$/);
     w.invoice = paid.invoice;
@@ -223,7 +248,7 @@ test.describe('firm month end to end', () => {
 
   test('7b the rest paid by the contact through the fake provider (checkout, signed notice)', async () => {
     test.setTimeout(SLOW);
-    const paid = await payOnline(w.practice!, w.invoice.id);
+    const paid = (await payOnline(w.practice!, (w.invoice as Doc).id)) as Doc;
     expect(paid.status.key).toBe('paid');
     w.invoice = paid;
   });
@@ -256,9 +281,7 @@ test.describe('firm month end to end', () => {
     // the revenue report (its screen is checked in 8b): one invoice issued and paid
     await expectRevenueReady(partner.tokens.accessToken);
     const wip = await api(SVC.bff, partner.tokens.accessToken, 'GET', '/api/firm/v1/reports/wip');
-    expect(wip.body.sections.find((x: { key: string }) => x.key === 'rows').items[0].openJobs).toBe(
-      4,
-    );
+    expect(reportRows(wip.body)[0]?.openJobs).toBe(4);
     await ctx.close();
   });
 

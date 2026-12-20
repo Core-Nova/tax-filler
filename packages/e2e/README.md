@@ -271,7 +271,7 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
   password-reset request, the data export) with synthetic marker values (names, EGN, address, IBAN, amounts, an e-mail with a random tag).
   Afterwards `scripts/log-audit.mjs` scans the service logs for the markers and for EGN, IBAN, e-mail and card patterns; the spec fails
   with service, line and kind (never a value). Logs: start the stack with `pnpm dev:stack -- --logs` (folder `.dev-logs`, or `LOG_AUDIT_DIR`),
-  or save the stack output to a file and set `LOG_AUDIT_FILE` (lines prefixed `[service] `). Without logs the journey still runs and writes
+  or save the stack output to a file and set `LOG_AUDIT_FILE` (lines prefixed with `[service]` and a space). Without logs the journey still runs and writes
   `.dev-logs/audit-markers.json` for a later `node scripts/log-audit.mjs --dir .dev-logs`; `LOG_AUDIT_REQUIRE=1` makes missing logs a failure.
 - `i18n.spec.ts` (Q06, both projects): the main screens (home, documents, details, review, finish, account, security, data access,
   delegations, update-app, not-found, the first questions, and signed out: welcome, sign-up, forgot and reset password, verify, account
@@ -305,7 +305,7 @@ Two specs that check a milestone against the running stack.
 - `tests/milestone-1.spec.ts` (G16): a fresh person signs up and signs in on the web app, then every cookie of the browser
   context is checked: it is an essential cookie of `docs/legal/cookies.yaml`, HttpOnly (the allow list of readable cookies
   is empty), SameSite Lax or Strict, never visible in `document.cookie`, and Secure exactly when the target is https
-  (`E2E_TARGET=cluster`; then the session cookie is `__Host-tf_session`, host-only, path `/`; on http://localhost it is
+  (`E2E_TARGET=cluster`; then the session cookie is `__Host-tf_session`, host-only, path `/`; on <http://localhost> it is
   `tf_session`, not Secure). The roles: `GET /api/v1/me` answers exactly `TAX_USER` (tier personal, via cookie) and Home shows
   that one role and none of ACCOUNTANT, ADMIN, SUPPORT. The same file serves V11 (cookie flags on staging) with
   `E2E_TARGET=cluster`. The Expo app on a phone is not driven here (no Android SDK, no iOS on Windows).

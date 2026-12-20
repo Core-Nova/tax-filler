@@ -8576,20 +8576,11 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
     },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unsafe-call": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 30
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 2
+      "count": 6
     },
     "sonarjs/concise-regex": {
       "count": 1
@@ -8626,7 +8617,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
-      "count": 9
+      "count": 8
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7

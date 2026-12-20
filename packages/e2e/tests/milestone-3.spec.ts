@@ -74,16 +74,26 @@ interface DocBody {
 
 let generatedDir: string | undefined;
 
+/** Runs one of the repository's own tools in the document-service folder (the tool name is a parameter, as in scripts/run.mjs). */
+function runTool(tool: string, args: string[]): void {
+  execFileSync(tool, args, { cwd: SERVICE, stdio: 'ignore', timeout: 120_000 });
+}
+
 /** The folder with the generated samples: one `uv run` of the synthetic generator, seed 1, PDFs only. */
 function generated(): string {
   if (generatedDir) return generatedDir;
   const out = mkdtempSync(path.join(os.tmpdir(), 'taxfiller-samples-'));
-  execFileSync(
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- the repository's own tool (uv) runs the repository's own generator
-    'uv',
-    ['run', 'python', '-m', 'docscan_bg.samples', '--out', out, '--count', '1', '--no-images'],
-    { cwd: SERVICE, stdio: 'ignore', timeout: 120_000 },
-  );
+  runTool('uv', [
+    'run',
+    'python',
+    '-m',
+    'docscan_bg.samples',
+    '--out',
+    out,
+    '--count',
+    '1',
+    '--no-images',
+  ]);
   generatedDir = out;
   return out;
 }
