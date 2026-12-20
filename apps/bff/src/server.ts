@@ -22,6 +22,7 @@ import {
   IdentityManagedClients,
 } from './services/accountantWorkspaces.js';
 import { HandoffService } from './services/handoff.js';
+import { PlansService } from './services/plans.js';
 import { ApprovalLinkService } from './services/approvalLinks.js';
 import {
   HttpFilingApprovalLinkClient,
@@ -51,6 +52,7 @@ import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpAdminAuditClient } from './clients/adminAudit.js';
 import { HttpAdminPacksClient } from './clients/adminPacks.js';
 import { HttpAdminTemplatesClient } from './clients/adminTemplates.js';
+import { HttpPlansClient } from './clients/plans.js';
 import { HttpAdminHelpSupportClient, HttpHelpSupportClient } from './clients/helpSupport.js';
 import { AdminHelpSupportService, HelpSupportService } from './services/helpSupport.js';
 import { HttpBreakGlassClient, HttpBreakGlassReader } from './clients/breakGlass.js';
@@ -275,6 +277,10 @@ const app = await buildApp({
     limit: config.HANDOFF_RATE_LIMIT,
     windowSeconds: config.HANDOFF_RATE_WINDOW_SECONDS,
   },
+  plans: new PlansService(new HttpPlansClient(config.BILLING_URL), {
+    enabled: async (userId, roles) =>
+      (await flags.forSubject({ userId, roles })).flags['billing.withdrawal'] === true,
+  }),
   approvalLinks: {
     links: new ApprovalLinkService({
       identity: new HttpIdentityApprovalLinksClient(config.IDENTITY_INTERNAL_URL),

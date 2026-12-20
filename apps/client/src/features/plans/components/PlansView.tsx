@@ -1,0 +1,80 @@
+import { ActivityIndicator, View } from 'react-native';
+import { LinkButton, Text } from '../../../components/ui';
+import { fill } from '../../../documents/logic';
+import { useColors, useI18n } from '../../../providers';
+import { space } from '../../../theme/tokens';
+import { formatMoney } from '../../finish';
+import type { PlanPurchasesState } from '../hooks/usePlanPurchases';
+import type { WithdrawalFlow } from '../hooks/useWithdrawal';
+import { type PlanPurchase, whenText } from '../model/plans';
+import { PurchaseRow } from './PurchaseRow';
+
+interface PlansViewProps {
+  state: PlanPurchasesState;
+  flow: WithdrawalFlow;
+  onRetry: () => void;
+}
+
+/** After a withdrawal: the statement was received, when, that the e-mail is on its way, and the refund. */
+function Received({ purchase }: Readonly<{ purchase: PlanPurchase }>) {
+  const { t, lang } = useI18n();
+  const colors = useColors();
+  const withdrawal = purchase.withdrawal;
+  if (!withdrawal) return null;
+  const when = whenText(withdrawal.receivedAt, lang);
+  const amount = formatMoney(withdrawal.refund.amount, withdrawal.refund.currency, lang);
+  return (
+    <View style={{ gap: space.xs }} role="status" aria-live="polite" testID="plan-received">
+      <Text variant="answer" color={colors.success}>
+        {t('plans.received.title')}
+      </Text>
+      <Text>{fill(t('plans.received.when'), { when })}</Text>
+      <Text>{t('plans.received.mail')}</Text>
+      <Text>{fill(t('plans.received.refund'), { amount })}</Text>
+    </View>
+  );
+}
+
+function Body({ state, flow, onRetry }: Readonly<PlansViewProps>) {
+  const { t } = useI18n();
+  const colors = useColors();
+  if (state.status === 'loading') {
+    return <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />;
+  }
+  if (state.status === 'error') {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Text color={colors.error} accessibilityRole="alert" testID="plans-load-error">
+          {t('plans.loadFailed')}
+        </Text>
+        <LinkButton testID="plans-retry" label={t('common.tryAgain')} onPress={onRetry} />
+      </View>
+    );
+  }
+  if (state.status === 'hidden') return null;
+  if (state.items.length === 0) return <Text testID="plans-none">{t('plans.none')}</Text>;
+  return (
+    <>
+      {flow.received ? <Received purchase={flow.received} /> : null}
+      {state.items.map((p) => (
+        <PurchaseRow key={p.id} purchase={p} flow={flow} />
+      ))}
+    </>
+  );
+}
+
+/** "Paid plans" on the account screen (V14): the purchases and the withdrawal function. Nothing when the account may not see them. */
+export function PlansView(props: Readonly<PlansViewProps>) {
+  const { t } = useI18n();
+  const colors = useColors();
+  if (props.state.status === 'hidden') return null;
+  return (
+    <View style={{ gap: space.md }} testID="plans-section">
+      <Text variant="label" color={colors.textSecondary} accessibilityRole="header">
+        {t('plans.title')}
+      </Text>
+      <Text>{t('plans.intro')}</Text>
+      <Body {...props} />
+    </View>
+  );
+}

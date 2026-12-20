@@ -2276,6 +2276,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plan-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My paid plan purchases and their right of withdrawal (V14)
+         * @description billing-service `GET /v1/plan-purchases` with the caller's own token, answered as it comes (`PlanPurchaseList`,
+         *     newest first). `canWithdraw` is true while the purchase is `active` and the withdrawal period has not ended: the
+         *     app then shows "Withdraw from the contract here". Behind the flag `billing.withdrawal`: off is 404 `not_found`
+         *     and billing is not asked. In person only: a request made while an accountant acts for a client is 403
+         *     `owner_in_person_required` (billing refuses a delegated token the same way). `Cache-Control: no-store`.
+         */
+        get: operations["listPlanPurchases"];
+        put?: never;
+        /**
+         * Buy a paid plan, with or without an early start (V14)
+         * @description billing-service `POST /v1/plan-purchases`. `expressRequest` and `withdrawalAcknowledgement` are both given (the
+         *     person ticked both texts, each with its version) or neither; billing records each with the time it received it.
+         *     The `Idempotency-Key` is passed on, so a repeat answers the first purchase. The body is checked here first
+         *     (unknown fields, a missing half: 400 `validation_failed`, nothing is sent). Same flag and in-person rule as the
+         *     list. The app has no purchase screen yet; the consent component and the body builder wait for it.
+         */
+        post: operations["purchasePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan-purchases/{id}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw from the contract, the online withdrawal statement (V14)
+         * @description billing-service `POST /v1/plan-purchases/{id}/withdrawal` with the caller's own token. The body names the
+         *     version of the withdrawal statement text the person confirmed (`statementVersion`; an unknown one is 400
+         *     `unknown_version`, relayed). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
+         *     time received and the `refund` (a decimal string, never computed here). After the period: 409
+         *     `withdrawal_period_over`; another account's purchase: 404 `not_found`; sending it again answers the first
+         *     withdrawal. A malformed `id` is 404. Same flag and in-person rule as the list.
+         */
+        post: operations["withdrawFromPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/preferences": {
         parameters: {
             query?: never;
@@ -3959,6 +4016,78 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description The version of the text the person ticked; billing records the time it received it */
+        PlanTextConsent: {
+            /** @example 2026-12 */
+            textVersion: string;
+        };
+        /**
+         * @description `expressRequest` is the express request that the service start within the withdrawal period;
+         *     `withdrawalAcknowledgement` the acknowledgement that the right of withdrawal ends once the service is performed
+         *     in full and that a withdrawal before then pays for what was served. Both or neither.
+         */
+        PlanPurchaseInput: {
+            planKey: string;
+            expressRequest?: components["schemas"]["PlanTextConsent"];
+            withdrawalAcknowledgement?: components["schemas"]["PlanTextConsent"];
+        };
+        PlanWithdrawalInput: {
+            /** @example 2026-12 */
+            statementVersion: string;
+        };
+        /** @description A decimal amount as a string, with its currency; the app never does arithmetic on it */
+        PlanMoney: {
+            /** @example 120.00 */
+            amount: string;
+            /** @enum {string} */
+            currency: "BGN" | "EUR";
+        };
+        /** @description The express request and the acknowledgement as recorded */
+        PlanEarlyStart: {
+            requestVersion: string;
+            /** Format: date-time */
+            requestedAt: string;
+            acknowledgementVersion: string;
+            /** Format: date-time */
+            acknowledgedAt: string;
+        };
+        /** @description The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout) */
+        PlanWithdrawal: {
+            statementVersion: string;
+            /** Format: date-time */
+            receivedAt: string;
+            refund: components["schemas"]["PlanMoney"];
+        };
+        PlanPurchase: {
+            /** Format: uuid */
+            id: string;
+            planKey: string;
+            price: components["schemas"]["PlanMoney"];
+            /**
+             * @description `active` or `withdrawn` (an open enum)
+             * @example active
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When the contract was made
+             */
+            concludedAt: string;
+            /**
+             * Format: date-time
+             * @description The withdrawal period ends at this instant (exclusive) `[verify]`
+             */
+            withdrawalEndsAt: string;
+            /** Format: date-time */
+            serviceStartsAt: string;
+            /** @description Active and within the withdrawal period now */
+            canWithdraw: boolean;
+            earlyStart?: components["schemas"]["PlanEarlyStart"];
+            withdrawal?: components["schemas"]["PlanWithdrawal"];
+        };
+        PlanPurchaseList: {
+            items: components["schemas"]["PlanPurchase"][];
         };
         DataAccessPage: {
             items: components["schemas"]["DataAccessEntry"][];
@@ -5853,6 +5982,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
+        OptionalIdempotencyKey: string;
         /**
          * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
          *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
@@ -9780,6 +9911,97 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Problem"];
+        };
+    };
+    listPlanPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchaseList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    purchasePlan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPurchaseInput"];
+            };
+        };
+        responses: {
+            /** @description The purchase */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    withdrawFromPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWithdrawalInput"];
+            };
+        };
+        responses: {
+            /** @description The purchase, withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
         };
     };
     getAccountNotificationPreferences: {

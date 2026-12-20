@@ -78,6 +78,8 @@ servers:
 tags:
   - name: account
     description: Signed-in devices, "Download my data" and account deletion (M13, M14)
+  - name: plans
+    description: A person's paid plans and the function to withdraw from the contract (V14)
   - name: firm
     description: Joining a firm or its client portal with an invitation code (AX04); the firm workspace itself is bff-firm.yaml
   - name: notifications
@@ -3448,6 +3450,104 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases:
+    get:
+      tags: [plans]
+      operationId: listPlanPurchases
+      summary: My paid plan purchases and their right of withdrawal (V14)
+      description: |
+        billing-service `GET /v1/plan-purchases` with the caller's own token, answered as it comes (`PlanPurchaseList`,
+        newest first). `canWithdraw` is true while the purchase is `active` and the withdrawal period has not ended: the
+        app then shows "Withdraw from the contract here". Behind the flag `billing.withdrawal`: off is 404 `not_found`
+        and billing is not asked. In person only: a request made while an accountant acts for a client is 403
+        `owner_in_person_required` (billing refuses a delegated token the same way). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The purchases
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchaseList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [plans]
+      operationId: purchasePlan
+      summary: Buy a paid plan, with or without an early start (V14)
+      description: |
+        billing-service `POST /v1/plan-purchases`. `expressRequest` and `withdrawalAcknowledgement` are both given (the
+        person ticked both texts, each with its version) or neither; billing records each with the time it received it.
+        The `Idempotency-Key` is passed on, so a repeat answers the first purchase. The body is checked here first
+        (unknown fields, a missing half: 400 `validation_failed`, nothing is sent). Same flag and in-person rule as the
+        list. The app has no purchase screen yet; the consent component and the body builder wait for it.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/OptionalIdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanPurchaseInput' }
+      responses:
+        '201':
+          description: The purchase
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases/{id}/withdrawal:
+    post:
+      tags: [plans]
+      operationId: withdrawFromPlan
+      summary: Withdraw from the contract, the online withdrawal statement (V14)
+      description: |
+        billing-service `POST /v1/plan-purchases/{id}/withdrawal` with the caller's own token. The body names the
+        version of the withdrawal statement text the person confirmed (`statementVersion`; an unknown one is 400
+        `unknown_version`, relayed). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
+        time received and the `refund` (a decimal string, never computed here). After the period: 409
+        `withdrawal_period_over`; another account's purchase: 404 `not_found`; sending it again answers the first
+        withdrawal. A malformed `id` is 404. Same flag and in-person rule as the list.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanWithdrawalInput' }
+      responses:
+        '200':
+          description: The purchase, withdrawn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/preferences:
     get:
       tags: [notifications]
@@ -5573,6 +5673,12 @@ components:
       bearerFormat: JWT
       description: Access token from identity-service (mobile app). Not subject to CSRF. Not accepted on `/api/admin`.
   parameters:
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: A client-made UUID, passed on to the service so a retry registers nothing new
+      schema: { type: string, format: uuid }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -5904,6 +6010,76 @@ components:
             An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...` (a link) or
             `<issuer>/login/google/confirm?ticket=...` (a re-authentication before deletion)
         expiresAt: { type: string, format: date-time }
+    PlanTextConsent:
+      type: object
+      description: The version of the text the person ticked; billing records the time it received it
+      required: [textVersion]
+      additionalProperties: false
+      properties:
+        textVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', example: '2026-12' }
+    PlanPurchaseInput:
+      type: object
+      description: |
+        `expressRequest` is the express request that the service start within the withdrawal period;
+        `withdrawalAcknowledgement` the acknowledgement that the right of withdrawal ends once the service is performed
+        in full and that a withdrawal before then pays for what was served. Both or neither.
+      required: [planKey]
+      additionalProperties: false
+      properties:
+        planKey: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,59}$' }
+        expressRequest: { $ref: '#/components/schemas/PlanTextConsent' }
+        withdrawalAcknowledgement: { $ref: '#/components/schemas/PlanTextConsent' }
+    PlanWithdrawalInput:
+      type: object
+      required: [statementVersion]
+      additionalProperties: false
+      properties:
+        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', example: '2026-12' }
+    PlanMoney:
+      type: object
+      description: A decimal amount as a string, with its currency; the app never does arithmetic on it
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
+        currency: { type: string, enum: [BGN, EUR] }
+    PlanEarlyStart:
+      type: object
+      description: The express request and the acknowledgement as recorded
+      required: [requestVersion, requestedAt, acknowledgementVersion, acknowledgedAt]
+      properties:
+        requestVersion: { type: string }
+        requestedAt: { type: string, format: date-time }
+        acknowledgementVersion: { type: string }
+        acknowledgedAt: { type: string, format: date-time }
+    PlanWithdrawal:
+      type: object
+      description: The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout)
+      required: [statementVersion, receivedAt, refund]
+      properties:
+        statementVersion: { type: string }
+        receivedAt: { type: string, format: date-time }
+        refund: { $ref: '#/components/schemas/PlanMoney' }
+    PlanPurchase:
+      type: object
+      required: [id, planKey, price, status, concludedAt, withdrawalEndsAt, serviceStartsAt, canWithdraw]
+      properties:
+        id: { type: string, format: uuid }
+        planKey: { type: string }
+        price: { $ref: '#/components/schemas/PlanMoney' }
+        status: { type: string, description: '`active` or `withdrawn` (an open enum)', example: active }
+        concludedAt: { type: string, format: date-time, description: When the contract was made }
+        withdrawalEndsAt: { type: string, format: date-time, description: 'The withdrawal period ends at this instant (exclusive) `[verify]`' }
+        serviceStartsAt: { type: string, format: date-time }
+        canWithdraw: { type: boolean, description: Active and within the withdrawal period now }
+        earlyStart: { $ref: '#/components/schemas/PlanEarlyStart' }
+        withdrawal: { $ref: '#/components/schemas/PlanWithdrawal' }
+    PlanPurchaseList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlanPurchase' }
     DataAccessPage:
       type: object
       required: [items, nextCursor]

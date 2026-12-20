@@ -34,6 +34,7 @@ import { registerFirmRoutes } from './routes/firm.js';
 import { type RefreshSessionNow, registerFirmInviteRoutes } from './routes/firmInvite.js';
 import { registerFlagRoutes } from './routes/flags.js';
 import { registerHandoffRoutes } from './routes/handoff.js';
+import { registerPlanRoutes } from './routes/plans.js';
 import { registerHelpSupportRoutes } from './routes/helpSupport.js';
 import { registerJurisdictionRoutes } from './routes/jurisdictions.js';
 import { registerLegalRoutes } from './routes/legal.js';
@@ -116,6 +117,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.workspaces) registerWorkspaceRoutes(app, deps.workspaces, renewSession);
   if (deps.accountantWorkspaces) registerAccountantWorkspaceRoutes(app, deps.accountantWorkspaces);
   if (deps.handoff) registerHandoffRoutes(app, deps.handoff);
+  if (deps.plans) registerPlanRoutes(app, deps.plans);
   if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
   if (deps.portal) registerPortalRoutes(app, deps.portal, deps.portalLive);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);

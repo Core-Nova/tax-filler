@@ -21,6 +21,7 @@ import type { DocumentRequestService } from './services/documentRequests.js';
 import type { AccountantProfileService } from './services/accountants.js';
 import type { RecordProxy } from './services/records.js';
 import type { LegalService } from './services/legal.js';
+import type { PlansService } from './services/plans.js';
 import type { HelpSupportService } from './services/helpSupport.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ProductAnalyticsService } from './services/productAnalytics.js';
@@ -99,6 +100,8 @@ export interface Deps {
   accountantWorkspaces?: AccountantWorkspaceDeps;
   /** The desktop-to-phone document hand-off (flag `documents.qr_handoff`); when absent those routes do not exist. */
   handoff?: HandoffDeps;
+  /** Paid plans and the online withdrawal (V14, flag `billing.withdrawal`); when absent those routes do not exist. */
+  plans?: PlansService;
   /** Client approval by one-time link (AC07, flag `accountant.client_approval_link`); when absent those routes do not exist. */
   approvalLinks?: ApprovalLinkDeps;
   /** The client portal `/api/portal/v1` (AX13 slice B); when absent those routes do not exist. */

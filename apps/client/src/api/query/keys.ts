@@ -61,6 +61,7 @@ export const queryKeys = {
     emailPreferences: () => account.of('email-preferences'),
     phone: () => account.of('phone'),
     textSettings: () => account.of('text-settings'),
+    planPurchases: () => account.of('plan-purchases'),
   },
   delegations: {
     all: delegations.all,

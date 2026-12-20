@@ -455,6 +455,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plan-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's paid plan purchases and their right of withdrawal (V14)
+         * @description The account's purchases (the token `sub`), newest first, at most 100. `canWithdraw` is true while the purchase is
+         *     `active` and the withdrawal period has not ended (`withdrawalEndsAt`): the client then shows the function
+         *     "Withdraw from the contract here". Flag `billing.withdrawal` (off: 404; targeting key the account).
+         */
+        get: operations["listPlanPurchases"];
+        put?: never;
+        /**
+         * Buy a paid plan, with or without an early start (V14)
+         * @description Records the contract for a plan of the configured catalogue (`taxfiller.billing.plans.catalogue`; an unknown key
+         *     is 400 `unknown_plan`) at the plan's price in the currency of the purchase year. ЗЗП чл. 50, 55, 57 `[verify]`:
+         *     `expressRequest` is the person's express request that the service start within the withdrawal period and
+         *     `withdrawalAcknowledgement` their acknowledgement of what that means for the right of withdrawal; each names the
+         *     version of the text the person ticked (a version the service does not know is 400 `unknown_version`), and the
+         *     service records each with the time it received it. Both or neither: one alone is 400 `required` on the other.
+         *     Neither is the default and is law-neutral: the service starts when the withdrawal period ends
+         *     (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds the whole price. With both it starts at once.
+         *     The period ends at the end of the 14th day `[verify]` (configured) after the day the contract was made,
+         *     Europe/Sofia. Publishes `billing.plan.purchased.v1` (ids, versions and times; notification-service confirms the
+         *     contract and the early start on a durable medium). No money moves here: the platform checkout is a later item.
+         *     The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
+         */
+        post: operations["purchasePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan-purchases/{id}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw from the contract (the online withdrawal statement, V14)
+         * @description The function to withdraw from the contract (ЗЗП чл. 52а `[verify]`): the account holder confirms the withdrawal
+         *     statement, naming the version of its text (unknown: 400 `unknown_version`). Within the period the purchase becomes
+         *     `withdrawn` and `withdrawal` records the version, the time received and the refund: the whole price without an
+         *     early start; with one, the price less the part of the plan's term served until the statement arrived (ЗЗП чл. 55,
+         *     ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. Sending it again
+         *     answers the purchase as withdrawn the first time (nothing is recorded twice). Another account's purchase: 404.
+         *     Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms receipt on a durable medium
+         *     (e-mail). The refund is recorded, not paid: the platform checkout (a later item) pays it back within 14 days.
+         *     Flag `billing.withdrawal` (off: 404).
+         */
+        post: operations["withdrawFromPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/statement-matching/settings": {
         parameters: {
             query?: never;
@@ -1222,6 +1287,78 @@ export interface components {
         };
         SlotEntitlement: {
             count: number;
+        };
+        /** @description The version of the text the person ticked; the service records the time it received it */
+        TextConsent: {
+            /** @example 2026-12 */
+            textVersion: string;
+        };
+        /**
+         * @description `expressRequest` is the express request that the service start within the withdrawal period;
+         *     `withdrawalAcknowledgement` the acknowledgement that the right of withdrawal ends once the service is performed
+         *     in full and that a withdrawal before then pays for what was served. Both or neither.
+         */
+        PlanPurchaseInput: {
+            /** @description A plan of the configured catalogue */
+            planKey: string;
+            expressRequest?: components["schemas"]["TextConsent"];
+            withdrawalAcknowledgement?: components["schemas"]["TextConsent"];
+        };
+        PlanWithdrawalInput: {
+            /**
+             * @description The version of the withdrawal statement text the person confirmed
+             * @example 2026-12
+             */
+            statementVersion: string;
+        };
+        /** @description The express request and the acknowledgement as recorded */
+        PlanEarlyStart: {
+            requestVersion: string;
+            /** Format: date-time */
+            requestedAt: string;
+            acknowledgementVersion: string;
+            /** Format: date-time */
+            acknowledgedAt: string;
+        };
+        /** @description The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout) */
+        PlanWithdrawal: {
+            statementVersion: string;
+            /** Format: date-time */
+            receivedAt: string;
+            refund: components["schemas"]["Money"];
+        };
+        PlanPurchase: {
+            /** Format: uuid */
+            id: string;
+            planKey: string;
+            price: components["schemas"]["Money"];
+            /**
+             * @description `active` or `withdrawn` (an open enum)
+             * @example active
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When the contract was made
+             */
+            concludedAt: string;
+            /**
+             * Format: date-time
+             * @description The withdrawal period ends at this instant (exclusive) `[verify]`
+             */
+            withdrawalEndsAt: string;
+            /**
+             * Format: date-time
+             * @description At once with an early start, else when the withdrawal period ends
+             */
+            serviceStartsAt: string;
+            /** @description Active and within the withdrawal period now */
+            canWithdraw: boolean;
+            earlyStart?: components["schemas"]["PlanEarlyStart"];
+            withdrawal?: components["schemas"]["PlanWithdrawal"];
+        };
+        PlanPurchaseList: {
+            items: components["schemas"]["PlanPurchase"][];
         };
         BillingSettings: {
             /** @description Default days from issue to due */
@@ -2165,6 +2302,94 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listPlanPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchaseList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    purchasePlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPurchaseInput"];
+            };
+        };
+        responses: {
+            /** @description The purchase */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    withdrawFromPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWithdrawalInput"];
+            };
+        };
+        responses: {
+            /** @description The purchase, withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

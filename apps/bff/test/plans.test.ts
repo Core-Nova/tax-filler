@@ -1,0 +1,266 @@
+// V14: paid plans and the online withdrawal. The BFF hides the routes while `billing.withdrawal` is off, refuses them
+// while an accountant acts for a client, passes the person's own token, the body and the Idempotency-Key on, and
+// relays billing's answer and refusal codes; the refund amount reaches the client untouched.
+import type { FastifyInstance } from 'fastify';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
+import type { PlansClient } from '../src/clients/plans.js';
+import { loadConfig, sessionCookieName } from '../src/config.js';
+import type { PlanPurchaseInput, PlanWithdrawalInput } from '../src/models/plans.js';
+import { PlansService } from '../src/services/plans.js';
+import { MemorySessionStore } from '../src/session.js';
+import type { UpstreamResponse } from '../src/upstream.js';
+import { CSRF, oidc, unusedDocs, unusedFiling } from './finishHarness.js';
+import { OpenApiContract } from './contract/openapi.js';
+
+const CLOCK = Date.parse('2026-12-21T10:00:00Z');
+const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const KEY = '5b9f4c6e-0a1d-4f7b-9c1e-2d3a4b5c6d7e';
+const MONEY = { amount: '48.35', currency: 'EUR' };
+const PURCHASE = {
+  id: ID,
+  planKey: 'plus',
+  price: { amount: '60.00', currency: 'EUR' },
+  status: 'withdrawn',
+  concludedAt: '2026-12-20T09:00:00Z',
+  withdrawalEndsAt: '2027-01-04T22:00:00Z',
+  serviceStartsAt: '2026-12-20T09:00:00Z',
+  canWithdraw: false,
+  withdrawal: { statementVersion: '2026-12', receivedAt: '2026-12-21T10:00:00Z', refund: MONEY },
+};
+
+interface Call {
+  op: string;
+  token: string;
+  args: unknown[];
+}
+
+class FakePlans implements PlansClient {
+  calls: Call[] = [];
+  answer: UpstreamResponse | 'throw' = { status: 200, body: { items: [PURCHASE] } };
+  private reply(op: string, token: string, ...args: unknown[]) {
+    this.calls.push({ op, token, args });
+    if (this.answer === 'throw') return Promise.reject(new Error('connection refused'));
+    return Promise.resolve(this.answer);
+  }
+  list(token: string) {
+    return this.reply('list', token);
+  }
+  purchase(token: string, body: PlanPurchaseInput, key: string | undefined) {
+    return this.reply('purchase', token, body, key);
+  }
+  withdraw(token: string, id: string, body: PlanWithdrawalInput) {
+    return this.reply('withdraw', token, id, body);
+  }
+}
+
+const contract = new OpenApiContract('bff.yaml');
+const config = loadConfig({ LOG_LEVEL: 'silent' });
+const headers = { cookie: `${sessionCookieName(config)}=sess-1`, 'x-csrf-token': CSRF };
+let app: FastifyInstance;
+let billing: FakePlans;
+let flagOn: boolean;
+
+beforeEach(async () => {
+  flagOn = true;
+  billing = new FakePlans();
+  const store = new MemorySessionStore(() => CLOCK);
+  await store.set(
+    {
+      id: 'sess-1',
+      userId: 'user-1',
+      roles: ['TAX_USER'],
+      accessToken: 'access-session',
+      refreshToken: 'r',
+      accessExpiresAt: CLOCK + 600_000,
+      csrfToken: CSRF,
+      createdAt: CLOCK,
+      lastSeenAt: CLOCK,
+    },
+    1800,
+  );
+  app = await buildApp({
+    config,
+    store,
+    oidc,
+    filing: unusedFiling,
+    documents: unusedDocs,
+    plans: new PlansService(billing, { enabled: () => Promise.resolve(flagOn) }),
+    now: () => CLOCK,
+  });
+});
+
+const inject = async (method: 'GET' | 'POST', url: string, payload?: object, extra = {}) =>
+  await app.inject({
+    method,
+    url,
+    headers: { ...headers, ...extra },
+    ...(payload ? { payload } : {}),
+  });
+const withdraw = async (payload: object = { statementVersion: '2026-12' }) =>
+  await inject('POST', `/api/v1/plan-purchases/${ID}/withdrawal`, payload);
+
+describe('flag billing.withdrawal', () => {
+  it('is 404 on all three routes while off, and billing is not asked', async () => {
+    flagOn = false;
+    for (const res of [
+      await inject('GET', '/api/v1/plan-purchases'),
+      await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' }),
+      await withdraw(),
+    ]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.json<{ code: string }>().code).toBe('not_found');
+    }
+    expect(billing.calls).toEqual([]);
+  });
+});
+
+describe('who may call', () => {
+  it('needs a session', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/v1/plan-purchases' });
+    expect(res.statusCode).toBe(401);
+    expect(billing.calls).toEqual([]);
+  });
+
+  it('refuses a request made while an accountant acts for a client', async () => {
+    const service = new PlansService(billing, { enabled: () => Promise.resolve(true) });
+    const who = { userId: 'user-1', roles: ['ACCOUNTANT'], token: 'acting-token', acting: true };
+    for (const outcome of [
+      await service.list(who),
+      await service.purchase(who, { planKey: 'plus' }, undefined),
+      await service.withdraw(who, ID, { statementVersion: '2026-12' }),
+    ]) {
+      expect(outcome).toMatchObject({ ok: false, status: 403, code: 'owner_in_person_required' });
+    }
+    expect(billing.calls).toEqual([]);
+  });
+
+  it('relays billing refusing a delegated token', async () => {
+    billing.answer = { status: 403, body: { code: 'owner_in_person_required' } };
+    const res = await inject('GET', '/api/v1/plan-purchases');
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ code: string }>().code).toBe('owner_in_person_required');
+  });
+});
+
+describe('the list', () => {
+  it('passes the person own token and billing answer on, not cached', async () => {
+    const res = await inject('GET', '/api/v1/plan-purchases');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json()).toEqual({ items: [PURCHASE] });
+    expect(billing.calls).toEqual([{ op: 'list', token: 'access-session', args: [] }]);
+  });
+});
+
+describe('the purchase', () => {
+  const both = {
+    planKey: 'plus',
+    expressRequest: { textVersion: '2026-12' },
+    withdrawalAcknowledgement: { textVersion: '2026-12' },
+  };
+
+  it('passes the body and the Idempotency-Key on and answers 201', async () => {
+    billing.answer = { status: 201, body: PURCHASE };
+    const res = await inject('POST', '/api/v1/plan-purchases', both, { 'idempotency-key': KEY });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual(PURCHASE);
+    expect(billing.calls).toEqual([{ op: 'purchase', token: 'access-session', args: [both, KEY] }]);
+  });
+
+  it('sends no key when none was given, and accepts a purchase with neither consent', async () => {
+    billing.answer = { status: 201, body: PURCHASE };
+    await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' });
+    expect(billing.calls[0]?.args).toEqual([{ planKey: 'plus' }, undefined]);
+  });
+
+  it('rejects one consent without the other, unknown fields and a bad key before billing', async () => {
+    const bad = [
+      { planKey: 'plus', expressRequest: { textVersion: '2026-12' } },
+      { ...both, extra: 1 },
+      { planKey: 'Plus!' },
+      { ...both, expressRequest: { textVersion: '' } },
+    ];
+    for (const payload of bad) {
+      const res = await inject('POST', '/api/v1/plan-purchases', payload);
+      expect(res.statusCode).toBe(400);
+      expect(res.json<{ code: string }>().code).toBe('validation_failed');
+    }
+    const key = await inject('POST', '/api/v1/plan-purchases', both, { 'idempotency-key': 'x' });
+    expect(key.statusCode).toBe(400);
+    expect(billing.calls).toEqual([]);
+  });
+
+  it('needs the CSRF token of a cookie session', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/plan-purchases',
+      headers: { cookie: headers.cookie },
+      payload: both,
+    });
+    expect(res.statusCode).toBe(403);
+    expect(billing.calls).toEqual([]);
+  });
+});
+
+describe('the withdrawal', () => {
+  it('passes the statement version on and relays the refund as billing wrote it', async () => {
+    billing.answer = { status: 200, body: PURCHASE };
+    const res = await withdraw();
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ withdrawal: { refund: unknown } }>().withdrawal.refund).toEqual(MONEY);
+    expect(billing.calls).toEqual([
+      { op: 'withdraw', token: 'access-session', args: [ID, { statementVersion: '2026-12' }] },
+    ]);
+  });
+
+  it('keeps the codes of billing: period over, unknown version, another account', async () => {
+    for (const [status, code] of [
+      [409, 'withdrawal_period_over'],
+      [400, 'unknown_version'],
+      [404, 'not_found'],
+    ] as const) {
+      billing.answer = { status, body: { code, message: 'internal detail marker' } };
+      const res = await withdraw();
+      expect(res.statusCode).toBe(status);
+      expect(res.json<{ code: string }>().code).toBe(code);
+      expect(res.body).not.toContain('marker');
+    }
+  });
+
+  it('turns an outage into 502 and a service 401 into 502, never into the person own 401', async () => {
+    billing.answer = 'throw';
+    const down = await withdraw();
+    expect(down.statusCode).toBe(502);
+    expect(down.json<{ code: string }>().code).toBe('upstream_error');
+    billing.answer = { status: 401, body: {} };
+    expect((await withdraw()).statusCode).toBe(502);
+  });
+
+  it('checks the id and the body before billing', async () => {
+    const notId = await inject('POST', '/api/v1/plan-purchases/not-an-id/withdrawal', {
+      statementVersion: '2026-12',
+    });
+    expect(notId.statusCode).toBe(404);
+    for (const payload of [{}, { statementVersion: '' }, { statementVersion: '2026-12', x: 1 }]) {
+      expect((await withdraw(payload)).statusCode).toBe(400);
+    }
+    expect(billing.calls).toEqual([]);
+  });
+});
+
+describe('answers fit bff.yaml', () => {
+  it('the list, the purchase and the withdrawal', async () => {
+    contract.check('get', '/api/v1/plan-purchases', await inject('GET', '/api/v1/plan-purchases'));
+    billing.answer = { status: 201, body: PURCHASE };
+    contract.check(
+      'post',
+      '/api/v1/plan-purchases',
+      await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' }),
+    );
+    billing.answer = { status: 200, body: PURCHASE };
+    contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
+    billing.answer = { status: 409, body: { code: 'withdrawal_period_over' } };
+    contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
+  });
+});

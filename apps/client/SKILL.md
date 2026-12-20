@@ -1333,3 +1333,5 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
 - Refusals become lines through `matchNotice` (404 off, 403, 503 `document_unavailable`, 409 with reload, 422
   `overpayment`, 400 choose an invoice). Text: `i18n/statementMatchingMessages.ts`. Tests: `test/statementMatches.test.tsx`,
   `test/areaTabs.test.tsx`.
+
+- **Paid plans and withdrawal (V14, client flag `billing.withdrawal`):** `features/plans` (public index: `PlansSection`, `PurchaseConsent`, `purchaseBody`, `NO_CONSENT`, `PLAN_TEXT_VERSIONS`). `PlansSection` sits on the account screen after the consents and lists `GET /api/v1/plan-purchases`; a 403 or 404 hides it. "Withdraw from the contract here" opens a confirmation with the statement and posts `{statementVersion}`; the receipt and refund come from the API as decimal strings and only go through `formatMoney`. The text versions in `model/texts.ts` must match billing's configured versions. `PurchaseConsent` and `purchaseBody` wait for the checkout screen, which is not built. Strings: `i18n/planMessages.ts`; tests: `test/plans.test.tsx` (web only).
