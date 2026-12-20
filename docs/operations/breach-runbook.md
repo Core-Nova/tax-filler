@@ -69,16 +69,16 @@ No alert or pager exists yet (runbook 6.1 and 9.4): detection today is by people
    private place before pods restart.
 3. Pick the matching step:
 
-| Situation                                | Step                                                                                                                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A user account is taken over or misused  | Admin panel, user list: `lock`, then `sign-out-everywhere` (`POST /api/admin/users/:id/:action`). The user can also end other sessions in the account screen.                  |
-| A service key, token or secret leaked    | Rotate it: runbook 5 (5.2 field-encryption keys, 5.2a per-taxpayer keys, 5.3 JWT signing keys, 5.4 Gitea and Argo CD, 5.5 service credentials, NATS users).                    |
-| A bad release exposes data               | Roll back first, investigate after: runbook 3.1 or 3.2; for a rule pack 3.3.                                                                                                   |
-| A feature leaks data                     | Switch it off with its feature flag in the admin panel (flags have a history, `GET /api/admin/flags/:key/history`).                                                            |
-| Data lost or damaged                     | Restore: runbook 4 and [Backup and restore](backup-restore.md). Do not restore over a running database.                                                                        |
-| Staff or support looked without cause    | End the grant: break-glass sessions end with `POST /api/admin/break-glass/:id/end`; change roles in the admin panel.                                                           |
-| Data in a log or an error tracker        | Stop sharing the logs, run the log audit on a copy, purge or let the pipeline mask (runbook 6.4, 6.7).                                                                         |
-| Mail or message sent to the wrong person | Note the template, the time and the count of recipients from the message log (it holds no address or body); ask the wrong recipients to delete it, in the notice of section 6. |
+   | Situation                                | Step                                                                                                                                                                           |
+   | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | A user account is taken over or misused  | Admin panel, user list: `lock`, then `sign-out-everywhere` (`POST /api/admin/users/:id/:action`). The user can also end other sessions in the account screen.                  |
+   | A service key, token or secret leaked    | Rotate it: runbook 5 (5.2 field-encryption keys, 5.2a per-taxpayer keys, 5.3 JWT signing keys, 5.4 Gitea and Argo CD, 5.5 service credentials, NATS users).                    |
+   | A bad release exposes data               | Roll back first, investigate after: runbook 3.1 or 3.2; for a rule pack 3.3.                                                                                                   |
+   | A feature leaks data                     | Switch it off with its feature flag in the admin panel (flags have a history, `GET /api/admin/flags/:key/history`).                                                            |
+   | Data lost or damaged                     | Restore: runbook 4 and [Backup and restore](backup-restore.md). Do not restore over a running database.                                                                        |
+   | Staff or support looked without cause    | End the grant: break-glass sessions end with `POST /api/admin/break-glass/:id/end`; change roles in the admin panel.                                                           |
+   | Data in a log or an error tracker        | Stop sharing the logs, run the log audit on a copy, purge or let the pipeline mask (runbook 6.4, 6.7).                                                                         |
+   | Mail or message sent to the wrong person | Note the template, the time and the count of recipients from the message log (it holds no address or body); ask the wrong recipients to delete it, in the notice of section 6. |
 
 4. Tell the owner. Do not wait to finish the containment before telling.
 
