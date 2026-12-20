@@ -157,7 +157,8 @@ function SignedInAccount() {
   const router = useRouter();
   const goHome = useCallback(() => router.replace('/'), [router]);
   const afterSignOutEverywhere = useCallback(() => {
-    // identity ended every session; this clears the offline answers and the signed-in state
+    // the sessions call (sign out everywhere) has already ended the sessions at identity; signOut here only clears this
+    // device (offline answers, signed-in state), a failure of it is ignored, and the person goes home either way
     void signOut()
       .catch(() => undefined)
       .then(goHome);

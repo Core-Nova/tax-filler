@@ -27,6 +27,9 @@ tags:
 # sign out revokes the session and returns to the welcome screen
 - tapOn:
     id: sign-out
+# the dialog asks first (DM07)
+- tapOn:
+    id: sign-out-confirm
 - extendedWaitUntil:
     visible:
       id: sign-in

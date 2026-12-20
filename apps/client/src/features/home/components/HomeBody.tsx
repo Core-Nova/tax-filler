@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { SignOutAction } from '../../../components/SignOutAction';
 import {
   Card,
   LinkButton,
@@ -120,7 +121,7 @@ export function HomeBody({
             />
           ) : null}
           <LinkButton testID="open-account" label={t('home.account')} onPress={onAccount} />
-          <LinkButton testID="sign-out" label={t('home.signOut')} onPress={onSignOut} />
+          <SignOutAction link testID="sign-out" label={t('home.signOut')} onSignOut={onSignOut} />
         </>
       }
     >

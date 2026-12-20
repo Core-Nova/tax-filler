@@ -1,5 +1,6 @@
 import { View } from 'react-native';
-import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
+import { SignOutAction } from '../../../components/SignOutAction';
+import { Card, SecondaryButton, Text } from '../../../components/ui';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { FirmFrame } from '../../firm/components/FirmParts';
@@ -36,27 +37,30 @@ export function AccountScreen() {
   return (
     <FirmFrame title={copyOf('portal.tab.account')}>
       <PortalGate load={state} name="account" onRetry={reload}>
-        {(account) => (
-          <Card>
-            <View style={{ gap: space.sm }} testID="account">
-              <Row label={copyOf('portal.account.name')} value={account.displayName} />
-              <Row label={copyOf('portal.account.firm')} value={account.firmName} />
-              <Row
-                label={copyOf('portal.account.entities')}
-                value={entities.map((e) => e.name).join(', ')}
-              />
-            </View>
-          </Card>
-        )}
+        {(account) => {
+          const entityNames = entities.map((e) => e.name).join(', ');
+          // a card with no value in it would be an empty box with no name: leave it out
+          if (!account.displayName && !account.firmName && !entityNames) return null;
+          return (
+            <Card>
+              <View style={{ gap: space.sm }} testID="account">
+                <Row label={copyOf('portal.account.name')} value={account.displayName} />
+                <Row label={copyOf('portal.account.firm')} value={account.firmName} />
+                <Row label={copyOf('portal.account.entities')} value={entityNames} />
+              </View>
+            </Card>
+          );
+        }}
       </PortalGate>
       <PaymentMethodsSection />
       <WorkspaceSwitcher />
       <ComingSoon name="colleagues" />
       <SecondaryButton testID="language" label={t('lang.switch')} onPress={toggle} />
-      <LinkButton
+      <SignOutAction
+        link
         testID="sign-out"
         label={copyOf('firm.more.signOut')}
-        onPress={() => void signOut()}
+        onSignOut={() => void signOut()}
       />
     </FirmFrame>
   );
