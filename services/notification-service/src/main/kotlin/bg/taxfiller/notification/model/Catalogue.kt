@@ -54,6 +54,12 @@ data class CatalogueEntry(
     val urgent: Boolean = false,
     /** AF20: `mention: true` in the catalogue: the notice is about the person themselves (a mention). */
     val mention: Boolean = false,
+    /**
+     * V27: `restricted: true` in the catalogue. The command must declare its recipients' audience
+     * (`recipientAudience`) and it must be [audience]; one that declares none is refused while
+     * `notifications.audience_strict` is on (today the `compliance.*` keys: no tipping-off).
+     */
+    val restricted: Boolean = false,
 ) {
     fun allows(channel: Channel): Boolean = channel in defaults
 

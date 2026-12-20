@@ -652,6 +652,18 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # V27: notification-service refuses a `restricted` catalogue key (today compliance.*) sent with `notify.requested`
+  # without `recipientAudience` (`audience_undeclared`). Off (default, because no publisher sends the field yet), the
+  # notice is sent and counted as notification.audience.would_refuse. A declared audience that differs from the key's is
+  # refused whatever this flag says. Targeting key: the command's firm. Switch on once every publisher sends the field.
+  notifications.audience_strict:
+    description: notification-service refuses a restricted notice (compliance) whose command does not declare its recipients' audience
+    owner: notifications
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Sign in with Google (phase GS, ADR 0002): identity-service runs the OpenID Connect flow with Google and issues our own
   # tokens. Off, or without GOOGLE_CLIENT_ID, the Google paths answer 404, no button is drawn and no link can be started;
   # an existing link can still be removed. Read by identity-service from IDENTITY_FLAGS_ENABLED. Not firm-targeted.

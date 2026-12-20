@@ -10,6 +10,10 @@
 #   urgent    true: urgent notice (AF20). It still goes out by push, SMS, Viber and e-mail under "urgent only", is never held for the daily digest and
 #             comes through a mute. A locked key counts as urgent too (security).
 #   mention   true: the notice is about the person themselves (a mention). It comes through a mute, but is not urgent.
+#   restricted true (V27, firm keys only): the audience is enforced. The command must say who its recipients are
+#             (`recipientAudience`, member or contact) and it must be this key's audience; a command that says nothing is
+#             refused while the flag notifications.audience_strict is on (counted as would_refuse while it is off).
+#             Every compliance.* key is restricted (no tipping-off). On any key a declared audience that differs is refused.
 #   link      app path; {name} is filled from the command's refs (ids only). A missing ref sends the audience home.
 #   bg, en    title and body. Plain text, no placeholders: nothing personal, no amounts, no names, no message text.
 #             The notice says that something is waiting and links into the app, where the person signs in to see it.
@@ -230,6 +234,7 @@ notices:
     label: { bg: 'Предстоящ преглед по ЗМИП', en: 'AML review due' }
     channels: { in_app: true, push: true, email: true }
     urgent: true
+    restricted: true
     link: /firm/aml/{amlFileId}
     bg:
       {

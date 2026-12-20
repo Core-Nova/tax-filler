@@ -53,6 +53,7 @@ class CatalogueYamlMapper {
             texts,
             urgent = body["urgent"] == true,
             mention = body["mention"] == true,
+            restricted = body["restricted"] == true,
         )
     }
 

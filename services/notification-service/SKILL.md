@@ -27,7 +27,7 @@ or release cadence demands.
 - Channel preferences and unsubscribe; quiet hours (Europe/Sofia).
 - Delivery log with provider message ids; retries with backoff; dead-letter queue.
 
-**No tipping-off:** every `compliance.*` key has audience `member` and a link into the firm workspace, never a client contact or taxpayer; `CatalogueTest` enforces it (the recipient is only an account id here, so the senders choose recipients and the catalogue key is the guard; compliance-service must address firm members only).
+**No tipping-off:** every `compliance.*` key has audience `member`, is `restricted` and links into the firm workspace, never a client contact or taxpayer; `CatalogueTest` checks the catalogue (V25) and `AudienceGuard` enforces it at dispatch (V27, section "The recipients' audience" below). The recipient is only an account id here, so the publisher declares who it is (`recipientAudience`); compliance-service must address firm members only and say so.
 
 ## The email command (the only way to send email)
 
@@ -154,6 +154,18 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 - **Unknown key: refused and counted** (`notification.refused{reason=unknown_key}`), nothing stored or sent. Also
   refused: refs that are not ids, the flag `firm.notifications` off for the firm (`flag_off`); bad recipient ids are
   counted one each.
+- **The recipients' audience (V27)**: the command may declare `recipientAudience` (`member` or `contact`, one value for all
+  its recipients). `AudienceGuard` (after the flag check, before anything is planned): declared and not the key's
+  audience, or not a known code, is refused `audience_mismatch` on every key; a `restricted: true` key (today
+  `compliance.aml.rereview_due`; every `compliance.*` key must be, `CatalogueTest`; never an `account` key,
+  `CatalogueLinter`) without it is refused `audience_undeclared` while `notifications.audience_strict` is on for the firm,
+  and sent and counted `notification.audience.would_refuse{reason}` (warning with event id, key and code) while it is off.
+  No declaration on any other key: unchanged. A refusal is acknowledged, counted in `notification.refused`, never retried,
+  nothing stored or sent. **Strict mode is off by default because no publisher sends the field yet** (`libs/messaging`
+  `NotifyRequested` lacks it; compliance-service's `ComplianceSweeps` sends the AML notice without it); switch it on once
+  they do and `would_refuse` stays at zero. The publisher's declaration is trusted: this service cannot read firm
+  membership itself (identity's contact points carry no role). Tests: `AudienceGuardTest` (every restricted key),
+  `AudienceEnforcementTest` (end to end).
 - **Preferences per account**: language, quiet hours (Europe/Sofia) and per key and channel on/off; absent = catalogue
   default; a locked key keeps its defaults. Push, SMS and Viber wait for the end of quiet hours; e-mail and in-app go
   at once. The preference is checked again when a held delivery is sent.

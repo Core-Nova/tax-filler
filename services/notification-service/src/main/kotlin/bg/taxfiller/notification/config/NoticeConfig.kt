@@ -57,6 +57,7 @@ import bg.taxfiller.notification.repository.MuteRepository
 import bg.taxfiller.notification.repository.PreferenceRepository
 import bg.taxfiller.notification.repository.PushTicketRepository
 import bg.taxfiller.notification.repository.TemplateRepository
+import bg.taxfiller.notification.service.AudienceGuard
 import bg.taxfiller.notification.service.ControlsService
 import bg.taxfiller.notification.service.DeliveryPolicy
 import bg.taxfiller.notification.service.DeliveryService
@@ -312,7 +313,15 @@ class NoticeConfig {
         context: NoticeContext,
         flags: FeatureFlags,
         mapper: NoticeMapper,
-    ): NoticeRequestService = NoticeRequestService(context, flags, mapper)
+        audience: AudienceGuard,
+    ): NoticeRequestService = NoticeRequestService(context, flags, mapper, audience)
+
+    /** V27: the audience check of `notify.requested` (strict mode behind `notifications.audience_strict`). */
+    @Bean
+    fun audienceGuard(
+        flags: FeatureFlags,
+        metrics: NoticeMetrics,
+    ): AudienceGuard = AudienceGuard(flags, metrics)
 
     @Bean
     fun deliveryService(

@@ -49,6 +49,12 @@ channels and their defaults, the app path and the bg and en text. A new notice i
 words that point at tax data, a lock-screen-unfriendly length or a link ref that is not an id. A key not listed is
 refused and counted (`notification.refused`), never sent. Rules in [SKILL.md](SKILL.md).
 
+Audience (V27): a key marked `restricted: true` (today `compliance.*`) is enforced, not only declared. The command's
+optional `recipientAudience` (`member` or `contact`) must equal the key's audience on every key (else refused
+`audience_mismatch`); a restricted key without it is refused `audience_undeclared` while the flag
+`notifications.audience_strict` is on and counted `notification.audience.would_refuse` while it is off (the default, until the
+publishers send the field). Code: `service/AudienceGuard`; tests `AudienceGuardTest`, `AudienceEnforcementTest`.
+
 Settings of this path (environment): `NOTIFICATION_NOTICES_ENABLED` (consumer and delivery timer),
 `NOTIFICATION_WEB_BASE`, `NOTIFICATION_APP_SCHEME`, `NOTIFICATION_PUSH_PROVIDER` (`log` or `expo`), `EXPO_PUSH_URL`,
 `EXPO_ACCESS_TOKEN` (optional), `NOTIFICATION_SMS_PROVIDER` and `NOTIFICATION_VIBER_PROVIDER` (`log`, `dev` or `http` with `NOTIFICATION_SMS_URL`/`_TOKEN`, `NOTIFICATION_VIBER_URL`/`_TOKEN`; AF22),

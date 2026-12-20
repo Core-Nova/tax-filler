@@ -130,10 +130,17 @@ class FakeFlags : FeatureFlags {
 class FakeMetrics : NoticeMetrics {
     val refusals = ConcurrentHashMap<NoticeRefusal, AtomicInteger>()
     val deliveries = ConcurrentHashMap<Pair<Channel, DeliveryStatus>, AtomicInteger>()
+    val wouldRefusals = ConcurrentHashMap<NoticeRefusal, AtomicInteger>()
 
     override fun refused(reason: NoticeRefusal) {
         refusals.computeIfAbsent(reason) { AtomicInteger() }.incrementAndGet()
     }
+
+    override fun wouldRefuse(reason: NoticeRefusal) {
+        wouldRefusals.computeIfAbsent(reason) { AtomicInteger() }.incrementAndGet()
+    }
+
+    fun wouldRefuseCount(reason: NoticeRefusal): Int = wouldRefusals[reason]?.get() ?: 0
 
     override fun delivered(
         channel: Channel,

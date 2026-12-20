@@ -3573,6 +3573,10 @@ components:
         eventKey: { type: string, description: Notification key, a template or rule code }
         recipientIds: { type: array, items: { type: string, format: uuid } }
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
+        recipientAudience:
+          type: string
+          enum: [member, contact]
+          description: 'V27, optional: who every recipient is, firm members or a client''s portal contacts, set by the publisher. notification-service refuses the command (`audience_mismatch`, counted, acknowledged) when it differs from the key''s catalogue audience; a `restricted` key (today `compliance.*`) sent without it is refused (`audience_undeclared`) while the flag `notifications.audience_strict` is on, and sent and counted as would-refuse while it is off. Absent on any other key: no change.'
     TextRequested:
       type: object
       description: "Command: identity-service asks notification-service to text one fixed message by SMS (AF21; today the phone verification code, template `verify_phone`, param `code`). Handled by notification-service (durable `notification-sms-requested`; flag `notifications.sms`): only a `command` template of its text catalogue with exactly its params, to an E.164 number. The number is used to deliver only, never stored or logged; no other personal data, no tax data. Published after the commit, no outbox (a lost code is asked for again). schemaVersion 1."

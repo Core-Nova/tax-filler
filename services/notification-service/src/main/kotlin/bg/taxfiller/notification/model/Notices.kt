@@ -7,13 +7,17 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
 
-/** The `notify.requested` command as the service sees it: ids and a key, never a name or a text. */
+/**
+ * The `notify.requested` command as the service sees it: ids and a key, never a name or a text. [recipientAudience] is
+ * the audience code the publisher declares for every recipient (`member` or `contact`, V27); null when it sent none.
+ */
 data class NoticeCommand(
     val eventId: UUID,
     val firmId: UUID,
     val eventKey: String,
     val recipientIds: List<String>,
     val refs: Map<String, String>,
+    val recipientAudience: String? = null,
 ) {
     /** True for a command of an account event (O05): it has no firm, [NO_FIRM] stands in. */
     val isAccountEvent: Boolean get() = firmId == NO_FIRM
@@ -227,6 +231,12 @@ enum class NoticeRefusal(
 
     /** O05: a key for a person's own account sent with a firm, or a firm key sent without one. */
     WRONG_AUDIENCE("wrong_audience"),
+
+    /** V27: the publisher declared recipients of another audience than the key's (`recipientAudience`). */
+    AUDIENCE_MISMATCH("audience_mismatch"),
+
+    /** V27: a restricted key sent without `recipientAudience` (refused while `notifications.audience_strict` is on). */
+    AUDIENCE_UNDECLARED("audience_undeclared"),
 }
 
 /** A device token that is not an Expo push token, or a platform that is not known. Carries a code, never the token. */

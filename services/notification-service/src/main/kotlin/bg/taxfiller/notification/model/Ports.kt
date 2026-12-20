@@ -37,12 +37,21 @@ fun interface FeatureFlags {
 
         /** AF22: Viber deliveries. Off, a Viber delivery is skipped `viber_off`. Not firm-targeted. */
         const val VIBER = "notifications.viber"
+
+        /**
+         * V27: a `restricted` catalogue key sent without `recipientAudience` is refused (`audience_undeclared`). Off, it
+         * is sent and counted as `notification.audience.would_refuse`. Firm-targeted (the command's firm).
+         */
+        const val AUDIENCE_STRICT = "notifications.audience_strict"
     }
 }
 
 /** Counters for the catalogue path (Micrometer in the application, a fake in tests). Codes only. */
 interface NoticeMetrics {
     fun refused(reason: NoticeRefusal)
+
+    /** V27: a command that strict mode would have refused for [reason] and that was sent because the mode is off. */
+    fun wouldRefuse(reason: NoticeRefusal)
 
     fun delivered(
         channel: Channel,

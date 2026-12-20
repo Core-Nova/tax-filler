@@ -130,6 +130,8 @@ class CatalogueTest {
         val renderer = NoticeRenderer()
         keys.forEach { entry ->
             entry.audience shouldBe Audience.MEMBER
+            // V27: the audience is enforced at dispatch, not only declared (AudienceGuardTest covers every restricted key)
+            entry.restricted shouldBe true
             // no text channel (they are offered to portal contacts only) and a link into the firm workspace, never the portal
             entry.allows(Channel.SMS) shouldBe false
             entry.allows(Channel.VIBER) shouldBe false
@@ -139,6 +141,15 @@ class CatalogueTest {
                 renderer.render(catalogue, entry, locale, mapOf("amlFileId" to "f1")).path shouldStartWith "/firm/"
             }
         }
+    }
+
+    @Test
+    fun `the restricted keys are exactly the compliance keys, and an account key cannot be restricted (V27)`() {
+        val restricted = catalogue.entries.values.filter { it.restricted }
+        restricted.map { it.key } shouldBe catalogue.entries.keys.filter { it.startsWith("compliance.") }
+        val account = catalogue.entries.values.first { it.audience == Audience.ACCOUNT }
+        val broken = catalogue.copy(entries = mapOf(account.key to account.copy(restricted = true)))
+        CatalogueLinter().lint(broken) shouldBe listOf("${account.key}: an account key cannot be restricted")
     }
 
     @Test

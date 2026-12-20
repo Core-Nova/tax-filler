@@ -104,6 +104,24 @@ the links in the mail do.
 Reminders are not mail of their own: work-service sends `notify.requested` with the keys `work.meeting.reminder` (members)
 and `work.meeting.reminder_contact` (portal contacts), refs `meetingId` only.
 
+## The recipients' audience on `notify.requested` (V27)
+
+`notify.requested` carries account ids, never a role, so notification-service cannot tell a firm member from a portal
+contact by itself. The publisher declares it in the optional field `recipientAudience` (`member` or `contact`; schema
+`NotifyRequested` in `contracts/asyncapi/events.yaml`), one value for every recipient of the command (a command that
+reaches both kinds is two commands). notification-service checks it against the key's catalogue `audience`:
+
+| Command | Key not `restricted` | `restricted` key (today `compliance.*`, members only) |
+| --- | --- | --- |
+| `recipientAudience` equals the key's audience | sent | sent |
+| `recipientAudience` differs (or is not a known code) | refused `audience_mismatch` | refused `audience_mismatch` |
+| no `recipientAudience` | sent, as before V27 | flag `notifications.audience_strict` on: refused `audience_undeclared`; off (default): sent and counted `notification.audience.would_refuse{reason=audience_undeclared}` |
+
+A refused command is acknowledged (never retried), counted in `notification.refused{reason}`, logged with the event id,
+key and code only, and leaves no delivery record. Publishers fill it from what they already know about the recipient
+(the firm's member list or the client group's portal contacts); `libs/messaging` `NotifyRequested` does not have the
+field yet, so no publisher sends it today and strict mode stays off until they do.
+
 ## Texts: `notify.sms.requested` (AF21)
 
 The text command, on the same stream: `{messageId, template, locale, recipient: {userId, phone}, params, reason}` (schema

@@ -1,11 +1,13 @@
 package bg.taxfiller.notification.service
 
+import bg.taxfiller.notification.model.Audience
 import bg.taxfiller.notification.model.Catalogue
 import bg.taxfiller.notification.model.CatalogueEntry
 
 /**
  * Static checks on the catalogue, used by the build test: texts are fixed (no placeholders), short enough for a lock
- * screen, free of words that point at tax data, and links take only id refs.
+ * screen, free of words that point at tax data, and links take only id refs. `restricted` (V27) is for firm keys only: an
+ * `account` key is never sent through `notify.requested`, so no publisher could declare its audience.
  */
 class CatalogueLinter {
     fun lint(catalogue: Catalogue): List<String> = catalogue.entries.values.flatMap(::problems) + shared(catalogue)
@@ -33,6 +35,7 @@ class CatalogueLinter {
         entry.linkRefs().filterNot { it.endsWith("Id") || it == RECORD }.forEach {
             problems += "${entry.key}: link ref '$it' is not an id"
         }
+        if (entry.restricted && entry.audience == Audience.ACCOUNT) problems += "${entry.key}: an account key cannot be restricted"
         return problems
     }
 

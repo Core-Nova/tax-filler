@@ -15,7 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled
 import java.util.UUID
 
 /**
- * Reads `notify.requested` (tolerant: unknown fields and a newer `schemaVersion` are ignored), plans the deliveries
+ * Reads `notify.requested` (tolerant: unknown fields and a newer `schemaVersion` are ignored; `recipientAudience` is
+ * optional, V27), plans the deliveries
  * and sends what is due at once. A malformed command is dropped (acknowledged); a database error throws so the
  * queue redelivers, which the delivery records make harmless.
  */
@@ -42,6 +43,7 @@ class NotifyRequestedListener(
             eventKey = node.required("eventKey").asText(),
             recipientIds = node.required("recipientIds").map { it.asText() },
             refs = node.path("refs").properties().associate { (k, v) -> k to v.asText() },
+            recipientAudience = node.path("recipientAudience").takeIf { it.isTextual }?.asText(),
         )
 }
 
