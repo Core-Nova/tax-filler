@@ -1,0 +1,11 @@
+Hello,
+
+we confirm that on {{date}} you made a contract with Tax Filler for a paid plan. The service starts on {{start_date}}. Keep this message: it is the confirmation of the contract on a durable medium.
+
+You can withdraw from the contract without giving a reason until {{withdrawal_date}} inclusive. Withdraw online with the withdrawal function in your account, or with the model withdrawal form in the terms:
+
+{{link}}
+
+{{#request_version}}You expressly asked for the service to start before the withdrawal period ends (your express request, version {{request_version}}, received on {{request_date}}) and confirmed that you know how this affects your right of withdrawal (your acknowledgement, version {{ack_version}}, received on {{ack_date}}).
+
+{{/request_version}}The terms, with the model withdrawal form: {{terms_link}}

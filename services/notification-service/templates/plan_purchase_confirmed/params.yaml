@@ -1,0 +1,37 @@
+category: transactional
+params:
+  # the day the contract was made, the day the service starts and the last day the contract can be withdrawn from
+  date:
+    kind: date
+    sample: '2027-01-10'
+  start_date:
+    kind: date
+    sample: '2027-01-24'
+  withdrawal_date:
+    kind: date
+    sample: '2027-01-23'
+  # the web app's account page (the online withdrawal function) and the public terms (the model withdrawal form)
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account
+  terms_link:
+    kind: link
+    sample: https://app.taxfiller.localhost/legal/terms
+  # only when the person asked for the service to start within the withdrawal period: the express request and the
+  # acknowledgement, each with the version of its text and the day it was received (all four or none)
+  request_version:
+    kind: version
+    sample: '2027-01'
+    optional: true
+  request_date:
+    kind: date
+    sample: '2027-01-10'
+    optional: true
+  ack_version:
+    kind: version
+    sample: '2027-01'
+    optional: true
+  ack_date:
+    kind: date
+    sample: '2027-01-10'
+    optional: true

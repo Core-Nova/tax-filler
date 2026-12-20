@@ -1,0 +1,17 @@
+category: transactional
+params:
+  # the day the withdrawal statement was received and the version of its text
+  date:
+    kind: date
+    sample: '2027-01-15'
+  statement_version:
+    kind: version
+    sample: '2027-01'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account
+  # only when a refund is owed: the last day it is due, by the means of payment used for the purchase
+  refund_date:
+    kind: date
+    sample: '2027-01-29'
+    optional: true

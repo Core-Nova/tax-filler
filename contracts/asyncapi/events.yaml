@@ -600,13 +600,13 @@ channels:
   billingPlanPurchased:
     address: billing.plan.purchased.v1
     description: |
-      A person bought a paid plan (V14, flag `billing.withdrawal`): the contract was made at `concludedAt`, the right of withdrawal runs until `withdrawalEndsAt` (exclusive, `[verify]` ЗЗП чл. 50) and the service starts at `serviceStartsAt`. With `earlyStart` the person expressly asked that the service start within the withdrawal period and acknowledged what that means for the right of withdrawal (ЗЗП чл. 55, 57 `[verify]`): both with the version of their text and the time billing-service received them. Meant for notification-service to confirm the contract and the request and acknowledgement on a durable medium (e-mail; consumer not built yet, see services/billing-service/SKILL.md). Published by billing-service through its outbox. Account event (no firm): ids, codes, versions and times only, never the price, a name or an address. schemaVersion 1.
+      A person bought a paid plan (V14, flag `billing.withdrawal`): the contract was made at `concludedAt`, the right of withdrawal runs until `withdrawalEndsAt` (exclusive, `[verify]` ЗЗП чл. 50) and the service starts at `serviceStartsAt`. With `earlyStart` the person expressly asked that the service start within the withdrawal period and acknowledged what that means for the right of withdrawal (ЗЗП чл. 55, 57 `[verify]`): both with the version of their text and the time billing-service received them. Meant for notification-service to confirm the contract and the request and acknowledgement on a durable medium (e-mail, `plan_purchase_confirmed`; durable `notification-billing-plan-purchased-v1`). Published by billing-service through its outbox. Account event (no firm): ids, codes, versions and times only, never the price, a name or an address. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingPlanPurchased' }
   billingPlanWithdrawn:
     address: billing.plan.withdrawn.v1
     description: |
-      The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail; consumer not built yet). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times only. schemaVersion 1.
+      The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail, `plan_withdrawal_received`; durable `notification-billing-plan-withdrawn-v1`). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times only. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingPlanWithdrawn' }
   documentReceived:
@@ -896,6 +896,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/caseAwaitingApproval' }
     title: notification-service e-mails the client "your return is ready for your approval" (durable `notification-case-awaiting-approval`; tolerant reader; flag `email.accountant_network`; one mail per event)
+  notification-service_receivePlanPurchased:
+    action: receive
+    channel: { $ref: '#/channels/billingPlanPurchased' }
+    title: notification-service e-mails the account holder the confirmation of a paid plan contract, with the right of withdrawal and any early-start request and acknowledgement (V14; durable `notification-billing-plan-purchased-v1`; tolerant reader; no flag of its own, the publisher is behind `billing.withdrawal`; one mail per purchase, template `plan_purchase_confirmed`, category `transactional`)
+  notification-service_receivePlanWithdrawn:
+    action: receive
+    channel: { $ref: '#/channels/billingPlanWithdrawn' }
+    title: notification-service e-mails the account holder the receipt of the withdrawal statement (V14; durable `notification-billing-plan-withdrawn-v1`; tolerant reader; no flag of its own; one mail per purchase, template `plan_withdrawal_received`, category `transactional`)
   filingService_receiveGrantRevoked:
     action: receive
     channel: { $ref: '#/channels/grantRevoked' }

@@ -17,6 +17,7 @@ data class NotificationProperties(
     val identity: Identity = Identity(),
     val flags: Flags = Flags(),
     val caseMail: CaseMail = CaseMail(),
+    val planMail: PlanMail = PlanMail(),
     val texts: Texts = Texts(),
 ) {
     data class Nats(
@@ -100,6 +101,18 @@ data class NotificationProperties(
      */
     data class CaseMail(
         val enabled: Boolean = true,
+    )
+
+    /**
+     * V14: the consumers of billing-service's `billing.plan.purchased.v1` and `billing.plan.withdrawn.v1` on the BILLING
+     * stream ([enabled], off in tests; durables in `PlanMailKind`). [zone] is the zone of the dates in the mails and
+     * [refundDays] the refund period after a withdrawal (draft, `[verify]` ЗЗП чл. 55). No flag here: billing-service
+     * publishes the events only behind `billing.withdrawal`.
+     */
+    data class PlanMail(
+        val enabled: Boolean = true,
+        val zone: String = "Europe/Sofia",
+        val refundDays: Long = 14,
     )
 
     /**

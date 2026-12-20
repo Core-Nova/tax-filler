@@ -113,6 +113,37 @@ tolerant readers (unknown fields and a newer `schemaVersion` ignored), hand ids 
 Tests: `CaseMailTest` (one mail per event, duplicates, flag off, own move, no address, identity away, tolerant reader, no
 address in logs), `CaseMailTemplatesTest`.
 
+## Paid plan confirmations (V14)
+
+Confirmation on a durable medium for a paid plan (ЗЗП чл. 50, 52а, 55, 57 `[verify]`; all wording is a draft until a lawyer has read it). Two
+durable consumers on the BILLING stream (`PlanMailKind`, `config/PlanMailConfig`; off with `taxfiller.notification.plan-mail.enabled=false`, as in
+tests), tolerant readers, ids, versions and times only, into `PlanMailService`:
+
+| Event (durable)                                                         | Template                  | Link                                 | `messageId`                         |
+| ----------------------------------------------------------------------- | ------------------------- | ------------------------------------ | ----------------------------------- |
+| `billing.plan.purchased.v1` (`notification-billing-plan-purchased-v1`)  | `plan_purchase_confirmed` | `/account`, terms `/legal/terms`     | `plan_purchase_confirmed-<purchaseId>` |
+| `billing.plan.withdrawn.v1` (`notification-billing-plan-withdrawn-v1`)  | `plan_withdrawal_received` | `/account`                           | `plan_withdrawal_received-<purchaseId>` |
+
+- **Not marketing, not suppressible:** category `transactional` (not `optional`), so no unsubscribe or preference applies; only a hard bounce
+  or a complaint on the suppression list holds them back, as for every non-security mail.
+- **No flag of its own (decision):** billing-service publishes both events only behind `billing.withdrawal` (off), so nothing arrives while it is
+  off; a flag here could drop a legally required confirmation that an acknowledged event can never bring back. The switch for tests and operations is
+  the runtime property above, not a behaviour flag.
+- One mail per purchase and kind (the `messageId` uses the purchase, not the event id), through `EmailDispatchService` and the `message_log` lease; the
+  address comes from identity-service at send time and is never stored or logged; no address: nothing sent (warned, event acknowledged);
+  identity away: redelivered. Language: the account's notification preference, else `bg`.
+- Dates are shown as the person saw them, in `taxfiller.notification.plan-mail.zone` (Europe/Sofia). The withdrawal end is exclusive, so
+  `withdrawal_date` is the day of `withdrawalEndsAt` minus one nanosecond. The purchase mail names the contract day, the start day, the last day to
+  withdraw, the online withdrawal function (account page) and the model withdrawal form (terms), and with `earlyStart` the express request and the
+  acknowledgement with their text versions and days (the four optional params come together). The withdrawal mail names the day the statement was
+  received and its version, and with `refundDue` the refund day (received day plus `plan-mail.refund-days`, 14 `[verify]`, by the payment means
+  used). No amount or price in either mail (no param kind exists for one). A malformed event, or an early start without its four fields, is
+  dropped with a warning.
+- **Erasure:** nothing new is stored; the `message_log` rows (template, locale, user id, status) are erased with the account like every other mail's.
+
+Tests: `PlanMailTest` (each event, dates in the Sofia zone, early start, refund day, duplicates under another event id, flags off, no address,
+identity away, tolerant reader, malformed events, no address in logs), `PlanMailTemplatesTest`.
+
 ## Notices to a person's own account (O05)
 
 Behind the flag `notifications.account_events` (default off; `NOTIFICATION_FLAGS_ENABLED`, no targeting key: these notices have no

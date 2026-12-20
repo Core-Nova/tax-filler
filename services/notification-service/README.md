@@ -70,6 +70,12 @@ Accountant-network e-mails to the client (N12, N13; [SKILL.md](SKILL.md), "Case 
 a mail goes out only with `email.accountant_network` in `NOTIFICATION_FLAGS_ENABLED`. Code: `service/CaseMailService`,
 `event/CaseMailListener`, `config/CaseMailConfig`, templates `documents_requested` and `return_awaiting_approval`.
 
+Paid plan confirmations (V14; [SKILL.md](SKILL.md), "Paid plan confirmations"): consumers of `billing.plan.purchased.v1` and
+`billing.plan.withdrawn.v1` on the BILLING stream (`NOTIFICATION_PLAN_MAIL_ENABLED`, default on; the dates' zone and the refund
+period are `taxfiller.notification.plan-mail.zone` and `.refund-days`). Legally required service messages: category `transactional`,
+no flag of their own (billing-service publishes behind `billing.withdrawal`). Code: `service/PlanMailService`,
+`mapper/PlanMailMapper`, `event/PlanMailListener`, `config/PlanMailConfig`, templates `plan_purchase_confirmed` and `plan_withdrawal_received`.
+
 Notices to a person's own account (O05; [SKILL.md](SKILL.md), "Notices to a person's own account"): consumers of
 `user.verified`, `document.extracted` and `identity.grant.created.v1` / `revoked.v1` (`NOTIFICATION_ACCOUNT_EVENTS_ENABLED`,
 default on) and the approval notice on the case-mail consumer; a notice is made only with `notifications.account_events` in

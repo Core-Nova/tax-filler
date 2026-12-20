@@ -114,6 +114,14 @@ taxfiller:
     # out only with the flag email.accountant_network (NOTIFICATION_FLAGS_ENABLED).
     case-mail:
       enabled: ${NOTIFICATION_CASE_MAIL_ENABLED:true}
+    # V14: confirmation e-mails for a paid plan (billing-service's billing.plan.purchased.v1 and billing.plan.withdrawn.v1
+    # on the BILLING stream; durables notification-billing-plan-purchased-v1 and notification-billing-plan-withdrawn-v1).
+    # No flag of their own: billing-service publishes them only behind billing.withdrawal. The dates are in zone; refund-days
+    # is the draft refund period named in the withdrawal mail ([verify]).
+    plan-mail:
+      enabled: ${NOTIFICATION_PLAN_MAIL_ENABLED:true}
+      zone: Europe/Sofia
+      refund-days: 14
     # O05: notices to a person's own account (verified, document read, access granted or ended) from user.verified,
     # document.extracted and identity.grant.created/revoked.v1; durables notification-account-*. A notice is made only
     # with the flag notifications.account_events (NOTIFICATION_FLAGS_ENABLED).
