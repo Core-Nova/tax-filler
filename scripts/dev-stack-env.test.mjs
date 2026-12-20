@@ -18,6 +18,15 @@ test('--e2e turns on the flags the specs need', () => {
   );
   assert.equal(serviceEnv('identity', true).TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT, '1000');
   assert.equal(
+    serviceEnv('identity', true).ADMIN_REDIRECT_URI,
+    'http://localhost:8088/api/admin/auth/callback',
+  );
+  assert.equal(
+    serviceEnv('identity', true, { ADMIN_REDIRECT_URI: 'http://admin.test/cb' }).ADMIN_REDIRECT_URI,
+    'http://admin.test/cb',
+  );
+  assert.equal(serviceEnv('identity', false).ADMIN_REDIRECT_URI, undefined);
+  assert.equal(
     serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED,
     'firm.work,firm.practice,firm.crm,firm.authorities,firm.proposals,firm.deadline_generation,firm.penalty_risk,firm.document_requests,firm.templates,firm.conversation,firm.feedback,firm.reports,firm.time_tracking,firm.calendar,firm.booking,firm.inbox_tools,firm.thread_states,firm.mail,firm.live_chat,firm.absence_cover,firm.billing,firm.files,firm.document_sorting,firm.insights,firm.notifications,firm.recurring_work,firm.portal_branding',
   );
