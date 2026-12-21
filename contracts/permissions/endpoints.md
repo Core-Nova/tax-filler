@@ -360,6 +360,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/deletion/reauthentication` | `account.delete` (in person) | not compared |
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
+| GET | `/api/v1/plans` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases/{id}/withdrawal` | `account.manage` (in person) | not compared |

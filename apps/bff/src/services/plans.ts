@@ -3,6 +3,7 @@ import { OWNER_IN_PERSON } from '../models/delegation.js';
 import type { Failure, Outcome } from '../models/finish.js';
 import type {
   PlanCaller,
+  PlanOfferList,
   PlanPurchase,
   PlanPurchaseInput,
   PlanPurchaseList,
@@ -19,7 +20,7 @@ export interface PlansOptions {
 }
 
 /**
- * The person's paid plans and the function to withdraw from the contract (V14): billing-service decides (the account
+ * The plans on offer (V31), the person's paid plans and the function to withdraw from the contract (V14): billing-service decides (the account
  * is the token `sub`, in person, flag `billing.withdrawal`); the BFF hides the routes while the flag is off, refuses
  * them while an accountant acts for a client, and passes the answers on. The refund amount is billing's decimal string,
  * never recomputed here. Nothing is logged.
@@ -29,6 +30,11 @@ export class PlansService {
     private client: PlansClient,
     private options: PlansOptions,
   ) {}
+
+  /** The plans on offer now (V31): key, decimal price, term and terms version, as billing answers them. */
+  offers(who: PlanCaller): Promise<Outcome<PlanOfferList>> {
+    return this.run(who, () => this.client.offers(who.token));
+  }
 
   list(who: PlanCaller): Promise<Outcome<PlanPurchaseList>> {
     return this.run(who, () => this.client.list(who.token));

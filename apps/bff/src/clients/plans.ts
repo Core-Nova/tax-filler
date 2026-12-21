@@ -2,8 +2,9 @@ import type { PlanPurchaseInput, PlanWithdrawalInput } from '../models/plans.js'
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
-/** billing-service's paid plans and withdrawal (V14), called with the caller's own token. */
+/** billing-service's plans on offer (V31), paid plans and withdrawal (V14), called with the caller's own token. */
 export interface PlansClient {
+  offers(token: string): Promise<UpstreamResponse>;
   list(token: string): Promise<UpstreamResponse>;
   purchase(
     token: string,
@@ -18,6 +19,10 @@ export class HttpPlansClient implements PlansClient {
     private baseUrl: string,
     private timeoutMs = 5000,
   ) {}
+
+  offers(token: string) {
+    return this.call(token, 'GET', '/v1/plans');
+  }
 
   list(token: string) {
     return this.call(token, 'GET', '/v1/plan-purchases');

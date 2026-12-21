@@ -33,13 +33,14 @@ export const OWNER_IN_PERSON: Failure = {
 };
 
 /**
- * Routes only the account owner uses in person: the consents (D15, V13 health data) and the paid plans (V14). They
+ * Routes only the account owner uses in person: the consents (D15, V13 health data) the plans on offer (V31) and the paid plans (V14). They
  * carry the person's own token, so while the session acts for a client the services would see no `act` claim and
  * answer for the accountant's own account; the BFF refuses them itself instead (403 `owner_in_person_required`).
  */
 export function ownerInPersonOnly(path: string): boolean {
   return (
     path === '/api/v1/account/consents' ||
+    path === '/api/v1/plans' ||
     path === '/api/v1/plan-purchases' ||
     path.startsWith('/api/v1/plan-purchases/')
   );

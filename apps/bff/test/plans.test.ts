@@ -1,4 +1,4 @@
-// V14: paid plans and the online withdrawal. The BFF hides the routes while `billing.withdrawal` is off, refuses them
+// V14, V31: the plans on offer, paid plans and the online withdrawal. The BFF hides the routes while `billing.withdrawal` is off, refuses them
 // while an accountant acts for a client, passes the person's own token, the body and the Idempotency-Key on, and
 // relays billing's answer and refusal codes; the refund amount reaches the client untouched.
 import type { FastifyInstance } from 'fastify';
@@ -28,7 +28,26 @@ const PURCHASE = {
   withdrawalEndsAt: '2027-01-04T22:00:00Z',
   serviceStartsAt: '2026-12-20T09:00:00Z',
   canWithdraw: false,
-  withdrawal: { statementVersion: '2026-12', receivedAt: '2026-12-21T10:00:00Z', refund: MONEY },
+  withdrawal: {
+    statementVersion: '2026-12',
+    receivedAt: '2026-12-21T10:00:00Z',
+    refund: MONEY,
+    refundStatus: 'paid',
+    refundPaidAt: '2026-12-21T12:00:00Z',
+  },
+  termsVersion: '2026-12',
+  performedAt: '2026-12-21T09:00:00Z',
+};
+/** Billing's catalogue answer: the price stays the decimal string billing wrote (a float would print 19.9). */
+const OFFERS = {
+  items: [
+    {
+      key: 'plus',
+      price: { amount: '19.90', currency: 'EUR' },
+      termDays: 365,
+      termsVersion: '2026-12',
+    },
+  ],
 };
 
 interface Call {
@@ -44,6 +63,9 @@ class FakePlans implements PlansClient {
     this.calls.push({ op, token, args });
     if (this.answer === 'throw') return Promise.reject(new Error('connection refused'));
     return Promise.resolve(this.answer);
+  }
+  offers(token: string) {
+    return this.reply('offers', token);
   }
   list(token: string) {
     return this.reply('list', token);
@@ -123,9 +145,10 @@ const withdraw = async (payload: object = { statementVersion: '2026-12' }) =>
   await inject('POST', `/api/v1/plan-purchases/${ID}/withdrawal`, payload);
 
 describe('flag billing.withdrawal', () => {
-  it('is 404 on all three routes while off, and billing is not asked', async () => {
+  it('is 404 on all four routes while off, and billing is not asked', async () => {
     flagOn = false;
     for (const res of [
+      await inject('GET', '/api/v1/plans'),
       await inject('GET', '/api/v1/plan-purchases'),
       await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' }),
       await withdraw(),
@@ -148,6 +171,7 @@ describe('who may call', () => {
     const service = new PlansService(billing, { enabled: () => Promise.resolve(true) });
     const who = { userId: 'user-1', roles: ['ACCOUNTANT'], token: 'acting-token', acting: true };
     for (const outcome of [
+      await service.offers(who),
       await service.list(who),
       await service.purchase(who, { planKey: 'plus' }, undefined),
       await service.withdraw(who, ID, { statementVersion: '2026-12' }),
@@ -157,16 +181,18 @@ describe('who may call', () => {
     expect(billing.calls).toEqual([]);
   });
 
-  it('refuses all three routes while the browser session acts for a client, before billing is asked', async () => {
+  it('refuses all four routes while the browser session acts for a client, before billing is asked', async () => {
     await store.setActing('sess-1', ACTING, 1800);
+    const offers = await inject('GET', '/api/v1/plans');
     const list = await inject('GET', '/api/v1/plan-purchases');
     const purchase = await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' });
     const withdrawal = await withdraw();
-    for (const res of [list, purchase, withdrawal]) {
+    for (const res of [offers, list, purchase, withdrawal]) {
       expect(res.statusCode).toBe(403);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.json<{ code: string }>().code).toBe('owner_in_person_required');
     }
+    contract.check('get', '/api/v1/plans', offers);
     contract.check('get', '/api/v1/plan-purchases', list);
     contract.check('post', '/api/v1/plan-purchases', purchase);
     contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', withdrawal);
@@ -181,6 +207,31 @@ describe('who may call', () => {
     const res = await inject('GET', '/api/v1/plan-purchases');
     expect(res.statusCode).toBe(403);
     expect(res.json<{ code: string }>().code).toBe('owner_in_person_required');
+  });
+});
+
+describe('the plans on offer', () => {
+  it('passes the person own token and billing catalogue on as it comes, not cached', async () => {
+    billing.answer = { status: 200, body: OFFERS };
+    const res = await inject('GET', '/api/v1/plans');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json()).toEqual(OFFERS);
+    expect(res.body).toContain('"amount":"19.90"');
+    expect(billing.calls).toEqual([{ op: 'offers', token: 'access-session', args: [] }]);
+  });
+
+  it('relays an empty catalogue and an outage', async () => {
+    billing.answer = { status: 200, body: { items: [] } };
+    expect((await inject('GET', '/api/v1/plans')).json()).toEqual({ items: [] });
+    billing.answer = 'throw';
+    expect((await inject('GET', '/api/v1/plans')).statusCode).toBe(502);
+  });
+
+  it('needs a session', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/v1/plans' });
+    expect(res.statusCode).toBe(401);
+    expect(billing.calls).toEqual([]);
   });
 });
 
@@ -209,6 +260,30 @@ describe('the purchase', () => {
     expect(billing.calls).toEqual([{ op: 'purchase', token: 'access-session', args: [both, KEY] }]);
   });
 
+  it('passes the terms version the person was shown on with the plan key', async () => {
+    billing.answer = { status: 201, body: PURCHASE };
+    const body = { planKey: 'plus', termsVersion: '2026-12' };
+    const res = await inject('POST', '/api/v1/plan-purchases', body, { 'idempotency-key': KEY });
+    expect(res.statusCode).toBe(201);
+    expect(billing.calls).toEqual([{ op: 'purchase', token: 'access-session', args: [body, KEY] }]);
+  });
+
+  it('keeps the codes of billing: unknown plan or version, a missing consent, changed terms', async () => {
+    for (const [status, code] of [
+      [400, 'unknown_plan'],
+      [400, 'unknown_version'],
+      [400, 'required'],
+      [409, 'plan_terms_changed'],
+    ] as const) {
+      billing.answer = { status, body: { code, message: 'internal detail marker' } };
+      const res = await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' });
+      expect(res.statusCode).toBe(status);
+      expect(res.json<{ code: string }>().code).toBe(code);
+      expect(res.body).not.toContain('marker');
+      contract.check('post', '/api/v1/plan-purchases', res);
+    }
+  });
+
   it('sends no key when none was given, and accepts a purchase with neither consent', async () => {
     billing.answer = { status: 201, body: PURCHASE };
     await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' });
@@ -221,6 +296,8 @@ describe('the purchase', () => {
       { ...both, extra: 1 },
       { planKey: 'Plus!' },
       { ...both, expressRequest: { textVersion: '' } },
+      { planKey: 'plus', termsVersion: '' },
+      { planKey: 'plus', termsVersion: 'bad version!' },
     ];
     for (const payload of bad) {
       const res = await inject('POST', '/api/v1/plan-purchases', payload);
@@ -249,15 +326,17 @@ describe('the withdrawal', () => {
     billing.answer = { status: 200, body: PURCHASE };
     const res = await withdraw();
     expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(PURCHASE);
     expect(res.json<{ withdrawal: { refund: unknown } }>().withdrawal.refund).toEqual(MONEY);
     expect(billing.calls).toEqual([
       { op: 'withdraw', token: 'access-session', args: [ID, { statementVersion: '2026-12' }] },
     ]);
   });
 
-  it('keeps the codes of billing: period over, unknown version, another account', async () => {
+  it('keeps the codes of billing: period over, right ended, unknown version, another account', async () => {
     for (const [status, code] of [
       [409, 'withdrawal_period_over'],
+      [409, 'withdrawal_right_ended'],
       [400, 'unknown_version'],
       [404, 'not_found'],
     ] as const) {
@@ -291,7 +370,10 @@ describe('the withdrawal', () => {
 });
 
 describe('answers fit bff.yaml', () => {
-  it('the list, the purchase and the withdrawal', async () => {
+  it('the plans on offer, the list, the purchase and the withdrawal', async () => {
+    billing.answer = { status: 200, body: OFFERS };
+    contract.check('get', '/api/v1/plans', await inject('GET', '/api/v1/plans'));
+    billing.answer = { status: 200, body: { items: [PURCHASE] } };
     contract.check('get', '/api/v1/plan-purchases', await inject('GET', '/api/v1/plan-purchases'));
     billing.answer = { status: 201, body: PURCHASE };
     contract.check(
@@ -302,6 +384,8 @@ describe('answers fit bff.yaml', () => {
     billing.answer = { status: 200, body: PURCHASE };
     contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
     billing.answer = { status: 409, body: { code: 'withdrawal_period_over' } };
+    contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
+    billing.answer = { status: 409, body: { code: 'withdrawal_right_ended' } };
     contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
   });
 });

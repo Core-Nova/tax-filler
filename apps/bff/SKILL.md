@@ -50,7 +50,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/accountants[?status=] (SUPPORT, ADMIN) · POST /api/admin/accountants/{userId}/approve|reject|suspend (ADMIN) → identity (N01)
 /api/admin/break-glass: POST (SUPPORT), GET mine|active, POST {id}/open|end, GET {id}/cases[/{caseId}[/answers|/documents]] (SUPPORT) · GET pending, POST {id}/approve|reject (ADMIN) → identity, reads → filing with the break-glass token (PV13b)
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
-GET|POST /api/v1/plan-purchases · POST /api/v1/plan-purchases/{id}/withdrawal → billing /v1/plan-purchases[/{id}/withdrawal] (owner in person, V14; flag `billing.withdrawal`, off: 404; `services/plans.ts`, test `test/plans.test.ts`)
+GET /api/v1/plans · GET|POST /api/v1/plan-purchases · POST /api/v1/plan-purchases/{id}/withdrawal → billing /v1/plans, /v1/plan-purchases[/{id}/withdrawal] (owner in person, V14, V31; flag `billing.withdrawal`, off: 404; `services/plans.ts`, test `test/plans.test.ts`)
 GET /api/v1/me/tier · POST /api/v1/me/tier/upgrade|downgrade → identity /v1/users/me/tier[/upgrade|/downgrade] (owner in person, AC02)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../test-send (ADMIN) → notification-service /v1/admin/templates*, with the admin's own token (X18; the test goes to the admin's own address, no address field)
@@ -147,16 +147,20 @@ and `owner_in_person_required` relayed). `Case` carries `kind`, `originalCaseId`
 and `filedAt`; the home's case of the latest year skips an abandoned correction. Tests: `test/corrections.test.ts`,
 `test/finishApproval.test.ts`.
 
-Paid plans and withdrawal (V14) live in `routes/plans.ts`, `services/plans.ts`, `clients/plans.ts`, `schemas/plans.ts` and
-`models/plans.ts` (types are billing's generated ones; dep `plans` in `buildApp`): `GET|POST /api/v1/plan-purchases` and
-`POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the person's own token. The flag
+Plans on offer, paid plans and withdrawal (V14, V31) live in `routes/plans.ts`, `services/plans.ts`, `clients/plans.ts`,
+`schemas/plans.ts` and `models/plans.ts` (types are billing's generated ones; dep `plans` in `buildApp`):
+`GET /api/v1/plans` (the catalogue: `key`, decimal `price`, `termDays`, `termsVersion`; empty while none is configured),
+`GET|POST /api/v1/plan-purchases` and `POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the
+person's own token. The flag
 `billing.withdrawal` is read per person at every call (off: 404 `not_found`, billing not asked); the routes are not case
 routes, so the token is never an acting one, and a session that is acting for a client is refused anyway (403
 `owner_in_person_required`, as billing refuses a delegated token; the acting hook answers it before the flag is read
 and before billing, see `ownerInPersonOnly` in `models/delegation.ts`). The purchase body is checked first (both consent texts
-or neither, no unknown field; else 400 `validation_failed`) and a UUID `Idempotency-Key` is passed on. Billing's refusals
-(`withdrawal_period_over`, `unknown_version`, 404) keep status and code; the answer, refund included, is billing's own
-(decimal strings, never recomputed here); `no-store`. Tests: `test/plans.test.ts`.
+or neither, no unknown field; else 400 `validation_failed`); the optional `termsVersion` (the plan's terms the person was
+shown) and a UUID `Idempotency-Key` are passed on. Billing's refusals keep status and code: purchase 400 `unknown_plan`,
+`unknown_version`, `required`, 409 `plan_terms_changed`; withdrawal 409 `withdrawal_period_over`, `withdrawal_right_ended`,
+400 `unknown_version`, 404. The answers, prices and refund included (`PlanPurchase.termsVersion`, `performedAt`,
+`withdrawal.refundStatus`, `refundPaidAt`), are billing's own (decimal strings, never recomputed here); `no-store`. Tests: `test/plans.test.ts`.
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 

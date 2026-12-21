@@ -7,11 +7,13 @@ const TextConsent = z.object({ textVersion: z.string().regex(VERSION) }).strict(
 
 /**
  * `POST /api/v1/plan-purchases` (V14): the plan and, for an early start, both consents or neither. billing-service
- * decides which versions it knows (400 `unknown_version`) and which plans exist (400 `unknown_plan`).
+ * decides which versions it knows (400 `unknown_version`) and which plans exist (400 `unknown_plan`); `termsVersion` (V31)
+ * is the version of the plan's terms the person was shown (another than the plan's: 409 `plan_terms_changed`).
  */
 export const PlanPurchaseBody = z
   .object({
     planKey: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/),
+    termsVersion: z.string().regex(VERSION).optional(),
     expressRequest: TextConsent.optional(),
     withdrawalAcknowledgement: TextConsent.optional(),
   })
@@ -30,6 +32,7 @@ export const IdempotencyKeyHeader = z.string().uuid();
 export function purchaseInputOf(body: z.infer<typeof PlanPurchaseBody>): PlanPurchaseInput {
   return {
     planKey: body.planKey,
+    ...(body.termsVersion ? { termsVersion: body.termsVersion } : {}),
     ...(body.expressRequest ? { expressRequest: body.expressRequest } : {}),
     ...(body.withdrawalAcknowledgement
       ? { withdrawalAcknowledgement: body.withdrawalAcknowledgement }

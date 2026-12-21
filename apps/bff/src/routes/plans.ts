@@ -28,11 +28,17 @@ function send<T>(req: FastifyRequest, reply: FastifyReply, outcome: Outcome<T>) 
 }
 
 /**
- * `/api/v1/plan-purchases*` (V14, flag `billing.withdrawal`): the person's paid plans and the online withdrawal
+ * `/api/v1/plans` (V31) and `/api/v1/plan-purchases*` (V14), flag `billing.withdrawal`: the plans on offer, the person's paid plans and the online withdrawal
  * statement (ЗЗП чл. 52а [verify]), passed on to billing-service with the caller's own token. For a cookie session or
  * the phone app's bearer; in person only (403 `owner_in_person_required` while acting for a client).
  */
 export function registerPlanRoutes(app: FastifyInstance, plans: PlansService): void {
+  app.get('/api/v1/plans', async (req, reply) => {
+    const who = callerOf(req);
+    if (!who) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await plans.offers(who));
+  });
+
   app.get('/api/v1/plan-purchases', async (req, reply) => {
     const who = callerOf(req);
     if (!who) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');

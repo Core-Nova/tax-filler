@@ -2276,6 +2276,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The paid plans on offer now (V31)
+         * @description billing-service `GET /v1/plans` with the caller's own token, answered as it comes (`PlanOfferList`): each plan's
+         *     `key` (the `planKey` to buy it with), its `price` (a decimal string with its currency, never computed here), the
+         *     term the price covers (`termDays`) and the version of the plan's terms the checkout shows (`termsVersion`, sent
+         *     back when buying). Empty while no plan is configured. What the checkout screen shows before
+         *     `POST /api/v1/plan-purchases`. Same flag (`billing.withdrawal`, off: 404 `not_found`, billing not asked) and
+         *     in-person rule (403 `owner_in_person_required` while acting for a client) as the purchases. `Cache-Control:
+         *     no-store`.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plan-purchases": {
         parameters: {
             query?: never;
@@ -2286,8 +2312,9 @@ export interface paths {
         /**
          * My paid plan purchases and their right of withdrawal (V14)
          * @description billing-service `GET /v1/plan-purchases` with the caller's own token, answered as it comes (`PlanPurchaseList`,
-         *     newest first). `canWithdraw` is true while the purchase is `active` and the withdrawal period has not ended: the
-         *     app then shows "Withdraw from the contract here". Behind the flag `billing.withdrawal`: off is 404 `not_found`
+         *     newest first). `canWithdraw` is true while the purchase is `active`, the withdrawal period has not ended and full
+         *     performance after an early start has not ended the right (`performedAt`, V31): the app then shows "Withdraw from
+         *     the contract here". Behind the flag `billing.withdrawal`: off is 404 `not_found`
          *     and billing is not asked. In person only: a request made while an accountant acts for a client is 403
          *     `owner_in_person_required` (billing refuses a delegated token the same way). `Cache-Control: no-store`.
          */
@@ -2298,8 +2325,12 @@ export interface paths {
          * @description billing-service `POST /v1/plan-purchases`. `expressRequest` and `withdrawalAcknowledgement` are both given (the
          *     person ticked both texts, each with its version) or neither; billing records each with the time it received it.
          *     The `Idempotency-Key` is passed on, so a repeat answers the first purchase. The body is checked here first
-         *     (unknown fields, a missing half: 400 `validation_failed`, nothing is sent). Same flag and in-person rule as the
-         *     list. The app has no purchase screen yet; the consent component and the body builder wait for it.
+         *     (unknown fields, a missing half: 400 `validation_failed`, nothing is sent). `termsVersion` (V31, optional) is the
+         *     `termsVersion` of the plan from `GET /api/v1/plans` that the person was shown; billing records it with the
+         *     purchase. Billing's refusals keep their status and code: 400 `unknown_plan` (not on offer now), 400
+         *     `unknown_version` (a consent text version it does not know), 400 `required` (one consent without the other), 409
+         *     `plan_terms_changed` (the plan's terms changed since they were shown: show the new ones and ask again). The price
+         *     is the catalogue's, never the caller's. Same flag and in-person rule as the list.
          */
         post: operations["purchasePlan"];
         delete?: never;
@@ -2323,8 +2354,10 @@ export interface paths {
          *     version of the withdrawal statement text the person confirmed (`statementVersion`; an unknown one is 400
          *     `unknown_version`, relayed). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
          *     time received and the `refund` (a decimal string, never computed here). After the period: 409
-         *     `withdrawal_period_over`; another account's purchase: 404 `not_found`; sending it again answers the first
-         *     withdrawal. A malformed `id` is 404. Same flag and in-person rule as the list.
+         *     `withdrawal_period_over`; after an early start, once the service was performed in full: 409
+         *     `withdrawal_right_ended` (V31); another account's purchase: 404 `not_found`; sending it again answers the first
+         *     withdrawal. `withdrawal.refundStatus` (V31) says where paying the refund back stands (`owed`, `paid` with
+         *     `refundPaidAt`, `failed`). A malformed `id` is 404. Same flag and in-person rule as the list.
          */
         post: operations["withdrawFromPlan"];
         delete?: never;
@@ -4029,6 +4062,11 @@ export interface components {
          */
         PlanPurchaseInput: {
             planKey: string;
+            /**
+             * @description The `termsVersion` of the plan the person was shown (`PlanOffer`); another one than the plan's current one is 409 `plan_terms_changed`
+             * @example 2026-12
+             */
+            termsVersion?: string;
             expressRequest?: components["schemas"]["PlanTextConsent"];
             withdrawalAcknowledgement?: components["schemas"]["PlanTextConsent"];
         };
@@ -4052,12 +4090,22 @@ export interface components {
             /** Format: date-time */
             acknowledgedAt: string;
         };
-        /** @description The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout) */
+        /** @description The withdrawal statement as received, the refund it gives and where paying it back stands */
         PlanWithdrawal: {
             statementVersion: string;
             /** Format: date-time */
             receivedAt: string;
             refund: components["schemas"]["PlanMoney"];
+            /**
+             * @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back
+             * @example owed
+             */
+            refundStatus?: string;
+            /**
+             * Format: date-time
+             * @description When the refund was paid back (with `refundStatus` `paid`)
+             */
+            refundPaidAt?: string;
         };
         PlanPurchase: {
             /** Format: uuid */
@@ -4081,13 +4129,39 @@ export interface components {
             withdrawalEndsAt: string;
             /** Format: date-time */
             serviceStartsAt: string;
-            /** @description Active and within the withdrawal period now */
+            /** @description Active, within the withdrawal period now and the right not ended by full performance after an early start */
             canWithdraw: boolean;
             earlyStart?: components["schemas"]["PlanEarlyStart"];
             withdrawal?: components["schemas"]["PlanWithdrawal"];
+            /** @description The version of the plan's terms the purchase was made under (absent on purchases before V31) */
+            termsVersion?: string;
+            /**
+             * Format: date-time
+             * @description When the service was performed in full, once that moment has come; with an early start the right of withdrawal ended then `[verify]`
+             */
+            performedAt?: string;
         };
         PlanPurchaseList: {
             items: components["schemas"]["PlanPurchase"][];
+        };
+        /** @description A paid plan on offer (V31), from billing's configured catalogue */
+        PlanOffer: {
+            /** @description The `planKey` to buy it with */
+            key: string;
+            price: components["schemas"]["PlanMoney"];
+            /**
+             * Format: int64
+             * @description The term the price covers, in days
+             */
+            termDays: number;
+            /**
+             * @description The version of the plan's terms the checkout shows (sent back as `termsVersion` when buying)
+             * @example 2026-12
+             */
+            termsVersion: string;
+        };
+        PlanOfferList: {
+            items: components["schemas"]["PlanOffer"][];
         };
         DataAccessPage: {
             items: components["schemas"]["DataAccessEntry"][];
@@ -9927,6 +10001,31 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans on offer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOfferList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
     listPlanPurchases: {
         parameters: {
             query?: never;
@@ -9981,6 +10080,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             504: components["responses"]["Problem"];
         };
