@@ -3,7 +3,8 @@
 # document-worker-<cc> (scripts/k8s-gen-overlays.mjs, SCAN_COUNTRIES): its own image with only that country's
 # OCR languages. No Service: nothing calls it; port 9102 serves /metrics (docscan_scan_pending, the queue depth)
 # to Prometheus or KEDA, see document-service README "Per-country workers". Config comes from
-# document-service-config (deployment.yaml); the identity variables there are read by the API only. Scale it by
+# document-service-config (deployment.yaml); the identity variables there are read by the API only (the flag snapshot's
+# ADMIN_URL and FLAGS_TOKEN_URL by both). Scale it by
 # queue depth when the load needs it (KEDA, not installed); one replica is enough for now.
 apiVersion: apps/v1
 kind: Deployment
@@ -56,6 +57,13 @@ spec:
             - name: NATS_PASSWORD
               valueFrom:
                 { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_DOCUMENT_SERVICE } }
+            # the same value as identity-service's (client taxfiller-document-service); absent, no flag snapshot is fetched
+            - name: FLAGS_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: DOCUMENT_SERVICE_CLIENT_SECRET, optional: true },
+                }
           resources: # OCR of a 30 page scan is memory hungry; 1Gi is the LimitRange maximum
             requests: { cpu: 200m, memory: 256Mi }
             limits: { memory: 1Gi }

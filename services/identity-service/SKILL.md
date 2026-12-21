@@ -227,9 +227,11 @@ generic.
   `taxfiller-filing-service` (client credentials, scopes `deadlines:read` (P06) and `plan-performance:write` (V37,
   billing-service), one per token), `taxfiller-conversation-service`
   (client credentials, scopes `contacts:match` (AF14) and `files:ingest` (AF14a), one per token so `aud` stays one service; registered only while `CONVERSATION_SERVICE_CLIENT_SECRET` is
-  set, so an environment without firm mail starts as before). Secrets:
+  set, so an environment without firm mail starts as before), `taxfiller-document-service` (client credentials, scope
+  `flags:read` only, tokens for admin-service only: document-service's flag snapshot; registered only while
+  `DOCUMENT_SERVICE_CLIENT_SECRET` is set, document-service reads the same value as `FLAGS_CLIENT_SECRET`). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),
-  `NOTIFICATION_SERVICE_CLIENT_SECRET`, `FILING_SERVICE_CLIENT_SECRET` and `CONVERSATION_SERVICE_CLIENT_SECRET` (the service reads the same variable; the development
+  `NOTIFICATION_SERVICE_CLIENT_SECRET`, `FILING_SERVICE_CLIENT_SECRET`, `CONVERSATION_SERVICE_CLIENT_SECRET` and `DOCUMENT_SERVICE_CLIENT_SECRET` (the service reads the same value; the development
   value is refused behind https).
 - Machine tokens (P06, [service-to-service calls](../../contracts/README.md#service-to-service-calls-p06)): `aud` is only the
   service the scopes are for (`Scopes.SERVICE_AUDIENCES` in libs/security; `taxfiller-no-service` when none is), never

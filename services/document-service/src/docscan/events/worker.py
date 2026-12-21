@@ -50,6 +50,7 @@ from docscan.errortracking import (
     report_error,
 )
 from docscan.events.casedeleted import CaseDeletedConsumer
+from docscan.events.flag_refresh import FlagRefresher, build_flag_refresher
 from docscan.events.metrics import record_stop, serve_metrics
 from docscan.firm.config import (
     build_access_follower,
@@ -110,10 +111,12 @@ class Worker:
         flags: FlagClient | None = None,
     ):
         self.s, self.db, self.storage, self.bus = settings, db, storage, bus
+        self.flag_refresher: FlagRefresher | None = None  # admin-service's flag snapshot
         if flags is None:
             store = FlagStore()
             store.enable(settings.flags_enabled_keys)
             flags = store
+            self.flag_refresher = build_flag_refresher(settings, store)
         self.flags = flags
         # AC09: originals and page images through the taxpayer's data key
         self.keys = build_taxpayer_keys(settings, db)
@@ -192,6 +195,8 @@ class Worker:
     async def run(self) -> None:
         await self.setup()
         log.info("worker started")
+        if self.flag_refresher is not None:
+            self.flag_refresher.start()
         cleaner = asyncio.create_task(self._cleanup_loop())
         users = asyncio.create_task(self._loop(self.poll_user_deleted))
         sweeper = asyncio.create_task(self._sweep_loop())
@@ -219,6 +224,8 @@ class Worker:
 
     async def close(self) -> None:
         """Stop the scan child (and what it started). Safe to call twice."""
+        if self.flag_refresher is not None:
+            await self.flag_refresher.stop()
         if self.sandbox is not None:
             await to_thread.run_sync(self.sandbox.close)
 

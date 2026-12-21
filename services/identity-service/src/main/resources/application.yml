@@ -86,6 +86,12 @@ taxfiller:
       conversation-service:
         id: taxfiller-conversation-service
         secret: ${CONVERSATION_SERVICE_CLIENT_SECRET:}
+      # client credentials: document-service (API and scan workers) reads admin-service's flag snapshot (scope flags:read).
+      # document-service reads the same value as FLAGS_CLIENT_SECRET. Empty (the default): the client is not registered and
+      # document-service runs on DOCUMENT_FLAGS_ENABLED and the registry defaults; a development value is refused behind https
+      document-service:
+        id: taxfiller-document-service
+        secret: ${DOCUMENT_SERVICE_CLIENT_SECRET:}
       mobile:
         id: taxfiller-mobile
         redirect-uris:

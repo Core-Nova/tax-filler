@@ -92,6 +92,8 @@ data class IdentityProperties(
         val filingService: Client = Client("taxfiller-filing-service"),
         /** Machine client of conversation-service (AF14, client credentials, scope contacts:match only: practice-service's sender match). */
         val conversationService: Client = Client("taxfiller-conversation-service"),
+        /** Machine client of document-service (client credentials, scope flags:read only: admin-service's flag snapshot). */
+        val documentService: Client = Client("taxfiller-document-service"),
     )
 
     data class Client(

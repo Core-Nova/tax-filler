@@ -19,11 +19,13 @@
 version: 1
 
 # In-cluster workloads by their `app` label, with the port their Service listens on. `ingress-nginx` is a namespace.
+# `workers`: a pod label (any value) whose pods make the calls of that service too: document-service's per-country scan
+# workers (`document-worker-<cc>`, CY14, label `taxfiller.io/scan-country`) run the same code and read the flag snapshot.
 services:
   identity-service: { port: 8081 }
   tax-engine: { port: 8083 }
   filing-service: { port: 8084 }
-  document-service: { port: 8085 }
+  document-service: { port: 8085, workers: taxfiller.io/scan-country }
   notification-service: { port: 8086 }
   admin-service: { port: 8087 }
   submission-service: { port: 8089 }
@@ -51,6 +53,18 @@ calls:
     scope: flags:read
     caller: apps/bff/src/services/flags.ts
     sender: packages/flags/src/snapshot.ts
+    handler: services/admin-service/src/main/kotlin/bg/taxfiller/admin/controller/FlagControllers.kt
+    mapping: '@GetMapping("/flags/snapshot")'
+  # document-service's API and scan workers poll the same snapshot (docscan.events.flag_refresh), only while
+  # ADMIN_URL, FLAGS_TOKEN_URL and FLAGS_CLIENT_SECRET are set; admin-service checks the scope, not the caller
+  - id: document-flag-snapshot
+    from: document-service
+    to: admin-service
+    auth: service
+    route: GET /v1/flags/snapshot
+    client: taxfiller-document-service
+    scope: flags:read
+    caller: services/document-service/src/docscan/clients/flag_snapshot.py
     handler: services/admin-service/src/main/kotlin/bg/taxfiller/admin/controller/FlagControllers.kt
     mapping: '@GetMapping("/flags/snapshot")'
   - id: notification-contact-points
@@ -283,6 +297,7 @@ calls:
   - { id: bff-token, from: bff, to: identity-service, auth: client-secret, route: POST /oauth2/token }
   - { id: notification-token, from: notification-service, to: identity-service, auth: client-secret, route: POST /oauth2/token }
   - { id: filing-token, from: filing-service, to: identity-service, auth: client-secret, route: POST /oauth2/token }
+  - { id: document-token, from: document-service, to: identity-service, auth: client-secret, route: POST /oauth2/token }
 
   # --- signing keys: every service that verifies tokens reads identity-service's JWKS ---
   - { id: keys-tax-engine, from: tax-engine, to: identity-service, auth: keys, route: GET /oauth2/jwks }

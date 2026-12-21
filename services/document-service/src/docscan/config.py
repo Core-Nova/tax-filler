@@ -203,6 +203,34 @@ class Settings:
     def flags_enabled_keys(self) -> list[str]:
         return [k.strip() for k in self.flags_enabled.split(",") if k.strip()]
 
+    # Admin-service's flag snapshot (docscan.events.flag_refresh). Read only when the base URL, the
+    # token URL and the client secret are all set; otherwise the service runs on
+    # DOCUMENT_FLAGS_ENABLED and the registry defaults alone. The token is a client-credentials
+    # token with scope flags:read.
+    flags_admin_url: str = field(default_factory=lambda: _env("ADMIN_URL", ""))
+    flags_token_url: str = field(default_factory=lambda: _env("FLAGS_TOKEN_URL", ""))
+    flags_client_id: str = field(
+        default_factory=lambda: _env("FLAGS_CLIENT_ID", "taxfiller-document-service")
+    )
+    flags_client_secret: str = field(
+        default_factory=lambda: _env("FLAGS_CLIENT_SECRET", ""), repr=False
+    )
+    flags_environment: str = field(default_factory=lambda: _env("FLAGS_ENVIRONMENT", ""))
+    flags_refresh_seconds: float = field(
+        default_factory=lambda: float(_env("FLAGS_REFRESH_SECONDS", "30"))
+    )
+    flags_timeout_seconds: float = field(
+        default_factory=lambda: float(_env("FLAGS_TIMEOUT_SECONDS", "3"))
+    )
+
+    @property
+    def flags_snapshot_configured(self) -> bool:
+        return bool(
+            self.flags_admin_url.strip()
+            and self.flags_token_url.strip()
+            and self.flags_client_secret
+        )
+
     @property
     def signing_endpoint(self) -> str:
         """Endpoint the pre-signed URLs are signed for (SigV4 signs the host)."""

@@ -263,8 +263,23 @@ the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and
 `docscan/flags.py` (`FlagStore`, the libs/flags evaluation, shared vectors). An environment turns flags on with
 `DOCUMENT_FLAGS_ENABLED` (comma-separated keys, default none; `FlagStore.enable` takes only the flags this service
 reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_ENABLED` do): `firm.files` is on in
-`deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell. Until an admin-service
-snapshot source is wired nothing else feeds it, so the registry default (off) holds everywhere else. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
+`deploy/k8s/overlays/local-vm` only, and in the dev stack when the variable is set in the shell.
+**Admin-service's flag snapshot (AX11 leftover):** when `ADMIN_URL`, `FLAGS_TOKEN_URL` and `FLAGS_CLIENT_SECRET` are all set,
+the API process and the worker poll `GET {ADMIN_URL}/v1/flags/snapshot` (`?environment=` from `FLAGS_ENVIRONMENT` when set)
+every `FLAGS_REFRESH_SECONDS` (30) with a client-credentials token for scope `flags:read` (`FLAGS_CLIENT_ID`, default
+`taxfiller-document-service`; HTTP Basic against `FLAGS_TOKEN_URL`, cached until 30 s before expiry), `FLAGS_TIMEOUT_SECONDS` (3)
+per call. Code: `clients/flag_snapshot.py` (token and HTTP source), `events/flag_refresh.py` (`FlagRefresher`: one asyncio
+task, started in the API lifespan and in `Worker.run`, stopped there; the blocking call runs in a worker thread that ends
+with the call). Not configured: no refresher exists, nothing is fetched (the default). A failed fetch (network, 401, non-200,
+not a JSON object) keeps the last good snapshot and is logged once per outage (status code or exception name only, never a
+token or a body), so admin-service being down never flips a flag. Merge: `FlagStore.replace` takes only boolean flags this
+service reads (others are ignored); a snapshot entry with a rule is evaluated by the shared evaluation (`everyone`,
+`percentage`, `allowList`, `roles`; no `variant`, this service has no variant flags); an entry without a rule, or a flag the
+snapshot does not list, keeps the registry default. `DOCUMENT_FLAGS_ENABLED` is a floor: a flag listed there stays on for
+everyone whatever the snapshot says (the Kotlin services read only their `*_FLAGS_ENABLED` and the BFF only the snapshot, so
+there was no existing merge to copy; this is the rule that never turns off what an environment switched on). Tests:
+`tests/test_flag_refresh.py` (fake HTTP transport and clock). Where the snapshot is not configured, or admin-service has
+not answered yet, nothing else feeds the store, so the registry default (off) holds there. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
 purge) is AF11 ("Document store", below). E-mail attachments: see "E-mail attachments (AF14a)" below. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
 
 ## Record kinds (AF52)

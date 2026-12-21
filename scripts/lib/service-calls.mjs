@@ -43,12 +43,22 @@ export function mapProblems(map) {
   return problems;
 }
 
-/** The source of a hop in a NetworkPolicy: a pod of the namespace, or a whole namespace (ingress-nginx). */
-function peer(map, from) {
-  const ns = map.services[from]?.namespace;
-  return ns
-    ? `        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ${ns} } }`
-    : `        - podSelector: { matchLabels: { app: ${from} } }`;
+/**
+ * The sources of a hop in a NetworkPolicy: a pod of the namespace, or a whole namespace (ingress-nginx); a service with
+ * `workers` (a pod label) also its worker pods, which make the same calls (document-service's scan workers).
+ */
+function peers(map, from, ids) {
+  const { namespace, workers } = map.services[from] ?? {};
+  if (namespace)
+    return [
+      `        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ${namespace} } } # ${ids}`,
+    ];
+  const own = `        - podSelector: { matchLabels: { app: ${from} } } # ${ids}`;
+  if (!workers) return [own];
+  return [
+    own,
+    `        - podSelector: { matchExpressions: [{ key: ${workers}, operator: Exists }] } # ${ids} (${from} workers)`,
+  ];
 }
 
 /**
@@ -87,10 +97,16 @@ export function networkPolicies(map) {
       '  policyTypes: [Ingress]',
       '  ingress:',
       '    - from:',
-      ...callers.map((from) => {
-        const ids = calls.filter((c) => c.from === from).map((c) => c.id);
-        return `${peer(map, from)} # ${ids.join(', ')}`;
-      }),
+      ...callers.flatMap((from) =>
+        peers(
+          map,
+          from,
+          calls
+            .filter((c) => c.from === from)
+            .map((c) => c.id)
+            .join(', '),
+        ),
+      ),
       '      ports:',
       `        - { protocol: TCP, port: ${map.services[target].port} }`,
     );

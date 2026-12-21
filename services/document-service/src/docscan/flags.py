@@ -4,7 +4,9 @@ A port of the evaluation in libs/flags (``FlagEvaluator``) and packages/flags (`
 flags/test-vectors.json is run against it too. ``CODE_DEFAULTS`` holds the registry default of
 every flag this service reads (a test compares it with flags/registry.yaml). A ``FlagStore``
 evaluates against the last admin-service snapshot it was given (``replace``) and the code
-defaults before the first one, so a missing admin-service never turns a flag on.
+defaults before the first one, so a missing admin-service never turns a flag on. The environment's
+``DOCUMENT_FLAGS_ENABLED`` list (``enable``) is a floor: those flags stay on for everyone whatever
+a snapshot says. Fetching the snapshot is ``docscan.events.flag_refresh``.
 """
 
 from __future__ import annotations
@@ -96,6 +98,11 @@ def _strings(value: Any) -> frozenset[str]:
     return frozenset(v for v in value if isinstance(v, str))
 
 
+def _is_boolean(entry: Mapping[str, Any]) -> bool:
+    """A snapshot entry without a ``type`` is read as boolean (this service has no other kind)."""
+    return bool(entry.get("type", "boolean") == "boolean")
+
+
 def parse_rule(raw: Any) -> FlagRule | None:
     """A snapshot rule (``everyone``, ``percentage``, ``allowList``, ``roles``); None if absent."""
     if not isinstance(raw, Mapping):
@@ -122,6 +129,7 @@ class FlagStore:
     def __init__(self, defaults: Mapping[str, bool] | None = None):
         self._defaults = dict(CODE_DEFAULTS if defaults is None else defaults)
         self._rules: dict[str, FlagRule | None] = {}
+        self._env_on: frozenset[str] = frozenset()
         self._lock = threading.Lock()
 
     def enable(self, keys: Iterable[str]) -> list[str]:
@@ -134,18 +142,24 @@ class FlagStore:
         wanted = [k.strip() for k in keys if k.strip()]
         known = [k for k in wanted if k in self._defaults]
         with self._lock:
+            self._env_on = frozenset(known)
             self._rules = {k: FlagRule(everyone=True) for k in known}
         return [k for k in wanted if k not in self._defaults]
 
     def replace(self, snapshot: Mapping[str, Any]) -> None:
-        """Swaps in admin-service's snapshot (``{"flags": [{"key", "rule"}...]}``)."""
+        """Swaps in admin-service's snapshot (``{"flags": [{"key", "rule"}...]}``).
+
+        Only boolean flags this service reads are taken; any other entry is ignored. The flags the
+        environment turned on (``enable``) stay on for everyone.
+        """
         flags = snapshot.get("flags")
-        rules = {
+        rules: dict[str, FlagRule | None] = {
             str(f["key"]): parse_rule(f.get("rule"))
             for f in (flags if isinstance(flags, list) else [])
-            if isinstance(f, Mapping) and "key" in f
+            if isinstance(f, Mapping) and str(f.get("key")) in self._defaults and _is_boolean(f)
         }
         with self._lock:
+            rules.update({k: FlagRule(everyone=True) for k in self._env_on})
             self._rules = rules
 
     def set_rule(self, key: str, rule: FlagRule | None) -> None:

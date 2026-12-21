@@ -403,3 +403,33 @@ test('V16: with error tracking on, the error flags carry the environment flags t
     'email.terms_changed,ops.error_reporting',
   );
 });
+
+test("document-service's scan workers are admitted where document-service is, and every environment hands them the flag snapshot addresses", async () => {
+  const { loadCallMap, networkPolicies } = await import('./lib/service-calls.mjs');
+  const { readFileSync } = await import('node:fs');
+  const map = {
+    services: { a: { port: 1 }, b: { port: 2, workers: 'example.io/pool' } },
+    calls: [{ id: 'b-a', from: 'b', to: 'a', auth: 'keys', route: 'GET /x' }],
+  };
+  const yaml = networkPolicies(map);
+  assert.match(yaml, /podSelector: \{ matchLabels: \{ app: b \} \} # b-a\n/);
+  assert.match(
+    yaml,
+    /podSelector: \{ matchExpressions: \[\{ key: example\.io\/pool, operator: Exists \}\] \} # b-a \(b workers\)\n/,
+  );
+  // the real map: the workers reach identity's token endpoint and admin-service's snapshot as document-service
+  const real = networkPolicies(loadCallMap());
+  const admin = real.split('\n---\n').find((d) => d.includes('name: allow-calls-to-admin-service'));
+  assert.match(admin, /taxfiller\.io\/scan-country, operator: Exists .*document-flag-snapshot/);
+  for (const env of ['dev', 'staging', 'prod']) {
+    const k = readFileSync(
+      join(import.meta.dirname, '..', 'deploy/k8s/overlays', env, 'apps/kustomization.yaml'),
+      'utf8',
+    );
+    assert.match(k, new RegExp(`"value": "http://admin-service\\.taxfiller-${env}\\.svc:8087"`));
+    assert.match(
+      k,
+      new RegExp(`"value": "http://identity-service\\.taxfiller-${env}\\.svc:8081/oauth2/token"`),
+    );
+  }
+});

@@ -16,9 +16,10 @@ import java.time.Duration
 
 /**
  * The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app
- * (public) and one machine client each for the BFF, notification-service, filing-service and conversation-service. A machine
- * client holds one scope, and its tokens name only the service that scope is for (`aud`, P06; contracts/service-calls.yaml).
- * conversation-service's client (AF14) is registered only once its secret is set.
+ * (public) and one machine client each for the BFF, notification-service, filing-service, conversation-service and
+ * document-service. A machine client holds one scope, and its tokens name only the service that scope is for (`aud`, P06;
+ * contracts/service-calls.yaml). conversation-service's client (AF14) and document-service's (flag snapshot) are registered
+ * only once their secret is set.
  */
 @Configuration
 class ClientsConfig(
@@ -53,6 +54,14 @@ class ClientsConfig(
                     listOf(Scopes.CONTACTS_MATCH, Scopes.FILES_INGEST),
                     encoder,
                     "CONVERSATION_SERVICE_CLIENT_SECRET",
+                ),
+                // document-service reads admin-service's flag snapshot; only once DOCUMENT_SERVICE_CLIENT_SECRET is set
+                optionalServiceClient(
+                    "client-document-service",
+                    props.clients.documentService,
+                    listOf(Scopes.FLAGS_READ),
+                    encoder,
+                    "DOCUMENT_SERVICE_CLIENT_SECRET",
                 ),
             ),
         )

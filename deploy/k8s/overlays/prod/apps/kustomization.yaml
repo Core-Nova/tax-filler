@@ -225,6 +225,16 @@ patches:
           "value": "clamav.taxfiller-prod-data.svc"
         },
         {
+          "op": "replace",
+          "path": "/data/ADMIN_URL",
+          "value": "http://admin-service.taxfiller-prod.svc:8087"
+        },
+        {
+          "op": "replace",
+          "path": "/data/FLAGS_TOKEN_URL",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/token"
+        },
+        {
           "op": "add",
           "path": "/data/DOCUMENT_FLAGS_ENABLED",
           "value": "document.malware_scan"

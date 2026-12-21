@@ -5,8 +5,9 @@
 # NetworkPolicy cannot name hosts. An egress policy added for it later must allow those, besides DNS, PostgreSQL and NATS.
 # The scan workers (document-worker-<cc>, CY14) accept nothing (default-deny-ingress applies) except a scrape of
 # their /metrics port (9102, queue depth) from the namespaces `monitoring` and `keda`, which do not exist yet; their
-# egress is limited to DNS and the data stores it uses: PostgreSQL, NATS and S3 (SeaweedFS), and the error reports to
-# GlitchTip (OP01d, namespace glitchtip, pod port 8000; nothing is sent without a DSN). The data
+# egress is limited to DNS and the data stores it uses: PostgreSQL, NATS and S3 (SeaweedFS), the error reports to
+# GlitchTip (OP01d, namespace glitchtip, pod port 8000; nothing is sent without a DSN), and identity-service's token
+# endpoint and admin-service's flag snapshot (call document-flag-snapshot of contracts/service-calls.yaml). The data
 # namespace is matched by its tier label, which every environment's data namespace carries.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -39,6 +40,15 @@ spec:
           podSelector: { matchLabels: { app: glitchtip } }
       ports:
         - { protocol: TCP, port: 8000 }
+    # the flag snapshot: a client-credentials token from identity-service, then admin-service's snapshot
+    - to:
+        - podSelector: { matchLabels: { app: identity-service } }
+      ports:
+        - { protocol: TCP, port: 8081 }
+    - to:
+        - podSelector: { matchLabels: { app: admin-service } }
+      ports:
+        - { protocol: TCP, port: 8087 }
 ---
 # Queue depth scrape (CY14): Prometheus (namespace monitoring) or KEDA (namespace keda) may read /metrics of a scan worker.
 apiVersion: networking.k8s.io/v1

@@ -91,6 +91,13 @@ keys:
       default: '',
       secret: true,
     }
+  DOCUMENT_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.document-service.secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
   IDENTITY_MFA_KEY:
     {
       property: taxfiller.identity.mfa.encryption-key,

@@ -19,6 +19,10 @@ data:
   # P08: ClamAV (data/clamav.yaml), used by the API while the flag document.malware_scan is on
   CLAMD_HOST: clamav.taxfiller-data.svc
   CLAMD_PORT: '3310'
+  # Admin-service's flag snapshot (API and scan workers, docscan.events.flag_refresh): polled only while FLAGS_CLIENT_SECRET
+  # is set as well (optional key DOCUMENT_SERVICE_CLIENT_SECRET of app-credentials, client taxfiller-document-service)
+  ADMIN_URL: http://admin-service.taxfiller.svc:8087
+  FLAGS_TOKEN_URL: http://identity-service.taxfiller.svc:8081/oauth2/token
   # DOCUMENT_DB_URL is set in the Deployments because it carries the password
 ---
 apiVersion: apps/v1
@@ -69,6 +73,13 @@ spec:
             - name: NATS_PASSWORD
               valueFrom:
                 { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_DOCUMENT_SERVICE } }
+            # the same value as identity-service's (client taxfiller-document-service); absent, no flag snapshot is fetched
+            - name: FLAGS_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: DOCUMENT_SERVICE_CLIENT_SECRET, optional: true },
+                }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

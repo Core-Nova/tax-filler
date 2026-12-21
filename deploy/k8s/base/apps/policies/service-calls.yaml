@@ -26,9 +26,10 @@ spec:
         - podSelector: { matchLabels: { app: practice-service } } # practice-portal-invitations, keys-practice
         - podSelector: { matchLabels: { app: bff } } # bff-identity, bff-token
         - podSelector: { matchLabels: { app: filing-service } } # filing-token, keys-filing
+        - podSelector: { matchLabels: { app: document-service } } # document-token, keys-document
+        - podSelector: { matchExpressions: [{ key: taxfiller.io/scan-country, operator: Exists }] } # document-token, keys-document (document-service workers)
         - podSelector: { matchLabels: { app: tax-engine } } # keys-tax-engine
         - podSelector: { matchLabels: { app: submission-service } } # keys-submission
-        - podSelector: { matchLabels: { app: document-service } } # keys-document
         - podSelector: { matchLabels: { app: admin-service } } # keys-admin
         - podSelector: { matchLabels: { app: audit-service } } # keys-audit
         - podSelector: { matchLabels: { app: work-service } } # keys-work
@@ -117,6 +118,8 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: bff } } # bff-flag-snapshot, bff-admin
+        - podSelector: { matchLabels: { app: document-service } } # document-flag-snapshot
+        - podSelector: { matchExpressions: [{ key: taxfiller.io/scan-country, operator: Exists }] } # document-flag-snapshot (document-service workers)
       ports:
         - { protocol: TCP, port: 8087 }
 ---

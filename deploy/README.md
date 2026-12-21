@@ -164,7 +164,9 @@ both; each refuses to start with the development value or none behind https), `F
 `taxfiller-filing-service`, P06: identity-service and filing-service read the same key; identity refuses the development value
 behind https), `CONVERSATION_SERVICE_CLIENT_SECRET` (optional, AF14: the client `taxfiller-conversation-service`, scopes
 `contacts:match` and `files:ingest` (AF14a, e-mail attachments filed with document-service); identity-service and conversation-service read the same key; absent, the client is not registered and inbound
-mail senders are not matched to client contacts), `IDENTITY_MFA_KEY` (identity refuses to
+mail senders are not matched to client contacts), `DOCUMENT_SERVICE_CLIENT_SECRET` (optional: the client
+`taxfiller-document-service`, scope `flags:read`, tokens for admin-service only; identity-service reads it under this name,
+document-service's API and scan workers as `FLAGS_CLIENT_SECRET`; see "document-service's flag snapshot" below), `IDENTITY_MFA_KEY` (identity refuses to
 start with the development key behind https), `IDENTITY_SIGNING_KEK` (base64 of 32 bytes, encrypts identity's persisted
 token-signing keys; same refusal behind https; all identity replicas must share it, and it must not be lost or changed
 without a plan, see identity-service README). `scripts/vm-k8s-env-secrets.sh <env>` adds missing keys with random
@@ -231,6 +233,18 @@ Google open (namespace `taxfiller` has no egress policy for identity; see `base/
 With the flag on behind https and no secret, identity refuses to start. `GOOGLE_ISSUER` stays
 `https://accounts.google.com`; Kong already routes `/oauth2/authorization/google` (route `identity-oidc`) and
 `/login/oauth2/code/google`, `/login/google/*` (route `identity-login`, 5 a minute per address) to identity.
+
+document-service's flag snapshot: the API and the scan workers poll admin-service's `GET /v1/flags/snapshot` (call
+`document-flag-snapshot` of contracts/service-calls.yaml) with a client-credentials token of `taxfiller-document-service`.
+`document-service-config` carries `ADMIN_URL` and `FLAGS_TOKEN_URL` (in-cluster addresses, rewritten per environment by the
+generator); both Deployments read `FLAGS_CLIENT_SECRET` from the optional key `DOCUMENT_SERVICE_CLIENT_SECRET`, which
+identity-service reads too (absent there, the client is not registered; the development value is refused behind https).
+Without the key nothing is fetched and the service runs on `DOCUMENT_FLAGS_ENABLED` and the registry defaults. The key is a
+`CHANGE_ME` in every `app-secrets.env.example`, so `scripts/vm-k8s-env-secrets.sh <env>` (local-vm: `scripts/vm-k8s-apps.sh`)
+adds it; restart identity-service and document-service (API and `document-worker-<cc>`) after that. The scan workers' egress
+policy allows identity-service (8081) and admin-service (8087) for it, and the generated ingress policies admit them as
+document-service (`workers` in the call map). While admin-service is not deployed (below) a configured fetch fails, is logged
+once per outage and keeps the registry defaults.
 
 Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
 `base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added. The same holds for

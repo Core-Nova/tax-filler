@@ -118,6 +118,15 @@ keys:
   DOCUMENT_DATA_KEY_CACHE_SECONDS:
     { type: string, default: '300', binding: env, reader: docscan/config.py }
   DOCUMENT_FLAGS_ENABLED: { type: list, default: '', binding: env, reader: docscan/config.py }
+  ADMIN_URL: { type: url, default: '', binding: env, reader: docscan/config.py }
+  FLAGS_TOKEN_URL: { type: url, default: '', binding: env, reader: docscan/config.py }
+  FLAGS_CLIENT_ID:
+    { type: string, default: 'taxfiller-document-service', binding: env, reader: docscan/config.py }
+  FLAGS_CLIENT_SECRET:
+    { type: string, default: '', binding: env, reader: docscan/config.py, secret: true }
+  FLAGS_ENVIRONMENT: { type: string, default: '', binding: env, reader: docscan/config.py }
+  FLAGS_REFRESH_SECONDS: { type: string, default: '30', binding: env, reader: docscan/config.py }
+  FLAGS_TIMEOUT_SECONDS: { type: string, default: '3', binding: env, reader: docscan/config.py }
   SCAN_COUNTRY: { type: string, default: 'BG', binding: env, reader: docscan/pipeline/adapters.py }
   DOCSCAN_PACKS: { type: string, default: '', binding: env, reader: docscan/pipeline/packs.py }
   TESSERACT_CMD: { type: string, default: '', binding: env, reader: docscan/pipeline/ocr.py }

@@ -25,6 +25,7 @@ from docscan.clients.storage import Storage
 from docscan.clients.tokens import TokenVerifier
 from docscan.config import Settings
 from docscan.errortracking import ErrorTrackingSettings, build_reporter, install
+from docscan.events.flag_refresh import FlagRefresher, build_flag_refresher
 from docscan.events.revoked import RevokedGrantFollower
 from docscan.firm.bridges_controller import router as bridges_router
 from docscan.firm.config import FileAccessDeps, build_file_service
@@ -65,6 +66,7 @@ class Components:
     revoked: RevokedGrantCache | None = None
     files: Any = None  # docscan.firm.service.FileService (AX11)
     flags: FlagStore | None = None
+    flag_refresher: FlagRefresher | None = None  # admin-service's flag snapshot (None: not set)
 
 
 def build_components(
@@ -86,7 +88,10 @@ def build_components(
     malware = MalwareGate(flags, ClamdScanner(s.clamd_host, s.clamd_port, s.clamd_timeout_seconds))
     service.uploads.malware = files.uploads.malware = malware  # P08, flag document.malware_scan
     service.flags = flags  # AC01, flag accountant.taxpayer_access
-    return Components(s, db, storage, bus, verifier, service, audit, revoked, files, flags)
+    refresher = build_flag_refresher(s, flags)
+    return Components(
+        s, db, storage, bus, verifier, service, audit, revoked, files, flags, refresher
+    )
 
 
 _ROUTERS: tuple[APIRouter, ...] = (
@@ -139,9 +144,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await c.bus.connect()
         if c.revoked is not None:
             await RevokedGrantFollower(c.settings, c.bus, c.revoked).start()
+    if c.flag_refresher is not None:
+        c.flag_refresher.start()
     try:
         yield
     finally:
+        if c.flag_refresher is not None:
+            await c.flag_refresher.stop()
         if own:
             await c.bus.close()
             c.db.close()

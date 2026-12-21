@@ -237,6 +237,9 @@ class ContactPointsTest : IdentityTestBase() {
         // AF14a: and, for the attachment filer, only document-service (one scope per token)
         audience(props.clients.conversationService, "files:ingest") shouldBe listOf("document-service")
         tokenRequest(props.clients.conversationService, "deadlines:read").andExpect { status { isBadRequest() } }
+        // document-service's flag snapshot reader: admin-service only, as the BFF's
+        audience(props.clients.documentService, "flags:read") shouldBe listOf("admin-service")
+        audience(props.clients.documentService) shouldBe listOf("admin-service")
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()
         mvc
@@ -254,6 +257,64 @@ class ContactPointsTest : IdentityTestBase() {
         mvc
             .get("/v1/admin/users?email=$email") { header("Authorization", "Bearer ${machineToken(client)}") }
             .andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `the client of document-service holds flags read and nothing else`() {
+        val client = props.clients.documentService
+        client.id shouldBe "taxfiller-document-service"
+        // asking for flags:read, and asking for nothing, both give that scope alone, for admin-service alone
+        listOf("flags:read", null).forEach { scope ->
+            val body =
+                json.readTree(
+                    tokenRequest(client, scope)
+                        .andExpect { status { isOk() } }
+                        .andReturn()
+                        .response.contentAsString,
+                )
+            body.has("refresh_token") shouldBe false
+            val claims =
+                com.nimbusds.jwt.SignedJWT
+                    .parse(body["access_token"].asText())
+                    .jwtClaimsSet
+            // the scope claim is a list or a space-separated string, depending on how it was serialised
+            when (val granted = claims.getClaim("scope")) {
+                is Collection<*> -> granted.map { it.toString() } shouldBe listOf("flags:read")
+                else -> granted.toString() shouldBe "flags:read"
+            }
+            claims.subject shouldBe "taxfiller-document-service"
+            claims.getStringClaim("azp") shouldBe "taxfiller-document-service"
+            claims.audience shouldBe listOf("admin-service")
+        }
+        listOf("contact-points:read", "files:ingest", "documents:read", "deadlines:read").forEach {
+            tokenRequest(client, it).andExpect { status { isBadRequest() } }
+            tokenRequest(client, "flags:read $it").andExpect { status { isBadRequest() } }
+        }
+        tokenRequest(client.copy(secret = "wrong-secret")).andExpect { status { isUnauthorized() } }
+        // its token names admin-service only, so identity's own endpoints do not take it as a bearer token
+        val (id, _) = createUser()
+        lookup(id, machineToken(client)).andExpect { status { isUnauthorized() } }
+    }
+
+    private fun documentClient(
+        issuer: String,
+        secret: String,
+    ): org.springframework.security.oauth2.server.authorization.client.RegisteredClient? {
+        val clients = props.clients.copy(documentService = props.clients.documentService.copy(secret = secret))
+        val repository = ClientsConfig(props.copy(issuer = issuer, clients = clients)).registeredClientRepository(encoder)
+        return repository.findByClientId("taxfiller-document-service")
+    }
+
+    private val httpsIssuer = "https://id.example.test"
+
+    @Test
+    fun `document-service's client exists only with a secret, and not with the development one behind https`() {
+        documentClient("http://localhost:8081", "") shouldBe null
+        documentClient(httpsIssuer, "") shouldBe null
+        documentClient("http://localhost:8081", "dev-document-service-secret") shouldNotBe null
+        val refused = shouldThrow<IllegalStateException> { documentClient(httpsIssuer, "dev-document-service-secret") }
+        refused.message shouldContain "DOCUMENT_SERVICE_CLIENT_SECRET"
+        documentClient(httpsIssuer, "another-secret")!!.scopes shouldBe setOf("flags:read")
     }
 
     @Test
