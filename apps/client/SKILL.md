@@ -73,7 +73,11 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
 `src/app/firm/` (Today, Inbox, Clients, Calendar, More, plus the hidden record route) and `src/features/firm/`. The
 layout is reached only when `GET /api/firm/v1/me` succeeds (`FirmEntry` on the home route, `FirmShell` in the layout);
 no client flag exists for it, the call is the gate. Screens read the BFF firm module through `FirmApi` (`HttpFirmApi`,
-fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. Not built yet:
+fakeable in tests); a `partial` section shows "try again"; lists are `FlatList`. Records open the `RecordPanel`. E-mail send check (AX08): the panel shows the status the BFF labels (`send_check`, warning),
+the actions `confirm_sent` / `confirm_not_sent` each behind the confirm dialog (`record.confirm.<action key>` sentence: check
+the provider's outbox or the recipient first; sent marks it sent without sending again, not sent returns it to drafts), and
+plain words for 409 `send_needs_check`, `send_in_progress`, `send_accepted` (`record.conflict.*`); tests in `test/records.test.tsx`.
+No firm screen opens e-mail records yet (`mail` is not a record type of the BFF). Not built yet:
 portal tabs, push, camera, biometrics, deep links, offline queue, the sticky footer of the record screen.
 
 ## Document requests per job (AF09)
@@ -1119,6 +1123,13 @@ Not changed, for the owner:
 - Accessibility: the field is a `combobox` (`aria-controls` the `listbox`, `aria-activedescendant` the active option's
   id), options are `role="option"` with `aria-selected`, groups are labelled `group`s, the overlay is a `dialog`, and a
   polite status line gives the result count. Focus stays in the field (the options are not tab stops of their own).
+- Conversation thread hits (AX12, server flag `firm.conversation_search`): type `threads`, a fixed label (never a subject),
+  `clientId`, state `open|archived`. A thread has no screen or address of its own (the BFF has no `GET /threads/{id}`,
+  the inbox takes only `?client=`), so the hit opens `/firm/inbox?client=<clientId>` (the plain inbox without a client),
+  like the rail's Message button. Line one is the type word and the client's name (`useClientNames`: a client hit of the
+  same answer first, else one `list clients` call, only when a thread hit needs it); an unknown client leaves the word
+  alone. Line two: type word and `Open`/`Archived` (`firm.search.thread.*`). `test/threadHits.test.tsx`. A thread-level
+  deep link would need `GET /api/firm/v1/threads/{id}` plus an inbox `?thread=` parameter.
 - The client portal (`app/portal`, `features/portal`) never renders `SearchHost`: no palette and no firm search there
   (`test/commandPalette.test.tsx` scans the sources). Text: `i18n/paletteMessages.ts`. No new BFF routes.
 

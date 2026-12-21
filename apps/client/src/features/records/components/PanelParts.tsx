@@ -164,14 +164,16 @@ export function ActionForm({
       multiline={name === 'comment'}
     />
   ));
-  if (isDestructiveAction(button)) {
+  /** An action with its own confirm sentence (`record.confirm.<key>`) is asked first, whatever its kind. */
+  const sentence = copyOrUndefined(language, `record.confirm.${button.key}`);
+  if (isDestructiveAction(button) || sentence) {
     return (
       <ConfirmDialog
         testID="record-action-form"
         confirmTestID="action-confirm"
         cancelTestID="action-cancel"
         title={label}
-        message={copy(language, 'record.confirm.body')}
+        message={sentence ?? copy(language, 'record.confirm.body')}
         confirmLabel={label}
         busy={busy}
         disabled={missing}

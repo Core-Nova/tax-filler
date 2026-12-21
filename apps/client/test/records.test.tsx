@@ -141,6 +141,9 @@ describe('model', () => {
       'transition_not_allowed',
       'delete_not_allowed',
       'duplicate',
+      'send_needs_check',
+      'send_in_progress',
+      'send_accepted',
     ]) {
       expect(conflictMessage({ status: 409, code })).toEqual({
         key: `record.conflict.${code}`,

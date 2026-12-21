@@ -12,6 +12,9 @@ const KNOWN = [
   'transition_not_allowed',
   'delete_not_allowed',
   'duplicate',
+  'send_needs_check',
+  'send_in_progress',
+  'send_accepted',
 ];
 
 /** Copy for a 409 or 428 answer; anything else gets a generic line. */

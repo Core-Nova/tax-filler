@@ -677,6 +677,10 @@ Flag `accountant.client_approval_link`. Code: `routes/approvalLinks.ts`, `servic
   stays; a service's 401 or 5xx is 502 `upstream_error`, no answer 502 `upstream_unavailable`. `ETag` is the service's,
   else the envelope `version`; a 201 gets `Location: /api/firm/v1/<type>/<id>`. Labels (`bg`, `en` by `Accept-Language`)
   come from `models/recordCopy.ts`, which covers every status of every service's state machine.
+  E-mail copy (AX08 follow-up): `mail.status.*` (draft, scheduled, `send_check` "Check sending", sent, opened, replied, bounced) and
+  `mail.action.*` (send, resend, `confirm_sent` "It was sent", `confirm_not_sent` "It was not sent"). `mail` is not yet a
+  `RecordType` of `/api/firm/v1/{records}` (bff-firm.yaml), so no route serves e-mail records; the labels are ready for when it is.
+  conversation-service's 409 `send_needs_check`, `send_in_progress`, `send_accepted` pass through like any problem. Test: `test/records.test.ts`.
 - **Contract test.** `test/firmContract.test.ts` reads bff-firm.yaml and fails when a firm operation is not served or a
   served firm or portal route is not in the contract (nothing is pending since slice B). Other tests:
   `test/firmScreens.test.ts`, `test/firmRecords.test.ts`, `test/firmEvents.test.ts`, `test/portal.test.ts` (harness

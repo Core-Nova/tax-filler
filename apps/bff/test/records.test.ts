@@ -80,6 +80,17 @@ describe('record routes (AX05)', () => {
     expect(languageOf(undefined)).toBe('bg');
   });
 
+  it('labels an e-mail waiting for a send check and its two confirm actions in both languages (AX08)', () => {
+    type Labelled = { status: { label?: string }; actions: { key: string; label?: string }[] };
+    const keys = ['confirm_sent', 'confirm_not_sent'];
+    const en = withLabels(envelope('send_check', keys), 'mail', 'en') as Labelled;
+    expect(en.status.label).toBe('Check sending');
+    expect(en.actions.map((a) => a.label)).toEqual(['It was sent', 'It was not sent']);
+    const bg = withLabels(envelope('send_check', keys), 'mail', 'bg') as Labelled;
+    expect(bg.status.label).toBe('Провери изпращането');
+    expect(bg.actions.map((a) => a.label)).toEqual(['Изпратено е', 'Не е изпратено']);
+  });
+
   it('forwards to the owning service and passes problems through unchanged', async () => {
     const ok = new FakeUpstream({ status: 200, body: envelope('active', []) });
     const res = await new RecordProxy(ok).forward(

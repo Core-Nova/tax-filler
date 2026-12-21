@@ -52,6 +52,12 @@ export const recordMessages = {
     'record.conflict.transition_not_allowed': 'Тази стъпка вече не е възможна за записа.',
     'record.conflict.delete_not_allowed': 'Записът не може да се изтрие.',
     'record.conflict.duplicate': 'Такъв запис вече съществува.',
+    'record.conflict.send_needs_check':
+      'Не е сигурно дали писмото е изпратено. Провери изпратените при доставчика и избери „Изпратено е“ или „Не е изпратено“.',
+    'record.conflict.send_in_progress':
+      'Още е рано да се каже, че писмото не е изпратено: изпращането може да тече. Опитай пак след няколко минути.',
+    'record.conflict.send_accepted':
+      'Доставчикът е приел писмото, затова не може да се върне в чернови. Избери „Изпратено е“.',
     'record.conflict.if_match_required': 'Записът трябва да се презареди, преди да се промени.',
     'record.conflict.generic': 'Не успяхме да запазим. Опитай отново.',
     'record.action.approve': 'Одобри',
@@ -67,6 +73,12 @@ export const recordMessages = {
     'record.action.comment': 'Добави коментар',
     'record.action.file': 'Отбележи като подадено',
     'record.action.assign': 'Възложи',
+    'record.action.confirm_sent': 'Изпратено е',
+    'record.action.confirm_not_sent': 'Не е изпратено',
+    'record.confirm.confirm_sent':
+      'Провери изпратените при доставчика или получателя първо. „Изпратено е“ маркира писмото като изпратено, без да го изпраща пак.',
+    'record.confirm.confirm_not_sent':
+      'Провери изпратените при доставчика или получателя първо. „Не е изпратено“ връща писмото в чернови, за да може да се изпрати отново.',
   },
   en: {
     'record.empty': 'Not set',
@@ -117,6 +129,12 @@ export const recordMessages = {
     'record.conflict.transition_not_allowed': 'That step is no longer possible for this record.',
     'record.conflict.delete_not_allowed': 'This record cannot be deleted.',
     'record.conflict.duplicate': 'A record like this already exists.',
+    'record.conflict.send_needs_check':
+      "We cannot tell whether this e-mail went out. Check your provider's outbox, then choose 'It was sent' or 'It was not sent'.",
+    'record.conflict.send_in_progress':
+      'It is too early to say the e-mail was not sent: it may still be going out. Try again in a few minutes.',
+    'record.conflict.send_accepted':
+      "The provider has taken this e-mail, so it cannot go back to drafts. Choose 'It was sent'.",
     'record.conflict.if_match_required': 'The record must be reloaded before it can change.',
     'record.conflict.generic': 'We could not save. Try again.',
     'record.action.approve': 'Approve',
@@ -132,5 +150,11 @@ export const recordMessages = {
     'record.action.comment': 'Add a comment',
     'record.action.file': 'Mark as filed',
     'record.action.assign': 'Assign',
+    'record.action.confirm_sent': 'It was sent',
+    'record.action.confirm_not_sent': 'It was not sent',
+    'record.confirm.confirm_sent':
+      "Check your provider's outbox or the recipient first. 'It was sent' marks the e-mail sent without sending it again.",
+    'record.confirm.confirm_not_sent':
+      "Check your provider's outbox or the recipient first. 'It was not sent' returns the e-mail to drafts so it can be sent again.",
   },
 } as const;
