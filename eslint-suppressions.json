@@ -3573,7 +3573,7 @@
   },
   "apps/client/src/features/finish/hooks/useDetailsForm.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/client/src/features/finish/hooks/useReliefForms.ts": {
@@ -3965,7 +3965,7 @@
   },
   "apps/client/src/features/firm/components/FileRowTools.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
