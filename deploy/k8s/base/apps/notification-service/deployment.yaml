@@ -79,6 +79,18 @@ spec:
                   secretKeyRef:
                     { name: app-credentials, key: NOTIFICATION_UNSUBSCRIBE_SECRET, optional: true },
                 }
+            - name: NOTIFICATION_TOKEN_KEYS # AX11: seals device tokens; empty behind https = device tokens are refused (no development key)
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: NOTIFICATION_TOKEN_KEYS, optional: true },
+                }
+            - name: NOTIFICATION_TOKEN_KEY_ACTIVE
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: NOTIFICATION_TOKEN_KEY_ACTIVE, optional: true },
+                }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

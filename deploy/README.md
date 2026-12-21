@@ -185,6 +185,13 @@ signed link; notification-service reads it as `NOTIFICATION_UNSUBSCRIBE_SECRET` 
 routes it (route `email-unsubscribe`, no sign-in, 600 a minute per IP). Changing the key makes links already sent answer 400 `invalid_token`.
 `scripts/vm-k8s-env-secrets.sh <env>` adds the key before the flag is turned on.
 
+Device-token encryption of notification-service (AX11): the keys `NOTIFICATION_TOKEN_KEYS` (`<key id>:<base64 of 32 bytes>,...`, generated as
+`k1:<random>`) and `NOTIFICATION_TOKEN_KEY_ACTIVE` (the id new tokens are sealed with) of `app-credentials`. Both are optional keys of the
+Secret, like `NOTIFICATION_UNSUBSCRIBE_SECRET`: without them behind an https issuer the service starts but refuses device tokens (no
+development key is used there), so phone push registration does not work until `scripts/vm-k8s-env-secrets.sh <env>` (or
+`scripts/vm-k8s-apps.sh` for local-vm) has added them and the pod has restarted. Keep an old id listed until no stored token uses it;
+losing the keys makes stored device tokens unreadable.
+
 Health-data consent (V13, V34, flag `consent.health_data`): the switches one environment needs, all of them, are
 
 1. filing-service `FILING_FLAGS_ENABLED=consent.health_data` (server: without it filing does not require the consent and
