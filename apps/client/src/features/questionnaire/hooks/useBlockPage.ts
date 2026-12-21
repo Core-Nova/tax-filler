@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { backTarget } from '../../../interview/logic';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
 import { useAuth } from '../../../providers';
+import { useConsentLagRetry } from '../../account';
 import { errorCodeOf, fetchBlockStep, isConflict } from '../api/interviewLoader';
 import { isSameBlock } from '../model/blockPage';
 import { atFor, interviewPath, pathOf, redirectFor } from '../model/routing';
@@ -83,6 +84,7 @@ function useBlockNavigation(
  */
 export function useBlockPage(routeKey: string | undefined) {
   const { api, state } = useAuth();
+  const retryLag = useConsentLagRetry();
   const router = useRouter();
   const userId = state.status === 'signedIn' ? state.me.id : undefined;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -153,7 +155,9 @@ export function useBlockPage(routeKey: string | undefined) {
       setBusyKeys((prev) => [...prev, key]);
       setErrors((prev) => without(prev, key));
       try {
-        let res = await api.putAnswer(cur.case.id, key, value, cur.case.version, 'block');
+        let res = await retryLag(() =>
+          api.putAnswer(cur.case.id, key, value, cur.case.version, 'block'),
+        );
         // the last answer of a block makes the server's next question one of the next block: the
         // page stays until the user presses Next, so ask for the block of the answered question
         if (!isSameBlock(res.step, cur.step.page?.block)) {
@@ -166,7 +170,7 @@ export function useBlockPage(routeKey: string | undefined) {
         setBusyKeys((prev) => prev.filter((k, i) => i !== prev.indexOf(key)));
       }
     },
-    [api, commit, recover],
+    [api, commit, recover, retryLag],
   );
 
   /** Posts one answer now; calls run one after another and each reads the newest case version. */

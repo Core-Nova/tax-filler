@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import type { RefObject } from 'react';
 import { ApiError, type Api } from '../../../api/client';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
+import { useConsentLagRetry } from '../../account';
 import { isRetryable } from '../model/answerQueue';
 import { useOfflineSave } from './useOfflineSave';
 
@@ -28,6 +29,7 @@ export interface AnswerSubmitDeps {
  */
 export function useAnswerSubmit(d: AnswerSubmitDeps) {
   const { api, userId, data, busy, go, recover, setBusy, setServerError } = d;
+  const retryLag = useConsentLagRetry();
   const offline = useOfflineSave(api, userId, {
     onSaved: (key, res) => (key === d.shownKey.current ? go(res) : void d.reload()),
     onConflict: (caseId) => void d.reloadAfterConflict(caseId, 'case_changed_queued'),
@@ -65,7 +67,7 @@ export function useAnswerSubmit(d: AnswerSubmitDeps) {
           setBusy(false);
           return;
         }
-        const res = await api.putAnswer(item.caseId, item.key, value, item.version);
+        const res = await retryLag(() => api.putAnswer(item.caseId, item.key, value, item.version));
         await offline.saved(item.caseId, item.key);
         go(res);
       } catch (e) {
@@ -78,7 +80,7 @@ export function useAnswerSubmit(d: AnswerSubmitDeps) {
         setBusy(false);
       }
     },
-    [api, data, userId, busy, go, recover, refuse, offline, setBusy, setServerError],
+    [api, data, userId, busy, go, recover, refuse, offline, retryLag, setBusy, setServerError],
   );
 
   return {

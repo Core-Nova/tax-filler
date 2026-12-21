@@ -23,6 +23,7 @@ import {
 import type { ChildFields, DetailsResponse } from '../../../api/finishTypes';
 import { serverReliefErrors } from '../model/reliefParties';
 import { useChildForms } from './useChildForms';
+import { useConsentLagRetry } from '../../account';
 import { useDetailsHealthConsent } from './useDetailsHealthConsent';
 import { useReliefForms } from './useReliefForms';
 import { codeOf } from './useCaseData';
@@ -97,6 +98,7 @@ export function useDetailsForm(
   const kids = useChildForms(loaded.children, loaded.childrenContext);
   const kidsShown = showChildren(loaded.childrenContext, loaded.children);
   const health = useDetailsHealthConsent(kids, setBanner);
+  const retryLag = useConsentLagRetry();
   const relief = useReliefForms(loaded.spouse, loaded.repairedHome, loaded.reliefContext);
 
   const setEgn = useCallback((egn: string) => setForm((f) => ({ ...f, egn })), []);
@@ -141,7 +143,7 @@ export function useDetailsForm(
       if (children === null) return setBanner(t('children.revealFailed'));
       const details = withCounts(loaded.extra, kidsShown ? kids.forms : []);
       const edited = { taxResidence: residence, children, details, ...relief.bodies() };
-      await api.putDetails(caseId, toPutBody(form, loaded, edited), loaded.version);
+      await retryLag(() => api.putDetails(caseId, toPutBody(form, loaded, edited), loaded.version));
       onSaved();
     } catch (e) {
       if (handled(e)) return;
@@ -170,6 +172,7 @@ export function useDetailsForm(
     onSaved,
     relief,
     residence,
+    retryLag,
     t,
   ]);
 

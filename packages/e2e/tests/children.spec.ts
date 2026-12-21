@@ -4,7 +4,6 @@ import { Synthetic } from '../../test-data/src/index';
 import {
   answerEmployerQuestions,
   giveHealthConsentOnStep,
-  heading,
   interview,
   option,
   pick,
@@ -53,25 +52,11 @@ async function answerAsEmployeeWithChildren(
   } else {
     await pick(page, 'Не, аз ще го ползвам'); // L1
   }
-  if (consent && disabledChild)
-    await pickOnceFilingHasTheConsent(page, 'Да'); // L2
-  else await pick(page, disabledChild ? 'Да' : 'Не'); // L2 (a child with a disability?)
+  // L2 (a child with a disability?); right after the consent the client repeats a save filing still refuses (V39)
+  await pick(page, disabledChild ? 'Да' : 'Не');
   for (let i = 3; i <= 9; i += 1) await pick(page, 'Не'); // L3 .. L9
   await page.getByRole('button', { name: /^Не, \d+ от \d+$/ }).click();
   await expect(page.getByRole('heading', { name: 'Готово с този раздел' })).toBeVisible();
-}
-
-/**
- * Taps a health answer right after the consent was given. The consent reaches filing through an event, a second or two
- * after identity recorded it; an answer sent before that is refused (403 `health_consent_required`) and the question
- * stays, so the tap is repeated, as a person would, until the question changes.
- */
-async function pickOnceFilingHasTheConsent(page: Page, label: string): Promise<void> {
-  const before = await heading(page).innerText();
-  await expect(async () => {
-    await option(page, label, 'button').click();
-    await expect(heading(page)).not.toHaveText(before, { timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
 }
 
 /** Types the employer certificate by hand (the tile's "I don't have it"), as repeaters.spec does. */

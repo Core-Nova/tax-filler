@@ -4,4 +4,5 @@ export { saveTextFile } from './api/saveFile';
 export { HealthConsentGate } from './components/HealthConsentGate';
 export { HealthConsentStep } from './components/HealthConsentStep';
 export { useHealthConsent } from './hooks/useHealthConsent';
+export { useConsentLagRetry } from './hooks/useConsentLagRetry';
 export { HEALTH_CONSENT_REQUIRED } from './model/healthConsent';

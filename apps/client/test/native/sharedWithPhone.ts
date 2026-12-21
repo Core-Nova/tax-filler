@@ -24,6 +24,7 @@ export const SHARED_WITH_PHONE: readonly string[] = [
   'test/captureModels.test.ts',
   'test/captureQuad.test.ts',
   'test/chunkedStore.test.ts',
+  'test/consentLag.test.ts',
   'test/deepLinks.test.ts',
   'test/detectionLoop.test.ts',
   'test/documentStore.test.tsx',
