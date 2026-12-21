@@ -100,6 +100,16 @@ describe('GET /api/firm/v1/me', () => {
   });
 });
 
+interface TodayBody {
+  partial?: string[];
+  sections: { key: string; items?: { id: string }[] }[];
+}
+const jobRow = (id: string) => envelope('job', 'review', { id });
+const deadlineRow = (jobId: string, riskScore?: string) =>
+  envelope('deadline', 'upcoming', { data: { jobId, ...(riskScore ? { riskScore } : {}) } });
+const idsOf = (screen: TodayBody) =>
+  screen.sections.find((s) => s.key === 'my-jobs')?.items?.map((i) => i.id);
+
 describe('composed screens', () => {
   it('today joins insights counts and the lists, with labels, using the member token everywhere', async () => {
     ctx = await firmApp();
@@ -141,9 +151,50 @@ describe('composed screens', () => {
     expect(jobs.count).toBe(3);
     expect(jobs.items[0].status.label).toBe('In review');
     expect(jobs.items[0].actions[0].label).toBe('Approve');
-    expect(ctx.upstream.pathOf('work', '/v1/jobs')).toBe(`/v1/jobs?assignee=${MEMBER}&limit=10`);
+    expect(ctx.upstream.pathOf('work', '/v1/jobs')).toBe(`/v1/jobs?assignee=${MEMBER}&limit=50`);
     expect(new Set(ctx.upstream.seen.map((s) => s.token))).toEqual(new Set([memberToken]));
     expect(ctx.upstream.seen.every((s) => s.call.timeoutMs === 2000)).toBe(true);
+  });
+
+  it('today orders my jobs by the penalty risk of their deadlines, unknown amounts after, and hides the helper', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = { status: 200, body: today };
+    ctx.upstream.answers['work GET /v1/jobs'] = {
+      status: 200,
+      body: page([jobRow('j-none'), jobRow('j-low'), jobRow('j-high'), jobRow('j-zero')]),
+    };
+    ctx.upstream.answers['work GET /v1/deadlines'] = {
+      status: 200,
+      body: page([
+        deadlineRow('j-low', '12.50'),
+        deadlineRow('j-high', '99.99'),
+        deadlineRow('j-high', '1000.00'),
+        deadlineRow('j-zero', '0.00'),
+        deadlineRow('j-none'),
+      ]),
+    };
+    const res = await get('/api/firm/v1/today');
+    const screen: TodayBody = res.json();
+    expect(screen.partial).toBeUndefined();
+    expect(screen.sections.map((s) => s.key)).not.toContain('job-risk');
+    const ids = idsOf(screen);
+    // highest first; no score and a zero score keep the service order after the scored ones
+    expect(ids).toEqual(['j-high', 'j-low', 'j-none', 'j-zero']);
+    expect(ctx.upstream.pathOf('work', '/v1/deadlines')).toBe('/v1/deadlines?limit=100');
+  });
+
+  it('today keeps the service order when the deadlines carry no score or cannot be read', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = { status: 200, body: today };
+    ctx.upstream.answers['work GET /v1/jobs'] = {
+      status: 200,
+      body: page([envelope('job', 'review', { id: 'b' }), envelope('job', 'review', { id: 'a' })]),
+    };
+    ctx.upstream.answers['work GET /v1/deadlines'] = 'throw';
+    const res = await get('/api/firm/v1/today');
+    const screen: TodayBody = res.json();
+    expect(screen.partial).toBeUndefined();
+    expect(idsOf(screen)).toEqual(['b', 'a']);
   });
 
   it('a failing or slow part is partial, never a whole-page error', async () => {

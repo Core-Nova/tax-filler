@@ -328,6 +328,12 @@ minimum, override the flag in admin-service with one of the registry's `variants
   copy catalogue in the caller's language. No client name is added (the app names the client from its directory). The
   section is part of the insights call, so a slow insights-service names `meetings` in `partial`; an older one sends none
   and the section is empty. Planner items of kind `meeting` keep `startsAt`/`endsAt` and get `stateLabel` as before.
+- **Today ordered by penalty risk** (AF42, `services/todayRisk.ts`): `my-jobs` is read with a page of 50 and a second part reads
+  work-service's `GET /v1/deadlines?limit=100`; each deadline carries `riskScore` (computed by work-service from the pack's fine, only with its
+  flag `firm.penalty_risk`, so no new flag here). A job takes the highest score among its deadlines; `my-jobs` is ordered by it, highest first,
+  and cut to 10. A job with no score (no deadline, a fine the pack does not know shown as "not set", flag off, deadline beyond the first 100,
+  or the deadlines read failing) counts as 0 and keeps work-service's order after the scored ones. The helper section `job-risk` and its
+  `partial` name are removed from the answer; `my-jobs.count` is now the page read (up to 50), not at most 10. No amount is made up or hard-coded.
 - **Fee-change letter** (practice-service, flag `firm.proposals`, `routes/firmFeeLetter.ts`): `GET /api/firm/v1/proposals/{id}/fee-letter`,
   `POST /api/firm/v1/proposals/{id}/fee-change` (`If-Match`, `{percent}` decimal text); portal (`routes/portalProposals.ts`):
   `GET /api/portal/v1/proposals/{id}/fee-letter` and `GET /api/portal/v1/fee-letters?client=` (the contact's own client

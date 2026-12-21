@@ -20,6 +20,7 @@ import type { UpstreamResponse } from '../upstream.js';
 import { fanOut, type PartLogger, type ScreenPart } from './fanOut.js';
 import { railOf, railParts } from './firmRail.js';
 import { statusLabel, withLabels } from './records.js';
+import { JOBS_READ_LIMIT, jobRiskPart, orderJobsByRisk } from './todayRisk.js';
 
 /** Who asks: the member's own token and claims, and the language of the labels. */
 export interface FirmCaller {
@@ -277,7 +278,7 @@ export class FirmScreenService {
     const counts = rolesHold(roles, 'invoice.read')
       ? [...TODAY_SECTIONS, 'invoices', 'meetings']
       : [...TODAY_SECTIONS, 'meetings'];
-    return this.screen(caller.token, [
+    const outcome = await this.screen(caller.token, [
       {
         sections: counts,
         service: 'insights',
@@ -288,9 +289,10 @@ export class FirmScreenService {
         'my-jobs',
         'work',
         'jobs',
-        { assignee: memberId, limit: SECTION_LIMIT },
+        { assignee: memberId, limit: JOBS_READ_LIMIT },
         caller.language,
       ),
+      jobRiskPart(),
       listPart(
         'my-triage',
         'conversation',
@@ -299,6 +301,12 @@ export class FirmScreenService {
         caller.language,
       ),
     ]);
+    if (!outcome.ok) return outcome;
+    const [sections, partial] = orderJobsByRisk(
+      outcome.value.sections,
+      outcome.value.partial ?? [],
+    );
+    return { ok: true, value: partial.length > 0 ? { sections, partial } : { sections } };
   }
 
   async triage(caller: FirmCaller): Promise<ScreenOutcome<Screen>> {
