@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useHistory } from '../hooks/useHistory';
 import { HistoryView } from './HistoryView';
@@ -7,7 +7,7 @@ import { HistoryView } from './HistoryView';
 export function HistoryScreen() {
   const router = useRouter();
   const h = useHistory();
-  const back = useCallback(() => router.replace('/review' as Href), [router]);
+  const back = useCallback(() => router.replace('/review'), [router]);
   return (
     <HistoryView
       load={h.load}

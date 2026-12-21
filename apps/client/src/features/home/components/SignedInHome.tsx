@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useAuth, useI18n } from '../../../providers';
 import { useHome } from '../hooks/useHome';
 import { useReturns } from '../hooks/useReturns';
@@ -29,21 +30,21 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
           const j = opened?.jurisdiction;
           if (j) selectCountry(j.country, j.taxYear);
           chooseCase(me.id, caseId);
-          router.push('/interview' as Href);
+          router.push('/interview');
         },
       }}
       onContinue={() => {
         unchooseCase();
-        router.push((home ? hrefForNext(home.next) : '/interview') as Href);
+        router.push(toHref(home ? hrefForNext(home.next) : '/interview'));
       }}
       onDocuments={() => {
         unchooseCase();
-        router.push('/documents' as Href);
+        router.push('/documents');
       }}
-      onAccount={() => router.push('/account' as Href)}
-      onDelegations={() => router.push('/delegations' as Href)}
-      onClients={() => router.push('/accountant/clients' as Href)}
-      onApproval={() => router.push('/approval' as Href)}
+      onAccount={() => router.push('/account')}
+      onDelegations={() => router.push('/delegations')}
+      onClients={() => router.push('/accountant/clients')}
+      onApproval={() => router.push('/approval')}
       onSignOut={() => void signOut()}
       onToggleLang={toggle}
     />

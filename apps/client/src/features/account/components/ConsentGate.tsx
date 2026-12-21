@@ -1,4 +1,5 @@
-import { type Href, usePathname, useRootNavigationState, useRouter } from 'expo-router';
+import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { useFlag } from '../../flags/useFlag';
@@ -61,7 +62,7 @@ export function ConsentGate() {
 
   useEffect(() => {
     // the legal texts and account pages stay reachable: see gateExempt
-    if (required && ready && !gateExempt(pathname)) router.replace(UPDATED_TERMS_PATH as Href);
+    if (required && ready && !gateExempt(pathname)) router.replace(toHref(UPDATED_TERMS_PATH));
   }, [required, ready, pathname, router]);
   return null;
 }

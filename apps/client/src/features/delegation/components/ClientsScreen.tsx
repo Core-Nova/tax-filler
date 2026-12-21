@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useI18n } from '../../../providers';
 import { useClients } from '../hooks/useClients';
@@ -18,7 +18,7 @@ function SignedInClients() {
       now={now}
       onOpen={(grantId) => void open(grantId)}
       onRetry={reload}
-      onBack={() => router.replace('/' as Href)}
+      onBack={() => router.replace('/')}
     />
   );
 }

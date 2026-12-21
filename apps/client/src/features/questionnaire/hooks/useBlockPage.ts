@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backTarget } from '../../../interview/logic';
 import type { AnswerValue, InterviewResponse } from '../../../interview/types';
@@ -48,7 +49,7 @@ function useBlockNavigation(
         return;
       }
       putHandoff(res);
-      router.push(pathOf(res.step) as Href);
+      router.push(toHref(pathOf(res.step)));
     } catch (e) {
       setPageError(errorCodeOf(e));
     } finally {
@@ -65,7 +66,7 @@ function useBlockNavigation(
     setPageError(undefined);
     try {
       const at = backTarget((await api.interview(cur.case.id, first.key, 'block')).step);
-      if (at) router.push(interviewPath(at) as Href);
+      if (at) router.push(toHref(interviewPath(at)));
     } catch (e) {
       setPageError(errorCodeOf(e));
     } finally {
@@ -118,7 +119,7 @@ export function useBlockPage(routeKey: string | undefined) {
       const to = redirectFor(res.step, routeKey);
       if (to) {
         putHandoff(res);
-        router.replace(to as Href);
+        router.replace(toHref(to));
         return;
       }
       commit(res);

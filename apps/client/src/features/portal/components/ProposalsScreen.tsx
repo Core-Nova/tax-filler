@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Card, Field, PrimaryButton, SecondaryButton, Tap, Text } from '../../../components/ui';
@@ -70,7 +71,7 @@ function FeeLetterLinks({ client }: Readonly<{ client: string | undefined }>) {
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => {
-                router.push(`/portal/proposals/${letter.proposalId}` as Href);
+                router.push(toHref(`/portal/proposals/${letter.proposalId}`));
               }}
             >
               <Text variant="answer">{label}</Text>
@@ -130,7 +131,7 @@ export function ProposalsScreen() {
                   testID={`proposal-${row.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={row.title}
-                  onPress={() => router.push(`/portal/proposals/${row.id}` as Href)}
+                  onPress={() => router.push(toHref(`/portal/proposals/${row.id}`))}
                 >
                   <View style={{ gap: space.xs }}>
                     <Text variant="answer">{row.title}</Text>

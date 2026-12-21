@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -166,9 +166,9 @@ export function NotificationSettingsScreen() {
   const colors = useColors();
   const { t } = useI18n();
   const api = useNotificationsApi();
-  const back = useCallback(() => router.replace('/account' as Href), [router]);
+  const back = useCallback(() => router.replace('/account'), [router]);
   const phoneOn = useFlag('identity.phone_number');
-  const phone = useCallback(() => router.push('/account/phone' as Href), [router]);
+  const phone = useCallback(() => router.push('/account/phone'), [router]);
   useEffect(() => {
     if (state.status === 'signedOut') router.replace('/');
   }, [state.status, router]);

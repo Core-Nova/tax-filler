@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../../api/attempt';
@@ -41,7 +42,7 @@ export function useClients() {
       }
       await reloadMe(); // `me.acting` is set now: the banner shows
       setOpening(null);
-      router.push(CLIENT_LANDING as Href);
+      router.push(toHref(CLIENT_LANDING));
     },
     [api, load, reloadMe, router],
   );

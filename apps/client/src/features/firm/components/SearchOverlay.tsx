@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useState } from 'react';
 import type { TextInputProps } from 'react-native';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
@@ -74,7 +75,7 @@ export function SearchOverlay({
       if (action.kind === 'none') return;
       onPicked(entry.id);
       onClose();
-      if (action.kind === 'go') router.push(action.href as Href);
+      if (action.kind === 'go') router.push(toHref(action.href));
       else openRecord(action.type, action.id);
     },
     [router, openRecord, onClose, onPicked],

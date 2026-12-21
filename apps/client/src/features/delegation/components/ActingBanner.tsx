@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { switchBack } from '../../accountantWorkspace';
@@ -32,7 +33,7 @@ export function ActingBanner() {
     );
     if (result.ok) {
       await reload();
-      router.replace((custody ? WORKSPACE_ROUTE : AFTER_LEAVE) as Href);
+      router.replace(toHref(custody ? WORKSPACE_ROUTE : AFTER_LEAVE));
     } else setFailed(true);
     setBusy(false);
   }, [api, custody, grantId, reload, router]);

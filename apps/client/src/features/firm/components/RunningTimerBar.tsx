@@ -1,4 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
@@ -73,7 +74,7 @@ export function RunningTimerBar() {
         <ChipButton
           testID="running-timer-open"
           label={copyOf('firm.timer.open')}
-          onPress={() => router.push(`/firm/record/${target[0]}/${target[1]}` as Href)}
+          onPress={() => router.push(toHref(`/firm/record/${target[0]}/${target[1]}`))}
         />
       ) : null}
       <Text

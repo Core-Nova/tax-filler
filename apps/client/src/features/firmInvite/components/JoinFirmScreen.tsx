@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Field, LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -59,8 +59,8 @@ function SignedInJoin({ initialCode }: { initialCode: string }) {
   const { t, errorText } = useI18n();
   const colors = useColors();
   const { code, setCode, state, submit } = useJoinFirm(initialCode);
-  const open = useCallback(() => router.replace('/firm' as Href), [router]);
-  const home = useCallback(() => router.replace('/' as Href), [router]);
+  const open = useCallback(() => router.replace('/firm'), [router]);
+  const home = useCallback(() => router.replace('/'), [router]);
   if (state.status === 'done') return <Done tokenRefreshed={state.tokenRefreshed} onOpen={open} />;
   return (
     <Screen

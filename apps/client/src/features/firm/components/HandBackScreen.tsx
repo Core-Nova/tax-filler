@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -82,7 +82,7 @@ export function HandBackScreen() {
               partial={answer.partial.length > 0}
               from={formatDate(summary.from, lang)}
               to={formatDate(summary.to, lang)}
-              onInbox={() => router.push('/firm/inbox' as Href)}
+              onInbox={() => router.push('/firm/inbox')}
             />
           );
         }}

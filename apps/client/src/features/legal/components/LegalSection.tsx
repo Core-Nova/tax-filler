@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -21,7 +22,7 @@ export function LegalSection() {
           key={document}
           testID={`open-legal-${document}`}
           label={t(legalTitle(document))}
-          onPress={() => router.push(legalPath(document) as Href)}
+          onPress={() => router.push(toHref(legalPath(document)))}
         />
       ))}
     </View>

@@ -1,4 +1,4 @@
-import { type Href, Redirect } from 'expo-router';
+import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useColors } from '../../../providers';
@@ -14,7 +14,7 @@ export function FirmEntry({ children }: { children: ReactNode }) {
   const colors = useColors();
   const copyOf = useCopy();
   const access = useFirmAccess(useHttpFirmApi());
-  if (access.status === 'member') return <Redirect href={'/firm' as Href} />;
+  if (access.status === 'member') return <Redirect href={'/firm'} />;
   if (access.status === 'loading') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

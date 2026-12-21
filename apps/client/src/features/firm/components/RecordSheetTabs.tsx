@@ -1,5 +1,6 @@
 import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { View } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
 import { useI18n, useColors } from '../../../providers';
@@ -131,7 +132,7 @@ function KindExplanation({ type, current }: { type: RecordType; current: string 
         align="flex-start"
         testID="sheet-how-all"
         label={copyOf('firm.wf.how.all')}
-        onPress={() => router.push(`/firm/workflows?tab=lifecycles&kind=${type}` as Href)}
+        onPress={() => router.push(toHref(`/firm/workflows?tab=lifecycles&kind=${type}`))}
       />
     </View>
   );

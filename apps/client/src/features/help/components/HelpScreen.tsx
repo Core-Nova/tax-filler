@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Card, Field, LinkButton, Screen, Tap, Text } from '../../../components/ui';
@@ -40,7 +41,7 @@ function ArticleList({ q }: { q: string }) {
           testID={`help-article-${article.slug}`}
           accessibilityRole="link"
           accessibilityLabel={article.title}
-          onPress={() => router.push(`/help/${article.slug}` as Href)}
+          onPress={() => router.push(toHref(`/help/${article.slug}`))}
         >
           <Card>
             <Text variant="answer">{article.title}</Text>
@@ -63,7 +64,7 @@ function HelpView() {
         <LinkButton
           testID="help-back"
           label={t('help.back')}
-          onPress={() => router.replace('/account' as Href)}
+          onPress={() => router.replace('/account')}
         />
       }
     >
@@ -84,7 +85,7 @@ function HelpView() {
       <LinkButton
         testID="help-contact"
         label={t('help.contact')}
-        onPress={() => router.push('/support' as Href)}
+        onPress={() => router.push('/support')}
       />
     </Screen>
   );

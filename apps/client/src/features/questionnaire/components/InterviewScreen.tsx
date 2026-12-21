@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useWindowDimensions } from 'react-native';
 import { isSupportedSchema } from '../../../interview/logic';
 import type { InterviewResponse } from '../../../interview/types';
@@ -60,9 +60,7 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
     );
   }
   if (!question) {
-    return (
-      <SectionDoneScreen step={data.step} onContinue={() => router.replace('/documents' as Href)} />
-    );
+    return <SectionDoneScreen step={data.step} onContinue={() => router.replace('/documents')} />;
   }
   return (
     <SectionBreakGate

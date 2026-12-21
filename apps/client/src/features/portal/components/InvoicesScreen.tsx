@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { FirmFrame } from '../../firm/components/FirmParts';
@@ -26,7 +27,7 @@ export function InvoicesScreen() {
         {(page) => (
           <InvoicesView
             items={page.items}
-            onOpen={(id) => router.push(`/portal/invoices/${id}` as Href)}
+            onOpen={(id) => router.push(toHref(`/portal/invoices/${id}`))}
           />
         )}
       </PortalGate>

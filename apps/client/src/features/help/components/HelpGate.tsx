@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
 import { useAuth } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
@@ -12,8 +12,7 @@ export function HelpGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const on = useFlag('support.help_center');
   useEffect(() => {
-    if (state.status === 'signedOut' || (state.status === 'signedIn' && !on))
-      router.replace('/' as Href);
+    if (state.status === 'signedOut' || (state.status === 'signedIn' && !on)) router.replace('/');
   }, [state.status, on, router]);
   return state.status === 'signedIn' && on ? <>{children}</> : null;
 }

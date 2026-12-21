@@ -1,4 +1,4 @@
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -61,7 +61,7 @@ async function confirmValues(args: ConfirmArgs) {
   setBanner(undefined);
   try {
     await api.confirmProposal(c.id, id, res.ok.fields, c.version);
-    router.replace('/documents' as Href);
+    router.replace('/documents');
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) {
       // someone changed the return: take the latest version (and keep the typed values)
@@ -212,10 +212,7 @@ function LoadErrorScreen({ code, onRetry }: { code: string; onRetry: () => void 
       footer={
         <>
           <PrimaryButton testID="retry" label={t('common.tryAgain')} onPress={onRetry} />
-          <LinkButton
-            label={t('check.back')}
-            onPress={() => router.replace('/documents' as Href)}
-          />
+          <LinkButton label={t('check.back')} onPress={() => router.replace('/documents')} />
         </>
       }
     >
@@ -315,7 +312,7 @@ function WideLayout({
           {image}
         </ScrollView>
         <View style={{ flex: 1, maxWidth: size.contentWidth, gap: space.lg }}>
-          <Header onBack={() => router.replace('/documents' as Href)} />
+          <Header onBack={() => router.replace('/documents')} />
           <ScrollView contentContainerStyle={{ paddingBottom: space.xl }}>{rows}</ScrollView>
           {footer}
         </View>
@@ -337,7 +334,7 @@ function NarrowLayout({
   return (
     <Screen footer={footer}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: space.xl }}>
-        <Header onBack={() => router.replace('/documents' as Href)} />
+        <Header onBack={() => router.replace('/documents')} />
         {image}
         {rows}
       </ScrollView>

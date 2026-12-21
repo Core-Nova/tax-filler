@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useRef, useState } from 'react';
 import { type FlatList, View } from 'react-native';
 import { LinkButton, PrimaryButton, SecondaryButton } from '../../../components/ui';
@@ -37,13 +38,13 @@ function DataProtectionLinks({ id }: { id: string }) {
         testID="client-offboarding"
         align="flex-start"
         label={copyOf('firm.client.offboarding')}
-        onPress={() => router.push(`/firm/offboarding?client=${client}` as Href)}
+        onPress={() => router.push(toHref(`/firm/offboarding?client=${client}`))}
       />
       <LinkButton
         testID="client-access-log"
         align="flex-start"
         label={copyOf('firm.client.accessLog')}
-        onPress={() => router.push(`/firm/access-log?client=${client}` as Href)}
+        onPress={() => router.push(toHref(`/firm/access-log?client=${client}`))}
       />
     </View>
   );
@@ -113,7 +114,7 @@ export function ClientOverviewScreen({ id }: { id: string }) {
     (type: string, recordId: string) => openRecord(type, recordId),
     [openRecord],
   );
-  const go = useCallback((href: string) => router.push(href as Href), [router]);
+  const go = useCallback((href: string) => router.push(toHref(href)), [router]);
   const railStatus = rail.state.status === 'ready' ? rail.state.data.status : undefined;
   const railHasSwitcher =
     rail.state.status === 'ready' && (rail.state.data.companies?.length ?? 0) > 1;

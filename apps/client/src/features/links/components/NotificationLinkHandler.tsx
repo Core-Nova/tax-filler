@@ -1,11 +1,12 @@
 import { type Href, useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useEffect } from 'react';
 import { usePlatform } from '../../../platform';
 import { resolveLink } from '../model/deepLink';
 
 function openLink(router: { push: (href: Href) => void }, link: string): void {
   const route = resolveLink(link);
-  if (route) router.push(route as Href);
+  if (route) router.push(toHref(route));
 }
 
 /**

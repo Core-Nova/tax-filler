@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
@@ -33,7 +33,7 @@ export function LegalScreen({ document }: { document: LegalDocumentKey }) {
   const router = useRouter();
   const { state, retry } = useLegalDocument(document);
   const back = useCallback(
-    () => (router.canGoBack() ? router.back() : router.replace('/' as Href)),
+    () => (router.canGoBack() ? router.back() : router.replace('/')),
     [router],
   );
   return (

@@ -1,4 +1,5 @@
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { useAuth, useI18n } from '../../../providers';
@@ -22,7 +23,7 @@ import { ReviewView } from './ReviewView';
 function useGo() {
   const router = useRouter();
   const home = useCallback(() => router.replace('/'), [router]);
-  const open = useCallback((href: string) => router.push(href as Href), [router]);
+  const open = useCallback((href: string) => router.push(toHref(href)), [router]);
   return { router, home, open };
 }
 
@@ -42,7 +43,7 @@ function DetailsForm({
   const { api } = useAuth();
   const { router } = useGo();
   const onSaved = useCallback(async () => {
-    router.replace((await nextAfter(api, caseId)) as Href);
+    router.replace(toHref(await nextAfter(api, caseId)));
   }, [api, caseId, router]);
   const form = useDetailsForm(resp, caseId, () => void onSaved(), onConflict);
   if (form.health.open) {

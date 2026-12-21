@@ -1,4 +1,5 @@
-import { type Href, Redirect, useIsFocused, useRouter } from 'expo-router';
+import { Redirect, useIsFocused, useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import type { ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { Card, LinkButton, Tap, Text } from '../../../components/ui';
@@ -43,7 +44,7 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
             accessibilityRole="link"
             {...selectedProps(current, false, 'link')}
             aria-current={current ? 'page' : undefined}
-            onPress={() => router.push(tabHref(area, key) as Href)}
+            onPress={() => router.push(toHref(tabHref(area, key)))}
             style={{
               paddingHorizontal: space.md,
               justifyContent: 'center',
@@ -75,7 +76,7 @@ function PageList({ area, children }: { area: Area; children?: ReactNode }) {
           testID={`area-row-${key}`}
           accessibilityRole="link"
           accessibilityLabel={copyOf(`firm.area.${area}.${key}`)}
-          onPress={() => router.push(tabHref(area, key) as Href)}
+          onPress={() => router.push(toHref(tabHref(area, key)))}
         >
           <Card>
             <Text variant="answer">{copyOf(`firm.area.${area}.${key}`)}</Text>
@@ -117,7 +118,7 @@ export function AreaPage({
             testID="area-back"
             align="flex-start"
             label={copyOf('firm.area.back', { area: copyOf(`firm.area.${area}.title`) })}
-            onPress={() => router.push(areaHref(area) as Href)}
+            onPress={() => router.push(toHref(areaHref(area)))}
           />
         }
       >
@@ -139,7 +140,7 @@ export function AreaPage({
 export function AreaIndex({ area }: { area: Area }) {
   const copyOf = useCopy();
   const phone = useIsPhone();
-  if (!phone) return <Redirect href={tabHref(area, firstTab(area)) as Href} />;
+  if (!phone) return <Redirect href={toHref(tabHref(area, firstTab(area)))} />;
   return (
     <FirmFrame title={copyOf(`firm.area.${area}.title`)}>
       <PageList area={area} />

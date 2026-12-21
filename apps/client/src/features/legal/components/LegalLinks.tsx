@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { View } from 'react-native';
 import { Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -42,7 +43,7 @@ export function LegalLinks() {
           testID={`legal-footer-${document}`}
           accessibilityRole="link"
           onPress={() => {
-            router.push(legalPath(document) as Href);
+            router.push(toHref(legalPath(document)));
           }}
         >
           <Text variant="caption" color={colors.textSecondary}>

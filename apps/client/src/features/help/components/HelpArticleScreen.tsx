@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -19,7 +19,7 @@ function ArticleView({ slug }: { slug: string }) {
         <LinkButton
           testID="article-back"
           label={t('help.back')}
-          onPress={() => router.replace('/help' as Href)}
+          onPress={() => router.replace('/help')}
         />
       }
     >

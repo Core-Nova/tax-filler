@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback } from 'react';
 import type { Api } from '../../../api/client';
 import { backTarget } from '../../../interview/logic';
@@ -30,7 +31,7 @@ export function useStepNavigation(d: StepNavigationDeps) {
         return;
       }
       putHandoff(res);
-      router.push(pathOf(res.step) as Href);
+      router.push(toHref(pathOf(res.step)));
     },
     [routeKey, router, show],
   );

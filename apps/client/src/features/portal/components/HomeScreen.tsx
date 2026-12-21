@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { BookingHomeCard } from '../../booking/components/BookingHomeCard';
@@ -44,8 +45,8 @@ export function HomeScreen() {
             home={home}
             busy={busy}
             onRetry={reload}
-            onPay={(todo) => router.push(`/portal/invoices/${todo.id}` as Href)}
-            onUpload={() => router.push('/portal/documents' as Href)}
+            onPay={(todo) => router.push(toHref(`/portal/invoices/${todo.id}`))}
+            onUpload={() => router.push('/portal/documents')}
             onApprove={(todo) => void approve(todo)}
           />
         )}

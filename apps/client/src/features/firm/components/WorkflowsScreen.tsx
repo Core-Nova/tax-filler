@@ -1,5 +1,6 @@
 import type { RecordType, WorkflowsView } from '@taxfiller/api-types';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
@@ -33,7 +34,7 @@ function TabBody({
 }) {
   const router = useRouter();
   const tab = parseWorkflowTab(place.tab);
-  const onGo = useCallback((href: string) => router.push(href as Href), [router]);
+  const onGo = useCallback((href: string) => router.push(toHref(href)), [router]);
   const onKind = useCallback(
     (type: RecordType | undefined) => onPlace({ tab: 'lifecycles', kind: type }),
     [onPlace],

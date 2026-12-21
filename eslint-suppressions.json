@@ -2238,9 +2238,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     },
@@ -2364,11 +2361,6 @@
   "apps/client/src/app/forgot-password.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    }
-  },
-  "apps/client/src/app/help/[slug].tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/app/index.tsx": {
@@ -2603,9 +2595,6 @@
   "apps/client/src/features/account/components/AccountScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 11
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
     }
   },
   "apps/client/src/features/account/components/AccountView.tsx": {
@@ -2622,9 +2611,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/account/components/ConsentsSection.tsx": {
@@ -2634,9 +2620,6 @@
   },
   "apps/client/src/features/account/components/DataAccessScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -2689,9 +2672,6 @@
   },
   "apps/client/src/features/account/components/PhoneScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     }
   },
@@ -2760,9 +2740,6 @@
   "apps/client/src/features/account/components/UpdatedTermsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "sonarjs/prefer-read-only-props": {
       "count": 2
@@ -2891,9 +2868,6 @@
   "apps/client/src/features/accountantWorkspace/components/AccountantWorkspaceScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "apps/client/src/features/accountantWorkspace/components/AccountantWorkspaceView.tsx": {
@@ -2926,9 +2900,6 @@
   "apps/client/src/features/accountantWorkspace/hooks/useAccountantWorkspaces.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/accountantWorkspace/hooks/useManagedClients.ts": {
@@ -2962,9 +2933,6 @@
   "apps/client/src/features/approval/components/ApprovalScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -3028,9 +2996,6 @@
   },
   "apps/client/src/features/booking/components/BookingHomeCard.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -3176,9 +3141,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 4
     }
@@ -3241,16 +3203,8 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 3
-    }
-  },
-  "apps/client/src/features/delegation/components/ActingBanner.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/delegation/components/ActingBannerView.tsx": {
@@ -3260,9 +3214,6 @@
   },
   "apps/client/src/features/delegation/components/ClientsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -3276,9 +3227,6 @@
   },
   "apps/client/src/features/delegation/components/DelegationsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -3313,9 +3261,6 @@
     }
   },
   "apps/client/src/features/delegation/hooks/useClients.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     },
@@ -3540,9 +3485,6 @@
   "apps/client/src/features/finish/components/Screens.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 15
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
@@ -3994,9 +3936,6 @@
     }
   },
   "apps/client/src/features/firm/components/FirmEntry.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 1
     }
@@ -4049,9 +3988,6 @@
   "apps/client/src/features/firm/components/HandBackScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -4174,9 +4110,6 @@
   "apps/client/src/features/firm/components/MoreScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
     }
   },
   "apps/client/src/features/firm/components/MoreView.tsx": {
@@ -4621,9 +4554,6 @@
   "apps/client/src/features/firm/components/TodayScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/firm/components/TodayView.tsx": {
@@ -5134,9 +5064,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 3
     }
@@ -5153,24 +5080,13 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 2
-    }
-  },
-  "apps/client/src/features/help/components/HelpGate.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/help/components/HelpScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -5179,17 +5095,11 @@
   "apps/client/src/features/help/components/HelpSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "apps/client/src/features/help/components/SupportScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
@@ -5205,9 +5115,6 @@
   },
   "apps/client/src/features/history/components/HistoryScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "sonarjs/void-use": {
@@ -5283,9 +5190,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 1
     }
@@ -5309,9 +5213,6 @@
   "apps/client/src/features/legal/components/LegalScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "sonarjs/prefer-read-only-props": {
       "count": 2
@@ -5384,9 +5285,6 @@
   "apps/client/src/features/notifications/components/NotificationSettingsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 2
@@ -5462,9 +5360,6 @@
   "apps/client/src/features/portal/components/HomeScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/portal/components/HomeView.tsx": {
@@ -5511,9 +5406,6 @@
     }
   },
   "apps/client/src/features/portal/components/PortalEntry.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/no-nested-conditional": {
       "count": 1
     },
@@ -5652,16 +5544,8 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 6
-    }
-  },
-  "apps/client/src/features/portalInvite/hooks/useJoinPortal.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "apps/client/src/features/questionnaire/api/connectivity.native.ts": {
@@ -5682,9 +5566,6 @@
   "apps/client/src/features/questionnaire/components/BlockInterviewScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "sonarjs/prefer-read-only-props": {
       "count": 1
@@ -5744,9 +5625,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
     "sonarjs/different-types-comparison": {
@@ -6003,11 +5881,6 @@
   },
   "apps/client/src/features/settings/components/ThemeSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "apps/client/src/features/workspace/hooks/useWorkspaces.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },

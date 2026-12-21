@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../../api/attempt';
@@ -60,7 +60,7 @@ export function useJoinPortal(initialCode: string) {
 
   const open = useCallback(() => {
     bumpWorkspaceEpoch();
-    router.replace('/portal' as Href);
+    router.replace('/portal');
   }, [router]);
 
   const activate = useCallback(async () => {

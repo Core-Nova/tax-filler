@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { Card, Field, LinkButton, PrimaryButton, Screen, Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -134,7 +134,7 @@ function SupportView() {
         <LinkButton
           testID="support-back"
           label={t('help.back')}
-          onPress={() => router.replace('/help' as Href)}
+          onPress={() => router.replace('/help')}
         />
       }
     >

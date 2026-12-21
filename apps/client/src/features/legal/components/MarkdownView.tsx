@@ -1,5 +1,6 @@
 import { Linking, Text as RNText, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space, type } from '../../../theme/tokens';
@@ -168,7 +169,7 @@ export function MarkdownView({ markdown }: { markdown: string }) {
   return (
     <View style={{ gap: space.md }} testID="markdown">
       {blocks.map((block, i) => (
-        <BlockView key={i} block={block} onRoute={(path) => router.push(path as Href)} />
+        <BlockView key={i} block={block} onRoute={(path) => router.push(toHref(path))} />
       ))}
     </View>
   );

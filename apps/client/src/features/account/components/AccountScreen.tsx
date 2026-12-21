@@ -1,4 +1,4 @@
-import { type Href, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
@@ -243,11 +243,11 @@ function SignedInAccount() {
         onConfirmWithGoogle: () => void deletion.confirmWithGoogle(),
       }}
       onHome={goHome}
-      onDataAccess={() => router.push('/data-access' as Href)}
-      onPhone={phoneOn ? () => router.push('/account/phone' as Href) : undefined}
-      onNotifications={notices ? () => router.push('/account/notifications' as Href) : undefined}
+      onDataAccess={() => router.push('/data-access')}
+      onPhone={phoneOn ? () => router.push('/account/phone') : undefined}
+      onNotifications={notices ? () => router.push('/account/notifications') : undefined}
       onWorkspace={
-        isAccountantTier(me?.tier) ? () => router.push('/accountant/workspaces' as Href) : undefined
+        isAccountantTier(me?.tier) ? () => router.push('/accountant/workspaces') : undefined
       }
       tier={{
         state: tier.state,
@@ -255,7 +255,7 @@ function SignedInAccount() {
         busy: tier.busy,
         done: tier.done,
         error: tier.error,
-        onUpgrade: network ? () => router.push('/account/accountant' as Href) : undefined,
+        onUpgrade: network ? () => router.push('/account/accountant') : undefined,
         onAskDowngrade: tier.ask,
         onCancelDowngrade: tier.cancel,
         onDowngrade: () => void tier.downgrade(),

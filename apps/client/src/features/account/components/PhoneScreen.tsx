@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
@@ -12,7 +12,7 @@ function SignedInPhone() {
   const router = useRouter();
   const phone = usePhone();
   const texts = useTextSettings();
-  const back = useCallback(() => router.replace('/account' as Href), [router]);
+  const back = useCallback(() => router.replace('/account'), [router]);
   return (
     <PhoneView
       phone={{
@@ -74,7 +74,7 @@ export function PhoneScreen() {
           <LinkButton
             testID="phone-back"
             label={t('phone.back')}
-            onPress={() => router.replace('/account' as Href)}
+            onPress={() => router.replace('/account')}
           />
         }
       >

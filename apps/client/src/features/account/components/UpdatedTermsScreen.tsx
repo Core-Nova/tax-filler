@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { ApiError } from '../../../api/client';
@@ -82,7 +83,7 @@ function PendingItem({ purpose }: { purpose: ConsentPurpose }) {
         <LinkButton
           testID={`updated-terms-${purpose.purpose}-read`}
           label={t('consents.gate.read')}
-          onPress={() => router.push(path as Href)}
+          onPress={() => router.push(toHref(path))}
         />
       ) : null}
     </View>
@@ -111,7 +112,7 @@ function RefuseOptions() {
       <LinkButton
         testID="updated-terms-account"
         label={t('consents.gate.accountOptions')}
-        onPress={() => router.push('/account' as Href)}
+        onPress={() => router.push('/account')}
       />
     </View>
   );

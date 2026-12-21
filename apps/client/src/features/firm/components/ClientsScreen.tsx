@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCopy } from '../../../i18n/useCopy';
 import { useClientList } from '../hooks/useClientList';
 import { ClientsView } from './ClientsView';
@@ -17,7 +18,7 @@ export function ClientsScreen() {
         onQuery={clients.setQuery}
         onRetry={clients.retry}
         onMore={clients.loadMore}
-        onOpen={(id) => router.push(`/firm/clients/${id}` as Href)}
+        onOpen={(id) => router.push(toHref(`/firm/clients/${id}`))}
       />
     </FirmFrame>
   );

@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useCopy } from '../../../i18n/useCopy';
 import { useFirm } from '../hooks/FirmProvider';
@@ -27,7 +27,7 @@ export function TodayScreen() {
     'meeting',
   ]);
   const open = useCallback((type: string, id: string) => openRecord(type, id), [openRecord]);
-  const seeAll = useCallback(() => router.push('/firm/hand-back' as Href), [router]);
+  const seeAll = useCallback(() => router.push('/firm/hand-back'), [router]);
   return (
     <FirmFrame title={copyOf('firm.today.title')}>
       <LoadGate load={state} onRetry={reload}>

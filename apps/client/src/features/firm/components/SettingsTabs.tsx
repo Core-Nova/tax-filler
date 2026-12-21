@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Card, LinkButton, Text } from '../../../components/ui';
@@ -43,7 +44,7 @@ function PointerCard({
             testID={`${testID}-${link.key}`}
             align="flex-start"
             label={link.label}
-            onPress={() => router.push(link.href as Href)}
+            onPress={() => router.push(toHref(link.href))}
           />
         ))}
       </View>

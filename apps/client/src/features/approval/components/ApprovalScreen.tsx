@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAuth, useI18n } from '../../../providers';
 import { usePlatform } from '../../../platform';
@@ -60,8 +60,8 @@ function Loaded({ review, reload }: { review: Review; reload: () => Promise<void
       onNote={setNote}
       onApprove={() => void approve()}
       onSendBack={() => void sendBack()}
-      onDetails={() => router.push('/review' as Href)}
-      onHome={() => router.replace('/' as Href)}
+      onDetails={() => router.push('/review')}
+      onHome={() => router.replace('/')}
     />
   );
 }
@@ -69,7 +69,7 @@ function Loaded({ review, reload }: { review: Review; reload: () => Promise<void
 function SignedInApproval() {
   const router = useRouter();
   const { load, reload } = useCaseData(fetchReview, true);
-  const home = useCallback(() => router.replace('/' as Href), [router]);
+  const home = useCallback(() => router.replace('/'), [router]);
   const again = useCallback(() => reload(), [reload]);
   if (load.status === 'loading') return <LoadingView />;
   if (load.status === 'error')

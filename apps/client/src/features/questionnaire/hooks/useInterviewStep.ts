@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorCodeOf, fetchStep, isConflict } from '../api/interviewLoader';
 import type { InterviewResponse } from '../../../interview/types';
@@ -51,7 +52,7 @@ export function useInterviewStep(routeKey: string | undefined) {
       const to = redirectFor(res.step, routeKey);
       if (to) {
         putHandoff(res);
-        router.replace(to as Href);
+        router.replace(toHref(to));
         return;
       }
       shownKey.current = res.step.question?.key;

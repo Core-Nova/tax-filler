@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useI18n } from '../../../providers';
@@ -41,7 +41,7 @@ function Workspaces() {
       season={season}
       onSelect={w.select}
       onRetryList={w.reloadList}
-      onBack={() => router.replace('/' as Href)}
+      onBack={() => router.replace('/')}
     />
   );
 }
@@ -52,7 +52,7 @@ function TierGate() {
   const router = useRouter();
   const allowed = state.status === 'signedIn' && isAccountantTier(state.me.tier);
   useEffect(() => {
-    if (state.status === 'signedIn' && !allowed) router.replace('/' as Href);
+    if (state.status === 'signedIn' && !allowed) router.replace('/');
   }, [state.status, allowed, router]);
   return allowed ? <Workspaces /> : null;
 }

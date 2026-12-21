@@ -1,5 +1,6 @@
 import type { RecordType } from '@taxfiller/api-types';
-import { type Href, Redirect, useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useContext, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
@@ -33,7 +34,7 @@ export function RecordScreen({ type, id }: { type: string; id: string }) {
   const known = openableType(type);
   // In the wide frame a record has no full screen: an old address (a link, a bookmark) opens the sheet over Today.
   if (useContext(SheetFrameContext) && known) {
-    return <Redirect href={sheetHref('/firm', known, id) as Href} />;
+    return <Redirect href={toHref(sheetHref('/firm', known, id))} />;
   }
   return (
     <FirmFrame

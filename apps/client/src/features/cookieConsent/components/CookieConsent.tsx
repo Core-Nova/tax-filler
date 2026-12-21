@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, ScrollView, View, useWindowDimensions } from 'react-native';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { Area } from '../../../components/buttons';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -72,7 +73,7 @@ function Banner({ onAccept, onDecline }: { onAccept: () => void; onDecline: () =
       <LinkButton
         testID="cookie-notice-link"
         label={t('cookies.notice')}
-        onPress={() => router.push(COOKIE_NOTICE_HREF as Href)}
+        onPress={() => router.push(toHref(COOKIE_NOTICE_HREF))}
         align="flex-start"
       />
     </View>

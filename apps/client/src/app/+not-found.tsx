@@ -1,4 +1,5 @@
-import { type Href, Redirect, useGlobalSearchParams, usePathname } from 'expo-router';
+import { Redirect, useGlobalSearchParams, usePathname } from 'expo-router';
+import { toHref } from '../platform';
 import { resolveLink } from '../features/links/model/deepLink';
 
 /**
@@ -9,5 +10,5 @@ export default function NotFound() {
   const pathname = usePathname();
   const params = useGlobalSearchParams<{ code?: string }>();
   const code = typeof params.code === 'string' ? `?code=${encodeURIComponent(params.code)}` : '';
-  return <Redirect href={(resolveLink(`${pathname}${code}`) ?? '/') as Href} />;
+  return <Redirect href={toHref(resolveLink(`${pathname}${code}`) ?? '/')} />;
 }

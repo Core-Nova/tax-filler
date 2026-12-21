@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { View } from 'react-native';
 import { LinkButton } from '../../../components/ui';
 import { useI18n } from '../../../providers';
@@ -24,7 +25,7 @@ export function LegalReadLinks() {
         align="flex-start"
         label={t('signUp.readTerms')}
         onPress={() => {
-          router.push(legalPath('terms') as Href);
+          router.push(toHref(legalPath('terms')));
         }}
       />
       <LinkButton
@@ -32,7 +33,7 @@ export function LegalReadLinks() {
         align="flex-start"
         label={t('signUp.readPrivacy')}
         onPress={() => {
-          router.push(legalPath('privacy') as Href);
+          router.push(toHref(legalPath('privacy')));
         }}
       />
     </View>

@@ -1,4 +1,5 @@
-import { type Href, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { toHref } from '../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, useWindowDimensions } from 'react-native';
 import { chosenCase } from '../../features/questionnaire/model/stepMemory';
@@ -169,7 +170,7 @@ async function uploadToTile(ctx: TileContext, file: PickedFile, docType: string 
 function openCamera(ctx: TileContext) {
   ctx.setTarget(null);
   ctx.router.push(
-    `/documents/camera?caseId=${encodeURIComponent(ctx.caseId.current ?? '')}` as Href,
+    toHref(`/documents/camera?caseId=${encodeURIComponent(ctx.caseId.current ?? '')}`),
   );
 }
 
@@ -204,7 +205,7 @@ function pressTile(ctx: TileContext, tile: Tile, title: string) {
       failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
     });
   } else if (action === 'check' && tile.doc) {
-    ctx.router.push(`/documents/${tile.doc.documentId}/check` as Href);
+    ctx.router.push(toHref(`/documents/${tile.doc.documentId}/check`));
   }
 }
 
@@ -307,7 +308,7 @@ function ContinueFooter({ api, caseId }: { api: Api; caseId: { current: string |
         testID="documents-continue"
         label={t('common.continue')}
         onPress={() =>
-          void nextAfter(api, caseId.current ?? '').then((to) => router.push(to as Href))
+          void nextAfter(api, caseId.current ?? '').then((to) => router.push(toHref(to)))
         }
       />
       <LinkButton testID="home" label={t('interview.home')} onPress={() => router.replace('/')} />

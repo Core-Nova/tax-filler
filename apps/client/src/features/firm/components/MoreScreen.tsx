@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useAuth, useI18n } from '../../../providers';
 import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
 import { useCopy } from '../../../i18n/useCopy';
@@ -40,26 +41,20 @@ export function MoreScreen() {
         onToggleLang={toggle}
         langLabel={t('lang.switch')}
         onSignOut={() => void signOut()}
-        onOpenPipelines={
-          can(me, 'job.read') ? () => router.push('/firm/pipelines' as Href) : undefined
-        }
-        onOpenTeam={() => router.push('/firm/team' as Href)}
+        onOpenPipelines={can(me, 'job.read') ? () => router.push('/firm/pipelines') : undefined}
+        onOpenTeam={() => router.push('/firm/team')}
         onOpenEngagements={
-          can(me, 'client.read') ? () => router.push('/firm/engagements' as Href) : undefined
+          can(me, 'client.read') ? () => router.push('/firm/engagements') : undefined
         }
-        onOpenRegisters={
-          can(me, 'client.read') ? () => router.push('/firm/registers' as Href) : undefined
-        }
+        onOpenRegisters={can(me, 'client.read') ? () => router.push('/firm/registers') : undefined}
         onOpenAvailability={
-          can(me, 'meeting.write') ? () => router.push('/firm/availability' as Href) : undefined
+          can(me, 'meeting.write') ? () => router.push('/firm/availability') : undefined
         }
         records={recordLinks(me).map((key) => ({
           key,
-          onOpen: () => router.push(`/firm/${key}` as Href),
+          onOpen: () => router.push(toHref(`/firm/${key}`)),
         }))}
-        onOpenReports={
-          can(me, 'report.read') ? () => router.push('/firm/reports' as Href) : undefined
-        }
+        onOpenReports={can(me, 'report.read') ? () => router.push('/firm/reports') : undefined}
       />
       <WorkspaceSwitcher />
     </FirmFrame>

@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Screen } from '../../../components/ui';
@@ -9,7 +9,7 @@ import { DataAccessView } from './DataAccessView';
 function SignedInDataAccess() {
   const router = useRouter();
   const { state, reload, loadMore } = useDataAccess();
-  const back = useCallback(() => router.replace('/account' as Href), [router]);
+  const back = useCallback(() => router.replace('/account'), [router]);
   return (
     <DataAccessView state={state} onRetry={reload} onMore={() => void loadMore()} onBack={back} />
   );

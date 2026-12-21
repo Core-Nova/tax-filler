@@ -1,6 +1,7 @@
 import type { Workspace } from '@taxfiller/api-types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../../api/attempt';
@@ -61,7 +62,7 @@ export function useWorkspaces() {
         await reload();
         void client.resetQueries(); // nothing read for the previous workspace is shown in the new one
         bumpWorkspaceEpoch();
-        router.replace(routeOf(workspace) as Href);
+        router.replace(toHref(routeOf(workspace)));
       } finally {
         busy.current = false;
       }

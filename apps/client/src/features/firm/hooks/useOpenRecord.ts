@@ -1,4 +1,4 @@
-import type { Href } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext } from 'react';
 import { Platform } from 'react-native';
@@ -18,7 +18,7 @@ export function useOpenRecord(): (type: string, id: string) => void {
   const router = useRouter();
   const framed = useContext(SheetFrameContext);
   return useCallback(
-    (type, id) => router.push(recordHref(framed, currentPath(), type, id) as Href),
+    (type, id) => router.push(toHref(recordHref(framed, currentPath(), type, id))),
     [router, framed],
   );
 }

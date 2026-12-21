@@ -1,4 +1,5 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../providers';
 import { attempt } from '../../../api/attempt';
@@ -80,7 +81,7 @@ export function useAccountantWorkspaces(season: number) {
       }
       await reloadMe(); // `me.acting` is set now: the banner shows
       setSwitching(null);
-      router.push(CLIENT_LANDING as Href);
+      router.push(toHref(CLIENT_LANDING));
     },
     [api, reloadMe, router, selected, switching],
   );

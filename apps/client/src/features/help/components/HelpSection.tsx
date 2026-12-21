@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -21,12 +21,12 @@ export function HelpSection() {
       <SecondaryButton
         testID="open-help"
         label={t('help.account.open')}
-        onPress={() => router.push('/help' as Href)}
+        onPress={() => router.push('/help')}
       />
       <SecondaryButton
         testID="open-support"
         label={t('help.account.contact')}
-        onPress={() => router.push('/support' as Href)}
+        onPress={() => router.push('/support')}
       />
     </View>
   );

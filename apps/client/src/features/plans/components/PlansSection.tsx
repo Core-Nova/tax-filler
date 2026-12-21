@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useFlag } from '../../flags/useFlag';
 import { usePlanOffers } from '../hooks/usePlanOffers';
@@ -17,7 +17,7 @@ export function PlansSection() {
   const flow = useWithdrawal();
   const router = useRouter();
   const choose = useCallback(() => {
-    router.push('/account/plans' as Href);
+    router.push('/account/plans');
   }, [router]);
   if (!on) return null;
   const canChoose = offers.state.status === 'ready' && offers.state.items.length > 0;

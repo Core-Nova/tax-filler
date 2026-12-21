@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import {
@@ -49,7 +49,7 @@ function SignInPrompt({ firm }: { firm: string | null }) {
           <SecondaryButton
             testID="join-portal-sign-up"
             label={t('portalInvite.signUpButton')}
-            onPress={() => router.push('/sign-up' as Href)}
+            onPress={() => router.push('/sign-up')}
           />
         </>
       }
@@ -151,7 +151,7 @@ function SignedInJoin({ initialCode }: { initialCode: string }) {
   const { t, errorText } = useI18n();
   const colors = useColors();
   const { code, setCode, state, submit, activate, open } = useJoinPortal(initialCode);
-  const home = useCallback(() => router.replace('/' as Href), [router]);
+  const home = useCallback(() => router.replace('/'), [router]);
   if (state.status === 'done') {
     return (
       <Screen

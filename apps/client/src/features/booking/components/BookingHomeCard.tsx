@@ -1,4 +1,4 @@
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { Card, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
@@ -37,7 +37,7 @@ export function BookingHomeCard() {
         <PrimaryButton
           testID="booking-home-open"
           label={copyOf('portal.booking.open')}
-          onPress={() => router.push('/portal/booking' as Href)}
+          onPress={() => router.push('/portal/booking')}
         />
       </View>
     </Card>

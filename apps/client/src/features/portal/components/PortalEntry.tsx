@@ -1,4 +1,4 @@
-import { type Href, Redirect } from 'expo-router';
+import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useBootstrapPart } from '../../../api/query/bootstrap';
@@ -18,7 +18,7 @@ export function PortalEntry({ children }: { children: ReactNode }) {
   const known = useBootstrapPart('portal');
   const access = usePortalAccess(useHttpPortalApi(), known === undefined);
   const status = known ? (known.status === 'ok' ? 'contact' : 'none') : access.status;
-  if (status === 'contact') return <Redirect href={'/portal' as Href} />;
+  if (status === 'contact') return <Redirect href={'/portal'} />;
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

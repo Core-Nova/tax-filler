@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { toHref } from '../../../platform';
 import { isSupportedSchema } from '../../../interview/logic';
 import { useBlockPage } from '../hooks/useBlockPage';
 import { interviewPath } from '../model/routing';
@@ -11,7 +12,7 @@ import { SectionDoneScreen } from './SectionDoneScreen';
 
 /** To the page of the question named: from an end screen, or from a done stage of the stage list. */
 function goBackTo(router: ReturnType<typeof useRouter>, at: string | undefined): void {
-  if (at) router.push(interviewPath(at) as Href);
+  if (at) router.push(toHref(interviewPath(at)));
 }
 
 /**
@@ -43,9 +44,7 @@ export function BlockInterviewScreen({ routeKey }: { routeKey: string | undefine
     );
   }
   if (!step.question) {
-    return (
-      <SectionDoneScreen step={step} onContinue={() => router.replace('/documents' as Href)} />
-    );
+    return <SectionDoneScreen step={step} onContinue={() => router.replace('/documents')} />;
   }
   if (!step.page)
     return <LoadFailed code="generic" onRetry={() => void block.reload()} onHome={home} />;
