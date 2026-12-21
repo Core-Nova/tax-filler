@@ -1,4 +1,5 @@
 import type { PlansClient } from '../clients/plans.js';
+import { OWNER_IN_PERSON } from '../models/delegation.js';
 import type { Failure, Outcome } from '../models/finish.js';
 import type {
   PlanCaller,
@@ -11,8 +12,6 @@ import { attempt, failureOf, isSuccess } from './upstreamOutcome.js';
 
 /** Flag off: the routes behave as if they did not exist (and billing is not asked). */
 const NOT_FOUND: Failure = { ok: false, status: 404, code: 'not_found' };
-/** The same deny reason billing gives a delegated token. */
-const IN_PERSON: Failure = { ok: false, status: 403, code: 'owner_in_person_required' };
 
 export interface PlansOptions {
   /** Whether the flag `billing.withdrawal` is on for this person. */
@@ -52,7 +51,7 @@ export class PlansService {
     call: () => ReturnType<PlansClient['list']>,
   ): Promise<Outcome<T>> {
     if (!(await this.options.enabled(who.userId, who.roles))) return NOT_FOUND;
-    if (who.acting) return IN_PERSON;
+    if (who.acting) return OWNER_IN_PERSON;
     const res = await attempt(call);
     if (!isSuccess(res)) return failureOf(res);
     return { ok: true, status: res.status, value: res.body as T };

@@ -152,7 +152,8 @@ Paid plans and withdrawal (V14) live in `routes/plans.ts`, `services/plans.ts`, 
 `POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the person's own token. The flag
 `billing.withdrawal` is read per person at every call (off: 404 `not_found`, billing not asked); the routes are not case
 routes, so the token is never an acting one, and a session that is acting for a client is refused anyway (403
-`owner_in_person_required`, as billing refuses a delegated token). The purchase body is checked first (both consent texts
+`owner_in_person_required`, as billing refuses a delegated token; the acting hook answers it before the flag is read
+and before billing, see `ownerInPersonOnly` in `models/delegation.ts`). The purchase body is checked first (both consent texts
 or neither, no unknown field; else 400 `validation_failed`) and a UUID `Idempotency-Key` is passed on. Billing's refusals
 (`withdrawal_period_over`, `unknown_version`, 404) keep status and code; the answer, refund included, is billing's own
 (decimal strings, never recomputed here); `no-store`. Tests: `test/plans.test.ts`.
@@ -489,7 +490,11 @@ token (CSRF on the two changing ones); identity's codes (`not_allowed_for_staff`
 **Consents (D15).** `GET` and `POST /api/v1/account/consents` are passed on to identity's `/v1/users/me/consents` with the
 user's token (CSRF on the `POST`, body `{purpose, version, decision}` strict). The BFF adds `channel` from
 `X-Client-Platform` (`ios`/`android`: `app`, anything else: `web`); the body cannot set it. `POST /api/v1/auth/register`
-passes `acceptTerms` with the same channel and maps 400 `terms_not_accepted`. Tests in `test/consents.test.ts`.
+passes `acceptTerms` with the same channel and maps 400 `terms_not_accepted`. Consents are the owner's own, given in
+person (V13): while the browser session acts for a client both routes answer 403 `owner_in_person_required` without
+calling identity (the acting hook in `routes/delegation.ts`, paths in `ownerInPersonOnly`, `models/delegation.ts`),
+because they carry the accountant's own token and identity would answer for the accountant. The app reads that 403 as
+"hide the consents" and "no I agree, continue without". Tests in `test/consents.test.ts`.
 
 `GET /api/v1/account/data-access?cursor=&limit=` (PV09, "who saw my data", dep `account.dataAccess`): relays
 audit-service `GET /v1/audit/me` (`AUDIT_URL`, default `http://localhost:8090`) with the user's own token

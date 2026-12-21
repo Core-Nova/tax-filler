@@ -2,15 +2,18 @@ import type { FastifyInstance } from 'fastify';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { ExportClient, IdentityAccountClient } from '../src/clients/account.js';
+import type { IdentityDelegationClient } from '../src/clients/delegation.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import { consentChannel } from '../src/models/account.js';
 import type { OidcClient, RegisterAcceptance } from '../src/oidc.js';
 import { MemoryRateLimiter } from '../src/rateLimit.js';
 import { AccountService } from '../src/services/account.js';
 import { AccountExportService } from '../src/services/accountExport.js';
-import { MemorySessionStore } from '../src/session.js';
+import { ActingService, DelegationService } from '../src/services/delegation.js';
+import { type ActingContext, MemorySessionStore } from '../src/session.js';
 import type { UpstreamResponse } from '../src/upstream.js';
 import { CSRF, oidc, unusedDocs, unusedFiling } from './finishHarness.js';
+import { OpenApiContract } from './contract/openapi.js';
 
 /** D15: the consent routes pass through to identity with the user's token; the channel comes from the platform header. */
 const CLOCK = Date.parse('2026-12-17T10:00:00Z');
@@ -50,7 +53,24 @@ class FakeIdentity implements Pick<IdentityAccountClient, 'consents' | 'decideCo
   }
 }
 
+/** Delegation identity that must never be asked: the tests open acting by writing the context to the store. */
+const noDelegationCalls = new Proxy({} as IdentityDelegationClient, {
+  get: () => () => Promise.reject(new Error('delegation identity is not called here')),
+});
+
+/** An acting context as the exchange leaves it next to the session (the token is a marker, never sent anywhere). */
+const ACTING: ActingContext = {
+  grantId: '6b0c2f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f',
+  clientUserId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+  accessToken: 'acting-token-marker',
+  expiresAt: CLOCK + 300_000,
+  grantExpiresAt: null,
+  scopes: ['case:read', 'case:write'],
+  taxYears: [2025],
+};
+
 let app: FastifyInstance;
+let store: MemorySessionStore;
 let identity: FakeIdentity;
 let registered: { email: string; acceptance: RegisterAcceptance | undefined }[];
 const config = loadConfig({ LOG_LEVEL: 'silent' });
@@ -58,7 +78,7 @@ const cookie = `${sessionCookieName(config)}=sess-1`;
 const headers = { cookie, 'x-csrf-token': CSRF };
 
 beforeEach(async () => {
-  const store = new MemorySessionStore(() => CLOCK);
+  store = new MemorySessionStore(() => CLOCK);
   await store.set(
     {
       id: 'sess-1',
@@ -104,6 +124,10 @@ beforeEach(async () => {
         { limit: 3, windowSeconds: 3600 },
         () => CLOCK,
       ),
+    },
+    delegation: {
+      delegations: new DelegationService(noDelegationCalls),
+      acting: new ActingService(noDelegationCalls, store, { idleSeconds: 1800, now: () => CLOCK }),
     },
     now: () => CLOCK,
   });
@@ -181,6 +205,52 @@ describe('consent routes', () => {
     const down = await app.inject({ method: 'GET', url: URL_, headers });
     expect(down.statusCode).toBe(502);
     expect(down.json().code).toBe('upstream_error');
+  });
+});
+
+describe('V13: consents while an accountant acts for a client (owner in person only)', () => {
+  const decision = { purpose: 'health_data', version: '1', decision: 'given' };
+
+  it('refuses the read and the decision with owner_in_person_required, and identity is not called', async () => {
+    await store.setActing('sess-1', ACTING, 1800);
+    const read = await app.inject({ method: 'GET', url: URL_, headers });
+    const decide = await app.inject({ method: 'POST', url: URL_, headers, payload: decision });
+    for (const res of [read, decide]) {
+      expect(res.statusCode).toBe(403);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.json()).toMatchObject({ status: 403, code: 'owner_in_person_required' });
+      expect(res.body).not.toContain('acting-token-marker');
+    }
+    expect(identity.calls).toEqual([]);
+    const contract = new OpenApiContract('bff.yaml');
+    contract.check('get', URL_, read);
+    contract.check('post', URL_, decide);
+  });
+
+  it('passes both on with the own token again once the accountant switched back', async () => {
+    await store.setActing('sess-1', ACTING, 1800);
+    expect((await app.inject({ method: 'GET', url: URL_, headers })).statusCode).toBe(403);
+    await store.deleteActing('sess-1');
+    expect((await app.inject({ method: 'GET', url: URL_, headers })).statusCode).toBe(200);
+    await app.inject({ method: 'POST', url: URL_, headers, payload: decision });
+    expect(identity.calls).toEqual([
+      { op: 'consents', args: [] },
+      { op: 'decideConsent', args: [{ ...decision, channel: 'web' }] },
+    ]);
+  });
+
+  it('still checks the CSRF token first while acting', async () => {
+    await store.setActing('sess-1', ACTING, 1800);
+    const res = await app.inject({
+      method: 'POST',
+      url: URL_,
+      headers: { cookie },
+      payload: decision,
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ code: string }>().code).not.toBe('owner_in_person_required');
+    expect(identity.calls).toEqual([]);
   });
 });
 

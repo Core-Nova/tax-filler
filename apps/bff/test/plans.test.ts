@@ -4,11 +4,13 @@
 import type { FastifyInstance } from 'fastify';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import type { IdentityDelegationClient } from '../src/clients/delegation.js';
 import type { PlansClient } from '../src/clients/plans.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { PlanPurchaseInput, PlanWithdrawalInput } from '../src/models/plans.js';
+import { ActingService, DelegationService } from '../src/services/delegation.js';
 import { PlansService } from '../src/services/plans.js';
-import { MemorySessionStore } from '../src/session.js';
+import { type ActingContext, MemorySessionStore } from '../src/session.js';
 import type { UpstreamResponse } from '../src/upstream.js';
 import { CSRF, oidc, unusedDocs, unusedFiling } from './finishHarness.js';
 import { OpenApiContract } from './contract/openapi.js';
@@ -54,17 +56,33 @@ class FakePlans implements PlansClient {
   }
 }
 
+/** Delegation identity that must never be asked: the acting test writes the context to the store. */
+const noDelegationCalls = new Proxy({} as IdentityDelegationClient, {
+  get: () => () => Promise.reject(new Error('delegation identity is not called here')),
+});
+
+const ACTING: ActingContext = {
+  grantId: '6b0c2f4e-1a2b-4c3d-8e9f-0a1b2c3d4e5f',
+  clientUserId: '7f6c1b0e-6b0e-4f0e-9a52-0c1c2d3e4f50',
+  accessToken: 'acting-token-marker',
+  expiresAt: CLOCK + 300_000,
+  grantExpiresAt: null,
+  scopes: ['case:read'],
+  taxYears: [2025],
+};
+
 const contract = new OpenApiContract('bff.yaml');
 const config = loadConfig({ LOG_LEVEL: 'silent' });
 const headers = { cookie: `${sessionCookieName(config)}=sess-1`, 'x-csrf-token': CSRF };
 let app: FastifyInstance;
+let store: MemorySessionStore;
 let billing: FakePlans;
 let flagOn: boolean;
 
 beforeEach(async () => {
   flagOn = true;
   billing = new FakePlans();
-  const store = new MemorySessionStore(() => CLOCK);
+  store = new MemorySessionStore(() => CLOCK);
   await store.set(
     {
       id: 'sess-1',
@@ -86,6 +104,10 @@ beforeEach(async () => {
     filing: unusedFiling,
     documents: unusedDocs,
     plans: new PlansService(billing, { enabled: () => Promise.resolve(flagOn) }),
+    delegation: {
+      delegations: new DelegationService(noDelegationCalls),
+      acting: new ActingService(noDelegationCalls, store, { idleSeconds: 1800, now: () => CLOCK }),
+    },
     now: () => CLOCK,
   });
 });
@@ -133,6 +155,25 @@ describe('who may call', () => {
       expect(outcome).toMatchObject({ ok: false, status: 403, code: 'owner_in_person_required' });
     }
     expect(billing.calls).toEqual([]);
+  });
+
+  it('refuses all three routes while the browser session acts for a client, before billing is asked', async () => {
+    await store.setActing('sess-1', ACTING, 1800);
+    const list = await inject('GET', '/api/v1/plan-purchases');
+    const purchase = await inject('POST', '/api/v1/plan-purchases', { planKey: 'plus' });
+    const withdrawal = await withdraw();
+    for (const res of [list, purchase, withdrawal]) {
+      expect(res.statusCode).toBe(403);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.json<{ code: string }>().code).toBe('owner_in_person_required');
+    }
+    contract.check('get', '/api/v1/plan-purchases', list);
+    contract.check('post', '/api/v1/plan-purchases', purchase);
+    contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', withdrawal);
+    expect(billing.calls).toEqual([]);
+    await store.deleteActing('sess-1');
+    expect((await inject('GET', '/api/v1/plan-purchases')).statusCode).toBe(200);
+    expect(billing.calls).toEqual([{ op: 'list', token: 'access-session', args: [] }]);
   });
 
   it('relays billing refusing a delegated token', async () => {

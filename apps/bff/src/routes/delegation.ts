@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
-import { usesActingToken } from '../models/delegation.js';
+import { OWNER_IN_PERSON, ownerInPersonOnly, usesActingToken } from '../models/delegation.js';
 import { AcceptBody, GrantParams, IdParams, InvitationBody } from '../schemas/delegation.js';
 import type { ActingService, DelegationService } from '../services/delegation.js';
 import { invalid, problem, problemWith } from './problem.js';
@@ -94,12 +94,21 @@ function registerAccountantRoutes(
 
 /**
  * Case routes run with the acting token while the accountant acts for a client. Added after the authentication hook,
- * so it sees `req.auth`; a refused renewal (grant revoked or ended) ends acting and answers the refusal.
+ * so it sees `req.auth`; a refused renewal (grant revoked or ended) ends acting and answers the refusal. Owner-in-person
+ * routes (consents, paid plans) are refused while acting, before any service is called: they carry the accountant's
+ * own token, so the service could not tell that it is asked on a client's behalf.
  */
 function registerActingHook(app: FastifyInstance, { acting }: DelegationDeps): void {
   app.addHook('preHandler', async (req, reply) => {
     const session = req.auth?.session;
-    if (!req.auth || !session || !usesActingToken(req.url.split('?')[0] ?? '')) return;
+    const path = req.url.split('?')[0] ?? '';
+    if (!req.auth || !session) return;
+    if (ownerInPersonOnly(path)) {
+      if (!(await acting.current(session.id))) return;
+      reply.header('cache-control', 'no-store');
+      return problemWith(req, reply, OWNER_IN_PERSON);
+    }
+    if (!usesActingToken(path)) return;
     const current = await acting.tokenFor(session);
     if (!current) return;
     if (!current.ok) return problemWith(req, reply, current);
