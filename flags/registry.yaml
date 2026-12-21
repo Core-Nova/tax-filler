@@ -532,6 +532,17 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # AF61: billing-service tells the portal contacts of a client group who hold `pay` that a firm invoice was issued
+  # (`notify.requested` `billing.invoice.issued`, audience contact, ids only). Off: nothing is sent. Needs `firm.billing`.
+  # Read by billing-service (BILLING_FLAGS_ENABLED). Targeting key is the firm.
+  billing.invoice_notice:
+    description: billing-service notifies a client group's portal contacts with the pay right when a firm invoice is issued
+    owner: billing
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   billing.plan_performance:
     description: filing-service tells billing-service when a taxpayer's return is prepared, so billing marks the paid plans that cover it performed in full (V40; targeting key the taxpayer; billing's side stays behind billing.withdrawal)
     owner: filing
