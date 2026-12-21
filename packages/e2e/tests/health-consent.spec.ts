@@ -80,17 +80,23 @@ async function toDisabilityQuestion(page: Page): Promise<void> {
   await option(page, 'Не, аз ще го ползвам', 'button').click(); // L1
 }
 
+/**
+ * The consent step on screen. The interview keeps the screens behind the current one mounted and hidden, so after the
+ * first step a second `health-consent` exists in the page; only the visible one counts.
+ */
+const openStep = (page: Page) => page.getByTestId('health-consent').locator('visible=true');
+
 /** The step stands on its own: what, why, how to withdraw; two equal buttons; no box, nothing ticked. */
 async function expectStepIsPlainAndEqual(page: Page): Promise<void> {
-  const step = page.getByTestId('health-consent');
+  const step = openStep(page);
   await expect(step).toBeVisible(LOADED);
   for (const id of ['health-title', 'health-what', 'health-why', 'health-withdraw']) {
-    await expect(page.getByTestId(id)).toBeVisible();
+    await expect(step.getByTestId(id)).toBeVisible();
   }
-  await expect(page.getByTestId('health-owner-only')).toHaveCount(0);
+  await expect(step.getByTestId('health-owner-only')).toHaveCount(0);
   await expect(step.getByRole('checkbox')).toHaveCount(0);
-  const agree = page.getByTestId('health-agree');
-  const decline = page.getByTestId('health-decline');
+  const agree = step.getByTestId('health-agree');
+  const decline = step.getByTestId('health-decline');
   await expect(agree).toBeEnabled();
   await expect(decline).toBeEnabled();
   const first = await agree.boundingBox();
@@ -140,7 +146,7 @@ test('the interview: a screen of its own, two equal buttons, continuing without 
   expect(await currentQuestion(page)).toBe('L2');
   expect(await healthConsent(page)).toEqual({ status: 'none', decisions: 0 });
 
-  await page.getByTestId('health-decline').click();
+  await openStep(page).getByTestId('health-decline').click();
   await expect.poll(() => currentQuestion(page), LOADED).toBe('L3');
   expect((await interview(page)).answers['L2']).toBe('no');
   expect(await healthConsent(page), 'declining records no decision').toEqual({
@@ -150,10 +156,10 @@ test('the interview: a screen of its own, two equal buttons, continuing without 
 
   // the person's own disability decision is health data too: the step asks again, and declining goes on
   await expectStepIsPlainAndEqual(page);
-  await page.getByTestId('health-decline').click();
+  await openStep(page).getByTestId('health-decline').click();
   await expect.poll(() => currentQuestion(page), LOADED).not.toBe('L3');
   expect((await interview(page)).answers['L3']).toBe('no');
-  await expect(page.getByTestId('health-consent')).toBeHidden(LOADED);
+  await expect(openStep(page)).toHaveCount(0, LOADED);
   await expect(heading(page)).toBeVisible();
   expect(await healthConsent(page)).toEqual({ status: 'none', decisions: 0 });
 });
