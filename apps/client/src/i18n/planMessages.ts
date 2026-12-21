@@ -1,5 +1,5 @@
 /**
- * Text of paid plans and the right of withdrawal (V14): the "Paid plans" section of the account screen, the withdrawal
+ * Text of paid plans and the right of withdrawal (V14, V31): the "Paid plans" section of the account screen, the withdrawal
  * statement and the purchase consent. Merged into `messages` in messages.ts. The legal wording (ЗЗП чл. 50, 52а, 55,
  * 57) is a draft [verify] until a lawyer has read it; the label of the function is the one the terms promise (section
  * 7.3, "Withdraw from the contract here"). Changing the statement, the request or the acknowledgement needs a new
@@ -41,6 +41,42 @@ export const planMessages = {
       'Срокът за отказ вече изтече, затова не можеш да се откажеш оттук. Пиши ни, ако смяташ, че е грешка.',
     'plans.error.unknownVersion':
       'Текстът на изявлението е променен. Презареди страницата и опитай отново.',
+    'plans.error.rightEnded':
+      'Правото на отказ вече приключи, защото услугата е изпълнена изцяло, затова не можеш да се откажеш оттук. Пиши ни, ако смяташ, че е грешка.',
+    'plans.row.rightEnded':
+      'Правото на отказ приключи на {date}: услугата е изпълнена изцяло, след като поиска да започне по-рано.',
+    'plans.refund.owed': 'Сумата още не е върната; дължим я и ще я върнем.',
+    'plans.refund.paid': 'Сумата е върната на {date}.',
+    'plans.refund.failed': 'Връщането на сумата не успя. Пиши ни и ще го уредим.',
+    'plans.choose': 'Избери план',
+    'plans.checkout.title': 'Избор на план',
+    'plans.checkout.back': 'Назад към профила',
+    'plans.checkout.unavailable': 'Тази страница не е достъпна.',
+    'plans.checkout.loadFailed': 'Не успяхме да заредим плановете.',
+    'plans.checkout.none': 'Сега не предлагаме платени планове.',
+    'plans.checkout.pick': 'Планове',
+    'plans.checkout.price': '{price} за {term}',
+    'plans.checkout.termOne': '1 ден',
+    'plans.checkout.termMany': '{days} дни',
+    'plans.checkout.right.title': 'Право на отказ',
+    'plans.checkout.right.text':
+      'Можеш да се откажеш от договора до 14 дни след сключването му, без да посочваш причина, оттук от страницата „Платени планове“. Ако поискаш услугата да започне по-рано (отметките по-долу), правото на отказ отпада, когато услугата бъде изпълнена изцяло; ако се откажеш преди това, плащаш частта от цената за вече изпълненото.',
+    'plans.checkout.terms': 'Прочети условията (версия {version})',
+    'plans.checkout.noPayment':
+      'Тук все още не се взема плащане: нищо не се удържа от карта. Поръчката само се записва.',
+    'plans.checkout.buy': 'Потвърди поръчката',
+    'plans.checkout.termsChanged':
+      'Условията на плана се промениха, откакто ги видя. Заредихме новите: прочети ги и потвърди отново.',
+    'plans.checkout.error.invalid':
+      'Нещо в поръчката не е наред. Презареди страницата и опитай отново.',
+    'plans.checkout.error.unknownPlan': 'Този план вече не се предлага. Избери друг.',
+    'plans.checkout.error.unknownVersion':
+      'Текстът на отметките е променен. Презареди страницата и опитай отново.',
+    'plans.checkout.error.required': 'Отбележи и двете полета за ранно начало или нито едно.',
+    'plans.checkout.done.title': 'Поръчката е записана',
+    'plans.checkout.done.text':
+      'Записахме поръчката ти за план „{plan}“. Нищо не е удържано от карта. Ще я видиш в „Платени планове“.',
+    'plans.checkout.done.back': 'Към профила',
     'plans.consent.title': 'Кога да започне услугата',
     'plans.consent.intro':
       'Можеш да поискаш услугата да започне веднага. Ако не отбележиш нищо, започваме, когато срокът за отказ изтече.',
@@ -86,6 +122,43 @@ export const planMessages = {
       'The withdrawal period is over, so you cannot withdraw here any more. Write to us if you think this is a mistake.',
     'plans.error.unknownVersion':
       'The text of the statement has changed. Reload the page and try again.',
+    'plans.error.rightEnded':
+      'The right of withdrawal has ended because the service was performed in full, so you cannot withdraw here. Write to us if you think this is a mistake.',
+    'plans.row.rightEnded':
+      'The right of withdrawal ended on {date}: the service was performed in full after you asked for it to start early.',
+    'plans.refund.owed': 'The refund has not been paid yet; we owe it and will pay it back.',
+    'plans.refund.paid': 'The refund was paid on {date}.',
+    'plans.refund.failed':
+      'Paying the refund back did not work. Write to us and we will sort it out.',
+    'plans.choose': 'Choose a plan',
+    'plans.checkout.title': 'Choose a plan',
+    'plans.checkout.back': 'Back to account',
+    'plans.checkout.unavailable': 'This page is not available.',
+    'plans.checkout.loadFailed': 'We could not load the plans.',
+    'plans.checkout.none': 'We offer no paid plans right now.',
+    'plans.checkout.pick': 'Plans',
+    'plans.checkout.price': '{price} for {term}',
+    'plans.checkout.termOne': '1 day',
+    'plans.checkout.termMany': '{days} days',
+    'plans.checkout.right.title': 'Right of withdrawal',
+    'plans.checkout.right.text':
+      'You can withdraw from the contract up to 14 days after it is made, without giving a reason, from the “Paid plans” section of your account. If you ask for the service to start earlier (the boxes below), the right of withdrawal ends once the service has been performed in full; if you withdraw before then, you pay the part of the price for what was already performed.',
+    'plans.checkout.terms': 'Read the terms (version {version})',
+    'plans.checkout.noPayment':
+      'No payment is taken here yet: nothing is charged to a card. Your order is only recorded.',
+    'plans.checkout.buy': 'Confirm order',
+    'plans.checkout.termsChanged':
+      'The terms of the plan changed since you saw them. We loaded the new ones: read them and confirm again.',
+    'plans.checkout.error.invalid':
+      'Something in the order is not right. Reload the page and try again.',
+    'plans.checkout.error.unknownPlan': 'This plan is no longer offered. Choose another.',
+    'plans.checkout.error.unknownVersion':
+      'The text of the boxes has changed. Reload the page and try again.',
+    'plans.checkout.error.required': 'Tick both boxes for an early start, or neither.',
+    'plans.checkout.done.title': 'Order recorded',
+    'plans.checkout.done.text':
+      'We recorded your order for the plan “{plan}”. Nothing was charged to a card. You will see it under “Paid plans”.',
+    'plans.checkout.done.back': 'To the account',
     'plans.consent.title': 'When the service starts',
     'plans.consent.intro':
       'You can ask for the service to start at once. If you tick nothing, we start when the withdrawal period ends.',

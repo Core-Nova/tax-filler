@@ -7,7 +7,9 @@ type Schemas = components['schemas'];
 
 /** One paid plan purchase as the BFF answers it (`GET /api/v1/plan-purchases`, V14). Money is a decimal string. */
 export type PlanPurchase = Schemas['PlanPurchase'];
-type PlanPurchaseBody = Schemas['PlanPurchaseInput'];
+export type PlanPurchaseBody = Schemas['PlanPurchaseInput'];
+/** One plan on offer (`GET /api/v1/plans`, V31): key, price as a decimal string, term in days, version of its terms. */
+export type PlanOffer = Schemas['PlanOffer'];
 export type PlanWithdrawalBody = Schemas['PlanWithdrawalInput'];
 
 /** The two boxes of the purchase consent: both ticked starts the service at once, neither starts it after the period. */
@@ -24,16 +26,19 @@ export const consentIsComplete = (v: PurchaseConsentValue): boolean =>
 
 /**
  * The body of `POST /api/v1/plan-purchases`: the plan, and for an early start both text versions. `null` while only one
- * box is ticked (the purchase button stays off).
+ * box is ticked (the purchase button stays off). `termsVersion` is the version of the plan's terms the person was shown.
  */
 export function purchaseBody(
   planKey: string,
   consent: PurchaseConsentValue,
+  termsVersion?: string,
 ): PlanPurchaseBody | null {
   if (!consentIsComplete(consent)) return null;
-  if (!consent.request) return { planKey };
+  const base: PlanPurchaseBody =
+    termsVersion === undefined ? { planKey } : { planKey, termsVersion };
+  if (!consent.request) return base;
   return {
-    planKey,
+    ...base,
     expressRequest: { textVersion: PLAN_TEXT_VERSIONS.request },
     withdrawalAcknowledgement: { textVersion: PLAN_TEXT_VERSIONS.acknowledgement },
   };
@@ -69,7 +74,25 @@ export function lastWithdrawalDay(withdrawalEndsAt: string): string {
 /** The message key for a withdrawal that failed, or `undefined` to let `errorText` say it. */
 export function withdrawalErrorKey(code: string) {
   if (code === 'withdrawal_period_over') return 'plans.error.periodOver' as const;
+  if (code === 'withdrawal_right_ended') return 'plans.error.rightEnded' as const;
   if (code === 'unknown_version') return 'plans.error.unknownVersion' as const;
+  return undefined;
+}
+
+/** The message key for a purchase that failed; `plan_terms_changed` is not an error text (the checkout asks again). */
+export function checkoutErrorKey(code: string) {
+  if (code === 'validation_failed') return 'plans.checkout.error.invalid' as const;
+  if (code === 'unknown_plan') return 'plans.checkout.error.unknownPlan' as const;
+  if (code === 'unknown_version') return 'plans.checkout.error.unknownVersion' as const;
+  if (code === 'required') return 'plans.checkout.error.required' as const;
+  return undefined;
+}
+
+/** `owed`, `paid` or `failed` (an open enum): the message key of the refund's state, none for anything else. */
+export function refundStatusKey(status: string | undefined) {
+  if (status === 'owed') return 'plans.refund.owed' as const;
+  if (status === 'paid') return 'plans.refund.paid' as const;
+  if (status === 'failed') return 'plans.refund.failed' as const;
   return undefined;
 }
 

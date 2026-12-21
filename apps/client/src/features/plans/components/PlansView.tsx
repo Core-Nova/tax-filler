@@ -1,5 +1,5 @@
 import { ActivityIndicator, View } from 'react-native';
-import { LinkButton, Text } from '../../../components/ui';
+import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -13,6 +13,8 @@ interface PlansViewProps {
   state: PlanPurchasesState;
   flow: WithdrawalFlow;
   onRetry: () => void;
+  /** Opens the checkout; absent while no plan is on offer (or the person may not buy). */
+  onChoose?: () => void;
 }
 
 /** After a withdrawal: the statement was received, when, that the e-mail is on its way, and the refund. */
@@ -75,6 +77,9 @@ export function PlansView(props: Readonly<PlansViewProps>) {
       </Text>
       <Text>{t('plans.intro')}</Text>
       <Body {...props} />
+      {props.onChoose && props.state.status !== 'loading' ? (
+        <SecondaryButton testID="plans-choose" label={t('plans.choose')} onPress={props.onChoose} />
+      ) : null}
     </View>
   );
 }

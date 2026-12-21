@@ -10,6 +10,7 @@ import {
   type PlanPurchase,
   isWithdrawn,
   lastWithdrawalDay,
+  refundStatusKey,
   sofiaDay,
   whenText,
   withdrawalErrorKey,
@@ -36,6 +37,27 @@ function ActiveDates({
       <Text testID="plan-concluded">
         {fill(t('plans.row.concluded'), { date: formatDate(sofiaDay(purchase.concludedAt), lang) })}
       </Text>
+      {purchase.performedAt ? (
+        <Text testID="plan-right-ended">
+          {fill(t('plans.row.rightEnded'), {
+            date: formatDate(sofiaDay(purchase.performedAt), lang),
+          })}
+        </Text>
+      ) : (
+        <PeriodLine purchase={purchase} t={t} last={last} />
+      )}
+    </>
+  );
+}
+
+/** The last day to withdraw while the right runs, or that the period is over. */
+function PeriodLine({
+  purchase,
+  t,
+  last,
+}: Readonly<{ purchase: PlanPurchase; t: T; last: string }>) {
+  return (
+    <>
       <Text testID={purchase.canWithdraw ? 'plan-last-day' : 'plan-period-over'}>
         {fill(t(purchase.canWithdraw ? 'plans.row.lastDay' : 'plans.row.periodOver'), {
           date: last,
@@ -60,7 +82,31 @@ function WithdrawnDetails({
         {fill(t('plans.row.withdrawnOn'), { when: whenText(withdrawal.receivedAt, lang) })}
       </Text>
       <Text testID="plan-refund">{fill(t('plans.row.refund'), { amount: refund })}</Text>
+      <RefundStatus purchase={purchase} t={t} lang={lang} />
     </>
+  );
+}
+
+/** Where the refund of a withdrawal stands (owed, paid on a date, failed); nothing for a status the app does not know. */
+function RefundStatus({
+  purchase,
+  t,
+  lang,
+}: Readonly<{ purchase: PlanPurchase; t: T; lang: Language }>) {
+  const colors = useColors();
+  const withdrawal = purchase.withdrawal;
+  const key = refundStatusKey(withdrawal?.refundStatus);
+  if (!withdrawal || !key) return null;
+  const paidOn = withdrawal.refundPaidAt ? formatDate(sofiaDay(withdrawal.refundPaidAt), lang) : '';
+  const failed = withdrawal.refundStatus === 'failed';
+  return (
+    <Text
+      testID="plan-refund-status"
+      color={failed ? colors.error : colors.textSecondary}
+      accessibilityRole={failed ? 'alert' : undefined}
+    >
+      {fill(t(key), { date: paidOn })}
+    </Text>
   );
 }
 
