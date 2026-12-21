@@ -26,21 +26,36 @@ keys:
     { property: taxfiller.filing.engine-url, type: url, default: 'http://localhost:8083' }
   FILING_ENGINE_TOKEN_URL:
     {
-      property: taxfiller.filing.reminders.engine-token-url,
+      property:
+        [taxfiller.filing.reminders.engine-token-url, taxfiller.filing.plan-performance.token-url],
       type: url,
       default: 'http://localhost:8081/oauth2/token',
     }
   # P06: the same value as identity-service's (client taxfiller-filing-service); blank = no deadline reminder
   FILING_SERVICE_CLIENT_SECRET:
     {
-      property: taxfiller.filing.reminders.engine-client-secret,
+      property:
+        [
+          taxfiller.filing.reminders.engine-client-secret,
+          taxfiller.filing.plan-performance.client-secret,
+        ],
       type: string,
       default: dev-filing-service-secret,
       secret: true,
     }
   BILLING_URL:
-    { property: taxfiller.filing.slots.billing-url, type: url, default: 'http://localhost:8096' }
+    {
+      property: [taxfiller.filing.slots.billing-url, taxfiller.filing.plan-performance.billing-url],
+      type: url,
+      default: 'http://localhost:8096',
+    }
   FILING_FLAGS_ENABLED: { property: taxfiller.filing.flags.enabled, type: list, default: '' }
+  # V40: the sender that tells billing-service about prepared returns (flag billing.plan_performance); it uses
+  # BILLING_URL, FILING_ENGINE_TOKEN_URL and FILING_SERVICE_CLIENT_SECRET above
+  FILING_PLAN_PERFORMANCE_SENDER_ENABLED:
+    { property: taxfiller.filing.plan-performance.sender-enabled, type: boolean, default: 'true' }
+  FILING_PLAN_PERFORMANCE_INTERVAL_MS:
+    { property: taxfiller.filing.plan-performance.interval-ms, type: int, default: '10000' }
   # V17: the draft purge (flag privacy.draft_purge); the days are proposals for the owner
   FILING_DRAFT_PURGE_ENABLED:
     { property: taxfiller.filing.draft.enabled, type: boolean, default: 'true' }
