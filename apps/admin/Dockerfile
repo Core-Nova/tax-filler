@@ -21,6 +21,9 @@ COPY tsconfig.base.json ./
 COPY packages/api-types/src ./packages/api-types/src
 COPY packages/authz/src ./packages/authz/src
 COPY apps/admin ./apps/admin
+# vite.config.ts reads the coverage minimums (TP03) at config load
+COPY scripts/lib/coverage-thresholds.mjs scripts/lib/coverage-thresholds.d.mts ./scripts/lib/
+COPY docs/engineering/service-types.yaml ./docs/engineering/service-types.yaml
 RUN pnpm --filter @taxfiller/admin build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
