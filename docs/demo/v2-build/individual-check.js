@@ -26,12 +26,17 @@ export async function run() {
     await click('[data-act="iSignup"]');
     ok('sign-up: terms are required', !!main().querySelector('[role="alert"]') && !st().acct);
     await click('[data-ch="isu"][data-arg="terms"]');
-    await click('[data-act="iSignup"]');
-    ok('sign-up: asks for the e-mail code', !!q('#iCodeIn'));
-    await click('[data-act="iCode"]');
-    ok('sign-up: an empty code is refused', !!main().querySelector('[role="alert"]') && !st().acct);
-    await click('[data-act="iDemoCode"]');
-    q('#iCodeIn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(40);
+    ok('sign-up: asks for a password', !!q('#isu-pw') && q('#isu-pw').type === 'password');
+    type('#isu-pw', 'short'); await click('[data-act="iSignup"]');
+    ok('sign-up: a short password is refused', !!main().querySelector('[role="alert"]') && !st().acct && !q('[data-act="iConfirm"]'));
+    type('#isu-pw', 'a long demo phrase');
+    q('#isu-pw').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await sleep(40);
+    ok('sign-up: asks to confirm the e-mail, no account yet', !!q('[data-act="iConfirm"]') && !st().acct && !grp());
+    ok('sign-up: the password is not shown again', !document.body.textContent.includes('a long demo phrase'));
+    ok('sign-up: no e-mailed code', !/\bcode\b/i.test(text()));
+    await click('[data-act="iResend"]');
+    ok('sign-up: sending the e-mail again keeps her on the page', !!q('[data-act="iConfirm"]') && !st().acct);
+    await click('[data-act="iConfirm"]');
     const g = grp();
     ok('sign-up: account and client record', st().acct && !!g && G[g].st === 'prospect');
     ok('sign-up: the firm sees a self sign-up enquiry', RX.enq.some(e => e.g === g && /sign-up/i.test(e.src)));
@@ -170,7 +175,7 @@ export async function runRefund() {
   const tick = k => click(`[data-ch="iq"][data-arg="${k}"]`);
   try {
     await click('#side .demo [data-go="portal-me"]');
-    await click('[data-ch="isu"][data-arg="terms"]'); await click('[data-act="iSignup"]'); await click('[data-act="iDemoCode"]'); await click('[data-act="iCode"]');
+    await click('[data-ch="isu"][data-arg="terms"]'); await click('[data-act="iSignup"]'); await click('[data-act="iConfirm"]');
     const g = Object.keys(G).find(k => G[k].n === 'Елена Маринова'); const req = () => RX.req.find(r => r.g === g);
     await go('portal-me-form-2'); await tick('inc|rent'); await tick('inc|div');
     await go('portal-me-form-4'); await tick('rel|don');

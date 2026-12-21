@@ -2973,9 +2973,10 @@ document.addEventListener('keydown', e => {
    Routes: portal-me-<page>. State: S.ind. Steps the firm or the calendar
    would take are dashed "Demo" buttons (ACT.iFirm).
    ===================================================================== */
+const IPW_MIN = 10; /* the app's own rule for passwords */
 const IND_NAME = 'Елена Маринова';
 const NEV = [
-  ['sec', 'Sign-in and security', 'Codes and new sign-ins. Always by e-mail.'],
+  ['sec', 'Sign-in and security', 'New sign-ins and password changes. Always by e-mail.'],
   ['msg', 'Message from your accountant', 'A reply or a question in Messages.'],
   ['doc', 'A document is needed', 'Your list, a file we could not read, a document that is now available.'],
   ['rem', 'Reminders', 'When something has waited for you for 3 days.'],
@@ -2987,8 +2988,8 @@ const NCH = ['In app', 'E-mail', 'Push', 'Viber', 'SMS'];
 const NSHORT = { msg: 'you have a new message in your portal', doc: 'we need a document from you', rem: 'something is waiting for you in your portal', sign: 'there is something for you to sign', ret: 'there is news about your tax return', inv: 'you have a new invoice or receipt' };
 S.pp = 'co';
 S.ind = {
-  acct: false, step: 'public', g: '', e: '', code: '', err: null, sec: 1, qSent: false, qEdit: false, qAt: '', docs: {}, other: 0, jan: false, rej: false, reminded: false,
-  nraPaid: false, quiet: true, ntf: [], sign: { name: '', agree: false }, su: { name: IND_NAME, mail: 'elena@example.com', terms: false, news: false },
+  acct: false, step: 'public', g: '', e: '', err: null, sec: 1, qSent: false, qEdit: false, qAt: '', docs: {}, other: 0, jan: false, rej: false, reminded: false,
+  nraPaid: false, quiet: true, ntf: [], sign: { name: '', agree: false }, su: { name: IND_NAME, mail: 'elena@example.com', pw: 'correct horse battery', terms: false, news: false },
   q: { name: IND_NAME, egn: '•••••• 4321', addr: 'София, ж.к. Примерен, бл. 1', phone: '+359 88 000 0000', res: 'yes', inc: ['emp', 'rent', 'div'], empN: '1', rentTo: 'person', rentCo: 'no', divFrom: ['abroad'], gap: 'no', rel: ['kids', 'don'], kidsN: '1', kidsOther: 'no', donTo: 'Фондация „Пример“', iban: '', idPhoto: false, pep: '', true: false },
   ns: Object.fromEntries(NEV.map(([k]) => [k, { 'In app': true, 'E-mail': true, Push: ['msg', 'doc', 'sign', 'ret'].includes(k), Viber: ['rem', 'ret'].includes(k), SMS: false }])),
 };
@@ -3195,16 +3196,17 @@ IP.public = () => {
     <div class="panel stack"><h2 class="h2">Start now</h2>${iErrHtml()}
       <label class="field"><span>Your name</span><input class="in" id="isu-name" type="text" autocomplete="name" value="${esc(su.name)}"></label>
       <label class="field"><span>E-mail</span><input class="in" id="isu-mail" type="email" autocomplete="email" value="${esc(su.mail)}"></label>
+      <label class="field"><span>Password</span><input class="in" id="isu-pw" type="password" autocomplete="new-password" aria-describedby="isu-pw-hint" value="${esc(su.pw)}"><span class="small muted" id="isu-pw-hint">At least ${IPW_MIN} characters. A long phrase beats a complex password. The demo has filled one in.</span></label>
       <label class="check"><input type="checkbox" data-ch="isu" data-arg="terms" ${su.terms ? 'checked' : ''}><span>I accept the terms and I have read the privacy notice.</span></label>
       <label class="check"><input type="checkbox" data-ch="isu" data-arg="news" ${su.news ? 'checked' : ''}><span>Send me tax deadlines and news (optional).</span></label>
-      <div><button class="btn pri" data-act="iSignup">Create my account</button></div><span class="small muted">No password. We e-mail you a code each time you sign in.</span></div></div>`;
+      <div><button class="btn pri" data-act="iSignup">Create my account</button></div><span class="small muted">We e-mail you a link to confirm your address. After that you sign in with your e-mail and password.</span></div></div>`;
 };
-IP.code = () => {
+IP.verify = () => {
   const m = S.ind.su.mail;
-  return `<div class="head"><div><p class="sub small mono" style="margin:0">${esc(S.brand.slug)}</p><h1 class="h1">Check your e-mail</h1><p class="sub">We sent a 6-digit code to ${esc(m)}. It works for 10 minutes.</p></div></div>
-    <div class="cols"><div class="panel stack">${iErrHtml()}<label class="field"><span>Code from the e-mail</span><input class="in mono" id="iCodeIn" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" value="${esc(S.ind.code)}"></label>
-      <div class="row"><button class="btn pri" data-act="iCode">Confirm</button><button class="btn sim" title="Demo only: fills in the code from the e-mail" data-act="iDemoCode">Use the code from the e-mail</button><button class="btn ghost" data-act="iBackSignup">Change the e-mail</button></div></div>
-    <div class="panel stack" style="gap:8px"><span class="small muted">Demo: the e-mail that arrived</span><div class="ipv"><span class="small muted">From: Кантора „Пример“ &lt;${esc(S.brand.sender)}&gt; · To: ${esc(m)}</span><b>Your code for Кантора „Пример“</b><p>Your code is <b class="mono">482 913</b>. It works for 10 minutes.</p><p class="small muted">If you did not ask for it, ignore this e-mail.</p></div></div></div>`;
+  return `<div class="head"><div><p class="sub small mono" style="margin:0">${esc(S.brand.slug)}</p><h1 class="h1">Confirm your e-mail</h1><p class="sub">We sent a link to ${esc(m)}. Open it to confirm the address and finish your account. The link works once, for 24 hours.</p></div></div>
+    <div class="cols"><div class="panel stack"><h2 class="h2">Nothing arrived?</h2><span class="small">Look in the spam folder first. The e-mail comes from ${esc(S.brand.sender)}.</span>
+      <div class="row"><button class="btn" data-act="iResend">Send the e-mail again</button><button class="btn ghost" data-act="iBackSignup">Change the e-mail</button></div></div>
+    <div class="panel stack" style="gap:8px"><span class="small muted">Demo: the e-mail that arrived</span><div class="ipv"><span class="small muted">From: Кантора „Пример“ &lt;${esc(S.brand.sender)}&gt; · To: ${esc(m)}</span><b>Confirm your e-mail for Кантора „Пример“</b><p>Hello ${esc(S.ind.su.name.trim().split(' ')[0])}, one step is left: confirm that this address is yours.</p><div><button class="btn pri" data-act="iConfirm">Confirm my e-mail</button></div><p class="small muted">If you did not create this account, ignore this e-mail.</p></div></div></div>`;
 };
 IP.home = () => {
   const todo = iTodos(); const first = todo[0]; const rest = todo.slice(1); const n = S.ind.ntf.slice(0, 3);
@@ -3318,13 +3320,13 @@ IP.account = () => {
   const s = S.ind; const q = s.q;
   return `<div class="head"><div>${icrumb('Your details')}<p class="sub">What we hold about you, how you sign in, and your consents.</p></div></div>
     <div class="cols"><div class="panel stack"><div class="row between"><h2 class="h2">You</h2>${iAppr() ? '' : '<button class="btn sm" data-go="portal-me-form-1">Change</button>'}</div><dl class="kv small"><dt>Name</dt><dd>${esc(q.name)}</dd><dt>ЕГН</dt><dd class="mono">${esc(q.egn)}</dd><dt>Address</dt><dd>${esc(q.addr)}</dd><dt>Phone</dt><dd>${esc(q.phone)}</dd><dt>E-mail</dt><dd>${esc(s.su.mail)}</dd><dt>Refund account</dt><dd class="mono">${esc(q.iban.trim() || '—')}</dd></dl></div>
-    <div class="panel stack"><h2 class="h2">Sign-in and security</h2><dl class="kv small"><dt>How you sign in</dt><dd>A code by e-mail, no password</dd><dt>Last sign-in</dt><dd>Today, this device</dd></dl><div><button class="btn" data-act="signOut">Sign out on other devices</button></div></div></div>
+    <div class="panel stack"><h2 class="h2">Sign-in and security</h2><dl class="kv small"><dt>How you sign in</dt><dd>E-mail and password</dd><dt>E-mail</dt><dd>Confirmed</dd><dt>Last sign-in</dt><dd>Today, this device</dd></dl><div><button class="btn" data-act="signOut">Sign out on other devices</button></div></div></div>
     <div class="cols"><div class="panel stack"><h2 class="h2">Consents</h2><dl class="kv small"><dt>Terms and privacy notice</dt><dd>Accepted on 3 Dec 2026</dd><dt>Power of attorney for the NRA</dt><dd>${iPoaRec() && ['signed', 'active'].includes(iPoaRec().st) ? 'Signed. You can withdraw it in Messages.' : 'Not signed yet'}</dd></dl><label class="row between check"><span>Tax deadlines and news by e-mail</span><input type="checkbox" class="toggle" data-ch="isu" data-arg="news" ${s.su.news ? 'checked' : ''}></label></div>
     <div class="panel stack"><h2 class="h2">Your data</h2><span class="small">You can get a copy of everything we hold. If you close your account, the firm keeps the tax documents for as long as the law requires [verify] and deletes the rest.</span><div class="row"><button class="btn" data-act="iData" data-arg="copy">Get a copy of my data</button><button class="btn danger" data-act="iData" data-arg="close">Close my account</button></div></div></div>`;
 };
 PR.me = () => {
   const [, , page, a] = route().split('-');
-  if (!S.ind.acct) return S.ind.step === 'code' ? IP.code() : IP.public();
+  if (!S.ind.acct) return S.ind.step === 'verify' ? IP.verify() : IP.public();
   return (IP[page] || IP.home)(a);
 };
 R.portal = (sub, arg) => { S.pp = sub === 'me' ? 'ind' : 'co'; return (PR[sub] || PR.home)(arg); };
@@ -3385,16 +3387,16 @@ function iFacts() {
 }
 Object.assign(ACT, {
   iSignup: () => {
-    const su = S.ind.su; const miss = [!su.name.trim() && 'your name', !/^\S+@\S+\.\S+$/.test(su.mail.trim()) && 'a valid e-mail', !su.terms && 'the terms and the privacy notice'].filter(Boolean);
+    const su = S.ind.su; const miss = [!su.name.trim() && 'your name', !/^\S+@\S+\.\S+$/.test(su.mail.trim()) && 'a valid e-mail', su.pw.length < IPW_MIN && 'a password of at least ' + IPW_MIN + ' characters', !su.terms && 'the terms and the privacy notice'].filter(Boolean);
     if (miss.length) { iErr('Still needed: ' + miss.join(', ') + '.'); return; }
-    S.ind.err = null; S.ind.step = 'code'; say('Code sent to ' + su.mail.trim());
+    S.ind.err = null; S.ind.step = 'verify'; say('Confirmation e-mail sent to ' + su.mail.trim());
   },
   iBackSignup: () => { S.ind.step = 'public'; S.ind.err = null; },
-  iDemoCode: () => { S.ind.code = '482 913'; S.ind.err = null; },
-  iCode: () => {
-    if (S.ind.code.replace(/\D/g, '') !== '482913') { iErr(S.ind.code.trim() ? 'That code is not right. Check the e-mail and try again.' : 'Type the 6-digit code from the e-mail.'); return; }
-    S.ind.err = null; iCreateClient();
-    notify('sec', 'Welcome to Кантора „Пример“', 'Your account is ready. You sign in with a code we e-mail you; there is no password.', 'portal-me-home');
+  iResend: () => { say('Sent again to ' + S.ind.su.mail.trim()); },
+  iConfirm: () => {
+    if (S.ind.acct || S.ind.step !== 'verify') return;
+    S.ind.err = null; S.ind.su.pw = ''; iCreateClient();
+    notify('sec', 'Welcome to Кантора „Пример“', 'Your e-mail is confirmed and your account is ready. You sign in with your e-mail and password.', 'portal-me-home');
     firmFeed('New sign-up from the public page: ' + G[S.ind.g].n + ' (personal tax return)');
     say('Welcome, ' + iFirst() + '. Your account is ready.'); location.hash = 'portal-me-home';
   },
@@ -3523,17 +3525,17 @@ document.addEventListener('input', e => {
   if (t.dataset.iq) s.q[t.dataset.iq] = t.value;
   if (t.id === 'isu-name') s.su.name = t.value;
   if (t.id === 'isu-mail') s.su.mail = t.value;
-  if (t.id === 'iCodeIn') s.code = t.value;
+  if (t.id === 'isu-pw') s.su.pw = t.value;
   if (t.id === 'iSignName') s.sign.name = t.value;
 });
 /* Enter in a single-line field does what the button next to it does. */
-const IENTER = { iCodeIn: 'iCode', 'isu-name': 'iSignup', 'isu-mail': 'iSignup', iSignName: 'iSign' };
+const IENTER = { 'isu-name': 'iSignup', 'isu-mail': 'iSignup', 'isu-pw': 'iSignup', iSignName: 'iSign' };
 document.addEventListener('keydown', e => {
   const act = e.key === 'Enter' && e.target && IENTER[e.target.id]; if (!act) return;
   const b = document.querySelector('#main [data-act="' + act + '"]'); if (b) { e.preventDefault(); b.click(); }
 });
 DECISIONS.push(
-  ['New in v2', 'A private person signs up alone', 'The firm’s public page creates the account and the enquiry in one step, with no invite. Sign-in is a code by e-mail; there is no password to forget.', 'portal-me'],
+  ['New in v2', 'A private person signs up alone', 'The firm’s public page creates the account and the enquiry in one step, with no invite. She gets a normal account: a password and a confirmed e-mail, the same sign-in as every other portal contact.', 'portal-me'],
   ['New in v2', 'The questionnaire builds the document list', 'Each answer opens only its follow-ups, and every document on the list says why it is needed and where to get it. Documents that do not exist yet are shown with their date.', 'portal-me-form'],
   ['New in v2', 'The client approves a plain summary before filing', 'Income by source, reliefs and the result in one table; the full return is one click away. Nothing is filed without her approval.', 'portal-me-return'],
   ['New in v2', 'Viber and SMS carry no names and no amounts', 'They can be read on a locked screen, so they say only that something is waiting, with a link. E-mail and the portal carry the detail, and every notification shows how it was sent.', 'portal-me-notifications'],

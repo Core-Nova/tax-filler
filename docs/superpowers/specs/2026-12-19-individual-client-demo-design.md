@@ -52,7 +52,9 @@ show a prospect or the team: the onboarding questionnaire, sending documents, no
 Home shows a stepper with the stage she is at, one "Do this next", and what the firm is doing meanwhile.
 
 1. **Sign up** (public page of the firm): what the firm does for private people, the fee from, then name,
-   e-mail, consent to the terms and privacy notice, a code by e-mail (two-step sign-in).
+   e-mail, a password, consent to the terms and privacy notice, then a link by e-mail that confirms the
+   address. (First built with an e-mailed code and no password; the owner chose a normal account on
+   2026-12-21, the sign-in every portal contact already has.)
 2. **Questionnaire**, five short sections, saved as she goes, each answer opening only its follow-ups:
    about you (ЕГН masked, address, phone), income in 2026 (employment, freelance, rent, sale of property or
    shares, dividends and interest, foreign income), social security as a self-insured person, reliefs

@@ -78,8 +78,9 @@ more ways to work without leaving the page:
 "Demo · view as" has a third choice, **Individual**: Елена Маринова, a private person who wants her 2026 annual
 return done. Her journey is clickable from start to end, and the firm side follows every step:
 
-1. She signs up alone on the firm's public page (name, e-mail, consent, a code by e-mail; no password). The
-   firm gets an enquiry and a prospect.
+1. She signs up alone on the firm's public page (name, e-mail, a password, consent), then confirms
+   her e-mail from a link: a normal account, as the owner decided on 2026-12-21. The firm gets an enquiry and a
+   prospect.
 2. A questionnaire in five sections; each answer opens only its follow-ups, and required answers are checked.
 3. Her document list is built from the answers, each item with why it is needed and where to get it. She
    uploads, says "I don't have this" or asks; documents issued in January show as not available yet.
