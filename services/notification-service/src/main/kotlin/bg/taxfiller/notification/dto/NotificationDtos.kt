@@ -169,3 +169,45 @@ data class FirmDefaultsDto(
 data class FirmDefaultsUpdateDto(
     val settings: List<SettingChangeDto> = emptyList(),
 )
+
+/** One channel of a sent notice: how its delivery stands (`scheduled`, `sent`, `failed`, ...) and since when. Codes only. */
+data class SentChannelDto(
+    val channel: String,
+    val status: String,
+    val at: Instant,
+)
+
+/** One notice the caller was sent (AF61): the key, when it was first made, whether the in-app copy was read, the app path and its channels. */
+data class SentItemDto(
+    val eventId: String,
+    val eventKey: String,
+    val at: Instant,
+    val readAt: Instant?,
+    val link: String,
+    val channels: List<SentChannelDto>,
+)
+
+/** `GET /v1/notifications/sent`. */
+data class SentDto(
+    val items: List<SentItemDto>,
+)
+
+/** One catalogue key as the portal's Notifications page shows it: texts in the asked language and each channel's default. */
+data class CatalogueKeyDto(
+    val key: String,
+    val label: String,
+    val title: String,
+    val body: String,
+    val smsText: String?,
+    val channels: CatalogueChannelsDto,
+)
+
+/** The allowed channels of a key with their default; a channel the key does not allow is left out. */
+data class CatalogueChannelsDto(
+    val defaults: Map<String, Boolean>,
+)
+
+/** `GET /v1/notifications/catalogue`. */
+data class CatalogueDto(
+    val keys: List<CatalogueKeyDto>,
+)

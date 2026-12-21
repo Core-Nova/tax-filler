@@ -1,5 +1,8 @@
 package bg.taxfiller.notification.mapper
 
+import bg.taxfiller.notification.dto.CatalogueChannelsDto
+import bg.taxfiller.notification.dto.CatalogueDto
+import bg.taxfiller.notification.dto.CatalogueKeyDto
 import bg.taxfiller.notification.dto.ChannelDeliveryDto
 import bg.taxfiller.notification.dto.ChannelStateDto
 import bg.taxfiller.notification.dto.DeviceDto
@@ -9,9 +12,13 @@ import bg.taxfiller.notification.dto.NotificationSettingDto
 import bg.taxfiller.notification.dto.PreferencesDto
 import bg.taxfiller.notification.dto.PreferencesUpdateDto
 import bg.taxfiller.notification.dto.QuietHoursDto
+import bg.taxfiller.notification.dto.SentChannelDto
+import bg.taxfiller.notification.dto.SentDto
+import bg.taxfiller.notification.dto.SentItemDto
 import bg.taxfiller.notification.dto.SettingChangeDto
 import bg.taxfiller.notification.model.AccountPreferences
 import bg.taxfiller.notification.model.CatalogueEntry
+import bg.taxfiller.notification.model.CatalogueListing
 import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.ChannelKey
 import bg.taxfiller.notification.model.ChannelSetting
@@ -23,6 +30,7 @@ import bg.taxfiller.notification.model.PreferenceChange
 import bg.taxfiller.notification.model.PreferenceRejectedException
 import bg.taxfiller.notification.model.PreferencesView
 import bg.taxfiller.notification.model.QuietHours
+import bg.taxfiller.notification.model.SentNotice
 import bg.taxfiller.notification.model.TemplateLocale
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -123,6 +131,37 @@ class NotificationDtoMapper {
             createdAt = delivery.createdAt,
             readAt = delivery.readAt,
             audience = notice.updateAudience?.code ?: InboxItemDto.ALL_ONLY,
+        )
+
+    fun toDto(notices: List<SentNotice>): SentDto =
+        SentDto(
+            notices.map { notice ->
+                SentItemDto(
+                    notice.eventId.toString(),
+                    notice.eventKey,
+                    notice.at,
+                    notice.readAt,
+                    notice.path,
+                    notice.channels.map { SentChannelDto(it.channel.code, it.status.code, it.at) },
+                )
+            },
+        )
+
+    fun toCatalogueDto(listings: List<CatalogueListing>): CatalogueDto =
+        CatalogueDto(
+            listings.map {
+                CatalogueKeyDto(
+                    it.entry.key,
+                    it.label,
+                    it.text.title,
+                    it.text.body,
+                    it.smsText,
+                    CatalogueChannelsDto(
+                        it.entry.defaults.entries
+                            .associate { (channel, on) -> channel.code to on },
+                    ),
+                )
+            },
         )
 
     private companion object {

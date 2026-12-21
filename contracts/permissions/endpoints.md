@@ -849,6 +849,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/notifications/devices` | `account.manage` (in person) | @Requires |
 | POST | `/v1/notifications/devices` | `account.manage` (in person) | @Requires |
 | DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/sent` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/catalogue` | `account.manage` (in person) | @Requires |
 | GET | `/v1/notifications/inbox` | `account.manage` (in person) | @Requires |
 | POST | `/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
@@ -1012,6 +1014,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{country}/{year}/documents/required` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/documents/fields/{docType}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/deadlines` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/payment` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/missing` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |

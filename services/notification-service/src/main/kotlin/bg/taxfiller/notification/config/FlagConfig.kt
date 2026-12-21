@@ -96,6 +96,25 @@ class AdminTemplatesFlagGate(
     }
 }
 
+/**
+ * `portal.notices_page` off: the portal's Notifications page routes (`/v1/notifications/sent` and `/catalogue`, AF61)
+ * answer 404, before the access check. The flag is targeted by the token's firm when it has one.
+ */
+class NoticesPageFlagGate(
+    private val flags: FeatureFlags,
+) : HandlerInterceptor {
+    override fun preHandle(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        handler: Any,
+    ): Boolean {
+        val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
+        val firm = principal?.let { FirmClaims.firmClaim(it) }
+        if (!flags.enabled(FeatureFlags.NOTICES_PAGE, firm)) throw NotFoundException()
+        return true
+    }
+}
+
 /** The flag `firm.notifications`: the configured snapshot, the OpenFeature client over it and the route gate. */
 @Configuration
 class FlagConfig {
@@ -122,6 +141,17 @@ class FlagConfig {
                 registry
                     .addInterceptor(NotificationsFlagGate(flags))
                     .addPathPatterns("/v1/notifications/**")
+                    .order(Ordered.HIGHEST_PRECEDENCE)
+            }
+        }
+
+    @Bean
+    fun noticesPageFlagGate(flags: FeatureFlags): WebMvcConfigurer =
+        object : WebMvcConfigurer {
+            override fun addInterceptors(registry: InterceptorRegistry) {
+                registry
+                    .addInterceptor(NoticesPageFlagGate(flags))
+                    .addPathPatterns("/v1/notifications/sent", "/v1/notifications/catalogue")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }

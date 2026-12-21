@@ -429,6 +429,9 @@ class AccountEventsTest {
                 "delegation.granted_delegate",
                 "delegation.revoked",
                 "delegation.revoked_delegate",
+                // AF61: filing-service tells the person that a return was filed
+                "case.tax_to_pay",
+                "case.refund_due",
             )
         val refs = mapOf("documentId" to UUID.randomUUID().toString(), "grantId" to UUID.randomUUID().toString())
         keys.flatMap { entry -> TemplateLocale.entries.map { renderer.render(cat, entry, it, refs) } }.forEach { notice ->

@@ -657,3 +657,161 @@ notices:
         title: 'A yearly renewal draft is ready',
         body: 'A client engagement ends soon. Review the draft, change the fees and send it.',
       }
+
+  # AF61 (individual client journey). A key nobody sends does nothing, so none of these has a flag of its own: the sender
+  # (practice-, work-, billing-, filing-service) is behind its own flag. SMS is never offered; Viber only where the person
+  # opts in, off by default. Wording is neutral: no names, no amounts, no rates, no dates.
+
+  # practice-service: a self sign-up became a prospect of the firm (`updates: clients`).
+  practice.lead.self_signup:
+    audience: member
+    updates: clients
+    label: { bg: 'Нов потенциален клиент', en: 'New prospect' }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/clients/{clientId}
+    bg:
+      {
+        title: 'Има нов потенциален клиент',
+        body: 'Някой се регистрира през страницата на кантората. Отворете профила, за да продължите.',
+      }
+    en:
+      {
+        title: 'You have a new prospect',
+        body: 'Someone signed up through your firm page. Open the profile to carry on.',
+      }
+
+  # practice-service: a fee agreement or a power of attorney was sent to the client's contact.
+  practice.proposal.to_sign:
+    audience: contact
+    label: { bg: 'Документ за подпис', en: 'Document to sign' }
+    channels: { in_app: true, push: true, email: true }
+    link: /portal/proposals/{proposalId}
+    bg:
+      {
+        title: 'Имате документ за подпис',
+        body: 'Счетоводната кантора ви изпрати документ. Влезте, за да го прегледате и подпишете.',
+      }
+    en:
+      {
+        title: 'You have a document to sign',
+        body: 'Your accounting firm sent you a document. Sign in to review and sign it.',
+      }
+
+  # work-service: the firm rejected a file that was uploaded for a line of a request.
+  work.request.item_rejected:
+    audience: contact
+    label: { bg: 'Върнат файл', en: 'File sent back' }
+    channels: { in_app: true, push: true, email: true }
+    link: /portal/requests/{requestId}
+    bg:
+      {
+        title: 'Файл ви е върнат',
+        body: 'Счетоводната кантора не прие качен файл. Влезте, за да видите защо и да качите нов.',
+      }
+    en:
+      {
+        title: 'A file was sent back',
+        body: 'Your accounting firm could not accept an uploaded file. Sign in to see why and upload another.',
+      }
+
+  # work-service: weekly while required lines of a return request are still needed.
+  work.request.missing:
+    audience: contact
+    label: { bg: 'Липсващи документи', en: 'Documents still missing' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/requests/{requestId}
+    bg:
+      {
+        title: 'Още чакаме документи от вас',
+        body: 'Някои нужни документи още липсват. Влезте, за да ги добавите или да отбележите, че ги нямате.',
+      }
+    en:
+      {
+        title: 'We are still waiting for documents',
+        body: 'Some required documents are still missing. Sign in to add them or say you do not have them.',
+      }
+
+  # work-service: a line marked "not available yet" reached its date.
+  work.request.item_available:
+    audience: contact
+    label: { bg: 'Документ вече може да се качи', en: 'Document can be uploaded now' }
+    channels: { in_app: true, push: true, email: true }
+    link: /portal/requests/{requestId}
+    bg:
+      {
+        title: 'Време е за документ, който чакахте',
+        body: 'Отбелязахте, че документ ще е наличен по-късно. Влезте, за да го качите.',
+      }
+    en:
+      {
+        title: 'A document you were waiting for is due',
+        body: 'You said a document would be available later. Sign in to upload it.',
+      }
+
+  # work-service: the job moved to filed.
+  work.return.filed:
+    audience: contact
+    label: { bg: 'Декларацията е подадена', en: 'Return filed' }
+    channels: { in_app: true, push: true, email: true, viber: false }
+    link: /portal/return
+    bg:
+      {
+        title: 'Декларацията ви е подадена',
+        body: 'Счетоводната кантора подаде декларацията ви. Влезте, за да видите какво следва.',
+      }
+    en:
+      {
+        title: 'Your return has been filed',
+        body: 'Your accounting firm filed your return. Sign in to see what comes next.',
+      }
+
+  # billing-service: a firm invoice was issued to the client.
+  billing.invoice.issued:
+    audience: contact
+    label: { bg: 'Нова фактура', en: 'New invoice' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/invoices/{invoiceId}
+    bg:
+      {
+        title: 'Имате нова фактура',
+        body: 'Счетоводната кантора ви издаде фактура. Влезте, за да я видите и платите.',
+      }
+    en:
+      {
+        title: 'You have a new invoice',
+        body: 'Your accounting firm issued you an invoice. Sign in to see and pay it.',
+      }
+
+  # filing-service: the return was filed and there is something to pay. Told to the person's own account (no firm).
+  case.tax_to_pay:
+    audience: account
+    label: { bg: 'Декларацията е подадена, има плащане', en: 'Return filed, payment due' }
+    channels: { in_app: true, push: true, email: true, viber: false }
+    link: /return
+    bg:
+      {
+        title: 'Декларацията е подадена',
+        body: 'Има плащане по нея. Отворете приложението, за да видите как се плаща.',
+      }
+    en:
+      {
+        title: 'Your return was filed',
+        body: 'There is a payment to make. Open the app to see how to pay.',
+      }
+
+  # filing-service: the return was filed and a refund is due. Told to the person's own account (no firm).
+  case.refund_due:
+    audience: account
+    label: { bg: 'Декларацията е подадена, има възстановяване', en: 'Return filed, refund due' }
+    channels: { in_app: true, push: true, email: true }
+    link: /return
+    bg:
+      {
+        title: 'Декларацията е подадена',
+        body: 'Очаква се възстановяване. Отворете приложението, за да видите подробностите.',
+      }
+    en:
+      {
+        title: 'Your return was filed',
+        body: 'A refund is expected. Open the app to see the details.',
+      }

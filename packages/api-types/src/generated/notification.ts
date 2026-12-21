@@ -252,6 +252,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was sent to the caller, newest first, one item per command
+         * @description Behind the flag `portal.notices_page`: off, 404. Groups the caller's delivery records by command: `eventId`,
+         *     the key, `at` (when the first channel was planned), `readAt` (the in-app copy, null until read: marked with
+         *     `POST /v1/notifications/inbox/{id}/read`), `link` (the app path, filled from the command's ids; the audience's
+         *     home when one is missing) and every channel with its delivery status and the time of that status. Delivery
+         *     records hold no text and no address, so neither does this answer; the text of a key is `GET /v1/notifications/catalogue`.
+         *     Paging: pass the `at` of the last item as `before` to get the next page (items first made before it). Keys the
+         *     catalogue no longer has are left out. `limit` 1 to 100, default 50 (larger values are cut to 100).
+         */
+        get: operations["listSentNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The catalogue keys of one portal audience with their texts and channel defaults
+         * @description Behind the flag `portal.notices_page`: off, 404. For any signed-in account (the owner in person). `audience` is
+         *     `contact` (a client's portal contact) or `account` (a person's own account); `member` or anything else answers
+         *     400 `validation_failed` (`unsupported_audience`), so a contact or an account never receives member-only keys.
+         *     `locale` is `bg` (default) or `en` (`unsupported_locale`). `title` and `body` are the notice text, `label` the
+         *     name on the settings screen, `smsText` the one line SMS and Viber carry with a link to the audience's home (null
+         *     for a key that allows neither), `channels.defaults` the channels the key allows with their default. Fixed text:
+         *     no names, no amounts.
+         */
+        get: operations["listNotificationCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notifications/inbox": {
         parameters: {
             query?: never;
@@ -761,6 +813,48 @@ export interface components {
         };
         Inbox: {
             items: components["schemas"]["InboxItem"][];
+        };
+        SentChannel: {
+            /** @enum {string} */
+            channel: "email" | "push" | "sms" | "viber" | "in_app";
+            /** @enum {string} */
+            status: "scheduled" | "sending" | "retrying" | "sent" | "failed" | "dead" | "skipped" | "held";
+            /**
+             * Format: date-time
+             * @description When the delivery last changed
+             */
+            at: string;
+        };
+        SentItem: {
+            /** Format: uuid */
+            eventId: string;
+            eventKey: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            readAt?: string | null;
+            /** @description App path to open */
+            link: string;
+            channels: components["schemas"]["SentChannel"][];
+        };
+        SentList: {
+            items: components["schemas"]["SentItem"][];
+        };
+        NoticeCatalogueKey: {
+            key: string;
+            label: string;
+            title: string;
+            body: string;
+            smsText?: string | null;
+            channels: {
+                /** @description Each channel the key allows with its default (`email`, `push`, `sms`, `viber`, `in_app`) */
+                defaults: {
+                    [key: string]: boolean;
+                };
+            };
+        };
+        NoticeCatalogue: {
+            keys: components["schemas"]["NoticeCatalogueKey"][];
         };
         MessageExport: {
             messages: {
@@ -1379,6 +1473,61 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listSentNotifications: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description An instant (ISO 8601, UTC); a value that is not one answers 400 `validation_failed` (`invalid_before`) */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sent notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listNotificationCatalogue: {
+        parameters: {
+            query: {
+                audience: "contact" | "account";
+                locale?: "bg" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeCatalogue"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];

@@ -39,6 +39,7 @@ import bg.taxfiller.notification.metrics.MicrometerNoticeMetrics
 import bg.taxfiller.notification.model.FeatureFlags
 import bg.taxfiller.notification.model.NoticeMetrics
 import bg.taxfiller.notification.model.SuppressionGate
+import bg.taxfiller.notification.model.TextTemplates
 import bg.taxfiller.notification.model.TokenCipher
 import bg.taxfiller.notification.repository.CatalogueRepository
 import bg.taxfiller.notification.repository.ClasspathCatalogueRepository
@@ -70,6 +71,7 @@ import bg.taxfiller.notification.service.FirmDefaultsService
 import bg.taxfiller.notification.service.FirmScopeReader
 import bg.taxfiller.notification.service.InboxService
 import bg.taxfiller.notification.service.LinkBuilder
+import bg.taxfiller.notification.service.NoticeCatalogueService
 import bg.taxfiller.notification.service.NoticeContext
 import bg.taxfiller.notification.service.NoticeRenderer
 import bg.taxfiller.notification.service.NoticeRequestService
@@ -79,6 +81,7 @@ import bg.taxfiller.notification.service.PreferenceReader
 import bg.taxfiller.notification.service.PreferenceService
 import bg.taxfiller.notification.service.PushReceiptService
 import bg.taxfiller.notification.service.RetryPolicy
+import bg.taxfiller.notification.service.SentService
 import bg.taxfiller.notification.service.TemplateRenderer
 import bg.taxfiller.notification.service.channel.ChannelAdapter
 import bg.taxfiller.notification.service.channel.EmailChannel
@@ -411,6 +414,21 @@ class NoticeConfig {
         renderer: NoticeRenderer,
         mapper: NoticeMapper,
     ): InboxService = InboxService(context, renderer, mapper)
+
+    @Bean
+    fun sentService(
+        context: NoticeContext,
+        renderer: NoticeRenderer,
+        mapper: NoticeMapper,
+    ): SentService = SentService(context, renderer, mapper)
+
+    @Bean
+    fun noticeCatalogueService(
+        catalogue: CatalogueRepository,
+        renderer: NoticeRenderer,
+        texts: TextTemplates,
+        links: LinkBuilder,
+    ): NoticeCatalogueService = NoticeCatalogueService(catalogue, renderer, texts, links)
 
     @Bean
     fun notifyRequestedListener(

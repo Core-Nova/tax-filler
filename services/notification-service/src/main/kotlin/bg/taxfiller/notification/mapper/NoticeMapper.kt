@@ -87,7 +87,8 @@ class NoticeMapper(
 
     fun toModel(row: DeviceTokenEntity): DeviceToken = DeviceToken(row.id, row.accountId, row.platform, row.registeredAt, row.lastSeenAt)
 
-    private fun refsOf(raw: String): Map<String, String> = json.readValue(raw, REFS)
+    /** The ids a delivery row kept (its `refs` column). */
+    fun refsOf(raw: String): Map<String, String> = json.readValue(raw, REFS)
 
     private companion object {
         val REFS = object : TypeReference<Map<String, String>>() {}

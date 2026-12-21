@@ -37,7 +37,7 @@ catalogue/     notifications.yaml: every event key of notify.requested (AX11, se
 ```
 
 AX11 added `controller/NotificationController`, `service/` `NoticeRequestService`, `DeliveryService`,
-`PreferenceService`, `DeviceTokenService`, `InboxService`, `CatalogueLinter`, `service/channel/` (one adapter per
+`PreferenceService`, `DeviceTokenService`, `InboxService`, `SentService`, `NoticeCatalogueService`, `CatalogueLinter`, `service/channel/` (one adapter per
 channel), `client/` `PushSender` (`ExpoPushSender`), `SmsSender`, `ViberSender`, `RecipientDirectory`,
 `crypto/AesGcmTokenCipher`, `event/NotifyRequestedListener` and `repository/` for preferences, devices and deliveries.
 
@@ -103,6 +103,20 @@ Catalogue entries can say `urgent: true` or `mention: true`.
 Every member key says `updates: team` or `updates: clients` (AF45): the tab of the firm's Updates the in-app notice is listed
 under; the inbox item carries it as `audience` (`all` for a key with none). `CatalogueTest` checks that no member key lacks it. Tests: `DeliveryPolicyTest`, `ControlsRoutingTest`,
 `ControlsApiTest`, `DailyDigestTest`, `CountsParamTest`.
+
+The nine keys of the individual client journey (AF61: `practice.lead.self_signup`, `practice.proposal.to_sign`,
+`work.request.item_rejected`, `work.request.missing`, `work.request.item_available`, `work.return.filed`,
+`billing.invoice.issued`, `case.tax_to_pay`, `case.refund_due`) are catalogue entries like the others and have no flag of their own
+(a key nobody sends does nothing). SMS and Viber carry only the fixed `notice` line of `catalogue/texts.yaml` and a link; Viber is
+offered on `work.return.filed` and `case.tax_to_pay`, off until the person opts in.
+
+## The portal's Notifications page (AF61)
+
+Behind the flag `portal.notices_page` (default off, 404 when off): `GET /v1/notifications/sent?limit=&before=` (what was sent to the
+caller, one item per command with its channels and delivery status, newest first, paged by `before`) and
+`GET /v1/notifications/catalogue?audience=contact|account&locale=bg|en` (the texts and channel defaults of one portal audience; member
+keys are never returned). Code: `controller/NotificationController`, `service/SentService`, `service/NoticeCatalogueService`,
+`config/NoticesPageFlagGate` (in `FlagConfig`), `DeliveryRepository.sentGroups` (migration `V10`, an index). Test `NoticesPageTest`.
 
 ## Suppression list and unsubscribe (U11, U12)
 

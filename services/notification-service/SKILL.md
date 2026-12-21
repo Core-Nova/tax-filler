@@ -236,6 +236,24 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`. An inbox item carries `audience` (AF45:
   `team` or `clients`, the firm's Updates tab, from the key's `updates:` in the catalogue; `all` for a key that has none: a
   contact's or an account's notice). It is a fixed label of the key, no content; the record to open is the `path` (ids only).
+- **The portal's Notifications page (AF61)**, behind the flag `portal.notices_page` (default off; off: both routes 404 before the
+  access check, `NoticesPageFlagGate`; the other routes answer as before): `GET /v1/notifications/sent?limit=&before=` (the caller's own
+  delivery rows grouped by command into `{items[{eventId, eventKey, at, readAt, link, channels[{channel, status, at}]}]}`, newest
+  first; `at` is the command's earliest row, `before` an instant to page on (the `at` of the last item), `limit` 1 to 100; rows hold
+  no text and no address and neither does the answer; `readAt` is the in-app row's, set by the inbox `read` route; `SentService`)
+  and `GET /v1/notifications/catalogue?audience=contact|account&locale=bg|en` (`{keys[{key, label, title, body, smsText,
+channels{defaults}}]}`; only keys of the asked audience, `member` or an unknown audience is 400 `unsupported_audience`, so a
+  contact or an account never receives member-only keys, the `compliance.*` keys included; `smsText` is the one `notice` text
+  line with a link to the audience's home, null for a key that allows neither SMS nor Viber; `NoticeCatalogueService`). Both need
+  `account.manage` on SELF like the other own routes. Test `NoticesPageTest`.
+- **The nine keys of the individual client journey (AF61)** are plain catalogue entries (`practice.lead.self_signup` member;
+  `practice.proposal.to_sign`, `work.request.item_rejected`, `work.request.missing`, `work.request.item_available`,
+  `work.return.filed`, `billing.invoice.issued` contact; `case.tax_to_pay`, `case.refund_due` account) with the defaults of the
+  design table: in-app, push and e-mail as listed there, SMS never, Viber only offered (off by default, the person opts in) on
+  `work.return.filed` and `case.tax_to_pay`. They need **no flag of their own**: a key nobody sends does nothing; the sender
+  (practice-, work-, billing-, filing-service) is behind its own flag. The audience guard (V27) reads the audience from the entry,
+  so a command that declares another audience is refused `audience_mismatch`; an `account` key is accepted only as an account
+  event (nil firm id). Texts are neutral: no names, amounts, rates or dates. Test `CatalogueTest`, `NoticesPageTest`.
 - `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
   address the sender holds (often someone without an account yet), so preferences cannot apply.
 - Erasure (`user.deleted`) also deletes the account's preferences, settings, e-mail preferences, devices, delivery records and suppression rows that point at it.

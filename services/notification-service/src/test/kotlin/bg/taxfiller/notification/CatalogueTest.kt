@@ -14,6 +14,7 @@ import bg.taxfiller.notification.service.CatalogueLinter
 import bg.taxfiller.notification.service.NoticeRenderer
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
@@ -171,15 +172,54 @@ class CatalogueTest {
     }
 
     @Test
-    fun `SMS and Viber are offered to portal contacts only and are off by default`() {
+    fun `SMS and Viber are offered to portal contacts and people's own accounts only, never to firm members, and are off by default`() {
         catalogue.entries.values.forEach { entry ->
             listOf(Channel.SMS, Channel.VIBER).forEach { channel ->
                 if (entry.allows(channel)) {
-                    entry.audience shouldBe Audience.CONTACT
+                    (entry.audience in listOf(Audience.CONTACT, Audience.ACCOUNT)) shouldBe true
                     entry.defaults[channel] shouldBe false
                 }
             }
         }
+    }
+
+    @Test
+    fun `the nine keys of the individual journey have the audience and the default channels of the design (AF61)`() {
+        mapOf(
+            "practice.lead.self_signup" to Pair(Audience.MEMBER, mapOf("in_app" to true, "push" to true, "email" to false)),
+            "practice.proposal.to_sign" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to true, "email" to true)),
+            "work.request.item_rejected" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to true, "email" to true)),
+            "work.request.missing" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to false, "email" to true)),
+            "work.request.item_available" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to true, "email" to true)),
+            "work.return.filed" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to true, "email" to true, "viber" to false)),
+            "billing.invoice.issued" to Pair(Audience.CONTACT, mapOf("in_app" to true, "push" to false, "email" to true)),
+            "case.tax_to_pay" to Pair(Audience.ACCOUNT, mapOf("in_app" to true, "push" to true, "email" to true, "viber" to false)),
+            "case.refund_due" to Pair(Audience.ACCOUNT, mapOf("in_app" to true, "push" to true, "email" to true)),
+        ).forEach { (key, expected) ->
+            val entry = catalogue.find(key)!!
+            entry.audience shouldBe expected.first
+            entry.defaults.mapKeys { it.key.code } shouldBe expected.second
+            entry.locked shouldBe false
+            entry.restricted shouldBe false
+            entry.allows(Channel.SMS) shouldBe false
+            // the texts differ per language, have no placeholder and no digit (no amount, no rate, no date)
+            entry.texts.getValue(TemplateLocale.BG) shouldNotBe entry.texts.getValue(TemplateLocale.EN)
+            entry.texts.values
+                .flatMap { listOf(it.title, it.body) }
+                .forEach { text -> text.any(Char::isDigit) shouldBe false }
+        }
+        catalogue.find("practice.lead.self_signup")!!.updateAudience shouldBe UpdateAudience.CLIENTS
+        catalogue.find("practice.lead.self_signup")!!.linkRefs() shouldBe listOf("clientId")
+        catalogue.find("work.request.missing")!!.linkRefs() shouldBe listOf("requestId")
+        catalogue.find("billing.invoice.issued")!!.linkRefs() shouldBe listOf("invoiceId")
+        catalogue.find("case.tax_to_pay")!!.linkRefs() shouldBe emptyList()
+    }
+
+    @Test
+    fun `a member key is never offered to a portal audience, so a contact or an account never sees the compliance keys`() {
+        val portal = catalogue.entries.values.filter { it.audience != Audience.MEMBER }
+        portal.none { it.key.startsWith("compliance.") || it.restricted } shouldBe true
+        catalogue.find("practice.lead.self_signup")!!.audience shouldBe Audience.MEMBER
     }
 
     @Test

@@ -251,3 +251,28 @@ class PreferenceRejectedException(
     val code: String,
     val field: String,
 ) : RuntimeException(code)
+
+/** One notice of the "sent" list (AF61): a command's rows grouped, newest first. Codes, ids and times only. */
+data class SentNotice(
+    val eventId: UUID,
+    val eventKey: String,
+    val at: Instant,
+    val readAt: Instant?,
+    val path: String,
+    val channels: List<SentChannel>,
+)
+
+/** How one channel of a [SentNotice] stands, and since when. */
+data class SentChannel(
+    val channel: Channel,
+    val status: DeliveryStatus,
+    val at: Instant,
+)
+
+/** One key of the catalogue as the portal page shows it, in one language. [smsText] only for a key that may use SMS or Viber. */
+data class CatalogueListing(
+    val entry: CatalogueEntry,
+    val label: String,
+    val text: NoticeText,
+    val smsText: String?,
+)

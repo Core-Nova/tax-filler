@@ -90,6 +90,15 @@ interface GetNotificationTextCostsEndpoint {
     ): TextCosts
 }
 
+/** `GET /v1/notifications/catalogue` of notification-service (`listNotificationCatalogue`). */
+interface ListNotificationCatalogueEndpoint {
+    @GetMapping("/notifications/catalogue")
+    fun listNotificationCatalogue(
+        @RequestParam("audience") audience: String,
+        @RequestParam("locale", required = false) locale: String?,
+    ): NoticeCatalogue
+}
+
 /** `GET /v1/notifications/devices` of notification-service (`listNotificationDevices`). */
 interface ListNotificationDevicesEndpoint {
     @GetMapping("/notifications/devices")
@@ -102,6 +111,15 @@ interface ListNotificationInboxEndpoint {
     fun listNotificationInbox(
         @RequestParam("limit", required = false) limit: Int?,
     ): Inbox
+}
+
+/** `GET /v1/notifications/sent` of notification-service (`listSentNotifications`). */
+interface ListSentNotificationsEndpoint {
+    @GetMapping("/notifications/sent")
+    fun listSentNotifications(
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("before", required = false) before: Instant?,
+    ): SentList
 }
 
 /** `POST /v1/notifications/inbox/{id}/read` of notification-service (`markNotificationRead`). */

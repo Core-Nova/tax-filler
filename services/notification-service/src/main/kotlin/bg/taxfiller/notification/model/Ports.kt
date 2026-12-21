@@ -43,6 +43,9 @@ fun interface FeatureFlags {
          * is sent and counted as `notification.audience.would_refuse`. Firm-targeted (the command's firm).
          */
         const val AUDIENCE_STRICT = "notifications.audience_strict"
+
+        /** AF61: the portal's Notifications page routes (`GET /v1/notifications/sent` and `/catalogue`). Off, both answer 404. */
+        const val NOTICES_PAGE = "portal.notices_page"
     }
 }
 

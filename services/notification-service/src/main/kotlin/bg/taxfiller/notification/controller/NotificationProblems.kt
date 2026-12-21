@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
@@ -28,6 +29,20 @@ class NotificationProblems {
             "Some fields are not valid",
             request,
             listOf(Problem.FieldError(e.field, e.code)),
+        )
+
+    /** A required query parameter that is missing (AF61: `audience` of the catalogue) is a field error, not a server error. */
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun missingParameter(
+        e: MissingServletRequestParameterException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> =
+        respond(
+            HttpStatus.BAD_REQUEST,
+            "validation_failed",
+            "Some fields are not valid",
+            request,
+            listOf(Problem.FieldError(e.parameterName, "required")),
         )
 
     @ExceptionHandler(InvalidDeviceTokenException::class)

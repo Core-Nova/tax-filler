@@ -71,7 +71,29 @@ interface DeliveryRepository {
 
     /** The newest delivery of [accountId] per channel, in-app excluded: its status, failure code and time (AF22). */
     fun lastPerChannel(accountId: UUID): List<LastDelivery>
+
+    /**
+     * Every delivery row of the [limit] newest commands of [accountId] that were first made before [before] (all when null),
+     * newest command first, a command's rows together. A command's time is its earliest row's (AF61, the portal's "sent" list).
+     */
+    fun sentGroups(
+        accountId: UUID,
+        before: Instant?,
+        limit: Int,
+    ): List<SentDelivery>
 }
+
+/** One delivery row as the "sent" list reads it: key, ids (refs, as stored), channel, outcome and times; no text, no address. */
+data class SentDelivery(
+    val eventId: UUID,
+    val eventKey: String,
+    val channel: String,
+    val status: String,
+    val refs: String,
+    val readAt: Instant?,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
 
 /** The newest delivery of an account on one channel, as stored: codes and a time. */
 data class LastDelivery(
@@ -247,6 +269,44 @@ class JdbcDeliveryRepository(
             ).params(accountId)
             .query { rs, _ -> LastDelivery(rs.getString(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant()) }
             .list()
+
+    override fun sentGroups(
+        accountId: UUID,
+        before: Instant?,
+        limit: Int,
+    ): List<SentDelivery> =
+        jdbc
+            .sql(
+                """
+                select d.event_id, d.event_key, d.channel, d.status, d.refs::text as refs, d.read_at, d.created_at, d.updated_at
+                from notification_delivery d
+                join (
+                    select event_id, min(created_at) as first_at
+                    from notification_delivery
+                    where account_id = :account
+                    group by event_id
+                    having min(created_at) < coalesce(cast(:before as timestamptz), 'infinity'::timestamptz)
+                    order by min(created_at) desc, event_id
+                    limit :limit
+                ) g on g.event_id = d.event_id
+                where d.account_id = :account
+                order by g.first_at desc, d.event_id, d.channel
+                """.trimIndent(),
+            ).param("account", accountId)
+            .param("before", before?.let(Timestamp::from), java.sql.Types.TIMESTAMP)
+            .param("limit", limit)
+            .query { rs, _ ->
+                SentDelivery(
+                    rs.getObject("event_id", UUID::class.java),
+                    rs.getString("event_key"),
+                    rs.getString("channel"),
+                    rs.getString("status"),
+                    rs.getString("refs"),
+                    rs.getTimestamp("read_at")?.toInstant(),
+                    rs.getTimestamp("created_at").toInstant(),
+                    rs.getTimestamp("updated_at").toInstant(),
+                )
+            }.list()
 
     private fun map(
         rs: ResultSet,

@@ -1,15 +1,22 @@
 package bg.taxfiller.notification.controller
 
+import bg.taxfiller.notification.dto.CatalogueDto
 import bg.taxfiller.notification.dto.DeviceDto
 import bg.taxfiller.notification.dto.DeviceListDto
 import bg.taxfiller.notification.dto.DeviceRegistrationDto
 import bg.taxfiller.notification.dto.InboxDto
 import bg.taxfiller.notification.dto.PreferencesDto
 import bg.taxfiller.notification.dto.PreferencesUpdateDto
+import bg.taxfiller.notification.dto.SentDto
 import bg.taxfiller.notification.mapper.NotificationDtoMapper
+import bg.taxfiller.notification.model.Audience
+import bg.taxfiller.notification.model.PreferenceRejectedException
+import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.DeviceTokenService
 import bg.taxfiller.notification.service.InboxService
+import bg.taxfiller.notification.service.NoticeCatalogueService
 import bg.taxfiller.notification.service.PreferenceService
+import bg.taxfiller.notification.service.SentService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -26,6 +33,8 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 /**
@@ -38,6 +47,8 @@ class NotificationController(
     private val preferences: PreferenceService,
     private val devices: DeviceTokenService,
     private val inbox: InboxService,
+    private val sent: SentService,
+    private val catalogue: NoticeCatalogueService,
     private val mapper: NotificationDtoMapper,
 ) {
     @GetMapping("/preferences")
@@ -86,6 +97,29 @@ class NotificationController(
         return InboxDto(items.map { mapper.toDto(it.delivery, it.notice) })
     }
 
+    /** AF61, behind `portal.notices_page`: what was sent to the caller, one item per command with its channels. */
+    @GetMapping("/sent")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun sent(
+        principal: Principal,
+        @RequestParam(defaultValue = "50") limit: Int,
+        @RequestParam(required = false) before: String?,
+    ): SentDto = mapper.toDto(sent.list(accountOf(principal), limit.coerceIn(1, MAX_LIMIT), instantOf(before)))
+
+    /** AF61, behind `portal.notices_page`: the keys of one portal audience with their texts and channel defaults. */
+    @GetMapping("/catalogue")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun catalogue(
+        @RequestParam audience: String,
+        @RequestParam(defaultValue = "bg") locale: String,
+    ): CatalogueDto {
+        val asked =
+            Audience.fromCode(audience)?.takeIf { it in NoticeCatalogueService.PORTAL_AUDIENCES }
+                ?: throw PreferenceRejectedException("unsupported_audience", "audience")
+        val language = TemplateLocale.fromCode(locale) ?: throw PreferenceRejectedException("unsupported_locale", "locale")
+        return mapper.toCatalogueDto(catalogue.list(asked, language))
+    }
+
     @PostMapping("/inbox/{id}/read")
     @Requires("account.manage", resource = ResourceTypes.SELF)
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -95,6 +129,15 @@ class NotificationController(
     ) {
         if (!inbox.markRead(accountOf(principal), idOf(id))) throw NotFoundException()
     }
+
+    private fun instantOf(before: String?): Instant? =
+        before?.let {
+            try {
+                Instant.parse(it)
+            } catch (_: DateTimeParseException) {
+                throw PreferenceRejectedException("invalid_before", "before")
+            }
+        }
 
     private fun idOf(id: String): UUID = runCatching { UUID.fromString(id) }.getOrNull() ?: throw NotFoundException()
 

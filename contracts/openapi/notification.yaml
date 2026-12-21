@@ -26,6 +26,10 @@ info:
       installs (register on sign-in or when Expo hands out a new token, remove on sign-out). Tokens are sealed at rest
       and never returned.
     - `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`: the in-app notices.
+    - `GET /v1/notifications/sent`, `GET /v1/notifications/catalogue?audience=contact|account` (AF61): the portal's
+      Notifications page, behind the flag `portal.notices_page` (off: 404). `sent` is what was sent to the caller, one
+      item per command with its channels and delivery status; `catalogue` is the keys of one portal audience with
+      their text and each channel's default. Member keys, the compliance keys among them, are never returned.
     - `GET|PUT /v1/email-preferences`, `GET|POST /v1/email/unsubscribe/{token}`: e-mail per category and one-click
       unsubscribe (U11), behind the flag `notifications.email_unsubscribe`. Mail that may be unsubscribed from (reminders)
       carries `List-Unsubscribe` and `List-Unsubscribe-Post`; security and invitation mail does not.
@@ -76,6 +80,8 @@ tags:
     description: Push devices of the caller
   - name: inbox
     description: In-app notices of the caller
+  - name: notices-page
+    description: The portal's Notifications page - what was sent, and the catalogue texts (AF61, behind the flag `portal.notices_page`)
   - name: admin-templates
     description: The admin panel's e-mail templates - list, preview, test send (X18, behind the flag `admin.email_templates`)
   - name: email
@@ -404,6 +410,73 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/sent:
+    get:
+      tags: [notices-page]
+      operationId: listSentNotifications
+      summary: What was sent to the caller, newest first, one item per command
+      description: |
+        Behind the flag `portal.notices_page`: off, 404. Groups the caller's delivery records by command: `eventId`,
+        the key, `at` (when the first channel was planned), `readAt` (the in-app copy, null until read: marked with
+        `POST /v1/notifications/inbox/{id}/read`), `link` (the app path, filled from the command's ids; the audience's
+        home when one is missing) and every channel with its delivery status and the time of that status. Delivery
+        records hold no text and no address, so neither does this answer; the text of a key is `GET /v1/notifications/catalogue`.
+        Paging: pass the `at` of the last item as `before` to get the next page (items first made before it). Keys the
+        catalogue no longer has are left out. `limit` 1 to 100, default 50 (larger values are cut to 100).
+      x-permission: account.manage
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: before
+          in: query
+          required: false
+          description: An instant (ISO 8601, UTC); a value that is not one answers 400 `validation_failed` (`invalid_before`)
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The sent notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SentList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /v1/notifications/catalogue:
+    get:
+      tags: [notices-page]
+      operationId: listNotificationCatalogue
+      summary: The catalogue keys of one portal audience with their texts and channel defaults
+      description: |
+        Behind the flag `portal.notices_page`: off, 404. For any signed-in account (the owner in person). `audience` is
+        `contact` (a client's portal contact) or `account` (a person's own account); `member` or anything else answers
+        400 `validation_failed` (`unsupported_audience`), so a contact or an account never receives member-only keys.
+        `locale` is `bg` (default) or `en` (`unsupported_locale`). `title` and `body` are the notice text, `label` the
+        name on the settings screen, `smsText` the one line SMS and Viber carry with a link to the audience's home (null
+        for a key that allows neither), `channels.defaults` the channels the key allows with their default. Fixed text:
+        no names, no amounts.
+      x-permission: account.manage
+      parameters:
+        - name: audience
+          in: query
+          required: true
+          schema: { type: string, enum: [contact, account] }
+        - name: locale
+          in: query
+          required: false
+          schema: { type: string, enum: [bg, en], default: bg }
+      responses:
+        '200':
+          description: The keys
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoticeCatalogue' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -1002,6 +1075,58 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/InboxItem' }
+    SentChannel:
+      type: object
+      required: [channel, status, at]
+      properties:
+        channel: { type: string, enum: [email, push, sms, viber, in_app] }
+        status:
+          type: string
+          enum: [scheduled, sending, retrying, sent, failed, dead, skipped, held]
+        at: { type: string, format: date-time, description: When the delivery last changed }
+    SentItem:
+      type: object
+      required: [eventId, eventKey, at, link, channels]
+      properties:
+        eventId: { type: string, format: uuid }
+        eventKey: { type: string }
+        at: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+        link: { type: string, description: App path to open }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/SentChannel' }
+    SentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SentItem' }
+    NoticeCatalogueKey:
+      type: object
+      required: [key, label, title, body, channels]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        title: { type: string }
+        body: { type: string }
+        smsText: { type: [string, 'null'] }
+        channels:
+          type: object
+          required: [defaults]
+          properties:
+            defaults:
+              type: object
+              description: Each channel the key allows with its default (`email`, `push`, `sms`, `viber`, `in_app`)
+              additionalProperties: { type: boolean }
+    NoticeCatalogue:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items: { $ref: '#/components/schemas/NoticeCatalogueKey' }
     MessageExport:
       type: object
       required: [messages]
