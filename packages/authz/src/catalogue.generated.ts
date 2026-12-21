@@ -45,6 +45,7 @@ export type Permission =
   | 'client.invite'
   | 'slots.read'
   | 'slots.manage'
+  | 'plans.refunds'
   | 'firm.read'
   | 'firm.manage'
   | 'firm.members.manage'
@@ -357,6 +358,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'staff',
     inPerson: false,
   },
+  'plans.refunds': {
+    description: "Record that a person's paid plan refund was paid back by hand (reference only)",
+    audience: 'staff',
+    inPerson: false,
+  },
   'firm.read': {
     description: "See the firm's profile, members, teams and absences",
     audience: 'firm',
@@ -590,6 +596,7 @@ export const ROLES: Readonly<Record<RoleName, RoleBundle>> = {
       'jurisdiction.pack.read',
       'slots.read',
       'slots.manage',
+      'plans.refunds',
     ],
     conditional: { 'admin.rulepacks.publish': 'secondApprover' },
   },

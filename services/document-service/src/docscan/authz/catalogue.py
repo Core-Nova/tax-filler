@@ -295,6 +295,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="staff",
         in_person=False,
     ),
+    "plans.refunds": Permission(
+        key="plans.refunds",
+        description="Record that a person's paid plan refund was paid back by hand (reference only)",
+        audience="staff",
+        in_person=False,
+    ),
     "firm.read": Permission(
         key="firm.read",
         description="See the firm's profile, members, teams and absences",
@@ -546,7 +552,7 @@ ROLES: Final[dict[str, Bundle]] = {
     ),
     "ADMIN": Bundle(
         description="Runs the platform (accounts, flags, rule packs)",
-        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "support.inbox", "help.articles.write", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage"}),
+        permissions=frozenset({"admin.users.read", "admin.users.roles", "admin.flags.write", "admin.system.versions", "admin.templates.read", "admin.templates.send", "usage.read", "support.inbox", "help.articles.write", "audit.read.all", "breakglass.approve", "jurisdiction.pack.read", "slots.read", "slots.manage", "plans.refunds"}),
         conditional={"admin.rulepacks.publish": "secondApprover"},
     ),
     "ANALYST": Bundle(

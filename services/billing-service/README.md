@@ -68,8 +68,8 @@ sweep timers), `config/`.
 Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`; V6:
 `requires_action`, `authentication_failed`, `action_url`; V7: `plan_purchase`; V8: its terms version, full performance
 and refund status). Paid plans and withdrawal (V14, V31): `PlanPurchaseController`, `PlanCatalogueController`,
-`PlanPurchaseService`, `PlanRefundService`, `ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`,
-`PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
+`PlanPerformanceController`, `PlanRefundController` (V37), `PlanPurchaseService`, `PlanRefundService`,
+`ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
 
 ## Paid plans and withdrawal (V14, V31)
 
@@ -108,18 +108,20 @@ What V31 added, and what is left for later items (all `[verify]`, engineering re
   withdrawal ends once the service is performed in full, read here as the earlier of (a) the plan's term served in
   full from `serviceStartsAt` and (b) a service call marking it performed (`PlanPurchaseService.markPerformed`, stored
   in `performed_at` / `performed_by`). Without both consents full performance does not end the right. After it ended a
-  withdrawal is 409 `withdrawal_right_ended`. The service-call route is **not** exposed yet: a `@ServiceCall` route
-  needs a new scope in libs/security `Scopes`, the calling client registered with it in identity-service, a caller
-  and its entry in contracts/service-calls.yaml (P06), which belong to the item that wires the caller (e.g.
-  submission-service once a plan covers a filed return). Suggested shape:
-  `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`, `@ServiceCall(scope = "plan-performance:write")`.
+  withdrawal is 409 `withdrawal_right_ended`. The service-call route (V37) is
+  `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`, `@ServiceCall(scope = "plan-performance:write")`
+  (`Scopes.PLAN_PERFORMANCE_WRITE`, aud billing-service), called by filing-service's client `taxfiller-filing-service`
+  (registered with the scope in identity-service; call map `filing-plan-performance`). filing-service has the adapter
+  (`BillingPlanPerformance`, config `taxfiller.filing.plan-performance.*`); what in its flow marks a plan performed (e.g.
+  the return a plan covers filed) is a later item.
 - **Paying the refund back**: a refund above 0 goes to the `RefundProvider` port inside the withdrawal's transaction.
   Today's adapter, `ManualRefundProvider`, calls nothing and answers `owed`; the refund is then paid by hand (within
   14 days, by the means used, ЗЗП чл. 54 `[verify]`) and recorded with `PlanRefundService.markPaid` (`paid`,
   `refund_paid_at`, `refund_reference`, `refund_settled_by`). `failed` is for a real provider's refusal (OP14). A row
-  from before V8 with a refund and no status reads as `owed`. The staff route to mark a refund paid is **not**
-  exposed: the permission catalogue has no staff permission for a person's plans (adding one, e.g. `plans.refunds`
-  for the admin role through the admin client, is a contracts/permissions change for a later item). A real provider's
+  from before V8 with a refund and no status reads as `owed`. Staff record it with
+  `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` `{reference}` (V37, staff permission
+  `plans.refunds`, ADMIN through the admin client; who recorded it is `act.sub`, else `sub`); the admin panel screen for
+  it is not built. A real provider's
   adapter replaces `ManualRefundProvider` in `PlanPurchaseConfig` and should then run after commit (outbox), not in the
   withdrawal's transaction.
 

@@ -50,7 +50,8 @@ target verifies (issuer, signature, expiry, `aud`) and checks:
 
 - **service**: the caller's own client-credentials token from identity-service, one scope per client. identity sets `aud`
   to the one service the scope is for (libs/security `Scopes.SERVICE_AUDIENCES`: `flags:read` admin-service,
-  `contact-points:read` identity-service, `deadlines:read` tax-engine), so the token is refused everywhere else. The
+  `contact-points:read` identity-service, `deadlines:read` tax-engine, `plan-performance:write` billing-service), so the
+  token is refused everywhere else. The
   target's endpoint declares `@ServiceCall(scope = ...)` (libs/web enforces: client token, own audience, scope; 403
   `service_token_required`, `service_audience_mismatch`, `service_scope_required`). Callers cache the token until 30 s
   before it expires (libs/security `ClientCredentialsTokens`; the BFF's `ServiceTokenSource`).

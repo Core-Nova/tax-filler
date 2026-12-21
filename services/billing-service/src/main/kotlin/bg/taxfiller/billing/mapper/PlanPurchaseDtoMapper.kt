@@ -4,6 +4,7 @@ import bg.taxfiller.billing.dto.MoneyData
 import bg.taxfiller.billing.dto.PlanEarlyStartData
 import bg.taxfiller.billing.dto.PlanOfferData
 import bg.taxfiller.billing.dto.PlanOfferList
+import bg.taxfiller.billing.dto.PlanPerformanceData
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
@@ -60,6 +61,16 @@ class PlanPurchaseDtoMapper {
             termsVersion = p.termsVersion,
             performedAt = view.performedAt,
         )
+    }
+
+    /**
+     * The answer to a service call that marked [view] performed (V37): when, and whether that ended the right of
+     * withdrawal (it does only after an early start, once the moment of full performance has come).
+     */
+    fun performance(view: PlanPurchaseView): PlanPerformanceData {
+        val p = view.purchase
+        val performedAt = checkNotNull(view.performedAt ?: p.performedAt) { "a purchase marked performed has its time" }
+        return PlanPerformanceData(p.id, performedAt, p.earlyStart != null && view.performedAt != null)
     }
 
     fun offers(offers: List<PlanOffer>): PlanOfferList =

@@ -551,6 +551,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/accounts/{accountId}/plan-purchases/{id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a person's paid plan performed in full (filing-service only, V37)
+         * @description The service that delivers what the plan covers marks it performed in full now (ЗЗП чл. 57, т. 1 `[verify]`,
+         *     engineering reading, not legal advice). Only a client-credentials token with the scope `plan-performance:write`
+         *     (aud billing-service; filing-service's client) is answered; a person's token and any other scope get 403, a token
+         *     for another service 401. With the express request and the acknowledgement on the purchase (an early start) this
+         *     ends the right of withdrawal (`withdrawalRightEnded`); without them nothing about the right changes. Marking it
+         *     again answers the first mark (who and when stay as first recorded). A withdrawn purchase is 409 `plan_withdrawn`;
+         *     another account's purchase, or an unknown one, is 404. Ids and times only, no price. Not routed by the gateway.
+         *     Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
+         */
+        post: operations["markPlanPerformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a withdrawal's refund was paid back by hand (staff, V37)
+         * @description While refunds are recorded as `owed` (the manual refund provider), staff record that the refund of a withdrawn
+         *     purchase was paid back (ЗЗП чл. 54 `[verify]`: within 14 days, by the means used), with the payment's
+         *     `reference` (letters, digits and `.-_`, at most 64; anything else is 400 `invalid`). Staff only (`plans.refunds`,
+         *     `ADMIN`, second factor, the admin client); every decision leaves an `audit.decision.v1` record, and the purchase
+         *     keeps who recorded it (`act.sub`, else `sub`) and when. Recording it again answers the refund as first recorded.
+         *     A purchase with no refund waiting (not withdrawn, or nothing to pay back) is 409 `no_refund_owed`; another
+         *     account's or an unknown purchase is 404. Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
+         */
+        post: operations["recordPlanRefundPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/statement-matching/settings": {
         parameters: {
             query?: never;
@@ -1412,6 +1465,25 @@ export interface components {
         };
         PlanPurchaseList: {
             items: components["schemas"]["PlanPurchase"][];
+        };
+        /** @description A purchase marked performed in full by a service call (V37); ids and times only */
+        PlanPerformance: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the service was performed in full (the first mark, or the term served if that came first)
+             */
+            performedAt: string;
+            /** @description Whether full performance ended the right of withdrawal (only after an early start) `[verify]` */
+            withdrawalRightEnded: boolean;
+        };
+        PlanRefundPaymentInput: {
+            /**
+             * @description The bank's or provider's reference of the payment back (no free text)
+             * @example TRF-2027-0001
+             */
+            reference: string;
         };
         /** @description A paid plan on offer (V31), from the configured catalogue */
         PlanOffer: {
@@ -2474,6 +2546,68 @@ export interface operations {
         };
         responses: {
             /** @description The purchase, withdrawn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    markPlanPerformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account that bought the plan */
+                accountId: string;
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase as performed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPerformance"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    recordPlanRefundPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account that bought the plan */
+                accountId: string;
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRefundPaymentInput"];
+            };
+        };
+        responses: {
+            /** @description The purchase, its refund paid */
             200: {
                 headers: {
                     [name: string]: unknown;

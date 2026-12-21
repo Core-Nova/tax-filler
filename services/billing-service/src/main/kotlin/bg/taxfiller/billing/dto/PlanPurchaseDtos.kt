@@ -87,3 +87,15 @@ data class PlanOfferData(
 data class PlanOfferList(
     val items: List<PlanOfferData>,
 )
+
+/** `PlanRefundPaymentInput` (V37): the reference of the payment back; its shape is checked by `PlanRefundService`. */
+data class PlanRefundPaymentInput(
+    @field:NotNull val reference: String? = null,
+)
+
+/** `PlanPerformance` (V37): a purchase marked performed in full by a service call; ids and times only, no price. */
+data class PlanPerformanceData(
+    val id: UUID,
+    val performedAt: Instant,
+    val withdrawalRightEnded: Boolean,
+)

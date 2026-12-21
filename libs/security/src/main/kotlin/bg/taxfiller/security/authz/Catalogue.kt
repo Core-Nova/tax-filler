@@ -149,6 +149,9 @@ enum class Permission(
     /** Set how many client slots a workspace has for a season */
     SLOTS_MANAGE("slots.manage", Audience.STAFF, false),
 
+    /** Record that a person's paid plan refund was paid back by hand (reference only) */
+    PLANS_REFUNDS("plans.refunds", Audience.STAFF, false),
+
     /** See the firm's profile, members, teams and absences */
     FIRM_READ("firm.read", Audience.FIRM, false),
 
@@ -554,6 +557,7 @@ object RoleBundles {
                     Permission.JURISDICTION_PACK_READ,
                     Permission.SLOTS_READ,
                     Permission.SLOTS_MANAGE,
+                    Permission.PLANS_REFUNDS,
                 ),
             conditional =
                 mapOf(

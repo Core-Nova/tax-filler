@@ -280,8 +280,8 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 
 The first part of platform billing: a person's paid plan purchase with the consumer's withdrawal rights (ЗЗП чл. 50,
 52а, 55, 57 `[verify]`; terms of service 7.3, 7.4 and Annex 1; legal review TOS1). Built before the first paid plan; no
-money is taken here (the payment provider's checkout is OP14). Code: `PlanPurchaseController`, `PlanCatalogueController`
--> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService` -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
+money is taken here (the payment provider's checkout is OP14). Code: `PlanPurchaseController`, `PlanCatalogueController`,
+`PlanPerformanceController`, `PlanRefundController` (V37) -> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService` -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
 (pure); `PlanCatalogue` (`ConfiguredPlanCatalogue`, checked at start-up by `PlanCatalogueLoader`); `RefundProvider`
 (`ManualRefundProvider`); `OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, catalogue, beans,
 `PlanWithdrawalFlagGate`). Table `plan_purchase` (V7, V8).
@@ -290,8 +290,9 @@ money is taken here (the payment provider's checkout is OP14). Code: `PlanPurcha
   delegate's token is 403); `purchased_by` / `withdrawn_by` keep `act.sub`, else `sub`, for the audit trail. Forced RLS on
   `holder_id` through `app.firm_id` bound to the account id (as the slot tables bind a workspace id); another account's
   purchase is 404. These routes are outside `firm.billing` (`FlagConfig` leaves `PlanPurchaseConfig.ROUTES`,
-  `/v1/plan-purchases/**` and `/v1/plans`, out); their own gate is `billing.withdrawal` (default off, targeting key =
-  the account).
+  `/v1/plan-purchases/**`, `/v1/plans` and the V37 `/v1/internal/accounts/*/plan-purchases/**` and
+  `/v1/admin/accounts/*/plan-purchases/**`, out); their own gate is `billing.withdrawal` (default off, targeting key =
+  the account: the path's `accountId` on the V37 routes, else the token `sub`).
 - **Catalogue** (V31, `GET /v1/plans`, same permission): the plans of `taxfiller.billing.plans.catalogue` whose
   `currency` is the currency of this year (`currency-since`, Sofia calendar), each `{key, price: Money, termDays,
 termsVersion}`; empty while no plan is configured (none is: the owner prices them). Every plan is checked at start-up
@@ -322,13 +323,19 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   `performed_at`, `performed_by` = the calling client; a withdrawn purchase is 409 `plan_withdrawn`). After that a
   withdrawal is 409 `withdrawal_right_ended` (the period check comes first: after the period it stays
   `withdrawal_period_over`), `canWithdraw` is false and `performedAt` is in the answer. Without both consents full
-  performance never ends the right. No route marks a plan performed yet (README, "Paid plans and withdrawal": it needs
-  a new service scope in libs/security and a registered client).
+  performance never ends the right. **Route** (V37): `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`,
+  `@ServiceCall(scope = Scopes.PLAN_PERFORMANCE_WRITE)` (`plan-performance:write`, aud billing-service; client
+  `taxfiller-filing-service`, call map `filing-plan-performance`); a person's or staff token and another scope are 403, a
+  token for another service 401. Answers `PlanPerformance` `{id, performedAt, withdrawalRightEnded}` (no price); again
+  answers the first mark; another account's purchase 404. filing-service has the adapter (`BillingPlanPerformance`,
+  wired in `PlanPerformanceConfig`) but nothing in its flow calls it yet.
 - **Refund paid back** (V31): a refund above 0 goes to the `RefundProvider` port in the withdrawal's transaction;
   `ManualRefundProvider` (the only adapter; a real one is OP14) calls nothing and answers `owed`. `withdrawal.refundStatus`
   is `owed`, `paid` (with `refundPaidAt`) or `failed`; absent when the refund is 0. `PlanRefundService.markPaid` records
   a refund paid by hand with its reference (letters, digits, `.-_`) and who recorded it; again answers the first;
-  nothing owed is 409 `no_refund_owed`. No staff route yet: the permission catalogue has no fitting staff permission.
+  nothing owed is 409 `no_refund_owed`. **Staff route** (V37): `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment`
+  `{reference}`, `plans.refunds` on `platform` (ADMIN, second factor, the admin client; decision record in the outbox);
+  `refund_settled_by` = `act.sub`, else `sub`. A bad reference is 400 `invalid`, another account's purchase 404.
   A V7 row with a refund and no status reads as `owed`.
 - **Lists** (`GET /v1/plan-purchases`): the account's purchases, newest first, at most 100.
 - **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund):
@@ -339,15 +346,18 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
 - Not built: the client screen and BFF routes for `GET /v1/plans` and `termsVersion`, the notification consumer and
-  templates, taking the payment and paying refunds through a real provider (OP14), the service-call route that marks a
-  plan performed and the staff route that marks a refund paid (both need shared changes, see the README), prices.
+  templates, taking the payment and paying refunds through a real provider (OP14), filing-service's trigger for the
+  performance mark (its adapter exists, V37), the admin panel screen for the refund route, prices.
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
   `EventContractTest` (both events against the catalogue); V31: `PlanCheckoutTest` (catalogue by currency, price from
   the catalogue, terms version, full performance by term and by mark with and without early start, refund port and
   manual payment, delegates refused), `PlanCatalogueEmptyTest`, `PlanCatalogueLoaderTest` (start-up checks, currency
-  by Sofia year), `WithdrawalMathTest` (performance, right ended, half-up cents).
+  by Sofia year), `WithdrawalMathTest` (performance, right ended, half-up cents); V37: `PlanServiceRoutesTest` (the
+  performance mark with and without early start, once, wrong token, scope and audience refused, withdrawn 409, other
+  account 404; the refund recorded paid by ADMIN once with a decision record, person, SUPPORT and service tokens 403,
+  nothing owed 409, bad reference 400), `PlanPurchaseFlagOffTest` (both routes 404 with the flag off).
 
 ## Platform billing (design, a later module)
 

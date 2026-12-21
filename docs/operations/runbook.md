@@ -448,11 +448,12 @@ Which service calls which, with what token, is [contracts/service-calls.yaml](..
 ([contracts README](../../contracts/README.md#service-to-service-calls-p06)). A service that calls another with its own
 token holds one OAuth client in identity-service (client credentials, one scope; the token's `aud` is only the target):
 
-| Client (identity)                | Scope / target                   | Secret key in `app-credentials` (read by)                                |
-| -------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `taxfiller-bff-service`          | `flags:read` / admin-service     | `BFF_SERVICE_CLIENT_SECRET` (identity; the BFF as `FLAGS_CLIENT_SECRET`) |
-| `taxfiller-notification-service` | `contact-points:read` / identity | `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity, notification-service)    |
-| `taxfiller-filing-service`       | `deadlines:read` / tax-engine    | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                |
+| Client (identity)                | Scope / target                     | Secret key in `app-credentials` (read by)                                |
+| -------------------------------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| `taxfiller-bff-service`          | `flags:read` / admin-service       | `BFF_SERVICE_CLIENT_SECRET` (identity; the BFF as `FLAGS_CLIENT_SECRET`) |
+| `taxfiller-notification-service` | `contact-points:read` / identity   | `NOTIFICATION_SERVICE_CLIENT_SECRET` (identity, notification-service)    |
+| `taxfiller-filing-service`       | `deadlines:read` / tax-engine      | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                |
+| `taxfiller-filing-service`       | `plan-performance:write` / billing | `FILING_SERVICE_CLIENT_SECRET` (identity, filing-service)                |
 
 Rotate one (a leak, a person who knew it left, or yearly):
 

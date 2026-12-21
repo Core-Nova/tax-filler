@@ -229,6 +229,9 @@ class ContactPointsTest : IdentityTestBase() {
         audience(props.clients.bffService) shouldBe listOf("admin-service")
         audience(props.clients.filingService, "deadlines:read") shouldBe listOf("tax-engine")
         tokenRequest(props.clients.filingService, "contact-points:read").andExpect { status { isBadRequest() } }
+        // V37: and, for marking a paid plan performed, only billing-service (one scope per token)
+        audience(props.clients.filingService, "plan-performance:write") shouldBe listOf("billing-service")
+        tokenRequest(props.clients.notificationService, "plan-performance:write").andExpect { status { isBadRequest() } }
         // AF14: conversation-service's token names only practice-service
         audience(props.clients.conversationService, "contacts:match") shouldBe listOf("practice-service")
         // AF14a: and, for the attachment filer, only document-service (one scope per token)

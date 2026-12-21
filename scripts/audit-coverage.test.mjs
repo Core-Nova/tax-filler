@@ -72,6 +72,8 @@ export const NO_PERMISSION = {
   'identity-service POST /v1/users/verify': ANONYMOUS,
   'practice-service POST /v1/internal/contact-matches':
     "services only (@ServiceCall, contacts:match): conversation-service files a firm's own incoming mail to the one client whose contact wrote it; answers ids only, inside that firm",
+  'billing-service POST /v1/internal/accounts/{}/plan-purchases/{}/performance':
+    "services only (@ServiceCall, plan-performance:write, V37): filing-service marks one account's plan performed; answers ids and times only, and the row keeps the calling client (performed_by) as its audit trail",
   'admin-service GET /v1/flags/snapshot':
     'services only (@ServiceCall): flag definitions, no personal data',
   'admin-service GET /v1/help/articles':

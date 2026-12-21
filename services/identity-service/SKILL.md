@@ -224,7 +224,8 @@ generic.
   authorize endpoint and again when the token is issued unless the account is staff and used the
   second factor), `taxfiller-mobile` (the phone app, public, PKCE; section "The phone app: public client (G10)"), `taxfiller-bff-service` (client credentials,
   scope `flags:read` only), `taxfiller-notification-service` (client credentials, scope `contact-points:read` only),
-  `taxfiller-filing-service` (client credentials, scope `deadlines:read` only, P06), `taxfiller-conversation-service`
+  `taxfiller-filing-service` (client credentials, scopes `deadlines:read` (P06) and `plan-performance:write` (V37,
+  billing-service), one per token), `taxfiller-conversation-service`
   (client credentials, scopes `contacts:match` (AF14) and `files:ingest` (AF14a), one per token so `aud` stays one service; registered only while `CONVERSATION_SERVICE_CLIENT_SECRET` is
   set, so an environment without firm mail starts as before). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),

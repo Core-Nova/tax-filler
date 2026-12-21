@@ -362,3 +362,6 @@ cases:
   - { name: a case without an owner cannot be opened by anyone, subject: owner, permission: case.create, resource: case-no-owner, expect: { decision: deny, reason: not_found } }
   - { name: an accountant cannot read a pack-like record of another type, subject: acct-ws, permission: jurisdiction.pack.read, resource: platform, expect: { decision: deny, reason: not_found } }
   - { name: analyst cannot read a workspace's slots, subject: analyst, permission: slots.read, resource: slots-1, expect: { decision: deny, reason: permission_missing } }
+  - { name: admin records a plan refund paid by hand, subject: admin, permission: plans.refunds, resource: platform, expect: { decision: allow, relationship: staff, bundle: ADMIN } }
+  - { name: support cannot record a plan refund paid, subject: support, permission: plans.refunds, resource: platform, expect: { decision: deny, reason: staff_role_required } }
+  - { name: a person cannot record their own plan refund paid, subject: owner, permission: plans.refunds, resource: platform, expect: { decision: deny, reason: staff_role_required } }

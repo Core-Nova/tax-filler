@@ -242,7 +242,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { app: filing-service } } # filing-slot-facts
+        - podSelector: { matchLabels: { app: filing-service } } # filing-plan-performance, filing-slot-facts
         - podSelector: { matchLabels: { app: insights-service } } # insights-invoice-totals
         - podSelector: { matchLabels: { app: bff } } # bff-billing
         - podSelector: { matchLabels: { app: kong } } # edge-payments

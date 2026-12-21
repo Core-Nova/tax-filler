@@ -36,7 +36,10 @@ Image: `services/filing-service/Dockerfile` (build context is the repository roo
 `FILING_DB_PASSWORD`, `TAX_ENGINE_URL` (default `http://localhost:8083`), `FILING_ENGINE_TOKEN_URL` and
 `FILING_SERVICE_CLIENT_SECRET` (P06: the deadline reminder job's own machine token for tax-engine, client
 `taxfiller-filing-service`, scope `deadlines:read`, cached by libs/security `ClientCredentialsTokens`; blank: no deadline
-reminder; the secret must equal identity-service's), `IDENTITY_JWKS_URI`,
+reminder; the secret must equal identity-service's), `taxfiller.filing.plan-performance.*` (V37: `billing-url`,
+`token-url`, `client-id`, `client-secret`; the same client's token for scope `plan-performance:write`, with which
+`client/BillingPlanPerformance` marks a person's paid plan performed in billing-service; blank: no recorder; nothing
+in the case flow calls it yet, see billing-service README, "Paid plans and withdrawal"), `IDENTITY_JWKS_URI`,
 `IDENTITY_ISSUER`, `FILING_FIELD_KEYS` (`kid1:base64key,kid2:base64key`, 32-byte AES keys) and
 `FILING_FIELD_KEY_ACTIVE` (the key id for new values); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`):
 `FILING_DATA_KEKS` / `FILING_DATA_KEK_ACTIVE` (key-encryption keys, same format; empty = the field keys),

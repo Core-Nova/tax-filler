@@ -220,6 +220,15 @@ interface ListStatementMatchesEndpoint {
     ): StatementMatchList
 }
 
+/** `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance` of billing-service (`markPlanPerformed`). */
+interface MarkPlanPerformedEndpoint {
+    @PostMapping("/internal/accounts/{accountId}/plan-purchases/{id}/performance")
+    fun markPlanPerformed(
+        @PathVariable("accountId") accountId: UUID,
+        @PathVariable("id") id: UUID,
+    ): PlanPerformance
+}
+
 /** `POST /v1/webhooks/payments/{provider}` of billing-service (`paymentProviderWebhook`). */
 interface PaymentProviderWebhookEndpoint {
     @PostMapping("/webhooks/payments/{provider}")
@@ -327,6 +336,16 @@ interface RecordInvoicePaymentEndpoint {
         @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<Invoice>
+}
+
+/** `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` of billing-service (`recordPlanRefundPaid`). */
+interface RecordPlanRefundPaidEndpoint {
+    @PostMapping("/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment")
+    fun recordPlanRefundPaid(
+        @PathVariable("accountId") accountId: UUID,
+        @PathVariable("id") id: UUID,
+        @RequestBody request: PlanRefundPaymentInput,
+    ): PlanPurchase
 }
 
 /** `POST /v1/statement-matches/{id}/reject` of billing-service (`rejectStatementMatch`). */

@@ -109,6 +109,12 @@ object Scopes {
     const val FILES_INGEST = "files:ingest"
 
     /**
+     * Service-to-service only: filing-service marks a person's paid plan performed in full in billing-service (V37), which
+     * after an early start ends the right of withdrawal (ЗЗП чл. 57, т. 1 `[verify]`).
+     */
+    const val PLAN_PERFORMANCE_WRITE = "plan-performance:write"
+
+    /**
      * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
      * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
      * contracts/service-calls.yaml (checked by `pnpm contracts:check`).
@@ -120,6 +126,7 @@ object Scopes {
             DEADLINES_READ to "tax-engine",
             CONTACTS_MATCH to "practice-service",
             FILES_INGEST to "document-service",
+            PLAN_PERFORMANCE_WRITE to "billing-service",
         )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)

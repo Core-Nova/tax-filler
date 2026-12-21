@@ -108,6 +108,20 @@ calls:
     handler: services/document-service/src/docscan/firm/ingest_controller.py
     mapping: 'async def place_file('
 
+  # V37: filing-service marks a person's paid plan performed in full once what the plan covers is delivered; the client
+  # and its adapter exist, the trigger in filing-service's flow is a later item
+  - id: filing-plan-performance
+    from: filing-service
+    to: billing-service
+    auth: service
+    route: POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance
+    client: taxfiller-filing-service
+    scope: plan-performance:write
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/BillingPlanPerformance.kt
+    config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/PlanPerformanceConfig.kt
+    handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/PlanPerformanceController.kt
+    mapping: '@PostMapping("/internal/accounts/{accountId}/plan-purchases/{id}/performance")'
+
   # --- the person's token forwarded (the target decides on sub) ---
   - id: submission-reads-case
     from: submission-service

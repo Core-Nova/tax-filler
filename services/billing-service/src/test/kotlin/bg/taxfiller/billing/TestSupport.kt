@@ -71,8 +71,9 @@ class TestBeans {
     @Bean
     fun testTokens() = TestTokens()
 
+    /** Client tokens for billing-service (P06, V37: filing-service's `plan-performance:write`) are verified too. */
     @Bean
-    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier("billing-service")
 
     /** identity-service stands in as a set of (workspace, person) pairs the tests add. */
     @Bean

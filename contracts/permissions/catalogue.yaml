@@ -165,6 +165,9 @@ permissions:
   slots.manage:
     description: Set how many client slots a workspace has for a season
     audience: staff
+  plans.refunds:
+    description: Record that a person's paid plan refund was paid back by hand (reference only)
+    audience: staff
 
   # Firm workspace (phase AX). Held through membership of the firm that owns the record (`ws` = record firm).
   firm.read:
@@ -316,7 +319,7 @@ roles:
   ADMIN:
     kind: staff
     description: Runs the platform (accounts, flags, rule packs)
-    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, admin.templates.read, admin.templates.send, usage.read, support.inbox, help.articles.write, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read, slots.manage]
+    permissions: [admin.users.read, admin.users.roles, admin.flags.write, admin.system.versions, admin.templates.read, admin.templates.send, usage.read, support.inbox, help.articles.write, audit.read.all, breakglass.approve, jurisdiction.pack.read, slots.read, slots.manage, plans.refunds]
     conditional:
       admin.rulepacks.publish: secondApprover
   ANALYST:

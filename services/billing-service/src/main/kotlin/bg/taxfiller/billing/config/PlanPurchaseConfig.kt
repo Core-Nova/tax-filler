@@ -29,14 +29,16 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.servlet.HandlerInterceptor
+import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import java.time.Clock
 import java.time.ZoneId
 
 /**
- * `billing.withdrawal` off for the caller's account: the plan routes answer 404. The targeting key is the account
- * (token `sub`): a person's plans belong to no firm, so `firm.billing` does not apply to them.
+ * `billing.withdrawal` off for the account: the plan routes answer 404. The targeting key is the account: the
+ * `accountId` in the path on the service-call and staff routes (V37), else the token `sub`. A person's plans belong to
+ * no firm, so `firm.billing` does not apply to them.
  */
 class PlanWithdrawalFlagGate(
     private val flags: FeatureFlags,
@@ -46,9 +48,15 @@ class PlanWithdrawalFlagGate(
         response: HttpServletResponse,
         handler: Any,
     ): Boolean {
-        val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
-        if (!flags.enabled(FeatureFlags.WITHDRAWAL, principal?.subject, emptySet())) throw NotFoundException()
+        if (!flags.enabled(FeatureFlags.WITHDRAWAL, account(request), emptySet())) throw NotFoundException()
         return true
+    }
+
+    /** The account the request is about: the path's `accountId` (service and staff routes), else the caller's `sub`. */
+    private fun account(request: HttpServletRequest): String? {
+        val variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<*, *>
+        val inPath = variables?.get("accountId") as? String
+        return inPath ?: (request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal)?.subject
     }
 }
 
@@ -139,9 +147,16 @@ class PlanPurchaseConfig {
 
     companion object {
         /**
-         * The plan routes (the purchases, V14, and the catalogue, V31): behind `billing.withdrawal`, not `firm.billing`
-         * (FlagConfig leaves them out of that gate).
+         * The plan routes (the purchases, V14, the catalogue, V31, and the service-call and staff routes on one account's
+         * purchase, V37): behind `billing.withdrawal`, not `firm.billing` (FlagConfig leaves them out of that gate).
          */
-        val ROUTES = listOf("/v1/plan-purchases/**", "/v1/plans", "/v1/plans/**")
+        val ROUTES =
+            listOf(
+                "/v1/plan-purchases/**",
+                "/v1/plans",
+                "/v1/plans/**",
+                "/v1/internal/accounts/*/plan-purchases/**",
+                "/v1/admin/accounts/*/plan-purchases/**",
+            )
     }
 }

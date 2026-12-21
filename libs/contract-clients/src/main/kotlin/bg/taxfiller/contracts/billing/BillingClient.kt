@@ -43,13 +43,26 @@ data class ListInvoiceTotalsQuery(
 )
 
 /**
+ * `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance` of billing-service (`markPlanPerformed`).
+ * Call map: filing-plan-performance.
+ */
+interface MarkPlanPerformedApi {
+    fun markPlanPerformed(
+        accountId: UUID,
+        id: UUID,
+        bearer: String,
+    ): PlanPerformance
+}
+
+/**
  * billing-service's operations that other services call (contracts/service-calls.yaml), over [http] (the
  * RestClient with billing-service's base URL). Errors are Spring's RestClientException, as from any RestClient call.
  */
 class BillingRestClient(
     private val http: RestClient,
 ) : GetWorkspaceSlotFactsApi,
-    ListInvoiceTotalsApi {
+    ListInvoiceTotalsApi,
+    MarkPlanPerformedApi {
     override fun getWorkspaceSlotFacts(
         id: UUID,
         season: Int,
@@ -83,4 +96,17 @@ class BillingRestClient(
             .retrieve()
             .body(InvoiceTotalList::class.java)
             ?: throw RestClientException("billing-service listInvoiceTotals: empty answer")
+
+    override fun markPlanPerformed(
+        accountId: UUID,
+        id: UUID,
+        bearer: String,
+    ): PlanPerformance =
+        http
+            .post()
+            .uri("/v1/internal/accounts/{accountId}/plan-purchases/{id}/performance", accountId, id)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(PlanPerformance::class.java)
+            ?: throw RestClientException("billing-service markPlanPerformed: empty answer")
 }

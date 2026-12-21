@@ -42,7 +42,7 @@ class ClientsConfig(
                 serviceClient(
                     "client-filing-service",
                     props.clients.filingService,
-                    listOf(Scopes.DEADLINES_READ),
+                    listOf(Scopes.DEADLINES_READ, Scopes.PLAN_PERFORMANCE_WRITE),
                     encoder,
                     "FILING_SERVICE_CLIENT_SECRET",
                 ),

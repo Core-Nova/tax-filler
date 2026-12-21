@@ -10,9 +10,8 @@ import java.util.UUID
 
 /**
  * Paying back a withdrawal's refund by hand (V31): while the refund provider is the manual one, a refund stays `owed`
- * until someone records that it was paid, with the payment's reference. No route calls this yet: the permission
- * catalogue has no staff permission for a person's plans, so the staff or service route is a later item (README,
- * "Paid plans and withdrawal"). [by] is who recorded it, kept for the audit trail.
+ * until someone records that it was paid, with the payment's reference. Staff record it through `PlanRefundController`
+ * (V37, permission `plans.refunds`). [by] is who recorded it (`act.sub`, else `sub`), kept for the audit trail.
  */
 class PlanRefundService(
     private val store: PlanPurchaseStore,
