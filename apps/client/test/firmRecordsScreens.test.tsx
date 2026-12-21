@@ -23,9 +23,12 @@ import { PlatformProvider } from '../src/platform';
 import { createFakePlatform, fakeFile } from '../src/platform/testing';
 import { MEMBER, fakeApi, me, record, renderFirm } from './firmFixtures';
 
-// Only the date is fixed, so a test gives the same result at any hour; timers stay real.
-vi.useFakeTimers({ toFake: ['Date'] });
-vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+// Only the date is fixed, so a test gives the same result on any day and at any hour; timers stay real.
+function fixTheDate() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+}
+fixTheDate();
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock('expo-router', () => ({
@@ -38,7 +41,10 @@ vi.mock('expo-router', () => ({
 
 beforeEach(() => {
   router.push.mockReset();
+  // A test that faked the timers gets real ones back, and the date is fixed again: the constants below were made
+  // on the fixed day, so a screen that reads the real day would disagree with them once the week changes.
   vi.useRealTimers();
+  fixTheDate();
 });
 
 const click = (id: string) => fireEvent.click(dom.getByTestId(id));
