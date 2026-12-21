@@ -139,6 +139,23 @@ interface PlanPurchaseStore {
         limit: Int,
     ): List<PlanPurchase>
 
+    /** The account's purchases, newest first, from [offset], at most [limit] (the staff list, V40). */
+    fun page(
+        holderId: UUID,
+        offset: Int,
+        limit: Int,
+    ): List<PlanPurchase>
+
+    /**
+     * Withdrawn purchases of every account whose refund still waits to be paid (owed or failed), the oldest withdrawal
+     * first, from [offset], at most [limit] (V40). Runs with no account bound: it opens the read-only policy
+     * `plan_purchase_refund_queue` for its transaction and sees nothing else.
+     */
+    fun refundsWaiting(
+        offset: Int,
+        limit: Int,
+    ): List<PlanPurchase>
+
     fun withdraw(
         id: UUID,
         withdrawal: PlanWithdrawal,

@@ -930,6 +930,63 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/accounts/{accountId}/plan-purchases:
+    get:
+      tags: [plans]
+      operationId: listAccountPlanPurchasesForStaff
+      summary: One account's paid plans with their refund, for staff (V40)
+      description: |
+        What staff read before recording a refund paid by hand (`recordPlanRefundPaid`): the purchases of the account in
+        the path, newest first, each with its price, status, dates and, once withdrawn, the refund and where paying it
+        back stands. Ids, the plan key, amounts with their currency, dates and statuses only (no text versions, no names,
+        no payment details beyond the reference staff recorded). The account is bound for row-level security as for the
+        payment record. An account with no purchase (or unknown) is an empty page. Paged with `cursor` and `limit`
+        (at most 100). Staff only (`plans.refunds`, `ADMIN`, second factor, the admin client); every read leaves an
+        `audit.decision.v1` record. Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
+      x-permission: plans.refunds
+      parameters:
+        - { name: accountId, in: path, required: true, description: The account that bought the plans, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of the account's purchases
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffPlanPurchasePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/plan-refunds:
+    get:
+      tags: [plans]
+      operationId: listPlanRefundsWaiting
+      summary: Every account's refunds still waiting to be paid back by hand, for staff (V40)
+      description: |
+        The work list for `recordPlanRefundPaid`: withdrawn purchases of any account whose refund is `owed` or `failed`
+        (a refund recorded before V31 without a status counts as owed), the oldest withdrawal first, in the same shape
+        as `listAccountPlanPurchasesForStaff`. With no account bound, the read opens only a read-only row-level policy
+        that shows these purchases and nothing else. Paged with `cursor` and `limit` (at most 100); a refund paid
+        meanwhile leaves the list, so a later page may skip a row. Staff only (`plans.refunds`, `ADMIN`); every read
+        leaves an `audit.decision.v1` record. Flag `billing.withdrawal` (off: 404; it names no account, so the
+        targeting key is the caller).
+      x-permission: plans.refunds
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of refunds waiting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffPlanPurchasePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/statement-matching/settings:
     get:
       tags: [statement-matching]
@@ -1902,6 +1959,30 @@ components:
       required: [reference]
       properties:
         reference: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', description: "The bank's or provider's reference of the payment back (no free text)", example: TRF-2027-0001 }
+    StaffPlanPurchase:
+      type: object
+      description: A purchase as staff see it before recording a refund paid (V40); ids, amounts, dates and statuses only
+      required: [id, accountId, planKey, price, status, concludedAt]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid, description: The account that bought the plan }
+        planKey: { type: string }
+        price: { $ref: '#/components/schemas/Money' }
+        status: { type: string, description: '`active` or `withdrawn` (an open enum)', example: withdrawn }
+        concludedAt: { type: string, format: date-time, description: When the contract was made }
+        withdrawnAt: { type: string, format: date-time, description: When the withdrawal statement arrived (absent while active) }
+        refund: { $ref: '#/components/schemas/Money' }
+        refundStatus: { type: string, description: '`owed`, `paid` or `failed` (an open enum); absent when nothing comes back', example: owed }
+        refundPaidAt: { type: string, format: date-time, description: When the refund was recorded paid (with `refundStatus` `paid`) }
+        refundReference: { type: string, description: The payment reference staff recorded (with `refundStatus` `paid`), example: TRF-2027-0001 }
+    StaffPlanPurchasePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/StaffPlanPurchase' }
+        nextCursor: { type: [string, 'null'] }
     PlanOffer:
       type: object
       description: A paid plan on offer (V31), from the configured catalogue

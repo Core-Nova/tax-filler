@@ -31,6 +31,7 @@ describe('navigation by role', () => {
       'Accountants',
       'Emergency access',
       'Support inbox',
+      'Refunds',
       'Usage',
       'Reports',
       'Email templates',

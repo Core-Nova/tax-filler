@@ -45,5 +45,14 @@ fun interface RefundProvider {
     fun refund(order: RefundOrder): PlanRefund
 }
 
+/**
+ * One page of purchases for staff (V40): the purchases and the opaque cursor of the next page (null on the last).
+ * Ids, amounts, currency, dates and statuses are all the staff routes answer from them.
+ */
+data class StaffPurchasePage(
+    val items: List<PlanPurchase>,
+    val nextCursor: String?,
+)
+
 /** 409 `no_refund_owed` (V31): the purchase has no refund waiting to be paid (none was due, or it is paid). */
 class NoRefundOwedException : ProblemException(HttpStatus.CONFLICT, "no_refund_owed", "This purchase has no refund waiting to be paid")

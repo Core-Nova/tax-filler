@@ -81,6 +81,37 @@ class JdbcPlanPurchaseRepository(
             .query { rs, _ -> row(rs) }
             .list()
 
+    override fun page(
+        holderId: UUID,
+        offset: Int,
+        limit: Int,
+    ): List<PlanPurchase> =
+        jdbc
+            .sql("select * from plan_purchase where holder_id = ? order by concluded_at desc, id limit ? offset ?")
+            .params(holderId, limit, offset)
+            .query { rs, _ -> row(rs) }
+            .list()
+
+    override fun refundsWaiting(
+        offset: Int,
+        limit: Int,
+    ): List<PlanPurchase> {
+        jdbc
+            .sql("select set_config('app.refund_queue', 'on', true)")
+            .query(String::class.java)
+            .single()
+        return jdbc
+            .sql(
+                """
+                select * from plan_purchase
+                where status = 'withdrawn' and refund_amount > 0 and (refund_status is null or refund_status in ('owed','failed'))
+                order by withdrawn_at, id limit ? offset ?
+                """.trimIndent(),
+            ).params(limit, offset)
+            .query { rs, _ -> row(rs) }
+            .list()
+    }
+
     override fun withdraw(
         id: UUID,
         withdrawal: PlanWithdrawal,

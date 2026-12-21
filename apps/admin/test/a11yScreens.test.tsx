@@ -396,7 +396,16 @@ const helpApi: Handler = (url) => {
   return undefined;
 };
 
+const refundsApi: Handler = (url) => {
+  if (!url.startsWith('/api/admin/plan-refunds')) return undefined;
+  const refund = { amount: '30.00', currency: 'EUR' };
+  const item = { id: REQ, accountId: ID, planKey: 'test-plan', price: refund, status: 'withdrawn' };
+  const rest = { concludedAt: T, withdrawnAt: T, refund, refundStatus: 'owed' };
+  return { status: 200, body: { items: [{ ...item, ...rest }], nextCursor: null } };
+};
+
 const API = [
+  refundsApi,
   helpApi,
   flagsApi,
   usersApi,
@@ -469,6 +478,7 @@ describe('admin screens', () => {
     ['audit list', 'ADMIN', '/audit', 'Audit', 'staff-1'],
     ['help articles', 'ADMIN', '/help-articles', 'Help articles', 'Sample article'],
     ['support inbox', 'SUPPORT', '/support', 'Support inbox', 'user-1'],
+    ['refunds', 'ADMIN', '/refunds', 'Refunds', 'Owed'],
     ['not available', 'ANALYST', '/flags', 'Not available', 'Your role cannot open this section.'],
   ];
 
@@ -550,6 +560,14 @@ describe('screens reached by an action', () => {
       (await screen.findAllByRole('button', { name: 'Preview' }, SLOW))[0] as HTMLElement,
     );
     await screen.findByTestId('subject', {}, SLOW);
+    await expectAccessibleScreen();
+  });
+
+  it('the mark-as-paid dialog with its reference field', async () => {
+    mockFetch(signedInAs('ADMIN'), ...API);
+    renderApp('/refunds');
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as paid' }, SLOW));
+    await screen.findByRole('dialog', { name: 'Mark refund as paid' });
     await expectAccessibleScreen();
   });
 

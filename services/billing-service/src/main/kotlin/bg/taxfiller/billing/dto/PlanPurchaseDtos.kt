@@ -116,3 +116,29 @@ data class PlanPerformanceList(
 
 private const val MIN_YEAR = 2000L
 private const val MAX_YEAR = 2100L
+
+/**
+ * `StaffPlanPurchase` (V40): one purchase as staff see it before recording a refund paid by hand. Ids, the plan key,
+ * amounts with their currency, dates and statuses only: never the texts' versions, a name, an address or payment
+ * details beyond the reference staff recorded.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class StaffPlanPurchaseData(
+    val id: UUID,
+    val accountId: UUID,
+    val planKey: String,
+    val price: MoneyData,
+    val status: String,
+    val concludedAt: Instant,
+    val withdrawnAt: Instant? = null,
+    val refund: MoneyData? = null,
+    val refundStatus: String? = null,
+    val refundPaidAt: Instant? = null,
+    val refundReference: String? = null,
+)
+
+/** `StaffPlanPurchasePage` (V40): one page and the cursor of the next (null on the last). */
+data class StaffPlanPurchasePage(
+    val items: List<StaffPlanPurchaseData>,
+    val nextCursor: String?,
+)

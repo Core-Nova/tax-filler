@@ -30,7 +30,7 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 
 ## Rules
 
-- Roles: `ADMIN` (all), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests, Support inbox), `ANALYST` (Usage and Reports only). One table,
+- Roles: `ADMIN` (all, Refunds only for them), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests, Support inbox), `ANALYST` (Usage and Reports only). One table,
   `src/features/session/model/access.ts`; a new section is a new entry there plus a page in `src/app/App.tsx`.
   The BFF (`src/services/adminAccess.ts`) and the upstream services enforce the same roles; the UI only hides.
 - Calls go to the BFF's `/api/admin/**` through `src/api/http.ts`: same origin, cookie `tf_admin`, header
@@ -120,3 +120,20 @@ pending changes; a form that publishes a released snapshot or an uploaded zip (a
 Four eyes: on one's own pending change the page shows "Your own request: another admin decides" and only Withdraw (the
 engine refuses an own approval with `second_admin_required` too). Status buttons follow the transitions (draft to open
 or retired, open to closed or retired, closed to open or retired); dates are entered in UTC. Test `test/packs.test.tsx`.
+
+## Refunds (V40)
+
+`src/features/refunds` (route `/refunds`, ADMIN only: the only role holding `plans.refunds`): model (`refund.ts`: types
+`AdminPlanPurchase*` from `@taxfiller/api-types`, the reference check mirroring billing, status words, money and date
+formatting, problem texts for lists and for paying), api (`/api/admin/plan-refunds`,
+`/api/admin/accounts/{id}/plan-purchases`, `.../{id}/refund-payment`, and `/api/admin/users?email=` for the account id
+only), hooks (`usePurchasePages`, `useMarkPaid`), components (`RefundsScreen`, `WaitingRefunds`, `AccountLookup`,
+`AccountPurchases`, `PurchaseTable`, `MarkPaidDialog`). Its own section, not part of Users, because SUPPORT uses Users and
+may not see or pay refunds, and because the work starts from the list of refunds waiting, not from a person.
+"Waiting to be paid back" lists every account's `owed` or `failed` refund, oldest withdrawal first, with "Show more".
+"One account's paid plans" finds the account by exact email as Users does (the address stays in component state, never in
+the URL; only the account id is shown) and lists its purchases with status, amounts, dates and, once paid, when and the
+reference. "Mark as paid" opens `ConfirmDialog` with a required payment reference (letters, digits, `.-_`, at most 64, no
+spaces; checked before sending) and reloads both lists after success. Plain words for 409 `no_refund_owed`, 404 (not this
+account's purchase, or `billing.withdrawal` off: the lists say the feature is switched off), 400 and an unreachable
+service. Ids, amounts, dates and statuses only; never tax data. Test `test/refunds.test.tsx`.

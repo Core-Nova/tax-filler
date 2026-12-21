@@ -281,18 +281,19 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 The first part of platform billing: a person's paid plan purchase with the consumer's withdrawal rights (ЗЗП чл. 50,
 52а, 55, 57 `[verify]`; terms of service 7.3, 7.4 and Annex 1; legal review TOS1). Built before the first paid plan; no
 money is taken here (the payment provider's checkout is OP14). Code: `PlanPurchaseController`, `PlanCatalogueController`,
-`PlanPerformanceController`, `PlanRefundController` (V37) -> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService` -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
+`PlanPerformanceController`, `PlanRefundController` (V37, V40) -> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService`, `PlanRefundQueryService` (V40) -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
 (pure); `PlanCatalogue` (`ConfiguredPlanCatalogue`, checked at start-up by `PlanCatalogueLoader`); `RefundProvider`
 (`ManualRefundProvider`); `OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, catalogue, beans,
-`PlanWithdrawalFlagGate`). Table `plan_purchase` (V7, V8).
+`PlanWithdrawalFlagGate`). Table `plan_purchase` (V7, V8; V9 the read-only policy `plan_purchase_refund_queue`).
 
 - **Whose.** The account: the token `sub` is the holder (authorised on it, `account.manage` on `self`, in person, so a
   delegate's token is 403); `purchased_by` / `withdrawn_by` keep `act.sub`, else `sub`, for the audit trail. Forced RLS on
   `holder_id` through `app.firm_id` bound to the account id (as the slot tables bind a workspace id); another account's
   purchase is 404. These routes are outside `firm.billing` (`FlagConfig` leaves `PlanPurchaseConfig.ROUTES`,
-  `/v1/plan-purchases/**`, `/v1/plans` and the V37 `/v1/internal/accounts/*/plan-purchases/**` and
-  `/v1/admin/accounts/*/plan-purchases/**`, out); their own gate is `billing.withdrawal` (default off, targeting key =
-  the account: the path's `accountId` on the V37 routes, else the token `sub`).
+  `/v1/plan-purchases/**`, `/v1/plans`, the V37 `/v1/internal/accounts/*/plan-purchases/**` and
+  `/v1/admin/accounts/*/plan-purchases/**`, and the V40 `/v1/admin/plan-refunds`, out); their own gate is
+  `billing.withdrawal` (default off, targeting key = the account: the path's `accountId` on the V37 and V40 account
+  routes, else the token `sub`, which on `/v1/admin/plan-refunds` is the staff member).
 - **Catalogue** (V31, `GET /v1/plans`, same permission): the plans of `taxfiller.billing.plans.catalogue` whose
   `currency` is the currency of this year (`currency-since`, Sofia calendar), each `{key, price: Money, termDays,
 termsVersion}`; empty while no plan is configured (none is: the owner prices them). Every plan is checked at start-up
@@ -343,7 +344,13 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   nothing owed is 409 `no_refund_owed`. **Staff route** (V37): `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment`
   `{reference}`, `plans.refunds` on `platform` (ADMIN, second factor, the admin client; decision record in the outbox);
   `refund_settled_by` = `act.sub`, else `sub`. A bad reference is 400 `invalid`, another account's purchase 404.
-  A V7 row with a refund and no status reads as `owed`.
+  A V7 row with a refund and no status reads as `owed`. **Staff reads** (V40, `PlanRefundQueryService`, same
+  permission and decision records): `GET /v1/admin/accounts/{accountId}/plan-purchases` (that account bound for RLS,
+  newest first) and `GET /v1/admin/plan-refunds` (every account's refunds `owed` or `failed`, oldest withdrawal first;
+  no account bound, `app.refund_queue = 'on'` for the transaction opens only the read-only policy
+  `plan_purchase_refund_queue` on those rows), both `StaffPlanPurchasePage` (ids, plan key, amounts with currency,
+  dates, statuses, the reference recorded), offset cursor, `limit` 1-100 (else 400). Used by the admin panel's Refunds
+  section.
 - **Lists** (`GET /v1/plan-purchases`): the account's purchases, newest first, at most 100.
 - **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund):
   `billing.plan.purchased.v1` (`accountId`, `actorId`, `purchaseId`, `planKey`, `concludedAt`, `withdrawalEndsAt`,
@@ -353,8 +360,8 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
 - Not built: the client screen and BFF routes for `GET /v1/plans` and `termsVersion`, the notification consumer and
-  templates, taking the payment and paying refunds through a real provider (OP14), the admin panel screen for the
-  refund route, prices, plans that say which tax years or countries they cover.
+  templates, taking the payment and paying refunds through a real provider (OP14), prices, plans that say which tax
+  years or countries they cover.
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
@@ -367,7 +374,10 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   nothing owed 409, bad reference 400), `PlanPurchaseFlagOffTest` (both routes 404 with the flag off); V40:
   `PlanServiceRoutesTest` (a prepared return marks the covering purchase once and never another account's, no purchase
   is an empty answer, withdrawn, later and served-out purchases are not marked, token rules, bad body 400),
-  `PlanPurchaseFlagOffTest` (the V40 route 404 with the flag off).
+  `PlanPurchaseFlagOffTest` (the V40 routes 404 with the flag off), `PlanRefundListTest` (the staff lists: fields are
+  ids, money, dates and statuses only, a paid refund leaves the waiting list, every account's owed refunds oldest first
+  and no active purchase, one account's list holds no other account's purchase, paging and limits, only ADMIN with
+  decision records, and the policy shows waiting refunds only with no account bound and never writes).
 
 ## Platform billing (design, a later module)
 

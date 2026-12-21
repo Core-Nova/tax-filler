@@ -56,6 +56,7 @@ GET  /api/admin/system/versions → every service's public GET /version in paral
 GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../test-send (ADMIN) → notification-service /v1/admin/templates*, with the admin's own token (X18; the test goes to the admin's own address, no address field)
 GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service /v1/audit/admin, staff actions newest first (X18)
 /api/admin/packs: GET, POST releases|uploads, POST {packId}/status, POST changes/{changeId}/approve|reject (ADMIN) → tax-engine /v1/admin/packs (CY07)
+GET  /api/admin/plan-refunds · GET /api/admin/accounts/{accountId}/plan-purchases · POST .../plan-purchases/{id}/refund-payment {reference} (ADMIN: holders of `plans.refunds`) → billing /v1/admin/... with the admin's own token (V40)
 GET  /version                    → this BFF's {service, version, commit, builtAt}, no session
 GET  /metrics                    → Prometheus text, no session, outside /api, not routed by the ingress or Kong (OP01; section "Metrics")
 POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 always (also when off), 400 for a non-template, 429 over the limit (OP03; section "Product analytics")
@@ -446,6 +447,17 @@ Rule pack registry (CY07): `routes/adminPacks.ts` (deps `admin.packs`) over `ser
 four eyes (a second, different admin approves; the requester may withdraw) and writes the decision records. The upload
 route takes a larger body (`UPLOAD_BODY_LIMIT`, a base64 zip of at most 768 KiB) and a 15 s timeout. Test
 `test/adminPacks.test.ts`.
+
+Paid-plan refunds (V40): `routes/adminRefunds.ts` (deps `admin.refunds`) over `services/adminRefunds.ts` and
+`clients/adminRefunds.ts` (billing-service, `BILLING_URL`). The BFF checks the area `refunds` in `services/adminAccess.ts`
+(the staff roles holding `plans.refunds`: ADMIN; SUPPORT and ANALYST get 403 `staff_role_required` before any call), the
+ids (UUIDs), the page (`cursor`, `limit` 1-100, no other field) and the body (`schemas/adminRefunds.ts`: `reference` as
+billing takes it, `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, no other field; else 400 `validation_failed`), then calls with the
+admin's own token; the POST needs the CSRF header like every admin write. billing checks `plans.refunds` again, records
+the decision and keeps who recorded the payment (`act.sub`, else `sub`): the BFF records nothing itself. A recorded
+payment answers 204 (the panel reads the lists again); billing's 4xx codes pass through (`no_refund_owed` 409,
+`not_found` 404 also while `billing.withdrawal` is off), a 401 or 5xx (including `audit_unavailable`) is 502. Test
+`test/adminRefunds.test.ts`.
 
 Break-glass (PV13b): `routes/adminBreakGlass.ts` (deps `admin.breakGlass`) over `services/breakGlass.ts`. Roles are
 checked from the catalogue bundles (`breakglass.request` SUPPORT, `breakglass.approve` ADMIN) before identity is called
@@ -845,7 +857,7 @@ notification-service asks identity for it with the same token. Test: `test/notif
 `/api/v1/notifications/preferences` (GET, PUT), `/devices` (GET, POST), `/devices/{id}` (DELETE), `/inbox` (GET) and
 `/inbox/{id}/read` (POST): the same pass-through as the firm's `/api/firm/v1/notifications/...` (`routes/notificationRoutes.ts`,
 shared), but open to any signed-in person with no firm gate: the caller's own token goes to notification-service, which answers for
-the caller only (`account.manage` on SELF). 401 without a session; writes need the CSRF token like every cookie-session write;
+the caller only (`account.manage` on SELF). The inbox answer is relayed as it is, so an item's `audience` (`team`, `clients` or `all`, AF45: the firm Updates tab) and `path` reach the client unchanged (`test/firmServices.test.ts`). 401 without a session; writes need the CSRF token like every cookie-session write;
 the body is checked here (`schemas/firm.ts`: `PreferencesBody` with quiet hours, the daily digest (`digest: {enabled, hour}`) and `reset: true` per switch, `DeviceBody`); a refusal
 of the service (locked key, wrong channel, `invalid_device_token`) is relayed unchanged; no answer is 502. Wired as `deps.notifications`
 (a `RecordProxy`). The token of a device is sent through and never stored or logged here. Tests: `notificationsAccount.test.ts`.

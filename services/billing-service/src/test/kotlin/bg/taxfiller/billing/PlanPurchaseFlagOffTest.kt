@@ -8,7 +8,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 
-/** Every other billing flag on, `billing.withdrawal` at its registry default (off): the plan routes (purchases, the catalogue and the V37 service-call and staff routes) answer 404 and nothing is stored. */
+/** Every other billing flag on, `billing.withdrawal` at its registry default (off): the plan routes (purchases, the catalogue, the V37 service-call and staff routes and the V40 staff lists) answer 404 and nothing is stored. */
 @SpringBootTest(
     properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS],
 )
@@ -32,6 +32,9 @@ class PlanPurchaseFlagOffTest : BillingTestBase() {
         post("internal/accounts/$sub/plan-purchases/performance", filing, prepared).status shouldBe 404
         val admin = Member(someone(), "", tokens.user(someone(), setOf(Role.ADMIN)))
         post("admin/accounts/$sub/plan-purchases/${someone()}/refund-payment", admin, mapOf("reference" to "TRF-1")).status shouldBe 404
+        // V40: the staff lists too
+        get("admin/accounts/$sub/plan-purchases", admin).status shouldBe 404
+        get("admin/plan-refunds", admin).status shouldBe 404
         inFirm(sub) { jdbc.sql("select count(*) from plan_purchase").query(Int::class.java).single() } shouldBe 0
     }
 }

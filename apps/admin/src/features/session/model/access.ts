@@ -65,6 +65,14 @@ export const SECTIONS: readonly Section[] = [
     summary: 'Requests people sent from the app: read, answer and close them.',
   },
   {
+    id: 'refunds',
+    path: '/refunds',
+    label: 'Refunds',
+    roles: ['ADMIN'],
+    summary:
+      'Paid-plan refunds owed after a withdrawal: see what waits, find an account by email, mark a refund paid.',
+  },
+  {
     id: 'usage',
     path: '/usage',
     label: 'Usage',

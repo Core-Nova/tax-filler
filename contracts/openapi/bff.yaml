@@ -36,7 +36,7 @@ info:
     **Authorization.** Taxpayer routes pass the user's access token to the services, which authorize on
     its `sub` and audit on `act`. Authorization decisions are never made in the BFF for taxpayer data; the
     admin routes also check the role here (defence in depth) and the services check again. Roles and areas:
-    flags: ADMIN; users: ADMIN, SUPPORT; roles: ADMIN; usage: ADMIN, ANALYST.
+    flags: ADMIN; users: ADMIN, SUPPORT; roles: ADMIN; usage: ADMIN, ANALYST; paid-plan refunds: ADMIN (`plans.refunds`).
 
     **Errors.** Problem details (`application/problem+json`, RFC 9457) with a stable `code` and a
     `requestId`. Client errors (4xx) from a service keep their status and `code`; a 401 from a service
@@ -120,6 +120,8 @@ tags:
     description: What staff did, from audit-service (X18, ADMIN)
   - name: admin-packs
     description: The tax-engine pack registry - publish and change the status of rule packs with a second admin (CY07, ADMIN)
+  - name: admin-refunds
+    description: Paid-plan refunds waiting to be paid back by hand, and recording one paid (V40, ADMIN)
   - name: help
     description: Help articles in the app (OP08, flag support.help_center)
   - name: support
@@ -5648,6 +5650,101 @@ paths:
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/plan-refunds:
+    get:
+      tags: [admin-refunds]
+      operationId: adminListPlanRefundsWaiting
+      summary: Every account's paid-plan refunds still waiting to be paid back by hand (V40)
+      description: |
+        billing-service `GET /v1/admin/plan-refunds` (`plans.refunds`, ADMIN only; checked here and again upstream):
+        withdrawn purchases whose refund is owed or failed, the oldest withdrawal first. Ids, amounts, currency, dates
+        and statuses only. Paged with `cursor` and `limit` (at most 100). 404 `not_found` while the flag
+        `billing.withdrawal` is off.
+      x-permission: plans.refunds
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPlanPurchasePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/accounts/{accountId}/plan-purchases:
+    get:
+      tags: [admin-refunds]
+      operationId: adminListAccountPlanPurchases
+      summary: One account's paid plans with their refund (V40)
+      description: |
+        billing-service `GET /v1/admin/accounts/{accountId}/plan-purchases` (`plans.refunds`, ADMIN only). The admin app
+        finds the account id by exact e-mail through `GET /api/admin/users` and keeps the address out of its own URL.
+        Newest first; an account with no purchase is an empty page. 404 `not_found` while `billing.withdrawal` is off.
+      x-permission: plans.refunds
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPlanPurchasePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment:
+    post:
+      tags: [admin-refunds]
+      operationId: adminRecordPlanRefundPaid
+      summary: Record that a withdrawal's refund was paid back by hand (V40)
+      description: |
+        billing-service `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` with the admin's own
+        token (`plans.refunds`, ADMIN only); billing keeps who recorded it (`act.sub`, else `sub`) and leaves an
+        `audit.decision.v1` record. `reference` is the payment's reference as billing takes it (letters, digits and
+        `.-_`, at most 64; else 400 `validation_failed` here). Recording it again answers as the first time. 409
+        `no_refund_owed` (nothing waits to be paid back), 404 `not_found` (unknown purchase, another account's, or
+        `billing.withdrawal` off); billing's 503 `audit_unavailable` (nothing recorded) is 502 here, as on the other
+        admin routes.
+      x-permission: plans.refunds
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminRefundPaymentInput' }
+      responses:
+        '204':
+          description: Recorded paid
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`no_refund_owed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/admin/system/versions:
     get:
       tags: [admin-system]
@@ -7993,6 +8090,37 @@ components:
         resourceType: { type: string }
         result: { type: string, enum: [allow, deny] }
         clientId: { type: [string, 'null'], format: uuid }
+    AdminPlanPurchasePage:
+      type: object
+      description: billing-service's `StaffPlanPurchasePage` as it is (V40)
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPlanPurchase' }
+        nextCursor: { type: [string, 'null'] }
+    AdminPlanPurchase:
+      type: object
+      description: A paid plan purchase as staff see it (V40); ids, amounts, dates and statuses only
+      required: [id, accountId, planKey, price, status, concludedAt]
+      properties:
+        id: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        planKey: { type: string }
+        price: { $ref: '#/components/schemas/PlanMoney' }
+        status: { type: string, description: '`active` or `withdrawn` (an open enum)' }
+        concludedAt: { type: string, format: date-time }
+        withdrawnAt: { type: string, format: date-time }
+        refund: { $ref: '#/components/schemas/PlanMoney' }
+        refundStatus: { type: string, description: '`owed`, `paid` or `failed` (an open enum)' }
+        refundPaidAt: { type: string, format: date-time }
+        refundReference: { type: string }
+    AdminRefundPaymentInput:
+      type: object
+      required: [reference]
+      additionalProperties: false
+      properties:
+        reference: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', description: "The bank's or provider's reference of the payment back (no free text)", example: TRF-2027-0001 }
     SystemVersions:
       type: object
       required: [environment, drift, services]

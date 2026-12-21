@@ -632,6 +632,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/accounts/{accountId}/plan-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account's paid plans with their refund, for staff (V40)
+         * @description What staff read before recording a refund paid by hand (`recordPlanRefundPaid`): the purchases of the account in
+         *     the path, newest first, each with its price, status, dates and, once withdrawn, the refund and where paying it
+         *     back stands. Ids, the plan key, amounts with their currency, dates and statuses only (no text versions, no names,
+         *     no payment details beyond the reference staff recorded). The account is bound for row-level security as for the
+         *     payment record. An account with no purchase (or unknown) is an empty page. Paged with `cursor` and `limit`
+         *     (at most 100). Staff only (`plans.refunds`, `ADMIN`, second factor, the admin client); every read leaves an
+         *     `audit.decision.v1` record. Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
+         */
+        get: operations["listAccountPlanPurchasesForStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/plan-refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every account's refunds still waiting to be paid back by hand, for staff (V40)
+         * @description The work list for `recordPlanRefundPaid`: withdrawn purchases of any account whose refund is `owed` or `failed`
+         *     (a refund recorded before V31 without a status counts as owed), the oldest withdrawal first, in the same shape
+         *     as `listAccountPlanPurchasesForStaff`. With no account bound, the read opens only a read-only row-level policy
+         *     that shows these purchases and nothing else. Paged with `cursor` and `limit` (at most 100); a refund paid
+         *     meanwhile leaves the list, so a later page may skip a row. Staff only (`plans.refunds`, `ADMIN`); every read
+         *     leaves an `audit.decision.v1` record. Flag `billing.withdrawal` (off: 404; it names no account, so the
+         *     targeting key is the caller).
+         */
+        get: operations["listPlanRefundsWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/statement-matching/settings": {
         parameters: {
             query?: never;
@@ -1531,6 +1583,53 @@ export interface components {
              * @example TRF-2027-0001
              */
             reference: string;
+        };
+        /** @description A purchase as staff see it before recording a refund paid (V40); ids, amounts, dates and statuses only */
+        StaffPlanPurchase: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The account that bought the plan
+             */
+            accountId: string;
+            planKey: string;
+            price: components["schemas"]["Money"];
+            /**
+             * @description `active` or `withdrawn` (an open enum)
+             * @example withdrawn
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When the contract was made
+             */
+            concludedAt: string;
+            /**
+             * Format: date-time
+             * @description When the withdrawal statement arrived (absent while active)
+             */
+            withdrawnAt?: string;
+            refund?: components["schemas"]["Money"];
+            /**
+             * @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back
+             * @example owed
+             */
+            refundStatus?: string;
+            /**
+             * Format: date-time
+             * @description When the refund was recorded paid (with `refundStatus` `paid`)
+             */
+            refundPaidAt?: string;
+            /**
+             * @description The payment reference staff recorded (with `refundStatus` `paid`)
+             * @example TRF-2027-0001
+             */
+            refundReference?: string;
+        };
+        StaffPlanPurchasePage: {
+            items: components["schemas"]["StaffPlanPurchase"][];
+            nextCursor: string | null;
         };
         /** @description A paid plan on offer (V31), from the configured catalogue */
         PlanOffer: {
@@ -2699,6 +2798,67 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listAccountPlanPurchasesForStaff: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The account that bought the plans */
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the account's purchases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanPurchasePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listPlanRefundsWaiting: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of refunds waiting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanPurchasePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

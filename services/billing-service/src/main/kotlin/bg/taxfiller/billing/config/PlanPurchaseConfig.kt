@@ -15,6 +15,7 @@ import bg.taxfiller.billing.service.ConfiguredPlanCatalogue
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.PlanPurchaseRules
 import bg.taxfiller.billing.service.PlanPurchaseService
+import bg.taxfiller.billing.service.PlanRefundQueryService
 import bg.taxfiller.billing.service.PlanRefundService
 import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.messaging.OutboxStore
@@ -37,7 +38,8 @@ import java.time.ZoneId
 
 /**
  * `billing.withdrawal` off for the account: the plan routes answer 404. The targeting key is the account: the
- * `accountId` in the path on the service-call and staff routes (V37), else the token `sub`. A person's plans belong to
+ * `accountId` in the path on the service-call and staff routes (V37), else the token `sub` (on the staff list of
+ * waiting refunds, V40, which names no account, that is the staff member). A person's plans belong to
  * no firm, so `firm.billing` does not apply to them.
  */
 class PlanWithdrawalFlagGate(
@@ -122,6 +124,13 @@ class PlanPurchaseConfig {
         rules: PlanPurchaseRules,
     ): PlanRefundService = PlanRefundService(store, transactions, rules)
 
+    /** What staff read before recording a refund paid (V40): one account's purchases, every account's waiting refunds. */
+    @Bean
+    fun planRefundQueryService(
+        store: PlanPurchaseStore,
+        transactions: FirmTransactions,
+    ): PlanRefundQueryService = PlanRefundQueryService(store, transactions)
+
     @Bean
     fun planPurchaseRules(
         terms: PlanTerms,
@@ -147,8 +156,9 @@ class PlanPurchaseConfig {
 
     companion object {
         /**
-         * The plan routes (the purchases, V14, the catalogue, V31, and the service-call and staff routes on one account's
-         * purchase, V37): behind `billing.withdrawal`, not `firm.billing` (FlagConfig leaves them out of that gate).
+         * The plan routes (the purchases, V14, the catalogue, V31, the service-call and staff routes on one account's
+         * purchases, V37 and V40, and the staff list of waiting refunds, V40): behind `billing.withdrawal`, not
+         * `firm.billing` (FlagConfig leaves them out of that gate).
          */
         val ROUTES =
             listOf(
@@ -157,6 +167,7 @@ class PlanPurchaseConfig {
                 "/v1/plans/**",
                 "/v1/internal/accounts/*/plan-purchases/**",
                 "/v1/admin/accounts/*/plan-purchases/**",
+                "/v1/admin/plan-refunds",
             )
     }
 }

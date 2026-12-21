@@ -52,6 +52,7 @@ import { HttpIdentityAdminClient } from './clients/identityAdmin.js';
 import { HttpAdminAuditClient } from './clients/adminAudit.js';
 import { HttpAdminPacksClient } from './clients/adminPacks.js';
 import { HttpAdminTemplatesClient } from './clients/adminTemplates.js';
+import { HttpAdminRefundsClient } from './clients/adminRefunds.js';
 import { HttpPlansClient } from './clients/plans.js';
 import { HttpAdminHelpSupportClient, HttpHelpSupportClient } from './clients/helpSupport.js';
 import { AdminHelpSupportService, HelpSupportService } from './services/helpSupport.js';
@@ -59,6 +60,7 @@ import { HttpBreakGlassClient, HttpBreakGlassReader } from './clients/breakGlass
 import { RedisBreakGlassStore } from './clients/breakGlassStore.js';
 import { AdminPacksService } from './services/adminPacks.js';
 import { AdminAuditService, AdminTemplatesService } from './services/adminTemplates.js';
+import { AdminRefundsService } from './services/adminRefunds.js';
 import { BreakGlassService } from './services/breakGlass.js';
 import { HttpOidcClient, adminOidcSettings } from './oidc.js';
 import { AccountService } from './services/account.js';
@@ -380,6 +382,7 @@ const app = await buildApp({
     templates: new AdminTemplatesService(new HttpAdminTemplatesClient(config.NOTIFICATION_URL)),
     audit: new AdminAuditService(new HttpAdminAuditClient(config.AUDIT_URL)),
     helpSupport: new AdminHelpSupportService(new HttpAdminHelpSupportClient(config.ADMIN_URL)),
+    refunds: new AdminRefundsService(new HttpAdminRefundsClient(config.BILLING_URL)),
   },
 });
 

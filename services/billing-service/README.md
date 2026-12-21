@@ -67,8 +67,9 @@ ports, payments, `InvoiceMath`, `InvoicePolicy`, problems), `mapper/`, `event/` 
 sweep timers), `config/`.
 Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`; V6:
 `requires_action`, `authentication_failed`, `action_url`; V7: `plan_purchase`; V8: its terms version, full performance
-and refund status). Paid plans and withdrawal (V14, V31): `PlanPurchaseController`, `PlanCatalogueController`,
-`PlanPerformanceController`, `PlanRefundController` (V37), `PlanPurchaseService`, `PlanRefundService`,
+and refund status; V9: the read-only policy and index of the staff list of waiting refunds). Paid plans and withdrawal
+(V14, V31): `PlanPurchaseController`, `PlanCatalogueController`, `PlanPerformanceController`, `PlanRefundController`
+(V37, V40), `PlanPurchaseService`, `PlanRefundService`, `PlanRefundQueryService` (V40),
 `ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
 
 ## Paid plans and withdrawal (V14, V31)
@@ -125,8 +126,17 @@ What V31 added, and what is left for later items (all `[verify]`, engineering re
   `refund_paid_at`, `refund_reference`, `refund_settled_by`). `failed` is for a real provider's refusal (OP14). A row
   from before V8 with a refund and no status reads as `owed`. Staff record it with
   `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` `{reference}` (V37, staff permission
-  `plans.refunds`, ADMIN through the admin client; who recorded it is `act.sub`, else `sub`); the admin panel screen for
-  it is not built. A real provider's
+  `plans.refunds`, ADMIN through the admin client; who recorded it is `act.sub`, else `sub`). Staff find the work with
+  two reads (V40, same permission, gate and decision records): `GET /v1/admin/plan-refunds` (every account's refunds
+  still `owed` or `failed`, oldest withdrawal first) and `GET /v1/admin/accounts/{accountId}/plan-purchases` (one
+  account's purchases, newest first), both `StaffPlanPurchasePage` (ids, plan key, amounts with currency, dates,
+  statuses and the reference recorded; nothing else), paged by `cursor` and `limit` (at most 100). Row-level security
+  is not loosened: one account's list binds that account as `markPaid` does; the cross-account list runs with no
+  account bound and sets `app.refund_queue = 'on'` for its transaction only, which opens one read-only policy
+  (`plan_purchase_refund_queue`, V9) on withdrawn purchases with a refund still waiting, nothing else (as the overdue
+  and direct-debit sweeps do). The `billing.withdrawal` gate judges the account in the path; the cross-account list names
+  none, so it judges the staff member's `sub` (the flags are configured on or off per environment). The admin panel's
+  Refunds section (apps/admin) uses all three routes through the BFF. A real provider's
   adapter replaces `ManualRefundProvider` in `PlanPurchaseConfig` and should then run after commit (outbox), not in the
   withdrawal's transaction.
 

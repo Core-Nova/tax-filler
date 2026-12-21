@@ -14,6 +14,7 @@ import { FlagsPage } from '../pages/FlagsPage';
 import { HelpArticlesPage } from '../pages/HelpArticlesPage';
 import { OverviewPage } from '../pages/OverviewPage';
 import { PacksPage } from '../pages/PacksPage';
+import { RefundsPage } from '../pages/RefundsPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { SupportInboxPage } from '../pages/SupportInboxPage';
 import { SystemPage } from '../pages/SystemPage';
@@ -35,6 +36,7 @@ const PAGES: Record<string, () => ReactElement> = {
   audit: () => <AuditPage />,
   help: () => <HelpArticlesPage />,
   support: () => <SupportInboxPage />,
+  refunds: () => <RefundsPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

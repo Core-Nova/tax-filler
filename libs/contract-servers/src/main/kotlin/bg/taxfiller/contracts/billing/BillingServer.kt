@@ -116,6 +116,16 @@ interface GetWorkspaceSlotsEndpoint {
     ): WorkspaceSlots
 }
 
+/** `GET /v1/admin/accounts/{accountId}/plan-purchases` of billing-service (`listAccountPlanPurchasesForStaff`). */
+interface ListAccountPlanPurchasesForStaffEndpoint {
+    @GetMapping("/admin/accounts/{accountId}/plan-purchases")
+    fun listAccountPlanPurchasesForStaff(
+        @PathVariable("accountId") accountId: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): StaffPlanPurchasePage
+}
+
 /** `GET /v1/extra-work` of billing-service (`listExtraWork`). */
 interface ListExtraWorkEndpoint {
     @Suppress("LongParameterList") // the contract has this many parameters
@@ -189,6 +199,15 @@ interface ListPaymentsEndpoint {
 interface ListPlanPurchasesEndpoint {
     @GetMapping("/plan-purchases")
     fun listPlanPurchases(): PlanPurchaseList
+}
+
+/** `GET /v1/admin/plan-refunds` of billing-service (`listPlanRefundsWaiting`). */
+interface ListPlanRefundsWaitingEndpoint {
+    @GetMapping("/admin/plan-refunds")
+    fun listPlanRefundsWaiting(
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): StaffPlanPurchasePage
 }
 
 /** `GET /v1/plans` of billing-service (`listPlans`). */

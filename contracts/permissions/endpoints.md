@@ -437,6 +437,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/admin/support/requests/{id}/replies` | `support.inbox` | not compared |
 | POST | `/api/admin/support/requests/{id}/close` | `support.inbox` | not compared |
 | GET | `/api/admin/audit` | `audit.read.all` | not compared |
+| GET | `/api/admin/plan-refunds` | `plans.refunds` | not compared |
+| GET | `/api/admin/accounts/{accountId}/plan-purchases` | `plans.refunds` | not compared |
+| POST | `/api/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` | `plans.refunds` | not compared |
 | GET | `/api/admin/system/versions` | `admin.system.versions` | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
@@ -477,6 +480,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/internal/accounts/{accountId}/plan-purchases/{id}/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |
 | POST | `/v1/internal/accounts/{accountId}/plan-purchases/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |
 | POST | `/v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` | `plans.refunds` | @Requires |
+| GET | `/v1/admin/accounts/{accountId}/plan-purchases` | `plans.refunds` | @Requires |
+| GET | `/v1/admin/plan-refunds` | `plans.refunds` | @Requires |
 | GET | `/v1/statement-matching/settings` | `invoice.read` | @Requires |
 | PUT | `/v1/statement-matching/settings` | `firm.manage` | @Requires |
 | GET | `/v1/statement-imports` | `invoice.read` | @Requires |

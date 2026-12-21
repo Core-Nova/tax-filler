@@ -15,7 +15,8 @@ export type AdminArea =
   | 'templates'
   | 'audit'
   | 'help'
-  | 'support';
+  | 'support'
+  | 'refunds';
 
 /** The staff roles whose catalogue bundle holds [permission] (areas that map to exactly one permission). */
 const holdersOf = (permission: Permission): readonly RoleName[] =>
@@ -33,6 +34,7 @@ const AREA_ROLES: Record<AdminArea, readonly RoleName[]> = {
   audit: ['ADMIN'],
   help: holdersOf('help.articles.write'),
   support: holdersOf('support.inbox'),
+  refunds: holdersOf('plans.refunds'),
 };
 
 export function mayUse(roles: readonly string[], area: AdminArea): boolean {

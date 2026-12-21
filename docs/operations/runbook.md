@@ -1450,3 +1450,28 @@ serving; the `web` provider reads `status` from the health JSON (`jsonPath`) and
 Services get their selectors and Argo CD does not report them out of sync (otherwise add `ignoreDifferences` on `/spec/selector` for
 `bff-stable` and `bff-canary` in the ApplicationSet); a deliberately broken release (an image that fails its readiness probe, or one
 whose `/api/v1/health` answers 503) is aborted and prod keeps answering; how Argo CD shows the Application while paused; 11.6.
+
+## 12. Pay back a paid-plan refund by hand (V37, V40)
+
+A person who withdraws from a paid plan within the period is owed a refund (ЗЗП чл. 54 `[verify]`: within 14 days, by the
+means they paid with). There is no payment provider yet, so billing-service records each refund as `owed` and a person
+pays it back by hand. Nothing here touches the database directly; every step goes through the admin panel, and billing
+leaves a decision record (`audit.decision.v1`, permission `plans.refunds`) for every read and every recording.
+
+1. Sign in to the admin panel (`https://admin.<env host>`) as `ADMIN` with the second factor; `SUPPORT` and `ANALYST`
+   do not see the section and the BFF and billing refuse them.
+2. Open **Refunds**. "Waiting to be paid back" lists every account's refunds that are `owed` or `failed`, the oldest
+   withdrawal first (account id, plan, price, dates, the amount to pay back). To look at one person, enter their exact
+   e-mail address under "One account's paid plans" (exact match only; the address is never put in the page address).
+   "Paid plans are switched off" means `billing.withdrawal` is off in this environment: there is nothing to pay.
+3. Pay the amount back outside the platform, to the means the person paid with, and note the bank's or provider's
+   reference of that payment.
+4. Back in the panel, **Mark as paid** on that row and type the reference (letters, digits, `.`, `-`, `_`, at most 64,
+   no spaces, no names or account numbers). The row leaves the waiting list and shows `Paid`, the time and the reference;
+   billing keeps who recorded it. It cannot be undone in the panel, so mark it only after the money has left.
+5. "Nothing is owed on this purchase" (409 `no_refund_owed`) means someone already recorded it, or there is no refund:
+   check the account's list. "Not found" means the purchase is not that account's, or the flag is off.
+
+The same three calls exist on billing-service for staff tokens (`GET /v1/admin/plan-refunds`,
+`GET /v1/admin/accounts/{accountId}/plan-purchases`, `POST .../plan-purchases/{id}/refund-payment`; contracts/openapi/billing.yaml).
+A real provider's refunds (OP14) will replace step 3 and 4 for card payments; `failed` then marks the ones still to pay by hand.

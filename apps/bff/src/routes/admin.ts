@@ -4,6 +4,7 @@ import type { AdminAccountantService } from '../services/accountants.js';
 import type { AdminPacksService } from '../services/adminPacks.js';
 import type { AdminAuditService, AdminTemplatesService } from '../services/adminTemplates.js';
 import type { AdminProxyService } from '../services/adminProxy.js';
+import type { AdminRefundsService } from '../services/adminRefunds.js';
 import type { AdminSessionService } from '../services/adminSession.js';
 import type { BreakGlassService } from '../services/breakGlass.js';
 import type { AdminHelpSupportService } from '../services/helpSupport.js';
@@ -12,6 +13,7 @@ import { registerAdminAccountantRoutes } from './adminAccountants.js';
 import { registerAdminBreakGlassRoutes } from './adminBreakGlass.js';
 import { registerAdminAuditRoutes, registerAdminTemplateRoutes } from './adminTemplates.js';
 import { registerAdminPackRoutes } from './adminPacks.js';
+import { registerAdminRefundRoutes } from './adminRefunds.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
@@ -38,6 +40,8 @@ export interface AdminDeps {
   audit?: AdminAuditService;
   /** Help articles and the support inbox (OP08); when absent those routes do not exist. */
   helpSupport?: AdminHelpSupportService;
+  /** Paid-plan refunds paid back by hand (V40); when absent those routes do not exist. */
+  refunds?: AdminRefundsService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -61,5 +65,6 @@ export async function registerAdminRoutes(
     if (admin.templates) registerAdminTemplateRoutes(scope, admin.templates);
     if (admin.audit) registerAdminAuditRoutes(scope, admin.audit);
     if (admin.helpSupport) registerAdminHelpSupportRoutes(scope, admin.helpSupport);
+    if (admin.refunds) registerAdminRefundRoutes(scope, admin.refunds);
   });
 }

@@ -11,11 +11,15 @@ import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalData
 import bg.taxfiller.billing.dto.PreparedReturnInput
+import bg.taxfiller.billing.dto.StaffPlanPurchaseData
+import bg.taxfiller.billing.dto.StaffPlanPurchasePage
 import bg.taxfiller.billing.model.PlanCaller
 import bg.taxfiller.billing.model.PlanOffer
+import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseView
 import bg.taxfiller.billing.model.PreparedReturn
+import bg.taxfiller.billing.model.StaffPurchasePage
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import java.util.UUID
@@ -81,6 +85,29 @@ class PlanPurchaseDtoMapper {
 
     /** V40: the purchases a prepared return marked performed, each as [performance] answers it. */
     fun performances(views: List<PlanPurchaseView>): PlanPerformanceList = PlanPerformanceList(views.map(::performance))
+
+    /** V40: one page of purchases for staff, each as [staff] answers it. */
+    fun staffPage(page: StaffPurchasePage): StaffPlanPurchasePage = StaffPlanPurchasePage(page.items.map(::staff), page.nextCursor)
+
+    /** V40: a purchase as staff see it: ids, amounts with the currency, dates and statuses. */
+    fun staff(p: PlanPurchase): StaffPlanPurchaseData {
+        val withdrawal = p.withdrawal
+        val refund = withdrawal?.refund?.takeIf { it.signum() > 0 }
+        val state = withdrawal?.refundState
+        return StaffPlanPurchaseData(
+            id = p.id,
+            accountId = p.holderId,
+            planKey = p.planKey,
+            price = MoneyData(p.price.toPlainString(), p.currency),
+            status = p.status,
+            concludedAt = p.concludedAt,
+            withdrawnAt = withdrawal?.receivedAt,
+            refund = refund?.let { MoneyData(it.toPlainString(), p.currency) },
+            refundStatus = state?.status,
+            refundPaidAt = state?.paidAt,
+            refundReference = state?.reference,
+        )
+    }
 
     fun offers(offers: List<PlanOffer>): PlanOfferList =
         PlanOfferList(

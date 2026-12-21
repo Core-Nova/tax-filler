@@ -3763,6 +3763,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/plan-refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every account's paid-plan refunds still waiting to be paid back by hand (V40)
+         * @description billing-service `GET /v1/admin/plan-refunds` (`plans.refunds`, ADMIN only; checked here and again upstream):
+         *     withdrawn purchases whose refund is owed or failed, the oldest withdrawal first. Ids, amounts, currency, dates
+         *     and statuses only. Paged with `cursor` and `limit` (at most 100). 404 `not_found` while the flag
+         *     `billing.withdrawal` is off.
+         */
+        get: operations["adminListPlanRefundsWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{accountId}/plan-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account's paid plans with their refund (V40)
+         * @description billing-service `GET /v1/admin/accounts/{accountId}/plan-purchases` (`plans.refunds`, ADMIN only). The admin app
+         *     finds the account id by exact e-mail through `GET /api/admin/users` and keeps the address out of its own URL.
+         *     Newest first; an account with no purchase is an empty page. 404 `not_found` while `billing.withdrawal` is off.
+         */
+        get: operations["adminListAccountPlanPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a withdrawal's refund was paid back by hand (V40)
+         * @description billing-service `POST /v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` with the admin's own
+         *     token (`plans.refunds`, ADMIN only); billing keeps who recorded it (`act.sub`, else `sub`) and leaves an
+         *     `audit.decision.v1` record. `reference` is the payment's reference as billing takes it (letters, digits and
+         *     `.-_`, at most 64; else 400 `validation_failed` here). Recording it again answers as the first time. 409
+         *     `no_refund_owed` (nothing waits to be paid back), 404 `not_found` (unknown purchase, another account's, or
+         *     `billing.withdrawal` off); billing's 503 `audit_unavailable` (nothing recorded) is 502 here, as on the other
+         *     admin routes.
+         */
+        post: operations["adminRecordPlanRefundPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/system/versions": {
         parameters: {
             query?: never;
@@ -5815,6 +5886,39 @@ export interface components {
             result: "allow" | "deny";
             /** Format: uuid */
             clientId?: string | null;
+        };
+        /** @description billing-service's `StaffPlanPurchasePage` as it is (V40) */
+        AdminPlanPurchasePage: {
+            items: components["schemas"]["AdminPlanPurchase"][];
+            nextCursor: string | null;
+        };
+        /** @description A paid plan purchase as staff see it (V40); ids, amounts, dates and statuses only */
+        AdminPlanPurchase: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            accountId: string;
+            planKey: string;
+            price: components["schemas"]["PlanMoney"];
+            /** @description `active` or `withdrawn` (an open enum) */
+            status: string;
+            /** Format: date-time */
+            concludedAt: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            refund?: components["schemas"]["PlanMoney"];
+            /** @description `owed`, `paid` or `failed` (an open enum) */
+            refundStatus?: string;
+            /** Format: date-time */
+            refundPaidAt?: string;
+            refundReference?: string;
+        };
+        AdminRefundPaymentInput: {
+            /**
+             * @description The bank's or provider's reference of the payment back (no free text)
+             * @example TRF-2027-0001
+             */
+            reference: string;
         };
         SystemVersions: {
             /** @example prod */
@@ -12475,6 +12579,112 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListPlanRefundsWaiting: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanPurchasePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListAccountPlanPurchases: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlanPurchasePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminRecordPlanRefundPaid: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                accountId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminRefundPaymentInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded paid */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `no_refund_owed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };
