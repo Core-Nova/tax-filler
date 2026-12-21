@@ -76,6 +76,7 @@ import bg.taxfiller.conversation.service.MailSendStores
 import bg.taxfiller.conversation.service.MailService
 import bg.taxfiller.conversation.service.MailboxRules
 import bg.taxfiller.conversation.service.MailboxService
+import bg.taxfiller.conversation.service.MessageAbout
 import bg.taxfiller.conversation.service.MessageParts
 import bg.taxfiller.conversation.service.MessageRules
 import bg.taxfiller.conversation.service.MessageService
@@ -278,7 +279,8 @@ class ConversationConfig {
         sealed: SealedFields,
         sla: InboxSla,
         states: ThreadStates,
-    ): RecordViews = RecordViews(sealed, sla, states)
+        about: MessageAbout,
+    ): RecordViews = RecordViews(sealed, sla, states, about)
 
     /** Thread states (AF13, flag `firm.thread_states`): the members' read markers and who owes the next answer. */
     @Bean
@@ -474,6 +476,10 @@ class ConversationConfig {
         json: ObjectMapper,
     ): MessageParts = MessageParts(shape, access, counters, chat, json)
 
+    /** "Ask about this" (AF58, flag `portal.return_documents`). */
+    @Bean
+    fun messageAbout(flags: FeatureFlags): MessageAbout = MessageAbout(flags)
+
     /** Absence and cover (AF05, flag `firm.absence_cover`): a client's messages go to the cover while the lead is away. */
     @Bean
     fun absenceCoverStore(jdbc: JdbcClient): AbsenceCoverStore = JdbcAbsenceCoverStore(jdbc)
@@ -519,7 +525,8 @@ class ConversationConfig {
         cover: CoverHooks,
         inbox: InboxHooks,
         live: LiveChatHooks,
-    ): ChatHooks = ChatHooks(cover, inbox, live)
+        about: MessageAbout,
+    ): ChatHooks = ChatHooks(cover, inbox, live, about)
 
     /** Client feedback (AF43): the requests for a rating, the work event that makes them and the portal's prompt and answer. */
     @Bean

@@ -281,6 +281,41 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Individual client journey (AF58): the return's document list. conversation-service takes `about` on a chat message
+  # ("Ask about this"); work-service, the BFF and the client read the same flag for return requests and line states.
+  # Targeting key is the firm.
+  portal.return_documents:
+    description: The individual client's return documents - "Ask about this" on a line, return requests, new line states
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # Individual client journey (AF57): the questionnaire of a firm's client. filing-service opens a firm-client case
+  # (POST /v1/cases/firm-client), seals its answers with the taxpayer's data key (needs privacy.taxpayer_keys), serves
+  # progress and submit and locks the answers once the return went to her for approval; the BFF and the client show the
+  # questionnaire. Off: those routes are 404 and answers behave as before. Targeting key is the taxpayer (FILING_FLAGS_ENABLED).
+  portal.questionnaire:
+    description: The individual client's questionnaire for a firm - firm-client cases, sealed answers, progress, submit and the answer lock
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # Individual client journey (AF60): the plain summary of the return, the payment details and her "paid" note.
+  # filing-service serves the summary and the paid note and tells her after the firm filed (case.tax_to_pay or
+  # case.refund_due); tax-engine serves the payment details; the BFF and the client show them. Off: 404, no notice.
+  # Targeting key is the taxpayer.
+  portal.return_summary:
+    description: The individual client's return summary - result, payment details, her paid note and the notice after filing
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF36): capacity, budgets and money reports. On for a firm: insights-service serves the hours-billed,
   # revenue-by-client and profitability reports and the CSV export of any report (404 while off), work-service the weekly
   # capacity settings and budget alerts. Targeting key is the firm.
@@ -909,6 +944,17 @@ flags:
   portal.entity_switcher:
     description: The entity switcher in the client portal header; every portal screen follows the chosen entity
     owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # The portal's Notifications page (AF61): notification-service answers `GET /v1/notifications/sent` and
+  # `/v1/notifications/catalogue` (what was sent to the person and the catalogue texts); off, both are 404. Also read by the
+  # client: the portal shows the page only while it is on. The nine new catalogue keys have no flag of their own.
+  portal.notices_page:
+    description: The portal Notifications page and its two routes in notification-service (sent list and catalogue texts)
+    owner: notifications
     type: boolean
     default: false
     client: true

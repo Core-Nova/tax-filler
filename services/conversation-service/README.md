@@ -45,6 +45,7 @@ firm's e-mail goes to a fake mail server and template names come from a fake pra
 | `CONVERSATION_MAIL_SCHEDULE_ENABLED` | `true` | Sends scheduled firm e-mail whose time has come, every minute |
 | `CONVERSATION_MESSAGE_ID_DOMAIN` | `mail.taxfiller.localhost` | Domain of the sent mail's `Message-ID` |
 | `CONVERSATION_PRACTICE_URL` | `http://localhost:8091` | practice-service, asked for the names a template's `{{client}}` and `{{entity}}` take (the caller's token forwarded) |
+| `CONVERSATION_FLAGS_ENABLED` flag `portal.return_documents` | off | A chat message may carry `about` (`work:request_item:<uuid>`, "Ask about this", AF58); off, it is ignored on write and never returned |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                                    | `http://localhost:8081/...`                                                        | Token verification                                                                                            |
 
 ## Layout

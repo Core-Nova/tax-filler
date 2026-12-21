@@ -1,6 +1,7 @@
 package bg.taxfiller.conversation.service
 
 import bg.taxfiller.conversation.model.Caller
+import bg.taxfiller.conversation.model.MessageKind
 import bg.taxfiller.conversation.model.RecordKind
 import bg.taxfiller.conversation.model.RecordView
 import bg.taxfiller.conversation.model.StoredRecord
@@ -21,6 +22,7 @@ class RecordViews(
     val sealed: SealedFields,
     private val sla: InboxSla? = null,
     private val states: ThreadStates? = null,
+    private val about: MessageAbout? = null,
 ) {
     fun view(
         kind: RecordKind,
@@ -53,8 +55,25 @@ class RecordViews(
         when {
             kind.type == TriageItemKind.type && sla != null -> sla.decorate(caller, records)
             kind.type == ThreadKind.type && states != null -> states.decorate(caller, records)
+            kind.type == MessageKind.type && about != null -> withoutAboutWhenOff(caller, records, about)
             else -> records
         }
+
+    /** `about` of a message (AF58) is returned only while `portal.return_documents` is on for the firm. */
+    private fun withoutAboutWhenOff(
+        caller: Caller,
+        records: List<StoredRecord>,
+        about: MessageAbout,
+    ): List<StoredRecord> {
+        if (about.enabled(caller.firmId)) return records
+        return records.map { record ->
+            if (!record.data.has(MessageKind.ABOUT)) {
+                record
+            } else {
+                record.copy(data = record.data.deepCopy().also { it.remove(MessageKind.ABOUT) })
+            }
+        }
+    }
 
     /** The move `wait` exists only while the firm's inbox tools are on (AF37). */
     private fun allowed(

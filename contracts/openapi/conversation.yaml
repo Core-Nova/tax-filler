@@ -2217,6 +2217,7 @@ components:
         body: { type: string, maxLength: 20000, description: Personal data; never in events or logs }
         attachments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/AttachmentRef' } }
         sentAt: { type: string, format: date-time, description: Read-only }
+        about: { type: string, maxLength: 100, pattern: '^work:request_item:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', example: 'work:request_item:3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b', description: 'AF58, flag `portal.return_documents` (off: ignored on write, never returned): the record a chat message asks about ("Ask about this"), `<service>:<kind>:<uuid>`. Only the format and the kind are checked (allow-list: `work:request_item`); a malformed or unknown kind is 400 `validation_failed` on `about`. Not in events.' }
     MailData:
       type: object
       description: 'Recipients, subject and body are personal data: sealed at rest, never in events, logs or history lines. `subject` and `body` are required unless a `templateId` gives them.'

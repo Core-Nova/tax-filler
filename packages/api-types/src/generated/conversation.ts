@@ -1578,6 +1578,11 @@ export interface components {
              * @description Read-only
              */
             sentAt?: string;
+            /**
+             * @description AF58, flag `portal.return_documents` (off: ignored on write, never returned): the record a chat message asks about ("Ask about this"), `<service>:<kind>:<uuid>`. Only the format and the kind are checked (allow-list: `work:request_item`); a malformed or unknown kind is 400 `validation_failed` on `about`. Not in events.
+             * @example work:request_item:3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b
+             */
+            about?: string;
         };
         /** @description Recipients, subject and body are personal data: sealed at rest, never in events, logs or history lines. `subject` and `body` are required unless a `templateId` gives them. */
         MailData: {

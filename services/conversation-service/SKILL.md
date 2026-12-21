@@ -120,6 +120,15 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   counters are never announced; the entry always carries the client group, so insights-service shows a restricted
   client's thread to its members only. Tests `ThreadSearchFeedTest`, `ThreadSearchFeedOffTest`,
   `ThreadSearchFeedContractTest` (the full event schema).
+- **"Ask about this"** (AF58, flag `portal.return_documents`, default off, read per firm). A chat message (`POST /v1/messages`,
+  from a portal contact with `portal.message` or a member with `mail.send`) may carry `about`, a record reference
+  `<service>:<kind>:<uuid>` such as `work:request_item:<itemId>`. The service checks only the format and a short allow-list
+  of kinds (`MessageAbout.KINDS`, now `work:request_item`); a malformed or unknown one is 400 `validation_failed` on `about`.
+  It is kept in the message's `data` (no new column or migration: the record tables keep `data` as jsonb) and returned by
+  every message read (list, get, the client's chat). The flag off: ignored on write like an unknown field, left out of every
+  read even for a message stored while it was on. Not in events, history lines or the firm search feed (threads reach it by
+  kind and client only); the body stays the question. The firm inbox chip and the line title come from the BFF. Tests
+  `AskAboutTest`, `AskAboutFlagOffTest`.
 - **Client feedback** (AF43, flag `firm.feedback`, default off, read per firm). A portal contact is asked for a one-tap
   rating 1 to 5 (five taps; thumbs would give the reports no average) with an optional comment of at most 500 characters.
   Requests (`feedback`, V5) are made inside this service: from `work.job.status_changed.v1` to `filed` (durable

@@ -352,6 +352,7 @@ object MessageKind : RecordKind {
     const val AUTHOR_ID = "authorId"
     const val SENT_AT = "sentAt"
     const val ATTACHMENTS = "attachments"
+    const val ABOUT = "about"
 
     override val type = "message"
     override val table = RecordTables.MESSAGE

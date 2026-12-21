@@ -114,6 +114,8 @@ data class MessageData(
     @field:NotBlank @field:Size(max = 20000) val body: String? = null,
     @field:Size(max = 20) @field:Valid val attachments: List<AttachmentRef>? = null,
     val sentAt: Instant? = null,
+    /** AF58 (flag `portal.return_documents`): the record a chat message asks about, `work:request_item:<uuid>`. */
+    @field:Size(max = 100) val about: String? = null,
 )
 
 /**

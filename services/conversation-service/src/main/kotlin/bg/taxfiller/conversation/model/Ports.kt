@@ -49,6 +49,9 @@ fun interface FeatureFlags {
 
         /** Live chat (AF15): read markers of both sides, the live chat events, a push to the lead when a client writes. */
         const val LIVE_CHAT = "firm.live_chat"
+
+        /** The individual client's return documents (AF58): "Ask about this" names the line a chat message is about; off, `about` is ignored and never returned. */
+        const val RETURN_DOCUMENTS = "portal.return_documents"
     }
 }
 

@@ -18,4 +18,5 @@ data class MessageData(
     val body: String,
     val attachments: List<AttachmentRef>? = null,
     val sentAt: Instant? = null,
+    val about: String? = null,
 )

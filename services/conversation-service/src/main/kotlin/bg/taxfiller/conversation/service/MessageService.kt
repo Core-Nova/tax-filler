@@ -45,11 +45,12 @@ data class MessageParts(
     val json: ObjectMapper,
 )
 
-/** What else learns of a chat message: absence cover, the inbox tools (AF37) and live chat (AF15). */
+/** What else learns of a chat message: absence cover, the inbox tools (AF37), live chat (AF15) and the line it asks about (AF58). */
 data class ChatHooks(
     val cover: CoverHooks,
     val inbox: InboxHooks,
     val live: LiveChatHooks,
+    val about: MessageAbout,
 )
 
 /** Where a chat message is announced: the events and commands, and the portal contacts a member's message tells. */
@@ -133,6 +134,7 @@ class MessageService(
                 .put(MessageKind.AUTHOR_ID, caller.sub)
                 .put(MessageKind.SENT_AT, now.toString())
         input.get(MessageKind.ATTACHMENTS)?.let { data.set<ObjectNode>(MessageKind.ATTACHMENTS, it) }
+        aboutOf(caller, input)?.let { data.put(MessageKind.ABOUT, it) }
         val status = if (contact) MessageKind.RECEIVED else MessageKind.SENT
         val message = StoredRecord(UUID.randomUUID(), caller.firmId, thread.clientId, 1, status, data, now, now)
         store.writer.insert(MessageKind.table, store.rows.toRow(message))
@@ -156,6 +158,22 @@ class MessageService(
             notifyContacts(caller, message, thread)
         }
         return message
+    }
+
+    /** The record the message is about (AF58): checked when the flag is on, ignored (as an unknown field) when it is off. */
+    private fun aboutOf(
+        caller: Caller,
+        input: ObjectNode,
+    ): String? {
+        val value = input.get(MessageKind.ABOUT)?.takeIf { !it.isNull }?.asText() ?: return null
+        return if (parts.chat.hooks.about
+                .enabled(caller.firmId)
+        ) {
+            parts.chat.hooks.about
+                .checked(value)
+        } else {
+            null
+        }
     }
 
     /** A member wrote in a client's chat: its portal contacts are told (ids only), when it has any. */
