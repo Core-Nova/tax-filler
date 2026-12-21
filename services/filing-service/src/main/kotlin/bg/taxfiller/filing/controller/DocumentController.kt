@@ -7,13 +7,17 @@ import bg.taxfiller.filing.dto.ManualRequest
 import bg.taxfiller.filing.dto.ProposalResponse
 import bg.taxfiller.filing.mapper.DocumentMapper
 import bg.taxfiller.filing.model.CaseResources
+import bg.taxfiller.filing.model.FilingServiceScopes
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.WriteContext
 import bg.taxfiller.filing.service.CaseDocumentsService
 import bg.taxfiller.filing.service.DocumentConfirmationService
+import bg.taxfiller.filing.service.RequiredDocumentsService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.AuthorizedRecord
+import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.security.authz.Requires
+import bg.taxfiller.security.authz.ServiceCall
 import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.servlet.http.HttpServletRequest
@@ -30,13 +34,23 @@ import java.util.UUID
 class DocumentController(
     private val documents: CaseDocumentsService,
     private val confirmations: DocumentConfirmationService,
+    private val required: RequiredDocumentsService,
 ) {
+    /**
+     * A person with `document.read` on the case, or (AF57) work-service with its own token (scope `documents:required`)
+     * for a firm's client's case only: decided in [RequiredDocumentsService].
+     */
     @GetMapping("/cases/{id}/documents/required")
-    @Requires("document.read", resource = CaseResources.CASE)
+    @DecidedInService(
+        "document.read",
+        reason = "a person on the case, or work-service's token on a firm's client's case: decided in the service",
+    )
+    @ServiceCall(scope = FilingServiceScopes.DOCUMENTS_REQUIRED, people = true)
     fun required(
-        @AuthorizedRecord case: TaxCase,
+        @PathVariable id: UUID,
+        principal: Principal,
         request: HttpServletRequest,
-    ): JsonNode = documents.required(case, request.bearer())
+    ): JsonNode = required.required(id, principal, request.bearer())
 
     @GetMapping("/cases/{id}/documents")
     @Requires("document.read", resource = CaseResources.CASE)

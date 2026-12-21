@@ -371,7 +371,7 @@ class FilingTestBeans {
     fun testTokens() = TestTokens()
 
     @Bean
-    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier()
+    fun tokenVerifier(tokens: TestTokens): TokenVerifier = tokens.verifier("filing-service")
 
     /** AC07: identity's approval tokens, signed in tests with the same throwaway key and their own audience. */
     @Bean

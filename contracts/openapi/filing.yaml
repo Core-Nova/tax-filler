@@ -135,6 +135,56 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/firm-client:
+    post:
+      tags: [cases]
+      operationId: createFirmClientCase
+      summary: Open her own case for a firm she shares the year with (AF57)
+      description: |
+        Flag `portal.questionnaire` (404 while off for the taxpayer). The taxpayer in person, with her own token
+        (`case.manage` on her account, as `POST /v1/cases`; a delegated token gets 403 `owner_in_person_required`). Needs
+        `privacy.taxpayer_keys` on for her: the answers of this case are sealed with her data key (`value_enc`,
+        `value_kid`; `value` stays null), so without it 503 `keys_unavailable`. The BFF makes the firm grant first;
+        filing-service asks identity-service (`GET /v1/delegations`, her token) for a live grant she gave to `firmId`
+        (`granteeKind firm`, AX04) covering the year and country, else 409 `grant_required` (503 `grants_unavailable` when
+        identity cannot say). One case per taxpayer, country and year: an existing one is 409 `case_exists` with its id
+        in `caseId`, nothing changed. A new case is pinned to the registry's pack version as for `POST /v1/cases`, and its
+        `case.created` carries `firmId`, `firmClientId` and `taxpayerId`.
+      x-permission: case.manage
+      x-permission-note: 'decided in the service: the taxpayer in person on her own account (a delegated token gets 403 `owner_in_person_required`)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmClientCaseRequest' }
+      responses:
+        '201':
+          description: The new case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Case' }
+        '400':
+          description: "`validation_failed` (all four fields are required), `tax_year_not_supported` or `malformed_request`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found`: the flag `portal.questionnaire` is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`case_exists` (with `caseId`), `grant_required` or `jurisdiction_not_open`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: "`keys_unavailable` (flag `privacy.taxpayer_keys` off for her), `grants_unavailable`, `engine_unavailable` or `audit_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/cases/{id}:
     get:
       tags: [cases]
@@ -330,8 +380,15 @@ paths:
       tags: [documents]
       operationId: requiredDocuments
       summary: Documents the case's answers make necessary
-      description: Calls tax-engine `POST /v1/{year}/documents/required` with the stored answers and returns its body unchanged.
+      description: |
+        Calls tax-engine `POST /v1/{country}/{year}/documents/required` with the stored answers and returns its body
+        unchanged. A person needs `document.read` on the case and the engine is called with their token. AF57: work-service
+        may call it with its own client-credentials token (scope `documents:required`, service call
+        `work-filing-required-documents`) for a firm's client's case only (403 `firm_case_required` for any other);
+        filing-service then calls tax-engine with its own token (scope `documents:rules`; 503 `engine_unavailable` when it
+        has none).
       x-permission: document.read
+      x-permission-note: 'decided in the service: a person on the case, or a service token with the scope documents:required on a firm''s client''s case'
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
       responses:
         '200':
@@ -845,6 +902,104 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/cases/{id}/progress:
+    get:
+      tags: [cases]
+      operationId: getCaseProgress
+      summary: The questionnaire's progress by block (AF57)
+      description: |
+        Flag `portal.questionnaire`; a firm's client's case only (404 `not_found` otherwise, and while the flag is off).
+        The owner or a delegate with `case.read`. Blocks and counts are tax-engine's for the stored answers (a pure read:
+        nothing is marked obsolete or stored); no answer value is returned. `locked` is true from
+        `awaiting_client_approval` on, with `lockReason` `sent_for_approval`, `approved` or `filed`.
+      x-permission: case.read
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CaseProgress' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/submit:
+    post:
+      tags: [cases]
+      operationId: submitQuestionnaire
+      summary: Send the questionnaire to the firm (AF57)
+      description: |
+        Flag `portal.questionnaire`; a firm's client's case only (404 otherwise). The owner in person (`case.manage`; a
+        delegate gets 403 `owner_in_person_required`). Sets `submittedAt` (a second submit keeps the first time); 409
+        `case_not_complete` while a required question is open, 409 `answers_locked` once the return went to her for
+        approval. Her answers still change after a submit until the lock. No event: the firm reads `submittedAt` from the
+        progress and follows the answers through `case.answered` and `case.status_changed`.
+      x-permission: case.manage
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '204': { description: Submitted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_not_complete` or `answers_locked` (with `reason`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/summary:
+    get:
+      tags: [computation]
+      operationId: getReturnSummary
+      summary: The plain summary of the latest computation (AF60)
+      description: |
+        Flag `portal.return_summary` (404 `not_found` while off for the taxpayer). The owner or a delegate with
+        `case.read`. Read from the latest stored computation, whatever version it was computed for (`current` says
+        whether it is of the case's version); 404 `computation_not_found` before the first one (`GET .../computation`
+        makes it). Incomes are grouped by the engine's category (`kind` in lower case) with the label of the engine's
+        step for the income, the gross per kind; reliefs with an allowed amount and the label of their step; `result`
+        from the sign of `tax.result`. Labels and kinds come from the rule pack through the engine's result. Decimal
+        strings in the year's `currency`. `paidOn` is her own note when she gave one.
+      x-permission: case.read
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200':
+          description: The summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReturnSummary' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/paid-note:
+    post:
+      tags: [computation]
+      operationId: notePaid
+      summary: Her note of the day she paid the tax (AF60)
+      description: |
+        Flag `portal.return_summary` (404 while off). The owner in person (`case.manage`; a delegate gets 403
+        `owner_in_person_required`), also on a filed return. Her own note: nothing checks it with the NRA; it replaces an
+        earlier one and is shown back in the summary. 400 `paid_on_invalid` for a day after today or before the tax year.
+      x-permission: case.manage
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaidNoteRequest' }
+      responses:
+        '204': { description: Noted }
+        '400':
+          description: "`paid_on_invalid` or `malformed_request`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/cases/{id}/missing:
     get:
       tags: [computation]
@@ -1274,6 +1429,74 @@ components:
         credits: { type: [string, 'null'] }
         advancePaid: { type: [string, 'null'] }
         result: { type: [string, 'null'] }
+    FirmClientCaseRequest:
+      type: object
+      required: [taxYear, country, firmId, clientId]
+      properties:
+        taxYear: { type: integer }
+        country: { type: string, pattern: '^[A-Za-z]{2}$', description: ISO 3166-1 alpha-2 }
+        firmId: { type: string, format: uuid, description: The firm (practice-service) she shares the year with }
+        clientId: { type: string, format: uuid, description: The firm's client record of her }
+    CaseProgress:
+      type: object
+      required: [blocks, answered, total, complete, submittedAt, locked, lockReason]
+      properties:
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [key, title, state]
+            properties:
+              key: { type: string }
+              title:
+                oneOf:
+                  - { $ref: '#/components/schemas/LocalText' }
+                  - { type: 'null' }
+              state: { type: string, enum: [done, current, todo] }
+        answered: { type: integer }
+        total: { type: integer }
+        complete: { type: boolean, description: No required question is open }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        locked: { type: boolean }
+        lockReason: { type: [string, 'null'], enum: [sent_for_approval, approved, filed, null] }
+    SummaryLine:
+      type: object
+      required: [label, amount]
+      properties:
+        kind: { type: string, description: 'Incomes: the engine''s category in lower case (employment, freelance, ...)' }
+        key: { type: string, description: 'Reliefs: the rule''s key (children, ...)' }
+        label:
+          oneOf:
+            - { $ref: '#/components/schemas/LocalText' }
+            - { type: 'null' }
+        amount: { type: string, description: Decimal string }
+    ReturnSummary:
+      type: object
+      required: [caseId, taxYear, currency, packVersion, computedAt, caseVersion, current, incomes, withheld, reliefs, result, verify]
+      properties:
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        currency: { type: string, description: The pack's currency of the year }
+        packVersion: { type: string }
+        computedAt: { type: string, format: date-time }
+        caseVersion: { type: integer, description: The case version the computation is of }
+        current: { type: boolean, description: True when it is of the case's current version }
+        incomes: { type: array, items: { $ref: '#/components/schemas/SummaryLine' } }
+        withheld: { type: string, description: 'Tax withheld (`tax.withheld`), decimal string' }
+        reliefs: { type: array, items: { $ref: '#/components/schemas/SummaryLine' } }
+        result:
+          type: object
+          required: [kind, amount]
+          properties:
+            kind: { type: string, enum: [to_pay, refund, nothing] }
+            amount: { type: string, description: Without its sign }
+        verify: { type: array, items: { type: string }, description: Provisional parameters the result used }
+        paidOn: { type: string, format: date, description: 'Her own note of the day she paid; absent without one' }
+    PaidNoteRequest:
+      type: object
+      required: [paidOn]
+      properties:
+        paidOn: { type: string, format: date }
     LocalText:
       type: object
       description: |
@@ -1482,6 +1705,14 @@ components:
           format: uuid
           description: The taxpayer (`sub`) who marked the return filed (PV20); an id only
         filedAt: { type: [string, 'null'], format: date-time, description: When the return was marked filed (PV20) }
+        firmId:
+          type: [string, 'null']
+          format: uuid
+          description: 'AF57: the firm a firm''s client fills the questionnaire for (her own case, shared by a firm grant); null for self-filing'
+        firmClientId:
+          type: [string, 'null']
+          format: uuid
+          description: 'AF57: the firm''s client record of her; set together with `firmId`'
         outcome:
           oneOf:
             - { $ref: '#/components/schemas/SavedOutcome' }

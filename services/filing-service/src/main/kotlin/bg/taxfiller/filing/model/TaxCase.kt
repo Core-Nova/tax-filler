@@ -40,8 +40,19 @@ data class TaxCase(
     val packVersion: String? = null,
     /** The accountant workspace the case belongs to (AC03); null for a personal case. Set when a custodian opens it (AC06). */
     val workspaceId: UUID? = null,
+    /** AF57: the firm she fills the questionnaire for (her own case, shared by a firm grant); null for self-filing. */
+    val firmId: UUID? = null,
+    /** AF57: the firm's client record of her; set together with [firmId]. */
+    val firmClientId: UUID? = null,
+    /** AF57: when she sent the questionnaire to the firm (`POST /v1/cases/{id}/submit`); null until then. */
+    val submittedAt: Instant? = null,
+    /** AF60: her own note of the day she paid the tax; nothing checks it with the NRA. */
+    val paidOn: java.time.LocalDate? = null,
 ) {
     val isCorrective: Boolean get() = kind == KIND_CORRECTIVE
+
+    /** AF57: a firm's client's case, whose answers are sealed with the taxpayer's data key. */
+    val isFirmClient: Boolean get() = firmId != null
 
     /** Where tax-engine computes this case: `/v1/{country}/{year}/...` (CY05). */
     val jurisdiction: EngineJurisdiction get() = EngineJurisdiction(country, taxYear)

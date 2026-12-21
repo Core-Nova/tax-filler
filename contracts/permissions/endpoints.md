@@ -659,12 +659,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | --- | --- | --- | --- |
 | GET | `/v1/cases` | `case.read`; decided case by case; a delegate sees only the granted tax years | @DecidedInService |
 | POST | `/v1/cases` | `case.create` + `case.manage` (in person); decided in the service: the taxpayer in person (`case.manage`; a delegated token gets 403 `owner_in_person_required`), or a custodian with a free slot (`case.create`) | @DecidedInService |
+| POST | `/v1/cases/firm-client` | `case.manage` (in person); decided in the service: the taxpayer in person on her own account (a delegated token gets 403 `owner_in_person_required`) | @DecidedInService |
 | GET | `/v1/cases/{id}` | `case.read` | @Requires |
 | POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `filed` `filing.submit` (in person, PV20); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/answers` | `case.read` | @Requires |
 | PUT | `/v1/cases/{id}/answers/{key}` | `case.write` | @Requires |
-| GET | `/v1/cases/{id}/documents/required` | `document.read` | @Requires |
+| GET | `/v1/cases/{id}/documents/required` | `document.read`; decided in the service: a person on the case, or a service token with the scope documents:required on a firm's client's case | @DecidedInService |
 | GET | `/v1/cases/{id}/documents` | `document.read` | @Requires |
 | GET | `/v1/cases/{id}/proposals/{documentId}` | `document.read` | @Requires |
 | POST | `/v1/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | @Requires |
@@ -680,6 +681,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/v1/cases/{id}/details` | `case.write` | @Requires |
 | GET | `/v1/cases/{id}/details/children` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/computation` | `case.read` | @Requires |
+| GET | `/v1/cases/{id}/progress` | `case.read` | @Requires |
+| POST | `/v1/cases/{id}/submit` | `case.manage` (in person) | @Requires |
+| GET | `/v1/cases/{id}/summary` | `case.read` | @Requires |
+| POST | `/v1/cases/{id}/paid-note` | `case.manage` (in person) | @Requires |
 | GET | `/v1/cases/{id}/missing` | `case.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/v1/cases/{id}/history` | `case.read` | @Requires |

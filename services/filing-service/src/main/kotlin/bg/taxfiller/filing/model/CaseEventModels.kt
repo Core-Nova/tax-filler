@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.model
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 import java.util.UUID
 
@@ -38,6 +39,9 @@ data class CaseApprovalStep(
     val version: Int,
     /** Token `act.sub`, else `sub`: the accountant who sent it, or the client who approved. */
     val actorId: UUID,
+    /** AF57: the firm of a firm's client's case (work-service follows her approval by it); left out otherwise. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val firmId: UUID? = null,
 )
 
 /**
@@ -80,6 +84,23 @@ data class CaseStatusChanged(
     val version: Int,
     /** Token `act.sub`, else `sub`. */
     val actorId: UUID,
+    /** AF57: the firm of a firm's client's case; left out otherwise. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val firmId: UUID? = null,
+)
+
+/**
+ * Payload of `case.created` for a firm's client's case (AF57): the usage fields plus her [taxpayerId] and the firm's
+ * [firmId] and [firmClientId], from which work-service links the case to the client's return job. Ids only.
+ */
+data class FirmCaseCreated(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val taxpayerId: UUID,
+    val firmId: UUID,
+    val firmClientId: UUID,
 )
 
 /** What a delegate looked at. The wire value is the category in `case.data_accessed`. */

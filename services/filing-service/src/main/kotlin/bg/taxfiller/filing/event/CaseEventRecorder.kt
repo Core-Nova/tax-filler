@@ -7,6 +7,7 @@ import bg.taxfiller.filing.model.CaseEventSubjects
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseStatusChanged
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.FirmCaseCreated
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.WorkspaceCaseCreated
 import bg.taxfiller.filing.repository.OutboxRepository
@@ -66,11 +67,14 @@ class OutboxCaseEventRecorder(
     override fun created(case: TaxCase) {
         val id = UUID.randomUUID()
         val workspace = case.workspaceId
+        val firm = case.firmId
+        val firmClient = case.firmClientId
         val payload =
-            if (workspace == null) {
-                CaseEvent(id, clock.instant(), case.id, case.taxYear)
-            } else {
-                WorkspaceCaseCreated(id, clock.instant(), case.id, case.taxYear, workspace, case.taxpayerId)
+            when {
+                firm != null && firmClient != null ->
+                    FirmCaseCreated(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, firm, firmClient)
+                workspace != null -> WorkspaceCaseCreated(id, clock.instant(), case.id, case.taxYear, workspace, case.taxpayerId)
+                else -> CaseEvent(id, clock.instant(), case.id, case.taxYear)
             }
         add(id, CaseEventSubjects.CREATED, payload)
     }
@@ -86,7 +90,7 @@ class OutboxCaseEventRecorder(
         add(
             id,
             CaseEventSubjects.STATUS_CHANGED,
-            CaseStatusChanged(id, clock.instant(), case.id, case.taxYear, from.wire, to.wire, version, actor),
+            CaseStatusChanged(id, clock.instant(), case.id, case.taxYear, from.wire, to.wire, version, actor, case.firmId),
         )
     }
 
@@ -98,7 +102,7 @@ class OutboxCaseEventRecorder(
     ) {
         val subject = APPROVAL_SUBJECTS[to] ?: return
         val id = UUID.randomUUID()
-        add(id, subject, CaseApprovalStep(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, version, actor))
+        add(id, subject, CaseApprovalStep(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, version, actor, case.firmId))
     }
 
     override fun documentsRequested(

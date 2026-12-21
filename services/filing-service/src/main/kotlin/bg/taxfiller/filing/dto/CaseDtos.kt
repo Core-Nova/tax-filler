@@ -51,6 +51,9 @@ data class CaseResponse(
     val country: String = "BG",
     /** Country, year, pinned pack version and currency (CY09). */
     val jurisdiction: CaseJurisdiction? = null,
+    /** AF57: the firm and the firm's client record of a firm's client's case; null for self-filing. */
+    val firmId: UUID? = null,
+    val firmClientId: UUID? = null,
 ) {
     companion object {
         fun of(case: TaxCase) =
@@ -74,9 +77,20 @@ data class CaseResponse(
                 case.filed?.at,
                 case.country,
                 CaseJurisdiction(case.country, case.taxYear, case.packVersion, case.currency),
+                case.firmId,
+                case.firmClientId,
             )
     }
 }
+
+/** `POST /v1/cases/firm-client` (AF57): the case of a firm's client, all four required. */
+data class FirmClientCaseRequest(
+    val taxYear: Int? = null,
+    /** ISO 3166-1 alpha-2. */
+    val country: String? = null,
+    val firmId: UUID? = null,
+    val clientId: UUID? = null,
+)
 
 data class AnswerRequest(
     val value: Any?,

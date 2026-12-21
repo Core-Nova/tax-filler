@@ -17,6 +17,17 @@ interface OutboxRepository {
         createdAt: Instant,
     )
 
+    /**
+     * As [add], but a row with [id] already there is left as it is (false): for a command whose id is derived from the
+     * event that caused it, so a redelivered event writes it once.
+     */
+    fun addOnce(
+        id: UUID,
+        subject: String,
+        payloadJson: String,
+        createdAt: Instant,
+    ): Boolean
+
     /** Due, unpublished rows in creation order, locked so two relays never take the same row. Call inside a transaction. */
     fun claimDue(
         now: Instant,
@@ -52,6 +63,21 @@ class JdbcOutboxRepository(
             .params(id, subject, payloadJson, Timestamp.from(createdAt), Timestamp.from(createdAt))
             .update()
     }
+
+    override fun addOnce(
+        id: UUID,
+        subject: String,
+        payloadJson: String,
+        createdAt: Instant,
+    ): Boolean =
+        jdbc
+            .sql(
+                """
+                insert into outbox_event (id, subject, payload, created_at, next_attempt_at) values (?, ?, ?::jsonb, ?, ?)
+                on conflict (id) do nothing
+                """.trimIndent(),
+            ).params(id, subject, payloadJson, Timestamp.from(createdAt), Timestamp.from(createdAt))
+            .update() == 1
 
     override fun claimDue(
         now: Instant,

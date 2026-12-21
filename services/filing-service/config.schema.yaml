@@ -27,7 +27,11 @@ keys:
   FILING_ENGINE_TOKEN_URL:
     {
       property:
-        [taxfiller.filing.reminders.engine-token-url, taxfiller.filing.plan-performance.token-url],
+        [
+          taxfiller.filing.reminders.engine-token-url,
+          taxfiller.filing.plan-performance.token-url,
+          taxfiller.filing.questionnaire.token-url,
+        ],
       type: url,
       default: 'http://localhost:8081/oauth2/token',
     }
@@ -38,6 +42,7 @@ keys:
         [
           taxfiller.filing.reminders.engine-client-secret,
           taxfiller.filing.plan-performance.client-secret,
+          taxfiller.filing.questionnaire.client-secret,
         ],
       type: string,
       default: dev-filing-service-secret,
@@ -48,6 +53,13 @@ keys:
       property: [taxfiller.filing.slots.billing-url, taxfiller.filing.plan-performance.billing-url],
       type: url,
       default: 'http://localhost:8096',
+    }
+  # AF57: identity-service, for the taxpayer's grants to a firm (GET /v1/delegations with her own token)
+  IDENTITY_URL:
+    {
+      property: taxfiller.filing.questionnaire.identity-url,
+      type: url,
+      default: 'http://localhost:8081',
     }
   FILING_FLAGS_ENABLED: { property: taxfiller.filing.flags.enabled, type: list, default: '' }
   # V40: the sender that tells billing-service about prepared returns (flag billing.plan_performance); it uses

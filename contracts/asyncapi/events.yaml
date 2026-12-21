@@ -1440,6 +1440,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
     title: insights-service consumes work.job.status_changed.v1 (AX12; durable `insights-work-job-status-changed`)
+  filing-service_receiveWorkJobStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/workJobStatusChanged' }
+    title: "filing-service consumes work.job.status_changed.v1 (AF60, durable `filing-work-job-status-changed`; tolerant reader: a move to `filed` with `caseId` of a firm's client's case of the same firm sends `notify.requested`; without `caseId` it is ignored)"
   conversation-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
@@ -2750,6 +2754,14 @@ components:
           type: string
           format: uuid
           description: 'AC08: the taxpayer the case belongs to, sent with `workspaceId` only (a workspace case); never a name or an identifier. Optional and additive'
+        firmId:
+          type: string
+          format: uuid
+          description: 'AF57: the firm of a firm''s client''s case (`tax_case.firm_id`), on `case.created`, `case.status_changed`, `case.awaiting_approval` and `case.approved`; absent on any other case. With it `case.created` also carries `taxpayerId` and `firmClientId` (work-service links the case to the client''s return job). Optional and additive'
+        firmClientId:
+          type: string
+          format: uuid
+          description: 'AF57: the firm''s client record of her (`tax_case.firm_client_id`), on `case.created` with `firmId`. Optional and additive'
     CaseStatusChanged:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'
@@ -3749,8 +3761,8 @@ components:
         refs: { type: object, additionalProperties: { type: string }, description: Ids only, never names or amounts }
         recipientAudience:
           type: string
-          enum: [member, contact]
-          description: 'V27, optional: who every recipient is, firm members or a client''s portal contacts, set by the publisher. notification-service refuses the command (`audience_mismatch`, counted, acknowledged) when it differs from the key''s catalogue audience; a `restricted` key (today `compliance.*`) sent without it is refused (`audience_undeclared`) while the flag `notifications.audience_strict` is on, and sent and counted as would-refuse while it is off. Absent on any other key: no change.'
+          enum: [member, contact, account]
+          description: 'V27, optional: who every recipient is, firm members or a client''s portal contacts (V28: `account`, a person''s own account, e.g. filing-service''s `case.tax_to_pay` to a firm''s client), set by the publisher. notification-service refuses the command (`audience_mismatch`, counted, acknowledged) when it differs from the key''s catalogue audience; a `restricted` key (today `compliance.*`) sent without it is refused (`audience_undeclared`) while the flag `notifications.audience_strict` is on, and sent and counted as would-refuse while it is off. Absent on any other key: no change.'
     TextRequested:
       type: object
       description: "Command: identity-service asks notification-service to text one fixed message by SMS (AF21; today the phone verification code, template `verify_phone`, param `code`). Handled by notification-service (durable `notification-sms-requested`; flag `notifications.sms`): only a `command` template of its text catalogue with exactly its params, to an E.164 number. The number is used to deliver only, never stored or logged; no other personal data, no tax data. Published after the commit, no outbox (a lost code is asked for again). schemaVersion 1."

@@ -66,6 +66,15 @@ interface CreateDocumentRequestEndpoint {
     ): DocumentRequest
 }
 
+/** `POST /v1/cases/firm-client` of filing-service (`createFirmClientCase`). */
+interface CreateFirmClientCaseEndpoint {
+    @PostMapping("/cases/firm-client")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createFirmClientCase(
+        @RequestBody request: FirmClientCaseRequest,
+    ): Case
+}
+
 /** `POST /v1/approval-link/decision` of filing-service (`decideApprovalLink`). */
 interface DecideApprovalLinkEndpoint {
     @PostMapping("/approval-link/decision")
@@ -134,6 +143,14 @@ interface GetCaseHistoryEndpoint {
     fun getCaseHistory(
         @PathVariable("id") id: UUID,
     ): CaseTimeline
+}
+
+/** `GET /v1/cases/{id}/progress` of filing-service (`getCaseProgress`). */
+interface GetCaseProgressEndpoint {
+    @GetMapping("/cases/{id}/progress")
+    fun getCaseProgress(
+        @PathVariable("id") id: UUID,
+    ): CaseProgress
 }
 
 /** `GET /v1/cases/{id}/details/children` of filing-service (`getChildrenDeclaration`). */
@@ -205,6 +222,14 @@ interface GetProposalEndpoint {
     ): Proposal
 }
 
+/** `GET /v1/cases/{id}/summary` of filing-service (`getReturnSummary`). */
+interface GetReturnSummaryEndpoint {
+    @GetMapping("/cases/{id}/summary")
+    fun getReturnSummary(
+        @PathVariable("id") id: UUID,
+    ): ReturnSummary
+}
+
 /** `GET /v1/cases/{id}/answers` of filing-service (`getStoredAnswers`). */
 interface GetStoredAnswersEndpoint {
     @GetMapping("/cases/{id}/answers")
@@ -233,6 +258,16 @@ interface ListDocumentRequestsEndpoint {
     fun listDocumentRequests(
         @PathVariable("id") id: UUID,
     ): DocumentRequestList
+}
+
+/** `POST /v1/cases/{id}/paid-note` of filing-service (`notePaid`). */
+interface NotePaidEndpoint {
+    @PostMapping("/cases/{id}/paid-note")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun notePaid(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: PaidNoteRequest,
+    )
 }
 
 /** `PUT /v1/cases/{id}/answers/{key}` of filing-service (`putAnswer`). */
@@ -292,6 +327,15 @@ interface StartCorrectionEndpoint {
     fun startCorrection(
         @PathVariable("id") id: UUID,
     ): Case
+}
+
+/** `POST /v1/cases/{id}/submit` of filing-service (`submitQuestionnaire`). */
+interface SubmitQuestionnaireEndpoint {
+    @PostMapping("/cases/{id}/submit")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun submitQuestionnaire(
+        @PathVariable("id") id: UUID,
+    )
 }
 
 /** `POST /v1/cases/{id}/transitions` of filing-service (`transitionCase`). */

@@ -395,6 +395,9 @@ send-to-client, which has no paid plan of the person's), not approval, not `file
   or `computations/latest`: the GET computes when no result exists for the current version.
 - `POST /v1/cases/{id}/transitions` — status change (I12), see "Status machine"; client approval (send to the client,
   approve, send back) is three moves of it (PV11), not separate routes
+- AF57, AF60 (a firm's client): `POST /v1/cases/firm-client`, `GET /v1/cases/{id}/progress`,
+  `POST /v1/cases/{id}/submit`, `GET /v1/cases/{id}/summary`, `POST /v1/cases/{id}/paid-note`; see "Questionnaire of a
+  firm's client" below
 
 Writes use optimistic concurrency (`If-Match` on `version`): the taxpayer and
 the accountant may have the same case open.
@@ -408,7 +411,10 @@ still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every a
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
 [contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11),
-`case.documents_requested` (N12).
+`case.documents_requested` (N12). AF57: `case.created`, `case.status_changed`, `case.awaiting_approval` and
+`case.approved` of a firm's client's case carry `firmId` (`case.created` also `firmClientId` and `taxpayerId`). AF60:
+consumes `work.job.status_changed.v1` (durable `filing-work-job-status-changed`, stream WORK) and writes
+`notify.requested` to the outbox (see "Questionnaire of a firm's client").
 
 **Revoked grants (PV11).** `RevokedGrantsConfig` wires libs/messaging's `RevokedGrantCache` (read by libs/web's
 `PermissionGuard` as the service's `RevokedGrants`) and `RevokedGrantFollower`, which runs a `RevokedGrantFeed`: an
@@ -453,6 +459,52 @@ no question of its own) needs the consent too [verify].
   computations are deleted, and a changed case moves to a new version (back to `in_progress`, as any change) with one
   `answer_cleared` entry `health_data` without values. Frozen cases (filing, filed, closed, abandoned) are left as filed
   [verify: owner decision]. Idempotent; acknowledged after commit. Tests `HealthDataConsentTest`, `unit/HealthDataTest`.
+
+## Questionnaire of a firm's client (AF57, AF60)
+
+Design: docs/superpowers/specs/2026-12-21-individual-journey-design.md, "filing-service". Her own case, shared with the
+firm by a firm grant (AX04); the firm reads it by token exchange as any delegate. V31 adds `tax_case.firm_id`,
+`firm_client_id`, `submitted_at`, `paid_on` and `answer.value_enc` / `value_kid`.
+
+- **Flags** (`FILING_FLAGS_ENABLED`, targeting key the taxpayer, both off): `portal.questionnaire` (opening, progress,
+  submit, the lock; 404 while off) and `portal.return_summary` (summary, paid note, the notice after filing; 404 / no
+  notice while off). Off, answers behave as before.
+- **Opening** (`FirmClientCaseService`, `POST /v1/cases/firm-client {taxYear, country, firmId, clientId}` → 201 `Case`):
+  her own token in person (`case.manage` on her account). Needs `privacy.taxpayer_keys` on for her (else 503
+  `keys_unavailable`). A live grant she gave to the firm for the year and country is asked of identity-service with her
+  token (`GET /v1/delegations`, `given`, `granteeKind firm`, `firmId`, status `active`, not ended; `IdentityFirmGrants`,
+  setting `taxfiller.filing.questionnaire.identity-url` = `IDENTITY_URL`): else 409 `grant_required`, 503
+  `grants_unavailable` when identity cannot say. An existing case of hers there is 409 `case_exists` with `caseId`.
+  The grant event carries no `firmId`, so there is no local projection of grants.
+- **Sealed answers** (`repository/AnswerValues`): an answer of a case with `firm_id` is sealed with `FieldCipher` (her
+  data key, `dek:1`, associated data `taxpayer|case|value_enc`) and `value` stays null; every reader goes through
+  `CaseRepository.answers` / `storedAnswer`, so interview, checks, computation, history, export and the firm's
+  delegated read see the values. The re-seal job (AC09) does not walk `answer`: firm answers are written with the DEK
+  from the start. Answers never reach logs, events or notices (test `FirmClientQuestionnaireTest`).
+- **Lock** (`AnswerLock`): on a firm's client's case her own answer write from `awaiting_client_approval` on is 409
+  `answers_locked {reason: sent_for_approval|approved|filed}` (a filed case is refused earlier by the data lock, 403
+  `case_locked`). A delegate's write still sends the case back to `in_progress` (journey 13), which reopens it.
+- **Progress** (`GET .../progress`, `case.read`): tax-engine's `blocks`, `progress` and `done` for the stored answers
+  (a pure read), `submittedAt`, `locked`, `lockReason`. Firm cases only (404 otherwise).
+- **Submit** (`POST .../submit`, `case.manage` in person, 204): sets `submitted_at` once; 409 `case_not_complete` while
+  the engine has an open question, 409 `answers_locked` once locked. No event of its own (the design names none): the
+  firm reads `submittedAt` from the progress and follows `case.answered` / `case.status_changed`.
+- **Summary** (`GET .../summary`, `case.read`; `ReturnSummaryMapper`): from the latest stored computation (404
+  `computation_not_found` before one): incomes by the engine's `category` (lower case) with the label of the engine's
+  step `income.<id>` and the gross; `tax.withheld`; reliefs with an allowed amount and the label of step
+  `relief.<key>`; `result {kind: to_pay|refund|nothing, amount}` from the sign of `tax.result`; `verify`; `paidOn`.
+  No year-specific rule in filing code: labels and kinds come from the pack through the engine's result.
+- **Paid note** (`POST .../paid-note {paidOn}`, `case.manage` in person, 204, also on a filed case): her own note;
+  400 `paid_on_invalid` after today (Europe/Sofia) or before the tax year.
+- **Required documents for work-service** (`RequiredDocumentsService`): `GET .../documents/required` also takes
+  work-service's own token (`@ServiceCall` scope `documents:required`) for a firm's client's case only (403
+  `firm_case_required`); filing-service then calls tax-engine with its own client token (scope `documents:rules`,
+  `taxfiller.filing.questionnaire.token-url` / `client-secret`; none: 503 `engine_unavailable`).
+- **Notice after filing** (`JobStatusChangedConsumer` → `FiledNoticeService`): a `work.job.status_changed.v1` to `filed`
+  with `caseId` of a firm's client's case of the same firm writes `notify.requested` (key `case.tax_to_pay` or
+  `case.refund_due` from the sign of the latest stored result, nothing when nothing is due; recipient her account,
+  refs `caseId`, `recipientAudience` `account`, never an amount) to the outbox, its id derived from the job event's id
+  (`OutboxRepository.addOnce`), so a redelivery writes it once. An event without `caseId` is ignored (tolerant reader).
 
 ## Document requests (N12)
 

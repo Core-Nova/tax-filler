@@ -30,6 +30,7 @@ class CaseRepository(
     private val history: CaseHistoryRecorder,
 ) {
     private val rows = TaxCaseRows(cipher)
+    private val values = AnswerValues(cipher, json)
 
     /**
      * Creates the original case of this taxpayer in [new]'s country and year, pinned to its pack version and currency
@@ -116,9 +117,9 @@ class CaseRepository(
 
     fun answers(caseId: UUID): Map<String, Any?> =
         jdbc
-            .sql("select question_key, value::text as value from answer where case_id = ? and obsolete_at is null")
+            .sql("select question_key, ${AnswerValues.SELECTED} from answer where case_id = ? and obsolete_at is null")
             .param(caseId)
-            .query { rs, _ -> rs.getString("question_key") to json.readValue(rs.getString("value"), Any::class.java) }
+            .query { rs, _ -> rs.getString("question_key") to values.read(rs, caseId) }
             .list()
             .toMap()
 
@@ -143,6 +144,7 @@ class CaseRepository(
     /**
      * Stores one answer (clearing an obsolete mark) and writes its `answer_set` history entry at [version], without
      * moving the version: the caller has already bumped it in the same transaction ([saveAnswer]; a restore, PV19).
+     * The answer of a firm's client's case is sealed (AF57, [AnswerValues]); `value` then stays null.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun writeAnswer(
@@ -153,15 +155,17 @@ class CaseRepository(
         version: Int,
     ) {
         val before = storedAnswer(caseId, key)
+        val stored = values.store(caseId, value, isFirmClient(caseId))
         jdbc
             .sql(
                 """
-                insert into answer (case_id, question_key, value, answered_by) values (?, ?, ?::jsonb, ?)
+                insert into answer (case_id, question_key, value, value_enc, value_kid, answered_by)
+                values (?, ?, ?::jsonb, ?, ?, ?)
                 on conflict (case_id, question_key)
-                do update set value = excluded.value, answered_by = excluded.answered_by, answered_at = now(),
-                              obsolete_at = null
+                do update set value = excluded.value, value_enc = excluded.value_enc, value_kid = excluded.value_kid,
+                              answered_by = excluded.answered_by, answered_at = now(), obsolete_at = null
                 """.trimIndent(),
-            ).params(caseId, key, json.writeValueAsString(value), answeredBy)
+            ).params(caseId, key, stored.plain, stored.sealed?.payload, stored.sealed?.keyId, answeredBy)
             .update()
         history.record(HistoryChange(caseId, HistoryKind.ANSWER_SET, key, answeredBy, version, before, value))
     }
@@ -171,12 +175,20 @@ class CaseRepository(
         key: String,
     ): Any? =
         jdbc
-            .sql("select value::text from answer where case_id = ? and question_key = ?")
+            .sql("select ${AnswerValues.SELECTED} from answer where case_id = ? and question_key = ?")
             .params(caseId, key)
-            .query(String::class.java)
+            .query { rs, _ -> values.read(rs, caseId) }
             .optional()
-            .map { json.readValue(it, Any::class.java) }
             .orElse(null)
+
+    /** True for a firm's client's case (AF57): its answers are sealed. */
+    private fun isFirmClient(caseId: UUID): Boolean =
+        jdbc
+            .sql("select firm_id is not null from tax_case where id = ?")
+            .param(caseId)
+            .query(Boolean::class.java)
+            .optional()
+            .orElse(false)
 
     /**
      * Bumps the case version for a data write by [actor]; with [expectedVersion] only if nobody else changed the

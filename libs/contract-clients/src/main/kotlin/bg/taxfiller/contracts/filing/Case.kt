@@ -27,5 +27,7 @@ data class Case(
     val originalVersion: Int? = null,
     val filedBy: UUID? = null,
     val filedAt: Instant? = null,
+    val firmId: UUID? = null,
+    val firmClientId: UUID? = null,
     val outcome: SavedOutcome? = null,
 )

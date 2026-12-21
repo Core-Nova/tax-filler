@@ -48,5 +48,19 @@ interface FeatureFlags {
          * Targeting key: the taxpayer. Off (default): nothing is recorded or sent. billing's own side is `billing.withdrawal`.
          */
         const val PLAN_PERFORMANCE = "billing.plan_performance"
+
+        /**
+         * AF57: the questionnaire of a firm's client. On for the taxpayer: `POST /v1/cases/firm-client` opens her case for
+         * the firm (needs [TAXPAYER_KEYS] on as well: its answers are sealed with her data key), `progress` and `submit`
+         * answer, and her answer writes are locked once the return went to her for approval. Off (default): those routes
+         * are 404 and answers behave as before (an existing firm case's answers stay sealed and readable).
+         */
+        const val QUESTIONNAIRE = "portal.questionnaire"
+
+        /**
+         * AF60: the plain summary of the return (`GET /v1/cases/{id}/summary`), her paid note and the notice after the
+         * firm filed (`case.tax_to_pay` / `case.refund_due`). Targeting key: the taxpayer. Off (default): 404, no notice.
+         */
+        const val RETURN_SUMMARY = "portal.return_summary"
     }
 }

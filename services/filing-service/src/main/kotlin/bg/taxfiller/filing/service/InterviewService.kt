@@ -32,6 +32,7 @@ import java.util.UUID
  * read by the owner or a writer also tidies the case (obsolete answers, saved outcome, pack version); see [step].
  */
 @Service
+@Suppress("LongParameterList") // constructor injection of the collaborators of the interview
 class InterviewService(
     private val cases: CaseRepository,
     private val engine: EngineClient,
@@ -40,6 +41,7 @@ class InterviewService(
     private val guard: PermissionGuard,
     private val flags: FeatureFlags,
     private val health: HealthDataGate,
+    private val lock: AnswerLock,
 ) {
     /**
      * The caller's cases; a delegate sees the years granted. A break-glass token (PV13b) lists the cases of the user it
@@ -84,7 +86,8 @@ class InterviewService(
     /**
      * Checks the answer with the engine (400 with the engine's code), refuses a health answer without the taxpayer's
      * `health_data` consent (403 `health_consent_required`, V13), stores it (409 `case_changed` when the expected version
-     * is stale), announces the case's first answer once, and returns the next step.
+     * is stale), announces the case's first answer once, and returns the next step. On a firm's client's case her own
+     * write is refused once the return went to her for approval (409 `answers_locked`, AF57, [AnswerLock]).
      */
     @Transactional
     fun answer(
@@ -93,6 +96,7 @@ class InterviewService(
         principal: Principal,
         bearerToken: String,
     ): InterviewStep {
+        lock.checkOwnerWrite(case, principal)
         val problem = engine.validate(case.jurisdiction, input.key, input.value, bearerToken)
         if (problem != null) throw ProblemException(HttpStatus.BAD_REQUEST, problem, "The answer is not valid")
         health.checkAnswer(case, input.key, input.value)

@@ -49,6 +49,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/firm-client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open her own case for a firm she shares the year with (AF57)
+         * @description Flag `portal.questionnaire` (404 while off for the taxpayer). The taxpayer in person, with her own token
+         *     (`case.manage` on her account, as `POST /v1/cases`; a delegated token gets 403 `owner_in_person_required`). Needs
+         *     `privacy.taxpayer_keys` on for her: the answers of this case are sealed with her data key (`value_enc`,
+         *     `value_kid`; `value` stays null), so without it 503 `keys_unavailable`. The BFF makes the firm grant first;
+         *     filing-service asks identity-service (`GET /v1/delegations`, her token) for a live grant she gave to `firmId`
+         *     (`granteeKind firm`, AX04) covering the year and country, else 409 `grant_required` (503 `grants_unavailable` when
+         *     identity cannot say). One case per taxpayer, country and year: an existing one is 409 `case_exists` with its id
+         *     in `caseId`, nothing changed. A new case is pinned to the registry's pack version as for `POST /v1/cases`, and its
+         *     `case.created` carries `firmId`, `firmClientId` and `taxpayerId`.
+         */
+        post: operations["createFirmClientCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/{id}": {
         parameters: {
             query?: never;
@@ -196,7 +224,12 @@ export interface paths {
         };
         /**
          * Documents the case's answers make necessary
-         * @description Calls tax-engine `POST /v1/{year}/documents/required` with the stored answers and returns its body unchanged.
+         * @description Calls tax-engine `POST /v1/{country}/{year}/documents/required` with the stored answers and returns its body
+         *     unchanged. A person needs `document.read` on the case and the engine is called with their token. AF57: work-service
+         *     may call it with its own client-credentials token (scope `documents:required`, service call
+         *     `work-filing-required-documents`) for a firm's client's case only (403 `firm_case_required` for any other);
+         *     filing-service then calls tax-engine with its own token (scope `documents:rules`; 503 `engine_unavailable` when it
+         *     has none).
          */
         get: operations["requiredDocuments"];
         put?: never;
@@ -541,6 +574,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The questionnaire's progress by block (AF57)
+         * @description Flag `portal.questionnaire`; a firm's client's case only (404 `not_found` otherwise, and while the flag is off).
+         *     The owner or a delegate with `case.read`. Blocks and counts are tax-engine's for the stored answers (a pure read:
+         *     nothing is marked obsolete or stored); no answer value is returned. `locked` is true from
+         *     `awaiting_client_approval` on, with `lockReason` `sent_for_approval`, `approved` or `filed`.
+         */
+        get: operations["getCaseProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the questionnaire to the firm (AF57)
+         * @description Flag `portal.questionnaire`; a firm's client's case only (404 otherwise). The owner in person (`case.manage`; a
+         *     delegate gets 403 `owner_in_person_required`). Sets `submittedAt` (a second submit keeps the first time); 409
+         *     `case_not_complete` while a required question is open, 409 `answers_locked` once the return went to her for
+         *     approval. Her answers still change after a submit until the lock. No event: the firm reads `submittedAt` from the
+         *     progress and follows the answers through `case.answered` and `case.status_changed`.
+         */
+        post: operations["submitQuestionnaire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plain summary of the latest computation (AF60)
+         * @description Flag `portal.return_summary` (404 `not_found` while off for the taxpayer). The owner or a delegate with
+         *     `case.read`. Read from the latest stored computation, whatever version it was computed for (`current` says
+         *     whether it is of the case's version); 404 `computation_not_found` before the first one (`GET .../computation`
+         *     makes it). Incomes are grouped by the engine's category (`kind` in lower case) with the label of the engine's
+         *     step for the income, the gross per kind; reliefs with an allowed amount and the label of their step; `result`
+         *     from the sign of `tax.result`. Labels and kinds come from the rule pack through the engine's result. Decimal
+         *     strings in the year's `currency`. `paidOn` is her own note when she gave one.
+         */
+        get: operations["getReturnSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cases/{id}/paid-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Her note of the day she paid the tax (AF60)
+         * @description Flag `portal.return_summary` (404 while off). The owner in person (`case.manage`; a delegate gets 403
+         *     `owner_in_person_required`), also on a filed return. Her own note: nothing checks it with the NRA; it replaces an
+         *     earlier one and is shown back in the summary. 400 `paid_on_invalid` for a day after today or before the tax year.
+         */
+        post: operations["notePaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/{id}/missing": {
         parameters: {
             query?: never;
@@ -861,6 +989,82 @@ export interface components {
             advancePaid?: string | null;
             result?: string | null;
         };
+        FirmClientCaseRequest: {
+            taxYear: number;
+            /** @description ISO 3166-1 alpha-2 */
+            country: string;
+            /**
+             * Format: uuid
+             * @description The firm (practice-service) she shares the year with
+             */
+            firmId: string;
+            /**
+             * Format: uuid
+             * @description The firm's client record of her
+             */
+            clientId: string;
+        };
+        CaseProgress: {
+            blocks: {
+                key: string;
+                title: components["schemas"]["LocalText"] | null;
+                /** @enum {string} */
+                state: "done" | "current" | "todo";
+            }[];
+            answered: number;
+            total: number;
+            /** @description No required question is open */
+            complete: boolean;
+            /** Format: date-time */
+            submittedAt: string | null;
+            locked: boolean;
+            /** @enum {string|null} */
+            lockReason: "sent_for_approval" | "approved" | "filed" | null;
+        };
+        SummaryLine: {
+            /** @description Incomes: the engine's category in lower case (employment, freelance, ...) */
+            kind?: string;
+            /** @description Reliefs: the rule's key (children, ...) */
+            key?: string;
+            label: components["schemas"]["LocalText"] | null;
+            /** @description Decimal string */
+            amount: string;
+        };
+        ReturnSummary: {
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            /** @description The pack's currency of the year */
+            currency: string;
+            packVersion: string;
+            /** Format: date-time */
+            computedAt: string;
+            /** @description The case version the computation is of */
+            caseVersion: number;
+            /** @description True when it is of the case's current version */
+            current: boolean;
+            incomes: components["schemas"]["SummaryLine"][];
+            /** @description Tax withheld (`tax.withheld`), decimal string */
+            withheld: string;
+            reliefs: components["schemas"]["SummaryLine"][];
+            result: {
+                /** @enum {string} */
+                kind: "to_pay" | "refund" | "nothing";
+                /** @description Without its sign */
+                amount: string;
+            };
+            /** @description Provisional parameters the result used */
+            verify: string[];
+            /**
+             * Format: date
+             * @description Her own note of the day she paid; absent without one
+             */
+            paidOn?: string;
+        };
+        PaidNoteRequest: {
+            /** Format: date */
+            paidOn: string;
+        };
         /**
          * @description A server text in each of its languages (CY19): BCP-47 language tag to text, as tax-engine's `LocalText`
          *     (contracts/openapi/tax-engine.yaml). The languages are the rule pack's, the default first; a Bulgarian pack
@@ -1075,6 +1279,16 @@ export interface components {
              * @description When the return was marked filed (PV20)
              */
             filedAt?: string | null;
+            /**
+             * Format: uuid
+             * @description AF57: the firm a firm's client fills the questionnaire for (her own case, shared by a firm grant); null for self-filing
+             */
+            firmId?: string | null;
+            /**
+             * Format: uuid
+             * @description AF57: the firm's client record of her; set together with `firmId`
+             */
+            firmClientId?: string | null;
             /**
              * @description The stop screen the case's interview ended in (J20), else null. Saved when an interview step ends in a
              *     rule pack outcome, cleared when an answer change leaves a question open again; revisiting an earlier
@@ -1868,6 +2082,68 @@ export interface operations {
                 };
             };
             /** @description `engine_unavailable` (the registry could not be read, CY09), `slots_unavailable` (AC06) or `audit_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createFirmClientCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmClientCaseRequest"];
+            };
+        };
+        responses: {
+            /** @description The new case */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description `validation_failed` (all four fields are required), `tax_year_not_supported` or `malformed_request` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found`: the flag `portal.questionnaire` is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `case_exists` (with `caseId`), `grant_required` or `jurisdiction_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `keys_unavailable` (flag `privacy.taxpayer_keys` off for her), `grants_unavailable`, `engine_unavailable` or `audit_unavailable` */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2684,6 +2960,128 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getCaseProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseProgress"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    submitQuestionnaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submitted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_not_complete` or `answers_locked` (with `reason`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getReturnSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnSummary"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    notePaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Noted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `paid_on_invalid` or `malformed_request` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
         };
     };
     getMissing: {

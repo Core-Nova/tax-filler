@@ -39,6 +39,10 @@ internal class TaxCaseRows(
         filed = markOf(rs, "filed"),
         packVersion = rs.getString("pack_version"),
         workspaceId = rs.getObject("workspace_id", UUID::class.java),
+        firmId = rs.getObject("firm_id", UUID::class.java),
+        firmClientId = rs.getObject("firm_client_id", UUID::class.java),
+        submittedAt = rs.getTimestamp("submitted_at")?.toInstant(),
+        paidOn = rs.getDate("paid_on")?.toLocalDate(),
     )
 
     private fun markOf(
