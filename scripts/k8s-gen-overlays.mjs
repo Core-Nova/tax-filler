@@ -148,6 +148,7 @@ export const ENVS = {
     psa: { enforce: 'baseline', warn: 'restricted', audit: 'restricted' },
     policyMode: 'Audit',
     quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
+    healthDataConsent: true, // V34: consent.health_data on in filing-service (HEALTH_DATA_CONSENT_FLAGS)
   },
   staging: {
     host: 'staging.taxfiller.localhost',
@@ -157,6 +158,7 @@ export const ENVS = {
     policyMode: 'Enforce',
     quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
     mailCheck: true, // U14: suspended weekly CronJob, staging only
+    healthDataConsent: false, // V34: set true to switch consent.health_data on here (owner's decision; plus the client flag)
   },
   prod: {
     // taxfiller.localhost is still served by overlays/local-vm; prod takes it over when that is retired.
@@ -181,6 +183,7 @@ export const ENVS = {
     // nor in DEPLOYMENTS (deploy/README.md, "Not yet in the base").
     analytics: false,
     adminAllow: ADMIN_ALLOW,
+    healthDataConsent: false, // V34: set true to switch consent.health_data on here (owner's decision; plus the client flag)
     // Flags this environment turns on per service, on top of its base ConfigMap (envFlagPatch). V16: the e-mail 14 days
     // before a material new version of the terms or the privacy notice applies (ЗЗП чл. 147б; legal review TOS2).
     flags: { 'identity-service': ['email.terms_changed'] },
@@ -201,6 +204,20 @@ export const ENVS = {
     },
   },
 };
+// V34: consent.health_data, server side. An environment with `healthDataConsent: true` gets it in filing-service's
+// FILING_FLAGS_ENABLED; the client flag of the same name is not a deploy setting (admin-service, deploy/README.md).
+export const HEALTH_DATA_CONSENT_FLAGS = { 'filing-service': ['consent.health_data'] };
+/** The flags an environment turns on per service: its `flags` plus the health-data consent where `healthDataConsent` is true. */
+export function envFlagMap(env) {
+  const merged = {};
+  for (const [service, flags] of Object.entries(env.flags ?? {})) merged[service] = [...flags];
+  if (env.healthDataConsent) {
+    for (const [service, flags] of Object.entries(HEALTH_DATA_CONSENT_FLAGS)) {
+      merged[service] = [...new Set([...(merged[service] ?? []), ...flags])];
+    }
+  }
+  return merged;
+}
 // ClamAV (P08) needs 1 GiB of requests and 1.5 GiB of limit on its own (signatures in memory).
 const DATA_QUOTA = {
   cpu: '1',
@@ -799,7 +816,7 @@ export function flagsVarOf(service, rootDir = root) {
 // V16: an environment's `flags` (service -> flag keys) go into the service's *_FLAGS_ENABLED, after what the base sets.
 // With error tracking on, the Kotlin services' error patch writes that variable already, so it carries them instead.
 export function envFlagPatch(env, rootDir = root, errorServices = KOTLIN_ERROR_SERVICES) {
-  return Object.entries(env.flags ?? {})
+  return Object.entries(envFlagMap(env))
     .filter(([service]) => !(env.errorTracking && errorServices[service]))
     .map(([service, flags]) => {
       const flagsVar = flagsVarOf(service, rootDir);
@@ -822,7 +839,7 @@ function kotlinErrorPatches(env) {
             {
               op: 'add',
               path: `/data/${flagsVar}`,
-              value: errorFlagsValue(service, flagsVar, root, env.flags?.[service] ?? []),
+              value: errorFlagsValue(service, flagsVar, root, envFlagMap(env)[service] ?? []),
             },
             { op: 'add', path: '/data/TAXFILLER_ENVIRONMENT', value: env.name },
           ]),

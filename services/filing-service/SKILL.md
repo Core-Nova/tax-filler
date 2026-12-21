@@ -400,7 +400,8 @@ marked by packs). Left for the owner: whether the disabled-children relief the e
 no question of its own) needs the consent too [verify].
 
 - **Rule** (`HealthDataGate`, `HealthDataService`; flag `consent.health_data`, default off until the client asks for the
-  consent): on a taxpayer's own case (no workspace) without a current consent, an answer to a health question other than
+  consent; V34: on through `FILING_FLAGS_ENABLED` in local-vm and dev, off in staging and prod until the owner sets
+  `healthDataConsent: true` for them in `scripts/k8s-gen-overlays.mjs`, with the client flag, `deploy/README.md`): on a taxpayer's own case (no workspace) without a current consent, an answer to a health question other than
   a none value is 403 `health_consent_required` (`InterviewService.answer`), details that mark a child disabled are the
   same (`TaxpayerDetailsService.save`), and `CaseInputBuilder` leaves the health answers and details out of the engine
   input, so tax-engine applies no disability relief (rule packs unchanged). A case held by an accountant workspace is

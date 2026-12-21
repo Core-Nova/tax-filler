@@ -185,6 +185,33 @@ signed link; notification-service reads it as `NOTIFICATION_UNSUBSCRIBE_SECRET` 
 routes it (route `email-unsubscribe`, no sign-in, 600 a minute per IP). Changing the key makes links already sent answer 400 `invalid_token`.
 `scripts/vm-k8s-env-secrets.sh <env>` adds the key before the flag is turned on.
 
+Health-data consent (V13, V34, flag `consent.health_data`): the switches one environment needs, all of them, are
+
+1. filing-service `FILING_FLAGS_ENABLED=consent.health_data` (server: without it filing does not require the consent and
+   does not drop the health answers from the engine input). Set by `scripts/k8s-gen-overlays.mjs`: the line
+   `healthDataConsent: true|false` in the environment's entry of `ENVS` (`HEALTH_DATA_CONSENT_FLAGS` names the service
+   and flag; `envFlagMap` merges it with the environment's `flags`); for `local-vm`, which is not generated, the
+   `filing-service-config` patch in `overlays/local-vm/kustomization.yaml`.
+2. The client flag `consent.health_data` (`client: true` in `flags/registry.yaml`, default off): the BFF serves it from
+   admin-service's snapshot at `GET /api/v1/flags` and the app shows the consent step only while it is on. It is data in
+   admin-service, not a deploy setting: switch it on the admin panel's Flags page of that environment (`admin.<env host>`).
+3. Nothing else: identity-service always offers the `health_data` consent purpose (`consents.health_data` in its
+   application.yml, optional and withdrawable) and the BFF only passes on filing's and identity's answers.
+
+Switch both together; with only the server flag on, the client has no consent step and a disability answer is refused
+(403 `health_consent_required`); with only the client flag on, the step is shown but nothing is enforced.
+
+| Environment | filing `FILING_FLAGS_ENABLED`             | Client flag (admin panel) |
+| ----------- | ----------------------------------------- | ------------------------- |
+| local-vm    | on (patch in the overlay)                 | to set by hand            |
+| dev         | on (generator, `healthDataConsent: true`) | to set by hand            |
+| staging     | off (`healthDataConsent: false`)          | off                       |
+| prod        | off (`healthDataConsent: false`)          | off                       |
+
+To switch staging or prod on, change that environment's `healthDataConsent: false` to `true` in `ENVS`, run
+`pnpm k8s:gen`, commit, and set the client flag on that environment's admin panel. The owner decides the production
+switch (background: `docs/legal/legal-review-2026-12.md`, PN1).
+
 Sign in with Google (GS14, [ADR 0002](../docs/adr/0002-google-sign-in-through-identity-service.md)) is off in every
 environment: `IDENTITY_FLAGS_ENABLED` and `GOOGLE_CLIENT_ID` are empty in `base/apps/identity-service/deployment.yaml`.
 To turn it on in one environment the owner needs a Google Cloud project with an OAuth client of type "Web application"

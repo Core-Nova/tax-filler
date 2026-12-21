@@ -361,6 +361,20 @@ test('V16: an environment flag lands in the service flag variable after the base
   assert.deepEqual(ENVS.prod.flags, { 'identity-service': ['email.terms_changed'] });
   assert.equal(ENVS.dev.flags, undefined);
   assert.equal(ENVS.staging.flags, undefined);
+  // V34: the health-data consent is on in dev only (the owner switches staging and prod: healthDataConsent in the table)
+  const { envFlagMap } = await import('./k8s-gen-overlays.mjs');
+  assert.deepEqual(envFlagMap(ENVS.dev), { 'filing-service': ['consent.health_data'] });
+  assert.deepEqual(envFlagMap(ENVS.staging), {});
+  assert.deepEqual(envFlagMap(ENVS.prod), { 'identity-service': ['email.terms_changed'] });
+  assert.deepEqual(envFlagMap({ ...ENVS.prod, healthDataConsent: true }), {
+    'identity-service': ['email.terms_changed'],
+    'filing-service': ['consent.health_data'],
+  });
+  assert.equal(flagsVarOf('filing-service'), 'FILING_FLAGS_ENABLED');
+  assert.match(
+    envFlagPatch(ENVS.dev),
+    /"path": "\/data\/FILING_FLAGS_ENABLED",\s+"value": "consent.health_data"/,
+  );
   assert.equal(flagsVarOf('identity-service'), 'IDENTITY_FLAGS_ENABLED');
   const registry = parse(readFileSync('flags/registry.yaml', 'utf8'));
   for (const flags of Object.values(ENVS.prod.flags)) {
@@ -369,7 +383,7 @@ test('V16: an environment flag lands in the service flag variable after the base
   const patch = envFlagPatch({ ...ENVS.prod, errorTracking: false });
   assert.match(patch, /name: identity-service-config/);
   assert.match(patch, /"path": "\/data\/IDENTITY_FLAGS_ENABLED",\s+"value": "email.terms_changed"/);
-  assert.equal(envFlagPatch(ENVS.dev), '');
+  assert.equal(envFlagPatch(ENVS.staging), '');
   // with error tracking on, the error patch writes the variable and carries the flag
   assert.equal(
     envFlagPatch({ ...ENVS.prod, errorTracking: true }, undefined, {

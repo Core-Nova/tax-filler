@@ -46,3 +46,7 @@ patches:
   - target: { kind: ConfigMap, name: document-service-config }
     patch: |-
       [{ "op": "add", "path": "/data/DOCUMENT_FLAGS_ENABLED", "value": "firm.files,document.malware_scan" }]
+  # V34: the health-data consent is enforced by filing-service here (the client flag consent.health_data is set in the admin panel)
+  - target: { kind: ConfigMap, name: filing-service-config }
+    patch: |-
+      [{ "op": "add", "path": "/data/FILING_FLAGS_ENABLED", "value": "consent.health_data" }]

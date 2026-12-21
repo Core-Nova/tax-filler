@@ -599,6 +599,15 @@ patches:
           "value": "admin.dev.taxfiller.localhost"
         }
       ]
+  - target: { kind: ConfigMap, name: filing-service-config }
+    patch: |-
+      [
+        {
+          "op": "add",
+          "path": "/data/FILING_FLAGS_ENABLED",
+          "value": "consent.health_data"
+        }
+      ]
   - target: { kind: Deployment }
     patch: |-
       {"apiVersion":"v1","kind":"Deployment","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-dev"}}}}
