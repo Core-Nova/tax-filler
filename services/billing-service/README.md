@@ -111,9 +111,14 @@ What V31 added, and what is left for later items (all `[verify]`, engineering re
   withdrawal is 409 `withdrawal_right_ended`. The service-call route (V37) is
   `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`, `@ServiceCall(scope = "plan-performance:write")`
   (`Scopes.PLAN_PERFORMANCE_WRITE`, aud billing-service), called by filing-service's client `taxfiller-filing-service`
-  (registered with the scope in identity-service; call map `filing-plan-performance`). filing-service has the adapter
-  (`BillingPlanPerformance`, config `taxfiller.filing.plan-performance.*`); what in its flow marks a plan performed (e.g.
-  the return a plan covers filed) is a later item.
+  (registered with the scope in identity-service; call map `filing-plan-performance`). filing-service does not know
+  purchase ids, so it uses the V40 variant: `POST /v1/internal/accounts/{accountId}/plan-purchases/performance`
+  `{taxYear, country, preparedAt}` (same scope and gate; call map `filing-prepared-return`), sent once a return of the
+  account reaches `prepared` (filing flag `billing.plan_performance`). billing marks every active purchase of that account
+  that covers it (`PlanPurchaseService.markCovering`: bought no later than `preparedAt`, term not served out by then) and
+  answers `{items: [PlanPerformance]}`; none is the normal answer (200, no items). The plans do not say yet which years or
+  countries they cover, so `taxYear` and `country` are checked but decide nothing `[assumption]`. A withdrawn purchase is
+  never marked; another account's purchases are never read; sending it again answers the first marks.
 - **Paying the refund back**: a refund above 0 goes to the `RefundProvider` port inside the withdrawal's transaction.
   Today's adapter, `ManualRefundProvider`, calls nothing and answers `owed`; the refund is then paid by hand (within
   14 days, by the means used, ЗЗП чл. 54 `[verify]`) and recorded with `PlanRefundService.markPaid` (`paid`,

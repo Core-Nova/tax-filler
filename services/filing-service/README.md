@@ -37,9 +37,14 @@ Image: `services/filing-service/Dockerfile` (build context is the repository roo
 `FILING_SERVICE_CLIENT_SECRET` (P06: the deadline reminder job's own machine token for tax-engine, client
 `taxfiller-filing-service`, scope `deadlines:read`, cached by libs/security `ClientCredentialsTokens`; blank: no deadline
 reminder; the secret must equal identity-service's), `taxfiller.filing.plan-performance.*` (V37: `billing-url`,
-`token-url`, `client-id`, `client-secret`; the same client's token for scope `plan-performance:write`, with which
-`client/BillingPlanPerformance` marks a person's paid plan performed in billing-service; blank: no recorder; nothing
-in the case flow calls it yet, see billing-service README, "Paid plans and withdrawal"), `IDENTITY_JWKS_URI`,
+`token-url`, `client-id`, `client-secret`, defaults `BILLING_URL`, `FILING_ENGINE_TOKEN_URL` and
+`FILING_SERVICE_CLIENT_SECRET`; the same client's token for scope `plan-performance:write`, with which
+`client/BillingPlanPerformance` tells billing-service that a return was prepared, so it marks the person's paid plans
+that cover it performed in full; blank URL or secret: nothing is sent and due rows wait). V40, flag
+`billing.plan_performance` (off): the move to `prepared` writes `plan_performance_due` and `PlanPerformanceSender`
+sends it after the commit, with retries (`sender-enabled` = `FILING_PLAN_PERFORMANCE_SENDER_ENABLED`, `interval-ms` =
+`FILING_PLAN_PERFORMANCE_INTERVAL_MS`, `batch-size`, `base-backoff-seconds`, `max-backoff-seconds`, `max-attempts`,
+`retention-days`; SKILL.md, "Paid plans: full performance"), `IDENTITY_JWKS_URI`,
 `IDENTITY_ISSUER`, `FILING_FIELD_KEYS` (`kid1:base64key,kid2:base64key`, 32-byte AES keys) and
 `FILING_FIELD_KEY_ACTIVE` (the key id for new values); AC09 per-taxpayer data keys (flag `privacy.taxpayer_keys`):
 `FILING_DATA_KEKS` / `FILING_DATA_KEK_ACTIVE` (key-encryption keys, same format; empty = the field keys),

@@ -475,6 +475,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/plan-purchases` | `account.manage` (in person) | @Requires |
 | POST | `/v1/plan-purchases/{id}/withdrawal` | `account.manage` (in person) | @Requires |
 | POST | `/v1/internal/accounts/{accountId}/plan-purchases/{id}/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |
+| POST | `/v1/internal/accounts/{accountId}/plan-purchases/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |
 | POST | `/v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` | `plans.refunds` | @Requires |
 | GET | `/v1/statement-matching/settings` | `invoice.read` | @Requires |
 | PUT | `/v1/statement-matching/settings` | `firm.manage` | @Requires |

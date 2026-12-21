@@ -98,6 +98,17 @@ data class PlanPurchaseRequest(
     val termsVersion: String? = null,
 )
 
+/**
+ * V40: filing-service's word that a return of an account was prepared: the return's tax year and country (ISO 3166-1
+ * alpha-2) and when it was prepared. Ids and dates only. The year and country are taken and checked but decide nothing
+ * yet: the plans do not say which returns they cover (`PlanPurchaseRules.covers`).
+ */
+data class PreparedReturn(
+    val taxYear: Int,
+    val country: String,
+    val preparedAt: Instant,
+)
+
 /** Who asks: the account the purchase belongs to ([holderId], token `sub`) and the person to audit ([actor], `act.sub` else `sub`). */
 data class PlanCaller(
     val holderId: UUID,

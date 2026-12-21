@@ -3,6 +3,7 @@ package bg.taxfiller.filing.service
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.CaseTransitions
+import bg.taxfiller.filing.model.PreparedReturns
 import bg.taxfiller.filing.model.StatusChange
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.repository.CaseRepository
@@ -29,6 +30,10 @@ import java.util.UUID
  *
  * Client approval (PV11): a preparer (`filing.prepare`, an accountant's delegate token included) sends a complete case
  * to the client; only the client in person (`filing.approve`) approves it or sends it back with a note.
+ *
+ * Paid plans (V40): the move to `prepared` (the BFF makes it once submission-service stored the PDF of the reviewed
+ * version) is recorded for billing-service through [PreparedReturns] in the same transaction; billing is told after
+ * the commit, so it never fails or delays the move.
  */
 @Service
 class CaseStatusService(
@@ -38,6 +43,7 @@ class CaseStatusService(
     private val events: CaseEventRecorder,
     private val clock: Clock,
     private val computations: ComputationRepository,
+    private val preparedReturns: PreparedReturns,
 ) {
     @Transactional
     fun transition(
@@ -68,6 +74,7 @@ class CaseStatusService(
         cases.recordStatus(locked.id, from, to, locked.version, actor)
         events.approvalStep(locked, to, locked.version, actor)
         cases.markApproval(locked.id, to, actor, clock.instant())
+        if (to == CaseStatus.PREPARED) preparedReturns.prepared(locked, clock.instant())
         return cases.find(locked.id)!!
     }
 

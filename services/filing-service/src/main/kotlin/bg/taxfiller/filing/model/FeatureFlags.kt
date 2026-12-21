@@ -41,5 +41,12 @@ interface FeatureFlags {
          * `draft.period-days`). Off (default) until the owner has chosen the period: nothing is warned or deleted.
          */
         const val DRAFT_PURGE = "privacy.draft_purge"
+
+        /**
+         * V40: a return moved to `prepared` is told to billing-service, which marks the taxpayer's paid plans that cover
+         * it performed in full (after an early start that ends the right of withdrawal, ЗЗП чл. 57, т. 1 `[verify]`).
+         * Targeting key: the taxpayer. Off (default): nothing is recorded or sent. billing's own side is `billing.withdrawal`.
+         */
+        const val PLAN_PERFORMANCE = "billing.plan_performance"
     }
 }

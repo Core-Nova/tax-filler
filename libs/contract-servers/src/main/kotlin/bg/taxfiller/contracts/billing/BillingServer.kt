@@ -229,6 +229,15 @@ interface MarkPlanPerformedEndpoint {
     ): PlanPerformance
 }
 
+/** `POST /v1/internal/accounts/{accountId}/plan-purchases/performance` of billing-service (`markPlansPerformedForReturn`). */
+interface MarkPlansPerformedForReturnEndpoint {
+    @PostMapping("/internal/accounts/{accountId}/plan-purchases/performance")
+    fun markPlansPerformedForReturn(
+        @PathVariable("accountId") accountId: UUID,
+        @RequestBody request: PreparedReturnInput,
+    ): PlanPerformanceList
+}
+
 /** `POST /v1/webhooks/payments/{provider}` of billing-service (`paymentProviderWebhook`). */
 interface PaymentProviderWebhookEndpoint {
     @PostMapping("/webhooks/payments/{provider}")

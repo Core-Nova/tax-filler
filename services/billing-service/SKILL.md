@@ -327,8 +327,15 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   `@ServiceCall(scope = Scopes.PLAN_PERFORMANCE_WRITE)` (`plan-performance:write`, aud billing-service; client
   `taxfiller-filing-service`, call map `filing-plan-performance`); a person's or staff token and another scope are 403, a
   token for another service 401. Answers `PlanPerformance` `{id, performedAt, withdrawalRightEnded}` (no price); again
-  answers the first mark; another account's purchase 404. filing-service has the adapter (`BillingPlanPerformance`,
-  wired in `PlanPerformanceConfig`) but nothing in its flow calls it yet.
+  answers the first mark; another account's purchase 404. **Prepared return** (V40):
+  `POST /v1/internal/accounts/{accountId}/plan-purchases/performance` `{taxYear, country (A-Z{2}), preparedAt}`, same
+  scope, token rules and gate (call map `filing-prepared-return`): filing-service says the account's return was prepared
+  (on the move to `prepared`, its flag `billing.plan_performance`) and `PlanPurchaseService.markCovering` marks every
+  active purchase of the account that covers it (`PlanPurchaseRules.covers`: `concludedAt <= preparedAt` and the term not
+  served out by then; the catalogue says nothing about years or countries yet, so `taxYear` and `country` are validated
+  and decide nothing `[assumption]`), each as `markPerformed` does (first mark stands). Answers `PlanPerformanceList`
+  `{items}` (no price; empty is the normal case); a withdrawn purchase is never marked (also re-checked under the row
+  lock); another account's purchases are never read (RLS on the path's account); a bad body is 400.
 - **Refund paid back** (V31): a refund above 0 goes to the `RefundProvider` port in the withdrawal's transaction;
   `ManualRefundProvider` (the only adapter; a real one is OP14) calls nothing and answers `owed`. `withdrawal.refundStatus`
   is `owed`, `paid` (with `refundPaidAt`) or `failed`; absent when the refund is 0. `PlanRefundService.markPaid` records
@@ -346,8 +353,8 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
 - Not built: the client screen and BFF routes for `GET /v1/plans` and `termsVersion`, the notification consumer and
-  templates, taking the payment and paying refunds through a real provider (OP14), filing-service's trigger for the
-  performance mark (its adapter exists, V37), the admin panel screen for the refund route, prices.
+  templates, taking the payment and paying refunds through a real provider (OP14), the admin panel screen for the
+  refund route, prices, plans that say which tax years or countries they cover.
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
@@ -357,7 +364,10 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   by Sofia year), `WithdrawalMathTest` (performance, right ended, half-up cents); V37: `PlanServiceRoutesTest` (the
   performance mark with and without early start, once, wrong token, scope and audience refused, withdrawn 409, other
   account 404; the refund recorded paid by ADMIN once with a decision record, person, SUPPORT and service tokens 403,
-  nothing owed 409, bad reference 400), `PlanPurchaseFlagOffTest` (both routes 404 with the flag off).
+  nothing owed 409, bad reference 400), `PlanPurchaseFlagOffTest` (both routes 404 with the flag off); V40:
+  `PlanServiceRoutesTest` (a prepared return marks the covering purchase once and never another account's, no purchase
+  is an empty answer, withdrawn, later and served-out purchases are not marked, token rules, bad body 400),
+  `PlanPurchaseFlagOffTest` (the V40 route 404 with the flag off).
 
 ## Platform billing (design, a later module)
 

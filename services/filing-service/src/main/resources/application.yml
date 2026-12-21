@@ -38,6 +38,15 @@ taxfiller:
     # AC06: billing-service's client slots, read for a custodian's new case (the slotAvailable condition)
     slots:
       billing-url: ${BILLING_URL:http://localhost:8096}
+    # V37, V40: paid plans in billing-service, with filing-service's own client token (scope plan-performance:write, the
+    # same client and secret as the reminders); a prepared return is told to billing with the flag billing.plan_performance
+    # on (sender: every interval-ms, retries with backoff; see SKILL.md, "Paid plans: full performance")
+    plan-performance:
+      billing-url: ${BILLING_URL:http://localhost:8096}
+      token-url: ${FILING_ENGINE_TOKEN_URL:http://localhost:8081/oauth2/token}
+      client-secret: ${FILING_SERVICE_CLIENT_SECRET:dev-filing-service-secret}
+      sender-enabled: ${FILING_PLAN_PERFORMANCE_SENDER_ENABLED:true}
+      interval-ms: ${FILING_PLAN_PERFORMANCE_INTERVAL_MS:10000}
     flags:
       # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml), until the
       # service reads admin-service's snapshot (it needs a service token); everything else keeps its registry default.

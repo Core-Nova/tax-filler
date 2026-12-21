@@ -484,6 +484,14 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  billing.plan_performance:
+    description: filing-service tells billing-service when a taxpayer's return is prepared, so billing marks the paid plans that cover it performed in full (V40; targeting key the taxpayer; billing's side stays behind billing.withdrawal)
+    owner: filing
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX11): notification-service's catalogue path; off, `notify.requested` commands are acknowledged and
   # counted (`flag_off`) but nothing is sent, and every /v1/notifications route answers 404. Targeting key is the firm.
   firm.notifications:

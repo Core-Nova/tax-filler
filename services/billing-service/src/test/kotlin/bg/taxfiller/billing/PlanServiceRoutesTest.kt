@@ -10,6 +10,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import java.time.Duration
+import java.time.Instant
 
 /**
  * V37: the service-call route that marks a person's paid plan performed in full (filing-service's client token with
@@ -182,7 +183,71 @@ class PlanServiceRoutesTest : BillingTestBase() {
         get("plan-purchases", who).body!!["items"][0]["withdrawal"]["refundStatus"].asText() shouldBe "owed"
     }
 
+    private fun prepared(
+        caller: Member,
+        account: String,
+        at: Instant,
+    ): Answer =
+        post(
+            "internal/accounts/$account/plan-purchases/performance",
+            caller,
+            mapOf("taxYear" to 2026, "country" to "BG", "preparedAt" to at.toString()),
+        )
+
+    @Test
+    fun `a prepared return marks the account's covering plan performed, once, and never another account's`() {
+        val who = person()
+        val other = person()
+        val bought = create("plan-purchases", who, early())
+        val others = create("plan-purchases", other, early())
+        clock.now = PURCHASE_DAY.plus(Duration.ofDays(1))
+        prepared(filing(), who.sub, clock.now).let {
+            it.status shouldBe 200
+            val item = it.body!!["items"].single()
+            item["id"].asText() shouldBe bought.id
+            item["performedAt"].asText() shouldBe "2026-12-21T10:00:00Z"
+            item["withdrawalRightEnded"].asBoolean() shouldBe true
+            item.has("price") shouldBe false
+        }
+        clock.now = PURCHASE_DAY.plus(Duration.ofDays(2))
+        prepared(filing(), who.sub, clock.now).body!!["items"].single()["performedAt"].asText() shouldBe "2026-12-21T10:00:00Z"
+        performedBy(who, bought.id) shouldBe FILING
+        performedBy(other, others.id) shouldBe null
+        withdraw(who, bought.id).code shouldBe "withdrawal_right_ended"
+        withdraw(other, others.id).status shouldBe 200
+    }
+
+    @Test
+    fun `no covering purchase is an empty answer, and a withdrawn, later or served-out purchase is not marked`() {
+        prepared(filing(), someone(), PURCHASE_DAY).let {
+            it.status shouldBe 200
+            it.body!!["items"].size() shouldBe 0
+        }
+        val who = person()
+        val withdrawn = create("plan-purchases", who, mapOf("planKey" to "test-plan"))
+        withdraw(who, withdrawn.id).status shouldBe 200
+        prepared(filing(), who.sub, PURCHASE_DAY).body!!["items"].size() shouldBe 0
+        val later = create("plan-purchases", who, early())
+        prepared(filing(), who.sub, PURCHASE_DAY.minusSeconds(60)).body!!["items"].size() shouldBe 0
+        prepared(filing(), who.sub, PURCHASE_DAY.plus(Duration.ofDays(TERM_DAYS))).body!!["items"].size() shouldBe 0
+        performedBy(who, withdrawn.id) shouldBe null
+        performedBy(who, later.id) shouldBe null
+    }
+
+    @Test
+    fun `only filing's client token marks plans for a prepared return, and a bad body is 400`() {
+        val who = person()
+        val bought = create("plan-purchases", who, early())
+        prepared(who, who.sub, PURCHASE_DAY).status shouldBe 403
+        prepared(filing(scope = Scopes.DEADLINES_READ), who.sub, PURCHASE_DAY).status shouldBe 403
+        prepared(filing(target = "tax-engine"), who.sub, PURCHASE_DAY).status shouldBe 401
+        val bad = mapOf("taxYear" to 2026, "country" to "bg", "preparedAt" to PURCHASE_DAY.toString())
+        post("internal/accounts/${who.sub}/plan-purchases/performance", filing(), bad).status shouldBe 400
+        performedBy(who, bought.id) shouldBe null
+    }
+
     private companion object {
         const val FILING = "taxfiller-filing-service"
+        const val TERM_DAYS = 300L
     }
 }

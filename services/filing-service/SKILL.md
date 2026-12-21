@@ -239,7 +239,8 @@ filed → correcting → filed            (not used: a correction is a new case,
 - `POST /v1/cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
   - `in_progress` to `ready_for_review` only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`
     (the delegate then also needs `case:read`);
-  - `ready_for_review` to `prepared`;
+  - `ready_for_review` to `prepared` (V40: with `billing.plan_performance` on, recorded for billing's paid plans in the
+    same transaction, see "Paid plans: full performance");
   - **client approval (PV11):** `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client"):
     `filing.prepare` (delegate scope `filing:prepare`) and an empty missing list (409 `case_not_complete`; the delegate
     also needs `case:read`); `awaiting_client_approval` to `approved`: `filing.approve`, in person (delegate: 403
@@ -327,6 +328,46 @@ Test: `CorrectionTest`.
   `case.documents_requested` (N12, `CaseDocumentsRequested`: `taxpayerId`, `requestId`, `itemCount`, `actorId`; once per
   new request, in its transaction; never the kinds or notes; notification-service e-mails the client, template
   `documents_requested`).
+
+### Paid plans: full performance (V37, V40)
+
+billing-service records a person's paid plan purchases (flag `billing.withdrawal`); after an early start the right of
+withdrawal ends once the service is performed in full (ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal
+advice). **Decision (V40, `[assumption]`, owner not reached): a plan is performed in full when the return it covers is
+prepared**, i.e. the move `ready_for_review` → `prepared` (`CaseStatusService.transition`; the BFF makes it once
+submission-service stored the PDF of the reviewed version). Not the move to `awaiting_client_approval` (an accountant's
+send-to-client, which has no paid plan of the person's), not approval, not `filed`.
+
+- **Which purchase.** A purchase carries no tax year or country, so filing does not name one: it says "account X's return
+  for year Y in country Z was prepared at T" and billing marks the purchases that cover it
+  (`POST /v1/internal/accounts/{accountId}/plan-purchases/performance`, call map `filing-prepared-return`, scope
+  `plan-performance:write`, `aud` billing-service; billing SKILL, "Full performance"). The account is the case's
+  `taxpayerId` (a person's plan belongs to their own account; a workspace's managed taxpayer has none, and billing
+  answers with nothing marked). The V37 route by purchase id stays in the adapter, unused.
+- **Flag** `billing.plan_performance` (default off, targeting key the taxpayer): off, nothing is recorded or sent.
+- **When.** `FlaggedPreparedReturns` (port `PreparedReturns`) writes `plan_performance_due` (V30: case id, account id,
+  tax year, country, `prepared_at`, attempts, `next_attempt_at`, `done_at`, `outcome`; one row per case, cascade with
+  the case) **in the transaction of the move**, so a rollback leaves nothing and the move never waits for billing.
+  Preparing the same case again resets its row (due again; billing keeps each purchase's first mark, so this is
+  idempotent and also marks a plan bought between the two preparations).
+- **Sending.** `PlanPerformanceSender` (`service/`), run by `PlanPerformanceJob` every
+  `taxfiller.filing.plan-performance.interval-ms` (10 s) while `sender-enabled` (default true; tests false and call
+  `runOnce()`), claims due rows in one statement with a 2-minute lease (`for update skip locked`, so replicas never send
+  the same row and no transaction is open during the HTTP call), calls billing through `PlanPerformanceRecorder`
+  (`client/BillingPlanPerformance`, filing's client token, 3 s timeout) and closes the row: `sent` (billing answered,
+  0 or more plans marked), `not_taken` (billing answered 400, 404 or 409: its flag off for the account, a refused body;
+  not sent again) or `gave_up` after `max-attempts` (72) failures. A failure (billing down, 5xx, 401/403/429, no token,
+  no client configured) is retried after `base-backoff-seconds * 2^attempts` (30 s), capped at `max-backoff-seconds`
+  (1 h), and the pass stops. Closing a row is guarded by its `prepared_at`, so a case prepared again while a call was in
+  flight stays due. Closed rows are purged after `retention-days` (30). Logs: outcome, attempts, a code and the count
+  marked, never an id; `retry` and `gave_up` go to error tracking (`DeliveryFailures`, source `outbox`, name
+  `plan-performance`), `not_taken` does not.
+- Tests: `PlanPerformanceTest` (flag on: the move records the row and billing, a stand-in, is told afterwards with the
+  case's own taxpayer as the account; billing down never fails the move and the row is retried; preparing again keeps
+  one row and sends again; billing's 404 closes it as `not_taken`; other moves record nothing),
+  `unit/PlanPerformanceSenderTest` (flag off records nothing, sent once, retry with backoff, not taken, given up),
+  `BillingPlanPerformanceTest` (both routes, which 4xx are retryable, no client configured), `CaseStatusServiceTest`
+  (only the move to `prepared` is recorded).
 
 ## API
 

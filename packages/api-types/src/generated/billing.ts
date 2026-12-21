@@ -578,6 +578,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/accounts/{accountId}/plan-purchases/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the paid plans that cover a prepared return performed in full (filing-service only, V40)
+         * @description filing-service says that a return of the account was prepared (its tax year, country and when); billing marks
+         *     every active purchase of that account that covers it performed in full now, as `markPlanPerformed` does
+         *     (ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal advice). A purchase covers the return when it was
+         *     bought no later than `preparedAt` and its term was not served out by then; the plans do not say yet which years or
+         *     countries they cover, so `taxYear` and `country` are checked but decide nothing `[assumption]`. No purchase is
+         *     the normal case: 200 with no items. A withdrawn purchase is never marked; purchases of another account are never
+         *     read or marked. Sending it again answers each first mark. Same token rules as `markPlanPerformed` (scope
+         *     `plan-performance:write`, aud billing-service). Ids and times only, no price. Not routed by the gateway.
+         *     Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
+         */
+        post: operations["markPlansPerformedForReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment": {
         parameters: {
             query?: never;
@@ -1477,6 +1505,25 @@ export interface components {
             performedAt: string;
             /** @description Whether full performance ended the right of withdrawal (only after an early start) `[verify]` */
             withdrawalRightEnded: boolean;
+        };
+        /** @description A return of the account was prepared (V40); ids and dates only */
+        PreparedReturnInput: {
+            /** @example 2026 */
+            taxYear: number;
+            /**
+             * @description ISO 3166-1 alpha-2 country of the return
+             * @example BG
+             */
+            country: string;
+            /**
+             * Format: date-time
+             * @description When filing-service moved the return to prepared
+             */
+            preparedAt: string;
+        };
+        /** @description The purchases a prepared return marked performed in full (V40); empty when none covers it */
+        PlanPerformanceList: {
+            items: components["schemas"]["PlanPerformance"][];
         };
         PlanRefundPaymentInput: {
             /**
@@ -2588,6 +2635,37 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Problem"];
+        };
+    };
+    markPlansPerformedForReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account whose return was prepared */
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreparedReturnInput"];
+            };
+        };
+        responses: {
+            /** @description The purchases the return marked performed (none is the normal case) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPerformanceList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
     recordPlanRefundPaid: {

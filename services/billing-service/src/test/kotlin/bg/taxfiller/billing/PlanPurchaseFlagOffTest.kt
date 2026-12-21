@@ -27,6 +27,9 @@ class PlanPurchaseFlagOffTest : BillingTestBase() {
         val client = "taxfiller-filing-service"
         val filing = Member(client, "", tokens.service(client, setOf(Scopes.PLAN_PERFORMANCE_WRITE), "billing-service"))
         post("internal/accounts/$sub/plan-purchases/${someone()}/performance", filing, emptyMap<String, Any>()).status shouldBe 404
+        // V40: the prepared-return route too
+        val prepared = mapOf("taxYear" to 2026, "country" to "BG", "preparedAt" to "2026-12-21T10:00:00Z")
+        post("internal/accounts/$sub/plan-purchases/performance", filing, prepared).status shouldBe 404
         val admin = Member(someone(), "", tokens.user(someone(), setOf(Role.ADMIN)))
         post("admin/accounts/$sub/plan-purchases/${someone()}/refund-payment", admin, mapOf("reference" to "TRF-1")).status shouldBe 404
         inFirm(sub) { jdbc.sql("select count(*) from plan_purchase").query(Int::class.java).single() } shouldBe 0

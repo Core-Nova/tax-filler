@@ -108,8 +108,8 @@ calls:
     handler: services/document-service/src/docscan/firm/ingest_controller.py
     mapping: 'async def place_file('
 
-  # V37: filing-service marks a person's paid plan performed in full once what the plan covers is delivered; the client
-  # and its adapter exist, the trigger in filing-service's flow is a later item
+  # V37: filing-service marks a person's paid plan performed in full once what the plan covers is delivered (by purchase
+  # id; the adapter exists, no flow calls it: filing does not know the purchase id)
   - id: filing-plan-performance
     from: filing-service
     to: billing-service
@@ -121,6 +121,20 @@ calls:
     config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/PlanPerformanceConfig.kt
     handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/PlanPerformanceController.kt
     mapping: '@PostMapping("/internal/accounts/{accountId}/plan-purchases/{id}/performance")'
+
+  # V40: filing-service says an account's return was prepared (flag billing.plan_performance; retried from its table
+  # plan_performance_due) and billing marks the purchases that cover it performed in full
+  - id: filing-prepared-return
+    from: filing-service
+    to: billing-service
+    auth: service
+    route: POST /v1/internal/accounts/{accountId}/plan-purchases/performance
+    client: taxfiller-filing-service
+    scope: plan-performance:write
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/BillingPlanPerformance.kt
+    config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/PlanPerformanceConfig.kt
+    handler: services/billing-service/src/main/kotlin/bg/taxfiller/billing/controller/PlanPerformanceController.kt
+    mapping: '@PostMapping("/internal/accounts/{accountId}/plan-purchases/performance")'
 
   # --- the person's token forwarded (the target decides on sub) ---
   - id: submission-reads-case

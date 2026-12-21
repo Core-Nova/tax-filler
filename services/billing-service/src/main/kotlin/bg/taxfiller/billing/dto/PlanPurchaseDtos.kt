@@ -2,6 +2,8 @@ package bg.taxfiller.billing.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Pattern
 import java.time.Instant
@@ -99,3 +101,18 @@ data class PlanPerformanceData(
     val performedAt: Instant,
     val withdrawalRightEnded: Boolean,
 )
+
+/** `PreparedReturnInput` (V40): a return of the account was prepared: its tax year, country and when. */
+data class PreparedReturnInput(
+    @field:NotNull @field:Min(MIN_YEAR) @field:Max(MAX_YEAR) val taxYear: Int? = null,
+    @field:NotNull @field:Pattern(regexp = "^[A-Z]{2}$") val country: String? = null,
+    @field:NotNull val preparedAt: Instant? = null,
+)
+
+/** `PlanPerformanceList` (V40): the account's purchases that the prepared return marked performed; empty when none covers it. */
+data class PlanPerformanceList(
+    val items: List<PlanPerformanceData>,
+)
+
+private const val MIN_YEAR = 2000L
+private const val MAX_YEAR = 2100L

@@ -3,6 +3,7 @@ package bg.taxfiller.filing.unit
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult
+import bg.taxfiller.filing.model.PreparedReturns
 import bg.taxfiller.filing.model.StatusChange
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.model.TaxCase
@@ -34,7 +35,10 @@ class CaseStatusServiceTest {
     private val computations = mock(ComputationRepository::class.java)
     private val events = RecordingEvents()
     private val now = Instant.parse("2027-03-01T09:00:00Z")
-    private val service = CaseStatusService(access, cases, missing, events, Clock.fixed(now, ZoneOffset.UTC), computations)
+    private val prepared = mutableListOf<UUID>()
+    private val preparedReturns = PreparedReturns { case, _ -> prepared.add(case.id) }
+    private val service =
+        CaseStatusService(access, cases, missing, events, Clock.fixed(now, ZoneOffset.UTC), computations, preparedReturns)
     private val token = "synthetic-token"
 
     private fun given(
@@ -51,6 +55,19 @@ class CaseStatusServiceTest {
 
     private fun complete(case: TaxCase) =
         `when`(missing.forCase(case.id, ownerOf(case), token)).thenReturn(MissingResult(case, "EUR", emptyList()))
+
+    @Test
+    fun `V40 only the move to prepared is recorded for paid plans`() {
+        val case = given(CaseStatus.READY_FOR_REVIEW)
+        `when`(cases.setStatus(case.id, CaseStatus.READY_FOR_REVIEW, CaseStatus.PREPARED, null)).thenReturn(true)
+        service.transition(StatusChange(case.id, "prepared"), ownerOf(case), token)
+        prepared shouldBe listOf(case.id)
+
+        val other = given(CaseStatus.IN_PROGRESS)
+        complete(other)
+        service.transition(StatusChange(other.id, "ready_for_review"), ownerOf(other), token)
+        prepared shouldBe listOf(case.id)
+    }
 
     @Test
     fun `an unknown target is 400 unknown_status`() {

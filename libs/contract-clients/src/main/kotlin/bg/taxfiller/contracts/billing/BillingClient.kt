@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.billing
 
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import java.util.Optional
@@ -55,6 +56,18 @@ interface MarkPlanPerformedApi {
 }
 
 /**
+ * `POST /v1/internal/accounts/{accountId}/plan-purchases/performance` of billing-service (`markPlansPerformedForReturn`).
+ * Call map: filing-prepared-return.
+ */
+interface MarkPlansPerformedForReturnApi {
+    fun markPlansPerformedForReturn(
+        accountId: UUID,
+        request: PreparedReturnInput,
+        bearer: String,
+    ): PlanPerformanceList
+}
+
+/**
  * billing-service's operations that other services call (contracts/service-calls.yaml), over [http] (the
  * RestClient with billing-service's base URL). Errors are Spring's RestClientException, as from any RestClient call.
  */
@@ -62,7 +75,8 @@ class BillingRestClient(
     private val http: RestClient,
 ) : GetWorkspaceSlotFactsApi,
     ListInvoiceTotalsApi,
-    MarkPlanPerformedApi {
+    MarkPlanPerformedApi,
+    MarkPlansPerformedForReturnApi {
     override fun getWorkspaceSlotFacts(
         id: UUID,
         season: Int,
@@ -109,4 +123,19 @@ class BillingRestClient(
             .retrieve()
             .body(PlanPerformance::class.java)
             ?: throw RestClientException("billing-service markPlanPerformed: empty answer")
+
+    override fun markPlansPerformedForReturn(
+        accountId: UUID,
+        request: PreparedReturnInput,
+        bearer: String,
+    ): PlanPerformanceList =
+        http
+            .post()
+            .uri("/v1/internal/accounts/{accountId}/plan-purchases/performance", accountId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(PlanPerformanceList::class.java)
+            ?: throw RestClientException("billing-service markPlansPerformedForReturn: empty answer")
 }

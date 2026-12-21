@@ -5,6 +5,7 @@ import bg.taxfiller.filing.client.BillingPlanPerformance
 import bg.taxfiller.filing.config.PlanPerformanceConfig
 import bg.taxfiller.filing.config.PlanPerformanceProperties
 import bg.taxfiller.filing.model.PlanPerformanceUnavailableException
+import bg.taxfiller.filing.model.PreparedReturn
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
 import bg.taxfiller.security.service.ServiceClientCredentials
@@ -22,12 +23,13 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** V37: marking a person's paid plan performed in billing-service with filing-service's own client token. Random ids only. */
+/** V37, V40: marking a person's paid plans performed in billing-service with filing-service's own client token. Random ids only. */
 class BillingPlanPerformanceTest {
     private lateinit var server: HttpServer
     private val seenAuth = mutableListOf<String?>()
     private val seenPaths = mutableListOf<String>()
     private val tokenForms = mutableListOf<String>()
+    private val seenBodies = mutableListOf<String>()
     private var status = 200
 
     @BeforeEach
@@ -43,8 +45,12 @@ class BillingPlanPerformanceTest {
         server.createContext("/v1/internal/accounts") {
             seenAuth.add(it.requestHeaders.getFirst("Authorization"))
             seenPaths.add(it.requestURI.path)
+            seenBodies.add(it.requestBody.readAllBytes().decodeToString())
             val id = it.requestURI.path.split("/")[6]
-            val body = """{"id":"$id","performedAt":"2026-12-21T10:00:00Z","withdrawalRightEnded":true}""".toByteArray()
+            val covering = id == "performance"
+            val purchase = if (covering) UUID.randomUUID().toString() else id
+            val one = """{"id":"$purchase","performedAt":"2026-12-21T10:00:00Z","withdrawalRightEnded":true}"""
+            val body = (if (covering) """{"items":[$one]}""" else one).toByteArray()
             it.responseHeaders.add("Content-Type", "application/json")
             it.sendResponseHeaders(status, if (status == 200) body.size.toLong() else -1)
             if (status == 200) it.responseBody.use { out -> out.write(body) } else it.close()
@@ -66,7 +72,7 @@ class BillingPlanPerformanceTest {
                 Clock.fixed(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC),
             )
         val billing = BillingRestClient(RestClient.builder().baseUrl(base()).build())
-        return BillingPlanPerformance(billing, BillingPlanPerformance.tokenOf(tokens))
+        return BillingPlanPerformance(billing, billing, BillingPlanPerformance.tokenOf(tokens))
     }
 
     @Test
@@ -87,11 +93,33 @@ class BillingPlanPerformanceTest {
     }
 
     @Test
+    fun `V40 a prepared return goes to billing-service with its year, country and time, and answers how many were marked`() {
+        val account = UUID.randomUUID()
+        val prepared = PreparedReturn(account, 2026, "BG", Instant.parse("2026-12-21T09:00:00Z"))
+        recorder().markCovering(prepared) shouldBe 1
+        seenPaths shouldBe listOf("/v1/internal/accounts/$account/plan-purchases/performance")
+        seenAuth shouldBe listOf("Bearer t1")
+        seenBodies.single() shouldContain "\"taxYear\":2026"
+        seenBodies.single() shouldContain "\"country\":\"BG\""
+    }
+
+    @Test
+    fun `V40 a 4xx billing will not change is not retryable, a refused token and a 5xx are`() {
+        val prepared = PreparedReturn(UUID.randomUUID(), 2026, "BG", Instant.parse("2026-12-21T09:00:00Z"))
+        mapOf(404 to false, 400 to false, 409 to false, 401 to true, 403 to true, 503 to true).forEach { (code, retry) ->
+            status = code
+            shouldThrow<PlanPerformanceUnavailableException> { recorder().markCovering(prepared) }.retryable shouldBe retry
+        }
+    }
+
+    @Test
     fun `without a configured client nothing is called`() {
         val clock = Clock.fixed(Instant.parse("2026-12-21T10:00:00Z"), ZoneOffset.UTC)
         val none = PlanPerformanceConfig().planPerformanceRecorder(PlanPerformanceProperties(), clock)
         shouldThrow<PlanPerformanceUnavailableException> { none.markPerformed(UUID.randomUUID(), UUID.randomUUID()) }.code shouldBe
             "no_service_client"
+        val prepared = PreparedReturn(UUID.randomUUID(), 2026, "BG", Instant.parse("2026-12-21T09:00:00Z"))
+        shouldThrow<PlanPerformanceUnavailableException> { none.markCovering(prepared) }.retryable shouldBe true
         seenPaths shouldBe emptyList()
     }
 }

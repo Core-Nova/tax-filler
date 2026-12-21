@@ -5,14 +5,17 @@ import bg.taxfiller.billing.dto.PlanEarlyStartData
 import bg.taxfiller.billing.dto.PlanOfferData
 import bg.taxfiller.billing.dto.PlanOfferList
 import bg.taxfiller.billing.dto.PlanPerformanceData
+import bg.taxfiller.billing.dto.PlanPerformanceList
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalData
+import bg.taxfiller.billing.dto.PreparedReturnInput
 import bg.taxfiller.billing.model.PlanCaller
 import bg.taxfiller.billing.model.PlanOffer
 import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseView
+import bg.taxfiller.billing.model.PreparedReturn
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import java.util.UUID
@@ -72,6 +75,12 @@ class PlanPurchaseDtoMapper {
         val performedAt = checkNotNull(view.performedAt ?: p.performedAt) { "a purchase marked performed has its time" }
         return PlanPerformanceData(p.id, performedAt, p.earlyStart != null && view.performedAt != null)
     }
+
+    /** V40: the prepared return of [body] (checked by bean validation). */
+    fun preparedReturn(body: PreparedReturnInput): PreparedReturn = PreparedReturn(body.taxYear!!, body.country!!, body.preparedAt!!)
+
+    /** V40: the purchases a prepared return marked performed, each as [performance] answers it. */
+    fun performances(views: List<PlanPurchaseView>): PlanPerformanceList = PlanPerformanceList(views.map(::performance))
 
     fun offers(offers: List<PlanOffer>): PlanOfferList =
         PlanOfferList(

@@ -15,6 +15,7 @@ import bg.taxfiller.billing.model.PlanTerms
 import bg.taxfiller.billing.model.PlanTermsChangedException
 import bg.taxfiller.billing.model.PlanWithdrawal
 import bg.taxfiller.billing.model.PlanWithdrawnException
+import bg.taxfiller.billing.model.PreparedReturn
 import bg.taxfiller.billing.model.RefundOrder
 import bg.taxfiller.billing.model.RefundProvider
 import bg.taxfiller.billing.model.ValidationFailedException
@@ -110,11 +111,39 @@ class PlanPurchaseService(
         transactions.inFirm(holderId) {
             val purchase = store.forUpdate(holderId, id) ?: throw NotFoundException()
             if (purchase.status == PlanPurchase.WITHDRAWN) throw PlanWithdrawnException()
-            if (purchase.performedAt != null) return@inFirm parts.view(purchase)
-            val now = parts.now()
-            store.markPerformed(purchase.id, now, by)
-            parts.view(purchase.copy(performedAt = now, performedBy = by))
+            perform(purchase, by)
         }
+
+    /**
+     * V40: filing-service says a return of account [holderId] was prepared ([prepared]); every active purchase of that
+     * account that covers it ([PlanPurchaseRules.covers]) is marked performed in full now, as [markPerformed] does. No
+     * purchase is the normal case (an empty answer); a withdrawn purchase is never marked; another account's purchases
+     * are never read (the account binds row-level security). Marking again answers each first mark.
+     */
+    fun markCovering(
+        holderId: UUID,
+        prepared: PreparedReturn,
+        by: String,
+    ): List<PlanPurchaseView> =
+        transactions.inFirm(holderId) {
+            store
+                .list(holderId, LIST_LIMIT)
+                .filter { parts.covers(it, prepared) }
+                .mapNotNull { store.forUpdate(holderId, it.id) }
+                .filter { it.status == PlanPurchase.ACTIVE }
+                .map { perform(it, by) }
+        }
+
+    /** Marks [purchase] (locked, active) performed now by [by], unless a first mark exists: then that one stands. */
+    private fun perform(
+        purchase: PlanPurchase,
+        by: String,
+    ): PlanPurchaseView {
+        if (purchase.performedAt != null) return parts.view(purchase)
+        val now = parts.now()
+        store.markPerformed(purchase.id, now, by)
+        return parts.view(purchase.copy(performedAt = now, performedBy = by))
+    }
 
     /** Asks the provider to pay [refund] of [purchase] back; nothing to pay when it is 0. */
     private fun payBack(
@@ -205,6 +234,20 @@ class PlanPurchaseRules(
     /** When [purchase] is (or will be) performed in full: marked by a service call, or its term served. */
     fun performedAt(purchase: PlanPurchase): Instant =
         WithdrawalMath.performedAt(purchase.serviceStartsAt, purchase.termDays, purchase.performedAt)
+
+    /**
+     * Whether [purchase] covers the return [prepared] (V40): active, bought no later than the preparation, and its term
+     * not served out by then. The plans do not say yet which years or countries they cover (the catalogue has no such
+     * field), so every plan in its term covers any of the account's returns `[assumption]`.
+     */
+    fun covers(
+        purchase: PlanPurchase,
+        prepared: PreparedReturn,
+    ): Boolean {
+        val at = prepared.preparedAt
+        val termEnd = WithdrawalMath.performedAt(purchase.serviceStartsAt, purchase.termDays, null)
+        return purchase.status == PlanPurchase.ACTIVE && !at.isBefore(purchase.concludedAt) && at.isBefore(termEnd)
+    }
 
     /** Whether full performance after an early start has ended the right of withdrawal of [purchase] at [at]. */
     fun rightEnded(
