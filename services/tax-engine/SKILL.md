@@ -34,11 +34,11 @@ Pure function: same input and rule-pack version → same output, forever.
 
 ```
 controller/   HTTP only: InterviewController, DocumentsController, ComputationController, EstimateController,
-              PackController (header), PackUiController, PackDetailsController, DeadlineController, CarryOverController,
+              PackController (header), PackUiController, PackDetailsController, DeadlineController, PaymentController, CarryOverController,
               JurisdictionController, PackAdminController, LegacyYearController (deprecated /v1/{year} alias),
               PackServingGate (interceptor). Each resolves the path with RulePacks.key and calls one service method.
 service/      InterviewService, DocumentService, PackHeaderService (header and ui), ComputationService,
-              EstimateService, DeadlineService, CarryOverService, PackDetailsService, JurisdictionService,
+              EstimateService, DeadlineService, PaymentService, CarryOverService, PackDetailsService, JurisdictionService,
               PackPublishService
 repository/   pack registry (PackRegistryRepository, JdbcPackRegistryRepository)
 dto/          request and response shapes of contracts/openapi/tax-engine.yaml
@@ -50,7 +50,7 @@ config/       wiring (jurisdiction registry, flags, JSON, registry, outbox, auth
 rules/        domain module, used by services: RulePacks (loading, caches, start-up validation), PackPaths,
               PackHeaders, PackChecksum, PackVersions, PackLanguages, PackUi, PackBundles, ClasspathPack, Adapters
               (the calculator of a jurisdiction), the interview engine (Questions: RulePack and Conditions;
-              Interview; Documents), LocalTextJson, DeadlinePack, DeadlineCalendar, CarryOverMap
+              Interview; Documents), LocalTextJson, DeadlinePack, DeadlineCalendar, CarryOverMap, PaymentPack, PlainText
 ```
 
 `ArchitectureTest` enforces the layer rules (libs/testing), that the root package holds only the application class and
@@ -71,7 +71,10 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
   questions.yaml       # question keys, types, conditions for asking, outcomes (the version id lives here); V35: an optional
                        # `dataCategory: health` marks an answer as special-category health data and `noneValues` the
                        # answers that say "none" (option values, or numbers), checked at load and served with the question
-  documents.yaml       # which documents, field meaning
+  documents.yaml       # which documents, field meaning; AF58: optional portal fields per type (why, where, availableFrom,
+                       # portalKind), see "API"
+  payment.yaml         # optional (AF60): how the year's return tax is paid (payee, IBAN, payment code, due deadline,
+                       # discount parameters, refund text), every value verify in 2026; see "API"
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # texts (LocalText, the pack's languages) of issues, missing details and steps
@@ -254,6 +257,31 @@ details }`; `details` carries what the questionnaire does not ask for: `children
 `relief.mortgage.interest`, `relief.mortgage.principal`, `relief.pension_service`, `relief.home_repair`,
 `advance.freelance` (amounts as strings), `selfinsured.months` (comma list of insured months, optional). Only answers that still apply are used (a changed answer retires
 what hung on it). Provenance refs: `answer:<key>`, `item:<id>`, `income:<id>`, `detail:<key>`.
+
+**Portal fields of a document type (AF58, BG/2026 since 2026.1.0).** `documents.yaml` may give a type `why` and `where`
+(LocalText), `availableFrom` (the due shape of `deadlines.yaml`, `{ monthsAfterPeriod, day }`, counted from the end of the
+tax year) and `portalKind` (`id`, `certificate`, `contract`, `statement`, `relief`, `other`). All optional and additive
+(the documents contract keeps `schemaVersion` 1). Checked at load: a known kind, a due shape that makes a real date in the
+pack's year (`DeadlinePack.checkDue`, `DeadlineCalendar.afterYearEnd`), texts in the pack's languages and plain
+(`rules/PlainText`: no placeholder such as `{name}` or `%s`, no amount such as a number with a currency or money with two
+decimals, as for notice texts). `POST .../documents/required` answers them resolved: `availableFrom` as a date (absent:
+available at once), `portalKind` always (absent in the pack: `other`), `why` and `where` when the pack has them. The
+missing-documents count of `/missing` and `/compute` does not resolve the date. Every place and date in BG/2026 is `[verify]`
+in the pack's comments. Tests: `DocumentsTest`, `unit/PortalPackUnitTest`, `XtCountryTest` (XT: `last` as the day).
+
+**Payment details (AF60).** `GET /v1/{country}/{year}/payment` (`@NoPermission` rule pack data; a person's or a
+delegate's token, a machine token is refused because no service hop names the route) answers `payment.yaml` of the pack
+as `{ taxYear, currency, packVersion, annualReturn: { payee, iban, paymentCode, due, discount, refundText, verify } }`.
+`due` is the date of the yearly deadline the file names in `deadlines.yaml` (`due: { deadline: annual_personal_return }`,
+statutory, not moved off weekends); `discount` is null or `{ rate, cap, until, condition, verify }`, its `rate` and `cap`
+named as `parameters.yaml` keys and read through the country adapter (`TaxCalculator.parameter`; `Adapters` checks at
+start that they have values), `until` the due shape counted from the end of the year; `verify` is true when the file
+says so or a parameter is provisional. The file is checked at load (`rules/PaymentPack`): IBAN shape, payment code,
+a known yearly deadline, a real discount date, plain texts in the pack's languages; a pack with it needs `deadlines.yaml`.
+No amount to pay is computed here (that is the case's computation). A pack without the file answers 404
+`payment_not_defined` (BG/2025, XT); only BG/2026 has one, with a placeholder IBAN and every value `[verify]`. No
+feature flag: read-only pack data; the BFF's portal route that shows it is behind `portal.return_summary`. Test:
+`PaymentTest`, `unit/PortalPackUnitTest`.
 
 Documents rule pack (J08; DX10 to DX12: `parent_declaration` retired, new `home_repair_invoice`, `mortgage_bank_certificate`,
 `foreign_tax_proof`, `donation` gains `recipient_eik` and `donation_date`; a `foreign_tax_proof` item raises WARNING

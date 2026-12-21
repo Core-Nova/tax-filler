@@ -15,6 +15,12 @@
 #   satisfiedBy  other document types that stand in for this one when counting what is missing (the payer's
 #             annual certificate stands in for its payment slips)
 #   retired   true = a type no longer offered: never listed, kept so items confirmed under it keep their fields
+#   why       AF58: why the return needs it, plain words for people (no placeholders, no amounts: checked at load);
+#             absent = the portal shows `help` alone
+#   where     AF58: where the person gets it, same rules as `why`
+#   availableFrom  AF58: from when it exists, the due shape of deadlines.yaml counted from the end of the tax year
+#             ({ monthsAfterPeriod: 1, day: 31 } = 31 January of the next year); absent = available at once
+#   portalKind  AF58: the portal's display group: id, certificate, contract, statement, relief or other; absent = other
 documents:
   - docType: sb_45_1
     title: { bg: 'Служебна бележка от работодател', en: 'Employer certificate' }
@@ -30,6 +36,11 @@ documents:
     scanned: true
     repeatable: true
     labelField: employer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва заплатата ти и данъка, който работодателят е удържал.', en: 'Shows your salary and the tax your employer withheld.' }
+    where: { bg: 'Поискай я от всеки работодател. Издава се след края на годината.', en: 'Ask each employer for it. It is issued after the year ends.' }
+    availableFrom: { monthsAfterPeriod: 1, day: 31 } # [verify] ЗДДФЛ чл. 45, ал. 1: the employer issues it by 31 January of the next year
+    portalKind: certificate
 
   # The сметка за изплатени суми (образец № 3а, чл. 45, ал. 4) is issued at every payment by a company or a self-insured
   # payer, for business income and for rent; it is not issued for business income to a self-insured person who declared
@@ -54,6 +65,11 @@ documents:
     scanned: true
     repeatable: true
     labelField: payer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва всяко плащане, което фирма ти е направила, и удържания данък.', en: 'Shows each payment a company made to you and the tax it withheld.' }
+    where: { bg: 'Фирмата я дава при всяко плащане. Поискай от нея тези, които липсват.', en: 'The company gives it to you with each payment. Ask it for any you are missing.' }
+    # no availableFrom: issued at each payment during the year [verify] ЗДДФЛ чл. 45, ал. 4
+    portalKind: certificate
 
   # Служебна бележка по чл. 45, ал. 5 (образец № 3): issued only on request, within 14 days, for the year's income from
   # one payer; never for business income to a self-insured person who declared it to the payer. Optional: the slips of
@@ -72,6 +88,11 @@ documents:
     scanned: true
     repeatable: true
     labelField: payer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Събира в един документ дохода от един платец за цялата година.', en: 'Puts the income from one payer for the whole year in one document.' }
+    where: { bg: 'Поискай я писмено от платеца. Издава я само при поискване, след края на годината.', en: 'Ask the payer for it in writing. It is issued only on request, after the year ends.' }
+    availableFrom: { monthsAfterPeriod: 1, day: 1 } # [verify] ЗДДФЛ чл. 45, ал. 5: on request, within 14 days, for the income of the whole year
+    portalKind: certificate
 
   # The earlier invented "certificate under чл. 45, ал. 4" (finding 4). Retired: never listed or scanned; kept so items
   # confirmed under it still show their fields and compute (IncomeBuilder2026 reads them as before, the code taken from
@@ -100,6 +121,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: payer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва какво са подали за теб в НАП работодателите и платците.', en: 'Shows what your employers and payers reported about you to the tax office.' }
+    where: { bg: 'Влез в портала на НАП с ПИК или електронен подпис и отвори услугата за годишната декларация.', en: 'Log in to the NRA portal with your PIK code or electronic signature and open the annual return service.' }
+    availableFrom: { monthsAfterPeriod: 3, day: 1 } # [verify] ЗДДФЛ чл. 73, ал. 1 и ал. 6: the payers report by the end of February; NRA shows the data after 1 March
+    portalKind: statement
 
   # Business income without a payer document, per income code (DX16): the self-insured person who declared it to the payers
   # gets no slip or certificate (чл. 45, ал. 6 [verify]; the forms' notes), and private people and clients abroad issue
@@ -120,6 +146,10 @@ documents:
     scanned: false
     repeatable: true
     labelField: description
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Дава дохода, за който платецът не ти е дал документ.', en: 'Gives the income a payer gave you no document for.' }
+    where: { bg: 'От твоите записи: фактури, договори и банкови извлечения.', en: 'From your own records: invoices, contracts and bank statements.' }
+    portalKind: other
 
   # Служебна бележка по чл. 45, ал. 7 (образец № 4, order ЗМФ-996, ДВ 94/2019; current edition [verify]): income from other
   # sources under чл. 35, issued by an enterprise or self-insured payer on request within 14 days (чл. 45, ал. 8). Rows
@@ -136,6 +166,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: payer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва дохода от други източници, който фирма ти е платила, и удържания данък.', en: 'Shows income from other sources a company paid you and the tax it withheld.' }
+    where: { bg: 'Поискай я писмено от фирмата. Издава я само при поискване, след края на годината.', en: 'Ask the company for it in writing. It is issued only on request, after the year ends.' }
+    availableFrom: { monthsAfterPeriod: 1, day: 1 } # [verify] ЗДДФЛ чл. 45, ал. 7 и ал. 8: on request, within 14 days, for the income of the year
+    portalKind: certificate
 
   # One income from other sources (чл. 35) without the certificate: from a private person, or from a company that issued
   # none. Required on the other_sources path; the certificate or an NRA row stands in for it.
@@ -151,6 +186,10 @@ documents:
     scanned: false
     repeatable: true
     labelField: description
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Дава дохода от други източници, за който нямаш служебна бележка.', en: 'Gives income from other sources you have no certificate for.' }
+    where: { bg: 'От твоите записи: договора, разписката или банковото извлечение.', en: 'From your own records: the contract, the receipt or the bank statement.' }
+    portalKind: other
 
   - docType: notary_deed
     title: { bg: 'Нотариален акт за продажбата на имот', en: 'Notary deed of the property sale' }
@@ -164,6 +203,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: property_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва цената и датата на продажбата на имота.', en: 'Shows the price and the date of the property sale.' }
+    where: { bg: 'Получил си го от нотариуса при продажбата. Копие дава нотариусът или Агенцията по вписванията.', en: 'You got it from the notary at the sale. The notary or the Registry Agency can give you a copy.' }
+    # [verify] copies from the notary or the Registry Agency (Агенция по вписванията)
+    portalKind: contract
 
   - docType: broker_statement
     title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
@@ -177,6 +221,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: instrument
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва ценните книжа, които си продал, и печалбата или загубата от тях.', en: 'Shows the shares and other assets you sold and the gain or loss on them.' }
+    where: { bg: 'Изтегли годишния отчет от сайта или приложението на брокера.', en: 'Download the yearly report from your broker''s website or app.' }
+    availableFrom: { monthsAfterPeriod: 1, day: 1 } # [verify] no legal date: brokers publish the yearly report after the year ends
+    portalKind: statement
 
   # The earlier "declaration from the other parent" (finding 6): the wrong document. Forms 2005 and 2006 are the claimant's
   # own declarations, signed by the person and attached to the return; submission-service prints them pre-filled from the
@@ -203,6 +252,10 @@ documents:
     scanned: false
     repeatable: true
     labelField: recipient_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Доказва дарението, за да намали данъка ти.', en: 'Proves the donation, so that it can lower your tax.' }
+    where: { bg: 'Поискай от получателя документ, че е получил дарението.', en: 'Ask the recipient for a document saying it received the donation.' }
+    portalKind: relief
 
   # Удостоверение от банката за лихвите по ипотечния кредит (чл. 22а, Appendix 10 Part V т. 1): attached to the return.
   # Its interest on the first EUR 51 129.19 (100 000 лв) of the principal is the relief; the details are then not read.
@@ -218,6 +271,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: bank_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва лихвите по жилищния ти кредит, които могат да намалят данъка ти.', en: 'Shows the interest on your home loan, which can lower your tax.' }
+    where: { bg: 'Поискай го от банката. Издава се след края на годината.', en: 'Ask your bank for it. It is issued after the year ends.' }
+    availableFrom: { monthsAfterPeriod: 1, day: 1 } # [verify] no legal date: the bank issues it for the interest of the whole year
+    portalKind: relief
 
   # Документ за платения труд за ремонт на жилище (чл. 22е, ал. 1, т. 5; Appendix 10 Part VIII т. 6): a document with the
   # particulars of чл. 6, ал. 1 of the Accountancy Act, with proof of payment. Not attached (чл. 22е, ал. 5: the conditions
@@ -233,6 +291,10 @@ documents:
     scanned: false
     repeatable: true
     labelField: issuer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва платения труд по ремонта на жилището, който може да намали данъка ти.', en: 'Shows the labour you paid for on your home, which can lower your tax.' }
+    where: { bg: 'Фирмата, която е направила ремонта, ти дава фактурата. Пази и документа за плащането.', en: 'The company that did the work gives you the invoice. Keep the proof of payment with it.' }
+    portalKind: relief
 
   # Proof of tax paid abroad (Appendix 9, attached): kept for income from abroad. The engine does not compute foreign income
   # or the tax credit yet (abroad_needs_accountant); a confirmed item raises WARNING foreign_tax_not_computed.
@@ -248,6 +310,11 @@ documents:
     scanned: false
     repeatable: true
     labelField: country
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва данъка, който вече си платил в чужбина, за да не се плаща два пъти.', en: 'Shows the tax you already paid abroad, so that it is not paid twice.' }
+    where: { bg: 'Поискай го от чуждата данъчна служба или от платеца в чужбина.', en: 'Ask the foreign tax office or the payer abroad for it.' }
+    # [verify] when the foreign document exists depends on the other country
+    portalKind: certificate
 
   - docType: other
     title: { bg: 'Друг документ', en: 'Other document' }

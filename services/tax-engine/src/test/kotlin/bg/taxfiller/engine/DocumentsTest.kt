@@ -17,6 +17,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.time.LocalDate
 
 class DocumentRulesTest {
     private val questions = RulePack.load(PackPaths.of(2026))
@@ -213,6 +214,34 @@ class DocumentRulesTest {
     }
 
     @Test
+    fun `the portal fields of 2026 are resolved against the tax year (AF58)`() {
+        val d = rules.required(mapOf("S1" to listOf("employed")), 2026).associateBy { it.docType }
+        val certificate = d.getValue("sb_45_1")
+        certificate.availableFrom shouldBe LocalDate.parse("2027-01-31")
+        certificate.portalKind shouldBe "certificate"
+        certificate.why!!.byLanguage.getValue("en") shouldBe "Shows your salary and the tax your employer withheld."
+        certificate.where!!.byLanguage.keys shouldBe setOf("bg", "en")
+        d.getValue("nra_income_statement").availableFrom shouldBe LocalDate.parse("2027-03-01")
+        d.getValue("nra_income_statement").portalKind shouldBe "statement"
+        d.getValue("other").portalKind shouldBe "other"
+        d.getValue("other").why shouldBe null
+        d.getValue("other").availableFrom shouldBe null
+    }
+
+    @Test
+    fun `every listed type but other has why, where and a display group, and only after-year documents a date`() {
+        val listed = rules.documents.filterNot { it.retired || it.docType == "other" }
+        listed.forEach { d ->
+            (d.why != null && d.where != null && d.portalKind != null) shouldBe true
+        }
+        rules.documents
+            .filter { it.availableFrom != null }
+            .map { it.docType }
+            .toSet() shouldBe
+            setOf("sb_45_1", "sb_45_5", "nra_income_statement", "sb_45_7", "broker_statement", "mortgage_bank_certificate")
+    }
+
+    @Test
     fun `every document type has labels in both languages and a known field type`() {
         rules.documents.forEach { d ->
             val fields = rules.fieldsOf(d.docType)!!.fields
@@ -352,6 +381,10 @@ class DocumentsApiTest {
                 jsonPath("$.documents[0].count") { value(2) }
                 jsonPath("$.documents[0].title.en") { value("Employer certificate") }
                 jsonPath("$.documents[0].because[0]") { value("S1") }
+                jsonPath("$.documents[0].why.en") { value("Shows your salary and the tax your employer withheld.") }
+                jsonPath("$.documents[0].where.bg") { exists() }
+                jsonPath("$.documents[0].availableFrom") { value("2027-01-31") }
+                jsonPath("$.documents[0].portalKind") { value("certificate") }
             }
     }
 

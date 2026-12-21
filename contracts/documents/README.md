@@ -18,11 +18,34 @@ return until the user confirms it.**
       "count": 2,                      // e.g. one per employer (E1 = "2")
       "title": { "bg": "Служебна бележка от работодател", "en": "Employer certificate" },
       "help": { "bg": "...", "en": "..." },
-      "because": ["E1"]                // question keys that made it required
+      "because": ["E1"],               // question keys that made it required
+      "why": { "bg": "...", "en": "Shows your salary and the tax your employer withheld." },
+      "where": { "bg": "...", "en": "Ask each employer for it. It is issued after the year ends." },
+      "availableFrom": "2027-01-31",   // absent: exists at once
+      "portalKind": "certificate"      // id, certificate, contract, statement, relief, other
     }
   ]
 }
 ```
+
+**Portal fields (AF58, pack 2026.1.0; additive, `schemaVersion` of this contract stays 1).** A document type of
+`documents.yaml` may carry four optional fields, served resolved by `documents/required`:
+
+- `why`, `where` (texts in the pack's languages): why the return needs it and where the person gets it. Plain words:
+  the engine refuses a pack whose `why` or `where` holds a placeholder (`{…}`, `%s`) or an amount (a number with a
+  currency, or money with two decimals), as for notice texts. Absent: the portal shows `help` alone.
+- `availableFrom`: the due shape of `deadlines.yaml` (`{ monthsAfterPeriod, day }`, day 1 to 31 or `last`) counted from
+  the end of the tax year, served as a date (`{ monthsAfterPeriod: 1, day: 31 }` of 2026 is `2027-01-31`). Not moved off
+  weekends or holidays. Absent: available at once (no field in the answer). work-service uses it to start a line as
+  "not available yet".
+- `portalKind`: the portal's display group, `id`, `certificate`, `contract`, `statement`, `relief` or `other`; always in
+  the answer, `other` when the pack gives none.
+
+In BG/2026 every listed type except `other` has `why`, `where` and `portalKind`; `availableFrom` is set for the
+employer certificate (31 January), the NRA data (1 March), the on-request certificates `sb_45_5` and `sb_45_7`, the
+broker report and the bank certificate (1 January). Where to get a document and from when it exists are `[verify]`
+in the pack's comments. The year's payment details are a separate pack file, `payment.yaml`, served by
+`GET /v1/{country}/{year}/payment` (AF60; [tax-engine SKILL](../../services/tax-engine/SKILL.md#api)).
 
 Rules live in the rule pack (`rulepacks/BG/2026/documents.yaml`), never in code. Initial rules
 (from the design tab "UI 2 · Questionnaire", section Documents):

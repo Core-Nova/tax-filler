@@ -59,6 +59,23 @@ object DeadlineCalendar {
         return DeadlinePack.dateOf(rule) { month.atDay(rule.due.day.toInt()) }
     }
 
+    /**
+     * The date [due] makes counted from the end of [taxYear] (AF58 a document's `availableFrom`, AF60 the payment
+     * discount's `until`): { monthsAfterPeriod: 1, day: 31 } of 2026 is 31 January 2027. Not moved off weekends. A date
+     * that does not exist is a pack error naming [what].
+     */
+    fun afterYearEnd(
+        due: DueRule,
+        taxYear: Int,
+        what: String,
+    ): LocalDate {
+        val month = YearMonth.of(taxYear, MONTHS).plusMonths(due.monthsAfterPeriod.toLong())
+        if (due.day == DeadlinePack.LAST) return month.atEndOfMonth()
+        val day = due.day.toInt()
+        require(day in 1..month.lengthOfMonth()) { "$what: no such date ($month has no day $day)" }
+        return month.atDay(day)
+    }
+
     /** The correction windows of the pack's year, in file order. */
     fun correctionWindows(pack: DeadlinePack): List<CorrectionWindow> =
         pack.corrections.map { c -> correctionWindow(pack.deadlines.first { it.key == c.returnRule }, c, pack.taxYear) }

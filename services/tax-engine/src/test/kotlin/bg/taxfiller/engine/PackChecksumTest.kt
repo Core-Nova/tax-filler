@@ -55,6 +55,8 @@ class PackChecksumTest {
                 "messages.yaml",
                 "pack.yaml",
                 "parameters.yaml",
+                // AF60: the payment details
+                "payment.yaml",
                 "questions.yaml",
                 // CY13: the scanner templates are pack files in a subfolder
                 "templates/bank_statement/standard.yaml",

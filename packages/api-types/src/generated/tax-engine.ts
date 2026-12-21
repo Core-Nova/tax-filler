@@ -127,6 +127,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the tax of the year's annual return is paid (AF60)
+         * @description The `payment.yaml` of the jurisdiction's rule pack: payee, account, payment code, due date, an optional discount
+         *     and the refund text, for the portal's return summary. `due` is the date of the yearly deadline the file names in
+         *     `deadlines.yaml` (statutory, not moved off weekends or public holidays). `discount.rate` (percent) and
+         *     `discount.cap` (pack currency, null without a cap) are the pack parameters the file names; `until` is its last
+         *     day. Texts are plain words for people (no placeholders, no amounts). `verify: true` marks values not checked
+         *     against the primary source; in the BG 2026 pack every value is, and the IBAN is a placeholder, not an account.
+         *     No amount to pay: that is the case's computation. 404 `payment_not_defined` for a pack without the file (BG
+         *     2025, XT), `tax_year_not_supported` for a year without a pack.
+         */
+        get: operations["getPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{country}/{year}/compute": {
         parameters: {
             query?: never;
@@ -1436,6 +1463,20 @@ export interface components {
             labelField?: string;
             /** @description Document types that stand in for this one when counting what is missing (the payer's annual certificate sb_45_5 for its payment slips); absent when none */
             satisfiedBy?: string[];
+            /** @description AF58. Why the return needs it, in plain words (no placeholders, no amounts); absent when the pack has none (the portal shows `help` alone) */
+            why?: components["schemas"]["LocalText"];
+            /** @description AF58. Where the person gets it, in plain words; absent when the pack has none */
+            where?: components["schemas"]["LocalText"];
+            /**
+             * Format: date
+             * @description AF58. The first day the document exists (the pack's due shape counted from the end of the tax year, not moved off weekends); absent when it exists at once
+             */
+            availableFrom?: string;
+            /**
+             * @description AF58. The portal's display group of the document; `other` when the pack gives none
+             * @enum {string}
+             */
+            portalKind?: "id" | "certificate" | "contract" | "statement" | "relief" | "other";
         };
         DocumentFieldOption: {
             value: string;
@@ -1503,6 +1544,43 @@ export interface components {
             };
             /** @description The basis of late-payment interest (AF42), for example the ДОПК article; null when none */
             interest?: string | null;
+            verify: boolean;
+        };
+        Payment: {
+            taxYear: number;
+            /** @description ISO 4217, from the pack header (pack.yaml, CY06) */
+            currency: string;
+            packVersion: string;
+            annualReturn: components["schemas"]["AnnualReturnPayment"];
+        };
+        AnnualReturnPayment: {
+            payee: components["schemas"]["LocalText"];
+            /** @description The account (IBAN shape); a placeholder while `verify` is true */
+            iban: string;
+            /** @description Payment code of the budget payment order */
+            paymentCode: string;
+            /**
+             * Format: date
+             * @description Statutory due date of the tax, not moved off weekends or holidays
+             */
+            due: string;
+            discount: components["schemas"]["PaymentDiscount"] | null;
+            refundText: components["schemas"]["LocalText"];
+            /** @description true: not checked against the primary source */
+            verify: boolean;
+        };
+        PaymentDiscount: {
+            /** @description Percent of the tax to pay, a decimal string */
+            rate: string;
+            /** @description Most the discount can be, in the pack currency; null without a cap */
+            cap: components["schemas"]["OptionalMoney"];
+            /**
+             * Format: date
+             * @description Last day of the discount
+             */
+            until: string;
+            condition: components["schemas"]["LocalText"];
+            /** @description true: a number or the date is not checked against the primary source */
             verify: boolean;
         };
         Deadlines: {
@@ -1805,6 +1883,42 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment details of the year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported` or `payment_not_defined` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["NotOpen"];
         };
     };
     compute: {

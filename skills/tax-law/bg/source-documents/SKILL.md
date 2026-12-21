@@ -112,6 +112,31 @@ of them when the relief was used in full at the main employer; the other reliefs
 | — | Експертно решение на ТЕЛК/НЕЛК; удостоверения на пенсионен фонд или застраховател | not document types: the answers (L3, L4, L5) and the amounts in the details (`relief.voluntary_pension`, `relief.voluntary_insurance`) or the employer certificate's rows 7–9 | чл. 18, чл. 19 | not attached |
 | — | Банково извлечение | not a document type: the cashless relief is declared (Appendix 10 Part X) | чл. 22д | not attached |
 
+## Where a person gets each document, and from when (AF58)
+
+The 2026 pack (`documents.yaml`, 2026.1.0) tells the client portal why each document is needed, where to get it, from
+when it exists and its display group. Engineering reading, not legal advice; every row is `[verify]` until checked
+against the act or the NRA's own pages.
+
+| doc_type | Where | Exists from (counted from the year end) | Group |
+| --- | --- | --- | --- |
+| `sb_45_1` | each employer | 31 January (чл. 45, ал. 1 `[verify]`) | certificate |
+| `smetka_izplateni_sumi` | the paying company, at each payment (чл. 45, ал. 4) | at once | certificate |
+| `sb_45_5` | the payer, on written request, within 14 days (чл. 45, ал. 5) | 1 January `[verify]` | certificate |
+| `nra_income_statement` | NRA portal, PIK or electronic signature, the чл. 50 service | 1 March: payers report by the end of February (чл. 73, ал. 1 and ал. 6 `[verify]`) | statement |
+| `own_business_income`, `other_income` | the person's own records | at once | other |
+| `sb_45_7` | the paying company, on request (чл. 45, ал. 7 and ал. 8) | 1 January `[verify]` | certificate |
+| `notary_deed` | from the sale; copies from the notary or the Registry Agency `[verify]` | at once | contract |
+| `broker_statement` | the broker's website or app | 1 January (practice, no legal date) `[verify]` | statement |
+| `donation` | the recipient | at once | relief |
+| `mortgage_bank_certificate` | the bank | 1 January (practice) `[verify]` | relief |
+| `home_repair_invoice` | the company that did the work, with the proof of payment | at once | relief |
+| `foreign_tax_proof` | the foreign tax office or payer | at once (depends on the other country) `[verify]` | certificate |
+
+The year's payment details (payee, account, payment code, due date, the early-filing discount of чл. 53, ал. 6, the
+refund) are in the pack's `payment.yaml` (AF60), every value `[verify]`; the IBAN there is a placeholder: the tax goes to
+the account of the NRA territorial directorate where the person is registered.
+
 ## Recognition cues (for rule-based classification)
 
 - Title strings: `СЛУЖЕБНА БЕЛЕЖКА`, `за облагаеми доходи от трудови правоотношения`, `чл. 45, ал. 1`, `чл. 45, ал. 4` (the slip),

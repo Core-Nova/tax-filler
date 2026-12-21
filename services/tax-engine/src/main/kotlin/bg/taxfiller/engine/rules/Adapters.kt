@@ -46,8 +46,22 @@ class Adapters(
         packs.keys().filter { registry.supports(it) }.forEach { key ->
             val served = calculator(key)
             served.calculator.estimate(served.pack, EstimateRequest())
+            if (PaymentPack.exists(key)) checkPaymentParameters(key, served)
             val module = registry.module(key)
             log.info("rule pack {} served by adapter {}@{}", key, module.adapterId, module.version)
+        }
+    }
+
+    /** AF60: the parameters a payment discount names are in the pack's `parameters.yaml` (read by the adapter). */
+    private fun checkPaymentParameters(
+        key: JurisdictionKey,
+        served: PackCalculator,
+    ) {
+        val discount = packs.payment(key).annualReturn.discount ?: return
+        listOfNotNull(discount.rate, discount.cap).forEach { name ->
+            requireNotNull(served.calculator.parameter(served.pack, name, null)?.value) {
+                "payment.yaml of $key: discount parameter $name has no value in parameters.yaml"
+            }
         }
     }
 

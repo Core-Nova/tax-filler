@@ -16,7 +16,7 @@ class DocumentService(
     fun required(
         key: JurisdictionKey,
         body: RequiredDocumentsRequest,
-    ): RequiredDocuments = RequiredDocuments(packs.documents(key).required(body.answers))
+    ): RequiredDocuments = RequiredDocuments(packs.documents(key).required(body.answers, key.taxYear))
 
     fun fields(
         key: JurisdictionKey,

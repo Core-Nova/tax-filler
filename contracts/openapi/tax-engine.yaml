@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tax-engine
-  version: 1.2.0
+  version: 1.3.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -55,6 +55,8 @@ tags:
     description: The anonymous quick estimate (public)
   - name: deadlines
     description: Filing deadlines, obligations and fines of a tax year for the firm product (AX11)
+  - name: payment
+    description: How the tax of a year's return is paid, from the rule pack (AF60)
   - name: registry
     description: The pack registry (CY07) - which jurisdictions are open, publication with a second admin's approval
 security:
@@ -217,6 +219,36 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{country}/{year}/payment:
+    get:
+      tags: [payment]
+      operationId: getPayment
+      summary: How the tax of the year's annual return is paid (AF60)
+      description: |
+        The `payment.yaml` of the jurisdiction's rule pack: payee, account, payment code, due date, an optional discount
+        and the refund text, for the portal's return summary. `due` is the date of the yearly deadline the file names in
+        `deadlines.yaml` (statutory, not moved off weekends or public holidays). `discount.rate` (percent) and
+        `discount.cap` (pack currency, null without a cap) are the pack parameters the file names; `until` is its last
+        day. Texts are plain words for people (no placeholders, no amounts). `verify: true` marks values not checked
+        against the primary source; in the BG 2026 pack every value is, and the IBAN is a placeholder, not an account.
+        No amount to pay: that is the case's computation. 404 `payment_not_defined` for a pack without the file (BG
+        2025, XT), `tax_year_not_supported` for a year without a pack.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The payment details of the year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported` or `payment_not_defined`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/compute:
     post:
       tags: [computation]
@@ -1817,6 +1849,20 @@ components:
           type: array
           description: Document types that stand in for this one when counting what is missing (the payer's annual certificate sb_45_5 for its payment slips); absent when none
           items: { type: string }
+        why:
+          $ref: '#/components/schemas/LocalText'
+          description: AF58. Why the return needs it, in plain words (no placeholders, no amounts); absent when the pack has none (the portal shows `help` alone)
+        where:
+          $ref: '#/components/schemas/LocalText'
+          description: AF58. Where the person gets it, in plain words; absent when the pack has none
+        availableFrom:
+          type: string
+          format: date
+          description: AF58. The first day the document exists (the pack's due shape counted from the end of the tax year, not moved off weekends); absent when it exists at once
+        portalKind:
+          type: string
+          enum: [id, certificate, contract, statement, relief, other]
+          description: AF58. The portal's display group of the document; `other` when the pack gives none
     DocumentFieldOption:
       type: object
       required: [value, label]
@@ -1902,6 +1948,39 @@ components:
                 repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
         interest: { type: [string, 'null'], description: 'The basis of late-payment interest (AF42), for example the ДОПК article; null when none' }
         verify: { type: boolean }
+    Payment:
+      type: object
+      required: [taxYear, currency, packVersion, annualReturn]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217, from the pack header (pack.yaml, CY06)' }
+        packVersion: { type: string }
+        annualReturn: { $ref: '#/components/schemas/AnnualReturnPayment' }
+    AnnualReturnPayment:
+      type: object
+      required: [payee, iban, paymentCode, due, discount, refundText, verify]
+      properties:
+        payee: { $ref: '#/components/schemas/LocalText' }
+        iban: { type: string, description: 'The account (IBAN shape); a placeholder while `verify` is true' }
+        paymentCode: { type: string, description: 'Payment code of the budget payment order' }
+        due: { type: string, format: date, description: 'Statutory due date of the tax, not moved off weekends or holidays' }
+        discount:
+          oneOf:
+            - { $ref: '#/components/schemas/PaymentDiscount' }
+            - { type: 'null' }
+        refundText: { $ref: '#/components/schemas/LocalText' }
+        verify: { type: boolean, description: 'true: not checked against the primary source' }
+    PaymentDiscount:
+      type: object
+      required: [rate, cap, until, condition, verify]
+      properties:
+        rate: { type: string, pattern: '^[0-9]+([.][0-9]+)?$', description: 'Percent of the tax to pay, a decimal string' }
+        cap:
+          $ref: '#/components/schemas/OptionalMoney'
+          description: Most the discount can be, in the pack currency; null without a cap
+        until: { type: string, format: date, description: Last day of the discount }
+        condition: { $ref: '#/components/schemas/LocalText' }
+        verify: { type: boolean, description: 'true: a number or the date is not checked against the primary source' }
     Deadlines:
       type: object
       required: [taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations, penalties]

@@ -8,6 +8,11 @@ documents:
     count: 1
     scanned: true
     labelField: employer_name
+    # AF58 portal fields, fictional: `last` as the day tests the end-of-month branch (28 February 2027)
+    why: { qaa: '[[Shows your wages and the tax withheld.]]', en: 'Shows your wages and the tax withheld.' }
+    where: { qaa: '[[Ask your employer after the year ends.]]', en: 'Ask your employer after the year ends.' }
+    availableFrom: { monthsAfterPeriod: 2, day: last }
+    portalKind: certificate
 
 fields:
   xt_wage_statement:

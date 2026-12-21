@@ -8,6 +8,19 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2026.1.0
+
+- AF58 and AF60 (individual client portal), a minor version: new optional data only. `documents.yaml`: every listed
+  document type except `other` gains `why` and `where` (plain texts in both languages, checked at load for placeholders
+  and amounts), `portalKind` (certificate, statement, contract, relief or other) and, where it exists only after the year
+  ends, `availableFrom` (the due shape of `deadlines.yaml` counted from the end of the year: employer certificate 31
+  January, NRA data 1 March, the on-request certificates, the broker report and the bank certificate 1 January). New
+  `payment.yaml`: payee, a placeholder IBAN, payment code `110000`, due on `annual_personal_return` (30 April 2027), the
+  early-filing discount (parameters `discount.rate` and `discount.cap`, until 31 March 2027) and the refund text. Every
+  place to get a document, every date and every payment value is `[verify]` (comments in the files); the IBAN is a
+  placeholder, not an account. No question, condition, number, form row or golden result changed; the documents
+  contract keeps `schemaVersion` 1.
+
 ## 2026.0.24
 
 - V35: the pack marks its own health-data questions. `questions.yaml`: L2 (a child with a disability decision) and L3

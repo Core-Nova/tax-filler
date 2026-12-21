@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import java.time.LocalDate
 
 /** How many documents of a type are needed: a fixed number, or taken from an answer. */
 data class DocumentCount(
@@ -32,6 +33,14 @@ data class DocumentRule(
     val satisfiedBy: List<String> = emptyList(),
     /** A type no longer offered: never listed; kept so items confirmed under it keep their fields. */
     val retired: Boolean = false,
+    /** AF58: why the return needs it, in plain words (no placeholders, no amounts); absent: the portal shows `help` alone. */
+    val why: LocalText? = null,
+    /** AF58: where the person gets it, in plain words (no placeholders, no amounts). */
+    val where: LocalText? = null,
+    /** AF58: from when it exists, counted from the end of the tax year (the deadline date shape); absent: at once. */
+    val availableFrom: DueRule? = null,
+    /** AF58: the portal's display group, one of [DocumentRules.PORTAL_KINDS]; absent: `other`. */
+    val portalKind: String? = null,
 )
 
 /** One choice of a `choice` field. */
@@ -66,6 +75,14 @@ data class RequiredDocument(
     val labelField: String? = null,
     /** Types that stand in for this one when counting what is missing; null when none. */
     val satisfiedBy: List<String>? = null,
+    /** Why the return needs it (AF58); null when the pack has no text. */
+    val why: LocalText? = null,
+    /** Where the person gets it (AF58); null when the pack has no text. */
+    val where: LocalText? = null,
+    /** The first day it exists (AF58), not moved off weekends; null: available at once (or no tax year given). */
+    val availableFrom: LocalDate? = null,
+    /** The portal's display group (AF58): id, certificate, contract, statement, relief or other. */
+    val portalKind: String = DocumentRules.OTHER_KIND,
 )
 
 data class RequiredDocuments(
@@ -122,6 +139,24 @@ data class DocumentRules(
                 require(questions.question(spec.from) != null) { "${d.docType} counts from unknown question ${spec.from}" }
             }
         }
+        validatePortalFields(d)
+    }
+
+    /** AF58: a known display group, a due shape that can make a date, and plain texts (as for notice texts). */
+    private fun validatePortalFields(d: DocumentRule) {
+        require(d.portalKind == null || d.portalKind in PORTAL_KINDS) {
+            "${d.docType}: portalKind '${d.portalKind}' is not one of $PORTAL_KINDS"
+        }
+        d.availableFrom?.let { DeadlinePack.checkDue("document ${d.docType} availableFrom", it) }
+        val problems =
+            listOfNotNull(d.why?.let { "why" to it }, d.where?.let { "where" to it })
+                .flatMap { (name, text) -> PlainText.problems("${d.docType}.$name", text) }
+        require(problems.isEmpty()) { problems.joinToString("; ") }
+    }
+
+    /** Every `availableFrom` makes a real date in [taxYear] (a 31 April fails at load, as in `deadlines.yaml`). */
+    fun validateDates(taxYear: Int) {
+        documents.forEach { d -> d.availableFrom?.let { DeadlineCalendar.afterYearEnd(it, taxYear, "document ${d.docType}") } }
     }
 
     private fun validateFieldList(
@@ -141,7 +176,14 @@ data class DocumentRules(
         }
     }
 
-    fun required(answers: Map<String, Any?>): List<RequiredDocument> =
+    /**
+     * The documents [answers] make necessary. With [taxYear] each `availableFrom` is resolved to its date; without it
+     * (the missing-documents count, which needs no date) it stays null.
+     */
+    fun required(
+        answers: Map<String, Any?>,
+        taxYear: Int? = null,
+    ): List<RequiredDocument> =
         documents.filterNot { it.retired }.mapNotNull { d ->
             val isRequired = d.required?.let { Conditions.holds(it, answers) } ?: false
             val listed =
@@ -162,6 +204,10 @@ data class DocumentRules(
                 d.repeatable,
                 d.labelField,
                 d.satisfiedBy.ifEmpty { null },
+                d.why,
+                d.where,
+                taxYear?.let { y -> d.availableFrom?.let { DeadlineCalendar.afterYearEnd(it, y, "document ${d.docType}") } },
+                d.portalKind ?: OTHER_KIND,
             )
         }
 
@@ -177,6 +223,10 @@ data class DocumentRules(
 
     companion object {
         val FIELD_TYPES = setOf("text", "money", "date", "year", "eik", "egn", "iban", "checkbox", "choice")
+
+        /** The portal's display groups of a document type (AF58); a type without one is [OTHER_KIND]. */
+        const val OTHER_KIND = "other"
+        val PORTAL_KINDS = setOf("id", "certificate", "contract", "statement", "relief", OTHER_KIND)
         private val mapper = ObjectMapper().registerKotlinModule().registerModule(LocalTextJson.module)
 
         private fun <T> Set<T>.symmetricDifference(other: Set<T>): Set<T> = (this - other) + (other - this)
@@ -194,7 +244,10 @@ data class DocumentRules(
                         .Yaml()
                         .load(it.reader(Charsets.UTF_8))
                 }
-            return mapper.convertValue(tree, DocumentRules::class.java).also { it.validate(questions) }
+            return mapper.convertValue(tree, DocumentRules::class.java).also {
+                it.validate(questions)
+                it.validateDates(key.taxYear)
+            }
         }
     }
 }

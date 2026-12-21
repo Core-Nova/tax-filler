@@ -112,6 +112,13 @@ class XtCountryTest {
     fun `documents, compute, validate and missing go through the XT adapter`() {
         val required = json(post("/v1/XT/2026/documents/required", """{"answers":{"W1":"yes"}}"""))
         required["documents"].map { it["docType"].asText() } shouldBe listOf("xt_wage_statement")
+        required["documents"][0]["availableFrom"].asText() shouldBe "2027-02-28"
+        required["documents"][0]["portalKind"].asText() shouldBe "certificate"
+        required["documents"][0]["why"]["qaa"].asText() shouldBe "[[Shows your wages and the tax withheld.]]"
+        mvc.get("/v1/XT/2026/payment") { header("Authorization", bearer()) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("payment_not_defined") }
+        }
         mvc.get("/v1/XT/2026/documents/fields/xt_wage_statement") { header("Authorization", bearer()) }.andExpect {
             jsonPath("$.scanned") { value(true) }
         }

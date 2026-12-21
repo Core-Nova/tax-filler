@@ -29,6 +29,7 @@ class RulePacks {
     private val checksums = ConcurrentHashMap<JurisdictionKey, String>()
     private val deadlinePacks = ConcurrentHashMap<JurisdictionKey, DeadlinePack>()
     private val carryOverMaps = ConcurrentHashMap<JurisdictionKey, CarryOverMap>()
+    private val paymentPacks = ConcurrentHashMap<JurisdictionKey, PaymentPack>()
 
     /** The countries that have at least one pack on the classpath, read once. */
     private val countries: Set<CountryCode> by lazy { keys().map { it.country }.toSet() }
@@ -115,6 +116,19 @@ class RulePacks {
     }
 
     /**
+     * How the tax of a year's return is paid (`payment.yaml`, AF60), checked against the pack's `deadlines.yaml`. A year
+     * without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `payment_not_defined`.
+     */
+    fun payment(key: JurisdictionKey): PaymentPack {
+        pack(key)
+        if (!PaymentPack.exists(key)) throw NotFoundException("payment_not_defined")
+        return paymentPacks.computeIfAbsent(key) {
+            require(DeadlinePack.exists(it)) { "payment.yaml of $it needs the pack's deadlines.yaml" }
+            PaymentPack.load(it).also { p -> p.validate(deadlines(it), it.taxYear) }
+        }
+    }
+
+    /**
      * The carry-over map of a year (`carryover.yaml`, CY08): which answers of the year before may prefill this year's.
      * A year without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `carryover_not_defined`.
      */
@@ -167,6 +181,7 @@ class RulePacks {
         val messages = RulePacks::class.java.getResourceAsStream(key.file(PackUi.FILE))?.use { it.readBytes() }
         PackLanguages.require("${PackUi.FILE} of $key", languages, PackLanguages.messageTexts(messages))
         if (CarryOverMap.exists(key)) carryOver(key)
+        if (PaymentPack.exists(key)) PackLanguages.require("${PaymentPack.FILE} of $key", languages, payment(key).texts())
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }

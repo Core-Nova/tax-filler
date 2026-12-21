@@ -60,9 +60,16 @@ fun RulePack.texts(): List<Pair<String, LocalText>> =
         } +
         outcomes.flatMap { o -> listOf("outcomes.${o.key}.title" to o.title, "outcomes.${o.key}.text" to o.text) }
 
-/** Every text of the documents: titles, help, field labels and the labels of choice options. */
+/** Every text of the documents: titles, help, why and where (AF58), field labels and the labels of choice options. */
 fun DocumentRules.texts(): List<Pair<String, LocalText>> =
-    documents.flatMap { d -> listOf("documents.${d.docType}.title" to d.title, "documents.${d.docType}.help" to d.help) } +
+    documents.flatMap { d ->
+        listOfNotNull(
+            "documents.${d.docType}.title" to d.title,
+            "documents.${d.docType}.help" to d.help,
+            d.why?.let { "documents.${d.docType}.why" to it },
+            d.where?.let { "documents.${d.docType}.where" to it },
+        )
+    } +
         fields.flatMap { (type, list) ->
             list.flatMap { f ->
                 listOf("fields.$type.${f.key}.label" to f.label) +

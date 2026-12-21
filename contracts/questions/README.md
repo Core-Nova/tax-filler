@@ -266,7 +266,7 @@ is a minimum, never a limit.
 
 ### Rule pack: `documents.yaml`
 
-Two additive keys on a document type, and one new field type. Older apps ignore them (no "add another",
+Additive keys on a document type (the AF58 portal fields last), and one new field type. Older apps ignore them (no "add another",
 no label, a `choice` field falls back to a text field by the fallback rule).
 
 | Key | On | Meaning |
@@ -274,6 +274,7 @@ no label, a `choice` field falls back to a text field by the fallback rule).
 | `repeatable: true` | document type | More documents than `count` may be added. Sent to the app in `RequiredDocument.repeatable`. Today: `sb_45_1`, `notary_deed`, `broker_statement`, `donation` |
 | `labelField: <field key>` | document type | The text field whose value names one document in a list: `employer_name`, `property_name`, `instrument`, `recipient_name`. Must be a `text` field of the same type; tax-engine fails at startup otherwise. Sent as `RequiredDocument.labelField` |
 | `type: choice` + `options: [{value, label:LocalText}]` | field | A field with a fixed list of values. `options` belong to `choice` fields only and `choice` needs them (distinct values, labels in the pack's languages). filing-service refuses a value outside the list with `invalid_choice` |
+| `why`, `where` (LocalText), `availableFrom` (`{monthsAfterPeriod, day}`), `portalKind` | document type | AF58, the client portal: why it is needed and where to get it (plain words, no placeholders or amounts), from when it exists (counted from the end of the tax year, served as a date) and its display group. Optional; sent in `RequiredDocument`. Details: [documents contract](../documents/README.md#1-which-documents-are-needed--tax-engine) |
 
 The `donation` type: `recipient_class` (`choice`: `low` up to 5%, `mid` up to 15%, `high` up to 50% of the
 annual base, required), `amount` (money, required), `recipient_name` (text, optional, the label). The

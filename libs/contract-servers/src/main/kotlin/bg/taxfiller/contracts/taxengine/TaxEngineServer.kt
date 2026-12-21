@@ -93,6 +93,15 @@ interface GetPackUiEndpoint {
     ): PackUi
 }
 
+/** `GET /v1/{country}/{year}/payment` of tax-engine (`getPayment`). */
+interface GetPaymentEndpoint {
+    @GetMapping("/{country}/{year}/payment")
+    fun getPayment(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): Payment
+}
+
 /** `GET /v1/{country}/{year}/questions` of tax-engine (`getRulePack`). */
 interface GetRulePackEndpoint {
     @GetMapping("/{country}/{year}/questions")

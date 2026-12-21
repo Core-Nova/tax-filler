@@ -124,12 +124,7 @@ data class DeadlinePack(
                 "deadline ${rule.key}: quarters must be distinct numbers 1 to 4"
             }
         }
-        require(rule.due.monthsAfterPeriod in 0..MAX_MONTHS_AFTER) {
-            "deadline ${rule.key}: monthsAfterPeriod must be 0 to $MAX_MONTHS_AFTER"
-        }
-        require(rule.due.day == LAST || (rule.due.day.toIntOrNull() ?: 0) in 1..MAX_DAY) {
-            "deadline ${rule.key}: day must be 1 to 31 or '$LAST'"
-        }
+        checkDue("deadline ${rule.key}", rule.due)
         require(rule.penalty == null || rule.penalty in penaltyKeys) { "deadline ${rule.key}: unknown penalty '${rule.penalty}'" }
     }
 
@@ -198,6 +193,19 @@ data class DeadlinePack(
         ) = require(
             keys.toSet().size == keys.size,
         ) { "two ${what}s with one key: ${keys.groupBy { it }.filter { it.value.size > 1 }.keys}" }
+
+        /**
+         * A due shape that can make a date: 0 to 24 months after the period, a day 1 to 31 or `last`. Shared by the
+         * deadlines, a document's `availableFrom` (AF58) and the payment discount's `until` (AF60); [what] names the
+         * entry in the error.
+         */
+        fun checkDue(
+            what: String,
+            due: DueRule,
+        ) {
+            require(due.monthsAfterPeriod in 0..MAX_MONTHS_AFTER) { "$what: monthsAfterPeriod must be 0 to $MAX_MONTHS_AFTER" }
+            require(due.day == LAST || (due.day.toIntOrNull() ?: 0) in 1..MAX_DAY) { "$what: day must be 1 to 31 or '$LAST'" }
+        }
 
         /** Whether the pack has a `deadlines.yaml` (a pack without one has no deadlines section: 404). */
         fun exists(key: JurisdictionKey): Boolean = DeadlinePack::class.java.getResource(path(key)) != null

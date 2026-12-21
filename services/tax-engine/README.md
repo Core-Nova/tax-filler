@@ -7,7 +7,9 @@ S3). Port 8083. Contract and rules: [SKILL.md](SKILL.md).
 Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed by ISO country and tax year, BG only today;
 `pack.yaml` the header, `questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
 `form.yaml`, and `deadlines.yaml` with the filing deadlines, obligations and fines of the firm product, AX11, served by
-`GET /v1/{country}/{year}/deadlines` (CY05: every pack path names the country; the year-only paths are a deprecated BG alias); see [SKILL.md](SKILL.md#api), and `templates/`, document-service's scanner templates, CY13:
+`GET /v1/{country}/{year}/deadlines` (CY05: every pack path names the country; the year-only paths are a deprecated BG alias); see [SKILL.md](SKILL.md#api),
+the optional `payment.yaml` (AF60: how the year's tax is paid, served by `GET /v1/{country}/{year}/payment`, BG/2026 only,
+every value `[verify]`), and `templates/`, document-service's scanner templates, CY13:
 pack files tax-engine does not read, see [document-service](../document-service/README.md#templates-from-the-rule-packs));
 formats are
 in the [questions contract](../../contracts/questions/README.md) and the
