@@ -9,16 +9,19 @@ import bg.taxfiller.billing.mapper.RecordRowMapper
 import bg.taxfiller.billing.model.ActiveFirmSource
 import bg.taxfiller.billing.model.BearerTokenSource
 import bg.taxfiller.billing.model.EngagementFees
+import bg.taxfiller.billing.model.FeatureFlags
 import bg.taxfiller.billing.model.InvoicePolicy
 import bg.taxfiller.billing.model.RecordDataShape
 import bg.taxfiller.billing.model.RecordKinds
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
+import bg.taxfiller.billing.repository.JdbcPortalRepository
 import bg.taxfiller.billing.repository.JdbcRecordRepository
 import bg.taxfiller.billing.service.BillingSettingsService
 import bg.taxfiller.billing.service.ClientReferences
 import bg.taxfiller.billing.service.ExtraWorkBilling
 import bg.taxfiller.billing.service.ExtraWorkRules
 import bg.taxfiller.billing.service.FirmTransactions
+import bg.taxfiller.billing.service.InvoiceIssuedNotice
 import bg.taxfiller.billing.service.InvoiceIssuing
 import bg.taxfiller.billing.service.InvoiceLines
 import bg.taxfiller.billing.service.InvoiceParts
@@ -129,8 +132,17 @@ class BillingConfig {
         issuing: InvoiceIssuing,
         extraWork: ExtraWorkBilling,
         events: BillingEventRecorder,
+        issueNotice: InvoiceIssuedNotice,
         currencies: CurrencyCalendar,
-    ): RecordRules = InvoiceRules(InvoiceParts(lines, clients, issuing, extraWork, events), currencies)
+    ): RecordRules = InvoiceRules(InvoiceParts(lines, clients, issuing, extraWork, events, issueNotice), currencies)
+
+    /** AF61: the notice that a firm invoice was issued, to the client's contacts with `pay`, behind `billing.invoice_notice`. */
+    @Bean
+    fun invoiceIssuedNotice(
+        portal: JdbcPortalRepository,
+        events: BillingEventRecorder,
+        flags: FeatureFlags,
+    ): InvoiceIssuedNotice = InvoiceIssuedNotice(portal, events, flags)
 
     @Bean
     fun extraWorkRules(

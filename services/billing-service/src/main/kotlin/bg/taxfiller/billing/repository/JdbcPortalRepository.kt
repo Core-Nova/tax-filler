@@ -17,11 +17,15 @@ interface PortalDirectory {
         accountSub: String,
     ): List<PortalGrantView>
 
-    /** The account ids of [clientId]'s portal contacts whose access covers [entityId] (any entity when null), sorted. */
+    /**
+     * The account ids of [clientId]'s portal contacts whose access covers [entityId] (any entity when null), sorted;
+     * with a [right] (`pay`), only those whose access holds it.
+     */
     fun contacts(
         firmId: UUID,
         clientId: UUID,
         entityId: String?,
+        right: String? = null,
     ): List<String>
 
     /** Account ids among [subs] that identity reported deactivated in [firmId]. */
@@ -64,12 +68,14 @@ class JdbcPortalRepository(
         firmId: UUID,
         clientId: UUID,
         entityId: String?,
+        right: String?,
     ): List<String> =
         jdbc
             .sql(
                 "select distinct account_sub from portal_access where firm_id = ? and client_id = ? " +
-                    "and (cast(? as text) is null or cardinality(entity_ids) = 0 or cast(? as text) = any(entity_ids)) order by 1",
-            ).params(firmId, clientId, entityId, entityId)
+                    "and (cast(? as text) is null or cardinality(entity_ids) = 0 or cast(? as text) = any(entity_ids)) " +
+                    "and (cast(? as text) is null or cast(? as text) = any(rights)) order by 1",
+            ).params(firmId, clientId, entityId, entityId, right, right)
             .query(String::class.java)
             .list()
 

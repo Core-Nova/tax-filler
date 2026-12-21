@@ -26,13 +26,15 @@ data class InvoiceParts(
     val issuing: InvoiceIssuing,
     val extraWork: ExtraWorkBilling,
     val events: BillingEventRecorder,
+    val issueNotice: InvoiceIssuedNotice,
 )
 
 /**
  * Invoices: a new one names a client group the caller may invoice (the decision function decides it; a hidden one is
  * 400 `not_found`), which never changes. Every change checks the period, sets the currency of its year, builds the lines
  * and their totals ([InvoiceLines]). Issuing needs a line (422 `no_lines`), numbers and dates it, bills its extra work
- * and publishes `billing.firm_invoice.issued.v1` with the filed jobs it bills. Crediting needs a reason, issues the
+ * publishes `billing.firm_invoice.issued.v1` with the filed jobs it bills and (`billing.invoice_notice`) notifies the
+ * client's contacts with `pay` ([InvoiceIssuedNotice]). Crediting needs a reason, issues the
  * credit note, frees the extra work and publishes `billing.firm_invoice.credited.v1`. A credit note never moves; only a
  * draft is deleted.
  */
@@ -105,6 +107,7 @@ class InvoiceRules(
         if (before.status == InvoiceKind.DRAFT && after.status == InvoiceKind.ISSUED) {
             parts.extraWork.bill(change.caller, after)
             parts.events.invoice(BillingEvents.FIRM_INVOICE_ISSUED, change.caller.eventActorId, issuedFacts(after))
+            parts.issueNotice.send(change.caller, after)
         }
         if (before.status != InvoiceKind.CREDITED && after.status == InvoiceKind.CREDITED) {
             val note = parts.issuing.creditNote(change.caller, after)

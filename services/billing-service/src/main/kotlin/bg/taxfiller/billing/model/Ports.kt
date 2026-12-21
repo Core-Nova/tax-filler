@@ -50,6 +50,9 @@ fun interface FeatureFlags {
         /** AF41c: the firm's own statement lines matched to its invoices; off, the event is not taken and the routes answer 404. */
         const val STATEMENT_MATCHING = "billing.statement_matching"
 
+        /** AF61: a firm invoice's issue notice to the client's contacts with `pay`; off, nothing is sent. Key: the firm. */
+        const val INVOICE_NOTICE = "billing.invoice_notice"
+
         /** V14: a person's paid plans and the withdrawal function; off, the `/v1/plan-purchases` routes answer 404. Key: the account. */
         const val WITHDRAWAL = "billing.withdrawal"
     }

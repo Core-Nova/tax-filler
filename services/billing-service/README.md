@@ -47,9 +47,9 @@ the webhook is signed with a made-up key.
 | `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                                  | Where the fake provider's pages to save a card or mandate live (AF40)                                                                       |
 | `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                    | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call                                                                    |
 | `BILLING_SWEEP_ENABLED`                                    | `true`                                                                   | The hourly overdue sweep                                                                                                                    |
-| `BILLING_REMINDER_MIN_INTERVAL_HOURS` | `24` | Least hours between two payment reminders of one invoice (AX10) |
-| `BILLING_REMINDER_MAX_PER_PERIOD` | `5` | Most reminders of one invoice in the rolling period; over it 429 `reminder_rate_limited` |
-| `BILLING_REMINDER_PERIOD_DAYS` | `30` | The rolling period in days |
+| `BILLING_REMINDER_MIN_INTERVAL_HOURS`                      | `24`                                                                     | Least hours between two payment reminders of one invoice (AX10)                                                                             |
+| `BILLING_REMINDER_MAX_PER_PERIOD`                          | `5`                                                                      | Most reminders of one invoice in the rolling period; over it 429 `reminder_rate_limited`                                                    |
+| `BILLING_REMINDER_PERIOD_DAYS`                             | `30`                                                                     | The rolling period in days                                                                                                                  |
 | `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                                  | identity-service, asked who belongs to a workspace (client slots, AC08)                                                                     |
 | `BILLING_FLAGS_ENABLED`                                    | empty                                                                    | Flags on for everyone here, e.g. `firm.billing` (default off: 404)                                                                          |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                     | `http://localhost:8081/...`                                              | Token verification                                                                                                                          |
@@ -74,6 +74,12 @@ and refund status; V9: the read-only policy and index of the staff list of waiti
 (V14, V31): `PlanPurchaseController`, `PlanCatalogueController`, `PlanPerformanceController`, `PlanRefundController`
 (V37, V40), `PlanPurchaseService`, `PlanRefundService`, `PlanRefundQueryService` (V40),
 `ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
+
+## Invoice issued notice (AF61)
+
+Behind `billing.invoice_notice` (`BILLING_FLAGS_ENABLED=billing.invoice_notice`, with `firm.billing`): issuing a firm
+invoice sends `notify.requested` `billing.invoice.issued` (audience `contact`, ids only) to the client group's portal
+contacts who hold `pay`. `InvoiceIssuedNotice`; rules in [SKILL.md](SKILL.md). No new setting.
 
 ## Paid plans and withdrawal (V14, V31)
 
