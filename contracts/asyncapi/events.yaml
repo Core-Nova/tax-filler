@@ -172,7 +172,8 @@ channels:
       A client's invitation was accepted and a delegation grant exists (PV10, N03): the accountant may now exchange
       their token for one that acts for the client (token exchange, `POST /oauth2/token`). Outbox event of
       identity-service, written in the accepting transaction, relayed with the event id as `Nats-Msg-Id`. Ids, scopes,
-      years, countries and the end only; no name or address. Consumer: notification-service (O05, durable
+      years, countries, the end and `granteeKind` (`accountant` or `firm`, AX04; optional, absent in older events)
+      only; no name or address. Consumer: notification-service (O05, durable
       `notification-account-grant-created`).
     messages:
       created: { $ref: '#/components/messages/GrantCreated' }
@@ -186,7 +187,8 @@ channels:
       an entry is kept until `expiresAt` and at most 24 hours. Consumers (PV11): filing-service and submission-service
       (libs/messaging `RevokedGrantFeed` into `RevokedGrantCache`) and document-service (`docscan.events.revoked`), each
       instance with its own ordered (ephemeral, not durable) consumer that starts 10 minutes back, so a restart replays
-      every revocation whose tokens may still be in use. admin- and audit-service decide no permission a
+      every revocation whose tokens may still be in use. `granteeKind` as on `identity.grant.created.v1` (optional;
+      the cache does not read it). admin- and audit-service decide no permission a
       delegate can hold and do not follow it; notification-service does not keep the cache either, but tells the other
       side that access ended (O05, durable `notification-account-grant-revoked`).
     messages:
@@ -2662,6 +2664,14 @@ components:
         taxYears: { type: array, items: { type: integer } }
         countries: { type: array, items: { type: string }, description: 'ISO 3166-1 alpha-2, default ["BG"]' }
         expiresAt: { type: string, format: date-time, description: "The grant's planned end" }
+        granteeKind:
+          type: string
+          enum: [accountant, firm]
+          description: >-
+            AX04, who holds the grant: `accountant` (a person on their own) or `firm` (the whole firm, used by its
+            working members; `accountantUserId` is then the member who accepted it). Optional and additive (schema
+            version unchanged); absent in events written before it existed, which consumers read as unknown, not as
+            either kind
     TaxpayerEvent:
       type: object
       required: [eventId, occurredAt, taxpayerId, workspaceId, actorId]
@@ -2683,8 +2693,16 @@ components:
         clientUserId: { type: string, format: uuid }
         accountantUserId: { type: string, format: uuid }
         reason: { type: string, enum: [revoked, expired] }
-        revokedBy: { type: [string, 'null'], format: uuid, description: 'The person who ended it (client or accountant); null on expiry' }
+        revokedBy: { type: [string, 'null'], format: uuid, description: 'The person who ended it (client, accountant or, on a firm grant, a partner of the firm); null on expiry' }
         expiresAt: { type: string, format: date-time, description: "The grant's planned end: a revoked-grant cache entry matters until then" }
+        granteeKind:
+          type: string
+          enum: [accountant, firm]
+          description: >-
+            AX04, who holds the grant: `accountant` (a person on their own) or `firm` (the whole firm, used by its
+            working members; `accountantUserId` is then the member who accepted it). Optional and additive (schema
+            version unchanged); absent in events written before it existed, which consumers read as unknown, not as
+            either kind
     UserDeleted:
       type: object
       required: [eventId, occurredAt, userId]

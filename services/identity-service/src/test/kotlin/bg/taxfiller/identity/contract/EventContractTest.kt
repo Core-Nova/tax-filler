@@ -12,9 +12,11 @@ import bg.taxfiller.identity.model.ContactInvitation
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.model.GrantTerms
+import bg.taxfiller.identity.model.GranteeKind
 import bg.taxfiller.identity.model.InvitationStatus
 import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.messaging.GrantEndReason
+import bg.taxfiller.messaging.GranteeKinds
 import bg.taxfiller.messaging.LoginFailureReason
 import bg.taxfiller.messaging.OutboxMessage
 import bg.taxfiller.messaging.OutboxStore
@@ -104,10 +106,32 @@ class EventContractTest {
         val grants = OutboxGrantEventRecorder(outbox, json, clock)
         val terms = GrantTerms(setOf("case:read", "documents:read"), setOf(2026), setOf("BG"), now.plusSeconds(86_400))
         val grant = DelegationGrant(id(), id(), id(), terms, GrantStatus.ACTIVE, now, null, null)
+        val firmGrant = grant.copy(id = id(), granteeKind = GranteeKind.FIRM, firmId = id())
         grants.created(grant)
+        grants.created(firmGrant)
         grants.ended(grant, GrantEndReason.REVOKED, id())
         grants.ended(grant, GrantEndReason.EXPIRED, null)
+        grants.ended(firmGrant, GrantEndReason.REVOKED, id())
         assertAllValid("identity.grant.created.v1", "identity.grant.revoked.v1")
+        sent.map { json.readTree(it.second)["granteeKind"].asText() } shouldBe
+            listOf("accountant", "firm", "accountant", "accountant", "firm")
+        sent.forEach { (_, payload) -> json.readTree(payload).has("firmId") shouldBe false }
+    }
+
+    @Test
+    fun `the grantee kinds of the model are the values the grant events carry`() {
+        GranteeKind.entries.map { it.code }.toSet() shouldBe setOf(GranteeKinds.ACCOUNTANT, GranteeKinds.FIRM)
+    }
+
+    @Test
+    fun `a grant event without the grantee kind, as written before it existed, still matches the catalogue`() {
+        val created =
+            """{"eventId":"${id()}","occurredAt":"2027-01-10T08:00:00Z","grantId":"${id()}","clientUserId":"${id()}",""" +
+                """"accountantUserId":"${id()}","scopes":["case:read"],"taxYears":[2026],"countries":["BG"],""" +
+                """"expiresAt":"2027-02-10T08:00:00Z"}"""
+        EventSchemaAssert.problems("identity.grant.created.v1", created) shouldBe emptyList()
+        val wrongKind = created.replace("}", ""","granteeKind":"workspace"}""")
+        EventSchemaAssert.problems("identity.grant.created.v1", wrongKind).isNotEmpty() shouldBe true
     }
 
     @Test

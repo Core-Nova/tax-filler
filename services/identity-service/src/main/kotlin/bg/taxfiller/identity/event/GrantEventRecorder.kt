@@ -12,7 +12,7 @@ import java.util.UUID
 /**
  * Records the grant events (`identity.grant.created.v1`, `identity.grant.revoked.v1`) in the caller's transaction
  * through identity's outbox, so a rolled-back change announces nothing and a committed one is announced at least once.
- * Ids, scopes, years and times only.
+ * Ids, scopes, years, times and who holds the grant (`granteeKind`: `accountant` or `firm`, AX04) only.
  */
 interface GrantEventRecorder {
     fun created(grant: DelegationGrant)
@@ -44,6 +44,7 @@ class OutboxGrantEventRecorder(
                 taxYears = grant.terms.taxYears.sorted(),
                 countries = grant.terms.countries.sorted(),
                 expiresAt = grant.terms.expiresAt,
+                granteeKind = grant.granteeKind.code,
             )
         outbox.add(id, GrantEvents.CREATED, json.writeValueAsString(payload), now)
     }
@@ -65,6 +66,7 @@ class OutboxGrantEventRecorder(
                 reason = reason,
                 revokedBy = by,
                 expiresAt = grant.terms.expiresAt,
+                granteeKind = grant.granteeKind.code,
             )
         outbox.add(id, GrantEvents.REVOKED, json.writeValueAsString(payload), now)
     }

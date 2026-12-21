@@ -124,6 +124,7 @@ class DelegationTest : IdentityTestBase() {
         held["held"].single()["id"].asText() shouldBe grant["id"].asText()
         val event = outbox("identity.grant.created.v1", grant["id"].asText()).single()
         event["taxYears"].map { it.asInt() } shouldBe listOf(2025)
+        event["granteeKind"].asText() shouldBe "accountant"
         event.toString() shouldNotContain "@"
     }
 
@@ -242,6 +243,7 @@ class DelegationTest : IdentityTestBase() {
         val event = outbox("identity.grant.revoked.v1", grant["id"].asText()).single()
         event["reason"].asText() shouldBe "revoked"
         event["revokedBy"].asText() shouldBe grant["clientUserId"].asText()
+        event["granteeKind"].asText() shouldBe "accountant"
         exchange(accountant, grant["id"].asText()).andExpect { jsonPath("$.error_description") { value("grant_expired") } }
         check(delegated, "case.read", case).andExpect {
             jsonPath("$.decision") { value("deny") }

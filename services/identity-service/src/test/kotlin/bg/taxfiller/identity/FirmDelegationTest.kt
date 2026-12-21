@@ -67,6 +67,18 @@ class FirmDelegationTest : FirmTestBase() {
             param("delegation_id", grantId)
         }
 
+    /** The grant events in the outbox for [grantId] (they carry no firm id, so the base class's lookup does not fit). */
+    private fun grantEvents(
+        subject: String,
+        grantId: String,
+    ): List<JsonNode> =
+        jdbc
+            .sql("select payload::text from outbox_event where subject = ? and payload->>'grantId' = ?")
+            .params(subject, grantId)
+            .query(String::class.java)
+            .list()
+            .map { json.readTree(it) }
+
     /** A firm with a partner, a client's grant accepted for the firm; returns (partner, firm, grant). */
     private fun firmGrant(): Triple<Account, String, JsonNode> {
         val partner = accountWithSecondFactor(Role.ACCOUNTANT)
@@ -83,6 +95,10 @@ class FirmDelegationTest : FirmTestBase() {
         grant["granteeKind"].asText() shouldBe "firm"
         grant["firmId"].asText() shouldBe firm
         grant["accountantUserId"].asText() shouldBe partner.id.toString()
+        val created = grantEvents("identity.grant.created.v1", grant["id"].asText()).single()
+        created["granteeKind"].asText() shouldBe "firm"
+        created["accountantUserId"].asText() shouldBe partner.id.toString()
+        created.has("firmId") shouldBe false
 
         val assistant = accountWithSecondFactor()
         join(partner, firm, assistant.id, assistant.email, "assistant")
@@ -146,5 +162,8 @@ class FirmDelegationTest : FirmTestBase() {
         mvc.delete("/v1/delegations/${grant["id"].asText()}") { with(self(partner.id)) }.andExpect { status { isNoContent() } }
         val ended = body(mvc.get("/v1/delegations") { with(self(partner.id)) })["held"].single()
         ended["status"].asText() shouldBe "revoked"
+        val event = grantEvents("identity.grant.revoked.v1", grant["id"].asText()).single()
+        event["granteeKind"].asText() shouldBe "firm"
+        event["revokedBy"].asText() shouldBe partner.id.toString()
     }
 }
