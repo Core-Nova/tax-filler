@@ -66,6 +66,8 @@ async function makeWorld(): Promise<World> {
     staleMark: await makeFirmFile(firm, client, 'stale-mark.png'),
     share: await makeFirmFile(firm, client, 'share.png'),
   };
+  // the last step starts from a file that already carries the firm's mark, so that the screen offers to take it away
+  await markConfidentialBehind(firm, files.fixed);
   return { firm, client, other, aml, files };
 }
 
