@@ -172,14 +172,26 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 
 | Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                           | Write permission |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled); `/transitions` while locked: sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again); the same moves made by provider events and replies (below). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
+| mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled; sending passes `send_check`, the committed claim, see "Claim before hand-over"); `/transitions` while locked: `send_check` → sent `confirm_sent` or → draft `confirm_not_sent`, sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again); the same moves made by provider events and replies (below). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
 | template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                                                                             | `firm.manage`    |
 
 - **The firm's own correspondence** is sent here, not by notification-service (the approved exception, written in
   notification-service's SKILL too): `MailSender` (`SmtpMailSender` over `spring.mail.*`, Mailpit locally; a fake in
   tests), from the address of the mail's `mailboxId`, with `Message-ID` `<mail id@CONVERSATION_MESSAGE_ID_DOMAIN>`.
-  The mail is handed over last in the transaction: a refusal is 503 `mail_unavailable` and nothing changed (a commit
-  failing after a successful hand-over could send twice on retry; the provider can drop the repeat by `Message-ID`).
+  **Claim before hand-over** (V14, `mail_send_claim`, `MailSendClaims`): `send` and the sweep first commit a claim and
+  the status `send_check` (ids, a state, times; no text), then hand the mail over, then record the provider's answer
+  (claim `accepted`, provider id in `outbound_message`), then finish in the normal transaction (`sent`, history, reply
+  in the thread, claim `sent`). A refusal before the server accepted it (503 `mail_unavailable`, or the mailbox no longer
+  live) releases the claim and the mail goes back to `draft`/`scheduled`, so a normal retry works. Any other failure
+  (a crash, a failed commit after acceptance) leaves `send_check` with a claim `claimed`: the outcome is unknown, so
+  `send` answers 409 `send_needs_check` and the sweep (which takes `scheduled` mail only) never touches it; with a claim
+  `accepted` a repeated `send` only finishes (no second hand-over). A member settles an unknown outcome by `/transitions`:
+  `confirm_sent` (it went out: `sent`; no reply message in the thread is written, no provider id is kept) or
+  `confirm_not_sent` (back to `draft`, claim deleted; 409 `send_in_progress` while the claim is younger than
+  `taxfiller.conversation.mail.send-grace-seconds`, 600, and 409 `send_accepted` once the server took it). There is no
+  automatic resend. `send_check` is locked with `mail_sent`. Two sweeps: the row lock and the status keep them apart.
+  The resend of a bounced mail still hands over inside its transition (no claim). Not behind a flag of its own: it is the
+  reliability of the existing `send`, under `firm.conversation`.
   A mail goes out only with a live mailbox and no `{{placeholder}}` left (400 `mailboxId` `required`/`not_found`/
   `not_live`, `subject`/`body` `placeholder_left`). Attachments are kept as references, not attached yet.
 - **Mail fields.** `to`, `cc`, `subject`, `body` sealed (like bodies); `q` is a whole subject through `subjectIndex`;
@@ -386,7 +398,7 @@ arriving after `resend` being told apart from the resend's (SMTP reuses the Mess
 moves, chat for members and portal contacts, read state, restricted clients, events, RLS), `CommentTest` (mentions and
 their notifications, owners' refusals, edit, delete and erasure, restricted clients, RLS; other services' records
 through `FakeRecordOwners`), `HttpRecordReadsTest` (the owner check over HTTP against a local stub), `FlagOffTest`,
-`MailTest` (drafts, seal, permissions, restricted clients, send now and later, the sweep, `mail_sent` lock, provider
+`MailSendClaimTest` (no second hand-over after a failure past acceptance, by send or sweep; refusal released and retried; concurrent sweeps once; accepted claim only finishes; the member's `confirm_*`), `MailTest` (drafts, seal, permissions, restricted clients, send now and later, the sweep, `mail_sent` lock, provider
 moves and resend, refusals and outage, templates filled, replies in threads, RLS), `TemplateTest` (who reads and
 changes, placeholders, moves, delete rule, lists, RLS), `LiveChatTest` (state and unread per side, `readByOtherAt`, events, the lead's push, access), `LiveChatFlagOffTest`,
 `ServedContractTest`, `ArchitectureTest`. `to-task` is in

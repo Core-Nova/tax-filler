@@ -33,3 +33,17 @@ class PayloadTooLargeException : ProblemException(HttpStatus.PAYLOAD_TOO_LARGE, 
 
 /** 503 `mail_unavailable`: the mail server did not take the e-mail; nothing was sent and the record did not change. */
 class MailUnavailableException : ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "mail_unavailable", "The e-mail could not be sent now")
+
+/**
+ * 409 `send_needs_check`: the e-mail was claimed for sending and no outcome was recorded, so the service will not send
+ * it again by itself. A member checks whether it went out and moves it with `confirm_sent` or `confirm_not_sent`.
+ */
+class SendNeedsCheckException : ProblemException(HttpStatus.CONFLICT, "send_needs_check", "Check whether the e-mail was sent")
+
+/**
+ * 409 `send_in_progress` (the e-mail is being handed over right now: wait) or `send_accepted` (the mail server took it,
+ * so it cannot be marked not sent): `confirm_not_sent` is refused.
+ */
+class SendNotSettledException(
+    code: String,
+) : ProblemException(HttpStatus.CONFLICT, code, "The e-mail cannot be marked as not sent")

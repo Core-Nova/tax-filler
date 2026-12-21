@@ -82,6 +82,11 @@ data class ConversationProperties(
         val messageIdDomain: String = "mail.taxfiller.localhost",
         /** practice-service, asked for the client and entity names a template's placeholders take (the caller's token forwarded). */
         val practiceUrl: String = "http://localhost:8091",
+        /**
+         * How long a mail claimed for sending (`send_check`) may be handed over before a member can mark it not sent
+         * (`confirm_not_sent`); before that the hand-over may still be running (409 `send_in_progress`).
+         */
+        val sendGraceSeconds: Long = 600,
     )
 
     data class Comments(

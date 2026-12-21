@@ -139,7 +139,7 @@ class DeliveryStatusTest : ConversationTestBase() {
         val bounced = mailOf(s)
         signed(body).status shouldBe 202
         mailOf(s).version shouldBe bounced.version
-        historyMoves("mail/${s.mail.id}", s.who) shouldContainExactly listOf("bounced", "sent", "-")
+        historyMoves("mail/${s.mail.id}", s.who) shouldContainExactly listOf("bounced", "sent", "send_check", "-")
 
         signed(ByteArray(65_537) { ' '.code.toByte() }).status shouldBe 413
         read(signed("""{"events":[{"eventId":"e","messageId":"m","type":"bounced","occurredAt":"$TEST_NOW"}]}""".toByteArray()))

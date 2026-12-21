@@ -25,6 +25,7 @@ class DeliveryPrecedenceTest {
             MailKind.OPENED to row(stampDelivered, Ignore, bounce, reply),
             MailKind.REPLIED to row(stampDelivered, Ignore, Ignore, Ignore),
             MailKind.BOUNCED to all(Ignore),
+            MailKind.SEND_CHECK to all(Ignore),
         )
 
     private fun all(outcome: DeliveryOutcome) = MailSignal.entries.associateWith { outcome }

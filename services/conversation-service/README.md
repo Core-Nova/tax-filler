@@ -58,9 +58,9 @@ content, mailbox tokens, inbound messages, the sweep's read), `client/` (`HttpRe
 `crypto/` (AES-GCM body cipher and keys, the webhook HMAC), `entity/`, `dto/`, `model/` (record kinds and state
 machines, caller, ports, inbound mail, comments), `mapper/`, `event/` (outbox events, consumers, relay and sweep
 timers), `config/`. Slice C adds `MailController`, `TemplateController`, `MailService` (create, template fill),
-`MailSendService` (send, schedule sweep), `MailDelivery`, `OutboundRules` (mail and template rules, placeholders),
+`MailSendService` (send with its committed claim, schedule sweep), `MailSendClaims` (`mail_send_claim`), `MailDelivery`, `OutboundRules` (mail and template rules, placeholders),
 `TriageTasks` (`to-task`), `client/SmtpMailSender` and `client/HttpClientNames`. Migrations:
-`src/main/resources/db/migration/` (`V1` slice A, `V2` threads' subject index and comments, `V3` mail and templates).
+`src/main/resources/db/migration/` (`V1` slice A, `V2` threads' subject index and comments, `V3` mail and templates, `V14` the send claim).
 
 ## Deployment
 

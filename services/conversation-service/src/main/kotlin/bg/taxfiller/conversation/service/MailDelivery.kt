@@ -41,8 +41,19 @@ class MailDelivery(
         return listOfNotNull(mailboxProblem) + to + text
     }
 
-    /** Sends [mail] now, or fails with 400 ([problems]) or 503 `mail_unavailable`. */
-    fun deliver(mail: StoredRecord) {
+    /**
+     * Sends [mail] now and keeps the provider's id, or fails with 400 ([problems]) or 503 `mail_unavailable`. Used where
+     * the hand-over is the last step of a change that has no claim of its own (the resend of a bounced mail); a first
+     * send goes through [handOver] and [keep] with a committed claim in between (`MailSendService`).
+     */
+    fun deliver(mail: StoredRecord) = keep(mail, handOver(mail))
+
+    /**
+     * Hands [mail] to the mail server and answers the provider's id; writes nothing. Fails with 400 ([problems]) or 503
+     * `mail_unavailable`, both before the server accepted it. Once it returns, the mail is out: never call it again for
+     * the same send.
+     */
+    fun handOver(mail: StoredRecord): String {
         val problems = problems(mail)
         if (problems.isNotEmpty()) throw ValidationFailedException(problems)
         val opened = opened(mail)
@@ -56,9 +67,14 @@ class MailDelivery(
                 subject = opened.data.path(MailKind.SUBJECT).asText(),
                 body = opened.data.path(MailKind.BODY).asText(),
             )
-        val providerId = sender.send(steps.envelope.dress(opened, base))
-        steps.sentLog.sent(mail, providerId)
+        return sender.send(steps.envelope.dress(opened, base))
     }
+
+    /** Keeps the provider's id of [mail] for its delivery events (in the firm's transaction). */
+    fun keep(
+        mail: StoredRecord,
+        providerId: String,
+    ) = steps.sentLog.sent(mail, providerId)
 
     private fun opened(mail: StoredRecord): StoredRecord = sealed.reveal(MailKind, listOf(mail)).first()
 

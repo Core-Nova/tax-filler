@@ -140,9 +140,17 @@ class FakeMailSender : MailSender {
 
     @Volatile var failing = false
 
+    /** The server takes the mail, then the caller fails (a crash or a lost commit after the hand-over). */
+    @Volatile var failAfterAccept = false
+
+    /** How long taking a mail lasts, so two callers can meet inside the hand-over. */
+    @Volatile var delayMs = 0L
+
     override fun send(mail: OutgoingMail): String {
         if (failing) throw MailUnavailableException()
+        if (delayMs > 0) Thread.sleep(delayMs)
         sent += mail
+        check(!failAfterAccept) { "failed after the server accepted the mail" }
         return mail.messageId
     }
 

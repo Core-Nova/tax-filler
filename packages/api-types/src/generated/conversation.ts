@@ -563,7 +563,7 @@ export interface paths {
         put?: never;
         /**
          * Move an e-mail to another status
-         * @description For the states the provider reports, also while locked: `sent` to `opened` (`open`), `sent` or `opened` to `replied` (`reply`) or `bounced` (`bounce`), and `bounced` back to `sent` (`resend`, which sends the mail again). Provider events do not drive them yet. Sending a draft is `send`.
+         * @description For the states the provider reports, also while locked: `sent` to `opened` (`open`), `sent` or `opened` to `replied` (`reply`) or `bounced` (`bounce`), and `bounced` back to `sent` (`resend`, which sends the mail again). Provider events do not drive them yet. Sending a draft is `send`. A mail in `send_check` (claimed for sending, outcome not recorded) is settled by a member: `confirm_sent` (it went out) or `confirm_not_sent` (back to `draft`; 409 `send_in_progress` while the hand-over may still be running, 409 `send_accepted` once the mail server took it).
          */
         post: operations["transitionMail"];
         delete?: never;
@@ -603,7 +603,7 @@ export interface paths {
         put?: never;
         /**
          * Send an e-mail now or at a time
-         * @description Moves `draft` (or `scheduled`) to `sent`, or to `scheduled` when `sendAt` is set (later than now, else 400 `not_in_future` on `sendAt`; a scheduled mail is sent by the service when its time comes, as the system, and goes back to `draft` with the reason as the history note when it can no longer go out). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. A mail goes out only with a live mailbox and no placeholder left (400 naming `mailboxId` `required` / `not_found` / `not_live`, or `subject` / `body` `placeholder_left`); when the mail server refuses, nothing changes (503 `mail_unavailable`). The record is locked with `mail_sent` once sent; a reply (`threadId`) also lands in its thread as a `sent` e-mail message.
+         * @description Moves `draft` (or `scheduled`) to `sent`, or to `scheduled` when `sendAt` is set (later than now, else 400 `not_in_future` on `sendAt`; a scheduled mail is sent by the service when its time comes, as the system, and goes back to `draft` with the reason as the history note when it can no longer go out). The service sends through the firm's own mailbox of `data.mailboxId`: this is the approved exception to the rule that notification-service sends all e-mail. A mail goes out only with a live mailbox and no placeholder left (400 naming `mailboxId` `required` / `not_found` / `not_live`, or `subject` / `body` `placeholder_left`); when the mail server refuses, the mail stays as it was (503 `mail_unavailable`). The mail is claimed (status `send_check`, committed) before it is handed to the mail server, so a failure after the server accepted it never sends it twice: a mail in `send_check` is not sent again by `send` or by the sweep (409 `send_needs_check`; a repeated `send` only finishes a mail the server accepted) until a member settles it with `confirm_sent` or `confirm_not_sent` (see the transitions). The record is locked with `mail_sent` once sent; a reply (`threadId`) also lands in its thread as a `sent` e-mail message.
          */
         post: operations["sendMail"];
         delete?: never;
@@ -1200,7 +1200,7 @@ export interface components {
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "send_needs_check" | "send_in_progress" | "send_accepted";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
             reason?: string;
@@ -1863,7 +1863,7 @@ export interface components {
             data?: components["schemas"]["MailData"];
             status?: {
                 /** @enum {unknown} */
-                key?: "draft" | "scheduled" | "sent" | "opened" | "replied" | "bounced";
+                key?: "draft" | "scheduled" | "send_check" | "sent" | "opened" | "replied" | "bounced";
             };
         };
         /** @description A template or snippet record */
@@ -1914,7 +1914,7 @@ export interface components {
         };
         /**
          * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
-         *     `delete_not_allowed` (with `reason`) or `duplicate`
+         *     `delete_not_allowed` (with `reason`), `duplicate`, `send_needs_check`, `send_in_progress` or `send_accepted` (the e-mail's claimed send, see `sendMail`)
          */
         Conflict: {
             headers: {
@@ -2916,7 +2916,7 @@ export interface operations {
     listMail: {
         parameters: {
             query?: {
-                /** @description Status key (`draft`, `scheduled`, `sent`, `opened`, `replied`, `bounced`) */
+                /** @description Status key (`draft`, `scheduled`, `send_check`, `sent`, `opened`, `replied`, `bounced`) */
                 status?: string;
                 /** @description Client group id */
                 client?: string;

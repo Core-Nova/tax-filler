@@ -208,7 +208,7 @@ class MailTest : ConversationTestBase() {
         val again = move("mail/${second.id}", accountant, bounced.ifMatch(), "sent")
         again.body!!["status"]["key"].asText() shouldBe "sent"
         mailServer.withId(second.id).size shouldBe 2
-        historyMoves("mail/${second.id}", accountant) shouldContainExactly listOf("sent", "bounced", "sent", "-")
+        historyMoves("mail/${second.id}", accountant) shouldContainExactly listOf("sent", "bounced", "sent", "send_check", "-")
     }
 
     @Test
@@ -239,9 +239,10 @@ class MailTest : ConversationTestBase() {
             mailServer.failing = false
         }
         val after = get("mail/${mail.id}", accountant)
-        after.version shouldBe 1
+        after.version shouldBe 3
         after.body!!["status"]["key"].asText() shouldBe "draft"
-        historyMoves("mail/${mail.id}", accountant) shouldContainExactly listOf("-")
+        historyMoves("mail/${mail.id}", accountant) shouldContainExactly listOf("draft", "send_check", "-")
+        send(mail, accountant, ifMatch = after.ifMatch()).status shouldBe 200
     }
 
     @Test

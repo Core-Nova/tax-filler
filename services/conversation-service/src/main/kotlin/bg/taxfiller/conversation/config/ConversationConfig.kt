@@ -30,8 +30,10 @@ import bg.taxfiller.conversation.repository.InboundMessages
 import bg.taxfiller.conversation.repository.InboxSettingsStore
 import bg.taxfiller.conversation.repository.JdbcAbsenceCoverStore
 import bg.taxfiller.conversation.repository.JdbcInboxSettings
+import bg.taxfiller.conversation.repository.JdbcMailSendClaims
 import bg.taxfiller.conversation.repository.JdbcThreadReads
 import bg.taxfiller.conversation.repository.MailScheduleReader
+import bg.taxfiller.conversation.repository.MailSendClaims
 import bg.taxfiller.conversation.repository.MailboxTokens
 import bg.taxfiller.conversation.repository.MemberDirectory
 import bg.taxfiller.conversation.repository.PortalContacts
@@ -70,6 +72,7 @@ import bg.taxfiller.conversation.service.MailDelivery
 import bg.taxfiller.conversation.service.MailRules
 import bg.taxfiller.conversation.service.MailSendParts
 import bg.taxfiller.conversation.service.MailSendService
+import bg.taxfiller.conversation.service.MailSendStores
 import bg.taxfiller.conversation.service.MailService
 import bg.taxfiller.conversation.service.MailboxRules
 import bg.taxfiller.conversation.service.MailboxService
@@ -92,6 +95,7 @@ import bg.taxfiller.conversation.service.RecordTransitionService
 import bg.taxfiller.conversation.service.RecordViews
 import bg.taxfiller.conversation.service.RoutedRecordReads
 import bg.taxfiller.conversation.service.SealedFields
+import bg.taxfiller.conversation.service.SendSettlement
 import bg.taxfiller.conversation.service.SentMailLog
 import bg.taxfiller.conversation.service.SnoozeSweepService
 import bg.taxfiller.conversation.service.TemplateRules
@@ -187,8 +191,16 @@ class ConversationConfig {
         clients: ClientReferences,
         sealed: SealedFields,
         delivery: MailDelivery,
+        settlement: SendSettlement,
+    ): RecordRules = MailRules(store.reader, clients, sealed, delivery, settlement)
+
+    /** A member's settling of a mail left in `send_check`: its claim and how long a hand-over may run. */
+    @Bean
+    fun sendSettlement(
+        claims: MailSendClaims,
         clock: Clock,
-    ): RecordRules = MailRules(store.reader, clients, sealed, delivery, clock)
+        props: ConversationProperties,
+    ): SendSettlement = SendSettlement(claims, clock, Duration.ofSeconds(props.mail.sendGraceSeconds))
 
     /** The firm's own e-mail goes out over SMTP (`spring.mail.*`; Mailpit locally). */
     @Bean
@@ -229,10 +241,20 @@ class ConversationConfig {
     fun mailSendParts(
         delivery: MailDelivery,
         counters: ThreadCounters,
-        schedule: MailScheduleReader,
+        stores: MailSendStores,
         json: ObjectMapper,
         inbox: InboxHooks,
-    ): MailSendParts = MailSendParts(delivery, counters, schedule, json, inbox)
+    ): MailSendParts = MailSendParts(delivery, counters, stores, json, inbox)
+
+    @Bean
+    fun mailSendStores(
+        schedule: MailScheduleReader,
+        claims: MailSendClaims,
+    ): MailSendStores = MailSendStores(schedule, claims)
+
+    /** The committed claim before each hand-over of a firm e-mail (AX08), over `mail_send_claim`. */
+    @Bean
+    fun mailSendClaims(jdbc: JdbcClient): MailSendClaims = JdbcMailSendClaims(jdbc)
 
     @Bean
     fun mailSendService(
