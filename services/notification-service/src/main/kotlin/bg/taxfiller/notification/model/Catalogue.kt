@@ -35,6 +35,19 @@ enum class Audience(
     }
 }
 
+/** Which tab of the firm's Updates a member notice is listed under besides All (AF45). */
+enum class UpdateAudience(
+    val code: String,
+) {
+    TEAM("team"),
+    CLIENTS("clients"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): UpdateAudience? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** Title and body of one notice in one language: fixed text, nothing personal. */
 data class NoticeText(
     val title: String,
@@ -60,6 +73,8 @@ data class CatalogueEntry(
      * `notifications.audience_strict` is on (today the `compliance.*` keys: no tipping-off).
      */
     val restricted: Boolean = false,
+    /** AF45: `updates: team|clients` in the catalogue; null for a key listed under All only. */
+    val updateAudience: UpdateAudience? = null,
 ) {
     fun allows(channel: Channel): Boolean = channel in defaults
 

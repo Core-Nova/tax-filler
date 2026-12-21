@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordScreen } from '../src/features/firm/components/RecordScreen';
 import { WorkspaceFrame } from '../src/features/firm/components/WorkspaceFrame';
 import {
+  type NotificationInboxItem,
+  noticeAudience,
+  noticeTarget,
   parseUpdates,
+  targetHref,
   unreadCount,
   updateKind,
   updatesHref,
@@ -25,14 +29,20 @@ vi.mock('expo-router', () => ({
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const counters = { mounts: 0 };
 
-const notice = (id: string, eventKey: string, readAt: string | null = null) => ({
+const notice = (
+  id: string,
+  eventKey: string,
+  readAt: string | null = null,
+  extra: { path?: string; audience?: 'team' | 'clients' | 'all' } = {},
+): NotificationInboxItem => ({
   id,
   eventKey,
   title: `Title ${id}`,
   body: `Body ${id}`,
-  path: '/firm',
+  path: extra.path ?? '/firm',
   createdAt: '2026-12-09T08:30:00Z',
   readAt,
+  ...(extra.audience ? { audience: extra.audience } : {}),
 });
 
 const inbox = () => ({
@@ -163,7 +173,97 @@ describe('Updates side sheet (AF45)', () => {
   });
 });
 
+const target = (path: string) => noticeTarget({ path });
+const audienceOf = (eventKey: string, audience?: 'team' | 'clients' | 'all') =>
+  noticeAudience(notice('x', eventKey, null, audience ? { audience } : {}));
+
+const JOB = '00000000-0000-4000-8000-0000000000a1';
+const NOTE = '00000000-0000-4000-8000-0000000000b1';
+const withPaths = (): { items: NotificationInboxItem[] } => ({
+  items: [
+    notice(NOTE, 'work.job.assigned', null, { path: `/firm/jobs/${JOB}`, audience: 'team' }),
+    notice('00000000-0000-4000-8000-0000000000b2', 'conversation.mention', null, {
+      path: '/firm',
+      audience: 'team',
+    }),
+  ],
+});
+
+describe('Updates notices open their record (AF45)', () => {
+  it('taps a notice to open the record in the side sheet and marks it read; one without a record is plain text', async () => {
+    const markNoticeRead = vi.fn(() => Promise.resolve());
+    renderFirm(
+      <Harness />,
+      api({ inbox: vi.fn(() => Promise.resolve(withPaths())), markNoticeRead }),
+    );
+    await waitFor(() => dom.getByTestId('updates-unread'));
+    fireEvent.click(dom.getByTestId('updates-open'));
+    await waitFor(() => dom.getByTestId(`update-open-${NOTE}`));
+    expect(dom.queryByTestId('update-open-00000000-0000-4000-8000-0000000000b2')).toBeNull();
+    expect(dom.getByTestId('update-00000000-0000-4000-8000-0000000000b2')).toBeTruthy();
+    expect(dom.getByTestId(`update-open-${NOTE}`).getAttribute('aria-label')).toBe(
+      copy('bg', 'firm.updates.openRecord', { title: `Title ${NOTE}` }),
+    );
+    fireEvent.click(dom.getByTestId(`update-open-${NOTE}`));
+    expect(router.push).toHaveBeenLastCalledWith(
+      expect.stringMatching(new RegExp(`\\?record=jobs%3A${JOB}$`)),
+    );
+    await waitFor(() => {
+      expect(markNoticeRead).toHaveBeenCalledWith(NOTE);
+    });
+  });
+
+  it('resolves the path of a notice to a record, a screen or nothing', () => {
+    expect(target(`/firm/jobs/${JOB}`)).toEqual({ kind: 'record', type: 'jobs', id: JOB });
+    expect(target(`/firm/requests/${JOB}`)).toEqual({ kind: 'record', type: 'requests', id: JOB });
+    expect(target(`/firm/invoices/${JOB}`)).toEqual({ kind: 'record', type: 'invoices', id: JOB });
+    expect(target(`/firm/aml/${JOB}`)).toEqual({ kind: 'record', type: 'aml-files', id: JOB });
+    expect(target(`/firm/clients/${JOB}`)).toEqual({ kind: 'route', href: `/firm/clients/${JOB}` });
+    expect(target('/firm/registers')).toEqual({ kind: 'route', href: '/firm/registers' });
+    expect(target('/firm/unknown')).toBeNull();
+    expect(target('/firm/time')).toEqual({ kind: 'route', href: '/firm/time' });
+    // the home a notice falls back to, a single reference with no type, a portal path, nonsense
+    expect(target('/firm/today')).toBeNull();
+    expect(target('/firm')).toBeNull();
+    expect(target('/firm/records/abc')).toBeNull();
+    expect(target(`/portal/requests/${JOB}`)).toBeNull();
+    expect(target('/firm/jobs/../x')).toBeNull();
+    expect(target('https://example.org/firm/jobs/x')).toBeNull();
+  });
+
+  it('opens a record in the sheet over the list in the wide frame and on its own screen on the phone', () => {
+    const record = { kind: 'record', type: 'jobs', id: JOB } as const;
+    expect(targetHref(record, true, '/firm/clients')).toBe(`/firm/clients?record=jobs%3A${JOB}`);
+    expect(targetHref(record, false, '/firm/clients')).toBe(`/firm/record/jobs/${JOB}`);
+    expect(targetHref({ kind: 'route', href: '/firm/time' }, true, '/firm/clients')).toBe(
+      '/firm/time',
+    );
+  });
+});
+
 describe('Updates model', () => {
+  it('takes the tab from the audience the notice names and guesses from the key only without one', () => {
+    // the catalogue keys are not named by prefix: the audience wins over any guess
+    expect(audienceOf('conversation.client_message', 'clients')).toBe('clients');
+    expect(audienceOf('conversation.mention', 'clients')).toBe('clients');
+    expect(audienceOf('practice.poa.expiring_7', 'clients')).toBe('clients');
+    expect(audienceOf('work.job.assigned', 'team')).toBe('team');
+    expect(audienceOf('conversation.mention')).toBe('team');
+    expect(audienceOf('portal.message')).toBe('clients');
+    // an older server names none: the guess by prefix; a newer one says all: in All only, whatever the key looks like
+    expect(audienceOf('security.login')).toBeNull();
+    expect(audienceOf('document.read', 'all')).toBeNull();
+    const items = [
+      notice('1', 'practice.poa.expiring_7', null, { audience: 'clients' }),
+      notice('2', 'work.timesheet.submitted', null, { audience: 'team' }),
+      notice('3', 'security.login'),
+      notice('4', 'document.read', null, { audience: 'all' }),
+    ];
+    expect(updatesOf(items, 'clients').map((n) => n.id)).toEqual(['1']);
+    expect(updatesOf(items, 'team').map((n) => n.id)).toEqual(['2']);
+    expect(updatesOf(items, 'all')).toHaveLength(4);
+  });
+
   it('sorts events into Team and Clients and counts the unread', () => {
     expect(updateKind('conversation.mention')).toBe('team');
     expect(updateKind('portal.message')).toBe('clients');

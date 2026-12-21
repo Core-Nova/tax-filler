@@ -5,7 +5,9 @@ import { useFlag } from '../../flags/useFlag';
 import { type EnableResult, enablePush } from '../../push/pushRegistration';
 import { ScrollView, View } from 'react-native';
 import { DangerAction } from '../../../components/ConfirmDialog';
-import { Card, Field, PrimaryButton, Text } from '../../../components/ui';
+import { Card, Field, PrimaryButton, Tap, Text } from '../../../components/ui';
+import { useOpenNotice } from '../hooks/useOpenNotice';
+import { type NotificationInboxItem, noticeTarget } from '../model/updates';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
@@ -264,6 +266,26 @@ function Devices() {
   );
 }
 
+/** A notice's title; opens the record the notice is about (AF45) when it names one. */
+function NoticeTitle({ n }: Readonly<{ n: NotificationInboxItem }>) {
+  const copyOf = useCopy();
+  const open = useOpenNotice();
+  const title = <Text variant="answer">{n.title}</Text>;
+  if (!noticeTarget(n)) return title;
+  return (
+    <Tap
+      testID={`notice-open-${n.id}`}
+      accessibilityRole="link"
+      accessibilityLabel={copyOf('firm.updates.openRecord', { title: n.title })}
+      onPress={() => {
+        open(n);
+      }}
+    >
+      {title}
+    </Tap>
+  );
+}
+
 function Inbox() {
   const copyOf = useCopy();
   const colors = useColors();
@@ -286,7 +308,7 @@ function Inbox() {
       ) : null}
       {items.map((n) => (
         <View key={n.id} testID={`notice-${n.id}`} style={{ gap: space.xs }}>
-          <Text variant="answer">{n.title}</Text>
+          <NoticeTitle n={n} />
           <Text>{n.body}</Text>
           <Text variant="caption" color={colors.textSecondary}>
             {momentText(n.createdAt)}

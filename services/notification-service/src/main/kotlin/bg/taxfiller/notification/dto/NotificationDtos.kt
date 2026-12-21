@@ -106,7 +106,13 @@ data class InboxItemDto(
     val path: String,
     val createdAt: Instant,
     val readAt: Instant?,
-)
+    /** AF45: `team` or `clients` (the Updates tab besides All), or [ALL_ONLY] (`all`) for a notice listed under All only. */
+    val audience: String = ALL_ONLY,
+) {
+    companion object {
+        const val ALL_ONLY = "all"
+    }
+}
 
 data class InboxDto(
     val items: List<InboxItemDto>,

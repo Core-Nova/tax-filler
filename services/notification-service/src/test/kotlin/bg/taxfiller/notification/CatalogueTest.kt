@@ -1,10 +1,14 @@
 package bg.taxfiller.notification
 
 import bg.taxfiller.notification.mapper.CatalogueYamlMapper
+import bg.taxfiller.notification.mapper.NotificationDtoMapper
 import bg.taxfiller.notification.model.Audience
 import bg.taxfiller.notification.model.Channel
+import bg.taxfiller.notification.model.Delivery
+import bg.taxfiller.notification.model.DeliveryStatus
 import bg.taxfiller.notification.model.QuietHours
 import bg.taxfiller.notification.model.TemplateLocale
+import bg.taxfiller.notification.model.UpdateAudience
 import bg.taxfiller.notification.repository.ClasspathCatalogueRepository
 import bg.taxfiller.notification.service.CatalogueLinter
 import bg.taxfiller.notification.service.NoticeRenderer
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.core.io.DefaultResourceLoader
 import java.time.Instant
 import java.time.LocalTime
+import java.util.UUID
 
 /** The catalogue as shipped: complete, lint-clean, covering every key the services send; and quiet-hour arithmetic. */
 class CatalogueTest {
@@ -52,6 +57,60 @@ class CatalogueTest {
             "practice.kep.expiring_7" to Audience.MEMBER,
             "practice.kep.expiring_expired" to Audience.MEMBER,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
+    }
+
+    @Test
+    fun `a member key names the Updates tab it is listed under and no other key does`() {
+        catalogue.entries.values
+            .filter { it.audience == Audience.MEMBER }
+            .filter { it.updateAudience == null }
+            .map { it.key }
+            .shouldBeEmpty()
+        catalogue.entries.values
+            .filter { it.audience != Audience.MEMBER && it.updateAudience != null }
+            .map { it.key }
+            .shouldBeEmpty()
+        catalogue.find("conversation.mention")?.updateAudience shouldBe UpdateAudience.TEAM
+        catalogue.find("conversation.client_message")?.updateAudience shouldBe UpdateAudience.CLIENTS
+        catalogue.find("practice.poa.expiring_7")?.updateAudience shouldBe UpdateAudience.CLIENTS
+        catalogue.find("document.read")?.updateAudience shouldBe null
+    }
+
+    @Test
+    fun `an inbox item names its tab, and all for a notice that is listed under All only`() {
+        inboxAudience("work.job.assigned") shouldBe "team"
+        inboxAudience("conversation.client_message") shouldBe "clients"
+        inboxAudience("document.read") shouldBe "all"
+    }
+
+    private fun inboxAudience(key: String): String {
+        val notice = NoticeRenderer().render(catalogue, catalogue.find(key)!!, TemplateLocale.EN, emptyMap())
+        val delivery =
+            Delivery(
+                id = UUID.randomUUID(),
+                eventId = UUID.randomUUID(),
+                firmId = UUID.randomUUID(),
+                accountId = UUID.randomUUID(),
+                eventKey = key,
+                channel = Channel.IN_APP,
+                status = DeliveryStatus.SENT,
+                attempts = 1,
+                refs = emptyMap(),
+                dueAt = Instant.EPOCH,
+                readAt = null,
+                createdAt = Instant.EPOCH,
+            )
+        return NotificationDtoMapper().toDto(delivery, notice).audience
+    }
+
+    @Test
+    fun `an unknown updates value stops startup`() {
+        val text = "{title: t, body: b}"
+        val bad =
+            "home: {member: /a, contact: /b, account: /c}\nbutton: {bg: x, en: x}\nnotices:\n" +
+                "  a.b:\n    audience: member\n    updates: staff\n    label: {bg: x, en: x}\n" +
+                "    channels: {in_app: true}\n    link: /a\n    bg: $text\n    en: $text\n"
+        assertThrows<IllegalStateException> { CatalogueYamlMapper().catalogue(bad) }.message shouldContain "updates must be team or clients"
     }
 
     @Test

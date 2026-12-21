@@ -134,10 +134,10 @@ Confirmation on a durable medium for a paid plan (ЗЗП чл. 50, 52а, 55, 57 
 durable consumers on the BILLING stream (`PlanMailKind`, `config/PlanMailConfig`; off with `taxfiller.notification.plan-mail.enabled=false`, as in
 tests), tolerant readers, ids, versions and times only, into `PlanMailService`:
 
-| Event (durable)                                                         | Template                  | Link                                 | `messageId`                         |
-| ----------------------------------------------------------------------- | ------------------------- | ------------------------------------ | ----------------------------------- |
-| `billing.plan.purchased.v1` (`notification-billing-plan-purchased-v1`)  | `plan_purchase_confirmed` | `/account`, terms `/legal/terms`     | `plan_purchase_confirmed-<purchaseId>` |
-| `billing.plan.withdrawn.v1` (`notification-billing-plan-withdrawn-v1`)  | `plan_withdrawal_received` | `/account`                           | `plan_withdrawal_received-<purchaseId>` |
+| Event (durable)                                                        | Template                   | Link                             | `messageId`                             |
+| ---------------------------------------------------------------------- | -------------------------- | -------------------------------- | --------------------------------------- |
+| `billing.plan.purchased.v1` (`notification-billing-plan-purchased-v1`) | `plan_purchase_confirmed`  | `/account`, terms `/legal/terms` | `plan_purchase_confirmed-<purchaseId>`  |
+| `billing.plan.withdrawn.v1` (`notification-billing-plan-withdrawn-v1`) | `plan_withdrawal_received` | `/account`                       | `plan_withdrawal_received-<purchaseId>` |
 
 - **Not marketing, not suppressible:** category `transactional` (not `optional`), so no unsubscribe or preference applies; only a hard bounce
   or a complaint on the suppression list holds them back, as for every non-security mail.
@@ -233,7 +233,9 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   `taxfiller.sealed.rows.old_key`. `NOTIFICATION_ADDRESS_HASH_KEY` has no key id and is not rotatable. Test `KeyRotationTest`.
 - **HTTP** (SELF, `account.manage`, owner in person; a person's own routes below are open whatever `firm.notifications` says
   (O06, "Push through Expo" below); the firm routes of AF20 differ): `GET|PUT /v1/notifications/preferences`, `GET|POST /v1/notifications/devices`, `DELETE /v1/notifications/devices/{id}`
-  (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`.
+  (sign-out), `GET /v1/notifications/inbox`, `POST /v1/notifications/inbox/{id}/read`. An inbox item carries `audience` (AF45:
+  `team` or `clients`, the firm's Updates tab, from the key's `updates:` in the catalogue; `all` for a key that has none: a
+  contact's or an account's notice). It is a fixed label of the key, no content; the record to open is the `path` (ids only).
 - `firm_invitation` and the other `notify.email.requested` templates stay outside the catalogue: they go to an
   address the sender holds (often someone without an account yet), so preferences cannot apply.
 - Erasure (`user.deleted`) also deletes the account's preferences, settings, e-mail preferences, devices, delivery records and suppression rows that point at it.

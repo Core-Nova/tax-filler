@@ -1077,13 +1077,22 @@ Not changed, for the owner:
   `parseUpdates`, `updatesHref`); a link or a reload opens it, Close or Esc drops the parameter. A record sheet wins
   if both are in the address. The list is a sibling, so it is never remounted (tested).
 - Data is the in-app notice inbox the Notifications screen already reads (`api.inbox`, `markNoticeRead`; `useUpdates`,
-  read once by `WorkspaceFrame` so the count and the sheet agree). Tabs: All, Team (`conversation.`, `job.`, `task.`,
-  `review.`, `handback.`, `firm.` events) and Clients (`portal.`, `document.`, `client.`, `meeting.`, `booking.`,
-  `invoice.`); other events (security, account) are in All only. Each tab shows its own unread count; each unread
-  notice has Mark read. The prefixes are a client-side guess at the event keys: **gap**, the notice has no category or
-  actor field, so a server-side `audience` (team or client) on `NotificationInboxItem` would replace the prefixes.
-  Also a gap: the notice's `path` is not followed yet (the demo opens the record from the row).
-- On a phone Updates stays its own screen: Notifications, with its inbox section (no unread count on the phone tab bar).
+  read once by `WorkspaceFrame` so the count and the sheet agree). Tabs: All, Team and Clients. The notice names its tab
+  itself: `audience` (`team`, `clients`, or `all` = All only) from the notification catalogue (`updates:` of the
+  key), passed on by the BFF unchanged (`noticeAudience` in `model/updates.ts`). Only a notice with no `audience`
+  (a server older than AF45) falls back to the event-key prefixes (`updateKind`), and security and account events are
+  then in All only. Each tab shows its own unread count; each unread notice has Mark read. The client reads `audience`
+  through a local type: `bff-firm.yaml`'s `NotificationInboxItem` still lacks the field (owner of that contract to add it).
+- A notice opens its record: `noticeTarget` turns the `path` the notice already carries (ids only, never content)
+  into a record (`/firm/jobs|requests|approvals|proposals|records/<type>/<id>`, invoices and AML files too) or a firm
+  screen (client, time, registers, calendar), through `resolveLink` (R03). `useOpenNotice` opens a record as the sheet
+  over the list in the frame and on its own screen elsewhere (like `useOpenRecord`) and marks the notice read. A notice
+  whose path names no firm record or screen (the firm home it falls back to, a single reference, a portal path) is plain
+  text, not a link (`update-open-<id>`, `notice-open-<id>` exist only for those that resolve).
+- On a phone Updates stays its own screen: Notifications (under More), with its inbox section; its notices open their
+  record the same way. The tab bar shows the unread count as a badge on **More** (`tabBadge` in `FirmShell.tsx`,
+  `PhoneTabs` reads `useUpdates` and reads again on every screen change), spoken as "More, n new updates" (`firm.tab.moreCount`);
+  no badge on a failed read or zero. Tests `test/updatesSheet.test.tsx`, `test/firmTabBadge.test.tsx`.
 - Create and edit: the client has no centred create dialog today. Edit is inline in the record panel (Details tab, on
   the sheet and on the full screen alike) and the `interview` forms are full screen; nothing is clearly wrong, so
   nothing was changed. A centred create dialog on the web frame belongs to the item that adds the create flows.

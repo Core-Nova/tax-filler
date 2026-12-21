@@ -114,6 +114,33 @@ describe('notification settings of the signed-in person (AF19, AF20)', () => {
   });
 });
 
+describe('the notice audience of the Updates tabs (AF45)', () => {
+  it('passes the inbox through with each notice audience, path and no extra field added', async () => {
+    ctx = await firmApp();
+    const item = (id: string, audience?: 'team' | 'clients') => ({
+      id,
+      eventKey: 'work.job.assigned',
+      title: 'T',
+      body: 'B',
+      path: `/firm/jobs/${JOB}`,
+      createdAt: '2026-12-09T08:30:00Z',
+      ...(audience ? { audience } : {}),
+    });
+    const inbox = {
+      items: [
+        item(JOB, 'team'),
+        item('00000000-0000-4000-8000-000000000001', 'clients'),
+        item('00000000-0000-4000-8000-000000000002'),
+      ],
+    };
+    ctx.upstream.answers['notification GET /v1/notifications/inbox'] = { status: 200, body: inbox };
+    const res = await get('/api/firm/v1/notifications/inbox');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(inbox);
+    expect(ctx.upstream.seen[0]).toMatchObject({ service: 'notification', token: memberToken });
+  });
+});
+
 describe('the firm access log (AF28)', () => {
   it('reads one page from audit-service with the cursor and limit', async () => {
     ctx = await firmApp();

@@ -201,6 +201,7 @@ class NotificationApiTest {
             jsonPath("$.items.length()") { value(1) }
             jsonPath("$.items[0].title") { value("Имате нова задача") }
             jsonPath("$.items[0].path") { value("/firm/jobs/$job") }
+            jsonPath("$.items[0].audience") { value("team") }
             jsonPath("$.items[0].readAt") { doesNotExist() }
         }
         mvc.post("/v1/notifications/inbox/$id/read") { header("Authorization", contact(UUID.randomUUID())) }.andExpect {

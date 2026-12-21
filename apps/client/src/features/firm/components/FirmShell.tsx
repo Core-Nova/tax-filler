@@ -1,12 +1,6 @@
-import {
-  type Href,
-  Redirect,
-  Tabs,
-  useGlobalSearchParams,
-  usePathname,
-  useRouter,
-} from 'expo-router';
-import type { ReactNode } from 'react';
+import { toHref } from '../../../platform';
+import { Redirect, Tabs, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 // the firm workspace's text: loaded with the firm area, not with the app (MB07)
 import '../../../i18n/firmCatalog';
@@ -23,6 +17,7 @@ import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
+import { useUpdates } from '../hooks/useUpdates';
 import { RunningTimerBar } from './RunningTimerBar';
 import { SearchHost } from './SearchHost';
 import { hiddenTabOptions } from './hiddenTab';
@@ -67,6 +62,19 @@ export const HIDDEN_TABS = [
   ['workflows', 'firm.wf.title'],
 ] as const;
 
+/** The tab that leads to the notices on the phone: More, which lists Notifications (the same notices as Updates on the web). */
+export const UPDATES_TAB = 'more';
+
+/** The badge and spoken label of a tab: the unread count on the Updates tab, nothing elsewhere or when none or unknown. */
+export function tabBadge(
+  name: string,
+  unread: number | null | undefined,
+  moreCount: (n: number) => string,
+) {
+  if (name !== UPDATES_TAB || !unread || unread <= 0) return {};
+  return { tabBarBadge: unread, tabBarAccessibilityLabel: moreCount(unread) };
+}
+
 /** The workspace frame's own sidebar replaces the tab bar: the navigator keeps its screens and shows no bar. */
 const noTabBar = () => null;
 
@@ -77,7 +85,7 @@ const noTabBar = () => null;
  */
 export const FIRM_BACK_BEHAVIOR = 'history' as const;
 
-export function FirmTabs({ frame }: { frame: boolean }) {
+export function FirmTabs({ frame, unread = null }: { frame: boolean; unread?: number | null }) {
   const colors = useColors();
   const copyOf = useCopy();
   const { width } = useWindowDimensions();
@@ -88,7 +96,14 @@ export function FirmTabs({ frame }: { frame: boolean }) {
       {...(frame ? { tabBar: noTabBar } : {})}
     >
       {TABS.map((tab) => (
-        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: copyOf(tab.title) }} />
+        <Tabs.Screen
+          key={tab.name}
+          name={tab.name}
+          options={{
+            title: copyOf(tab.title),
+            ...tabBadge(tab.name, unread, (n) => copyOf('firm.tab.moreCount', { n: String(n) })),
+          }}
+        />
       ))}
       {HIDDEN_TABS.map(([name, title]) => (
         <Tabs.Screen key={name} name={name} options={hiddenTabOptions(copyOf(title))} />
@@ -114,6 +129,22 @@ function LiveHost({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * The phone's tabs with the unread count of the notices on the one that leads to them. The count is read again whenever
+ * the person moves to another screen, so it follows reading a notice. The wide frame shows its own count instead.
+ */
+export function PhoneTabs() {
+  const pathname = usePathname();
+  const updates = useUpdates();
+  const { reload } = updates;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else reload();
+  }, [pathname, reload]);
+  return <FirmTabs frame={false} unread={updates.unread} />;
+}
+
 /** The tabs, in the workspace frame (flag `firm.workspace_frame`, web from 1024 px) or alone (phone, tablet). */
 function FirmBody() {
   const router = useRouter();
@@ -122,17 +153,17 @@ function FirmBody() {
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
   const params = useGlobalSearchParams<{ record?: string; updates?: string }>();
-  const tabs = <FirmTabs frame={framed} />;
+  const tabs = framed ? <FirmTabs frame /> : <PhoneTabs />;
   if (framed) {
     return (
       <View style={{ flex: 1 }}>
         <RunningTimerBar />
         <WorkspaceFrame
           pathname={pathname}
-          onNavigate={(href) => router.navigate(href as Href)}
+          onNavigate={(href) => router.navigate(toHref(href))}
           sheet={parseSheet(params.record)}
           updatesTab={parseUpdates(params.updates)}
-          onCloseSheet={() => router.replace(pathname as Href)}
+          onCloseSheet={() => router.replace(toHref(pathname))}
         >
           {tabs}
         </WorkspaceFrame>

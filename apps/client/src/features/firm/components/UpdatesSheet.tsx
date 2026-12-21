@@ -1,11 +1,20 @@
+import { useCallback } from 'react';
 import { View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { Tap, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
+import { useOpenNotice } from '../hooks/useOpenNotice';
 import type { Updates } from '../hooks/useUpdates';
 import { momentText } from '../model/settings';
-import { UPDATE_TABS, type UpdateTab, isUnread, updatesOf } from '../model/updates';
+import {
+  type NotificationInboxItem,
+  UPDATE_TABS,
+  type UpdateTab,
+  isUnread,
+  noticeTarget,
+  updatesOf,
+} from '../model/updates';
 import { LoadGate } from './FirmParts';
 import { ChipButton } from './FirmParts';
 import { SheetTabBar, SideSheet, type TabSpec } from './SideSheet';
@@ -29,10 +38,50 @@ function useTabs(updates: Updates): TabSpec[] {
   });
 }
 
+/** The title of a notice; a button that opens its record when the notice names one, plain text when it does not. */
+function UpdateTitle({
+  n,
+  onOpen,
+}: Readonly<{
+  n: NotificationInboxItem;
+  onOpen: (n: NotificationInboxItem) => void;
+}>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const title = (
+    <Text variant="answer">
+      {isUnread(n) ? (
+        <Text variant="caption" color={colors.brand}>{`${copyOf('firm.updates.new')} `}</Text>
+      ) : null}
+      {n.title}
+    </Text>
+  );
+  if (!noticeTarget(n)) return title;
+  return (
+    <Tap
+      testID={`update-open-${n.id}`}
+      accessibilityRole="link"
+      accessibilityLabel={copyOf('firm.updates.openRecord', { title: n.title })}
+      onPress={() => {
+        onOpen(n);
+      }}
+    >
+      {title}
+    </Tap>
+  );
+}
+
 function UpdateRows({ updates, tab }: { updates: Updates; tab: UpdateTab }) {
   const copyOf = useCopy();
   const colors = useColors();
+  const open = useOpenNotice();
   const rows = updatesOf(updates.items, tab);
+  const onOpen = useCallback(
+    (n: NotificationInboxItem) => {
+      if (open(n) && isUnread(n)) void updates.markRead(n.id).catch(() => undefined);
+    },
+    [open, updates],
+  );
   if (rows.length === 0) {
     return <Text testID="updates-empty">{copyOf('firm.updates.empty')}</Text>;
   }
@@ -45,12 +94,7 @@ function UpdateRows({ updates, tab }: { updates: Updates; tab: UpdateTab }) {
           testID={`update-${n.id}`}
           style={{ gap: space.xs }}
         >
-          <Text variant="answer">
-            {isUnread(n) ? (
-              <Text variant="caption" color={colors.brand}>{`${copyOf('firm.updates.new')} `}</Text>
-            ) : null}
-            {n.title}
-          </Text>
+          <UpdateTitle n={n} onOpen={onOpen} />
           <Text>{n.body}</Text>
           <Text variant="caption" color={colors.textSecondary}>
             {momentText(n.createdAt)}

@@ -101,7 +101,9 @@ Mute a client or a thread, "urgent only" per firm, the firm's defaults for the g
 `repository/ControlsRepositories` and `DigestRepository`, `mapper/ControlsDtoMapper`, template `templates/notification_digest`.
 Flag `notifications.digest` in `flags/registry.yaml` (off by default; switch on with `NOTIFICATION_FLAGS_ENABLED`); the
 sweep runs every `taxfiller.notification.digest.interval-ms` (default 60000) on every replica and is safe to run on all of them.
-Catalogue entries can say `urgent: true` or `mention: true`. Tests: `DeliveryPolicyTest`, `ControlsRoutingTest`,
+Catalogue entries can say `urgent: true` or `mention: true`.
+Every member key says `updates: team` or `updates: clients` (AF45): the tab of the firm's Updates the in-app notice is listed
+under; the inbox item carries it as `audience` (`all` for a key with none). `CatalogueTest` checks that no member key lacks it. Tests: `DeliveryPolicyTest`, `ControlsRoutingTest`,
 `ControlsApiTest`, `DailyDigestTest`, `CountsParamTest`.
 
 ## Suppression list and unsubscribe (U11, U12)

@@ -114,7 +114,16 @@ class NotificationDtoMapper {
         delivery: Delivery,
         notice: Notice,
     ): InboxItemDto =
-        InboxItemDto(delivery.id.toString(), delivery.eventKey, notice.title, notice.body, notice.path, delivery.createdAt, delivery.readAt)
+        InboxItemDto(
+            id = delivery.id.toString(),
+            eventKey = delivery.eventKey,
+            title = notice.title,
+            body = notice.body,
+            path = notice.path,
+            createdAt = delivery.createdAt,
+            readAt = delivery.readAt,
+            audience = notice.updateAudience?.code ?: InboxItemDto.ALL_ONLY,
+        )
 
     private companion object {
         val HH_MM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

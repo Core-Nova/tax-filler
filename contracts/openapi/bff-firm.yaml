@@ -5132,6 +5132,10 @@ components:
         path: { type: string, description: App path to open }
         createdAt: { type: string, format: date-time }
         readAt: { type: [string, 'null'], format: date-time }
+        audience:
+          type: string
+          enum: [team, clients, all]
+          description: The Updates tab the notice is listed under besides All (AF45); `all` is All only; left out by a server older than AF45
     NotificationInbox:
       type: object
       required: [items]

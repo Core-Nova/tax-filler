@@ -6,6 +6,7 @@ import bg.taxfiller.notification.model.CatalogueEntry
 import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.NoticeText
 import bg.taxfiller.notification.model.TemplateLocale
+import bg.taxfiller.notification.model.UpdateAudience
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -54,8 +55,14 @@ class CatalogueYamlMapper {
             urgent = body["urgent"] == true,
             mention = body["mention"] == true,
             restricted = body["restricted"] == true,
+            updateAudience = updateAudience(key, body["updates"]),
         )
     }
+
+    private fun updateAudience(
+        key: String,
+        value: Any?,
+    ): UpdateAudience? = value?.let { UpdateAudience.fromCode(it.toString()) ?: error("catalogue $key: updates must be team or clients") }
 
     private fun perLocale(
         values: Map<*, *>,

@@ -908,6 +908,34 @@ const logEntry = (id: string, relationship: string | null, result: 'allow' | 'de
   result,
 });
 
+const NOTICE_JOB = '00000000-0000-4000-8000-0000000000a1';
+const noticeItem = (id: string, path: string) => ({
+  id,
+  eventKey: 'work.job.assigned',
+  title: `Notice ${id}`,
+  body: 'Open it',
+  path,
+  createdAt: '2026-12-09T10:00:00Z',
+  readAt: null,
+});
+
+describe('Notices of the Notifications screen open their record (AF45)', () => {
+  it('opens the record a notice is about on its own screen, and leaves one with no record as plain text', async () => {
+    renderFirm(
+      <NotificationsScreen />,
+      notifApi({
+        inbox: ok({
+          items: [noticeItem('n1', `/firm/jobs/${NOTICE_JOB}`), noticeItem('n2', '/firm')],
+        }),
+      }),
+    );
+    await waitFor(() => dom.getByTestId('notice-n2'));
+    expect(dom.queryByTestId('notice-open-n2')).toBeNull();
+    click('notice-open-n1');
+    expect(router.push).toHaveBeenCalledWith(`/firm/record/jobs/${NOTICE_JOB}`);
+  });
+});
+
 describe('Firm access log (AF28)', () => {
   it("lists entries newest first with the member's name and pages on", async () => {
     const accessLog = vi

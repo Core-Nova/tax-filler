@@ -24,7 +24,15 @@ class NoticeRenderer {
             } else {
                 catalogue.home.getValue(entry.audience)
             }
-        return Notice(entry.key, text.title, text.body, path, locale, catalogue.button.getValue(locale))
+        return Notice(
+            eventKey = entry.key,
+            title = text.title,
+            body = text.body,
+            path = path,
+            locale = locale,
+            button = catalogue.button.getValue(locale),
+            updateAudience = entry.updateAudience,
+        )
     }
 }
 

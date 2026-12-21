@@ -14,6 +14,8 @@
 #             (`recipientAudience`, member or contact) and it must be this key's audience; a command that says nothing is
 #             refused while the flag notifications.audience_strict is on (counted as would_refuse while it is off).
 #             Every compliance.* key is restricted (no tipping-off). On any key a declared audience that differs is refused.
+#   updates   team | clients (member keys; the firm workspace's Updates tabs, AF45): the tab the in-app notice is listed
+#             under besides All. Left out: All only (keys for a contact or an account have none).
 #   link      app path; {name} is filled from the command's refs (ids only). A missing ref sends the audience home.
 #   bg, en    title and body. Plain text, no placeholders: nothing personal, no amounts, no names, no message text.
 #             The notice says that something is waiting and links into the app, where the person signs in to see it.
@@ -28,6 +30,7 @@ button:
 notices:
   conversation.mention:
     audience: member
+    updates: team
     label: { bg: 'Споменаване в коментар', en: 'Mentioned in a comment' }
     channels: { in_app: true, push: true, email: false }
     mention: true
@@ -37,6 +40,7 @@ notices:
 
   work.job.assigned:
     audience: member
+    updates: team
     label: { bg: 'Възложена ви е задача', en: 'Job assigned to you' }
     channels: { in_app: true, push: true, email: true }
     link: /firm/jobs/{jobId}
@@ -53,6 +57,7 @@ notices:
 
   work.job.status_changed:
     audience: member
+    updates: team
     label: { bg: 'Промяна в статуса на задача', en: 'Job status changed' }
     channels: { in_app: true, push: false, email: false }
     link: /firm/jobs/{jobId}
@@ -65,6 +70,7 @@ notices:
 
   work.request.completed:
     audience: member
+    updates: clients
     label: { bg: 'Клиент изпрати поисканото', en: 'Client completed a request' }
     channels: { in_app: true, push: true, email: false }
     link: /firm/requests/{requestId}
@@ -77,6 +83,7 @@ notices:
 
   work.approval.answered:
     audience: member
+    updates: clients
     label: { bg: 'Клиент отговори на одобрение', en: 'Client answered an approval' }
     channels: { in_app: true, push: true, email: true }
     link: /firm/approvals/{approvalId}
@@ -89,6 +96,7 @@ notices:
 
   work.timesheet.submitted:
     audience: member
+    updates: team
     label: { bg: 'Подаден седмичен отчет за време', en: 'Timesheet submitted' }
     channels: { in_app: true, push: false, email: false }
     link: /firm/time
@@ -105,6 +113,7 @@ notices:
 
   work.timesheet.approved:
     audience: member
+    updates: team
     label: { bg: 'Одобрен отчет за време', en: 'Timesheet approved' }
     channels: { in_app: true, push: false, email: false }
     link: /firm/time
@@ -113,6 +122,7 @@ notices:
 
   work.proposal.signed:
     audience: member
+    updates: clients
     label: { bg: 'Подписано предложение', en: 'Proposal signed' }
     channels: { in_app: true, push: true, email: true }
     link: /firm/proposals/{proposalId}
@@ -143,6 +153,7 @@ notices:
   # group's lead. A push without the text: who wrote and what stay in the app.
   conversation.client_message:
     audience: member
+    updates: clients
     label: { bg: 'Ново съобщение от клиент', en: 'New message from a client' }
     channels: { in_app: true, push: true, email: false }
     link: /firm/clients/{clientId}
@@ -207,6 +218,7 @@ notices:
 
   work.meeting.reminder:
     audience: member
+    updates: clients
     label: { bg: 'Напомняне за среща', en: 'Meeting reminder' }
     channels: { in_app: true, push: true, email: false }
     link: /firm/calendar
@@ -231,6 +243,7 @@ notices:
 
   compliance.aml.rereview_due:
     audience: member
+    updates: team
     label: { bg: 'Предстоящ преглед по ЗМИП', en: 'AML review due' }
     channels: { in_app: true, push: true, email: true }
     urgent: true
@@ -282,6 +295,7 @@ notices:
 
   billing.invoice.overdue_lead:
     audience: member
+    updates: clients
     label: { bg: 'Просрочена фактура на клиент', en: 'Client invoice overdue' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/invoices/{invoiceId}
@@ -440,6 +454,7 @@ notices:
 
   practice.poa.expiring_30:
     audience: member
+    updates: clients
     label: { bg: 'Пълномощно изтича след 30 дни', en: 'Power of attorney expires in 30 days' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/clients/{clientId}
@@ -456,6 +471,7 @@ notices:
 
   practice.poa.expiring_7:
     audience: member
+    updates: clients
     label: { bg: 'Пълномощно изтича след 7 дни', en: 'Power of attorney expires in 7 days' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/clients/{clientId}
@@ -472,6 +488,7 @@ notices:
 
   practice.poa.expiring_expired:
     audience: member
+    updates: clients
     label: { bg: 'Пълномощно е изтекло', en: 'Power of attorney expired' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/clients/{clientId}
@@ -488,6 +505,7 @@ notices:
 
   practice.kep.expiring_30:
     audience: member
+    updates: team
     label: { bg: 'КЕП изтича след 30 дни', en: 'KEP certificate expires in 30 days' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/registers
@@ -504,6 +522,7 @@ notices:
 
   practice.kep.expiring_7:
     audience: member
+    updates: team
     label: { bg: 'КЕП изтича след 7 дни', en: 'KEP certificate expires in 7 days' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/registers
@@ -520,6 +539,7 @@ notices:
 
   practice.kep.expiring_expired:
     audience: member
+    updates: team
     label: { bg: 'КЕП е изтекъл', en: 'KEP certificate expired' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/registers
@@ -536,6 +556,7 @@ notices:
 
   work.budget.warning:
     audience: member
+    updates: team
     label: { bg: 'Бюджетът на задача е почти изразходван', en: 'A job is close to its budget' }
     channels: { in_app: true, push: true, email: false }
     link: /firm/jobs/{jobId}
@@ -552,6 +573,7 @@ notices:
 
   work.budget.exceeded:
     audience: member
+    updates: team
     label: { bg: 'Бюджетът на задача е надвишен', en: 'A job is over its budget' }
     channels: { in_app: true, push: true, email: true }
     link: /firm/jobs/{jobId}
@@ -604,6 +626,7 @@ notices:
 
   practice.proposal.expired:
     audience: member
+    updates: clients
     label: { bg: 'Предложение с изтекъл срок', en: 'Proposal expired' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/proposals/{proposalId}
@@ -620,6 +643,7 @@ notices:
 
   practice.proposal.renewal_ready:
     audience: member
+    updates: clients
     label: { bg: 'Готово предложение за подновяване', en: 'Renewal proposal ready' }
     channels: { in_app: true, push: false, email: true }
     link: /firm/proposals/{proposalId}

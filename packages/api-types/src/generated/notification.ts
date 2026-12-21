@@ -751,6 +751,13 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             readAt?: string | null;
+            /**
+             * @description The Updates tab of the firm workspace the notice is listed under besides All (AF45), from the catalogue
+             *     (`updates:`); `all` for a notice listed under All only (a contact's or an account's own notice). A server
+             *     older than AF45 leaves the field out: the client then guesses the tab from the event key.
+             * @enum {string}
+             */
+            audience?: "team" | "clients" | "all";
         };
         Inbox: {
             items: components["schemas"]["InboxItem"][];

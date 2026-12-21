@@ -3428,6 +3428,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             readAt?: string | null;
+            /**
+             * @description The Updates tab the notice is listed under besides All (AF45); `all` is All only; left out by a server older than AF45
+             * @enum {string}
+             */
+            audience?: "team" | "clients" | "all";
         };
         NotificationInbox: {
             items: components["schemas"]["NotificationInboxItem"][];
