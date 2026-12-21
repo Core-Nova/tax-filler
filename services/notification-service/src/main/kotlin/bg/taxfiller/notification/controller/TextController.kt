@@ -52,11 +52,11 @@ class TextSettingsController(
     private val mapper: TextDtoMapper,
 ) {
     @GetMapping("/preferences/texts")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun texts(principal: Principal): TextSettingsDto = mapper.toDto(settings.view(accountOf(principal)))
 
     @PutMapping("/preferences/texts")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun updateTexts(
         principal: Principal,
         @RequestBody body: TextSettingsUpdateDto,
@@ -75,8 +75,4 @@ class TextSettingsController(
         } catch (_: DateTimeParseException) {
             throw ProblemException(HttpStatus.BAD_REQUEST, "invalid_month", "The month is yyyy-mm")
         }
-
-    private companion object {
-        const val PERMISSION = "account.manage"
-    }
 }

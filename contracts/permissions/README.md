@@ -226,8 +226,8 @@ matrix; `pnpm contracts:matrix` rewrites it and the check fails when it is stale
 
 Limits of the scanner (it reports, never guesses): mapping paths and permission keys must be string literals, a
 method-level `@RequestMapping` needs `method = [...]`, and routes added outside annotated controllers are not seen.
-The BFF, document-service, admin-service and notification-service are not compared with code (admin-service is
-described through the BFF's `/api/admin` routes; notification-service has no contract file).
+The BFF, document-service and admin-service are not compared with code (admin-service is
+described through the BFF's `/api/admin` routes).
 
 ## Change rule
 

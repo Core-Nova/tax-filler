@@ -835,36 +835,36 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 
 | Method | Path | Permission | Declared in code |
 | --- | --- | --- | --- |
-| GET | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
-| PUT | `/v1/notifications/preferences` | `account.manage` (in person) | not compared |
-| GET | `/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
-| PUT | `/v1/notifications/preferences/texts` | `account.manage` (in person) | not compared |
-| GET | `/v1/notifications/controls` | `account.manage` (in person) | not compared |
-| PUT | `/v1/notifications/controls/urgent-only` | `account.manage` (in person) | not compared |
-| PUT | `/v1/notifications/controls/mutes` | `account.manage` (in person) | not compared |
-| DELETE | `/v1/notifications/controls/mutes/{kind}/{sourceId}` | `account.manage` (in person) | not compared |
-| GET | `/v1/notifications/firm-defaults` | `firm.read` | not compared |
-| PUT | `/v1/notifications/firm-defaults` | `firm.manage` | not compared |
-| GET | `/v1/notifications/text-costs` | `firm.manage` | not compared |
-| GET | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
-| POST | `/v1/notifications/devices` | `account.manage` (in person) | not compared |
-| DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | not compared |
-| GET | `/v1/notifications/inbox` | `account.manage` (in person) | not compared |
-| POST | `/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | not compared |
-| GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
-| GET | `/v1/email-preferences` | `account.manage` (in person) | not compared |
-| PUT | `/v1/email-preferences` | `account.manage` (in person) | not compared |
-| GET | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
-| POST | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | not compared |
-| POST | `/v1/webhooks/email-events` | none (provider webhook, signature over the exact body checked) | not compared |
-| POST | `/v1/webhooks/text-events` | none (provider webhook, signature over the exact body checked) | not compared |
-| GET | `/v1/admin/templates` | `admin.templates.read` | not compared |
-| GET | `/v1/admin/templates/{name}/{locale}` | `admin.templates.read` | not compared |
-| POST | `/v1/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | not compared |
-| GET | `/dev/templates` | none (development preview of template text; dev and local profiles only) | not compared |
-| GET | `/dev/templates/{name}/{locale}` | none (development preview of template text; dev and local profiles only) | not compared |
-| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | not compared |
-| GET | `/version` | none (build identity only; no data) | not compared |
+| GET | `/v1/notifications/preferences` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/notifications/preferences` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/preferences/texts` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/notifications/preferences/texts` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/controls` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/notifications/controls/urgent-only` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/notifications/controls/mutes` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/notifications/controls/mutes/{kind}/{sourceId}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/firm-defaults` | `firm.read` | @Requires |
+| PUT | `/v1/notifications/firm-defaults` | `firm.manage` | @Requires |
+| GET | `/v1/notifications/text-costs` | `firm.manage` | @Requires |
+| GET | `/v1/notifications/devices` | `account.manage` (in person) | @Requires |
+| POST | `/v1/notifications/devices` | `account.manage` (in person) | @Requires |
+| DELETE | `/v1/notifications/devices/{id}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/notifications/inbox` | `account.manage` (in person) | @Requires |
+| POST | `/v1/notifications/inbox/{id}/read` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/export` | `account.export` (in person) | @Requires |
+| GET | `/v1/email-preferences` | `account.manage` (in person) | @Requires |
+| PUT | `/v1/email-preferences` | `account.manage` (in person) | @Requires |
+| GET | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | @NoPermission |
+| POST | `/v1/email/unsubscribe/{token}` | none (unsubscribe link, the signed token names the account and category) | @NoPermission |
+| POST | `/v1/webhooks/email-events` | none (provider webhook, signature over the exact body checked) | @NoPermission |
+| POST | `/v1/webhooks/text-events` | none (provider webhook, signature over the exact body checked) | @NoPermission |
+| GET | `/v1/admin/templates` | `admin.templates.read` | @Requires |
+| GET | `/v1/admin/templates/{name}/{locale}` | `admin.templates.read` | @Requires |
+| POST | `/v1/admin/templates/{name}/{locale}/test-send` | `admin.templates.send` | @Requires |
+| GET | `/dev/templates` | none (development preview of template text; dev and local profiles only) | @NoPermission |
+| GET | `/dev/templates/{name}/{locale}` | none (development preview of template text; dev and local profiles only) | @NoPermission |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
 
 ## practice-service ([practice.yaml](../openapi/practice.yaml))
 

@@ -22,6 +22,7 @@ export const KOTLIN_SOURCES = {
   'filing.yaml': 'services/filing-service/src/main/kotlin',
   'identity.yaml': 'services/identity-service/src/main/kotlin',
   'insights.yaml': 'services/insights-service/src/main/kotlin',
+  'notification.yaml': 'services/notification-service/src/main/kotlin',
   'practice.yaml': 'services/practice-service/src/main/kotlin',
   'submission.yaml': 'services/submission-service/src/main/kotlin',
   'tax-engine.yaml': 'services/tax-engine/src/main/kotlin',

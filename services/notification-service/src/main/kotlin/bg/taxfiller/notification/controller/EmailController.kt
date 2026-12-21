@@ -76,11 +76,11 @@ class EmailPreferenceController(
     private val service: EmailPreferenceService,
 ) {
     @GetMapping
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun view(principal: Principal): EmailPreferencesDto = toDto(service.view(accountOf(principal)))
 
     @PutMapping
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun update(
         principal: Principal,
         @RequestBody body: EmailPreferencesUpdateDto,
@@ -93,8 +93,4 @@ class EmailPreferenceController(
 
     private fun accountOf(principal: Principal): UUID =
         runCatching { UUID.fromString(principal.subject) }.getOrNull() ?: throw NotFoundException()
-
-    private companion object {
-        const val PERMISSION = "account.manage"
-    }
 }

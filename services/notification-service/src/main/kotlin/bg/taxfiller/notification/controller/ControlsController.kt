@@ -35,25 +35,25 @@ class ControlsController(
     private val mapper: ControlsDtoMapper,
 ) {
     @GetMapping
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun controls(principal: Principal): ControlsDto = mapper.toDto(controls.view(accountOf(principal), firmOf(principal)))
 
     @PutMapping("/urgent-only")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun urgentOnly(
         principal: Principal,
         @RequestBody body: UrgentOnlyDto,
     ): ControlsDto = mapper.toDto(controls.setUrgentOnly(accountOf(principal), firmOf(principal), body.enabled))
 
     @PutMapping("/mutes")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun mute(
         principal: Principal,
         @RequestBody body: MuteRequestDto,
     ): ControlsDto = mapper.toDto(controls.mute(accountOf(principal), firmOf(principal), mapper.toMute(body)))
 
     @DeleteMapping("/mutes/{kind}/{sourceId}")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun unmute(
         principal: Principal,
@@ -63,10 +63,6 @@ class ControlsController(
         val muteKind = mapper.kind(kind) ?: throw NotFoundException()
         val source = runCatching { UUID.fromString(sourceId) }.getOrNull() ?: throw NotFoundException()
         if (!controls.unmute(accountOf(principal), firmOf(principal), muteKind, source)) throw NotFoundException()
-    }
-
-    private companion object {
-        const val PERMISSION = "account.manage"
     }
 }
 

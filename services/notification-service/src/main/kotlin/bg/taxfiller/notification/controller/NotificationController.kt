@@ -41,22 +41,22 @@ class NotificationController(
     private val mapper: NotificationDtoMapper,
 ) {
     @GetMapping("/preferences")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun preferences(principal: Principal): PreferencesDto = mapper.toDto(preferences.view(accountOf(principal), firmOrNull(principal)))
 
     @PutMapping("/preferences")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun updatePreferences(
         principal: Principal,
         @RequestBody body: PreferencesUpdateDto,
     ): PreferencesDto = mapper.toDto(preferences.update(accountOf(principal), mapper.toChange(body), firmOrNull(principal)))
 
     @GetMapping("/devices")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun devices(principal: Principal): DeviceListDto = DeviceListDto(devices.list(accountOf(principal)).map(mapper::toDto))
 
     @PostMapping("/devices")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun registerDevice(
         principal: Principal,
         @RequestBody body: DeviceRegistrationDto,
@@ -67,7 +67,7 @@ class NotificationController(
     }
 
     @DeleteMapping("/devices/{id}")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun removeDevice(
         principal: Principal,
@@ -77,7 +77,7 @@ class NotificationController(
     }
 
     @GetMapping("/inbox")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     fun inbox(
         principal: Principal,
         @RequestParam(defaultValue = "50") limit: Int,
@@ -87,7 +87,7 @@ class NotificationController(
     }
 
     @PostMapping("/inbox/{id}/read")
-    @Requires(PERMISSION, resource = ResourceTypes.SELF)
+    @Requires("account.manage", resource = ResourceTypes.SELF)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun markRead(
         principal: Principal,
@@ -99,7 +99,6 @@ class NotificationController(
     private fun idOf(id: String): UUID = runCatching { UUID.fromString(id) }.getOrNull() ?: throw NotFoundException()
 
     private companion object {
-        const val PERMISSION = "account.manage"
         const val MAX_LIMIT = 100
     }
 }

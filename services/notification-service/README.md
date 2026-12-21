@@ -88,9 +88,7 @@ empty switches lookups off) and `NOTIFICATION_SERVICE_CLIENT_SECRET` (the same v
 default is refused behind an https issuer).
 
 Not done yet: phone numbers (identity-service has none, so SMS and Viber are skipped as `no_phone`), a chosen SMS and Viber vendor (the `http` provider is generic), a relay from the chosen provider's bounce format to the neutral webhook, the deployment's token
-key secret and flag setting, the preferences in the M14 export, and the line `'notification.yaml'` in
-`scripts/contract-permissions.mjs` `KOTLIN_SOURCES` so `pnpm contracts:check` compares the contract with the
-controllers.
+key secret and flag setting, and the preferences in the M14 export.
 
 ## Preferences per person (AF20)
 
