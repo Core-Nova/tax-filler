@@ -250,6 +250,21 @@ describe('triage inbox lists (AF37)', () => {
     expect(paths).toContain('/v1/triage-items?status=waiting&limit=10');
     expect(paths).toContain('/v1/triage-items?overdue=true&limit=10');
   });
+
+  it('triage of one client: every list asks the service with the client, a bad id is 400, nothing else passes', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['conversation GET /v1/triage-items'] = { status: 200, body: page([]) };
+    expect((await get(`/api/firm/v1/triage?client=${CLIENT}&evil=1`)).statusCode).toBe(200);
+    const paths = ctx.upstream.seen.map((s) => s.call.path);
+    expect(paths).toHaveLength(5);
+    expect(paths).toContain(`/v1/triage-items?status=new&client=${CLIENT}&limit=10`);
+    expect(paths).toContain(`/v1/triage-items?overdue=true&client=${CLIENT}&limit=10`);
+    expect(paths.every((p) => p.includes(`client=${CLIENT}`) && !p.includes('evil'))).toBe(true);
+    const before = ctx.upstream.seen.length;
+    const bad = await get('/api/firm/v1/triage?client=not-a-uuid');
+    expect(bad.statusCode).toBe(400);
+    expect(ctx.upstream.seen).toHaveLength(before);
+  });
 });
 
 interface Body {

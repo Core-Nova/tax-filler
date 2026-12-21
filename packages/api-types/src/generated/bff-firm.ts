@@ -36,7 +36,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The triage inbox with counts */
+        /**
+         * The triage inbox with counts
+         * @description With `client` every list (and its count) is that client group's own: the filter is conversation-service's `client` parameter of `GET /v1/triage-items`, never applied over a page here. A conversation thread is read with the generic `GET /api/firm/v1/threads/{id}` (`/api/firm/v1/{records}/{id}`): the member's own token, so a restricted client, another firm's thread or a deleted one is that route's 404.
+         */
         get: operations["firmTriage"];
         put?: never;
         post?: never;
@@ -3028,6 +3031,23 @@ export interface components {
          * @enum {string}
          */
         LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected";
+        /** @description A 429 from the invoice reminder route; no personal data */
+        ReminderRateLimitedProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "reminder_rate_limited";
+            /**
+             * Format: date-time
+             * @description When a reminder of this invoice is allowed again
+             */
+            nextAllowedAt: string;
+            /** @description The same as a wait in whole seconds, rounded up */
+            retryAfterSeconds: number;
+            /**
+             * @description Too soon after the last reminder, or the cap in the rolling period is reached
+             * @enum {string}
+             */
+            reason: "interval" | "cap";
+        };
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
@@ -4947,7 +4967,10 @@ export interface operations {
     };
     firmTriage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Client group id */
+                client?: string;
+            };
             header?: {
                 /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
                 "Accept-Language"?: components["parameters"]["AcceptLanguage"];
@@ -4966,6 +4989,7 @@ export interface operations {
                     "application/json": components["schemas"]["Screen"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -8205,6 +8229,19 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /**
+             * @description `reminder_rate_limited`: the client was reminded too recently (`reason: interval`) or too often
+             *     (`reason: cap`). Passed on from billing-service unchanged; the limits are its configuration, so a client
+             *     never prints them. `nextAllowedAt` says when a reminder may go out again.
+             */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ReminderRateLimitedProblem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -435,6 +435,56 @@ describe('thread states (AF13)', () => {
   });
 });
 
+describe('one thread by id (deep link of the inbox)', () => {
+  it('relays the read with the member token and labels the thread', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['conversation GET /v1/threads/' + JOB] = {
+      status: 200,
+      body: envelope('thread', 'open'),
+    };
+    const res = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/threads/${JOB}`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({
+      service: 'conversation',
+      token: memberToken,
+      call: { method: 'GET', path: `/v1/threads/${JOB}` },
+    });
+  });
+
+  it('answers the 404 of the service (restricted client, other firm, deleted) as it is, and refuses a bad id before calling', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['conversation GET /v1/threads/' + JOB] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    const gone = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/threads/${JOB}`,
+      headers: { cookie },
+    });
+    expect(gone.statusCode).toBe(404);
+    expect(gone.json().code).toBe('not_found');
+    const before = ctx.upstream.seen.length;
+    const bad = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/firm/v1/threads/not-a-uuid',
+      headers: { cookie },
+    });
+    expect(bad.statusCode).toBe(404);
+    expect(ctx.upstream.seen).toHaveLength(before);
+  });
+
+  it('is refused without a session', async () => {
+    ctx = await firmApp();
+    const res = await ctx.app.inject({ method: 'GET', url: `/api/firm/v1/threads/${JOB}` });
+    expect(res.statusCode).toBe(401);
+  });
+});
+
 describe('firm record routes: validation, CSRF and service failures (AX13)', () => {
   it('validates shapes before calling anyone', async () => {
     ctx = await firmApp();

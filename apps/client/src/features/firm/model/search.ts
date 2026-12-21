@@ -1,3 +1,4 @@
+import { inboxHref } from './inbox';
 import type { FirmSearchResult } from '@taxfiller/api-types';
 import { openableType } from '../../../api/openableTypes';
 
@@ -14,15 +15,13 @@ export function canSearch(text: string): boolean {
 type Hit = FirmSearchResult['items'][number];
 
 /**
- * Where a hit opens: a client opens its overview, a conversation thread the inbox of its client (a thread has no
- * screen of its own: the BFF has no `GET /threads/{id}` and the inbox takes no thread id), other records their own
+ * Where a hit opens: a client opens its overview, a conversation thread the inbox with that thread opened and filtered
+ * to its client (`/firm/inbox?thread=<id>&client=<id>`; a thread has no screen of its own), other records their own
  * screen; null when the phone has none.
  */
 export function hitPath(hit: Hit): string | null {
   if (hit.type === 'clients') return `/firm/clients/${hit.id}`;
-  if (hit.type === 'threads') {
-    return hit.clientId ? `/firm/inbox?client=${encodeURIComponent(hit.clientId)}` : '/firm/inbox';
-  }
+  if (hit.type === 'threads') return inboxHref({ thread: hit.id, client: hit.clientId });
   return openableType(hit.type) ? `/firm/record/${hit.type}/${hit.id}` : null;
 }
 

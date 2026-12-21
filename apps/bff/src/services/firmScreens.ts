@@ -249,12 +249,17 @@ function listPart(
 }
 
 /** One list of the triage inbox (conversation-service). */
-function triagePart(key: string, params: Record<string, string>, language: Language): ScreenPart {
+function triagePart(
+  key: string,
+  params: Record<string, string>,
+  language: Language,
+  client?: string,
+): ScreenPart {
   return listPart(
     key,
     'conversation',
     'triage-items',
-    { ...params, limit: SECTION_LIMIT },
+    { ...params, ...(client ? { client } : {}), limit: SECTION_LIMIT },
     language,
   );
 }
@@ -309,15 +314,16 @@ export class FirmScreenService {
     return { ok: true, value: partial.length > 0 ? { sections, partial } : { sections } };
   }
 
-  async triage(caller: FirmCaller): Promise<ScreenOutcome<Screen>> {
+  /** The triage lists; with `client` every list is that client group's own (the service filters, never the app). */
+  async triage(caller: FirmCaller, client?: string): Promise<ScreenOutcome<Screen>> {
     const { memberId } = caller.claims;
     const { language } = caller;
     return this.screen(caller.token, [
-      { ...triagePart('new', { status: 'new' }, language), primary: true },
-      triagePart('assigned-to-me', { status: 'assigned', assignee: memberId }, language),
-      triagePart('snoozed', { status: 'snoozed' }, language),
-      triagePart('waiting', { status: 'waiting' }, language),
-      triagePart('overdue', { overdue: 'true' }, language),
+      { ...triagePart('new', { status: 'new' }, language, client), primary: true },
+      triagePart('assigned-to-me', { status: 'assigned', assignee: memberId }, language, client),
+      triagePart('snoozed', { status: 'snoozed' }, language, client),
+      triagePart('waiting', { status: 'waiting' }, language, client),
+      triagePart('overdue', { overdue: 'true' }, language, client),
     ]);
   }
 

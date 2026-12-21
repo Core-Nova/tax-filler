@@ -9,10 +9,10 @@ import { commandBody, quickRequest } from '../model/triage';
 export type InboxNotice = 'failed' | 'changed' | null;
 
 /** The inbox: the triage lists, and the quick actions run through the record routes (assign, snooze, done). */
-export function useInbox(now: () => Date = () => new Date()) {
+export function useInbox(clientId?: string, now: () => Date = () => new Date()) {
   const { api, me } = useFirm();
   const { lang } = useI18n();
-  const { state, reload } = useLoad(() => api.triage(), lang);
+  const { state, reload } = useLoad(() => api.triage(clientId), `${lang}|${clientId ?? ''}`);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<InboxNotice>(null);
   const clock = useRef(now);

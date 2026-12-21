@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   IfMatch,
   PlannerQuery,
+  TriageQuery,
   RecordBody,
   RecordIdParams,
   ReportParams,
@@ -70,9 +71,11 @@ function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
     sendScreen(req, reply, await screens.today(callerOf(req))),
   );
 
-  app.get('/api/firm/v1/triage', async (req, reply) =>
-    sendScreen(req, reply, await screens.triage(callerOf(req))),
-  );
+  app.get('/api/firm/v1/triage', async (req, reply) => {
+    const query = TriageQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    return sendScreen(req, reply, await screens.triage(callerOf(req), query.data.client));
+  });
 
   app.get('/api/firm/v1/planner', async (req, reply) => {
     const query = PlannerQuery.safeParse(req.query);

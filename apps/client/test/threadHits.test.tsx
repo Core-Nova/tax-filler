@@ -99,17 +99,17 @@ describe('conversation thread hits (AX12 follow-up)', () => {
     expect(text).not.toContain(OTHER.slice(0, 8));
   });
 
-  it('opens the inbox of its client on press and on Enter', async () => {
+  it('opens the thread in the inbox, filtered to its client, on press and on Enter', async () => {
     open();
     await waitFor(() => dom.getByTestId(`hit-${T_OPEN}`));
     fireEvent.click(dom.getByTestId(`hit-${T_OPEN}`));
-    expect(router.push).toHaveBeenCalledWith(`/firm/inbox?client=${CLIENT}`);
+    expect(router.push).toHaveBeenCalledWith(`/firm/inbox?thread=${T_OPEN}&client=${CLIENT}`);
 
     fireEvent.keyDown(document, { key: 'k', metaKey: true });
     fireEvent.change(input(), { target: { value: 'Sample' } });
     await waitFor(() => dom.getByTestId(`hit-${T_OPEN}`));
     fireEvent.keyDown(input(), { key: 'Enter' });
-    expect(router.push).toHaveBeenLastCalledWith(`/firm/inbox?client=${CLIENT}`);
+    expect(router.push).toHaveBeenLastCalledWith(`/firm/inbox?thread=${T_OPEN}&client=${CLIENT}`);
   });
 
   it('takes the name from a client hit of the same answer without asking the directory', async () => {
@@ -134,9 +134,11 @@ describe('conversation thread hits (AX12 follow-up)', () => {
 });
 
 describe('thread hits (model)', () => {
-  it('opens the inbox of the client, or the plain inbox when the hit has no client', () => {
-    expect(hitPath(thread(T_OPEN, CLIENT, 'open'))).toBe(`/firm/inbox?client=${CLIENT}`);
-    expect(hitPath(thread(T_OPEN, undefined, 'open'))).toBe('/firm/inbox');
+  it('opens the thread with its client, or the thread alone when the hit has no client', () => {
+    expect(hitPath(thread(T_OPEN, CLIENT, 'open'))).toBe(
+      `/firm/inbox?thread=${T_OPEN}&client=${CLIENT}`,
+    );
+    expect(hitPath(thread(T_OPEN, undefined, 'open'))).toBe(`/firm/inbox?thread=${T_OPEN}`);
   });
 
   it('builds a go entry with the label alone when no name is given', () => {
@@ -145,7 +147,10 @@ describe('thread hits (model)', () => {
     });
     expect(entry.label).toBe('Conversation');
     expect(entry.detail).toBe('Conversation · Open');
-    expect(entry.action).toEqual({ kind: 'go', href: `/firm/inbox?client=${CLIENT}` });
+    expect(entry.action).toEqual({
+      kind: 'go',
+      href: `/firm/inbox?thread=${T_OPEN}&client=${CLIENT}`,
+    });
   });
 
   it('reads client names from the client hits only', () => {

@@ -145,6 +145,9 @@ export const IfMatch = z.string().regex(/^(W\/)?"?\d{1,10}"?$/);
 /** A client-made UUID (the services key their idempotency records on it). */
 export const IdempotencyKey = Uuid;
 
+/** The triage inbox of one client group (`?client=`); nothing else is passed on. */
+export const TriageQuery = z.object({ client: Uuid.optional() });
+
 export const PlannerQuery = z.object({
   week: z
     .string()

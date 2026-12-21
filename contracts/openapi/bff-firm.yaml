@@ -97,15 +97,19 @@ paths:
       tags: [firm-screens]
       operationId: firmTriage
       summary: 'The triage inbox with counts'
+      description: |
+        With `client` every list (and its count) is that client group's own: the filter is conversation-service's `client` parameter of `GET /v1/triage-items`, never applied over a page here. A conversation thread is read with the generic `GET /api/firm/v1/threads/{id}` (`/api/firm/v1/{records}/{id}`): the member's own token, so a restricted client, another firm's thread or a deleted one is that route's 404.
       x-permission: triage.manage
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The screen
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Screen' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2487,6 +2491,14 @@ paths:
       responses:
         '202': { description: Reminder requested }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: |
+            `reminder_rate_limited`: the client was reminded too recently (`reason: interval`) or too often
+            (`reason: cap`). Passed on from billing-service unchanged; the limits are its configuration, so a client
+            never prints them. `nextAllowedAt` says when a reminder may go out again.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ReminderRateLimitedProblem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4755,6 +4767,17 @@ components:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
       enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected]
+    ReminderRateLimitedProblem:
+      description: A 429 from the invoice reminder route; no personal data
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [nextAllowedAt, retryAfterSeconds, reason]
+          properties:
+            code: { type: string, enum: [reminder_rate_limited] }
+            nextAllowedAt: { type: string, format: date-time, description: When a reminder of this invoice is allowed again }
+            retryAfterSeconds: { type: integer, description: 'The same as a wait in whole seconds, rounded up' }
+            reason: { type: string, enum: [interval, cap], description: 'Too soon after the last reminder, or the cap in the rolling period is reached' }
     ConflictProblem:
       description: A 409
       allOf:

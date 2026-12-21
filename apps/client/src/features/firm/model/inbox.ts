@@ -93,3 +93,28 @@ export function isFiled(item: RecordEnvelope): boolean {
 export function offers(item: RecordEnvelope, key: string): RecordAction | undefined {
   return item.lock ? undefined : item.actions.find((a) => a.key === key);
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A route parameter that is one id (a UUID), or undefined: a malformed or repeated value is no filter. */
+export function idParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' && UUID.test(value) ? value : undefined;
+}
+
+/** What the inbox address names: a client to filter by and a conversation thread to open. */
+export interface InboxFocus {
+  // explicit `undefined`: a part that is cleared is passed as undefined (exactOptionalPropertyTypes)
+  // eslint-disable-next-line sonarjs/no-redundant-optional
+  client?: string | undefined;
+  // eslint-disable-next-line sonarjs/no-redundant-optional
+  thread?: string | undefined;
+}
+
+/** The inbox address for a focus (`/firm/inbox`, then `?thread=` and `?client=` when set). */
+export function inboxHref(focus: InboxFocus): string {
+  const params = new URLSearchParams();
+  if (focus.thread) params.set('thread', focus.thread);
+  if (focus.client) params.set('client', focus.client);
+  const query = params.toString();
+  return query ? `/firm/inbox?${query}` : '/firm/inbox';
+}

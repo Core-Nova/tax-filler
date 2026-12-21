@@ -17,13 +17,24 @@ import { useOpenRecord } from '../hooks/useOpenRecord';
  * and by when, unread for me with a mark read or unread button, the entity tags as chips, and the attachments as links
  * to the filed documents. Shows nothing while the firm's thread states are off.
  */
-export function ThreadStatesSection({ item }: { item: RecordEnvelope }) {
+export function ThreadStatesSection({ item }: Readonly<{ item: RecordEnvelope }>) {
+  const clientId = (item.data as { clientId?: string }).clientId;
+  return <ThreadStatesView threadId={threadOf(item)} clientId={clientId} />;
+}
+
+/** The same states for a thread named by id (the inbox pane of a deep link). */
+export function ThreadStatesView({
+  threadId,
+  clientId,
+}: Readonly<{
+  threadId: string | undefined;
+  clientId: string | undefined;
+}>) {
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
   const openRecord = useOpenRecord();
-  const clientId = (item.data as { clientId?: string }).clientId;
-  const view = useThreadStates(threadOf(item), clientId);
+  const view = useThreadStates(threadId, clientId);
   const { states } = view;
   if (!states) return null;
   const due = states.replyDueAt

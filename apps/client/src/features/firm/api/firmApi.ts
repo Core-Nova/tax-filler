@@ -125,7 +125,8 @@ export interface FirmApi {
   today(): Promise<FirmScreen>;
   /** AF05: what the cover took of my tasks and inbox while I was away (`summary` null: nothing to hand back). */
   handBack(): Promise<FirmHandBack>;
-  triage(): Promise<FirmScreen>;
+  /** The triage lists; with `client` each is that client group's own (the service filters). */
+  triage(client?: string): Promise<FirmScreen>;
   planner(week?: string): Promise<FirmScreen>;
   search(q: string): Promise<FirmSearchResult>;
   clientOverview(id: string): Promise<FirmScreen>;
@@ -421,8 +422,9 @@ export class HttpFirmApi implements FirmApi {
     return this.read<FirmHandBack>('/hand-back');
   }
 
-  triage() {
-    return this.read<FirmScreen>('/triage');
+  triage(client?: string) {
+    const query = client ? `?client=${seg(client)}` : '';
+    return this.read<FirmScreen>(`/triage${query}`);
   }
 
   planner(week?: string) {

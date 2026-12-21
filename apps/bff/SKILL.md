@@ -713,6 +713,11 @@ Passed through to conversation-service with the member's token, no state of its 
 (assign, wait, snooze, done, file, priority, to-task; `If-Match`, the body is the command's input; the service decides
 `not_a_member`, 404 for `wait` while `firm.inbox_tools` is off), `GET`/`PUT /inbox/settings` (404 while off), the
 `overdue=true` list filter and the `waiting` and `overdue` lists of the `triage` screen (empty when the tools are off).
+`GET /api/firm/v1/triage?client=<uuid>` (UUID or 400) gives every list of the screen for one client group: the BFF
+passes `client` to conversation-service's `GET /v1/triage-items` and the counts are the service's. One thread is read
+with the generic `GET /api/firm/v1/threads/{id}` (the member's own token, a bad id is 404 before any call, the service's
+404 for a restricted client, another firm's or a deleted thread comes back unchanged); the inbox deep link `?thread=`
+uses it. Tests `firmScreens`, `firmRecords`.
 Comments on `conversation:triage-item:{id}` (existing `/comments`) are the internal notes; canned replies are the
 `templates` list with `kind=snippet`. Tests `firmRecords`, `firmScreens`, `firmWork`.
 
@@ -928,3 +933,9 @@ Tests: `entityRetention.test.ts`.
   its code (added to the relayed 503 codes in `problem.ts`); other 5xx are 502. No reference, name or account is handled:
   billing never returns them. The flag is `client: true`. Contract: `contracts/openapi/bff-firm.yaml`.
   Tests: `test/firmStatementMatching.test.ts`.
+- **Invoice reminder (AX10 follow-up).** `POST /api/firm/v1/invoices/:id/remind` (`routes/firmParts.ts`) passes billing's
+  `POST /v1/invoices/{id}/remind` on through `passThrough`: 202 as it is, and billing's 429 `reminder_rate_limited` with its
+  problem body unchanged (`nextAllowedAt`, `retryAfterSeconds`, `reason` = `interval` or `cap`; the limits are billing's
+  configuration, so no number is written here or in the app). The relay keeps the body of any 4xx that has a string `code`,
+  so nothing is stripped and no BFF rate-limit answer replaces it; no `Retry-After` header is added. Contract:
+  `ReminderRateLimitedProblem` in `bff-firm.yaml`. Tests: `test/firmParts.test.ts` ("a refused invoice reminder").

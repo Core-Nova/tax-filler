@@ -131,6 +131,26 @@ your message." in Bulgarian or English; `awayLine` takes first names when a scre
 generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
 `portal.away.*` (`portalMessages.ts`). A read-only member cannot be named as cover (identity-service, 400 `cover_read_only`). Tests: `absenceCover.test.tsx`.
 
+## Inbox deep links (`?client=`, `?thread=`; AX12 follow-up)
+
+`app/firm/inbox.tsx` reads `client` and `thread` (`idParam`: only a UUID counts, anything else is no filter) and hands them to
+`InboxScreen` as props; it writes changes with `router.replace(toHref(inboxHref(focus)))`. The Inbox lists the firm's triage
+items (inbound mail), not threads, so:
+
+- `?client=<id>` (also the rail's Message button): `api.triage(client)` = `GET /api/firm/v1/triage?client=`, every list and
+  its count is that client group's own (the BFF passes `client` to conversation-service's triage list: no filtering over a
+  page here). A chip `inbox-client-filter` ("Client: name", name from `api.get('clients', id)`, "selected client" while it
+  loads or when it cannot be read; spoken "Remove the client filter for <name>") clears the parameter.
+- `?thread=<id>` : `useThreadFocus` reads `GET /api/firm/v1/threads/{id}` (the generic record read, member's own token) and
+  `InboxThreadPane` shows the conversation (`ThreadStatesView`: who owes the answer, unread and mark read, entities,
+  attachments; a plain line while `firm.thread_states` is off) with a close button (`inbox-thread-close`). From the tablet
+  breakpoint it sits beside the list (380 px); on a phone it replaces the list and closing returns to it. The pane does not
+  depend on the list page: the thread is read by id. Any failed read (404 deleted, restricted client, other firm) shows
+  the line `inbox-thread-unavailable` ("This conversation is not available.") above the normal inbox, no error screen.
+- The pane is not a message reader: a thread's messages are read through the item that holds it (the reply flow); only
+  the states and attachments show. Text `i18n/firmInboxMessages.ts` (`firm.inbox.filter.*`, `firm.inbox.thread.*`). Tests
+  `test/inboxDeepLink.test.tsx`, `test/threadHits.test.tsx`.
+
 ## Firm inbox tools (AF37)
 
 The inbox (`InboxScreen`) asks `GET /inbox/settings` once: an answer means the firm's tools are on (a 404 keeps the plain
@@ -1124,12 +1144,10 @@ Not changed, for the owner:
   id), options are `role="option"` with `aria-selected`, groups are labelled `group`s, the overlay is a `dialog`, and a
   polite status line gives the result count. Focus stays in the field (the options are not tab stops of their own).
 - Conversation thread hits (AX12, server flag `firm.conversation_search`): type `threads`, a fixed label (never a subject),
-  `clientId`, state `open|archived`. A thread has no screen or address of its own (the BFF has no `GET /threads/{id}`,
-  the inbox takes only `?client=`), so the hit opens `/firm/inbox?client=<clientId>` (the plain inbox without a client),
-  like the rail's Message button. Line one is the type word and the client's name (`useClientNames`: a client hit of the
+  `clientId`, state `open|archived`. A thread has no screen of its own: the hit opens
+  `/firm/inbox?thread=<id>&client=<clientId>` (`inboxHref`; without a client `?thread=` alone), see "Inbox deep links" below. Line one is the type word and the client's name (`useClientNames`: a client hit of the
   same answer first, else one `list clients` call, only when a thread hit needs it); an unknown client leaves the word
-  alone. Line two: type word and `Open`/`Archived` (`firm.search.thread.*`). `test/threadHits.test.tsx`. A thread-level
-  deep link would need `GET /api/firm/v1/threads/{id}` plus an inbox `?thread=` parameter.
+  alone. Line two: type word and `Open`/`Archived` (`firm.search.thread.*`). `test/threadHits.test.tsx`.
 - The client portal (`app/portal`, `features/portal`) never renders `SearchHost`: no palette and no firm search there
   (`test/commandPalette.test.tsx` scans the sources). Text: `i18n/paletteMessages.ts`. No new BFF routes.
 
@@ -1271,6 +1289,14 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
   never added across currencies; credit notes and credited invoices are in All only). One read of the first 100 invoices
   feeds the chips and the list (`RecordList` `head` may be a function of the records read). The old server-side status
   filter is replaced by this client-side one.
+- **Reminding about an invoice** (`remind-<id>` in `PaymentBox`, `components/BillingForms.tsx`): 202 reloads the list. The
+  429 `reminder_rate_limited` is no failure: `ApiError.details` carries the problem's members, `reminderRefusal`
+  (`model/billing.ts`) reads `reason` and `nextAllowedAt`, and the box keeps one caption `remind-limited-<id>` under the buttons
+  (interval: "A reminder was already sent. The next one can go out after <date and time>"; cap: "This client has had the most
+  reminders allowed for now. ..."; a missing or unreadable time, or an unknown reason, gives the generic "A reminder cannot go
+  out just now. Try again later."). The time is `formatDateTime` (Europe/Sofia, `dd.mm.yyyy HH:MM` bg, `dd/mm/yyyy HH:MM` en);
+  the limits themselves are never printed. The line stays until the next press that goes through or the screen is left; no
+  countdown and no screen notice. Any other error keeps the generic notice. Tests: `test/firmReminderRefusal.test.tsx`.
 - Tab contents use cards that exist: profile = firm settings summary; team = weekly hours + link to Team; timesheets = time
   rates card + link to Time; inboxes = firm e-mail card; notifications = firm defaults + link to the member's own
   notifications; portal = portal branding + link to the access log; Unbilled work = extra work list; Payment rules =
