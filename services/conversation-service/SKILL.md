@@ -108,6 +108,18 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   status, assignee, client group) whenever a command or the snooze sweep changes a triage item's status, assignee or
   client group, and the command `notify.requested` (stream `NOTIFY`) per comment with new
   mentions. Ids and codes only. Access decision records (`audit.decision.v1`) use the same outbox.
+- **Search feed** (AX12, `ThreadSearchFeed`, flag `firm.conversation_search`, default off, read per firm through the flag
+  client; `firm.conversation` must be on too, or no route or webhook writes anything). A thread tells the firm search
+  (`search.doc.upserted.v1` / `.removed.v1`, stream `SEARCH`, same outbox and same `SearchDocChanged` as practice, work,
+  billing and document-service) that it exists: `docType` `thread`, `docId`, `clientId`, `state` (`open`, `archived`) and
+  the fixed neutral label `Conversation`. The subject is sealed, so there is no safe title: threads are indexed by kind
+  and client group only. Upserted when a thread is first filed to a client group (new chat thread, inbound mail from a
+  matched client, `file`) and when its client group or state changes (`archive`, `reopen`, a message that reopens it);
+  removed when a thread is deleted (never happens today, the code is there). An unfiled thread is not announced (no
+  client yet, so no restriction could hide it). Messages, comments (team notes), triage items, addresses, bodies and
+  counters are never announced; the entry always carries the client group, so insights-service shows a restricted
+  client's thread to its members only. Tests `ThreadSearchFeedTest`, `ThreadSearchFeedOffTest`,
+  `ThreadSearchFeedContractTest` (the full event schema).
 - **Client feedback** (AF43, flag `firm.feedback`, default off, read per firm). A portal contact is asked for a one-tap
   rating 1 to 5 (five taps; thumbs would give the reports no average) with an optional comment of at most 500 characters.
   Requests (`feedback`, V5) are made inside this service: from `work.job.status_changed.v1` to `filed` (durable

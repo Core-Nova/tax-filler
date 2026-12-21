@@ -64,7 +64,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
   events name `preparerId`, `reviewerId` and `due`, and its timesheet events `minutes`, since AX12 (additive, version 1);
   a job event from before keeps what the row had. Since slice B also identity absence set (and, AF05, removed); work job planned (new job,
   due date or budget changed) and time entry changed; conversation triage item created/changed; the search feed
-  upserted/removed (no producer yet).
+  upserted/removed.
 - **Triage** comes from `conversation.triage.item_created.v1` and `conversation.triage.item_changed.v1` (AX12: every
   change of status, assignee or client group, from commands and the snooze sweep).
 - **Rebuild.** `RebuildService` replays every subscribed subject from the start of its stream (an ephemeral pull
@@ -143,7 +143,7 @@ bring them back.
 **Names in search (decision).** `search_doc` is the one place insights keeps names. It is fed by the search feed
 `search.doc.upserted.v1` / `.removed.v1` (libs/messaging `SearchEvents`, stream `SEARCH`), whose `label` is the name or
 number exactly as its source shows it unsealed in its own lists: a field the source seals at rest (a conversation's
-subject and sender, an AML file's owners and answers) is never sent and so can never be searched. practice-service (client, entity, contact as `person`), work-service (job), billing-service (invoice, by number) and document-service (file, by name) publish it (AX12 follow-up); a source that is down
+subject and sender, an AML file's owners and answers) is never sent and so can never be searched. practice-service (client, entity, contact as `person`), work-service (job), billing-service (invoice, by number), document-service (file, by name) and conversation-service (thread) publish it (AX12 follow-up); a conversation thread has no label of its own (its subject is sealed), so it is announced as type `thread` with the fixed neutral label `Conversation`, its client group and its state (`open`, `archived`), behind conversation-service's flag `firm.conversation_search`; the hit carries `clientId`, so the app shows the client's name next to the label and opens the thread of that client, and no message content is ever in the index; a source that is down
 leaves its records unsearchable until it announces them again. The stream keeps 30 days like
 the other firm events: a rebuild keeps what it no longer holds.
 

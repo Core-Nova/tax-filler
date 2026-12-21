@@ -136,4 +136,23 @@ class PlannerAndSearchTest : InsightsTestBase() {
         search(partner, "q=ab&type=planet").code shouldBe "invalid_type"
         search(partner, "q=ab&limit=99").code shouldBe "invalid_limit"
     }
+
+    @Test
+    fun `a conversation thread is found by its neutral label with its client, and a restricted client's thread only by its members`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val hidden = someone()
+        val open = indexed(firm, "thread", "Conversation", client)
+        val secret = indexed(firm, "thread", "Conversation", hidden)
+        restrict(firm, hidden, partner.sub)
+
+        val found = search(partner, "q=conversation&type=thread")
+        found.status shouldBe 200
+        ids(found).toSet() shouldBe setOf(open, secret)
+        found.body!!["items"].first { it["id"].asText() == open }["clientId"].asText() shouldBe client
+        ids(search(accountant(firm), "q=conversation")) shouldContainExactly listOf(open)
+        indexed(firm, "thread", null, hidden, secret)
+        ids(search(partner, "q=conversation")) shouldContainExactly listOf(open)
+    }
 }

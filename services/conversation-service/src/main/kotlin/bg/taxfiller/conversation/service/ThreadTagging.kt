@@ -23,6 +23,7 @@ import java.util.UUID
 class ThreadTagging(
     private val store: RecordStore,
     private val clock: Clock,
+    private val feed: ThreadSearchFeed,
     private val filer: AttachmentFiler = AttachmentFiler { _, _ -> null },
 ) {
     fun tag(
@@ -43,10 +44,9 @@ class ThreadTagging(
         val changes = MergePatch.changedFields(thread.data, data)
         if (changes.isEmpty() && thread.clientId == item.clientId) return
         val now = clock.instant()
-        store.writer.update(
-            ThreadKind.table,
-            store.rows.toRow(thread.copy(clientId = item.clientId, version = thread.version + 1, data = data, updatedAt = now)),
-        )
+        val filed = thread.copy(clientId = item.clientId, version = thread.version + 1, data = data, updatedAt = now)
+        store.writer.update(ThreadKind.table, store.rows.toRow(filed))
+        feed.changed(caller.actorId, thread, filed)
         store.activity.add(
             RecordRef(caller.firmId, ThreadKind.type, thread.id),
             HistoryLine(now, caller.actorId, HistoryKind.EDITED, changes = changes),

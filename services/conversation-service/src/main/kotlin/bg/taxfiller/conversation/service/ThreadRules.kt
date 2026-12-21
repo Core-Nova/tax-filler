@@ -21,6 +21,7 @@ import java.util.UUID
  */
 class ThreadRules(
     private val sealed: SealedFields,
+    private val feed: ThreadSearchFeed,
 ) : RecordRules {
     override val type = ThreadKind.type
 
@@ -38,6 +39,9 @@ class ThreadRules(
     }
 
     override fun clientIdOf(draft: Draft): UUID? = draft.before?.clientId
+
+    /** The firm search hears of a thread whose client group or state changed (AX12; a subject is never sent). */
+    override fun saved(change: RecordChange) = feed.changed(change.caller.actorId, change.before, change.after)
 }
 
 /**
@@ -71,6 +75,7 @@ class MessageRules(
 class ThreadCounters(
     private val store: RecordStore,
     private val clock: Clock,
+    private val feed: ThreadSearchFeed,
 ) {
     fun messageAdded(
         caller: Caller,
@@ -98,6 +103,7 @@ class ThreadCounters(
                 HistoryLine(now, caller.actorId, HistoryKind.SYSTEM, changes = changes)
             }
         store.activity.add(RecordRef(caller.firmId, ThreadKind.type, thread.id), line)
+        feed.changed(caller.actorId, thread, updated)
         return updated
     }
 
@@ -129,6 +135,7 @@ class ThreadCounters(
         val thread = StoredRecord(UUID.randomUUID(), caller.firmId, clientId, 1, ThreadKind.initialStatus, data, now, now)
         store.writer.insert(ThreadKind.table, store.rows.toRow(thread))
         store.activity.add(RecordRef(caller.firmId, ThreadKind.type, thread.id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
+        feed.changed(caller.actorId, null, thread)
         return thread
     }
 }

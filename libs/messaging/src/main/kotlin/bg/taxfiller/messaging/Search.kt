@@ -10,8 +10,8 @@ import java.util.UUID
  * what one of its records is called, so the global search (Ctrl+K) can find it. Stream `SEARCH`, subjects `search.>`,
  * kept 30 days like the other firm events. The one firm channel that carries names: [SearchDocChanged.label] is the
  * name or number exactly as the source shows it unsealed in its own lists; a field the source seals at rest (a
- * conversation subject, an AML file's owners) is never sent. Design: no producer is built yet (each source adds its
- * own when it opts in); insights-service already consumes it.
+ * conversation subject, an AML file's owners) is never sent, so a conversation thread is announced by a fixed neutral
+ * label only. Each source adds its producer when it opts in; insights-service consumes it.
  */
 object SearchEvents {
     const val STREAM = "SEARCH"
@@ -24,7 +24,7 @@ object SearchEvents {
 
 /**
  * Payload of `search.doc.upserted.v1` and `search.doc.removed.v1`: record [docId] of type [docType] (`client`,
- * `entity`, `person`, `job`, `file`, `invoice`), its client group (null for the firm's own records), its state code
+ * `entity`, `person`, `job`, `file`, `invoice`, `thread`), its client group (null for the firm's own records), its state code
  * and its [label] (upserted only; at most 200 characters). Removed: the record was deleted or erased, so the index
  * forgets it.
  */

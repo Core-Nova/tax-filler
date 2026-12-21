@@ -609,7 +609,7 @@ components:
         endsAt: { type: string, format: date-time, description: 'Meetings only: when it ends, if the event names an end' }
     SearchType:
       type: string
-      enum: [client, entity, person, job, file, invoice]
+      enum: [client, entity, person, job, file, invoice, thread]
     SearchResults:
       type: object
       required: [items]

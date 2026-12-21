@@ -51,6 +51,7 @@ data class InboundEffects(
 data class InboundHooks(
     val cover: CoverHooks,
     val replies: InboundReplies = InboundReplies.NONE,
+    val threads: ThreadSearchFeed,
 )
 
 /** Told, in the firm's transaction, that an inbound message joined [threadId] answering the Message-IDs [answers] (AX08). */
@@ -199,7 +200,9 @@ class InboundMailService(
             data.put(LAST_MESSAGE_AT, mail.receivedAt.toString())
             ThreadWaiting.messageAdded(data, mail.receivedAt, incoming = true)
             mail.subject?.takeIf { it.isNotBlank() }?.let { data.put(ThreadKind.SUBJECT_INDEX, effects.sealed.textIndex(it)) }
-            return insert(system, NewRecord(ThreadKind, hint.match?.clientId, data, mapOf(SUBJECT to mail.subject)), now)
+            val thread = insert(system, NewRecord(ThreadKind, hint.match?.clientId, data, mapOf(SUBJECT to mail.subject)), now)
+            effects.hooks.threads.changed(null, null, thread)
+            return thread
         }
         val data = existing.data.deepCopy()
         data.put(MESSAGE_COUNT, data.path(MESSAGE_COUNT).asInt(0) + 1)

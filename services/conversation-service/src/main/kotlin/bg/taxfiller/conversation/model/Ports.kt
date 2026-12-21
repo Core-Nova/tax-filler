@@ -41,6 +41,9 @@ fun interface FeatureFlags {
         /** Thread states (AF13): unread per member, who owes the next answer, response-time target; off, none of them exist. */
         const val THREAD_STATES = "firm.thread_states"
 
+        /** Threads in the firm search (AX12): a thread announces its kind, client group and state to the search feed; off, none is sent. */
+        const val CONVERSATION_SEARCH = "firm.conversation_search"
+
         /** Firm e-mail in and out (AF14): firm address and custom domain, raw inbound mail, attachments filed, threaded replies. */
         const val MAIL = "firm.mail"
 

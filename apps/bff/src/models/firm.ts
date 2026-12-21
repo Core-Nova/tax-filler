@@ -42,6 +42,7 @@ export const SEARCH_TYPES: Record<SearchType, RecordType> = {
   job: 'jobs',
   file: 'files',
   invoice: 'invoices',
+  thread: 'threads',
 };
 
 /** The record type whose copy labels a planner item's state. */

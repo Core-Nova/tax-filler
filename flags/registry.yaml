@@ -360,6 +360,19 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AX12): conversation threads in the global search (Ctrl+K). On for a firm: conversation-service tells
+  # the search feed (`search.doc.upserted.v1` / `.removed.v1`, docType `thread`) that a thread of a client group exists,
+  # with a fixed neutral label, the client group and its state (open, archived); never a subject, address or text. Read by
+  # conversation-service (CONVERSATION_FLAGS_ENABLED) and, for the search itself, insights-service (`firm.insights`).
+  # Targeting key is the firm.
+  firm.conversation_search:
+    description: Conversation threads in the global search - each thread of a client is found by kind and client, never by subject or text
+    owner: conversation
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF14): e-mail in and out. On for a firm: conversation-service gives it an address on our mail domain
   # (`<slug>@<CONVERSATION_FIRM_MAIL_DOMAIN>`, optionally a custom domain with SPF/DKIM/DMARC records it verifies by DNS),
   # takes raw incoming mail (Mailpit in development, a signed relay webhook elsewhere) into threads by

@@ -8,6 +8,8 @@ import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.SearchDocChanged
+import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.TriageItemChanged
 import bg.taxfiller.messaging.TriageItemCreated
 import bg.taxfiller.messaging.WorkEvents
@@ -64,6 +66,18 @@ data class TaskCommand(
 )
 
 /**
+ * One record the firm search (AX12) may find: its type (`thread`), id, client group and state code, and a neutral
+ * [label] (upserted only). Never a subject, an address or a text: those are sealed here.
+ */
+data class SearchDocFacts(
+    val docType: String,
+    val docId: UUID,
+    val clientId: UUID?,
+    val state: String?,
+    val label: String?,
+)
+
+/**
  * Records conversation-service's events in the caller's transaction through its outbox; the relay publishes them with
  * the event id as the message id. Ids and channel codes only: never an address, a subject or message text. [actorId]
  * is the member who acted (token `act.sub`, else `sub`), or null when the system did (inbound mail).
@@ -97,6 +111,20 @@ interface ConversationEventRecorder {
     fun taskRequested(
         actorId: String?,
         command: TaskCommand,
+    )
+
+    /** `search.doc.upserted.v1` (AX12): what a record is called now, a neutral label only. */
+    fun searchDocUpserted(
+        actorId: String?,
+        firmId: UUID,
+        doc: SearchDocFacts,
+    )
+
+    /** `search.doc.removed.v1`: the record is gone, the search forgets it. */
+    fun searchDocRemoved(
+        actorId: String?,
+        firmId: UUID,
+        doc: SearchDocFacts,
     )
 
     /** `conversation.feedback.rated.v1` (AF43): a contact rated, or changed the rating; the score only, never the comment. */
@@ -201,6 +229,28 @@ class OutboxConversationEventRecorder(
         val f = rated.feedback
         val payload = FeedbackRated(id, at, f.firmId, actorId, f.id, f.kind, f.subjectId, f.clientId, f.memberSub, rated.score)
         add(id, ConversationEvents.FEEDBACK_RATED, payload)
+    }
+
+    override fun searchDocUpserted(
+        actorId: String?,
+        firmId: UUID,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_UPSERTED, actorId, firmId, doc)
+
+    override fun searchDocRemoved(
+        actorId: String?,
+        firmId: UUID,
+        doc: SearchDocFacts,
+    ) = searchDoc(SearchEvents.DOC_REMOVED, actorId, firmId, doc.copy(label = null))
+
+    private fun searchDoc(
+        subject: String,
+        actorId: String?,
+        firmId: UUID,
+        doc: SearchDocFacts,
+    ) {
+        val id = UUID.randomUUID()
+        add(id, subject, SearchDocChanged(id, clock.instant(), firmId, actorId, doc.docType, doc.docId, doc.clientId, doc.state, doc.label))
     }
 
     private fun add(

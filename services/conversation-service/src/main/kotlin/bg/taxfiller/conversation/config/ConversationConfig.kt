@@ -98,6 +98,7 @@ import bg.taxfiller.conversation.service.TemplateRules
 import bg.taxfiller.conversation.service.ThreadAccess
 import bg.taxfiller.conversation.service.ThreadCounters
 import bg.taxfiller.conversation.service.ThreadRules
+import bg.taxfiller.conversation.service.ThreadSearchFeed
 import bg.taxfiller.conversation.service.ThreadService
 import bg.taxfiller.conversation.service.ThreadStates
 import bg.taxfiller.conversation.service.ThreadTagging
@@ -155,13 +156,24 @@ class ConversationConfig {
     fun triageRules(): RecordRules = PlainRules(TriageItemKind.type)
 
     @Bean
-    fun threadRules(sealed: SealedFields): RecordRules = ThreadRules(sealed)
+    fun threadRules(
+        sealed: SealedFields,
+        feed: ThreadSearchFeed,
+    ): RecordRules = ThreadRules(sealed, feed)
+
+    /** What the firm search may know of a thread: its kind, client group and state, never a subject (AX12). */
+    @Bean
+    fun threadSearchFeed(
+        events: ConversationEventRecorder,
+        flags: FeatureFlags,
+    ): ThreadSearchFeed = ThreadSearchFeed(events, flags)
 
     @Bean
     fun threadCounters(
         store: RecordStore,
         clock: Clock,
-    ): ThreadCounters = ThreadCounters(store, clock)
+        feed: ThreadSearchFeed,
+    ): ThreadCounters = ThreadCounters(store, clock, feed)
 
     @Bean
     fun messageRules(counters: ThreadCounters): RecordRules = MessageRules(counters)
@@ -344,8 +356,9 @@ class ConversationConfig {
     @Bean
     fun threadTagging(
         core: RecordCore,
+        feed: ThreadSearchFeed,
         filer: AttachmentFiler,
-    ): ThreadTagging = ThreadTagging(core.store, core.clock, filer)
+    ): ThreadTagging = ThreadTagging(core.store, core.clock, feed, filer)
 
     @Bean
     fun triageExtras(
@@ -385,7 +398,8 @@ class ConversationConfig {
     fun inboundHooks(
         cover: CoverHooks,
         replies: InboundReplies,
-    ): InboundHooks = InboundHooks(cover, replies)
+        threads: ThreadSearchFeed,
+    ): InboundHooks = InboundHooks(cover, replies, threads)
 
     @Bean
     fun inboundMailService(

@@ -55,6 +55,6 @@ class SearchService(
         const val MAX_QUERY = 200
         const val DEFAULT_LIMIT = 20
         const val MAX_LIMIT = 50
-        val TYPES = listOf("client", "entity", "person", "job", "file", "invoice")
+        val TYPES = listOf("client", "entity", "person", "job", "file", "invoice", "thread")
     }
 }

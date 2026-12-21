@@ -433,6 +433,6 @@ class SearchEventsListener(
 
     companion object {
         const val MAX_LABEL = 200
-        val TYPES = setOf("client", "entity", "person", "job", "file", "invoice")
+        val TYPES = setOf("client", "entity", "person", "job", "file", "invoice", "thread")
     }
 }

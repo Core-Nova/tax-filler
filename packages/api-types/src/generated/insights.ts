@@ -587,7 +587,7 @@ export interface components {
             endsAt?: string;
         };
         /** @enum {string} */
-        SearchType: "client" | "entity" | "person" | "job" | "file" | "invoice";
+        SearchType: "client" | "entity" | "person" | "job" | "file" | "invoice" | "thread";
         SearchResults: {
             items: components["schemas"]["SearchHit"][];
         };

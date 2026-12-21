@@ -3,6 +3,7 @@ package bg.taxfiller.conversation
 import bg.taxfiller.conversation.crypto.HmacInboundSignature
 import bg.taxfiller.conversation.service.MailboxService
 import bg.taxfiller.security.TestTokens
+import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
@@ -89,5 +90,12 @@ class FlagOffTest {
                 contentType = MediaType.APPLICATION_JSON
                 content = body
             }.andExpect { status { isNotFound() } }
+        val announced =
+            jdbc
+                .sql("select count(*) from outbox_event where subject like 'search.%' and payload ->> 'firmId' = ?")
+                .param(firm)
+                .query(Int::class.java)
+                .single()
+        announced shouldBe 0
     }
 }

@@ -70,7 +70,7 @@ x-nats:
     flagReaders: []
     firmServices: [work-service, practice-service, billing-service, compliance-service, conversation-service]
     automations: [work-service]
-    search-feed: [practice-service, work-service, billing-service, document-service]
+    search-feed: [practice-service, work-service, billing-service, document-service, conversation-service]
   # insights-service's rebuild reads a stream again through a named consumer `<durable>-rebuild` per durable, deleted after
   # the read (NatsStreamReplay)
   replayConsumers: [insights-service]
@@ -700,13 +700,13 @@ channels:
   searchDocUpserted:
     address: search.doc.upserted.v1
     description: |
-      A source tells insights-service what one of its records is called, for the global search: type, id, client group, state and `label`, the name or number exactly as the source shows it unsealed (never a field the source seals at rest). The one firm channel that carries names (AX12, design "Firm workspace architecture": search_doc holds names, filtered by access). Published through their outbox by practice-service (client group `client`, entity `entity`, contact `person`: `data.name`), work-service (job: its title) and billing-service (invoice and credit note: the number, once issued), and by document-service straight to the bus (firm file: its name; no outbox there, a failed publish is logged and never fails the change); insights-service consumes it. schemaVersion 1.
+      A source tells insights-service what one of its records is called, for the global search: type, id, client group, state and `label`, the name or number exactly as the source shows it unsealed (never a field the source seals at rest). The one firm channel that carries names (AX12, design "Firm workspace architecture": search_doc holds names, filtered by access). Published through their outbox by practice-service (client group `client`, entity `entity`, contact `person`: `data.name`), work-service (job: its title) and billing-service (invoice and credit note: the number, once issued), by document-service straight to the bus (firm file: its name; no outbox there, a failed publish is logged and never fails the change) and by conversation-service through its outbox (thread: no label of its own, since the subject is sealed; the fixed neutral label `Conversation`, the client group and the state `open` or `archived`; behind flag `firm.conversation_search`; never a subject, address or text); insights-service consumes it. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/SearchDocUpserted' }
   searchDocRemoved:
     address: search.doc.removed.v1
     description: |
-      A record was deleted or erased: the search index forgets its label (AX12). Published by practice-service (entity, contact), work-service (job) and document-service (a file put in the bin; billing deletes only unnumbered drafts, which are never announced); insights-service consumes it. schemaVersion 1.
+      A record was deleted or erased: the search index forgets its label (AX12). Published by practice-service (entity, contact), work-service (job), conversation-service (thread; sent for a deleted thread, none is deleted today) and document-service (a file put in the bin; billing deletes only unnumbered drafts, which are never announced); insights-service consumes it. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/SearchDocRemoved' }
 operations:
@@ -1901,7 +1901,7 @@ operations:
   search-feed_publishSearchDocUpserted:
     action: send
     channel: { $ref: '#/channels/searchDocUpserted' }
-    title: practice-, work-, billing- and document-service publish search.doc.upserted.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
+    title: practice-, work-, billing-, document- and conversation-service publish search.doc.upserted.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
   insights-service_receiveSearchDocUpserted:
     action: receive
     channel: { $ref: '#/channels/searchDocUpserted' }
@@ -1909,7 +1909,7 @@ operations:
   search-feed_publishSearchDocRemoved:
     action: send
     channel: { $ref: '#/channels/searchDocRemoved' }
-    title: practice-, work-, billing- and document-service publish search.doc.removed.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
+    title: practice-, work-, billing-, document- and conversation-service publish search.doc.removed.v1 (AX12, stream SEARCH; Nats-Msg-Id = eventId)
   insights-service_receiveSearchDocRemoved:
     action: receive
     channel: { $ref: '#/channels/searchDocRemoved' }
@@ -2394,7 +2394,7 @@ components:
     SearchDocUpserted:
       x-schema-version: 1
       name: search.doc.upserted.v1
-      summary: "A record's search label (as its source shows it unsealed). Published by practice, work, billing and document-service (AX12)."
+      summary: "A record's search label (as its source shows it unsealed). Published by practice, work, billing, document and conversation-service (AX12)."
       payload: { $ref: '#/components/schemas/SearchDoc' }
     SearchDocRemoved:
       x-schema-version: 1
@@ -3410,7 +3410,7 @@ components:
         occurredAt: { type: string, format: date-time }
         firmId: { type: string, format: uuid }
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
-        docType: { type: string, enum: [client, entity, person, job, file, invoice] }
+        docType: { type: string, enum: [client, entity, person, job, file, invoice, thread] }
         docId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         state: { type: string, description: State key }

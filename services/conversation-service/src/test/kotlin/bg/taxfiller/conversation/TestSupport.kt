@@ -63,6 +63,7 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flag on. */
 const val CONSUMERS_OFF = "taxfiller.conversation.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.conversation.outbox.relay-enabled=false"
+const val SEARCH_FEED_ON = "taxfiller.conversation.flags.enabled=firm.conversation,firm.conversation_search"
 const val CONVERSATION_ON = "taxfiller.conversation.flags.enabled=firm.conversation"
 
 /** Client feedback (AF43) on as well, for the tests of its own. */
