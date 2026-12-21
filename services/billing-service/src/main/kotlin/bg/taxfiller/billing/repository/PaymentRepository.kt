@@ -88,3 +88,20 @@ fun interface OverdueSweepReader {
         limit: Int,
     ): List<SweptInvoice>
 }
+
+/** The reminders sent for invoices (`invoice_reminder`), read and written in the firm's transaction. */
+interface ReminderStore {
+    /** The times of the reminders of [invoiceId] at or after [since], newest first. */
+    fun sentSince(
+        firmId: UUID,
+        invoiceId: UUID,
+        since: Instant,
+    ): List<Instant>
+
+    fun add(
+        firmId: UUID,
+        invoiceId: UUID,
+        sentAt: Instant,
+        source: String,
+    )
+}

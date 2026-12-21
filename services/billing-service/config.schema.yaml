@@ -85,6 +85,13 @@ keys:
     { property: taxfiller.billing.payments.webhook-secret, type: string, default: '', secret: true }
   BILLING_SWEEP_ENABLED:
     { property: taxfiller.billing.sweep.enabled, type: boolean, default: 'true' }
+  # AX10: payment reminders of one invoice; a refused reminder is 429 reminder_rate_limited with nextAllowedAt
+  BILLING_REMINDER_MIN_INTERVAL_HOURS:
+    { property: taxfiller.billing.reminders.min-interval-hours, type: int, default: '24' }
+  BILLING_REMINDER_MAX_PER_PERIOD:
+    { property: taxfiller.billing.reminders.max-per-period, type: int, default: '5' }
+  BILLING_REMINDER_PERIOD_DAYS:
+    { property: taxfiller.billing.reminders.period-days, type: int, default: '30' }
   BILLING_FLAGS_ENABLED: { property: taxfiller.billing.flags.enabled, type: list, default: '' }
   TAXFILLER_ENVIRONMENT:
     { property: taxfiller.billing.flags.environment, type: string, default: 'local' }

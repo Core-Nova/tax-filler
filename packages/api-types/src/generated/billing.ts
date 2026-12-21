@@ -122,6 +122,8 @@ export interface paths {
         /**
          * Send the client a payment reminder
          * @description Asks notification-service (`notify.requested`, event key `billing.invoice.reminder`, refs `invoiceId` and `clientId`) to remind the client group's portal contacts of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`); a history line `system` with the note `reminder` names who asked. A client group without portal contacts gets nothing; the answer is 202 either way.
+         *
+         *     One invoice is reminded of at most once in the minimum interval (24 hours by default) and at most 5 times in any rolling 30 days (`taxfiller.billing.reminders`; a reminder sent by the system would count the same). A refused reminder is 429 `reminder_rate_limited` and sends and records nothing; `nextAllowedAt` says when a reminder is allowed again. Two requests at once send one reminder.
          */
         post: operations["remindInvoice"];
         delete?: never;
@@ -1012,6 +1014,23 @@ export interface components {
          * @enum {string}
          */
         LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected";
+        /** @description A 429 from the reminder route; no personal data */
+        ReminderRateLimitedProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "reminder_rate_limited";
+            /**
+             * Format: date-time
+             * @description When a reminder of this invoice is allowed again
+             */
+            nextAllowedAt: string;
+            /** @description The same as a wait in whole seconds, rounded up */
+            retryAfterSeconds: number;
+            /**
+             * @description Too soon after the last reminder, or the cap in the rolling period is reached
+             * @enum {string}
+             */
+            reason: "interval" | "cap";
+        };
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
@@ -2112,6 +2131,15 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /** @description `reminder_rate_limited`: this invoice was reminded of too recently (`reason` `interval`) or too often (`reason` `cap`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ReminderRateLimitedProblem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };

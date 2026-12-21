@@ -11,6 +11,7 @@ import bg.taxfiller.billing.model.PaymentPageView
 import bg.taxfiller.billing.model.PaymentQuery
 import bg.taxfiller.billing.model.PaymentSources
 import bg.taxfiller.billing.model.RecordView
+import bg.taxfiller.billing.model.ReminderSources
 import bg.taxfiller.billing.model.StoredRecord
 import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.repository.PaymentStore
@@ -51,11 +52,14 @@ data class PaymentParts(
  * paid or overdue invoice (409 `transition_not_allowed` otherwise), above zero, in its currency (400 `wrong_currency`),
  * not in the future and not above what is open (422 `overpayment`); a retry with the same `Idempotency-Key` records
  * nothing new. A reminder asks notification-service to remind the client group's portal contacts
- * (`billing.invoice.reminder`, ids only) and leaves a history line.
+ * (`billing.invoice.reminder`, ids only) and leaves a history line; one invoice is reminded of at most once in the
+ * configured interval and at most the configured number of times in the rolling period (429 `reminder_rate_limited`
+ * with `nextAllowedAt`, [ReminderLimiter]).
  */
 class PaymentService(
     core: RecordCore,
     private val parts: PaymentParts,
+    private val reminders: ReminderLimiter,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -104,8 +108,10 @@ class PaymentService(
         id: UUID,
     ) {
         transactions.inFirm(caller.firmId) {
-            val invoice = find(caller, id, forUpdate = false)
+            // the row lock makes the limit's check and record one step: a second reminder waits here, then sees the first
+            val invoice = find(caller, id, forUpdate = true)
             if (!InvoiceKind.isPayable(invoice)) throw TransitionNotAllowedException(invoice.status, InvoiceKind.PAID)
+            reminders.admit(caller.firmId, invoice.id, clock.instant(), ReminderSources.MANUAL)
             val clientId = invoice.clientId ?: error("an invoice always has a client group")
             val contacts = parts.portal.contacts(caller.firmId, clientId, entityOf(invoice))
             if (contacts.isNotEmpty()) {

@@ -305,6 +305,8 @@ paths:
       summary: Send the client a payment reminder
       description: |
         Asks notification-service (`notify.requested`, event key `billing.invoice.reminder`, refs `invoiceId` and `clientId`) to remind the client group's portal contacts of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`); a history line `system` with the note `reminder` names who asked. A client group without portal contacts gets nothing; the answer is 202 either way.
+
+        One invoice is reminded of at most once in the minimum interval (24 hours by default) and at most 5 times in any rolling 30 days (`taxfiller.billing.reminders`; a reminder sent by the system would count the same). A refused reminder is 429 `reminder_rate_limited` and sends and records nothing; `nextAllowedAt` says when a reminder is allowed again. Two requests at once send one reminder.
       x-permission: invoice.issue
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -314,6 +316,11 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: "`reminder_rate_limited`: this invoice was reminded of too recently (`reason` `interval`) or too often (`reason` `cap`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ReminderRateLimitedProblem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/payments:
     get:
@@ -1490,6 +1497,17 @@ components:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
       enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected]
+    ReminderRateLimitedProblem:
+      description: A 429 from the reminder route; no personal data
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [nextAllowedAt, retryAfterSeconds, reason]
+          properties:
+            code: { type: string, enum: [reminder_rate_limited] }
+            nextAllowedAt: { type: string, format: date-time, description: When a reminder of this invoice is allowed again }
+            retryAfterSeconds: { type: integer, description: 'The same as a wait in whole seconds, rounded up' }
+            reason: { type: string, enum: [interval, cap], description: 'Too soon after the last reminder, or the cap in the rolling period is reached' }
     ConflictProblem:
       description: A 409
       allOf:

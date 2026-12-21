@@ -20,6 +20,7 @@ data class BillingProperties(
     val invoices: Invoices = Invoices(),
     val payments: Payments = Payments(),
     val sweep: Sweep = Sweep(),
+    val reminders: Reminders = Reminders(),
     val directDebit: DirectDebit = DirectDebit(),
     /** identity-service, asked who belongs to a workspace (`GET /v1/workspaces/{id}` with the caller's token). */
     val identityUrl: String = "http://localhost:8081",
@@ -97,6 +98,16 @@ data class BillingProperties(
     data class Slots(
         val counterTtlSeconds: Long = 30,
         val membershipTtlSeconds: Long = 60,
+    )
+
+    /**
+     * How often one invoice may be reminded of (AX10): at least [minIntervalHours] after the last reminder and at most
+     * [maxPerPeriod] in any rolling [periodDays] days. Manual and automatic reminders count together.
+     */
+    data class Reminders(
+        val minIntervalHours: Long = 24,
+        val maxPerPeriod: Int = 5,
+        val periodDays: Long = 30,
     )
 
     /** The overdue sweep; tests switch the timer off and call the service. */

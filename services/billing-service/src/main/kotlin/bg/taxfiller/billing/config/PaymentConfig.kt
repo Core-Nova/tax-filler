@@ -12,10 +12,12 @@ import bg.taxfiller.billing.model.FeatureFlags
 import bg.taxfiller.billing.model.InvoicePolicy
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.PaymentProviders
+import bg.taxfiller.billing.model.ReminderPolicy
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
 import bg.taxfiller.billing.repository.JdbcPortalRepository
 import bg.taxfiller.billing.repository.JdbcRecordRepository
+import bg.taxfiller.billing.repository.JdbcReminderRepository
 import bg.taxfiller.billing.repository.JdbcSettingsRepository
 import bg.taxfiller.billing.service.BillingSettingsService
 import bg.taxfiller.billing.service.DirectDebitSweepService
@@ -31,6 +33,7 @@ import bg.taxfiller.billing.service.PortalInvoiceService
 import bg.taxfiller.billing.service.PortalParts
 import bg.taxfiller.billing.service.RecordCore
 import bg.taxfiller.billing.service.RecordStore
+import bg.taxfiller.billing.service.ReminderLimiter
 import bg.taxfiller.billing.service.SavedMethodNotices
 import bg.taxfiller.billing.service.WebhookParts
 import bg.taxfiller.billing.service.WebhookSettings
@@ -113,10 +116,23 @@ class PaymentConfig {
     ): PaymentParts = PaymentParts(settlement, payments, portal, events, json)
 
     @Bean
+    fun reminderLimiter(
+        jdbc: JdbcClient,
+        props: BillingProperties,
+    ): ReminderLimiter =
+        with(props.reminders) {
+            ReminderLimiter(
+                JdbcReminderRepository(jdbc),
+                ReminderPolicy(Duration.ofHours(minIntervalHours), maxPerPeriod, Duration.ofDays(periodDays)),
+            )
+        }
+
+    @Bean
     fun paymentService(
         core: RecordCore,
         parts: PaymentParts,
-    ): PaymentService = PaymentService(core, parts)
+        reminders: ReminderLimiter,
+    ): PaymentService = PaymentService(core, parts, reminders)
 
     @Bean
     fun portalParts(

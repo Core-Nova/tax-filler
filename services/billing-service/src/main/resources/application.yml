@@ -107,6 +107,12 @@ taxfiller:
       enabled: ${BILLING_SWEEP_ENABLED:true}
       interval-ms: 3600000
       batch-size: 100
+    reminders:
+      # AX10: one invoice is reminded of at most once in min-interval-hours and at most max-per-period times in any
+      # rolling period-days days (a manual and an automatic reminder count together); else 429 reminder_rate_limited
+      min-interval-hours: ${BILLING_REMINDER_MIN_INTERVAL_HOURS:24}
+      max-per-period: ${BILLING_REMINDER_MAX_PER_PERIOD:5}
+      period-days: ${BILLING_REMINDER_PERIOD_DAYS:30}
     direct-debit:
       # AF40: schedules collections of invoices of client groups with a mandate (pre-notified the firm's debitNoticeDays
       # ahead) and collects them on the day; runs with the overdue sweep (sweep.enabled), per firm only with the flag

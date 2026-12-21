@@ -60,3 +60,22 @@ class PaymentInProgressException :
 /** 422 `method_not_usable`: the saved method is not active, not a card or of another client group (AF40). */
 class MethodNotUsableException :
     ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "method_not_usable", "This payment method cannot pay this invoice")
+
+/**
+ * 429 `reminder_rate_limited`: the invoice was reminded of too recently or too often. `nextAllowedAt` (an instant) is
+ * when a reminder is allowed again, `retryAfterSeconds` the same as a wait, `reason` is `interval` or `cap`. No person.
+ */
+class ReminderRateLimitedException(
+    wait: ReminderWait,
+    retryAfterSeconds: Long,
+) : ProblemException(
+        HttpStatus.TOO_MANY_REQUESTS,
+        "reminder_rate_limited",
+        "This invoice was reminded of recently; try again later",
+        extensions =
+            mapOf(
+                "nextAllowedAt" to wait.allowedAt.toString(),
+                "retryAfterSeconds" to retryAfterSeconds,
+                "reason" to wait.reason,
+            ),
+    )
