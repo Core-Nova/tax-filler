@@ -118,20 +118,36 @@ export function commandEntries(me: FirmMe, label: Label): PaletteEntry[] {
 
 type Hit = FirmSearchResult['items'][number];
 
-/** A search hit as an entry: a client opens its overview, other records the sheet or their screen, the rest nothing. */
-export function recordEntry(hit: Hit, typeLabel: string): PaletteEntry {
+/** What a hit shows beyond the server's own text: a thread's client name and state, in the member's language. */
+export interface HitCopy {
+  /** The client's name for a thread hit; absent when it cannot be resolved (the label then stands alone). */
+  clientName?: string;
+  /** A thread's state as words (`Open`, `Archived`); absent for an unknown state. */
+  threadState?: string;
+}
+
+/** A thread's first line: the fixed label, then the client's name when known (the server never sends a subject). */
+function threadLabel(typeLabel: string, copy: HitCopy): string {
+  return copy.clientName ? `${typeLabel} · ${copy.clientName}` : typeLabel;
+}
+
+/** A search hit as an entry: a client or a thread opens a page, other records the sheet or their screen, the rest nothing. */
+export function recordEntry(hit: Hit, typeLabel: string, copy: HitCopy = {}): PaletteEntry {
   const path = hitPath(hit);
+  const goes = hit.type === 'clients' || hit.type === 'threads';
   const action: PaletteAction =
     path === null
       ? { kind: 'none' }
-      : hit.type === 'clients'
+      : goes
         ? { kind: 'go', href: path }
         : { kind: 'record', type: hit.type, id: hit.id };
-  const detail = [typeLabel, hitState(hit)].filter(Boolean).join(' · ');
+  const thread = hit.type === 'threads';
+  const state = thread ? copy.threadState : hitState(hit);
+  const detail = [typeLabel, state].filter(Boolean).join(' · ');
   return {
     id: `record:${hit.type}:${hit.id}`,
     group: 'records',
-    label: hit.title,
+    label: thread ? threadLabel(typeLabel, copy) : hit.title,
     detail,
     action,
     testId: `hit-${hit.id}`,

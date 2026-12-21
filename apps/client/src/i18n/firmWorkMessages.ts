@@ -226,6 +226,9 @@ export const firmWorkMessages = {
     'firm.search.type.files': 'Файл',
     'firm.search.type.deadlines': 'Срок',
     'firm.search.type.meetings': 'Среща',
+    'firm.search.type.threads': 'Разговор',
+    'firm.search.thread.open': 'Отворен',
+    'firm.search.thread.archived': 'Архивиран',
     'firm.reload': 'Презареди',
   },
   en: {
@@ -448,6 +451,9 @@ export const firmWorkMessages = {
     'firm.search.type.files': 'File',
     'firm.search.type.deadlines': 'Deadline',
     'firm.search.type.meetings': 'Meeting',
+    'firm.search.type.threads': 'Conversation',
+    'firm.search.thread.open': 'Open',
+    'firm.search.thread.archived': 'Archived',
     'firm.reload': 'Reload',
   },
 } as const;
