@@ -363,6 +363,25 @@ The BFF reads `accountant.workspace_clients` from admin-service, not from an env
 environment the stack uses. Without the flags the specs fail in `beforeAll` (creating the client or the case) with the
 answer shown.
 
+## Confidential files, health-data consent, accountant on a phone (V30, V34, MB20)
+
+Written without a free stack, **not run yet**; the test ids come from the code and the unit tests of apps/client.
+
+- `tests/firm/confidential-files.spec.ts` (desktop project): the V26 controls of `/firm/documents`: confirmation panels for
+  marking and for attaching evidence (and "Cancel"), the Share chip that stays but is off with its reason, unmarking without a
+  question, the AML file picker (and its empty state), and the 409 lines. The file, client and AML file are made through the
+  APIs (`tests/firm/files-world.ts`). The 409 lines need a page that is out of date: the spec changes the file behind the open
+  page and, for the two refusals that name a reason, lets the request leave with the current version (a route override).
+- `tests/health-consent.spec.ts`: the consent step in the interview (both projects), the give and withdraw controls on the
+  account page (both projects) and the accountant who acts for a client (desktop). The client flag `consent.health_data` is
+  pinned in the browser. The delegate test skips itself unless the run says filing-service enforces the consent: start the
+  stack with `FILING_FLAGS_ENABLED=consent.health_data` (comma-separated with what `--e2e` adds) and run with
+  `E2E_FILING_HEALTH_CONSENT=1`. `dev-stack --e2e` does not turn the filing flag on: `children.spec.ts` saves a disabled child
+  without consent and would be refused. It needs the dev admin of `dev-admins.env` (as `accountant-network.spec.ts`).
+- `tests/accountant-mobile-walkthrough.spec.ts` (mobile project): the invitation screen, the client list and the workspaces
+  of an accountant at 375 x 812 with the checks of `mobile-audit.ts` (`MB_SHOTS` photographs them). Shared set-up of the two
+  accountant specs: `tests/accountant-world.ts`.
+
 ## Configuration
 
 `E2E_TARGET=local` (default) or `cluster` derives every URL, the session cookie name and Mailpit
