@@ -24,6 +24,11 @@ Rules:
   class path holds it. Its pack lives in its own module (`src/main/resources/rulepacks/<CC>/<year>`), never in
   tax-engine's resources; `pnpm rulepacks:check` checks it and refuses a fictional country among the real packs.
 
+Health data (V35): a pack marks its own special-category questions and details fields (`dataCategory: health`, with
+`noneValues` on a question; format in the [questions contract](../contracts/questions/README.md#health-data-marks-v35)).
+filing-service and the client read the marks, so a new country with disability reliefs marks them in its pack and adds no
+code. XT has no such question and marks nothing.
+
 Step-by-step guides: [adding a country](../docs/engineering/adding-a-country.md) and
 [adding a tax year](../docs/engineering/adding-a-tax-year.md) (CY22).
 

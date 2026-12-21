@@ -7,29 +7,26 @@ export const HEALTH_PURPOSE = 'health_data';
 /** The code filing answers with when a health answer or a disabled child is saved without the consent. */
 export const HEALTH_CONSENT_REQUIRED = 'health_consent_required';
 
-/**
- * The questionnaire answers that are health data, per country. They mirror filing's setting
- * `taxfiller.filing.health-data.countries.<CC>.answers` (BG 2025/2026: L2 a child with a disability decision, L3 the
- * person's own) until the rule packs mark them and the server tells the client [verify]. The one place with these keys.
- */
-const HEALTH_QUESTIONS: Record<string, readonly string[]> = { BG: ['L2', 'L3'] };
+/** The data category a rule pack marks on a question whose answer is health data (V35, `Question.dataCategory`). */
+const HEALTH_CATEGORY = 'health';
 
-/** The country of a case that has none in its data: every case so far is Bulgarian. */
-const DEFAULT_COUNTRY = 'BG';
-
-/** True for a question whose answer is health data in the case's country. */
-export function isHealthQuestion(country: string | undefined, key: string): boolean {
-  return (HEALTH_QUESTIONS[country ?? DEFAULT_COUNTRY] ?? []).includes(key);
+/** True for a question the rule pack marks as health data; the pack decides, per country and year. */
+export function isHealthQuestion(question: Question): boolean {
+  return question.dataCategory === HEALTH_CATEGORY;
 }
 
 /**
- * The answer that says "none" and needs no consent (filing's `free-values`: `no`, `0`), or null when the question has
- * no such answer. The person who declines the consent answers this, so the interview can go on.
+ * The answer that says "none" and needs no consent (the first of the pack's `noneValues`, in the shape the question's
+ * type sends), or null when the question has none. The person who declines the consent answers this, so the interview
+ * can go on.
  */
 export function noneValueFor(question: Question): AnswerValue | null {
-  let none: AnswerValue | null = null;
-  if (question.type === 'SINGLE' && question.options?.some((o) => o.value === 'no')) none = 'no';
-  if (question.type === 'NUMBER') none = 0;
+  const first = question.noneValues?.[0];
+  let none: AnswerValue | null = first ?? null;
+  if (first !== undefined && question.type === 'MULTI') none = [first];
+  if (first !== undefined && (question.type === 'NUMBER' || question.type === 'PERCENT')) {
+    none = Number(first);
+  }
   return none;
 }
 

@@ -4,30 +4,34 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * V13: which answers and computation details of one country are health data (special category, Art. 9 GDPR), from
- * `taxfiller.filing.health-data.countries.<CC>` until the rule packs mark their questions themselves. [freeValues] are
- * answers that say "none" (`no`, `0`): they may be stored and used without the consent, so a person who refuses it can
- * still finish the interview [verify]. The children's disability marks of "Your details" (forms 2005 and 2006) are
- * health data in every country.
+ * V13: which answers and computation details of one pack are health data (special category, Art. 9 GDPR), as the pack
+ * marks them (V35: `dataCategory: health` in `questions.yaml` and `details.yaml`), each with the values that say "none"
+ * (`no`, `0`): those may be stored and used without the consent, so a person who refuses it can still finish the
+ * interview [verify]. The children's disability marks of "Your details" (forms 2005 and 2006) are health data in every
+ * country and are not marked by packs.
  */
 data class HealthDataKeys(
-    val answers: Set<String> = emptySet(),
-    val details: Set<String> = emptySet(),
-    val freeValues: Set<String> = emptySet(),
+    /** The health questions by key, each with its none values. */
+    val answers: Map<String, Set<String>> = emptyMap(),
+    /** The health computation details (keys of `details`) by key, each with its none values. */
+    val details: Map<String, Set<String>> = emptyMap(),
 ) {
+    /** The keys of the health questions. */
+    val answerKeys: Set<String> get() = answers.keys
+
     /** Whether storing [value] as the answer to [key] stores health data. */
     fun isHealthAnswer(
         key: String,
         value: Any?,
-    ): Boolean = key in answers && !isFree(value)
+    ): Boolean = answers[key]?.let { !isNone(value, it) } ?: false
 
-    /** Whether [value] of the computation detail [key] is health data (a free value such as `0` is not). */
+    /** Whether [value] of the computation detail [key] is health data (a none value such as `0` is not). */
     fun isHealthDetail(
         key: String,
         value: Any?,
-    ): Boolean = key in details && !isFree(value)
+    ): Boolean = details[key]?.let { !isNone(value, it) } ?: false
 
-    /** Whether [details] hold health data: a child marked disabled or with a decision, or a health detail that is not free. */
+    /** Whether [details] hold health data: a child marked disabled or with a decision, or a health detail that is not none. */
     fun holdsHealthData(details: TaxpayerDetails): Boolean =
         details.children.any { it.disabled || it.disabilityDecision != null } ||
             details.details.any { (k, v) -> isHealthDetail(k, v) }
@@ -39,12 +43,15 @@ data class HealthDataKeys(
             details = details.details.filterNot { (k, v) -> isHealthDetail(k, v) },
         )
 
-    private fun isFree(value: Any?): Boolean = value == null || value.toString().trim() in freeValues
+    private fun isNone(
+        value: Any?,
+        none: Set<String>,
+    ): Boolean = value == null || value.toString().trim() in none
 }
 
-/** The health-data keys per country (ISO 3166-1 alpha-2); a country without an entry has none. */
+/** The health-data keys of a jurisdiction's current pack; a jurisdiction without a pack here has none. */
 fun interface HealthDataCatalogue {
-    fun of(country: String): HealthDataKeys
+    fun of(jurisdiction: EngineJurisdiction): HealthDataKeys
 }
 
 /** V13: one `health_data` decision of an account, as identity-service announced it (`user.consent_decided`). */

@@ -22,8 +22,6 @@ export interface BlockPageScreenProps {
   step: Step;
   page: BlockPage;
   currency: string;
-  /** The case's country (the health-data consent step knows its questions by it). */
-  country?: string;
   /** The case, for the stage list and the running amount in the side panel. */
   caseId?: string;
   /** Opens an answered question (a done stage of the stage list); left out, stages are not links. */
@@ -270,7 +268,6 @@ export function BlockPageScreen(props: BlockPageScreenProps) {
         >
           <HealthConsentGate
             question={q}
-            country={props.country}
             serverError={errors[q.key]}
             layout="inline"
             onDecline={(none) => {

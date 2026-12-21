@@ -751,6 +751,12 @@ export interface components {
             sealed: boolean;
             /** @description the fields of a group or of each list item */
             fields?: components["schemas"]["DetailField"][];
+            /**
+             * @description V35: a category of personal data with its own rule (`health`: stored and used only with the person's consent;
+             *     0 of a count or an amount and false of a boolean say "none" and need none). Absent: ordinary data.
+             * @example health
+             */
+            dataCategory?: string;
         };
         Jurisdiction: {
             /** @example BG */
@@ -1259,6 +1265,20 @@ export interface components {
             maxLength?: number;
             placeholder?: components["schemas"]["LocalText"];
             guide?: components["schemas"]["LocalText"];
+            /**
+             * @description V35: the pack marks the answer as a category of personal data with its own rule. `health`: special-category
+             *     data (Art. 9 GDPR) that filing-service stores and uses only with the person's `health_data` consent, and before
+             *     which the client asks for it (V13, behind the flag `consent.health_data`). Absent: an ordinary answer. A client
+             *     treats a value it does not know as absent.
+             * @example health
+             */
+            dataCategory?: string;
+            /**
+             * @description V35, with `dataCategory`: the answers that say "none" and hold no data of the category (option values, or
+             *     numbers as strings); a person who declines the consent answers the first. Absent: every answer is data of the
+             *     category.
+             */
+            noneValues?: string[];
         };
         Block: {
             key: string;

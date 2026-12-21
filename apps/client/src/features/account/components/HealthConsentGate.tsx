@@ -13,9 +13,8 @@ import {
 import { HealthConsentStep } from './HealthConsentStep';
 
 interface HealthConsentGateProps {
+  /** The question; the step stands before it when its pack marks it as health data. */
   question: Question;
-  /** The case's country; a case without one is Bulgarian. */
-  country: string | undefined;
   /** The error code of the last failed save; `health_consent_required` opens the step (consent withdrawn elsewhere). */
   serverError: string | undefined;
   layout: 'screen' | 'inline';
@@ -30,12 +29,12 @@ interface HealthConsentGateProps {
  * save that filing refused with `health_consent_required` asks identity again and opens the step.
  */
 export function HealthConsentGate(props: Readonly<HealthConsentGateProps>) {
-  const { question, country, serverError, layout, onDecline, children } = props;
+  const { question, serverError, layout, onDecline, children } = props;
   const consent = useHealthConsent();
   const { t } = useI18n();
   const colors = useColors();
   const refused = serverError === HEALTH_CONSENT_REQUIRED;
-  const health = consent.enabled && isHealthQuestion(country, question.key);
+  const health = consent.enabled && isHealthQuestion(question);
   const { refresh } = consent;
   useEffect(() => {
     if (health && refused) refresh();

@@ -389,14 +389,19 @@ idempotency store (the erasure itself is idempotent). AC09: the same transaction
 **Health data consent (V13, Art. 9(2)(a) GDPR).** identity-service's `user.consent_decided` (durable
 `filing-consent-decided` on stream IDENTITY, `ConsentDecidedConsumer` → `HealthConsentService`) keeps the newest
 `health_data` decision per account in `health_consent` (V28; an older event never overwrites a newer one; other purposes
-are ignored; erased with the account). Which answers and details are health data is configuration per country until the
-rule packs mark their questions (`taxfiller.filing.health-data.countries.<CC>`: BG `answers` L2, L3, `details`
-`children.disabled_count`, `free-values` `no`, `0` [verify]); a child's `disabled` mark and `disabilityDecision` count in
-every country.
+are ignored; erased with the account). Which answers and details are health data the rule pack of the case's
+jurisdiction says (V35): `PackHealthData` (`client/`, the `HealthDataCatalogue`) reads the questions of the bundled
+`questions.yaml` marked `dataCategory: health` with their `noneValues`, and the fields of the `details` group of
+`details.yaml` marked the same with the none values of their type (`0` of a count or an amount, `false` of a boolean),
+once per pack checksum (BG 2025 and 2026: L2, L3 with `no`, `children.disabled_count` with `0`; a jurisdiction without a
+bundled pack has none). The setting `taxfiller.filing.health-data.countries` is gone. A none value may be stored without
+the consent [verify]; a child's `disabled` mark and `disabilityDecision` count in every country (service code, not
+marked by packs). Left for the owner: whether the disabled-children relief the employer applied (employment certificate,
+no question of its own) needs the consent too [verify].
 
 - **Rule** (`HealthDataGate`, `HealthDataService`; flag `consent.health_data`, default off until the client asks for the
   consent): on a taxpayer's own case (no workspace) without a current consent, an answer to a health question other than
-  a free value is 403 `health_consent_required` (`InterviewService.answer`), details that mark a child disabled are the
+  a none value is 403 `health_consent_required` (`InterviewService.answer`), details that mark a child disabled are the
   same (`TaxpayerDetailsService.save`), and `CaseInputBuilder` leaves the health answers and details out of the engine
   input, so tax-engine applies no disability relief (rule packs unchanged). A case held by an accountant workspace is
   left to the firm, a controller with its own Art. 9(2) basis (DPA 3.3) [verify].

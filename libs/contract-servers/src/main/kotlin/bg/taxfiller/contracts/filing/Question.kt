@@ -20,4 +20,6 @@ data class Question(
     val maxLength: Int? = null,
     val placeholder: Map<String, String>? = null,
     val guide: Map<String, String>? = null,
+    val dataCategory: String? = null,
+    val noneValues: List<String>? = null,
 )

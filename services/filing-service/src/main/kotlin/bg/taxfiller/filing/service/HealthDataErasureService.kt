@@ -57,9 +57,9 @@ class HealthDataErasureService(
         case: TaxCase,
         actor: UUID,
     ): Boolean {
-        val keys = catalogue.of(case.country)
-        val answers = health.deleteAnswers(case.id, keys.answers)
-        health.deleteAnswerHistory(case.id, keys.answers)
+        val keys = catalogue.of(case.jurisdiction)
+        val answers = health.deleteAnswers(case.id, keys.answerKeys)
+        health.deleteAnswerHistory(case.id, keys.answerKeys)
         val detailsChanged = redactStoredDetails(case.id, keys, actor)
         redactDetailsHistory(case.id, keys)
         if (answers == 0 && !detailsChanged) return false
@@ -124,7 +124,7 @@ class HealthDataErasureService(
             child.remove(DECISION)
         }
         val values = node.get(DETAILS) as? ObjectNode ?: return changed
-        val health = keys.details.filter { values.has(it) && keys.isHealthDetail(it, values.get(it).asText()) }
+        val health = keys.details.keys.filter { values.has(it) && keys.isHealthDetail(it, values.get(it).asText()) }
         if (health.isNotEmpty()) changed = true
         values.remove(health)
         return changed

@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.rules
 
+import bg.taxfiller.jurisdiction.DataCategory
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.annotation.JsonInclude
@@ -59,6 +60,17 @@ data class Question(
     val placeholder: LocalText? = null,
     /** The guide's own line above the question ("Mara says"); the app shows nothing when absent. */
     val guide: LocalText? = null,
+    /**
+     * V35: the answer is a category of personal data with its own rule, one of [DataCategory] (`health`: special-category
+     * data, stored and used only with the person's consent). Absent: an ordinary answer.
+     */
+    val dataCategory: String? = null,
+    /**
+     * V35: with [dataCategory], the answers that say "none" and so hold no data of the category (a person without the
+     * consent answers them). Option values for SINGLE and MULTI, numbers for MONEY, NUMBER and PERCENT, written in the
+     * pack: the type alone does not say which option means "none". Absent: every answer is data of the category.
+     */
+    val noneValues: List<String>? = null,
 )
 
 data class Block(
@@ -121,6 +133,7 @@ data class RulePack(
             } else {
                 require(q.options.isEmpty()) { "question ${q.key} of type ${q.type} cannot have options" }
             }
+            checkDataCategory(q)
             q.`when`?.let {
                 Conditions.referencedKeys(it).forEach { ref ->
                     require(ref in byKey) { "${q.key} depends on unknown question $ref" }
@@ -146,6 +159,25 @@ data class RulePack(
                 }
             }
             seen += q.key
+        }
+    }
+
+    /** V35: a known category, and none values only with one, each a possible answer of the question. */
+    private fun checkDataCategory(q: Question) {
+        q.dataCategory?.let { id ->
+            require(DataCategory.entries.any { it.id == id }) { "question ${q.key} names unknown data category $id" }
+        }
+        val none = q.noneValues ?: return
+        require(q.dataCategory != null) { "question ${q.key}: noneValues go with dataCategory" }
+        val choices = q.options.map { it.value }.toSet()
+        none.forEach { value ->
+            val fits =
+                when (q.type) {
+                    QuestionType.SINGLE, QuestionType.MULTI -> value in choices
+                    QuestionType.MONEY, QuestionType.NUMBER, QuestionType.PERCENT -> value.toBigDecimalOrNull() != null
+                    else -> true
+                }
+            require(fits) { "question ${q.key}: none value $value is not a possible answer" }
         }
     }
 

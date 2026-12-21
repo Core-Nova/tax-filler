@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Synthetic } from '@taxfiller/test-data';
 import { parse } from 'yaml';
+import { isHealthQuestion, noneValueFor } from '../src/features/account/model/healthConsent';
 import { rendererFor, toAnswerValue } from '../src/interview/logic';
 import type { LocalText, Question } from '../src/interview/types';
 
@@ -288,6 +289,21 @@ describe('outcomes', () => {
     for (const o of pack.outcomes) {
       expect(['noReturn', 'notCovered', 'handoff'], o.key).toContain(o.reason);
       expect(o.reason === 'noReturn', o.key).toBe(!o.needsReturn);
+    }
+  });
+});
+
+describe('health-data marks (V35)', () => {
+  it('the disability questions are marked, and declining answers an option that means none', () => {
+    const marked = questions.filter((q) => isHealthQuestion(q));
+    expect(marked.map((q) => q.key)).toEqual(['L2', 'L3']);
+    for (const q of marked) {
+      const none = noneValueFor(q);
+      expect(none, q.key).toBe('no');
+      expect(
+        q.options?.map((o) => o.value),
+        q.key,
+      ).toContain(none);
     }
   });
 });

@@ -75,6 +75,41 @@ function defineCaseAccessTests(h: AppHarness) {
     });
     expect(h.filing.calls[0]!.args).toEqual([CASE, 'S1', ['employed', 'rent'], { ifMatch: '"3"' }]);
   });
+
+  it("V35: a question's health mark and none values reach the client as the pack sends them", async () => {
+    const { cookie } = await h.signedIn();
+    const question = {
+      key: 'L2',
+      block: 'reliefs',
+      type: 'SINGLE',
+      text: { bg: 'Въпрос', en: 'Question' },
+      options: [
+        { value: 'yes', label: { bg: 'Да', en: 'Yes' } },
+        { value: 'no', label: { bg: 'Не', en: 'No' } },
+      ],
+      dataCategory: 'health',
+      noneValues: ['no'],
+    };
+    h.filing.next = {
+      status: 200,
+      body: {
+        case: { id: CASE },
+        step: { question, done: false },
+        currentValue: null,
+        answers: {},
+      },
+    };
+    const res = await h.app.inject({
+      method: 'GET',
+      url: `/api/v1/cases/${CASE}/interview`,
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ step: { question: unknown } }>().step.question).toMatchObject({
+      dataCategory: 'health',
+      noneValues: ['no'],
+    });
+  });
 }
 
 function defineCaseErrorTests(h: AppHarness) {

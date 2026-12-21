@@ -3,6 +3,8 @@ package bg.taxfiller.engine
 import bg.taxfiller.engine.rules.PackPaths
 import bg.taxfiller.engine.rules.RulePack
 import bg.taxfiller.security.TestTokens
+import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.matchers.shouldBe
 import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -52,6 +54,26 @@ class PackDetailsTest {
             jsonPath("$.fields[3].key") { value("egn") }
             jsonPath("$.fields[?(@.key == 'iban')].validator") { value("domestic_iban") }
             jsonPath("$.fields[?(@.key == 'children')].fields[*]") { value(hasSize<Any>(11)) }
+        }
+    }
+
+    @Test
+    fun `V35 both Bulgarian packs mark their health questions and detail, and serve the marks`() {
+        listOf(2025, 2026).forEach { year ->
+            mvc.get("/v1/BG/$year/details") { header("Authorization", bearer()) }.andExpect {
+                status { isOk() }
+                val details = "$.fields[?(@.key == 'details')].fields[?(@.key == '%s')].dataCategory"
+                jsonPath(details.format("children.disabled_count")) { value("health") }
+                jsonPath(details.format("children.count")) { value(hasSize<Any>(0)) }
+            }
+            val body = mvc.get("/v1/BG/$year/questions") { header("Authorization", bearer()) }.andReturn().response
+            val questions = ObjectMapper().readTree(body.contentAsByteArray)["questions"]
+            val marked = questions.filter { it.has("dataCategory") }
+            marked.map { it["key"].asText() } shouldBe listOf("L2", "L3")
+            marked.forEach { q ->
+                q["dataCategory"].asText() shouldBe "health"
+                q["noneValues"].map { it.asText() } shouldBe listOf("no")
+            }
         }
     }
 

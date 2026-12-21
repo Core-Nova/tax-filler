@@ -74,7 +74,6 @@ function QuestionPerScreen({ routeKey }: { routeKey: string | undefined }) {
     >
       <HealthConsentGate
         question={question}
-        country={data.case.country}
         serverError={serverError}
         layout="screen"
         onDecline={(none) => (none === null ? void goBack() : void submit(none))}

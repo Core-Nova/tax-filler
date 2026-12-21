@@ -19,4 +19,5 @@ data class DetailField(
     val maxItems: Int? = null,
     val sealed: Boolean,
     val fields: List<DetailField>? = null,
+    val dataCategory: String? = null,
 )

@@ -179,6 +179,23 @@ class RulePackChecksUnitTest {
         shouldThrow<IllegalArgumentException> { pack.copy(blocks = listOf(Block("other", lt("Друг", "Other")))) }.message shouldContain
             "unknown block b"
     }
+
+    @Test
+    fun `V35 a health mark names a known category and its none values are possible answers`() {
+        val single = question("H1", QuestionType.SINGLE, options = yesNo)
+        with(single.copy(dataCategory = "health", noneValues = listOf("no"))).question("H1")!!.noneValues shouldBe listOf("no")
+        with(question("H2", QuestionType.MONEY).copy(dataCategory = "health", noneValues = listOf("0")))
+        with(question("H3", QuestionType.TEXT).copy(dataCategory = "health"))
+        shouldThrow<IllegalArgumentException> { with(single.copy(dataCategory = "genetic")) }.message shouldContain
+            "unknown data category genetic"
+        shouldThrow<IllegalArgumentException> { with(single.copy(noneValues = listOf("no"))) }.message shouldContain
+            "noneValues go with dataCategory"
+        val notAnAnswer = single.copy(dataCategory = "health", noneValues = listOf("none"))
+        shouldThrow<IllegalArgumentException> { with(notAnAnswer) }.message shouldContain "none value none is not a possible answer"
+        shouldThrow<IllegalArgumentException> {
+            with(question("H2", QuestionType.NUMBER).copy(dataCategory = "health", noneValues = listOf("nothing")))
+        }.message shouldContain "none value nothing"
+    }
 }
 
 /** Answer checks of the interview on the made-up pack, the ones a carry-over or a client relies on. */

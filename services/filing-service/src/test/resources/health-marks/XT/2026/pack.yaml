@@ -1,0 +1,10 @@
+# V35 test fixture of PackHealthDataTest (filing-service): a pack of the fictional XT whose questions and details carry
+# health marks, to prove the marks are read for a country other than BG. Not a rule pack any service serves.
+country: XT
+year: 2026
+version: '2026.0.0-test'
+currency: XTS
+languages: [qaa, en]
+deadline: '2027-04-30'
+adapter: { id: xt, range: '^1' }
+extends: null

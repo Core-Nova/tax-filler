@@ -13,6 +13,8 @@
 #                (only when the personal number next to it is not an ЕГН)
 # pattern        a regular expression the whole value must match (the code is invalid_<key>)
 # sealed         stored only encrypted, in filing-service's sealed details document
+# dataCategory   a category of personal data with its own rule (V35): health (special-category data, stored and used
+#                only with the person's consent); 0 of a count or an amount and false of a boolean say "none" and need none
 # Names and contact data stay plain for display and reminders; `details` holds the computation inputs, plain, because
 # the engine reads them (keys in contracts/computation/README.md).
 schemaVersion: 1
@@ -32,7 +34,8 @@ fields:
     type: group
     fields:
       children.count: { type: count }
-      children.disabled_count: { type: count }
+      # V35: special-category health data; 0 (the none value of a count) needs no consent
+      children.disabled_count: { type: count, dataCategory: health }
       relief.voluntary_pension: { type: money }
       relief.voluntary_insurance: { type: money }
       relief.donations.low: { type: money }

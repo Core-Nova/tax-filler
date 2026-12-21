@@ -28,14 +28,14 @@ class HealthDataService(
         key: String,
         value: Any?,
     ) {
-        if (catalogue.of(case.country).isHealthAnswer(key, value) && !usable(case)) throw consentRequired()
+        if (catalogue.of(case.jurisdiction).isHealthAnswer(key, value) && !usable(case)) throw consentRequired()
     }
 
     override fun checkDetails(
         case: TaxCase,
         details: TaxpayerDetails,
     ) {
-        if (catalogue.of(case.country).holdsHealthData(details) && !usable(case)) throw consentRequired()
+        if (catalogue.of(case.jurisdiction).holdsHealthData(details) && !usable(case)) throw consentRequired()
     }
 
     override fun forEngine(
@@ -43,7 +43,7 @@ class HealthDataService(
         input: EngineCaseInput,
     ): EngineCaseInput {
         if (usable(case)) return input
-        val keys = catalogue.of(case.country)
+        val keys = catalogue.of(case.jurisdiction)
         return input.copy(
             answers = input.answers.filterNot { (k, v) -> keys.isHealthAnswer(k, v) },
             details = input.details.filterNot { (k, v) -> keys.isHealthDetail(k, v) },

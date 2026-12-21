@@ -8,6 +8,16 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2025.1.5
+
+- V35: the pack marks its own health-data questions. `questions.yaml`: L2 (a child with a disability decision) and L3
+  (the person's own decision) carry `dataCategory: health` and `noneValues: ['no']`; `details.yaml`: the detail
+  `children.disabled_count` carries `dataCategory: health` (0, the none value of a count, needs no consent).
+  filing-service reads them instead of its setting `health-data.countries`, the client from the served question, both
+  with the same keys and none values as before (V13). Metadata only: no question text, condition, number, form row or
+  golden result changed; the version moves because the pack checksum changes. `[verify]` whether the disabled-children
+  relief applied by the employer (from the employment certificate, no question of its own) needs the consent too.
+
 ## 2025.1.4
 
 - `deadlines.yaml` (AF42): every deadline now names a penalty entry. New entries `advance_tax_late` and `no_activity_declaration_late`; `annual_return_sole_trader` uses `annual_return_late` (ЗДДФЛ чл. 80), `advance_tax_quarterly` uses `advance_tax_late`. New optional `interest` on a penalty: the late-payment interest basis (ДОПК чл. 175). `vat_return_late` has the range of ЗДДС чл. 179, ал. 1 (500 to 10 000 лв). Source: the 2015 text of the article as quoted at https://trudipravo.bg/izbrani-statii/novite-administrativnonakazatelni-razporedbi-na-zdds-2015/ (secondary, not the act in force). No amount was found for КСО чл. 355, ЗКПО чл. 261 and Закон за счетоводството чл. 74 (searches of lex.bg-indexed pages and minfin.bg returned no text of the fine); they stay empty and `verify: true`. Every penalty stays `verify: true`. No question, number, form row or golden result changed.

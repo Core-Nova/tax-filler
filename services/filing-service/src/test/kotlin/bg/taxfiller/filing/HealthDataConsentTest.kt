@@ -1,8 +1,11 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.client.BundledPacks
+import bg.taxfiller.filing.client.PackHealthData
 import bg.taxfiller.filing.crypto.FieldCipher
 import bg.taxfiller.filing.event.ConsentDecidedListener
 import bg.taxfiller.filing.event.SealingCaseHistoryRecorder
+import bg.taxfiller.filing.model.HealthDataCatalogue
 import bg.taxfiller.filing.repository.CaseHistoryRepository
 import bg.taxfiller.filing.service.UserErasureService
 import bg.taxfiller.jurisdictions.bg.testing.Synthetic
@@ -14,7 +17,10 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.time.Instant
@@ -23,17 +29,17 @@ import java.util.UUID
 /**
  * V13: with the flag consent.health_data on, a taxpayer's own case accepts and uses health answers and a child's
  * disability marks only with the `health_data` consent identity-service announces (`user.consent_decided`); a withdrawal
- * deletes them, their history values and the stored computations. The stand-in engine's Q2 plays the health question.
+ * deletes them, their history values and the stored computations. The stand-in engine's Q2 plays the health question,
+ * added to the marks of the case's real pack ([HealthMarksWithQ2]).
  */
 @SpringBootTest(
     properties = [
         "taxfiller.filing.consumer-enabled=false",
         "taxfiller.filing.flags.enabled=consent.health_data",
-        "taxfiller.filing.health-data.countries.BG.answers=Q2",
     ],
 )
 @AutoConfigureMockMvc
-@Import(FilingTestBeans::class)
+@Import(FilingTestBeans::class, HealthMarksWithQ2::class)
 class HealthDataConsentTest : CaseApiTestBase() {
     companion object {
         @JvmStatic
@@ -227,5 +233,16 @@ class HealthDataConsentTest : CaseApiTestBase() {
         rows("select count(*) from health_consent where taxpayer_id = ?", UUID.fromString(owner)) shouldBe 1
         erasure.erase(UUID.fromString(owner))
         rows("select count(*) from health_consent where taxpayer_id = ?", UUID.fromString(owner)) shouldBe 0
+    }
+}
+
+/** The pack's own health marks (V35) plus the stand-in engine's Q2, whose "none" answer is `no`. */
+@TestConfiguration
+class HealthMarksWithQ2 {
+    @Bean
+    @Primary
+    fun packMarksAndQ2(): HealthDataCatalogue {
+        val packs = PackHealthData(BundledPacks())
+        return HealthDataCatalogue { j -> packs.of(j).let { it.copy(answers = it.answers + ("Q2" to setOf("no"))) } }
     }
 }

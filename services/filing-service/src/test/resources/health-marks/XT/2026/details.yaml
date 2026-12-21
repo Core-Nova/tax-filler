@@ -1,0 +1,9 @@
+# V35 test fixture (see pack.yaml): one health detail of each kind of none value.
+schemaVersion: 1
+fields:
+  details:
+    type: group
+    fields:
+      care.paid: { type: money, dataCategory: health }
+      care.needed: { type: boolean, dataCategory: health }
+      wages.count: { type: count }

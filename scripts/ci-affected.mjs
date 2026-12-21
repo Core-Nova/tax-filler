@@ -168,8 +168,9 @@ export const CROSS_LINKS = [
   },
   {
     // CY11: filing-service bundles the packs' headers, details schemas and release manifests at build time (the country
-    // adapter checks a case's details with them), until the pack registry (CY07) serves them
-    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/(pack\.yaml|details\.yaml|history\/manifest\.json)$/,
+    // adapter checks a case's details with them), and V35 their questions (the health-data marks), until the pack
+    // registry (CY07) serves them
+    re: /^services\/tax-engine\/src\/main\/resources\/rulepacks\/[A-Z]{2}\/\d{4}\/(pack\.yaml|details\.yaml|questions\.yaml|history\/manifest\.json)$/,
     kotlin: ['services/filing-service'],
     guards: [
       {

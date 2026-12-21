@@ -1,0 +1,8 @@
+# V35 test fixture (see pack.yaml): only the attributes PackHealthData reads.
+taxYear: 2026
+version: '2026.0.0-test'
+currency: XTS
+questions:
+  - { key: H1, type: MONEY, dataCategory: health, noneValues: ['0'] }
+  - { key: H2, type: SINGLE, dataCategory: health }
+  - { key: W1, type: SINGLE }

@@ -55,5 +55,6 @@ class PackDetailsService(
             maxItems = field.maxItems,
             sealed = field.sealed,
             fields = field.fields.takeIf { it.isNotEmpty() }?.map(::itemOf),
+            dataCategory = field.dataCategory?.id,
         )
 }

@@ -58,6 +58,28 @@ class DetailsSchemaTest {
         shouldThrow<IllegalArgumentException> { DetailsSchema.fromMap(mapOf("schemaVersion" to 0, "fields" to emptyMap<String, Any>())) }
     }
 
+    @Test
+    fun `a field marked with a data category has the none values of its type`() {
+        val fields =
+            linkedMapOf(
+                "count" to mapOf("type" to "count", "dataCategory" to "health"),
+                "paid" to mapOf("type" to "money", "dataCategory" to "health"),
+                "flag" to mapOf("type" to "boolean", "dataCategory" to "health"),
+                "note" to mapOf("type" to "text", "dataCategory" to "health"),
+                "plain" to mapOf("type" to "count"),
+            )
+        val schema = DetailsSchema.fromMap(mapOf("schemaVersion" to 1, "fields" to fields))
+        schema.field("count")!!.dataCategory shouldBe DataCategory.HEALTH
+        schema.field("count")!!.noneValues shouldBe setOf("0")
+        schema.field("paid")!!.noneValues shouldBe setOf("0")
+        schema.field("flag")!!.noneValues shouldBe setOf("false")
+        schema.field("note")!!.noneValues shouldBe emptySet()
+        schema.field("plain")!!.dataCategory shouldBe null
+        refused(mapOf("a" to mapOf("type" to "count", "dataCategory" to "genetic"))) shouldContain "unknown data category"
+        DataCategory.of("health") shouldBe DataCategory.HEALTH
+        shouldThrow<IllegalArgumentException> { DataCategory.of("Health") }
+    }
+
     private fun refused(fields: Map<String, Any?>): String =
         shouldThrow<IllegalArgumentException> { DetailsSchema.fromMap(mapOf("schemaVersion" to 1, "fields" to fields)) }.message!!
 }

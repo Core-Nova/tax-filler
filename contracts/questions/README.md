@@ -80,6 +80,23 @@ does not have.
 | `kinds`       | `["EGN"\|"LNCH"\|"EIK"]`?          | Only for IDENTIFIER: the accepted kinds, all three when absent |
 | `maxLength`   | number?                                | For TEXT, default 500                                                                |
 | `guide`       | `LocalText`?                           | The guide's own line above the question; additive, the app shows nothing when absent |
+| `dataCategory` | string?                               | V35: the pack marks the answer as a category of personal data; `health` only (below) |
+| `noneValues`  | string[]?                              | V35, with `dataCategory`: the answers that say "none" (option values or numbers)     |
+
+### Health data marks (V35)
+
+A pack marks its own health-data questions, so no service or client lists keys per country. In `questions.yaml` a
+question carries `dataCategory: health` (special-category data, Art. 9 GDPR) and `noneValues`, the answers that say
+"none" and hold no health data (written in the pack because the type alone does not say which option means none);
+tax-engine refuses at load an unknown category, `noneValues` without a category, and a none value that is not an option
+(SINGLE, MULTI) or not a number (MONEY, NUMBER, PERCENT). In `details.yaml` a field carries `dataCategory: health`; its
+none values follow from its type (`0` of a count or an amount, `false` of a boolean). The question reaches the client
+with both fields (step, block page, `GET /questions`); the details schema with `dataCategory` (`GET .../details`).
+With the flag `consent.health_data`, filing-service accepts and uses a marked answer or detail other than a none value
+only with the person's `health_data` consent, and the client asks for the consent before a marked question and answers
+the first none value when it is declined (V13). BG 2025 and 2026 mark L2, L3 (`no`) and `children.disabled_count`. A
+client treats a category it does not know as no mark. `[verify]` whether the disabled-children relief the employer
+applied (employment certificate, no question of its own) needs the consent too: left for the owner.
 
 ## Types and the answer value each sends
 

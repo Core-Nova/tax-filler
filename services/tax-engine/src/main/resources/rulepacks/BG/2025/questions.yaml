@@ -1,7 +1,7 @@
 # Question set for tax year 2025 (BG/2025, CY20: copied from BG/2026 at 2026.0.18; texts name 2025, amounts in leva). Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2025
-version: '2025.1.4'
+version: '2025.1.5'
 currency: BGN
 
 blocks:
@@ -792,6 +792,9 @@ questions:
         en: 'There is a separate relief for such a child. You sign a declaration on form 2005 and one on form 2006; mark the child in Your details.',
       }
     options: *yesNo
+    # V35: special-category health data (Art. 9 GDPR): stored and used only with the person's consent, except 'no'
+    dataCategory: health
+    noneValues: ['no']
 
   - key: L1B
     block: reliefs
@@ -819,6 +822,8 @@ questions:
         en: 'Do you have a disability decision of 50% or more yourself?',
       }
     options: *yesNo
+    dataCategory: health
+    noneValues: ['no']
 
   - key: L4
     block: reliefs

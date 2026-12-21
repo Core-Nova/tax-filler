@@ -43,8 +43,15 @@ class JurisdictionConfig {
         @Value("\${taxfiller.filing.countries:}") countries: String,
     ): JurisdictionRegistry = JurisdictionRegistry.load(countries = parseCountries(countries))
 
+    /** The packs' files bundled into the jar (details schema, header, release manifest, questions' marks). */
     @Bean
-    fun countryRules(registry: JurisdictionRegistry): CountryRules = RegistryCountryRules(registry, BundledPacks())
+    fun bundledPacks(): BundledPacks = BundledPacks()
+
+    @Bean
+    fun countryRules(
+        registry: JurisdictionRegistry,
+        packs: BundledPacks,
+    ): CountryRules = RegistryCountryRules(registry, packs)
 
     /** Parses the configuration value. */
     companion object {

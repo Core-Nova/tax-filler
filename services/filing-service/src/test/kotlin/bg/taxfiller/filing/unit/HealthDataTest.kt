@@ -19,7 +19,11 @@ import java.util.UUID
 
 /** V13: which answers and details are health data, and the rule that uses them only with the `health_data` consent. */
 class HealthDataTest {
-    private val keys = HealthDataKeys(setOf("L2", "L3"), setOf("children.disabled_count"), setOf("no", "0"))
+    private val keys =
+        HealthDataKeys(
+            answers = mapOf("L2" to setOf("no"), "L3" to setOf("no")),
+            details = mapOf("children.disabled_count" to setOf("0")),
+        )
     private val consents = mock(HealthConsentRepository::class.java)
     private val case = aCase()
     private val input =
@@ -40,6 +44,9 @@ class HealthDataTest {
         keys.isHealthAnswer("S1", "yes") shouldBe false
         keys.isHealthDetail("children.disabled_count", "1") shouldBe true
         keys.isHealthDetail("children.disabled_count", "0") shouldBe false
+        keys.isHealthDetail("children.disabled_count", 0) shouldBe false
+        keys.isHealthAnswer("L2", null) shouldBe false
+        keys.answerKeys shouldBe setOf("L2", "L3")
     }
 
     @Test

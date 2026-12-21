@@ -36,11 +36,31 @@ enum class DetailFieldType(
 }
 
 /**
+ * A category of personal data a pack marks on a question (`questions.yaml`) or a details field (`details.yaml`), written
+ * as `dataCategory: <id>` (V35). Services treat marked data by the category's rule: [HEALTH] is special-category data
+ * (Art. 9 GDPR) that filing-service stores and uses only with the person's `health_data` consent (V13), except a value
+ * that says "none". The set is closed: a pack naming another category is refused.
+ */
+enum class DataCategory(
+    val id: String,
+) {
+    HEALTH("health"),
+    ;
+
+    /** Lookup by the id written in the pack. */
+    companion object {
+        fun of(id: String): DataCategory =
+            entries.firstOrNull { it.id == id } ?: throw IllegalArgumentException("unknown data category '$id'")
+    }
+}
+
+/**
  * One field of the person's details. [required] at the top level means "needed before the return is finished" (a
  * missing entry, not a refusal of a partial save); inside a group or a list item it means "needed whenever the group or
  * item is given". [requiredWhen] names a condition only the country adapter knows (for example "the personal number is
  * not a citizen's number"); [validator] names a country check beyond the type (for example "a domestic bank account").
- * [sealed] fields are stored only encrypted (filing-service's sealed details document).
+ * [sealed] fields are stored only encrypted (filing-service's sealed details document). [dataCategory] marks the field
+ * as a category of personal data with its own rule (V35); its [noneValues] follow from the type.
  */
 data class DetailField(
     val key: String,
@@ -55,6 +75,7 @@ data class DetailField(
     val maxItems: Int? = null,
     val sealed: Boolean = false,
     val fields: List<DetailField> = emptyList(),
+    val dataCategory: DataCategory? = null,
 ) {
     init {
         require(key.isNotBlank()) { "details.yaml: a field needs a key" }
@@ -68,6 +89,18 @@ data class DetailField(
 
     /** The field of this group or list with [key], or null. */
     fun field(key: String): DetailField? = fields.firstOrNull { it.key == key }
+
+    /**
+     * The values of a marked field that say "none" and so hold no data of its category: `0` for a count or an amount,
+     * `false` for a yes/no; none for any other type (every value of it is data of the category).
+     */
+    val noneValues: Set<String>
+        get() =
+            when (type) {
+                DetailFieldType.COUNT, DetailFieldType.MONEY -> setOf("0")
+                DetailFieldType.BOOLEAN -> setOf("false")
+                else -> emptySet()
+            }
 }
 
 /**
@@ -126,8 +159,16 @@ data class DetailsSchema(
                 maxItems = spec["maxItems"] as? Int,
                 sealed = spec["sealed"] == true,
                 fields = if (type.nested) fieldsOf(spec["fields"], "$key.fields") else emptyList(),
+                dataCategory = spec["dataCategory"]?.let { categoryOf(key, it.toString()) },
             )
         }
+
+        private fun categoryOf(
+            key: String,
+            id: String,
+        ): DataCategory =
+            DataCategory.entries.firstOrNull { it.id == id }
+                ?: throw IllegalArgumentException("details.yaml: $key: unknown data category '$id'")
 
         private fun identifierOf(
             key: String,

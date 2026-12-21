@@ -62,6 +62,9 @@ const GIVEN = overview(
 );
 const NONE = overview(health());
 
+/** The mark a pack puts on a disability question (V35), as BG's L2 and L3 carry it. */
+const HEALTH: Partial<Question> = { dataCategory: 'health', noneValues: ['no'] };
+
 const question = (key: string, over: Partial<Question> = {}): Question => ({
   key,
   block: 'L',
@@ -134,15 +137,19 @@ const posts = () => calls.filter((c) => c.method === 'POST' && c.path === CONSEN
 const bg = messages.bg;
 
 describe('health consent model', () => {
-  it('knows the Bulgarian health questions and the answer that means none', () => {
-    expect(isHealthQuestion('BG', 'L2')).toBe(true);
-    expect(isHealthQuestion(undefined, 'L3')).toBe(true);
-    expect(isHealthQuestion('BG', 'L4')).toBe(false);
-    expect(isHealthQuestion('XT', 'L2')).toBe(false);
-    expect(noneValueFor(question('L2'))).toBe('no');
-    expect(noneValueFor(question('L2', { options: [] }))).toBeNull();
-    expect(noneValueFor(question('N1', { type: 'NUMBER' }))).toBe(0);
-    expect(noneValueFor(question('T1', { type: 'TEXT' }))).toBeNull();
+  it('takes the health mark and the answer that means none from the question the pack serves', () => {
+    expect(isHealthQuestion(question('L2', HEALTH))).toBe(true);
+    expect(isHealthQuestion(question('L2'))).toBe(false);
+    expect(isHealthQuestion(question('X1', { dataCategory: 'genetic' }))).toBe(false);
+    expect(noneValueFor(question('L2', HEALTH))).toBe('no');
+    expect(noneValueFor(question('L2', { dataCategory: 'health' }))).toBeNull();
+    expect(noneValueFor(question('N1', { type: 'NUMBER', ...HEALTH, noneValues: ['0'] }))).toBe(0);
+    expect(noneValueFor(question('P1', { type: 'PERCENT', ...HEALTH, noneValues: ['0'] }))).toBe(0);
+    expect(noneValueFor(question('M1', { type: 'MONEY', ...HEALTH, noneValues: ['0'] }))).toBe('0');
+    expect(
+      noneValueFor(question('C1', { type: 'MULTI', ...HEALTH, noneValues: ['none'] })),
+    ).toEqual(['none']);
+    expect(noneValueFor(question('T1', { type: 'TEXT', dataCategory: 'health' }))).toBeNull();
   });
 
   it('reads the purpose status and decides when the step stands', () => {
@@ -161,7 +168,7 @@ describe('health consent model', () => {
 });
 
 function Gate({
-  q = question('L2'),
+  q = question('L2', HEALTH),
   error,
   onDecline = () => undefined,
 }: Readonly<{
@@ -170,13 +177,7 @@ function Gate({
   onDecline?: (none: unknown) => void;
 }>) {
   return (
-    <HealthConsentGate
-      question={q}
-      country="BG"
-      serverError={error}
-      layout="screen"
-      onDecline={onDecline}
-    >
+    <HealthConsentGate question={q} serverError={error} layout="screen" onDecline={onDecline}>
       {(shown) => <Text testID="the-question">{`question ${shown ?? 'no error'}`}</Text>}
     </HealthConsentGate>
   );
