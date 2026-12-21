@@ -3,6 +3,7 @@ package bg.taxfiller.billing.repository
 import bg.taxfiller.billing.model.EarlyStart
 import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseStore
+import bg.taxfiller.billing.model.PlanRefund
 import bg.taxfiller.billing.model.PlanWithdrawal
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.ResultSet
@@ -10,7 +11,7 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
 
-/** [PlanPurchaseStore] on `plan_purchase` (V7); row-level security on the bound account does the scoping. */
+/** [PlanPurchaseStore] on `plan_purchase` (V7, V8); row-level security on the bound account does the scoping. */
 class JdbcPlanPurchaseRepository(
     private val jdbc: JdbcClient,
 ) : PlanPurchaseStore {
@@ -24,8 +25,8 @@ class JdbcPlanPurchaseRepository(
                 """
                 insert into plan_purchase (id, holder_id, idempotency_key, plan_key, price, term_days, currency, status, concluded_at,
                     withdrawal_ends_at, service_starts_at, early_start_request_version, early_start_requested_at,
-                    acknowledgement_version, acknowledged_at, purchased_by)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    acknowledgement_version, acknowledged_at, purchased_by, terms_version)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).params(
                 purchase.id,
@@ -44,6 +45,7 @@ class JdbcPlanPurchaseRepository(
                 early?.acknowledgementVersion,
                 early?.acknowledgedAt?.let(Timestamp::from),
                 purchase.purchasedBy,
+                purchase.termsVersion,
             ).update()
     }
 
@@ -87,7 +89,7 @@ class JdbcPlanPurchaseRepository(
             .sql(
                 """
                 update plan_purchase set status = ?, withdrawal_statement_version = ?, withdrawn_at = ?, withdrawn_by = ?,
-                    refund_amount = ?
+                    refund_amount = ?, refund_status = ?
                 where id = ? and status = ?
                 """.trimIndent(),
             ).params(
@@ -96,9 +98,35 @@ class JdbcPlanPurchaseRepository(
                 Timestamp.from(withdrawal.receivedAt),
                 withdrawal.by,
                 withdrawal.refund,
+                withdrawal.refundState?.status,
                 id,
                 PlanPurchase.ACTIVE,
             ).update()
+    }
+
+    override fun markPerformed(
+        id: UUID,
+        at: Instant,
+        by: String,
+    ) {
+        jdbc
+            .sql("update plan_purchase set performed_at = ?, performed_by = ? where id = ? and performed_at is null")
+            .params(Timestamp.from(at), by, id)
+            .update()
+    }
+
+    override fun settleRefund(
+        id: UUID,
+        refund: PlanRefund,
+    ) {
+        jdbc
+            .sql(
+                """
+                update plan_purchase set refund_status = ?, refund_paid_at = ?, refund_reference = ?, refund_settled_by = ?
+                where id = ? and refund_amount > 0
+                """.trimIndent(),
+            ).params(refund.status, refund.paidAt?.let(Timestamp::from), refund.reference, refund.settledBy, id)
+            .update()
     }
 
     private fun row(rs: ResultSet): PlanPurchase =
@@ -116,6 +144,9 @@ class JdbcPlanPurchaseRepository(
             earlyStart = earlyStart(rs),
             purchasedBy = rs.getString("purchased_by"),
             withdrawal = withdrawal(rs),
+            termsVersion = rs.getString("terms_version"),
+            performedAt = instant(rs, "performed_at"),
+            performedBy = rs.getString("performed_by"),
         )
 
     private fun earlyStart(rs: ResultSet): EarlyStart? {
@@ -135,7 +166,15 @@ class JdbcPlanPurchaseRepository(
             at,
             rs.getString("withdrawn_by"),
             rs.getBigDecimal("refund_amount"),
+            refund(rs),
         )
+    }
+
+    /** Where the refund stands; a V7 row with a refund and no status (before V8) was recorded and never paid: owed. */
+    private fun refund(rs: ResultSet): PlanRefund? {
+        val status = rs.getString("refund_status")
+        if (status == null) return PlanRefund.LEGACY_OWED.takeIf { rs.getBigDecimal("refund_amount").signum() > 0 }
+        return PlanRefund(status, instant(rs, "refund_paid_at"), rs.getString("refund_reference"), rs.getString("refund_settled_by"))
     }
 
     private fun instant(

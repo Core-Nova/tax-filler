@@ -18,12 +18,12 @@ Port **8096**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (Post
 PostgreSQL volume created before this service existed, create the database and role once with
 `pnpm vm vm-service-db.sh billing`. Write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
 
-| What                                   | Command                                                                                                    |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Run it with everything else            | `pnpm dev:stack`, or `pnpm dev:stack -- --only billing`                                                    |
-| Run from Gradle                        | `./gradlew :services:billing-service:bootRun` (set `BILLING_FLAGS_ENABLED=firm.billing` to switch it on)   |
-| Build, tests, ktlint, detekt, ArchUnit | `./gradlew :services:billing-service:check` (needs `pnpm infra:up`: PostgreSQL)                            |
-| Image (build context: repository root) | `docker build -f services/billing-service/Dockerfile -t taxfiller/billing-service:dev .`                   |
+| What                                   | Command                                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Run it with everything else            | `pnpm dev:stack`, or `pnpm dev:stack -- --only billing`                                                  |
+| Run from Gradle                        | `./gradlew :services:billing-service:bootRun` (set `BILLING_FLAGS_ENABLED=firm.billing` to switch it on) |
+| Build, tests, ktlint, detekt, ArchUnit | `./gradlew :services:billing-service:check` (needs `pnpm infra:up`: PostgreSQL)                          |
+| Image (build context: repository root) | `docker build -f services/billing-service/Dockerfile -t taxfiller/billing-service:dev .`                 |
 
 Tests use the local database `billing` (role `billing_svc`), each JVM in a throwaway schema; the NATS consumers, the
 outbox relay and the overdue sweep are switched off and driven by the tests; practice-service is replaced by a fake and
@@ -31,26 +31,26 @@ the webhook is signed with a made-up key.
 
 ## Configuration
 
-| Property / variable                                        | Default                                                               | Meaning                                                                        |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `BILLING_DB_URL`, `BILLING_DB_USER`, `BILLING_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/billing`, `billing_svc`, `dev-service` | Database                                                                       |
-| `NATS_URL`                                                 | `nats://localhost:4222`                                               | JetStream (outbox relay, consumers)                                            |
-| `BILLING_CONSUMERS_ENABLED`                                | `true`                                                                | Consumers of the identity member events and practice's access events           |
-| `BILLING_OUTBOX_RELAY_ENABLED`                             | `true`                                                                | Publishes `billing.firm_invoice.*`, `notify.requested`, `audit.decision.v1`   |
-| `BILLING_PRACTICE_URL`                                     | `http://localhost:8091`                                               | practice-service, read with the caller's token for engagement fees             |
-| `BILLING_DOCUMENT_URL`                                     | `http://localhost:8085`                                               | document-service, read with a partner's token for the firm's own statement (AF41c) |
-| `BILLING_VAT_RATES`, `BILLING_DEFAULT_VAT_RATE`            | `20,0`, `20`                                                          | VAT rates a line may carry and the default `[verify]`                          |
-| `BILLING_PAYMENT_TERM_DAYS`                                | `14`                                                                  | Default days from issue to due (a firm's own setting wins)                     |
-| `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                | `fake` or `sandbox` (OP14, test mode in the service); no money moves with either |
-| `BILLING_SANDBOX_ACTION_URL`                               | `https://pay.taxfiller.localhost/action`                              | Where the sandbox's page for the customer's extra step would live (OP14)       |
-| `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                            | Where the fake provider's checkout pages live                                  |
-| `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                               | Where the fake provider's pages to save a card or mandate live (AF40)          |
-| `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                 | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call       |
-| `BILLING_SWEEP_ENABLED`                                    | `true`                                                                | The hourly overdue sweep                                                       |
-| `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                               | identity-service, asked who belongs to a workspace (client slots, AC08)        |
-| `BILLING_FLAGS_ENABLED`                                    | empty                                                                 | Flags on for everyone here, e.g. `firm.billing` (default off: 404)             |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                     | `http://localhost:8081/...`                                           | Token verification                                                             |
-| `taxfiller.billing.plans.*` (no variable)                  | no plan; 14 days, Europe/Sofia; text versions `2026-12`               | V14: plans on offer and the withdrawal period and text versions `[verify]` (README, "Paid plans and withdrawal") |
+| Property / variable                                        | Default                                                                  | Meaning                                                                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BILLING_DB_URL`, `BILLING_DB_USER`, `BILLING_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/billing`, `billing_svc`, `dev-service` | Database                                                                                                                                    |
+| `NATS_URL`                                                 | `nats://localhost:4222`                                                  | JetStream (outbox relay, consumers)                                                                                                         |
+| `BILLING_CONSUMERS_ENABLED`                                | `true`                                                                   | Consumers of the identity member events and practice's access events                                                                        |
+| `BILLING_OUTBOX_RELAY_ENABLED`                             | `true`                                                                   | Publishes `billing.firm_invoice.*`, `notify.requested`, `audit.decision.v1`                                                                 |
+| `BILLING_PRACTICE_URL`                                     | `http://localhost:8091`                                                  | practice-service, read with the caller's token for engagement fees                                                                          |
+| `BILLING_DOCUMENT_URL`                                     | `http://localhost:8085`                                                  | document-service, read with a partner's token for the firm's own statement (AF41c)                                                          |
+| `BILLING_VAT_RATES`, `BILLING_DEFAULT_VAT_RATE`            | `20,0`, `20`                                                             | VAT rates a line may carry and the default `[verify]`                                                                                       |
+| `BILLING_PAYMENT_TERM_DAYS`                                | `14`                                                                     | Default days from issue to due (a firm's own setting wins)                                                                                  |
+| `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                   | `fake` or `sandbox` (OP14, test mode in the service); no money moves with either                                                            |
+| `BILLING_SANDBOX_ACTION_URL`                               | `https://pay.taxfiller.localhost/action`                                 | Where the sandbox's page for the customer's extra step would live (OP14)                                                                    |
+| `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                               | Where the fake provider's checkout pages live                                                                                               |
+| `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                                  | Where the fake provider's pages to save a card or mandate live (AF40)                                                                       |
+| `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                    | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call                                                                    |
+| `BILLING_SWEEP_ENABLED`                                    | `true`                                                                   | The hourly overdue sweep                                                                                                                    |
+| `BILLING_IDENTITY_URL`                                     | `http://localhost:8081`                                                  | identity-service, asked who belongs to a workspace (client slots, AC08)                                                                     |
+| `BILLING_FLAGS_ENABLED`                                    | empty                                                                    | Flags on for everyone here, e.g. `firm.billing` (default off: 404)                                                                          |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                     | `http://localhost:8081/...`                                              | Token verification                                                                                                                          |
+| `taxfiller.billing.plans.*` (no variable)                  | no plan; 14 days, Europe/Sofia; text versions `2026-12`                  | V14, V31: plans on offer (checked at start-up) and the withdrawal period and text versions `[verify]` (README, "Paid plans and withdrawal") |
 
 ## Layout
 
@@ -66,17 +66,22 @@ series, `JdbcPaymentRepository`, `JdbcSettingsRepository`, `JdbcPortalRepository
 ports, payments, `InvoiceMath`, `InvoicePolicy`, problems), `mapper/`, `event/` (outbox events, consumers, relay and
 sweep timers), `config/`.
 Migrations in `src/main/resources/db/migration` (V4: `payment_method`, `payment_attempt`, `debit_notice_days`; V6:
-`requires_action`, `authentication_failed`, `action_url`; V7: `plan_purchase`). Paid plans and withdrawal (V14):
-`PlanPurchaseController`, `PlanPurchaseService`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`,
-`PlanPurchaseConfig`.
+`requires_action`, `authentication_failed`, `action_url`; V7: `plan_purchase`; V8: its terms version, full performance
+and refund status). Paid plans and withdrawal (V14, V31): `PlanPurchaseController`, `PlanCatalogueController`,
+`PlanPurchaseService`, `PlanRefundService`, `ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`,
+`PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
 
-## Paid plans and withdrawal (V14)
+## Paid plans and withdrawal (V14, V31)
 
 Behind `billing.withdrawal` (`BILLING_FLAGS_ENABLED=billing.withdrawal`); rules in [SKILL.md](SKILL.md). Configuration
 (`application.yml`, `taxfiller.billing.plans`), all `[verify]` until a lawyer has checked them:
 
-- `catalogue.<key>.price` (decimal, the currency of the purchase year) and `catalogue.<key>.term-days`: none set; the owner
-  prices the plans.
+- `catalogue.<key>`: `price` (a quoted decimal above 0, at most 2 places), `currency` (one of `currency-since`; the plan
+  is on offer only in the years of that currency), `term-days` (1 to 3660) and `terms-version` (the version of the
+  plan's terms the checkout shows). None is set: the owner prices the plans (`application.yml` has a commented example
+  without a price). A bad plan stops the service at start-up with the plan key and field in the message;
+  `GET /v1/plans` lists the plans on offer (empty while none is set) and a purchase of any other key is 400
+  `unknown_plan`. The price is always the catalogue's: the purchase body has no price.
 - `withdrawal.period-days` (14), `withdrawal.zone` (Europe/Sofia): the period ends at the end of the 14th day after the
   day the contract was made.
 - `withdrawal.request-versions`, `acknowledgement-versions`, `statement-versions` (`2026-12`): the versions of the texts
@@ -97,19 +102,40 @@ time and sends, without delay:
 Both carry dates, versions and links only (the `date`, `version` and `link` kinds of contracts/events/notify.md); the
 refund amount is not in the event: the account page reads it from `GET /v1/plan-purchases`.
 
+What V31 added, and what is left for later items (all `[verify]`, engineering reading, not legal advice):
+
+- **Full performance** (ЗЗП чл. 57, т. 1 `[verify]`): with the express request and the acknowledgement, the right of
+  withdrawal ends once the service is performed in full, read here as the earlier of (a) the plan's term served in
+  full from `serviceStartsAt` and (b) a service call marking it performed (`PlanPurchaseService.markPerformed`, stored
+  in `performed_at` / `performed_by`). Without both consents full performance does not end the right. After it ended a
+  withdrawal is 409 `withdrawal_right_ended`. The service-call route is **not** exposed yet: a `@ServiceCall` route
+  needs a new scope in libs/security `Scopes`, the calling client registered with it in identity-service, a caller
+  and its entry in contracts/service-calls.yaml (P06), which belong to the item that wires the caller (e.g.
+  submission-service once a plan covers a filed return). Suggested shape:
+  `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`, `@ServiceCall(scope = "plan-performance:write")`.
+- **Paying the refund back**: a refund above 0 goes to the `RefundProvider` port inside the withdrawal's transaction.
+  Today's adapter, `ManualRefundProvider`, calls nothing and answers `owed`; the refund is then paid by hand (within
+  14 days, by the means used, ЗЗП чл. 54 `[verify]`) and recorded with `PlanRefundService.markPaid` (`paid`,
+  `refund_paid_at`, `refund_reference`, `refund_settled_by`). `failed` is for a real provider's refusal (OP14). A row
+  from before V8 with a refund and no status reads as `owed`. The staff route to mark a refund paid is **not**
+  exposed: the permission catalogue has no staff permission for a person's plans (adding one, e.g. `plans.refunds`
+  for the admin role through the admin client, is a contracts/permissions change for a later item). A real provider's
+  adapter replaces `ManualRefundProvider` in `PlanPurchaseConfig` and should then run after commit (outbox), not in the
+  withdrawal's transaction.
+
 ## The sandbox provider (OP14)
 
 `BILLING_PAYMENT_PROVIDER=sandbox` (with `BILLING_PAYMENT_WEBHOOK_SECRET` set: the sandbox signs its own notices with
 it) runs a provider's test mode inside the service. No money moves and no card data exists anywhere. The saved method's
 test token decides each charge (`SandboxTokens`):
 
-| Token                  | Charge                                                                                   |
-| ---------------------- | ---------------------------------------------------------------------------------------- |
-| `sandbox_succeeds`     | pending; `charge.succeeded` follows through the webhook and the invoice is paid           |
-| `sandbox_declined`     | declined at once (`card_declined`); the invoice stays open, the contacts are told         |
+| Token                  | Charge                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `sandbox_succeeds`     | pending; `charge.succeeded` follows through the webhook and the invoice is paid                 |
+| `sandbox_declined`     | declined at once (`card_declined`); the invoice stays open, the contacts are told               |
 | `sandbox_needs_action` | `requires_action` with the page of the customer's step (3-D Secure); the step's outcome follows |
-| `sandbox_fails_later`  | pending; `charge.failed` (`insufficient_funds`) follows through the webhook               |
-| `sandbox_unavailable`  | the provider cannot be reached (503 `provider_unavailable`)                               |
+| `sandbox_fails_later`  | pending; `charge.failed` (`insufficient_funds`) follows through the webhook                     |
+| `sandbox_unavailable`  | the provider cannot be reached (503 `provider_unavailable`)                                     |
 
 The sandbox's notices wait in memory (lost on restart) and a timer posts them to `/v1/webhooks/payments/sandbox` every
 second (`sandbox-delivery-ms`; off with `sandbox-auto-deliver: false`, as the tests do), so they pass the same size,

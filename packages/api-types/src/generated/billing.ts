@@ -455,6 +455,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The paid plans on offer now (V31)
+         * @description The plans of the configured catalogue (`taxfiller.billing.plans.catalogue`, checked at start-up) whose currency is
+         *     the currency of this year (Europe/Sofia calendar, `currency-since`), by key: the price (decimal), the term the
+         *     price covers and the version of the plan's terms the checkout shows. Empty while no plan is configured (no plan is
+         *     priced until the owner sets one). What the checkout screen shows before `POST /v1/plan-purchases`, which takes
+         *     the price from this catalogue, never from the caller. Flag `billing.withdrawal` (off: 404).
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plan-purchases": {
         parameters: {
             query?: never;
@@ -465,15 +489,19 @@ export interface paths {
         /**
          * The caller's paid plan purchases and their right of withdrawal (V14)
          * @description The account's purchases (the token `sub`), newest first, at most 100. `canWithdraw` is true while the purchase is
-         *     `active` and the withdrawal period has not ended (`withdrawalEndsAt`): the client then shows the function
-         *     "Withdraw from the contract here". Flag `billing.withdrawal` (off: 404; targeting key the account).
+         *     `active`, the withdrawal period has not ended (`withdrawalEndsAt`) and full performance after an early start has
+         *     not ended the right (V31, `performedAt`): the client then shows the function "Withdraw from the contract here".
+         *     Flag `billing.withdrawal` (off: 404; targeting key the account).
          */
         get: operations["listPlanPurchases"];
         put?: never;
         /**
          * Buy a paid plan, with or without an early start (V14)
-         * @description Records the contract for a plan of the configured catalogue (`taxfiller.billing.plans.catalogue`; an unknown key
-         *     is 400 `unknown_plan`) at the plan's price in the currency of the purchase year. ЗЗП чл. 50, 55, 57 `[verify]`:
+         * @description Records the contract for a plan on offer now (`GET /v1/plans`; an unknown key, or a plan priced in another
+         *     currency than this year's, is 400 `unknown_plan`) at the catalogue's price, currency and term: the caller never
+         *     sets a price. `termsVersion` (V31, optional) is the version of the plan's terms the person was shown; when it is
+         *     not the plan's current one the purchase is 409 `plan_terms_changed` (show the new terms). The plan's terms
+         *     version is recorded with the purchase. ЗЗП чл. 50, 55, 57 `[verify]`:
          *     `expressRequest` is the person's express request that the service start within the withdrawal period and
          *     `withdrawalAcknowledgement` their acknowledgement of what that means for the right of withdrawal; each names the
          *     version of the text the person ticked (a version the service does not know is 400 `unknown_version`), and the
@@ -482,8 +510,8 @@ export interface paths {
          *     (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds the whole price. With both it starts at once.
          *     The period ends at the end of the 14th day `[verify]` (configured) after the day the contract was made,
          *     Europe/Sofia. Publishes `billing.plan.purchased.v1` (ids, versions and times; notification-service confirms the
-         *     contract and the early start on a durable medium). No money moves here: the platform checkout is a later item.
-         *     The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
+         *     contract and the early start on a durable medium). No money is taken here: the payment provider's checkout is
+         *     OP14. The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
          */
         post: operations["purchasePlan"];
         delete?: never;
@@ -507,10 +535,13 @@ export interface paths {
          *     statement, naming the version of its text (unknown: 400 `unknown_version`). Within the period the purchase becomes
          *     `withdrawn` and `withdrawal` records the version, the time received and the refund: the whole price without an
          *     early start; with one, the price less the part of the plan's term served until the statement arrived (ЗЗП чл. 55,
-         *     ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. Sending it again
-         *     answers the purchase as withdrawn the first time (nothing is recorded twice). Another account's purchase: 404.
-         *     Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms receipt on a durable medium
-         *     (e-mail). The refund is recorded, not paid: the platform checkout (a later item) pays it back within 14 days.
+         *     ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. After an early start,
+         *     once the service was performed in full (marked so by a service call, or the plan's term served) the right has
+         *     ended (ЗЗП чл. 57, т. 1 `[verify]`): 409 `withdrawal_right_ended`; without an early start full performance does
+         *     not end it. Sending it again answers the purchase as withdrawn the first time (nothing is recorded twice).
+         *     Another account's purchase: 404. Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms
+         *     receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): today it is recorded as
+         *     `owed` and paid back by hand within 14 days (`refundStatus` becomes `paid` with `refundPaidAt`).
          *     Flag `billing.withdrawal` (off: 404).
          */
         post: operations["withdrawFromPlan"];
@@ -1303,6 +1334,11 @@ export interface components {
             planKey: string;
             expressRequest?: components["schemas"]["TextConsent"];
             withdrawalAcknowledgement?: components["schemas"]["TextConsent"];
+            /**
+             * @description The version of the plan's terms the person was shown (`PlanOffer.termsVersion`); another one than the plan's is 409 `plan_terms_changed`
+             * @example 2026-12
+             */
+            termsVersion?: string;
         };
         PlanWithdrawalInput: {
             /**
@@ -1320,12 +1356,22 @@ export interface components {
             /** Format: date-time */
             acknowledgedAt: string;
         };
-        /** @description The withdrawal statement as received and the refund it gives (recorded; paid back by the platform checkout) */
+        /** @description The withdrawal statement as received, the refund it gives and where paying it back stands */
         PlanWithdrawal: {
             statementVersion: string;
             /** Format: date-time */
             receivedAt: string;
             refund: components["schemas"]["Money"];
+            /**
+             * @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back
+             * @example owed
+             */
+            refundStatus?: string;
+            /**
+             * Format: date-time
+             * @description When the refund was paid back (with `refundStatus` `paid`)
+             */
+            refundPaidAt?: string;
         };
         PlanPurchase: {
             /** Format: uuid */
@@ -1352,13 +1398,39 @@ export interface components {
              * @description At once with an early start, else when the withdrawal period ends
              */
             serviceStartsAt: string;
-            /** @description Active and within the withdrawal period now */
+            /** @description Active, within the withdrawal period now and the right not ended by full performance after an early start */
             canWithdraw: boolean;
             earlyStart?: components["schemas"]["PlanEarlyStart"];
             withdrawal?: components["schemas"]["PlanWithdrawal"];
+            /** @description The version of the plan's terms the purchase was made under (absent on purchases before V31) */
+            termsVersion?: string;
+            /**
+             * Format: date-time
+             * @description When the service was performed in full (marked by a service call, or the term served), once that moment has come; with an early start the right of withdrawal ended then `[verify]`
+             */
+            performedAt?: string;
         };
         PlanPurchaseList: {
             items: components["schemas"]["PlanPurchase"][];
+        };
+        /** @description A paid plan on offer (V31), from the configured catalogue */
+        PlanOffer: {
+            /** @description The `planKey` to buy it with */
+            key: string;
+            price: components["schemas"]["Money"];
+            /**
+             * Format: int64
+             * @description The term the price covers, in days
+             */
+            termDays: number;
+            /**
+             * @description The version of the plan's terms the checkout shows (sent back as `termsVersion` when buying)
+             * @example 2026-12
+             */
+            termsVersion: string;
+        };
+        PlanOfferList: {
+            items: components["schemas"]["PlanOffer"][];
         };
         BillingSettings: {
             /** @description Default days from issue to due */
@@ -2305,6 +2377,30 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans on offer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOfferList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listPlanPurchases: {
         parameters: {
             query?: never;
@@ -2358,6 +2454,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

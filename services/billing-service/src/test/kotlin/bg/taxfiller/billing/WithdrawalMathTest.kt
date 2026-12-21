@@ -42,4 +42,29 @@ class WithdrawalMathTest {
         WithdrawalMath.refund(BigDecimal("10.00"), start, start.plusSeconds(86_400), 7) shouldBe BigDecimal("8.57")
         WithdrawalMath.refund(BigDecimal("10.00"), start, start.plusSeconds(40 * 86_400), 7) shouldBe BigDecimal("0.00")
     }
+
+    @Test
+    fun `full performance is the earlier of the service call's mark and the term served`() {
+        val start = Instant.parse("2026-12-20T10:00:00Z")
+        WithdrawalMath.performedAt(start, 7, null) shouldBe Instant.parse("2026-12-27T10:00:00Z")
+        WithdrawalMath.performedAt(start, 7, Instant.parse("2026-12-21T08:00:00Z")) shouldBe Instant.parse("2026-12-21T08:00:00Z")
+        WithdrawalMath.performedAt(start, 7, Instant.parse("2027-02-01T00:00:00Z")) shouldBe Instant.parse("2026-12-27T10:00:00Z")
+    }
+
+    @Test
+    fun `full performance ends the right only after an early start, from that instant on`() {
+        val performed = Instant.parse("2026-12-27T10:00:00Z")
+        WithdrawalMath.rightEnded(true, performed, performed.minusSeconds(1)) shouldBe false
+        WithdrawalMath.rightEnded(true, performed, performed) shouldBe true
+        WithdrawalMath.rightEnded(false, performed, performed.plusSeconds(86_400)) shouldBe false
+    }
+
+    @Test
+    fun `refunds round half up to the cent`() {
+        val start = Instant.parse("2026-12-20T10:00:00Z")
+        // 0.05 x 1 of 2 days = 0.025 used, rounds up to 0.03, so 0.02 comes back
+        WithdrawalMath.refund(BigDecimal("0.05"), start, start.plusSeconds(86_400), 2) shouldBe BigDecimal("0.02")
+        // 0.05 x 1 of 3 days = 0.01666... used, rounds to 0.02, so 0.03 comes back
+        WithdrawalMath.refund(BigDecimal("0.05"), start, start.plusSeconds(86_400), 3) shouldBe BigDecimal("0.03")
+    }
 }

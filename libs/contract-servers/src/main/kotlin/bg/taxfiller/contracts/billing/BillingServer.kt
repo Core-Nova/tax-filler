@@ -191,6 +191,12 @@ interface ListPlanPurchasesEndpoint {
     fun listPlanPurchases(): PlanPurchaseList
 }
 
+/** `GET /v1/plans` of billing-service (`listPlans`). */
+interface ListPlansEndpoint {
+    @GetMapping("/plans")
+    fun listPlans(): PlanOfferList
+}
+
 /** `GET /v1/record-kinds` of billing-service (`listRecordKinds`). */
 interface ListRecordKindsEndpoint {
     @GetMapping("/record-kinds")

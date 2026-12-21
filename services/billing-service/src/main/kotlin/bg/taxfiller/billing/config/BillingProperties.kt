@@ -30,17 +30,23 @@ data class BillingProperties(
     val plans: Plans = Plans(),
 ) {
     /**
-     * A person's paid plans and the right of withdrawal (V14, flag `billing.withdrawal`). The plans are data until the
-     * platform's product catalogue exists; the withdrawal values are `[verify]` against ЗЗП чл. 50, 52а, 55, 57.
+     * A person's paid plans and the right of withdrawal (V14, V31, flag `billing.withdrawal`). The plans are data until
+     * the platform's product catalogue exists; the withdrawal values are `[verify]` against ЗЗП чл. 50, 52а, 55, 57.
      */
     data class Plans(
-        /** Plans on offer by key: the price (decimal, in the currency of the purchase year) and the term it covers. */
+        /**
+         * Plans on offer by key (V31, checked at start-up by `PlanCatalogueLoader`): the price (a decimal above 0, at
+         * most 2 places) in [Plan.currency] (one of `currency-since`; the plan is offered only in the years of that
+         * currency), the term it covers and the version of the plan's terms. Empty: nothing is on offer.
+         */
         val catalogue: Map<String, Plan> = emptyMap(),
         val withdrawal: Withdrawal = Withdrawal(),
     ) {
         data class Plan(
-            val price: String = "0",
+            val price: String = "",
+            val currency: String = "",
             val termDays: Long = 365,
+            val termsVersion: String = "",
         )
 
         /** `[verify]`: the period in days, the calendar's zone and the versions of the texts a person can be shown. */

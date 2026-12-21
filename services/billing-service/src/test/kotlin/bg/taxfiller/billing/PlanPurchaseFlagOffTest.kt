@@ -6,8 +6,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 
-/** Every other billing flag on, `billing.withdrawal` at its registry default (off): the plan routes answer 404 and nothing is stored. */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, TEST_PLAN_PRICE, TEST_PLAN_TERM])
+/** Every other billing flag on, `billing.withdrawal` at its registry default (off): the plan routes (purchases and the catalogue) answer 404 and nothing is stored. */
+@SpringBootTest(
+    properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS],
+)
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 class PlanPurchaseFlagOffTest : BillingTestBase() {
@@ -16,6 +18,7 @@ class PlanPurchaseFlagOffTest : BillingTestBase() {
         val sub = someone()
         val who = Member(sub, "", tokens.user(sub))
         get("plan-purchases", who).status shouldBe 404
+        get("plans", who).status shouldBe 404
         create("plan-purchases", who, mapOf("planKey" to "test-plan")).status shouldBe 404
         post("plan-purchases/${someone()}/withdrawal", who, mapOf("statementVersion" to "2026-12")).status shouldBe 404
         inFirm(sub) { jdbc.sql("select count(*) from plan_purchase").query(Int::class.java).single() } shouldBe 0

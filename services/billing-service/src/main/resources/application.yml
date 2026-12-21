@@ -47,9 +47,18 @@ taxfiller:
       '1999': BGN
       '2026': EUR
     plans:
-      # V14 (flag billing.withdrawal): a person's paid plans, data until the platform's product catalogue exists. Price
-      # is decimal, in the currency of the purchase year (currency-since); term-days is what the price covers (a refund
-      # after an early start is the price less the part of the term served). No plan is priced yet: the owner sets them.
+      # V14, V31 (flag billing.withdrawal): a person's paid plans, data until the platform's product catalogue exists,
+      # listed by GET /v1/plans. Each plan, by key ([a-z0-9][a-z0-9_-]*): price (a decimal above 0, at most 2 places,
+      # quoted), currency (one of currency-since; the plan is offered only in the years of that currency), term-days
+      # (what the price covers; a refund after an early start is the price less the part of the term served, and the
+      # term served in full is full performance) and terms-version (the version of the plan's terms the client shows).
+      # Checked at start-up: a bad plan stops the service. No plan is priced yet: the owner sets them, e.g.
+      #   catalogue:
+      #     annual:
+      #       price: '<decimal>'
+      #       currency: EUR
+      #       term-days: 365
+      #       terms-version: '2027-01'
       catalogue: {}
       withdrawal:
         # [verify] ЗЗП чл. 50: 14 days from the day the contract is made, counted in this zone's calendar

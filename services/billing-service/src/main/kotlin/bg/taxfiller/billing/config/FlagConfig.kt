@@ -123,7 +123,7 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(WEBHOOKS, SLOT_ROUTES, PlanPurchaseConfig.ROUTES)
+                    .excludePathPatterns(listOf(WEBHOOKS, SLOT_ROUTES) + PlanPurchaseConfig.ROUTES)
                     .order(Ordered.HIGHEST_PRECEDENCE)
                 registry
                     .addInterceptor(SlotsFlagGate(flags))

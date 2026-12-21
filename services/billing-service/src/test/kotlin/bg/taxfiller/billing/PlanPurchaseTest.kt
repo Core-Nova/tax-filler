@@ -24,9 +24,11 @@ import java.time.ZoneOffset
 /** Only `billing.withdrawal` on (not `firm.billing`): a person's plans sit outside the firm module's gate. */
 const val WITHDRAWAL_ONLY = "taxfiller.billing.flags.enabled=billing.withdrawal"
 
-/** A made-up plan for the tests: 30.00 for a term of 300 days. */
+/** A made-up plan for the tests: 30.00 EUR for a term of 300 days, under terms version 2026-12. */
 const val TEST_PLAN_PRICE = "taxfiller.billing.plans.catalogue.test-plan.price=30.00"
 const val TEST_PLAN_TERM = "taxfiller.billing.plans.catalogue.test-plan.term-days=300"
+const val TEST_PLAN_CURRENCY = "taxfiller.billing.plans.catalogue.test-plan.currency=EUR"
+const val TEST_PLAN_TERMS = "taxfiller.billing.plans.catalogue.test-plan.terms-version=2026-12"
 
 /** A clock the tests move; it starts on a fixed day so the period's end is known. */
 class MovableClock(
@@ -53,7 +55,11 @@ internal val PURCHASE_DAY: Instant = Instant.parse("2026-12-20T10:00:00Z")
  * V14: buying a paid plan with and without the early start, and withdrawing from it online: the recorded versions
  * and times, the refunds, the period, repeats, other accounts, in-person only and the events (ids, never an amount).
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, TEST_PLAN_PRICE, TEST_PLAN_TERM])
+@SpringBootTest(
+    properties = [
+        CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+    ],
+)
 @AutoConfigureMockMvc
 @Import(TestBeans::class, MovableClockBeans::class)
 class PlanPurchaseTest : BillingTestBase() {

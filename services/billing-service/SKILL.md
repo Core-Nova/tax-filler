@@ -36,16 +36,16 @@ Reads need `invoice.read` (partner, accountant, assistant, read-only); issue, cr
 partner rights in the catalogue (refusals answer `partner_only`); the settings change with `firm.manage`. Reception has
 none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the checkout `portal.pay`).
 
-| Route                                                     | What                                                                                                                                                                                                                                                                     | Permission                       |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| `POST /v1/invoices/{id}/payments`                         | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201)                                                                                            | `invoice.issue`                  |
-| `POST /v1/invoices/{id}/remind`                           | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                                                                                                              | `invoice.issue`                  |
+| Route                                                     | What                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Permission                       |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `POST /v1/invoices/{id}/payments`                         | A payment by hand (`Idempotency-Key`, `If-Match`): above zero, the invoice's currency, not in the future, at most what is open (422 `overpayment`); answers the invoice (201)                                                                                                                                                                                                                                                                             | `invoice.issue`                  |
+| `POST /v1/invoices/{id}/remind`                           | `notify.requested` `billing.invoice.reminder` to the client's portal contacts; a history line `system` note `reminder`; 202                                                                                                                                                                                                                                                                                                                               | `invoice.issue`                  |
 | `GET /v1/invoice-totals?ids=`                             | The total and currency of each named non-draft invoice and what was paid on it so far (`paid`, same currency, `0.00` until a payment is recorded; read from the invoice's `paid`, so insights' reports show a part paid invoice's rest) (at most 200 ids, 400 `too_many`; drafts, unknown ids and restricted clients' invoices left out): the one way other services read amounts, since events carry none (insights-service's aging and revenue reports) | `invoice.read`                   |
-| `GET /v1/payments`                                        | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                                                                                                           | `invoice.read`                   |
-| `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                                                                                                         | `portal.read` (list: in service) |
-| `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                   | `portal.pay`                     |
-| `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                   | none (signature)                 |
-| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                                                     | `invoice.read` / `firm.manage`   |
+| `GET /v1/payments`                                        | Payments newest first (`client`, `invoice`, page); restricted clients left out                                                                                                                                                                                                                                                                                                                                                                            | `invoice.read`                   |
+| `GET /v1/portal/invoices`, `GET /v1/portal/invoices/{id}` | A contact's non-draft invoices of the client groups and entities their access covers, no actions                                                                                                                                                                                                                                                                                                                                                          | `portal.read` (list: in service) |
+| `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                                                                                                                                                                                                    | `portal.pay`                     |
+| `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                                                                                                                                                                                                    | none (signature)                 |
+| `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                                                                                                                                                                                                            | `invoice.read` / `firm.manage`   |
 
 ## Saved methods and direct debit (AF40, flags `billing.saved_methods`, `billing.direct_debit`)
 
@@ -55,13 +55,13 @@ the mandate reference and display hints (brand, last four digits, expiry); one a
 (a newer one replaces the older, whose token is detached at the provider). `payment_attempt` keeps every charge and
 collection with its idempotency key, the provider's reference, the collection day and a failure reason.
 
-| Route                                       | What                                                                                                                       | Permission                   |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `GET /v1/portal/payment-methods`            | Active methods of the contact's client groups and the kinds on offer; both flags off is 404                                 | `portal.read` (in service)   |
-| `POST /v1/portal/payment-methods`           | `{clientId, kind}`: a pending method and the provider's setup page; the kind's flag off is 404                             | `portal.pay` (in service)    |
-| `DELETE /v1/portal/payment-methods/{id}`    | Removes it; its scheduled collections are cancelled (`method_removed`); 204                                                 | `portal.pay` (in service)    |
-| `POST /v1/portal/invoices/{id}/charges`     | `{paymentMethodId}` + `Idempotency-Key`: an off-session charge of what is open with the group's active card; 202 pending    | `portal.pay` on the invoice  |
-| `GET /v1/portal/invoices/{id}/attempts`     | The invoice's attempts, newest first (at most 20)                                                                            | `portal.read` on the invoice |
+| Route                                    | What                                                                                                                     | Permission                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `GET /v1/portal/payment-methods`         | Active methods of the contact's client groups and the kinds on offer; both flags off is 404                              | `portal.read` (in service)   |
+| `POST /v1/portal/payment-methods`        | `{clientId, kind}`: a pending method and the provider's setup page; the kind's flag off is 404                           | `portal.pay` (in service)    |
+| `DELETE /v1/portal/payment-methods/{id}` | Removes it; its scheduled collections are cancelled (`method_removed`); 204                                              | `portal.pay` (in service)    |
+| `POST /v1/portal/invoices/{id}/charges`  | `{paymentMethodId}` + `Idempotency-Key`: an off-session charge of what is open with the group's active card; 202 pending | `portal.pay` on the invoice  |
+| `GET /v1/portal/invoices/{id}/attempts`  | The invoice's attempts, newest first (at most 20)                                                                        | `portal.read` on the invoice |
 
 - **Charges.** The same key answers the same attempt (another invoice or method under it is 409 `idempotency_key_reused`);
   one open attempt (scheduled or pending) per invoice (409 `payment_in_progress`); only an active card of the invoice's
@@ -280,19 +280,28 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 
 The first part of platform billing: a person's paid plan purchase with the consumer's withdrawal rights (ЗЗП чл. 50,
 52а, 55, 57 `[verify]`; terms of service 7.3, 7.4 and Annex 1; legal review TOS1). Built before the first paid plan; no
-money moves here (the platform checkout below is still to come). Code: `PlanPurchaseController` ->
-`PlanPurchaseService` (+ `PlanPurchaseRules`) -> `JdbcPlanPurchaseRepository`; `WithdrawalMath` (pure);
-`OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, beans, `PlanWithdrawalFlagGate`). Table `plan_purchase` (V7).
+money is taken here (the payment provider's checkout is OP14). Code: `PlanPurchaseController`, `PlanCatalogueController`
+-> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService` -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
+(pure); `PlanCatalogue` (`ConfiguredPlanCatalogue`, checked at start-up by `PlanCatalogueLoader`); `RefundProvider`
+(`ManualRefundProvider`); `OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, catalogue, beans,
+`PlanWithdrawalFlagGate`). Table `plan_purchase` (V7, V8).
 
 - **Whose.** The account: the token `sub` is the holder (authorised on it, `account.manage` on `self`, in person, so a
   delegate's token is 403); `purchased_by` / `withdrawn_by` keep `act.sub`, else `sub`, for the audit trail. Forced RLS on
   `holder_id` through `app.firm_id` bound to the account id (as the slot tables bind a workspace id); another account's
-  purchase is 404. These routes are outside `firm.billing` (`FlagConfig` leaves `/v1/plan-purchases/**` out); their own
-  gate is `billing.withdrawal` (default off, targeting key = the account).
-- **Buying** (`POST /v1/plan-purchases`, `Idempotency-Key`): `{planKey, expressRequest?: {textVersion},
-  withdrawalAcknowledgement?: {textVersion}}`. The plan comes from `taxfiller.billing.plans.catalogue` (price decimal in the
-  currency of the purchase year, `currency-since`; `term-days`); none is priced in `application.yml` until the owner
-  decides (400 `unknown_plan`). The two consents go together (one alone: 400 `required` on the other) and name a version
+  purchase is 404. These routes are outside `firm.billing` (`FlagConfig` leaves `PlanPurchaseConfig.ROUTES`,
+  `/v1/plan-purchases/**` and `/v1/plans`, out); their own gate is `billing.withdrawal` (default off, targeting key =
+  the account).
+- **Catalogue** (V31, `GET /v1/plans`, same permission): the plans of `taxfiller.billing.plans.catalogue` whose
+  `currency` is the currency of this year (`currency-since`, Sofia calendar), each `{key, price: Money, termDays,
+termsVersion}`; empty while no plan is configured (none is: the owner prices them). Every plan is checked at start-up
+  (key, price above 0 with at most 2 places, a `currency-since` currency, term 1-3660 days, terms version): a bad one
+  stops the service. Read through the `PlanCatalogue` interface, wired in `PlanPurchaseConfig`.
+- **Buying** (`POST /v1/plan-purchases`, `Idempotency-Key`): `{planKey, termsVersion?, expressRequest?: {textVersion},
+withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and term come from the catalogue, never
+  from the caller (a plan not on offer now: 400 `unknown_plan`). `termsVersion` (V31) is the version of the plan's
+  terms the person was shown: another one than the plan's is 409 `plan_terms_changed`; the plan's version is stored
+  with the purchase (`termsVersion` in the answer). The two consents go together (one alone: 400 `required` on the other) and name a version
   the service knows (`plans.withdrawal.request-versions`, `acknowledgement-versions`; else 400 `unknown_version`); each is
   recorded with that version and the time the service received it. **Without them (the default, law-neutral)** the
   service starts only when the withdrawal period ends (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds
@@ -306,7 +315,21 @@ money moves here (the platform checkout below is still to come). Code: `PlanPurc
   first (the row is locked `for update`, so two at once give one record and one event). Refund `[verify]`: the whole
   price without an early start; with one, the price less price x served time / the plan's term (the term stored with
   the purchase), half up to cents, never below 0 (ЗЗП чл. 55, ал. 5 read as time served; the owner may choose another
-  measure). The refund is recorded only: paying it back (within 14 days, by the means used) is the platform checkout's job.
+  measure).
+- **Full performance** (V31, ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal advice): with the express
+  request and the acknowledgement, the right of withdrawal ends once the service is performed in full: the earlier of
+  the plan's term served from `serviceStartsAt` and a service call's mark (`PlanPurchaseService.markPerformed`;
+  `performed_at`, `performed_by` = the calling client; a withdrawn purchase is 409 `plan_withdrawn`). After that a
+  withdrawal is 409 `withdrawal_right_ended` (the period check comes first: after the period it stays
+  `withdrawal_period_over`), `canWithdraw` is false and `performedAt` is in the answer. Without both consents full
+  performance never ends the right. No route marks a plan performed yet (README, "Paid plans and withdrawal": it needs
+  a new service scope in libs/security and a registered client).
+- **Refund paid back** (V31): a refund above 0 goes to the `RefundProvider` port in the withdrawal's transaction;
+  `ManualRefundProvider` (the only adapter; a real one is OP14) calls nothing and answers `owed`. `withdrawal.refundStatus`
+  is `owed`, `paid` (with `refundPaidAt`) or `failed`; absent when the refund is 0. `PlanRefundService.markPaid` records
+  a refund paid by hand with its reference (letters, digits, `.-_`) and who recorded it; again answers the first;
+  nothing owed is 409 `no_refund_owed`. No staff route yet: the permission catalogue has no fitting staff permission.
+  A V7 row with a refund and no status reads as `owed`.
 - **Lists** (`GET /v1/plan-purchases`): the account's purchases, newest first, at most 100.
 - **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund):
   `billing.plan.purchased.v1` (`accountId`, `actorId`, `purchaseId`, `planKey`, `concludedAt`, `withdrawalEndsAt`,
@@ -315,17 +338,21 @@ money moves here (the platform checkout below is still to come). Code: `PlanPurc
   `planKey`, `statementVersion`, `receivedAt`, `refundDue`). They are the hook for the confirmations on a durable medium:
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
-- Not built: the client screen and BFF routes, the notification consumer and templates, the platform checkout (payment
-  and refund), marking a plan performed in full (after which the right ends, ЗЗП чл. 57, т. 1), prices.
+- Not built: the client screen and BFF routes for `GET /v1/plans` and `termsVersion`, the notification consumer and
+  templates, taking the payment and paying refunds through a real provider (OP14), the service-call route that marks a
+  plan performed and the staff route that marks a refund paid (both need shared changes, see the README), prices.
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
-  `EventContractTest` (both events against the catalogue).
+  `EventContractTest` (both events against the catalogue); V31: `PlanCheckoutTest` (catalogue by currency, price from
+  the catalogue, terms version, full performance by term and by mark with and without early start, refund port and
+  manual payment, delegates refused), `PlanCatalogueEmptyTest`, `PlanCatalogueLoaderTest` (start-up checks, currency
+  by Sofia year), `WithdrawalMathTest` (performance, right ended, half-up cents).
 
 ## Platform billing (design, a later module)
 
 The platform's own checkout for taxpayers and accountant plans; not built, not in billing.yaml (except the plan
-purchases and withdrawal above).
+purchases, the plan catalogue and withdrawal above).
 
 - Product catalogue and prices per season, in EUR; checkout sessions; webhook handling; payment state per case.
 - Accountant plans: subscription with a number of client cases included.

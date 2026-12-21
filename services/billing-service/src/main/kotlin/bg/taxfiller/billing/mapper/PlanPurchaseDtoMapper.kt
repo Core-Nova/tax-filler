@@ -2,18 +2,21 @@ package bg.taxfiller.billing.mapper
 
 import bg.taxfiller.billing.dto.MoneyData
 import bg.taxfiller.billing.dto.PlanEarlyStartData
+import bg.taxfiller.billing.dto.PlanOfferData
+import bg.taxfiller.billing.dto.PlanOfferList
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalData
 import bg.taxfiller.billing.model.PlanCaller
+import bg.taxfiller.billing.model.PlanOffer
 import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseView
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import java.util.UUID
 
-/** Plan purchases (V14) between the contract's shapes and the service's models. */
+/** Plan purchases (V14) and the plan catalogue (V31) between the contract's shapes and the service's models. */
 class PlanPurchaseDtoMapper {
     /** The account is the token `sub` (an id); the person to audit is `act.sub`, else `sub`. */
     fun caller(principal: Principal): PlanCaller {
@@ -22,7 +25,12 @@ class PlanPurchaseDtoMapper {
     }
 
     fun request(body: PlanPurchaseInput): PlanPurchaseRequest =
-        PlanPurchaseRequest(body.planKey!!, body.expressRequest?.textVersion, body.withdrawalAcknowledgement?.textVersion)
+        PlanPurchaseRequest(
+            body.planKey!!,
+            body.expressRequest?.textVersion,
+            body.withdrawalAcknowledgement?.textVersion,
+            body.termsVersion,
+        )
 
     fun list(views: List<PlanPurchaseView>): PlanPurchaseList = PlanPurchaseList(views.map(::purchase))
 
@@ -41,8 +49,23 @@ class PlanPurchaseDtoMapper {
                 p.earlyStart?.let { PlanEarlyStartData(it.requestVersion, it.requestedAt, it.acknowledgementVersion, it.acknowledgedAt) },
             withdrawal =
                 p.withdrawal?.let {
-                    PlanWithdrawalData(it.statementVersion, it.receivedAt, MoneyData(it.refund.toPlainString(), p.currency))
+                    PlanWithdrawalData(
+                        it.statementVersion,
+                        it.receivedAt,
+                        MoneyData(it.refund.toPlainString(), p.currency),
+                        it.refundState?.status,
+                        it.refundState?.paidAt,
+                    )
                 },
+            termsVersion = p.termsVersion,
+            performedAt = view.performedAt,
         )
     }
+
+    fun offers(offers: List<PlanOffer>): PlanOfferList =
+        PlanOfferList(
+            offers.map {
+                PlanOfferData(it.key, MoneyData(it.price.setScale(2).toPlainString(), it.currency), it.termDays, it.termsVersion)
+            },
+        )
 }

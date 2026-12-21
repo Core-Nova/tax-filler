@@ -19,4 +19,6 @@ data class PlanPurchase(
     val canWithdraw: Boolean,
     val earlyStart: PlanEarlyStart? = null,
     val withdrawal: PlanWithdrawal? = null,
+    val termsVersion: String? = null,
+    val performedAt: Instant? = null,
 )

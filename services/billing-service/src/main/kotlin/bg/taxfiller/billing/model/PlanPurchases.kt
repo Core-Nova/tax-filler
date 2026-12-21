@@ -7,14 +7,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-// V14: a person's paid plan and the consumer's right of withdrawal (ЗЗП чл. 50, 52а, 55, 57 [verify]). The legal
-// constants (the period, the texts' versions) come from configuration (`taxfiller.billing.plans`), never from code.
-
-/** A paid plan on offer: its price (in the currency of the purchase year, CY06) and the term its price covers. */
-data class PlanOffer(
-    val price: BigDecimal,
-    val termDays: Long,
-)
+// V14, V31: a person's paid plan and the consumer's right of withdrawal (ЗЗП чл. 50, 52а, 55, 57 [verify]). The legal
+// constants (the period, the texts' versions) and the plans come from configuration (`taxfiller.billing.plans`), never
+// from code.
 
 /**
  * The withdrawal rules this environment applies `[verify]`: the period in days from the day the contract was made,
@@ -29,9 +24,8 @@ data class WithdrawalTerms(
     val statementVersions: Set<String>,
 )
 
-/** The plans on offer by key and the withdrawal rules. */
+/** The withdrawal rules (the plans themselves are the [PlanCatalogue]). */
 data class PlanTerms(
-    val plans: Map<String, PlanOffer>,
     val withdrawal: WithdrawalTerms,
 )
 
@@ -43,12 +37,16 @@ data class EarlyStart(
     val acknowledgedAt: Instant,
 )
 
-/** The withdrawal statement as received: its text version, when it arrived, who sent it and the refund it gives. */
+/**
+ * The withdrawal statement as received: its text version, when it arrived, who sent it, the refund it gives and, when
+ * that refund is more than 0, where paying it back stands ([refundState], V31; null on a V14 row: read as owed).
+ */
 data class PlanWithdrawal(
     val statementVersion: String,
     val receivedAt: Instant,
     val by: String,
     val refund: BigDecimal,
+    val refundState: PlanRefund? = null,
 )
 
 /** One purchase of a paid plan by an account ([holderId], the token `sub`); `active` or `withdrawn`. */
@@ -67,6 +65,11 @@ data class PlanPurchase(
     val earlyStart: EarlyStart?,
     val purchasedBy: String,
     val withdrawal: PlanWithdrawal? = null,
+    /** The version of the plan's terms (price, term, what it covers) the purchase was made under (V31; null on a V14 row). */
+    val termsVersion: String? = null,
+    /** When a service call marked the service performed in full (V31), and by whom (the calling client). */
+    val performedAt: Instant? = null,
+    val performedBy: String? = null,
 ) {
     companion object {
         const val ACTIVE = "active"
@@ -74,17 +77,25 @@ data class PlanPurchase(
     }
 }
 
-/** A purchase with whether its withdrawal function is open now (the client shows "Withdraw from the contract here" then). */
+/**
+ * A purchase with whether its withdrawal function is open now (the client shows "Withdraw from the contract here" then)
+ * and when the service was performed in full, once that moment has come ([performedAt], V31).
+ */
 data class PlanPurchaseView(
     val purchase: PlanPurchase,
     val canWithdraw: Boolean,
+    val performedAt: Instant? = null,
 )
 
-/** What a person asks for when buying: the plan and, optionally, the early start with its two text versions. */
+/**
+ * What a person asks for when buying: the plan, optionally the version of the plan's terms they were shown (V31: a
+ * stale one is refused) and, optionally, the early start with its two text versions.
+ */
 data class PlanPurchaseRequest(
     val planKey: String,
     val requestVersion: String?,
     val acknowledgementVersion: String?,
+    val termsVersion: String? = null,
 )
 
 /** Who asks: the account the purchase belongs to ([holderId], token `sub`) and the person to audit ([actor], `act.sub` else `sub`). */
@@ -93,7 +104,7 @@ data class PlanCaller(
     val actor: String,
 )
 
-/** Storage of `plan_purchase` (V7); every call runs in a transaction that bound the account for row-level security. */
+/** Storage of `plan_purchase` (V7, V8); every call runs in a transaction that bound the account for row-level security. */
 interface PlanPurchaseStore {
     fun insert(
         purchase: PlanPurchase,
@@ -121,8 +132,39 @@ interface PlanPurchaseStore {
         id: UUID,
         withdrawal: PlanWithdrawal,
     )
+
+    /** Records that the service of purchase [id] was performed in full at [at], marked by [by] (V31). */
+    fun markPerformed(
+        id: UUID,
+        at: Instant,
+        by: String,
+    )
+
+    /** Records where paying back the refund of withdrawn purchase [id] stands (V31). */
+    fun settleRefund(
+        id: UUID,
+        refund: PlanRefund,
+    )
 }
 
 /** 409 `withdrawal_period_over`: the withdrawal statement arrived after the withdrawal period ended. */
 class WithdrawalPeriodOverException :
     ProblemException(HttpStatus.CONFLICT, "withdrawal_period_over", "The withdrawal period of this purchase has ended")
+
+/**
+ * 409 `withdrawal_right_ended` (V31): the service was performed in full after the person's express request to start
+ * early and their acknowledgement, so the right of withdrawal has ended (ЗЗП чл. 57, т. 1 `[verify]`).
+ */
+class WithdrawalRightEndedException :
+    ProblemException(
+        HttpStatus.CONFLICT,
+        "withdrawal_right_ended",
+        "The service was performed in full at your request, so the right of withdrawal has ended",
+    )
+
+/** 409 `plan_terms_changed` (V31): the plan's terms changed since the person was shown them; show the new ones. */
+class PlanTermsChangedException :
+    ProblemException(HttpStatus.CONFLICT, "plan_terms_changed", "The terms of this plan have changed; read the new terms first")
+
+/** 409 `plan_withdrawn` (V31): a withdrawn purchase is not performed any more. */
+class PlanWithdrawnException : ProblemException(HttpStatus.CONFLICT, "plan_withdrawn", "This purchase was withdrawn from")

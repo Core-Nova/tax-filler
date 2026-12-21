@@ -1,17 +1,21 @@
 package bg.taxfiller.billing.config
 
+import bg.taxfiller.billing.client.ManualRefundProvider
 import bg.taxfiller.billing.event.OutboxPlanEventRecorder
 import bg.taxfiller.billing.event.PlanEventRecorder
 import bg.taxfiller.billing.mapper.PlanPurchaseDtoMapper
 import bg.taxfiller.billing.model.FeatureFlags
-import bg.taxfiller.billing.model.PlanOffer
+import bg.taxfiller.billing.model.PlanCatalogue
 import bg.taxfiller.billing.model.PlanPurchaseStore
 import bg.taxfiller.billing.model.PlanTerms
+import bg.taxfiller.billing.model.RefundProvider
 import bg.taxfiller.billing.model.WithdrawalTerms
 import bg.taxfiller.billing.repository.JdbcPlanPurchaseRepository
+import bg.taxfiller.billing.service.ConfiguredPlanCatalogue
 import bg.taxfiller.billing.service.FirmTransactions
 import bg.taxfiller.billing.service.PlanPurchaseRules
 import bg.taxfiller.billing.service.PlanPurchaseService
+import bg.taxfiller.billing.service.PlanRefundService
 import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.messaging.OutboxStore
 import bg.taxfiller.security.Principal
@@ -27,7 +31,6 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
-import java.math.BigDecimal
 import java.time.Clock
 import java.time.ZoneId
 
@@ -49,15 +52,17 @@ class PlanWithdrawalFlagGate(
     }
 }
 
-/** Wiring of a person's paid plans and the right of withdrawal (V14): the terms from config, the store, events and the gate. */
+/**
+ * Wiring of a person's paid plans and the right of withdrawal (V14, V31): the terms and the catalogue from config, the
+ * store, events, the refund provider and the gate.
+ */
 @Configuration
 class PlanPurchaseConfig {
-    /** The plans on offer and the withdrawal rules (`[verify]`), from `taxfiller.billing.plans`. */
+    /** The withdrawal rules (`[verify]`), from `taxfiller.billing.plans.withdrawal`. */
     @Bean
     fun planTerms(props: BillingProperties): PlanTerms {
         val withdrawal = props.plans.withdrawal
         return PlanTerms(
-            props.plans.catalogue.mapValues { (_, plan) -> PlanOffer(BigDecimal(plan.price.trim()), plan.termDays) },
             WithdrawalTerms(
                 withdrawal.periodDays,
                 ZoneId.of(withdrawal.zone),
@@ -67,6 +72,21 @@ class PlanPurchaseConfig {
             ),
         )
     }
+
+    /** The plans on offer (V31), checked at start-up; offered in the years of their currency, counted in the terms' zone. */
+    @Bean
+    fun planCatalogue(
+        props: BillingProperties,
+        currencies: CurrencyCalendar,
+        terms: PlanTerms,
+    ): PlanCatalogue {
+        val offers = PlanCatalogueLoader.offers(props.plans.catalogue, props.currencySince.values.toSet())
+        return ConfiguredPlanCatalogue(offers, currencies, terms.withdrawal.zone)
+    }
+
+    /** Refunds are recorded as owed and paid back by hand until a real provider's adapter exists (OP14). */
+    @Bean
+    fun refundProvider(): RefundProvider = ManualRefundProvider()
 
     @Bean
     fun planPurchaseStore(jdbc: JdbcClient): PlanPurchaseStore = JdbcPlanPurchaseRepository(jdbc)
@@ -84,14 +104,22 @@ class PlanPurchaseConfig {
         events: PlanEventRecorder,
         transactions: FirmTransactions,
         rules: PlanPurchaseRules,
-    ): PlanPurchaseService = PlanPurchaseService(store, events, transactions, rules)
+        refunds: RefundProvider,
+    ): PlanPurchaseService = PlanPurchaseService(store, events, transactions, rules, refunds)
+
+    @Bean
+    fun planRefundService(
+        store: PlanPurchaseStore,
+        transactions: FirmTransactions,
+        rules: PlanPurchaseRules,
+    ): PlanRefundService = PlanRefundService(store, transactions, rules)
 
     @Bean
     fun planPurchaseRules(
         terms: PlanTerms,
-        currencies: CurrencyCalendar,
+        catalogue: PlanCatalogue,
         clock: Clock,
-    ): PlanPurchaseRules = PlanPurchaseRules(terms, currencies, clock)
+    ): PlanPurchaseRules = PlanPurchaseRules(terms, catalogue, clock)
 
     @Bean
     fun planPurchaseDtoMapper(): PlanPurchaseDtoMapper = PlanPurchaseDtoMapper()
@@ -110,7 +138,10 @@ class PlanPurchaseConfig {
     private fun versions(list: List<String>): Set<String> = list.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     companion object {
-        /** The plan routes: behind `billing.withdrawal`, not `firm.billing` (FlagConfig leaves them out of that gate). */
-        const val ROUTES = "/v1/plan-purchases/**"
+        /**
+         * The plan routes (the purchases, V14, and the catalogue, V31): behind `billing.withdrawal`, not `firm.billing`
+         * (FlagConfig leaves them out of that gate).
+         */
+        val ROUTES = listOf("/v1/plan-purchases/**", "/v1/plans", "/v1/plans/**")
     }
 }

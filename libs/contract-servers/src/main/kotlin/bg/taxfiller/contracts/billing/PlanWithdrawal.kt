@@ -11,4 +11,6 @@ data class PlanWithdrawal(
     val statementVersion: String,
     val receivedAt: Instant,
     val refund: Money,
+    val refundStatus: String? = null,
+    val refundPaidAt: Instant? = null,
 )

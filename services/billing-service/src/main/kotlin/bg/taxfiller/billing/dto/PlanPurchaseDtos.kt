@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern
 import java.time.Instant
 import java.util.UUID
 
-// V14 schemas of contracts/openapi/billing.yaml: a person's paid plans and the right of withdrawal. Versions and times
+// V14 and V31 schemas of contracts/openapi/billing.yaml: a person's paid plans and the right of withdrawal. Versions and times
 // only: never a name, an address or payment details.
 
 private const val PLAN_KEY = "^[a-z0-9][a-z0-9_-]{0,59}$"
@@ -26,6 +26,8 @@ data class PlanPurchaseInput(
     @field:NotNull @field:Pattern(regexp = PLAN_KEY) val planKey: String? = null,
     @field:Valid val expressRequest: TextConsentInput? = null,
     @field:Valid val withdrawalAcknowledgement: TextConsentInput? = null,
+    /** V31: the version of the plan's terms the person was shown (`PlanOffer.termsVersion`); a stale one is 409. */
+    @field:Pattern(regexp = TEXT_VERSION) val termsVersion: String? = null,
 )
 
 /** `PlanWithdrawalInput`: the version of the withdrawal statement the person confirmed. */
@@ -41,11 +43,14 @@ data class PlanEarlyStartData(
     val acknowledgedAt: Instant,
 )
 
-/** `PlanWithdrawal`: the statement as received and the refund it gives. */
+/** `PlanWithdrawal`: the statement as received, the refund it gives and (V31) where paying it back stands. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class PlanWithdrawalData(
     val statementVersion: String,
     val receivedAt: Instant,
     val refund: MoneyData,
+    val refundStatus: String? = null,
+    val refundPaidAt: Instant? = null,
 )
 
 /** `PlanPurchase`: one purchase of a paid plan and the state of its right of withdrawal. */
@@ -61,9 +66,24 @@ data class PlanPurchaseData(
     val canWithdraw: Boolean,
     val earlyStart: PlanEarlyStartData? = null,
     val withdrawal: PlanWithdrawalData? = null,
+    val termsVersion: String? = null,
+    val performedAt: Instant? = null,
 )
 
 /** `PlanPurchaseList`: the account's purchases, newest first. */
 data class PlanPurchaseList(
     val items: List<PlanPurchaseData>,
+)
+
+/** `PlanOffer` (V31): a plan on offer now, from the configured catalogue. */
+data class PlanOfferData(
+    val key: String,
+    val price: MoneyData,
+    val termDays: Long,
+    val termsVersion: String,
+)
+
+/** `PlanOfferList` (V31): the plans on offer now, by key; empty while no plan is configured. */
+data class PlanOfferList(
+    val items: List<PlanOfferData>,
 )
