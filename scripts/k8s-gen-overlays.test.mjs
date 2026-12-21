@@ -156,6 +156,33 @@ test('an audit-only policy stays Audit in every namespace, enforced ones include
   assert.doesNotMatch(copies[0], /Deny|-enforce|@@/);
 });
 
+test('every Argo CD environment re-runs the service role script on its existing data volume, as a sync hook', async () => {
+  const { ENVS, files } = await import('./k8s-gen-overlays.mjs');
+  for (const n of ['dev', 'staging', 'prod']) {
+    const out = files(n, ENVS[n]);
+    assert.match(out['data/kustomization.yaml'], /^ {2}- postgres-roles\.yaml$/m, n);
+    const job = out['data/postgres-roles.yaml'];
+    assert.match(job, /argocd\.argoproj\.io\/hook: Sync/);
+    assert.match(job, /hook-delete-policy: BeforeHookCreation/);
+    assert.match(job, /sh \/init\/01-service-databases\.sh/);
+    assert.match(job, /configMap: \{ name: postgres-init/);
+    for (const key of ['POSTGRES_SUPERUSER', 'POSTGRES_SUPERPASS', 'SERVICE_DB_PASSWORD']) {
+      assert.match(job, new RegExp(`key: ${key} `), key);
+    }
+    assert.doesNotMatch(job, /value: (?!postgres \}|\/tmp \})/, 'no literal credential');
+    assert.match(
+      job,
+      /matchLabels: \{ app: postgres-roles \}/,
+      'the policy admits the job to PostgreSQL',
+    );
+    // a plain Job cannot be patched once its template changes: the bucket Job is a hook too
+    assert.match(
+      out['data/kustomization.yaml'],
+      /"name":"seaweedfs-buckets","annotations":\{[^}]*"argocd\.argoproj\.io\/hook":"Sync"/,
+    );
+  }
+});
+
 test('U14: only staging carries the mail sandbox CronJob, and it is suspended', async () => {
   const { ENVS, files, mailCheckYaml } = await import('./k8s-gen-overlays.mjs');
   assert.ok(files('staging', ENVS.staging)['apps/mail-sandbox-check.yaml']);

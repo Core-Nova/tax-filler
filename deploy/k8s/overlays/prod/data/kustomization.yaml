@@ -4,7 +4,7 @@ kind: Kustomization
 namespace: taxfiller-prod-data
 resources:
   - ../../../base/data
-  - ../../../base/data-cnpg
+  - postgres-roles.yaml
   - namespace.yaml
   - quota.yaml
   - limitrange.yaml
@@ -40,7 +40,7 @@ patches:
       {"apiVersion":"v1","kind":"Job","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-prod"}}}}
   - target: { kind: Job, name: seaweedfs-buckets }
     patch: |-
-      {"apiVersion":"v1","kind":"Job","metadata":{"name":"seaweedfs-buckets","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+      {"apiVersion":"v1","kind":"Job","metadata":{"name":"seaweedfs-buckets","annotations":{"argocd.argoproj.io/sync-wave":"1","argocd.argoproj.io/hook":"Sync","argocd.argoproj.io/hook-delete-policy":"BeforeHookCreation"}}}
   - target: { kind: Ingress, name: seaweedfs-s3 }
     patch: |-
       [
@@ -80,6 +80,3 @@ patches:
   - target: { kind: Ingress, name: seaweedfs-s3 }
     patch: |-
       {"apiVersion":"v1","kind":"Ingress","metadata":{"name":"seaweedfs-s3","annotations":{"argocd.argoproj.io/sync-wave":"4"}}}
-  - target: { kind: Cluster }
-    patch: |-
-      {"apiVersion":"postgresql.cnpg.io/v1","kind":"Cluster","metadata":{"name":"x"},"spec":{"priorityClassName":"taxfiller-prod"}}

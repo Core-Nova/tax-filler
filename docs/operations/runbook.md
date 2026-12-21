@@ -766,6 +766,13 @@ off, delete the events, add the rule.
 
 ## 7. Production database: CloudNativePG (Y09)
 
+**Off since 2026-12-21 (owner decision):** prod keeps the plain `postgres` StatefulSet until CloudNativePG and the Barman Cloud
+plugin are installed in the VM; Argo CD refused the whole `taxfiller-prod-data` Application while their CRDs were missing.
+`ENVS.prod.cnpg` is `null`. To start this section, set it back to `{ cutover: false, retireOldPostgres: false }` after the
+install (7.1), `pnpm k8s:gen`, and sync. Every environment's data Application runs the sync hook Job `postgres-roles`
+(`postgres-init` against the existing volume), so a service added later gets its `<name>_svc` role and database without
+this section.
+
 Cluster `pg` in `taxfiller-prod-data`: instances `pg-1` and `pg-2` (one primary, one streaming replica), PostgreSQL 16, services
 `pg-rw` (primary), `pg-ro` (replicas), `pg-r` (any). One database and one login role per service, `<name>` and `<name>_svc`,
 the same layout as the old server (`infra/postgres/init/01-service-databases.sh`); services never share a database. The WAL is

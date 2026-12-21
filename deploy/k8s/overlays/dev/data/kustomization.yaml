@@ -4,6 +4,7 @@ kind: Kustomization
 namespace: taxfiller-dev-data
 resources:
   - ../../../base/data
+  - postgres-roles.yaml
   - namespace.yaml
   - quota.yaml
   - limitrange.yaml
@@ -39,7 +40,7 @@ patches:
       {"apiVersion":"v1","kind":"Job","metadata":{"name":"x"},"spec":{"template":{"spec":{"priorityClassName":"taxfiller-dev"}}}}
   - target: { kind: Job, name: seaweedfs-buckets }
     patch: |-
-      {"apiVersion":"v1","kind":"Job","metadata":{"name":"seaweedfs-buckets","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+      {"apiVersion":"v1","kind":"Job","metadata":{"name":"seaweedfs-buckets","annotations":{"argocd.argoproj.io/sync-wave":"1","argocd.argoproj.io/hook":"Sync","argocd.argoproj.io/hook-delete-policy":"BeforeHookCreation"}}}
   - target: { kind: Ingress, name: seaweedfs-s3 }
     patch: |-
       [

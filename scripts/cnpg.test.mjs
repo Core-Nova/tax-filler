@@ -216,18 +216,17 @@ test('the scripts follow the repository rules', () => {
 const prod = (cnpg) => files('prod', { ...ENVS.prod, cnpg });
 const DB_URL = /(_DB_URL): jdbc:postgresql:\/\/[^/]+\/\w+/g;
 
-test('prod keeps the old server until the cutover flag is set; dev and staging have no cluster at all', () => {
-  assert.equal(
-    ENVS.prod.cnpg.cutover,
-    false,
-    'the committed state must not switch services before the data is copied',
-  );
-  assert.equal(ENVS.prod.cnpg.retireOldPostgres, false);
-  for (const env of ['dev', 'staging']) {
-    assert.equal(ENVS[env].cnpg, undefined);
+test('no environment carries the cluster while CloudNativePG is not installed (owner, 2026-12-21)', () => {
+  assert.equal(ENVS.prod.cnpg, null, 'prod keeps the plain PostgreSQL');
+  for (const env of ['dev', 'staging']) assert.equal(ENVS[env].cnpg, undefined);
+  for (const env of ['dev', 'staging', 'prod']) {
     assert.doesNotMatch(files(env, ENVS[env])['data/kustomization.yaml'], /data-cnpg|Cluster/, env);
   }
-  const out = prod(ENVS.prod.cnpg);
+  assert.equal(pgHost(ENVS.prod, 'taxfiller-prod-data'), 'postgres.taxfiller-prod-data.svc');
+});
+
+test('turned on again, prod keeps the old server until the cutover flag is set', () => {
+  const out = prod({ cutover: false, retireOldPostgres: false });
   assert.match(out['data/kustomization.yaml'], /\.\.\/\.\.\/\.\.\/base\/data-cnpg/);
   assert.match(out['data/kustomization.yaml'], /priorityClassName":"taxfiller-prod"/);
   assert.equal(pgHost(ENVS.prod, 'taxfiller-prod-data'), 'postgres.taxfiller-prod-data.svc');

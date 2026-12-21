@@ -184,11 +184,12 @@ export const ENVS = {
     // Flags this environment turns on per service, on top of its base ConfigMap (envFlagPatch). V16: the e-mail 14 days
     // before a material new version of the terms or the privacy notice applies (ЗЗП чл. 147б; legal review TOS2).
     flags: { 'identity-service': ['email.terms_changed'] },
-    // Y09: CloudNativePG cluster `pg` (base/data-cnpg) next to the old `postgres` StatefulSet. The services keep using the
-    // old one until the owner has copied the data (docs/operations/runbook.md, section 7) and sets `cutover: true`:
-    // then the database URLs name pg-rw. `retireOldPostgres: true` (later, after the rollback period) removes the old
-    // StatefulSet, Service and init ConfigMap from the overlay (the volume stays: data Applications never prune).
-    cnpg: { cutover: false, retireOldPostgres: false },
+    // Y09: `cnpg: { cutover: false, retireOldPostgres: false }` adds the CloudNativePG cluster `pg` (base/data-cnpg) next to
+    // the old `postgres` StatefulSet; `cutover: true` then points the database URLs at pg-rw (runbook, section 7) and
+    // `retireOldPostgres: true` later drops the old StatefulSet, Service and init ConfigMap. Off: the owner decided on
+    // 2026-12-21 that prod keeps the plain PostgreSQL until CloudNativePG and its backup plugin are installed in the VM
+    // (Argo CD refused the whole data Application while their CRDs were missing).
+    cnpg: null,
     // the cluster adds two instances (384 Mi requested, 768 Mi limit each), their volumes and a backup-bucket Job
     dataQuota: {
       cpu: '2',
@@ -231,10 +232,100 @@ function smPatch(kind, body) {
   return `  - target: { kind: ${kind} }\n    patch: |-\n      ${text}\n`;
 }
 
-function annotate(kind, name, wave) {
-  const meta = { name, annotations: { 'argocd.argoproj.io/sync-wave': String(wave) } };
+function annotate(kind, name, wave, extra = {}) {
+  const meta = { name, annotations: { 'argocd.argoproj.io/sync-wave': String(wave), ...extra } };
   const doc = { apiVersion: kind === 'Deployment' ? 'apps/v1' : 'v1', kind, metadata: meta };
   return `  - target: { kind: ${kind}, name: ${name} }\n    patch: |-\n      ${JSON.stringify(doc)}\n`;
+}
+
+/**
+ * A Job that Argo CD deletes and creates again on every sync, in the given wave. A plain Job cannot be patched once its
+ * template changes (immutable spec), which failed the staging data sync; a hook avoids that.
+ */
+const SYNC_HOOK = {
+  'argocd.argoproj.io/hook': 'Sync',
+  'argocd.argoproj.io/hook-delete-policy': 'BeforeHookCreation',
+};
+function hookJob(name, wave) {
+  return annotate('Job', name, wave, SYNC_HOOK);
+}
+
+/**
+ * The database roles and databases of every service on a data volume that already exists. The postgres image runs
+ * postgres-init only on an empty volume, so a service added later (tax-engine's engine_svc, the firm services) had no
+ * role in the Argo CD environments; local-vm runs the same script from scripts/vm-k8s-apps.sh. Idempotent: existing
+ * roles keep their password. Runs after PostgreSQL is ready (wave 1, a Sync hook), with a policy that lets it in.
+ */
+export function postgresRolesYaml(name) {
+  return `${header(name)}apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-roles
+  annotations:
+    argocd.argoproj.io/sync-wave: '1'
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: { app: postgres-roles }
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: roles
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - >-
+              for i in $(seq 1 60); do pg_isready -q && break; sleep 2; done;
+              sh /init/01-service-databases.sh
+          env:
+            - { name: PGHOST, value: postgres }
+            - { name: HOME, value: /tmp }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: data-credentials, key: POSTGRES_SUPERUSER } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: POSTGRES_SUPERPASS } }
+            - name: SERVICE_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: init, mountPath: /init, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init, defaultMode: 0555 }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres-roles-job
+spec:
+  podSelector:
+    matchLabels: { app: postgres }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: postgres-roles }
+      ports:
+        - { protocol: TCP, port: 5432 }
+`;
 }
 
 /**
@@ -884,7 +975,7 @@ function dataKustomization(env, app, data) {
     '/spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name',
     app,
   );
-  const jobWave = annotate('Job', 'seaweedfs-buckets', 1);
+  const jobWave = hookJob('seaweedfs-buckets', 1);
   const s3 = s3Host(env);
   const s3Patches = [
     jsonPatch({ kind: 'Ingress', name: 'seaweedfs-s3' }, [
@@ -908,7 +999,8 @@ kind: Kustomization
 namespace: ${data}
 resources:
   - ../../../base/data
-${cnpg.resources}  - namespace.yaml
+${cnpg.resources}  - postgres-roles.yaml
+  - namespace.yaml
   - quota.yaml
   - limitrange.yaml
 labels:
@@ -994,6 +1086,7 @@ COMPLIANCE_FIELD_KEY_ACTIVE=k1
     'apps/limitrange.yaml': limitRangeYaml('1Gi'),
     'data/kustomization.yaml': dataKustomization(e, app, data),
     'data/namespace.yaml': namespaceYaml(data, e, 'data'),
+    'data/postgres-roles.yaml': postgresRolesYaml(name),
     'data/quota.yaml': quotaYaml(
       env.dataQuota ?? DATA_QUOTA,
       (q) => `    requests.storage: ${q.storage}\n    persistentvolumeclaims: '${q.claims}'\n`,
