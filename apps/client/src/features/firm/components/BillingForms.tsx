@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { isoDay } from '../../../i18n/dates';
+import { formatDateTime, isoDay } from '../../../i18n/dates';
 import {
   type ExtraForm,
   type InvoiceForm,
@@ -24,16 +24,40 @@ import {
   linesTotal,
   paymentBody,
   paymentProblem,
+  reminderRefusal,
+  type ReminderRefusal,
 } from '../model/billing';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 import { ChipButton } from './FirmParts';
 import type { ListContext } from './RecordSections';
+
+/**
+ * Asks for a reminder. A refusal for the rate limit is not a failure of the call: it is kept as a line near the invoice
+ * (until the screen is left; no countdown) and the call ends normally, so no generic notice appears. Any other error
+ * goes on to the screen's notice.
+ */
+async function remind(
+  api: { remindInvoice(id: string): Promise<void> },
+  id: string,
+  setRefusal: (refusal: ReminderRefusal | null) => void,
+): Promise<void> {
+  try {
+    await api.remindInvoice(id);
+    setRefusal(null);
+  } catch (e) {
+    const refusal = reminderRefusal(e);
+    if (!refusal) throw e;
+    setRefusal(refusal);
+  }
+}
 
 /** Records a payment received outside the portal and asks the client to pay (issued, part paid and overdue invoices). */
 export function PaymentBox({ row, ctx }: { row: InvoiceRow; ctx: ListContext }) {
   const copyOf = useCopy();
   const colors = useColors();
   const { api } = useFirm();
+  const { lang } = useI18n();
+  const [refusal, setRefusal] = useState<ReminderRefusal | null>(null);
   const today = isoDay(new Date());
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
@@ -58,9 +82,14 @@ export function PaymentBox({ row, ctx }: { row: InvoiceRow; ctx: ListContext }) 
           testID={`remind-${row.id}`}
           label={copyOf('firm.bill.remind')}
           disabled={ctx.busy}
-          onPress={() => void ctx.calls.run(() => api.remindInvoice(row.id))}
+          onPress={() => void ctx.calls.run(() => remind(api, row.id, setRefusal))}
         />
       </View>
+      {refusal ? (
+        <Text variant="caption" color={colors.textSecondary} testID={`remind-limited-${row.id}`}>
+          {copyOf(refusal.key, { at: refusal.at ? formatDateTime(refusal.at, lang) : '' })}
+        </Text>
+      ) : null}
       {open ? (
         <View style={{ gap: space.sm }}>
           <Field

@@ -277,3 +277,35 @@ describe('invoice payments and reminders (AF23)', () => {
     expect((await inject('POST', '/api/firm/v1/requests/not-an-id/remind')).statusCode).toBe(404);
   });
 });
+
+const refusal = (reason: string) => ({
+  type: 'https://taxfiller.example/problems/reminder_rate_limited',
+  title: 'Too many reminders',
+  status: 429,
+  code: 'reminder_rate_limited',
+  nextAllowedAt: '2026-12-22T09:30:00Z',
+  retryAfterSeconds: 3600,
+  reason,
+});
+
+describe('a refused invoice reminder (rate limit)', () => {
+  it.each(['interval', 'cap'])(
+    'relays 429 reminder_rate_limited with its three fields intact (%s)',
+    async (reason) => {
+      ctx = await firmApp();
+      ctx.upstream.answers[`billing POST /v1/invoices/${JOB}/remind`] = {
+        status: 429,
+        body: refusal(reason),
+      };
+      const res = await inject('POST', `/api/firm/v1/invoices/${JOB}/remind`);
+      expect(res.statusCode).toBe(429);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.json()).toMatchObject({
+        code: 'reminder_rate_limited',
+        nextAllowedAt: '2026-12-22T09:30:00Z',
+        retryAfterSeconds: 3600,
+        reason,
+      });
+    },
+  );
+});

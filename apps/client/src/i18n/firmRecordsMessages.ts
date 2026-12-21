@@ -151,6 +151,10 @@ export const firmRecordsMessages = {
     'firm.bill.overdue': 'Просрочена с {days} дни.',
     'firm.bill.recordPayment': 'Запиши плащане',
     'firm.bill.remind': 'Напомни на клиента',
+    'firm.bill.remindInterval': 'Вече е изпратено напомняне. Следващото може да тръгне след {at}.',
+    'firm.bill.remindCap':
+      'Този клиент е получил най-много напомняния, позволени засега. Следващото може да тръгне след {at}.',
+    'firm.bill.remindLater': 'Напомняне не може да бъде изпратено в момента. Опитайте по-късно.',
     'firm.bill.amount': 'Сума',
     'firm.bill.openHint': 'Остава за плащане: {open}',
     'firm.bill.overpayment': 'Сумата е повече от оставащата.',
@@ -536,6 +540,10 @@ export const firmRecordsMessages = {
     'firm.bill.overdue': 'Overdue by {days} days.',
     'firm.bill.recordPayment': 'Record a payment',
     'firm.bill.remind': 'Remind the client',
+    'firm.bill.remindInterval': 'A reminder was already sent. The next one can go out after {at}.',
+    'firm.bill.remindCap':
+      'This client has had the most reminders allowed for now. The next one can go out after {at}.',
+    'firm.bill.remindLater': 'A reminder cannot go out just now. Try again later.',
     'firm.bill.amount': 'Amount',
     'firm.bill.openHint': 'Still open: {open}',
     'firm.bill.overpayment': 'The amount is more than what is still open.',

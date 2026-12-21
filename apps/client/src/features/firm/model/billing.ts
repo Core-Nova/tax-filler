@@ -1,4 +1,5 @@
 import type { InvoiceData, RecordEnvelope } from '@taxfiller/api-types';
+import { ApiError } from '../../../api/client';
 import { daysUntil } from './registers';
 
 export const PAYMENT_METHODS = ['bank_transfer', 'cash', 'card', 'other'] as const;
@@ -6,6 +7,28 @@ export const VAT_RATES = ['20', '9', '0'];
 
 const money = (m: { amount?: string; currency?: string } | undefined) =>
   m?.amount ? `${m.amount} ${m.currency ?? ''}`.trim() : '';
+
+/** Why billing-service refused a reminder (429 `reminder_rate_limited`): the copy key and the moment it may go out again. */
+export interface ReminderRefusal {
+  key: 'firm.bill.remindInterval' | 'firm.bill.remindCap' | 'firm.bill.remindLater';
+  /** ISO instant; undefined when the answer has none or it is unreadable (the generic sentence is shown then). */
+  at: string | undefined;
+}
+
+/** The refusal an error carries, or null when it is any other error (those keep the screen's generic notice). */
+export function reminderRefusal(error: unknown): ReminderRefusal | null {
+  if (!(error instanceof ApiError) || error.status !== 429) return null;
+  if (error.code !== 'reminder_rate_limited') return null;
+  const { nextAllowedAt, reason } = error.details;
+  const at =
+    typeof nextAllowedAt === 'string' && !Number.isNaN(Date.parse(nextAllowedAt))
+      ? nextAllowedAt
+      : undefined;
+  if (!at) return { key: 'firm.bill.remindLater', at };
+  if (reason === 'interval') return { key: 'firm.bill.remindInterval', at };
+  if (reason === 'cap') return { key: 'firm.bill.remindCap', at };
+  return { key: 'firm.bill.remindLater', at };
+}
 
 /** A money amount with its currency, or empty. */
 export const moneyText = money;

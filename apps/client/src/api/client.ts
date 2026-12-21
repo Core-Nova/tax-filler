@@ -88,6 +88,9 @@ export class ApiError extends Error {
 
   /** The wait the server asked for (`Retry-After`) in milliseconds; read by the query client's retry (query/queryRetry.ts). */
   retryAfterMs?: number;
+
+  /** The problem's own members (never `errors`); a screen reads the ones of its code, e.g. `nextAllowedAt` (429 `reminder_rate_limited`). */
+  details: Record<string, unknown> = {};
 }
 
 export interface ApiOptions {
@@ -780,6 +783,7 @@ export class Api {
     let errors: FieldError[] = [];
     let codes: string[] = [];
     let parts: string[] = [];
+    let details: Record<string, unknown> = {};
     try {
       // `errors` is narrowed: the BFF sends field and code together for a save
       const problem = (await res.json()) as Partial<
@@ -790,11 +794,13 @@ export class Api {
       errors = Array.isArray(problem.errors) ? problem.errors : [];
       codes = Array.isArray(problem.codes) ? problem.codes : [];
       parts = Array.isArray(problem.parts) ? problem.parts : [];
+      details = problem;
     } catch {
       // not a problem body; keep the generic code
     }
     const error = new ApiError(res.status, code, requestId, errors, codes);
     error.parts = parts;
+    error.details = details;
     error.retryAfterMs = parseRetryAfter(res.headers.get('retry-after'));
     return error;
   }

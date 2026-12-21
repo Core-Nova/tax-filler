@@ -25,6 +25,14 @@ export function formatTime(value: string): string {
   }).format(at);
 }
 
+/** A moment as date and time in Europe/Sofia (`dd.mm.yyyy HH:MM` in bg, `dd/mm/yyyy HH:MM` in en); empty when it is no moment. */
+export function formatDateTime(value: string, lang: Language): string {
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return '';
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(at);
+  return `${formatDate(day, lang)} ${formatTime(value)}`;
+}
+
 /** The weekday of a `YYYY-MM-DD` as a name in the person's language. */
 export function weekdayName(day: string, lang: Language): string {
   return new Intl.DateTimeFormat(lang === 'bg' ? 'bg-BG' : 'en-GB', {
