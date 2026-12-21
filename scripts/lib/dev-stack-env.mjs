@@ -57,18 +57,35 @@ const E2E_FLAGS = {
   practice: ['PRACTICE_FLAGS_ENABLED', FIRM],
   work: ['WORK_FLAGS_ENABLED', FIRM],
   conversation: ['CONVERSATION_FLAGS_ENABLED', FIRM],
-  billing: ['BILLING_FLAGS_ENABLED', [...FIRM, ...ACCOUNTANT, 'billing.saved_methods']],
+  // billing.withdrawal (V14, V31): paid plans with the right of withdrawal; the plan below gives /account/plans something to list
+  billing: [
+    'BILLING_FLAGS_ENABLED',
+    [...FIRM, ...ACCOUNTANT, 'billing.saved_methods', 'billing.withdrawal'],
+  ],
   compliance: ['COMPLIANCE_FLAGS_ENABLED', ['firm.compliance']],
   insights: ['INSIGHTS_FLAGS_ENABLED', ['firm.insights']],
   // document-service (Python): dev-stack asks for the name 'document' for both the API and the worker
   document: ['DOCUMENT_FLAGS_ENABLED', ['firm.files', 'accountant.taxpayer_access']],
-  filing: ['FILING_FLAGS_ENABLED', ['accountant.taxpayer_access']],
+  // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer
+  // them give it first (children.spec.ts), and health-consent.spec.ts's delegate test needs the refusal
+  filing: ['FILING_FLAGS_ENABLED', ['accountant.taxpayer_access', 'consent.health_data']],
 };
 // the development secrets tests/firm/world.ts signs its callbacks and webhooks with
 const E2E_SECRETS = {
   practice: { PRACTICE_ESIGN_CALLBACK_SECRET: 'e2e-esign-secret' },
   conversation: { CONVERSATION_INBOUND_SECRET: 'e2e-inbound-secret' },
   billing: { BILLING_PAYMENT_WEBHOOK_SECRET: 'e2e-pay-secret' },
+};
+
+// One clearly fictional plan of billing-service's catalogue (`taxfiller.billing.plans.catalogue`, V31) for
+// tests/paid-plans.spec.ts: key `testplan`, a decimal price that is not a real price, the currency of the pack year
+// (EUR since 2026, `currency-since`), 30 days, terms version of the draft texts. Env names bind as map key `testplan`
+// (lower case letters and digits only: Spring's relaxed binding of environment variables) and the property names.
+const E2E_TEST_PLAN = {
+  TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE: '1.23',
+  TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_CURRENCY: 'EUR',
+  TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_TERMDAYS: '30',
+  TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_TERMSVERSION: '2026-12',
 };
 
 const E2E_ADMIN_REDIRECTS = [
@@ -90,6 +107,9 @@ export function serviceEnv(name, e2e, base = {}) {
     });
   }
   for (const [key, value] of Object.entries(E2E_SECRETS[name] ?? {})) env[key] = base[key] ?? value;
+  if (name === 'billing') {
+    for (const [key, value] of Object.entries(E2E_TEST_PLAN)) env[key] = base[key] ?? value;
+  }
   const entry = E2E_FLAGS[name];
   if (entry) env[entry[0]] = mergeFlags(base[entry[0]], entry[1]);
   if (name === 'notification') {

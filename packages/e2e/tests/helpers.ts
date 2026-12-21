@@ -122,3 +122,38 @@ export async function interview(page: Page): Promise<Interview> {
   expect(list.length).toBeGreaterThan(0);
   return bff<Interview>(page, `/api/v1/cases/${list[0]!.id}/interview`);
 }
+
+const LOADED = { timeout: 30_000 };
+
+/**
+ * The health-data consent step on screen (V13, V34). The interview keeps the screens behind the current one mounted and
+ * hidden, so after the first step a second `health-consent` exists in the page; only the visible one counts.
+ */
+export const healthConsentStep = (page: Page): Locator =>
+  page.getByTestId('health-consent').locator('visible=true');
+
+/**
+ * An employee with children who claims the relief herself, up to the consent step before the question about a child with
+ * a disability (L2). The screen after L1 is the step, which has no level-1 heading: not `pick`, which waits for one.
+ * Needs the client flag `consent.health_data` pinned on in the browser.
+ */
+export async function toHealthConsentStep(page: Page): Promise<void> {
+  await startInterview(page);
+  await tick(page, 'На трудов договор');
+  await proceed(page);
+  await pick(page, 'Да'); // S2
+  await pick(page, '1'); // E1
+  await answerEmployerQuestions(page); // E4 yes, E5 no
+  await pick(page, 'Не'); // S4
+  await pick(page, 'Да'); // S3 (children)
+  await option(page, 'Не, аз ще го ползвам', 'button').click(); // L1
+}
+
+/** Gives the consent on the step ("Agree"), as a person does, and waits until the question behind it is shown. */
+export async function giveHealthConsentOnStep(page: Page): Promise<void> {
+  const step = healthConsentStep(page);
+  await expect(step).toBeVisible(LOADED);
+  await step.getByTestId('health-agree').click();
+  await expect(step).toHaveCount(0, LOADED);
+  await expect(heading(page)).toBeVisible(LOADED);
+}

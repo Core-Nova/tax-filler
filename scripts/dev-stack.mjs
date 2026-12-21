@@ -4,7 +4,8 @@
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit and turns on the flags the e2e specs need
 //                                          (identity.phone_number, notifications.sms with the http text sink, admin.email_templates,
-//                                          firm.work, firm.document_requests); flags already set in the shell stay
+//                                          firm.work, firm.document_requests, filing's consent.health_data, billing's
+//                                          billing.withdrawal and one fictional test plan); flags already set in the shell stay
 //   pnpm dev:stack -- --skip web           leave these out (CI serves the exported web build itself, S04)
 //   pnpm dev:stack -- --ready-file <path>  write the file once every port above accepts connections (CI waits for it)
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)

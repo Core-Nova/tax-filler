@@ -11,15 +11,13 @@ import {
 } from './accountant-world';
 import { expect, test } from './fixtures';
 import {
-  answerEmployerQuestions,
   bff,
+  healthConsentStep,
   heading,
   interview,
   option,
-  pick,
-  proceed,
   startInterview,
-  tick,
+  toHealthConsentStep,
 } from './helpers';
 
 /**
@@ -34,14 +32,12 @@ import {
  *
  * Flags. The client flag `consent.health_data` is pinned on in the browser (`test.use`, as the other specs pin client
  * flags). The enforcement is filing-service's own flag, `FILING_FLAGS_ENABLED=consent.health_data`, which `dev-stack --e2e`
- * does not set: with it on, children.spec.ts (a disabled child, health data saved without consent) is refused. Parts 1 and 2
- * do not need it; part 3 does and skips itself unless the run says the stack has it (`E2E_FILING_HEALTH_CONSENT=1`).
- * Synthetic data only.
+ * sets (V38; children.spec.ts gives the consent before it saves a disabled child). Parts 1 and 2 do not need it; part 3
+ * does. Synthetic data only.
  */
 const FLAGS: Record<string, boolean> = { ...NETWORK, 'consent.health_data': true };
 const LOADED = { timeout: 30_000 };
 const SLOW = 600_000;
-const FILING_ENFORCES = process.env['E2E_FILING_HEALTH_CONSENT'] === '1';
 
 test.use({ flags: FLAGS });
 
@@ -66,25 +62,10 @@ async function healthConsent(page: Page): Promise<{ status: string; decisions: n
   };
 }
 
-/** An employee with children who claims the relief herself, up to the question about a child with a disability (L2). */
-async function toDisabilityQuestion(page: Page): Promise<void> {
-  await startInterview(page);
-  await tick(page, 'На трудов договор');
-  await proceed(page);
-  await pick(page, 'Да'); // S2
-  await pick(page, '1'); // E1
-  await answerEmployerQuestions(page); // E4 yes, E5 no
-  await pick(page, 'Не'); // S4
-  await pick(page, 'Да'); // S3 (children)
-  // the screen after L1 is the consent step, which has no level-1 heading: not `pick`, which waits for one
-  await option(page, 'Не, аз ще го ползвам', 'button').click(); // L1
-}
-
 /**
- * The consent step on screen. The interview keeps the screens behind the current one mounted and hidden, so after the
- * first step a second `health-consent` exists in the page; only the visible one counts.
+ * The consent step on screen: the visible one counts (`healthConsentStep`).
  */
-const openStep = (page: Page) => page.getByTestId('health-consent').locator('visible=true');
+const openStep = healthConsentStep;
 
 /** The step stands on its own: what, why, how to withdraw; two equal buttons; no box, nothing ticked. */
 async function expectStepIsPlainAndEqual(page: Page): Promise<void> {
@@ -141,7 +122,7 @@ test('the interview: a screen of its own, two equal buttons, continuing without 
   page,
 }) => {
   test.setTimeout(SLOW);
-  await toDisabilityQuestion(page);
+  await toHealthConsentStep(page);
   await expectStepIsPlainAndEqual(page);
   expect(await currentQuestion(page)).toBe('L2');
   expect(await healthConsent(page)).toEqual({ status: 'none', decisions: 0 });
@@ -201,10 +182,6 @@ test('the account page: give, back out of a withdrawal, withdraw', async ({ page
 test.describe('the delegate', () => {
   test.beforeEach(({ browserName: _browser }, info) => {
     test.skip(info.project.name !== 'desktop', 'two browsers side by side');
-    test.skip(
-      !FILING_ENFORCES,
-      'owned: needs filing-service started with FILING_FLAGS_ENABLED=consent.health_data (dev-stack --e2e leaves it off because children.spec.ts saves a disabled child without consent); set E2E_FILING_HEALTH_CONSENT=1 when it is on',
-    );
   });
 
   test('an accountant acting for a client never gives or withdraws it: hidden, and "continue without" only after a refusal', async ({
@@ -214,7 +191,7 @@ test.describe('the delegate', () => {
   }) => {
     test.setTimeout(SLOW);
     // the client stands at the first disability question (their own screen is the step)
-    await toDisabilityQuestion(page);
+    await toHealthConsentStep(page);
     await expect(page.getByTestId('health-consent')).toBeVisible(LOADED);
     const clientCase = (await interview(page)).case.id;
 

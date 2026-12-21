@@ -1,12 +1,24 @@
 import type { Page } from '@playwright/test';
-import { BFF, expect, test } from './fixtures';
+import { BFF, PINNED_FLAGS, expect, test } from './fixtures';
 import { Synthetic } from '../../test-data/src/index';
-import { answerEmployerQuestions, interview, pick, proceed, startInterview, tick } from './helpers';
+import {
+  answerEmployerQuestions,
+  giveHealthConsentOnStep,
+  interview,
+  option,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 import { pdfPagesText, sheetText } from './pdfText';
 
 // DX12a: the children of forms 2005 and 2006 are entered on "Your details" and the prepared return
 // can be downloaded. Needs the local stack on the code of DX10 (filing-service with `children`,
 // submission-service filling the 2005 sheet) and the web app with the children section.
+// V38: a disabled child is health data (V13). The second test pins the client flag `consent.health_data` on and gives the
+// consent on the step the app shows before the question, so it passes whether or not filing-service enforces the flag
+// (`dev-stack --e2e` turns it on). The first test answers "no" and saves no health data, so it needs no consent.
 
 const synthetic = new Synthetic(12);
 const PERSON = synthetic.person();
@@ -17,8 +29,15 @@ const CHILD_EGNS = [
   synthetic.egn(new Date(Date.UTC(2021, 10, 21)), false),
 ];
 
-/** Employee with children (S3 yes, the relief is claimed by this parent; L2 says whether a child is disabled), up to the done screen. */
-async function answerAsEmployeeWithChildren(page: Page, disabledChild: boolean): Promise<void> {
+/**
+ * Employee with children (S3 yes, the relief is claimed by this parent; L2 says whether a child is disabled), up to the
+ * done screen. With `consent`, the health-data consent is given on the step that comes before L2 (client flag pinned on).
+ */
+async function answerAsEmployeeWithChildren(
+  page: Page,
+  disabledChild: boolean,
+  consent = false,
+): Promise<void> {
   await startInterview(page);
   await tick(page, 'На трудов договор');
   await proceed(page);
@@ -27,7 +46,12 @@ async function answerAsEmployeeWithChildren(page: Page, disabledChild: boolean):
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4
   await pick(page, 'Да'); // S3 (children)
-  await pick(page, 'Не, аз ще го ползвам'); // L1
+  if (consent) {
+    await option(page, 'Не, аз ще го ползвам', 'button').click(); // L1
+    await giveHealthConsentOnStep(page);
+  } else {
+    await pick(page, 'Не, аз ще го ползвам'); // L1
+  }
   await pick(page, disabledChild ? 'Да' : 'Не'); // L2 (a child with a disability?)
   for (let i = 3; i <= 9; i += 1) await pick(page, 'Не'); // L3 .. L9
   await page.getByRole('button', { name: /^Не, \d+ от \d+$/ }).click();
@@ -171,31 +195,35 @@ test('an employee enters two children on Your details and the prepared return ca
   expect(sheetText(pages, '2006'), 'no 2006 sheet when no child is disabled').toBeNull();
 });
 
-test('with one disabled child the 2006 sheet lists only that child', async ({ page }) => {
-  await answerAsEmployeeWithChildren(page, true);
-  await typeEmployerCertificate(page);
-  await fillOwnDetails(page);
+test.describe('with the health-data consent', () => {
+  test.use({ flags: { ...PINNED_FLAGS, 'consent.health_data': true } });
 
-  await page.getByTestId('children-add').click();
-  await fillChild(page, 0, CHILD_FIRST_NAMES[0]!, CHILD_EGNS[0]!);
-  await page.getByTestId('children-add').click();
-  await fillChild(page, 1, CHILD_FIRST_NAMES[1]!, CHILD_EGNS[1]!);
-  await childField(page, 1, 'disabled').click();
-  await childField(page, 1, 'decisionNumber').fill('1234/2026');
-  await childField(page, 1, 'decisionDate').fill('2026-02-10');
-  await page.getByTestId('details-save').click();
-  await expect(page).toHaveURL(/\/(finish|review)/);
+  test('with one disabled child the 2006 sheet lists only that child', async ({ page }) => {
+    await answerAsEmployeeWithChildren(page, true, true);
+    await typeEmployerCertificate(page);
+    await fillOwnDetails(page);
 
-  const pages = await pdfPagesText(await prepareAndDownload(page));
-  expectSheet2005(pages);
+    await page.getByTestId('children-add').click();
+    await fillChild(page, 0, CHILD_FIRST_NAMES[0]!, CHILD_EGNS[0]!);
+    await page.getByTestId('children-add').click();
+    await fillChild(page, 1, CHILD_FIRST_NAMES[1]!, CHILD_EGNS[1]!);
+    await childField(page, 1, 'disabled').click();
+    await childField(page, 1, 'decisionNumber').fill('1234/2026');
+    await childField(page, 1, 'decisionDate').fill('2026-02-10');
+    await page.getByTestId('details-save').click();
+    await expect(page).toHaveURL(/\/(finish|review)/);
 
-  const sheet2006 = sheetText(pages, '2006');
-  expect(sheet2006, 'the PDF has the helper sheet of form 2006').not.toBeNull();
-  expect(sheet2006).toContain('(чл. 22г, ал. 7 ЗДДФЛ)');
-  expect(sheet2006).toContain(CHILD_FIRST_NAMES[1]!);
-  expect(sheet2006).toContain(CHILD_EGNS[1]!);
-  expect(sheet2006).toContain('1234/2026');
-  expect(sheet2006).not.toContain(CHILD_FIRST_NAMES[0]!);
-  expect(sheet2006).not.toContain(CHILD_EGNS[0]!);
-  expect(sheet2006!.match(/Част II\. Таблица \d/g)).toHaveLength(1);
+    const pages = await pdfPagesText(await prepareAndDownload(page));
+    expectSheet2005(pages);
+
+    const sheet2006 = sheetText(pages, '2006');
+    expect(sheet2006, 'the PDF has the helper sheet of form 2006').not.toBeNull();
+    expect(sheet2006).toContain('(чл. 22г, ал. 7 ЗДДФЛ)');
+    expect(sheet2006).toContain(CHILD_FIRST_NAMES[1]!);
+    expect(sheet2006).toContain(CHILD_EGNS[1]!);
+    expect(sheet2006).toContain('1234/2026');
+    expect(sheet2006).not.toContain(CHILD_FIRST_NAMES[0]!);
+    expect(sheet2006).not.toContain(CHILD_EGNS[0]!);
+    expect(sheet2006!.match(/Част II\. Таблица \d/g)).toHaveLength(1);
+  });
 });

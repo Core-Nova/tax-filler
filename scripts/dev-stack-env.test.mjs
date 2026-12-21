@@ -49,6 +49,16 @@ test('--e2e turns on the flags the specs need', () => {
       .BILLING_PAYMENT_WEBHOOK_SECRET,
     'mine',
   );
+  assert.match(serviceEnv('billing', true).BILLING_FLAGS_ENABLED, /(^|,)billing\.withdrawal(,|$)/);
+  assert.match(serviceEnv('filing', true).FILING_FLAGS_ENABLED, /(^|,)consent\.health_data(,|$)/);
+  assert.equal(
+    serviceEnv('billing', true).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE,
+    '1.23',
+  );
+  assert.equal(
+    serviceEnv('billing', false).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE,
+    undefined,
+  );
   assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
   assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
 });
