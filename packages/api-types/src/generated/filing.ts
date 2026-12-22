@@ -63,7 +63,9 @@ export interface paths {
          * @description Flag `portal.questionnaire` (404 while off for the taxpayer). The taxpayer in person, with her own token
          *     (`case.manage` on her account, as `POST /v1/cases`; a delegated token gets 403 `owner_in_person_required`). Needs
          *     `privacy.taxpayer_keys` on for her: the answers of this case are sealed with her data key (`value_enc`,
-         *     `value_kid`; `value` stays null), so without it 503 `keys_unavailable`. The BFF makes the firm grant first;
+         *     `value_kid`; `value` stays null), so without it 503 `keys_unavailable`. `clientId` must be her own: her account an
+         *     active portal contact of that client group at `firmId` (filing-service's copy of practice-service's
+         *     `practice.portal.access_changed.v1`), else 403 `not_client_contact`. The BFF makes the firm grant first;
          *     filing-service asks identity-service (`GET /v1/delegations`, her token) for a live grant she gave to `firmId`
          *     (`granteeKind firm`, AX04) covering the year and country, else 409 `grant_required` (503 `grants_unavailable` when
          *     identity cannot say). One case per taxpayer, country and year: an existing one is 409 `case_exists` with its id

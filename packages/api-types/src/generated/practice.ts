@@ -1663,6 +1663,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/firms/by-id/{firmId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The address of a firm's open public page, by firm id, read without a token
+         * @description For links that name the firm rather than its page (identity's "sign in and join" mail, `/firms/by-id/{firmId}/join`):
+         *     answers only the page's `slug`. 404 alike for an id that is no firm, an unknown firm, a closed page and a firm with
+         *     `firm.practice` or `portal.public_page` off, as the read by address. `Cache-Control: public, max-age=60`.
+         */
+        get: operations["getPublicFirmSlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/firms/{slug}": {
         parameters: {
             query?: never;
@@ -1882,6 +1904,11 @@ export interface components {
         PageTexts: {
             bg?: string;
             en?: string;
+        };
+        /** @description AF56: the address of a firm's open public page, and nothing else */
+        PublicFirmSlug: {
+            /** @example example-firm */
+            slug: string;
         };
         PublicFirmPage: {
             /** Format: uuid */
@@ -6767,6 +6794,29 @@ export interface operations {
             409: components["responses"]["Conflict"];
             428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPublicFirmSlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                firmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page's address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFirmSlug"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     getPublicFirmPage: {
