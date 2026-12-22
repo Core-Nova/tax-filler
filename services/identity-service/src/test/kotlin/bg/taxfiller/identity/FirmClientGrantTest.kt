@@ -1,6 +1,8 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.event.PortalAccessListener
+import bg.taxfiller.identity.model.FirmClientGrantRequest
+import bg.taxfiller.identity.service.FirmClientGrantService
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
@@ -22,6 +24,9 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 /** Shared set-up of the firm client grant tests (AF57): a firm, a portal contact of it and the request. Synthetic data only. */
 abstract class FirmClientGrantTestBase : FirmTestBase() {
@@ -108,6 +113,8 @@ class FirmClientGrantTest : FirmClientGrantTestBase() {
         }
     }
 
+    @Autowired lateinit var service: FirmClientGrantService
+
     @Test
     fun `a contact gives the firm a grant filing-service accepts, again is the same grant, and she withdraws it`() {
         val (partner, firm, contact) = firmAndContact()
@@ -141,6 +148,54 @@ class FirmClientGrantTest : FirmClientGrantTestBase() {
         // after the withdrawal a new request makes a new grant
         val renewed = body(give(self(contact.id), firm).andExpect { status { isCreated() } })
         (renewed["id"].asText() == created["id"].asText()) shouldBe false
+    }
+
+    @Test
+    fun `the partner the grant names deletes their account and the firm's grant stays live, announced as nothing`() {
+        val (partner, firm, contact) = firmAndContact()
+        val grant = body(give(self(contact.id), firm).andExpect { status { isCreated() } })
+        grant["accountantUserId"].asText() shouldBe partner.id.toString()
+        val (second, secondEmail) = createUser(Role.ACCOUNTANT)
+        join(partner, firm, second, secondEmail, "partner")
+
+        mvc
+            .delete("/v1/users/me") {
+                with(self(partner.id))
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("password" to PASSWORD))
+            }.andExpect { status { isAccepted() } }
+
+        val given = body(mvc.get("/v1/delegations") { with(self(contact.id)) })["given"]
+        given.single()["status"].asText() shouldBe "active"
+        grantEvents("identity.grant.revoked.v1", contact.id).shouldBeEmpty()
+        // the client's own deletion still ends what she gave
+        mvc
+            .delete("/v1/users/me") {
+                with(self(contact.id))
+                contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("password" to PASSWORD))
+            }.andExpect { status { isAccepted() } }
+        grantEvents("identity.grant.revoked.v1", contact.id) shouldHaveSize 1
+    }
+
+    @Test
+    fun `two requests at once make one grant`() {
+        val (_, firm, contact) = firmAndContact()
+        val request = FirmClientGrantRequest(UUID.fromString(firm), YEAR, "BG", SCOPES.toSet(), null)
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        val task =
+            Callable {
+                start.await()
+                service.give(contact.id, request)
+            }
+        val futures = listOf(pool.submit(task), pool.submit(task))
+        start.countDown()
+        val outcomes = futures.map { it.get() }
+        pool.shutdown()
+        outcomes.count { it.created } shouldBe 1
+        outcomes.map { it.grant.id }.toSet() shouldHaveSize 1
+        grantEvents("identity.grant.created.v1", contact.id) shouldHaveSize 1
     }
 
     @Test

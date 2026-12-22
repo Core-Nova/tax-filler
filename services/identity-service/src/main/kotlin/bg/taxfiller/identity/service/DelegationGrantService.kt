@@ -73,7 +73,7 @@ class DelegationGrantService(
         log.info("delegation grant revoked grant={} by={}", grant.id, by)
     }
 
-    /** Ends every live grant the user gave or holds (account deletion); returns how many. */
+    /** Ends every live grant the user gave or holds as an accountant (account deletion; a firm's grants stay); returns how many. */
     @Transactional
     fun endAllOf(userId: UUID): Int {
         val ended = grants.listActiveOf(userId).mapNotNull { grants.revoke(it.id, clock.instant(), userId) }

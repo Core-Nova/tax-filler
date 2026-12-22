@@ -146,9 +146,11 @@ class AccountEventsTest {
         accountant: UUID,
         eventId: UUID = UUID.randomUUID(),
         grant: UUID = UUID.randomUUID(),
+        granteeKind: String = "accountant",
     ) = feed(
         AccountEventKind.GRANT_CREATED,
         mapOf(
+            "granteeKind" to granteeKind,
             "eventId" to eventId.toString(),
             "grantId" to grant.toString(),
             "clientUserId" to client.toString(),
@@ -165,9 +167,11 @@ class AccountEventsTest {
         accountant: UUID,
         by: UUID?,
         eventId: UUID = UUID.randomUUID(),
+        granteeKind: String = "accountant",
     ) = feed(
         AccountEventKind.GRANT_REVOKED,
         mapOf(
+            "granteeKind" to granteeKind,
             "eventId" to eventId.toString(),
             "grantId" to UUID.randomUUID().toString(),
             "clientUserId" to client.toString(),
@@ -249,6 +253,23 @@ class AccountEventsTest {
             )
         email.to(addressOf(client)).single().html shouldContain "http://localhost:8082/delegations"
         email.to(addressOf(accountant)).single().html shouldContain "http://localhost:8082/accountant/clients"
+    }
+
+    @Test
+    fun `a grant to a firm tells the client only, never the member the event names`() {
+        val (client, partner) = person() to person()
+        granted(client, partner, granteeKind = "firm")
+        keys(client) shouldBe setOf("delegation.granted")
+        keys(partner) shouldBe emptySet()
+        email.to(addressOf(partner)).shouldBeEmpty()
+
+        revoked(client, partner, by = null, granteeKind = "firm")
+        keys(partner) shouldBe emptySet()
+        keys(client) shouldBe setOf("delegation.granted", "delegation.revoked")
+        val (other, member) = person() to person()
+        revoked(other, member, by = other, granteeKind = "firm")
+        keys(other) shouldBe emptySet()
+        keys(member) shouldBe emptySet()
     }
 
     @Test

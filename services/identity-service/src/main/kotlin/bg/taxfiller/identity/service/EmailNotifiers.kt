@@ -87,12 +87,14 @@ interface ClientClaimNotifier {
 
 /**
  * Asks for the e-mail to a verified account whose address was used to sign up on a firm's public page (AF56, template
- * `firm_join_existing`, param `link` to `/firms/<slug>/join`): sign in and join instead. No account change is made.
+ * `firm_join_existing`, param `link` to `/firms/by-id/<firmId>/join`): sign in and join instead. No account change is
+ * made. The link names the firm by the id identity checked, never by a page address the caller sent (identity keeps no
+ * page addresses, so it could not tell one firm's from another's); the web app finds the page from the id.
  */
 fun interface FirmJoinNotifier {
     fun requestJoin(
         userId: UUID,
         email: String,
-        slug: String,
+        firmId: UUID,
     )
 }

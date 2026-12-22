@@ -49,8 +49,8 @@ class OutboxSelfSignupEventRecorder(
 }
 
 /**
- * `firm_join_existing` (param `link`: `<web app>/firms/<slug>/join`) through the identity outbox (OP21): someone signed up
- * on a firm's page with the address of a verified account, which is told to sign in and join instead.
+ * `firm_join_existing` (param `link`: `<web app>/firms/by-id/<firmId>/join`) through the identity outbox (OP21): someone
+ * signed up on a firm's page with the address of a verified account, which is told to sign in and join instead.
  */
 class NotifyFirmJoinNotifier(
     channel: EmailCommandChannel,
@@ -61,8 +61,8 @@ class NotifyFirmJoinNotifier(
     override fun requestJoin(
         userId: UUID,
         email: String,
-        slug: String,
-    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to "${props.publicBaseUrl}/firms/$slug/join"), REASON)
+        firmId: UUID,
+    ) = sender.request(TEMPLATE, userId, email, mapOf("link" to "${props.publicBaseUrl}/firms/by-id/$firmId/join"), REASON)
 
     companion object {
         const val TEMPLATE = "firm_join_existing"

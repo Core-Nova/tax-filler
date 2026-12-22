@@ -103,8 +103,9 @@ paths:
         AF56, flag `portal.self_signup` (off: `origin`, `displayName` and `newsConsent` are ignored as unknown fields are):
         `origin` names the firm's public page the sign-up came from. A new or unverified address keeps it until the address
         is verified (a repeated sign-up replaces it and sends the link again within the resend limits); a verified address
-        is not changed, and is mailed `firm_join_existing` (link `<web app>/firms/<slug>/join`, at most one a minute and
-        five a day) when `origin.slug` is given. An origin naming a firm identity does not know is dropped. The answer and
+        is not changed, and is mailed `firm_join_existing` (link `<web app>/firms/by-id/<firmId>/join`, at most one a minute
+        and five a day; the mail never carries `origin.slug`, which identity cannot tie to the firm). An origin naming a firm
+        identity does not know is dropped. The answer and
         its timing are the same in every case (a known address pays one password hash too). A malformed origin is 400
         `invalid_origin` (the field named in `detail`, never the value). With the flag on, sign-ups are rate limited per
         typed address (3 an hour) and per client address (`X-Client-Ip` from the BFF, else the caller's; 20 an hour); over
@@ -1822,7 +1823,8 @@ paths:
       summary: One verified sign-up from a firm's public page (practice-service only)
       description: |
         AF56, flag `portal.self_signup` (off: 404). The name typed on the firm's page, the verified address and the news tick
-        of one sign-up whose `identity.firm.self_signup_verified.v1` practice-service received. Only a client-credentials
+        of one sign-up whose `identity.firm.self_signup_verified.v1` practice-service received, for 72 hours after the
+        verification (`self-signup.read-window`); after that 410 `gone`, and the sealed name and the news tick are dropped. Only a client-credentials
         token with the scope `signups:read` is answered, and only `taxfiller-practice-service` can get one; a person's token
         and any other service's token get 403 (`service_token_required` or `service_scope_required`). Unknown, not yet
         verified, or of a deleted account: 404 `not_found`. Once the person is a portal contact of the firm (practice-service's
@@ -4041,7 +4043,7 @@ components:
         slug:
           type: string
           pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$'
-          description: The page address, for the `firm_join_existing` link (identity does not keep firms' page addresses)
+          description: The page address as the page sent it; kept with the sign-up, never put in a mail (identity does not keep firms' page addresses, so it cannot check it)
     FirmSelfJoinRequest:
       type: object
       required: [firmId, pageVersion]

@@ -7,7 +7,7 @@ import java.util.UUID
 
 /**
  * Where a sign-up came from (AF56, flag `portal.self_signup`): a firm's public page at [pageVersion]. [slug] is the page
- * address, only to link the `firm_join_existing` e-mail; [displayName] the name the person typed (personal data: sealed
+ * address as the caller sent it, kept for the firm's records only (never put in a mail: it is not checked against the firm); [displayName] the name the person typed (personal data: sealed
  * at rest, never logged, given to practice-service only); [newsConsent] the optional tick for the firm's news, which
  * practice-service records. [toString] names no personal data.
  */

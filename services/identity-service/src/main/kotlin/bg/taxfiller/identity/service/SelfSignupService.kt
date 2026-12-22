@@ -74,8 +74,7 @@ class SelfSignupService(
         account: UserRecord,
         origin: SignupOrigin,
     ) {
-        val slug = origin.slug
-        if (!on() || slug == null || !origins.firmExists(origin.firmId)) return
+        if (!on() || !origins.firmExists(origin.firmId)) return
         val now = clock.instant()
         val key = OneTimeTokens.hash("join:${account.id}")
         val lastMinute = hits.hitsSince(MAIL_SCOPE, key, now.minus(Duration.ofMinutes(1)))
@@ -85,7 +84,7 @@ class SelfSignupService(
             return
         }
         hits.recordHit(MAIL_SCOPE, key, now)
-        joinMail.requestJoin(account.id, account.email, slug)
+        joinMail.requestJoin(account.id, account.email, origin.firmId)
     }
 
     override fun verified(userId: UUID) {

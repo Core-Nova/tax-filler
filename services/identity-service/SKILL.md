@@ -421,7 +421,9 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
   of the firm (else 403 `not_a_contact`). Makes a `granteeKind firm` grant for the one year and country, terms checked as an
   invitation's, `lastDay` default the longest a grant may last; `accountantUserId` is the firm's longest-standing active
   partner. A live grant to the firm covering the year, country and scopes is answered with 200 and nothing is written;
-  otherwise 201 and `identity.grant.created.v1`. She sees it under `given` and ends it with `DELETE /v1/delegations/{id}`;
+  otherwise 201 and `identity.grant.created.v1` (requests at once wait on an advisory lock on client and firm). A firm's
+  grant is the firm's: deleting the account named in `accountantUserId` does not end it (`listActiveOf` matches that
+  column only for `grantee_kind accountant`), and notification-service tells only the client about it. She sees it under `given` and ends it with `DELETE /v1/delegations/{id}`;
   filing-service's firm-client case checks it in her `GET /v1/delegations`.
 - **Invite** `POST /v1/delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
   scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries (default `BG`; each one of the countries this
@@ -666,8 +668,8 @@ Design: [individual journey](../../docs/superpowers/specs/2026-12-21-individual-
   JSON (`SelfSignupMapper`): off, they are ignored as unknown fields are; on, a malformed one is 400 `invalid_origin`.
   The answer is the same 202 in every case. New or unverified address: the origin waits in `signup_origin` (V29; one
   waiting row per account, replaced by a new sign-up; name sealed with the `SecretCipher`, re-sealed by the key rotation
-  job). Verified address: no account change, the `firm_join_existing` mail (link `/firms/<slug>/join`, one a minute,
-  five a day). An origin naming an unknown firm is dropped. With the flag on, sign-ups are limited per typed address and
+  job). Verified address: no account change, the `firm_join_existing` mail (link `/firms/by-id/<firmId>/join`, never
+  the caller's slug, which identity cannot check; one a minute, five a day). An origin naming an unknown firm is dropped. With the flag on, sign-ups are limited per typed address and
   per client address (`SignupRateLimiter`, `taxfiller.identity.signup-limits`, hashes in `rate_limit_hit`); over a
   limit nothing is made or sent and the answer is the same.
 - `POST /v1/users/verify` turns the waiting origin into `identity.firm.self_signup_verified.v1` (ids only, outbox, same
@@ -675,7 +677,9 @@ Design: [individual journey](../../docs/superpowers/specs/2026-12-21-individual-
   member) does the same at once for a signed-in person; a contact of the firm, or a join for the firm in the last day
   not taken up, changes nothing.
 - `GET /v1/internal/self-signups/{signupId}` (`@ServiceCall` scope `signups:read`, practice-service only): name, verified
-  address and news tick, `no-store`; 404 unknown or not verified, 410 `gone` once taken up. Consents to the firm's news
+  address and news tick, `no-store`; 404 unknown or not verified, 410 `gone` once taken up or 72 hours after the
+  verification (`taxfiller.identity.self-signup.read-window`); `SelfSignupSweepJob` (hourly) then drops the sealed name
+  and the news tick of a sign-up nobody took up. Consents to the firm's news
   are recorded by practice-service, never here.
 - `practice.portal.access_changed.v1` with `origin: self_signup` and `status: active` marks the account's verified
   origins for that firm joined and names the access; such an access then counts as an accepted invitation for the

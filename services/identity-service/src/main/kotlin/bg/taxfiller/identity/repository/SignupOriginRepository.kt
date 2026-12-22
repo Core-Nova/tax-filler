@@ -151,6 +151,23 @@ class SignupOriginRepository(
             ).params(pgTime(at), portalAccessId, pgTime(at), userId, firmId)
             .update()
 
+    /**
+     * Drops the sealed name and the news tick of every verified sign-up not taken up whose read window ended (verified
+     * before [verifiedBefore]); returns how many. The row stays (ids only), so a late access event still finds it.
+     */
+    fun forgetUnclaimed(
+        verifiedBefore: Instant,
+        at: Instant,
+    ): Int =
+        jdbc
+            .sql(
+                """
+                update signup_origin set display_name_cipher = null, news_consent = false, updated_at = ?
+                 where verified_at < ? and joined_at is null and (display_name_cipher is not null or news_consent)
+                """.trimIndent(),
+            ).params(pgTime(at), pgTime(verifiedBefore))
+            .update()
+
     private fun map(rs: ResultSet): SignupOriginRecord =
         SignupOriginRecord(
             id = rs.getObject("id", UUID::class.java),

@@ -44,26 +44,37 @@ class AccountEventMapper {
         )
     }
 
+    /**
+     * The client and the accountant are told. A grant to a firm (`granteeKind firm`, AX04, AF57) is the firm's: the member
+     * the event names is not its holder, so nobody is told in their own inbox on the firm's side.
+     */
     private fun granted(node: JsonNode): List<AccountNotice> {
         val grant = Grant.of(node) ?: return emptyList()
-        return listOf(
+        return listOfNotNull(
             AccountNotice(grant.eventId, AccountKeys.GRANTED, grant.client, grant.refs),
-            AccountNotice(grant.eventId, AccountKeys.GRANTED_DELEGATE, grant.accountant, grant.refs),
+            AccountNotice(grant.eventId, AccountKeys.GRANTED_DELEGATE, grant.accountant, grant.refs).takeUnless { firmGrant(node) },
         )
     }
 
-    /** Told: the side that did not end the grant; both when nobody did (expiry) or when it was somebody else. */
+    /**
+     * Told: the side that did not end the grant; both when nobody did (expiry) or when it was somebody else. A firm's grant
+     * tells the client only (see [granted]).
+     */
     private fun revoked(node: JsonNode): List<AccountNotice> {
         val grant = Grant.of(node) ?: return emptyList()
         val by = uuid(node, "revokedBy")
         val toClient = AccountNotice(grant.eventId, AccountKeys.REVOKED, grant.client, grant.refs)
         val toAccountant = AccountNotice(grant.eventId, AccountKeys.REVOKED_DELEGATE, grant.accountant, grant.refs)
-        return when (by) {
-            grant.client -> listOf(toAccountant)
-            grant.accountant -> listOf(toClient)
-            else -> listOf(toClient, toAccountant)
-        }
+        val told =
+            when (by) {
+                grant.client -> listOf(toAccountant)
+                grant.accountant -> listOf(toClient)
+                else -> listOf(toClient, toAccountant)
+            }
+        return if (firmGrant(node)) told.filter { it.key == AccountKeys.REVOKED } else told
     }
+
+    private fun firmGrant(node: JsonNode): Boolean = node.path("granteeKind").asText() == FIRM
 
     /** The ids a grant event carries; null when one is missing or not an id. */
     private data class Grant(
@@ -84,6 +95,8 @@ class AccountEventMapper {
     }
 
     private companion object {
+        const val FIRM = "firm"
+
         fun uuid(
             node: JsonNode,
             field: String,

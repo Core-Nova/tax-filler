@@ -31,7 +31,8 @@ import java.util.UUID
  * firm`) for her return, in person. It is the grant an accepted invitation with `forFirm` would make, without the
  * invitation: the firm's working members use it by token exchange, filing-service finds it in her `GET /v1/delegations`,
  * and she sees and ends it there (`DELETE /v1/delegations/{id}`). A live grant to the firm that already covers the year,
- * the country and the scopes is answered again instead of a second one. The grant names the firm's longest-standing
+ * the country and the scopes is answered again instead of a second one; requests at once wait for each other (advisory
+ * lock on client and firm). The grant names the firm's longest-standing
  * active partner as `accountantUserId` (the column and the grant events need an account; nobody accepted).
  * `identity.grant.created.v1` goes through the outbox in the same transaction.
  */
@@ -57,6 +58,7 @@ class FirmClientGrantService(
         val now = clock.instant()
         val terms = validTerms(request, now)
         if (!contacts.isContact(clientUserId, request.firmId)) throw ForbiddenException(NOT_A_CONTACT)
+        grants.lockClientFirm(clientUserId, request.firmId)
         val existing = grants.listGiven(clientUserId).firstOrNull { covers(it, request, now) }
         if (existing != null) return FirmClientGrantOutcome(existing, created = false)
         val grant =

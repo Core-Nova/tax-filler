@@ -65,6 +65,21 @@ class DelegationGrantRepository(
             ).update()
     }
 
+    /**
+     * AF57: holds the client's grants to [firmId] until the transaction ends, so two requests at once cannot both find no
+     * live grant and both make one (a transaction-scoped advisory lock on the pair; released at commit or rollback).
+     */
+    fun lockClientFirm(
+        clientUserId: UUID,
+        firmId: UUID,
+    ) {
+        jdbc
+            .sql("select pg_advisory_xact_lock(hashtextextended(?, 0))")
+            .param("firm-client-grant:$clientUserId:$firmId")
+            .query { _, _ -> 0 }
+            .list()
+    }
+
     fun findById(id: UUID): DelegationGrant? =
         jdbc
             .sql("select * from delegation_grant where id = ?")
@@ -97,11 +112,17 @@ class DelegationGrantRepository(
             .query { rs: ResultSet, _: Int -> map(rs) }
             .list()
 
-    /** Active grants where the user is either side (account deletion ends them). */
+    /**
+     * Active grants where the user is either side (account deletion ends them): those the user gave, and those the user
+     * holds as an accountant. A grant to a firm is the firm's: the member named in `accountant_user_id` (who accepted it,
+     * or the partner named for a portal contact's grant, AF57) does not hold it, so it outlives that account.
+     */
     fun listActiveOf(userId: UUID): List<DelegationGrant> =
         jdbc
-            .sql("select * from delegation_grant where status = 'active' and (client_user_id = ? or accountant_user_id = ?)")
-            .params(userId, userId)
+            .sql(
+                "select * from delegation_grant where status = 'active'" +
+                    " and (client_user_id = ? or (grantee_kind = 'accountant' and accountant_user_id = ?))",
+            ).params(userId, userId)
             .query { rs: ResultSet, _: Int -> map(rs) }
             .list()
 

@@ -34,7 +34,19 @@ data class IdentityProperties(
     val legalNotices: LegalNotices = LegalNotices(),
     val inactiveAccount: InactiveAccount = InactiveAccount(),
     val signupLimits: SignupLimits = SignupLimits(),
+    val selfSignup: SelfSignup = SelfSignup(),
 ) {
+    /**
+     * AF56: practice-service may read a verified sign-up from a firm's page for [readWindow] after the verification (it
+     * retries within it); after that the read is 410 `gone` and the sweep, every [sweepInterval], drops the sealed name
+     * and the news tick of a sign-up nobody took up. [sweepEnabled] (tests: as they need) switches the timer itself.
+     */
+    data class SelfSignup(
+        val readWindow: java.time.Duration = java.time.Duration.ofHours(72),
+        val sweepInterval: java.time.Duration = java.time.Duration.ofHours(1),
+        val sweepEnabled: Boolean = true,
+    )
+
     /**
      * AF56 (flag `portal.self_signup`): sign-ups (`POST /v1/users`) per typed address and per client address in the
      * window. Over either limit the answer is the same 202 and nothing is made or sent. Keys are hashes; unknown

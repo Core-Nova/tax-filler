@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.service
 
+import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.event.SelfSignupEventRecorder
 import bg.taxfiller.identity.model.AlreadyMemberException
 import bg.taxfiller.identity.model.FeatureFlags
@@ -20,6 +21,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -65,14 +67,17 @@ class FirmSelfJoinService(
 /**
  * `GET /v1/internal/self-signups/{signupId}` (AF56): practice-service reads one verified sign-up with its own machine token
  * (scope `signups:read`; `@ServiceCall` refuses everything else before this runs, and this checks again). Unknown, not yet
- * verified or of a deleted account: 404; taken up already (a portal contact now): 410 `gone`. The answer is personal
- * data: nothing of it is logged.
+ * verified or of a deleted account: 404; taken up already (a portal contact now), or verified longer ago than the read
+ * window (`self-signup.read-window`, 72 hours): 410 `gone`. The answer is personal data: nothing of it is logged.
+ * [forgetUnclaimed] drops the sealed name and news tick of the sign-ups whose window ended (the sweep job).
  */
 class SelfSignupReadService(
     private val origins: SignupOriginRepository,
     private val users: UserRepository,
     private val cipher: SecretCipher,
     private val flags: FeatureFlags,
+    private val props: IdentityProperties,
+    private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(SelfSignupReadService::class.java)
 
@@ -86,12 +91,23 @@ class SelfSignupReadService(
         }
         if (!flags.enabled(FeatureFlags.SELF_SIGNUP)) throw NotFoundException()
         val origin = origins.findVerified(signupId) ?: throw NotFoundException()
-        if (origin.joinedAt != null) throw SelfSignupGoneException()
+        if (origin.joinedAt != null || isPastWindow(origin.verifiedAt)) throw SelfSignupGoneException()
         val account = users.findById(origin.userId) ?: throw NotFoundException()
         val name = origin.displayNameCipher?.let(cipher::decrypt)
         log.info("self sign-up read signup={} client={}", signupId, caller.azp)
         return SelfSignupDetails(origin.id, origin.userId, origin.firmId, account.email, name, origin.newsConsent)
     }
+
+    /** The sweep: forgets the sign-ups nobody took up within the read window; returns how many. */
+    fun forgetUnclaimed(): Int {
+        val now = clock.instant()
+        val forgotten = origins.forgetUnclaimed(now.minus(props.selfSignup.readWindow), now)
+        if (forgotten > 0) log.info("self sign-ups forgotten count={}", forgotten)
+        return forgotten
+    }
+
+    private fun isPastWindow(verifiedAt: Instant?): Boolean =
+        verifiedAt == null || verifiedAt.plus(props.selfSignup.readWindow).isBefore(clock.instant())
 
     private companion object {
         const val REFUSED = "service_scope_required"

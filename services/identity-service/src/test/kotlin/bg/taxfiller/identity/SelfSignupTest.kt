@@ -4,6 +4,7 @@ import bg.taxfiller.identity.event.OutboxSelfSignupEventRecorder
 import bg.taxfiller.identity.event.PortalAccessListener
 import bg.taxfiller.identity.repository.PortalContactRepository
 import bg.taxfiller.identity.service.FirmJoinNotifier
+import bg.taxfiller.identity.service.SelfSignupReadService
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.PortalAccessChanged
 import bg.taxfiller.messaging.PracticeEvents
@@ -36,7 +37,7 @@ class CapturingFirmJoinNotifier : FirmJoinNotifier {
     data class Sent(
         val userId: UUID,
         val email: String,
-        val slug: String,
+        val firmId: UUID,
     )
 
     val sent = CopyOnWriteArrayList<Sent>()
@@ -44,9 +45,9 @@ class CapturingFirmJoinNotifier : FirmJoinNotifier {
     override fun requestJoin(
         userId: UUID,
         email: String,
-        slug: String,
+        firmId: UUID,
     ) {
-        sent.add(Sent(userId, email, slug))
+        sent.add(Sent(userId, email, firmId))
     }
 
     fun to(email: String): List<Sent> = sent.filter { it.email == email }
@@ -169,6 +170,8 @@ class SelfSignupTest : SelfSignupTestBase() {
 
     @Autowired lateinit var contacts: PortalContactRepository
 
+    @Autowired lateinit var reads: SelfSignupReadService
+
     private fun activate(
         firm: String,
         account: UUID,
@@ -265,6 +268,29 @@ class SelfSignupTest : SelfSignupTestBase() {
     }
 
     @Test
+    fun `a sign-up nobody took up is gone after the read window, and the sweep drops its sealed name`() {
+        val (_, firm) = firmWithOwner()
+        val email = newEmail()
+        signUp(email, firm)
+        verify(email)
+        val signupId = outbox(SUBJECT, firm).single()["signupId"].asText()
+        clock.advance(props.selfSignup.readWindow.minusMinutes(1))
+        read(signupId).andExpect { status { isOk() } }
+        reads.forgetUnclaimed()
+        origins(userId(email)).single()["display_name_cipher"] shouldNotBe null
+
+        clock.advance(Duration.ofMinutes(2))
+        read(signupId).andExpect {
+            status { isGone() }
+            jsonPath("$.code") { value("gone") }
+        }
+        reads.forgetUnclaimed()
+        val row = origins(userId(email)).single()
+        row["display_name_cipher"] shouldBe null
+        row["news_consent"] shouldBe false
+    }
+
+    @Test
     fun `a waiting sign-up is not given out before the address is verified`() {
         val (_, firm) = firmWithOwner()
         val email = newEmail()
@@ -287,7 +313,11 @@ class SelfSignupTest : SelfSignupTestBase() {
         answer shouldBe fresh
         notifier.sent.count { it.email == email } shouldBe mailsBefore
         origins(id).shouldBeEmpty()
-        joinMails.to(email).single().slug shouldBe SLUG
+        joinMails
+            .to(email)
+            .single()
+            .firmId
+            .toString() shouldBe firm
         // the join mail is limited too: another one within the minute is not sent
         signUp(email, firm).andExpect { status { isAccepted() } }
         joinMails.to(email) shouldHaveSize 1
