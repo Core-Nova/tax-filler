@@ -1,6 +1,6 @@
 import type { NotificationInbox } from '@taxfiller/api-types';
 import { openableType } from '../../../api/openableTypes';
-import { resolveLink } from '../../links/model/deepLink';
+import { resolveLink } from '../../links';
 import { recordHref } from './recordSheet';
 
 /** The tab a notice names itself (from the notification catalogue): `all` is All only; an older server sends none. */

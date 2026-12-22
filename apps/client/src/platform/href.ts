@@ -9,6 +9,5 @@ import type { Href } from 'expo-router';
  * lint would depend on whether the file exists. Literal paths need no cast: they are valid either way.
  */
 export function toHref(path: string): Href {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed only when typed routes exist
   return path as Href;
 }

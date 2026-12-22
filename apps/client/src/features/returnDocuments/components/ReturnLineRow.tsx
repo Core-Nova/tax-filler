@@ -7,7 +7,7 @@ import { useCopy } from '../../../i18n/useCopy';
 import { formatDate } from '../../../i18n/dates';
 import { space } from '../../../theme/tokens';
 import { ChipButton } from '../../firm/components/FirmParts';
-import { uploadLine } from '../../portal/model/uploadLine';
+import { uploadLine } from '../../portal';
 import type { ChecklistUpload } from '../../portal/components/RequestChecklist';
 import {
   REJECT_CODES,

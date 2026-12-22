@@ -15,7 +15,7 @@ From the repository root, each in its own terminal:
    (the first start builds the Kotlin services, a few minutes; `-- --e2e --no-build` reuses the last build)
 4. Optional, the staff admin panel: `pnpm --filter @taxfiller/admin dev`
 
-Open **http://localhost:8082** once the web app says it is ready. Ctrl+C in the `dev:stack` terminal stops everything.
+Open **<http://localhost:8082>** once the web app says it is ready. Ctrl+C in the `dev:stack` terminal stops everything.
 To check the start without clicking: `pnpm stack:smoke -- --keep` starts the same stack, waits for all 16 health
 checks, runs the smoke tests and leaves the stack running.
 
@@ -26,17 +26,17 @@ that folder first: without it identity gives the staff accounts new passwords an
 
 ## Addresses
 
-| What                                                       | Address                                                  |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| The app (taxpayer, accountant, firm)                       | http://localhost:8082                                    |
-| Admin panel (staff)                                        | http://localhost:8088                                    |
-| E-mails the app sends (sign-up codes, resets, invitations) | http://localhost:8025 (Mailpit)                          |
-| Uploaded files (S3 store)                                  | http://localhost:8333, `dev-s3-access` / `dev-s3-secret` |
-| On a phone on the same network                             | `pnpm mobile:web` prints the address                     |
+| What                                                       | Address                                                    |
+| ---------------------------------------------------------- | ---------------------------------------------------------- |
+| The app (taxpayer, accountant, firm)                       | <http://localhost:8082>                                    |
+| Admin panel (staff)                                        | <http://localhost:8088>                                    |
+| E-mails the app sends (sign-up codes, resets, invitations) | <http://localhost:8025> (Mailpit)                          |
+| Uploaded files (S3 store)                                  | <http://localhost:8333>, `dev-s3-access` / `dev-s3-secret` |
+| On a phone on the same network                             | `pnpm mobile:web` prints the address                       |
 
 ## Use it
 
-- **Taxpayer:** Sign up on the start page. The confirmation code arrives in Mailpit (http://localhost:8025), not in a
+- **Taxpayer:** Sign up on the start page. The confirmation code arrives in Mailpit (<http://localhost:8025>), not in a
   real mailbox. Then answer the interview, upload documents and review the prepared return.
 - **Documents and photos:** PDF, JPEG or PNG, at most 20 MB each, up to 30 pages. Photos from a phone are fine (an
   iPhone browser sends JPEG). Other types (HEIC sent as a file, Word, ZIP, HTML) are refused. The scanner reads the
@@ -57,12 +57,12 @@ switches on the services' flags for it (`portal.public_page`, `portal.self_signu
 `portal.journey`, `portal.return_summary`, `portal.notices_page`, `billing.invoice_notice`, and `privacy.taxpayer_keys` in
 filing-service for her sealed answers) and gives identity, practice-service and work-service the development secrets of their
 machine clients. The web app and the BFF read the client flags from the admin panel, so for the screens open
-**http://localhost:8088**, Feature flags, and switch those `portal.*` flags on for everyone (they are off by default). Then:
+**<http://localhost:8088>**, Feature flags, and switch those `portal.*` flags on for everyone (they are off by default). Then:
 
-1. As the firm partner (an approved accountant with a firm, see Firm above), open Settings, tab Portal (http://localhost:8082/firm/settings/portal), card Public page: choose the services, set an
+1. As the firm partner (an approved accountant with a firm, see Firm above), open Settings, tab Portal (<http://localhost:8082/firm/settings/portal>), card Public page: choose the services, set an
    address (slug) and open the page.
-2. In another browser profile open **http://localhost:8082/firms/<slug>**, sign up with a
-   made-up address, and take the verification link from Mailpit (http://localhost:8025).
+2. In another browser profile open `http://localhost:8082/firms/<slug>`, sign up with a
+   made-up address, and take the verification link from Mailpit (<http://localhost:8025>).
 3. She lands in the firm's Onboarding as a lead "self sign-up (public page)"; draft the individual proposal on her client page (card Individual proposal) and send
    it. She signs it in her portal, answers the questionnaire and sees her steps on the Home.
 
@@ -71,7 +71,7 @@ Details, flag table and the API test of this walk: [packages/e2e/README.md](../.
 ## Start again from empty
 
 `pnpm infra:reset`, then `pnpm infra:up`: deletes every local account, return and uploaded file. On the next start
-`dev:stack` runs identity with the `dev` profile, which creates admin@, support@ and analyst@example.test again with
+`dev:stack` runs identity with the `dev` profile, which creates admin@, support@ and `analyst@example.test` again with
 new random passwords in `dev-admins.env` (delete that file to get new passwords for existing accounts).
 
 ## When something does not start

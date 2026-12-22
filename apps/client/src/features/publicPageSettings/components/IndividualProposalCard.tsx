@@ -8,9 +8,7 @@ import { useColors } from '../../../providers';
 import { useCopy } from '../../../i18n/useCopy';
 import { toHref } from '../../../platform';
 import { useFlag } from '../../flags/useFlag';
-import { useFirm } from '../../firm/hooks/FirmProvider';
-import { referralOf } from '../../firm/model/crm';
-import { can } from '../../firm/model/more';
+import { can, referralOf, useFirm } from '../../firm/components/FirmAccess';
 import { Section } from '../../firm/components/FileParts';
 import { type PublicPageSettingsApi, usePublicPageSettingsApi } from '../api/publicPageSettingsApi';
 

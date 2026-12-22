@@ -695,7 +695,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/bff/src/routes/accountantWorkspaces.ts": {
@@ -943,13 +943,10 @@
   },
   "apps/bff/src/services/portal.ts": {
     "@typescript-eslint/no-base-to-string": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 3
@@ -1723,9 +1720,6 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 8
     }
   },
   "apps/bff/test/firmReportsCapacity.test.ts": {
@@ -4510,9 +4504,6 @@
     },
     "sonarjs/no-nested-conditional": {
       "count": 1
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
     }
   },
   "apps/client/src/features/firm/components/TimeScreen.tsx": {
@@ -5364,9 +5355,6 @@
   },
   "apps/client/src/features/portal/components/HomeView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {

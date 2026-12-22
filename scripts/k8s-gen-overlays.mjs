@@ -439,12 +439,9 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
   ].join('');
 }
 
-function configPatches(env, app, data) {
-  const pg = pgHost(env, data);
+/** The patches of the BFF's own config map and deployment. */
+function bffPatches(env, app, data, issuer, identity) {
   const url = `https://${env.host}`;
-  const identity = `http://identity-service.${app}.svc:8081`;
-  const issuer = replaceOp('/data/IDENTITY_ISSUER', url);
-  const jwks = replaceOp('/data/IDENTITY_JWKS_URI', `${identity}/oauth2/jwks`);
   return [
     jsonPatch({ kind: 'ConfigMap', name: 'bff-config' }, [
       replaceOp('/data/PUBLIC_URL', url),
@@ -470,6 +467,44 @@ function configPatches(env, app, data) {
         `redis://:$(REDIS_PASSWORD)@redis.${data}.svc:6379`,
       ),
     ]),
+  ];
+}
+
+/** The patches of the three ingresses (app, events, admin). */
+function ingressPatches(env) {
+  return [
+    jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
+      replaceOp('/spec/tls/0/hosts/0', env.host),
+      replaceOp('/spec/rules/0/host', env.host),
+    ]),
+    jsonPatch({ kind: 'Ingress', name: 'taxfiller-events' }, [
+      replaceOp('/spec/tls/0/hosts/0', env.host),
+      replaceOp('/spec/rules/0/host', env.host),
+    ]),
+    jsonPatch({ kind: 'Ingress', name: 'taxfiller-admin' }, [
+      replaceOp('/spec/tls/0/hosts/0', adminHost(env)),
+      replaceOp('/spec/rules/0/host', adminHost(env)),
+      ...(env.adminAllow
+        ? [
+            {
+              op: 'add',
+              path: '/metadata/annotations/nginx.ingress.kubernetes.io~1allowlist-source-range',
+              value: env.adminAllow.join(','),
+            },
+          ]
+        : []),
+    ]),
+  ];
+}
+
+function configPatches(env, app, data) {
+  const pg = pgHost(env, data);
+  const url = `https://${env.host}`;
+  const identity = `http://identity-service.${app}.svc:8081`;
+  const issuer = replaceOp('/data/IDENTITY_ISSUER', url);
+  const jwks = replaceOp('/data/IDENTITY_JWKS_URI', `${identity}/oauth2/jwks`);
+  return [
+    ...bffPatches(env, app, data, issuer, identity),
     jsonPatch({ kind: 'ConfigMap', name: 'filing-service-config' }, [
       issuer,
       jwks,
@@ -540,27 +575,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
     ]),
     ...firmConfigPatches(app, data, issuer, jwks, pg),
-    jsonPatch({ kind: 'Ingress', name: 'taxfiller' }, [
-      replaceOp('/spec/tls/0/hosts/0', env.host),
-      replaceOp('/spec/rules/0/host', env.host),
-    ]),
-    jsonPatch({ kind: 'Ingress', name: 'taxfiller-events' }, [
-      replaceOp('/spec/tls/0/hosts/0', env.host),
-      replaceOp('/spec/rules/0/host', env.host),
-    ]),
-    jsonPatch({ kind: 'Ingress', name: 'taxfiller-admin' }, [
-      replaceOp('/spec/tls/0/hosts/0', adminHost(env)),
-      replaceOp('/spec/rules/0/host', adminHost(env)),
-      ...(env.adminAllow
-        ? [
-            {
-              op: 'add',
-              path: '/metadata/annotations/nginx.ingress.kubernetes.io~1allowlist-source-range',
-              value: env.adminAllow.join(','),
-            },
-          ]
-        : []),
-    ]),
+    ...ingressPatches(env),
   ].join('');
 }
 

@@ -1,15 +1,15 @@
 import { createContext, useContext, useMemo } from 'react';
-import type { BffFirmApi } from '@taxfiller/api-types';
 import type { Api } from '../../../api/client';
 import { useAuth } from '../../../providers';
+import type {
+  NewsConsent,
+  NewsDecision,
+  PortalJourney,
+  JourneyStep,
+  PortalPoa,
+} from '../model/types';
 
-type Schemas = BffFirmApi.components['schemas'];
-
-export type PortalJourney = Schemas['PortalJourney'];
-export type JourneyStep = Schemas['JourneyStep'];
-export type PortalPoa = Schemas['PortalPoa'];
-export type NewsConsent = Schemas['NewsConsent'];
-export type NewsDecision = 'given' | 'withdrawn';
+export type { PortalJourney, JourneyStep, PortalPoa, NewsConsent, NewsDecision };
 
 /** What she types when she signs a power of attorney: the tick, the name as the signature, the hash of the text read. */
 export interface SignBody {

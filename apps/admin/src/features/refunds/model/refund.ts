@@ -8,7 +8,7 @@ export type PlanPurchasePage = components['schemas']['AdminPlanPurchasePage'];
 
 /** The payment reference as billing-service takes it: letters, digits and `.-_`, at most 64, no spaces. */
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-export const REFERENCE_MAX = 64;
+const REFERENCE_MAX = 64;
 
 /** Why a payment reference is not sent (the BFF and billing refuse the same); undefined when it is fine. */
 export function referenceProblem(value: string): string | undefined {

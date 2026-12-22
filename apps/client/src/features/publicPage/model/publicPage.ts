@@ -1,6 +1,6 @@
 import type { components } from '@taxfiller/api-types';
 import { currencyLabel, formatDecimal } from '../../../interview/logic';
-import { signUpProblem } from '../../auth/model/signUpForm';
+import { signUpProblem } from '../../auth';
 
 type Schemas = components['schemas'];
 

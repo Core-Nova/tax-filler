@@ -73,6 +73,11 @@ class FirmClientTestBeans {
 
 /** What every AF57/AF60 test needs: a firm, a granted owner and the new routes. */
 abstract class FirmClientTestBase : CaseApiTestBase() {
+    protected companion object {
+        /** A fixed delivery time for the portal events: only their order matters. */
+        val EVENT_TIME: Instant = Instant.parse("2026-12-01T10:00:00Z")
+    }
+
     @Autowired lateinit var grants: FakeFirmGrants
 
     protected val firm: UUID = UUID.randomUUID()
@@ -105,7 +110,7 @@ abstract class FirmClientTestBase : CaseApiTestBase() {
         firmId: UUID = firm,
         clientId: UUID = client,
         active: Boolean = true,
-        at: Instant = Instant.now(),
+        at: Instant = EVENT_TIME,
     ) {
         val accessId = UUID.nameUUIDFromBytes("$owner|$firmId|$clientId".toByteArray())
         val payload =
@@ -240,7 +245,7 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
     @Test
     fun `an ended portal access refuses, an older event does not bring it back, and erasure forgets it`() {
         val (owner, auth) = grantedOwner()
-        val now = Instant.now()
+        val now = EVENT_TIME
         contactOf(owner, active = false, at = now.plusSeconds(60))
         contactOf(owner, active = true, at = now.minusSeconds(60))
         post("/v1/cases/firm-client", auth, firmClientBody(firm, client)).andExpect {

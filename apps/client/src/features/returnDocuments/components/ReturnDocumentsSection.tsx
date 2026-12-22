@@ -1,6 +1,6 @@
 import { useFlag } from '../../flags/useFlag';
 import { RequestChecklists, type ChecklistUpload } from '../../portal/components/RequestChecklist';
-import type { Checklist } from '../../portal/model/requests';
+import type { Checklist } from '../../portal';
 import { ReturnDocuments } from './ReturnDocuments';
 
 /**

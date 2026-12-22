@@ -8,10 +8,7 @@ import { useColors } from '../../../providers';
 import { useCopy } from '../../../i18n/useCopy';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
-import { useFirm } from '../../firm/hooks/FirmProvider';
-import { useDirectory } from '../../firm/hooks/useDirectory';
-import { can } from '../../firm/model/more';
-import { titleOf } from '../../firm/model/rows';
+import { can, titleOf, useDirectory, useFirm } from '../../firm/components/FirmAccess';
 import { ChipButton } from '../../firm/components/FirmParts';
 import { type PublicPageSettingsApi, usePublicPageSettingsApi } from '../api/publicPageSettingsApi';
 import {

@@ -1,4 +1,4 @@
-import type { JourneyStep, PortalJourney, PortalPoa } from '../api/journeyApi';
+import type { JourneyStep, PortalJourney, PortalPoa } from './types';
 
 export const POAS_PATH = '/portal/poas';
 export const QUESTIONNAIRE_PATH = '/portal/return/questionnaire';

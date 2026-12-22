@@ -8,7 +8,7 @@ import { space } from '../../../theme/tokens';
 import { useLoad } from '../../../api/query/useLoad';
 import { useFlag } from '../../flags/useFlag';
 import { FirmFrame, LoadGate } from '../../firm/components/FirmParts';
-import { usePortalRequestChanged } from '../../portal/hooks/usePortalRequestChanged';
+import { usePortalRequestChanged } from '../../portal';
 import type { ReturnApi } from '../api/returnApi';
 import { useHttpReturnApi } from '../hooks/useReturnApi';
 import { PORTAL_HOME, canApprove, lacks, type ReturnView } from '../model/returnSummary';
