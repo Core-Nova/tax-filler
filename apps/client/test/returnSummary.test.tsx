@@ -285,16 +285,21 @@ const account = () =>
   fakePortalApi({ account: vi.fn().mockResolvedValue({ displayName: 'Тест' }) });
 
 describe('the desktop entry to the Notifications page', () => {
+  // The providers load the flags from the BFF, and a BFF that is running may answer for this flag: each case pins its own.
+  afterEach(() => {
+    setFlagOverride('portal.notices_page', undefined);
+  });
+
   it('on: the account page has the entry and it opens the page', async () => {
     setFlagOverride('portal.notices_page', true);
     renderPortal(createElement(AccountScreen), account());
     await dom.findByTestId('account');
     click('portal-more-notices');
     expect(router.push).toHaveBeenCalledWith('/portal/notifications');
-    setFlagOverride('portal.notices_page', undefined);
   });
 
   it('off: no entry', async () => {
+    setFlagOverride('portal.notices_page', false);
     renderPortal(createElement(AccountScreen), account());
     await dom.findByTestId('account');
     expect(dom.queryByTestId('portal-more-notices')).toBeNull();
