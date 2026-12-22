@@ -30,8 +30,11 @@ class CatalogueLinter {
             if (text.title.length > MAX_TITLE) problems += "${entry.key}/${locale.code}: title longer than $MAX_TITLE"
             if (text.body.length > MAX_BODY) problems += "${entry.key}/${locale.code}: body longer than $MAX_BODY"
         }
-        val leftover = CatalogueEntry.LINK_REF.replace(entry.link, "x")
-        if (!PATH.matches(leftover)) problems += "${entry.key}: link '${entry.link}' is not a plain app path with {ref} parts"
+        entry.linkOptions().forEach { option ->
+            if (!PATH.matches(CatalogueEntry.LINK_REF.replace(option, "x"))) {
+                problems += "${entry.key}: link '${entry.link}' is not a plain app path with {ref} parts"
+            }
+        }
         entry.linkRefs().filterNot { it.endsWith("Id") || it == RECORD }.forEach {
             problems += "${entry.key}: link ref '$it' is not an id"
         }

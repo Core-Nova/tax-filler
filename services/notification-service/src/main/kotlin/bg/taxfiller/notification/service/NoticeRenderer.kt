@@ -17,13 +17,12 @@ class NoticeRenderer {
         refs: Map<String, String>,
     ): Notice {
         val text = entry.texts.getValue(locale)
-        val needed = entry.linkRefs()
         val path =
-            if (needed.all { refs[it] != null }) {
-                CatalogueEntry.LINK_REF.replace(entry.link) { refs.getValue(it.groupValues[1]) }
-            } else {
-                catalogue.home.getValue(entry.audience)
-            }
+            entry
+                .linkOptions()
+                .firstOrNull { option -> refsOf(option).all { refs[it] != null } }
+                ?.let { option -> CatalogueEntry.LINK_REF.replace(option) { refs.getValue(it.groupValues[1]) } }
+                ?: catalogue.home.getValue(entry.audience)
         return Notice(
             eventKey = entry.key,
             title = text.title,
@@ -34,6 +33,12 @@ class NoticeRenderer {
             updateAudience = entry.updateAudience,
         )
     }
+
+    private fun refsOf(option: String): List<String> =
+        CatalogueEntry.LINK_REF
+            .findAll(option)
+            .map { it.groupValues[1] }
+            .toList()
 }
 
 /** Turns an app path into the link a channel carries: the web app for e-mail, SMS and Viber, the app scheme for push. */

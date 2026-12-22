@@ -248,6 +248,20 @@ class CatalogueTest {
     }
 
     @Test
+    fun `a notice to sign goes to the power of attorney, else the proposal, else the portal home (AF59)`() {
+        val renderer = NoticeRenderer()
+        val entry = catalogue.find("practice.proposal.to_sign")!!
+        val paths =
+            listOf(
+                mapOf("poaId" to "p1", "proposalId" to "q1", "clientId" to "c1"),
+                mapOf("proposalId" to "q1", "clientId" to "c1"),
+                mapOf("clientId" to "c1"),
+            ).map { renderer.render(catalogue, entry, TemplateLocale.EN, it).path }
+        paths shouldBe listOf("/portal/poas/p1", "/portal/proposals/q1", "/portal")
+        CatalogueLinter().lint(catalogue).shouldBeEmpty()
+    }
+
+    @Test
     fun `a member key is never offered to a portal audience, so a contact or an account never sees the compliance keys`() {
         val portal = catalogue.entries.values.filter { it.audience != Audience.MEMBER }
         portal.none { it.key.startsWith("compliance.") || it.restricted } shouldBe true

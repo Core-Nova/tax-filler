@@ -87,7 +87,14 @@ data class CatalogueEntry(
     /** The `{name}` placeholders of [link]: refs the command must carry for the link to point at the record. */
     fun linkRefs(): List<String> = LINK_REF.findAll(link).map { it.groupValues[1] }.toList()
 
+    /**
+     * The app paths of [link] in order of preference: `a/{x} | b/{y} | c` lists alternatives, the first whose refs the
+     * command carries is used, none of them sends the person to the audience home.
+     */
+    fun linkOptions(): List<String> = link.split(LINK_SEPARATOR).map { it.trim() }
+
     companion object {
+        const val LINK_SEPARATOR = '|'
         val LINK_REF = Regex("""\{([A-Za-z][A-Za-z0-9]*)}""")
     }
 }

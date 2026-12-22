@@ -685,7 +685,7 @@ notices:
     audience: contact
     label: { bg: 'Документ за подпис', en: 'Document to sign' }
     channels: { in_app: true, push: true, email: true }
-    link: /portal/proposals/{proposalId}
+    link: /portal/poas/{poaId} | /portal/proposals/{proposalId}
     bg:
       {
         title: 'Имате документ за подпис',
