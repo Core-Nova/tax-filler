@@ -241,7 +241,8 @@ function QuestionnaireBody({
   );
   if (phase.kind === 'question') {
     return (
-      <Screen wide>
+      // scroll: the page ends above the portal's bottom tab bar; without it a long list of answers ran under the bar
+      <Screen wide scroll>
         <QuestionStep
           data={phase.data}
           busy={flow.busy}

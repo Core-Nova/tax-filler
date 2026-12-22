@@ -49,6 +49,7 @@ function Stepper({ journey }: Readonly<{ journey: PortalJourney }>) {
           <View
             key={step.key}
             testID={`journey-step-${step.key}`}
+            accessibilityRole="listitem"
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',

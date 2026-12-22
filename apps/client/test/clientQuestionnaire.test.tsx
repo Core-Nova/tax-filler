@@ -197,6 +197,16 @@ describe('the grant screen before the first question', () => {
 });
 
 describe('the questions, section by section', () => {
+  it('a question page scrolls inside the frame, so a long list of answers is not left under the bottom tab bar (AF63, axe target-size)', async () => {
+    const api = fakeApi({
+      progress: vi.fn().mockResolvedValue(progress()),
+      interview: vi.fn().mockResolvedValue(interview()),
+    });
+    renderDom(createElement(QuestionnaireScreen, { api }));
+    const step = await dom.findByTestId('q-step');
+    expect(dom.getByTestId('screen-scroll').contains(step)).toBe(true);
+  });
+
   it('shows the section line and the sections, and an answer moves to the next question', async () => {
     const next = interview({
       question: {

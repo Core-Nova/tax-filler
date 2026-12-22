@@ -122,21 +122,12 @@ screen), `refund` (one child, more tax withheld than due; amounts checked agains
 `tests/individual/firmSide.ts`. The figures per tax year are those of the rule pack (10 percent of the income less
 `relief.children.one`, less what the employer withheld; 2026: 1 400,00 EUR to pay, 906,77 EUR back).
 
-**Status (2026-12-22): first live run.** Against the running dev stack (`dev:stack -- --e2e`, today's pack year is 2026, EUR):
-the API spec passes (desktop). The browser spec runs the whole journey to the end at both sizes and in the keyboard walk, with
-every amount as the pack computes it; the three runs still **fail only on product findings**, which are asserted, not
-baselined: (1) axe `aria-required-children` on `/portal` (the journey stepper list, `JourneyHome.tsx`) and on the questionnaire
-and its review (`SectionProgress`, `QuestionnaireParts.tsx`): a `list` whose rows have role `text`, not `listitem`; (2) on
-the phone axe `target-size` on an answer tile of the questionnaire ("Доходи от чужбина, 6 от 7"); (3) the keyboard walk: Space
-does not tick `AckCheckbox` (sign-up terms and privacy, the proposal's consent; Enter does), asserted softly with Enter as the
-fallback so the later screens are still proved. Nothing is `fixme` and nothing is added to `tests/a11y-baseline.json`.
-Notes that are not failures: the return's document lines come about two minutes after her last answer (work-service's sync
+**Status (2026-12-22): green.** Against the running dev stack (`dev:stack -- --e2e`, pack year 2026, EUR), after the last edit of the client: desktop 3 passed (pay, refund, keyboard; 20.6 min), phone 2 passed and 1 skipped (the keyboard walk, by design; 13.2 min), the API spec passed earlier the same day. The first live run had failed only on product findings, now fixed in apps/client with tests (`test/af63Accessibility.test.tsx`, `test/clientQuestionnaire.test.tsx`): the journey stepper and the questionnaire's section list now have `listitem` rows (axe `aria-required-children`); the question page scrolls inside its frame (`Screen scroll`), so its last answer tiles are no longer under the phone's bottom tab bar (axe `target-size`, 375 px); `AckCheckbox` ticks on Space (ARIA check box pattern). Nothing is `fixme` and nothing is added to `tests/a11y-baseline.json`. Not yet proved live: `firm.notifications` and `notifications.account_events` are now in `E2E_FLAGS.notification` of `scripts/lib/dev-stack-env.mjs`, which takes effect at the next start of the stack; the running stack still refuses every notice (`flag_off`), so her notices page was the empty one and the test keeps its `defect` annotation until a run on a restarted stack shows a notice. Notes that are not failures: the return's document lines come about two minutes after her last answer (work-service's sync
 debounce, 60 s, and its sweep), so the spec waits up to 4 minutes; the employer certificate of the year still running is
 "not available yet" until 31 January of the next year, so the spec puts the line back on the list first (`rd-reopen-*`, her
 own move); the app opens the pack registry's default year (2026), which is also the year the firm side uses; the page's
-service must have the key `personal_return` or work-service makes no job. On the dev stack notification-service refuses every
-notice (`flag_off`: `firm.notifications` is not in `E2E_FLAGS.notification` of `scripts/lib/dev-stack-env.mjs`), so her notices
-page is the empty one (scanned, and the test is annotated `defect`). A run takes 7 to 8 minutes per test (the firm's
+service must have the key `personal_return` or work-service makes no job. On a stack started before that change notification-service refuses every
+notice (`flag_off`), so her notices page is the empty one (scanned, and the test is annotated `defect`). A run takes 7 to 8 minutes per test (the firm's
 partner signs in with a one-time code that ticks every 30 seconds).
 
 Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e` sets all of these (`JOURNEY` in
@@ -150,7 +141,7 @@ Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e`
 | conversation | `CONVERSATION_FLAGS_ENABLED` | `portal.return_documents`                                                                 |
 | filing       | `FILING_FLAGS_ENABLED`       | `portal.questionnaire`, `portal.return_summary`, `privacy.taxpayer_keys` (sealed answers) |
 | tax-engine   | `ENGINE_FLAGS_ENABLED`       | `portal.return_summary`                                                                   |
-| notification | `NOTIFICATION_FLAGS_ENABLED` | `portal.notices_page`                                                                     |
+| notification | `NOTIFICATION_FLAGS_ENABLED` | `portal.notices_page`, `firm.notifications`, `notifications.account_events`               |
 | billing      | `BILLING_FLAGS_ENABLED`      | `billing.invoice_notice`                                                                  |
 
 Machine clients, set by `dev:stack` with or without `--e2e` (fixed development values, never printed, the shell wins):

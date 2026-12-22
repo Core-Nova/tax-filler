@@ -3403,11 +3403,6 @@
       "count": 1
     }
   },
-  "apps/client/src/features/finish/components/AckCheckbox.tsx": {
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
   "apps/client/src/features/finish/components/ChildrenSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 9

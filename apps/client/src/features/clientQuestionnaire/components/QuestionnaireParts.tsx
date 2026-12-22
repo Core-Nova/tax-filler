@@ -30,7 +30,7 @@ export function SectionProgress({ blocks }: Readonly<{ blocks: readonly Block[] 
         <View
           key={block.key}
           testID={`q-section-${block.key}`}
-          accessibilityRole="text"
+          accessibilityRole="listitem"
           style={{ flexDirection: 'row', gap: space.sm, alignItems: 'baseline' }}
         >
           <Text variant="label" color={block.state === 'todo' ? colors.textSecondary : colors.text}>

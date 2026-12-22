@@ -60,7 +60,7 @@ test('--e2e turns on the flags the specs need', () => {
   const n = serviceEnv('notification', true);
   assert.equal(
     n.NOTIFICATION_FLAGS_ENABLED,
-    'notifications.sms,admin.email_templates,email.accountant_network,portal.notices_page',
+    'notifications.sms,admin.email_templates,email.accountant_network,portal.notices_page,firm.notifications,notifications.account_events',
   );
   assert.equal(n.NOTIFICATION_SMS_PROVIDER, 'http');
   assert.match(serviceEnv('practice', true).PRACTICE_FLAGS_ENABLED, /^firm\.practice,/);
@@ -131,7 +131,10 @@ test('--e2e turns on the flags of the individual client journey in each service 
       ['portal.questionnaire', 'portal.return_summary', 'privacy.taxpayer_keys'],
     ],
     'tax-engine': ['ENGINE_FLAGS_ENABLED', ['portal.return_summary']],
-    notification: ['NOTIFICATION_FLAGS_ENABLED', ['portal.notices_page']],
+    notification: [
+      'NOTIFICATION_FLAGS_ENABLED',
+      ['portal.notices_page', 'firm.notifications', 'notifications.account_events'],
+    ],
     billing: ['BILLING_FLAGS_ENABLED', ['billing.invoice_notice']],
   };
   for (const [name, [variable, flags]] of Object.entries(expected)) {

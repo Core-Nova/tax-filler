@@ -60,7 +60,9 @@ const JOURNEY = {
   // privacy.taxpayer_keys: the questionnaire seals her answers with her own data key
   filing: ['portal.questionnaire', 'portal.return_summary', 'privacy.taxpayer_keys'],
   'tax-engine': ['portal.return_summary'],
-  notification: ['portal.notices_page'],
+  // firm.notifications: without it every notice command is refused (`flag_off`) and her notices page stays empty;
+  // notifications.account_events: the notices to her own account (address verified, return waiting for approval)
+  notification: ['portal.notices_page', 'firm.notifications', 'notifications.account_events'],
   billing: ['billing.invoice_notice'],
 };
 const E2E_FLAGS = {
