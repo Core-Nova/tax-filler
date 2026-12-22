@@ -416,6 +416,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
 | GET | `/api/v1/portal-branding/{firmId}` | none (anonymous: a firm's public face (name, colour, logo) for its invitation landing; no client data) | not compared |
 | GET | `/api/v1/firms/{slug}` | none (anonymous: a firm's open public page (texts, live services, default fees, branding); no client data) | not compared |
+| GET | `/api/v1/firms/by-id/{firmId}` | none (anonymous: the address (slug) of a firm's open public page; nothing else) | not compared |
 | POST | `/api/v1/firms/{slug}/sign-up` | none (anonymous: relays registration to identity-service with the page as its origin) | not compared |
 | POST | `/api/v1/firms/{slug}/join` | `firm.join` (in person) | not compared |
 | GET | `/api/v1/me/firms` | `account.manage` (in person) | not compared |

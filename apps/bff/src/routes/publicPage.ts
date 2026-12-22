@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { consentChannel } from '../models/account.js';
 import { PAGE_MAX_AGE, PAGE_READS, SIGNUPS_PER_ADDRESS } from '../models/publicPage.js';
 import type { RateLimiter } from '../rateLimit.js';
-import { JoinBody, SignUpBody, SlugParams } from '../schemas/publicPage.js';
+import { FirmIdParams, JoinBody, SignUpBody, SlugParams } from '../schemas/publicPage.js';
 import type { PublicPageService } from '../services/publicPage.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
@@ -43,6 +43,26 @@ async function relayed(
     req.log.warn({ err: (e as Error).name }, 'public page upstream call failed');
     return upstreamFailure(req, reply, e);
   }
+}
+
+/** The firm's page address by its id (identity's join link): the same limit and caching as the page read. */
+function registerSlugRead(app: FastifyInstance, deps: PublicPageDeps) {
+  app.get('/api/v1/firms/by-id/:firmId', async (req, reply) => {
+    const params = FirmIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    if (await overLimit(deps, req, reply, PAGE_READS)) return reply;
+    try {
+      const outcome = await deps.pages.slugOf(params.data.firmId);
+      if (!outcome.ok) return await passThrough(req, reply, outcome.response);
+      return await reply
+        .code(200)
+        .header('cache-control', `public, max-age=${String(PAGE_MAX_AGE)}`)
+        .send(outcome.value);
+    } catch (e) {
+      req.log.warn({ err: (e as Error).name }, 'public page upstream call failed');
+      return upstreamFailure(req, reply, e);
+    }
+  });
 }
 
 function registerPageRead(app: FastifyInstance, deps: PublicPageDeps) {
@@ -96,5 +116,6 @@ function registerSignUp(app: FastifyInstance, deps: PublicPageDeps) {
  */
 export function registerPublicPageRoutes(app: FastifyInstance, deps: PublicPageDeps): void {
   registerPageRead(app, deps);
+  registerSlugRead(app, deps);
   registerSignUp(app, deps);
 }

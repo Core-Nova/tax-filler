@@ -4220,6 +4220,45 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/firms/by-id/{firmId}:
+    get:
+      tags: [firm]
+      operationId: publicFirmSlug
+      summary: "The address of a firm's open public page, by the firm's id, without a session (AF56)"
+      description: |
+        For identity's "sign in and join" mail, which links to `<web app>/firms/by-id/{firmId}/join`: the client turns the
+        id into the page's address. practice-service's tokenless `GET /v1/public/firms/by-id/{firmId}`; only the `slug`.
+        404 alike for an unknown firm, a closed page and a firm with `portal.public_page` off. Counted with the page reads
+        (60 a minute per browser address, 429 `rate_limited` with `Retry-After`). `Cache-Control: public, max-age=60`.
+      security: []
+      x-permission: none
+      x-permission-reason: "anonymous: the address (slug) of a firm's open public page; nothing else"
+      parameters:
+        - name: firmId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The page's address
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [slug]
+                properties:
+                  slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: "`rate_limited`"
+          headers:
+            Retry-After:
+              description: Seconds until the next window
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/firms/{slug}/sign-up:
     post:
       tags: [auth]

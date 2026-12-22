@@ -110,6 +110,47 @@ describe('the public page (AF56)', () => {
   });
 });
 
+const byId = (firmId: string = FIRM) =>
+  ctx.app.inject({ method: 'GET', url: `/api/v1/firms/by-id/${firmId}` });
+
+describe('the page address by firm id (AF56)', () => {
+  it('answers only the slug, tokenless and cacheable; a closed page is 404; a bad id is 404 before any call', async () => {
+    await build();
+    ctx.upstream.answers[`practice GET /v1/public/firms/by-id/${FIRM}`] = {
+      status: 200,
+      body: { slug: SLUG },
+    };
+    const res = await byId();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ slug: SLUG });
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    bff.check('get', '/api/v1/firms/by-id/{firmId}', res);
+    expect(ctx.upstream.seen[0]?.token).toBe('');
+    ctx.upstream.answers[`practice GET /v1/public/firms/by-id/${FIRM}`] = {
+      status: 404,
+      body: { type: 'x', title: 'Not found', status: 404, code: 'not_found' },
+    };
+    const closed = await byId();
+    expect(closed.statusCode).toBe(404);
+    bff.check('get', '/api/v1/firms/by-id/{firmId}', closed);
+    const calls = ctx.upstream.seen.length;
+    expect((await byId('not-a-firm')).statusCode).toBe(404);
+    expect(ctx.upstream.seen).toHaveLength(calls);
+  });
+
+  it('counts with the page reads: over 60 a minute per browser address is 429', async () => {
+    await build();
+    ctx.upstream.answers[`practice GET /v1/public/firms/by-id/${FIRM}`] = {
+      status: 200,
+      body: { slug: SLUG },
+    };
+    for (let i = 0; i < 60; i += 1) expect((await byId()).statusCode).toBe(200);
+    const over = await byId();
+    expect([over.statusCode, codeOf(over)]).toEqual([429, 'rate_limited']);
+    bff.check('get', '/api/v1/firms/by-id/{firmId}', over);
+  });
+});
+
 describe('sign-up from the page (AF56)', () => {
   it('passes the page as origin, the name, the ticks and the browser address, with no token; nothing typed is logged', async () => {
     await build();

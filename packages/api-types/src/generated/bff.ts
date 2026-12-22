@@ -2792,6 +2792,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/firms/by-id/{firmId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The address of a firm's open public page, by the firm's id, without a session (AF56)
+         * @description For identity's "sign in and join" mail, which links to `<web app>/firms/by-id/{firmId}/join`: the client turns the
+         *     id into the page's address. practice-service's tokenless `GET /v1/public/firms/by-id/{firmId}`; only the `slug`.
+         *     404 alike for an unknown firm, a closed page and a firm with `portal.public_page` off. Counted with the page reads
+         *     (60 a minute per browser address, 429 `rate_limited` with `Retry-After`). `Cache-Control: public, max-age=60`.
+         */
+        get: operations["publicFirmSlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/firms/{slug}/sign-up": {
         parameters: {
             query?: never;
@@ -11056,6 +11079,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicFirmPage"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            /** @description `rate_limited` */
+            429: {
+                headers: {
+                    /** @description Seconds until the next window */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    publicFirmSlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                firmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page's address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        slug: string;
+                    };
                 };
             };
             404: components["responses"]["Problem"];

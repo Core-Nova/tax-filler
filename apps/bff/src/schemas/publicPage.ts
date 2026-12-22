@@ -3,6 +3,8 @@ import { SLUG_PATTERN } from '../models/publicPage.js';
 
 export const SlugParams = z.object({ slug: z.string().regex(SLUG_PATTERN) });
 
+export const FirmIdParams = z.object({ firmId: z.string().uuid() });
+
 /** The sign-up form of a firm's page: the terms must be ticked; the news tick is optional. Nothing else. */
 export const SignUpBody = z
   .object({

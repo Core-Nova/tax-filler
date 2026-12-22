@@ -1,6 +1,7 @@
 import type { RecordUpstream } from '../clients/records.js';
 import {
   SIGNUPS_PER_EMAIL,
+  SLUG_PATTERN,
   publicPageOf,
   registrationOf,
   type PublicFirmPage,
@@ -72,6 +73,24 @@ export class PublicPageService {
     if (!ok(res)) return { ok: false, response: res };
     const page = publicPageOf(res.body);
     return page ? { ok: true, value: page } : { ok: false, response: { status: 502, body: {} } };
+  }
+
+  /**
+   * The address of a firm's open page by the firm's id (practice `GET /v1/public/firms/by-id/{firmId}`, tokenless), for
+   * identity's "sign in and join" link; practice's 404 passes on (unknown firm, closed page, flags off).
+   */
+  async slugOf(firmId: string): Promise<PortalOutcome<{ slug: string }>> {
+    const res = await this.upstream.call('practice', '', {
+      method: 'GET',
+      path: `/v1/public/firms/by-id/${encodeURIComponent(firmId)}`,
+      headers: {},
+      timeoutMs: this.options.timeoutMs,
+    });
+    if (!ok(res)) return { ok: false, response: res };
+    const slug = (res.body as { slug?: unknown } | undefined)?.slug;
+    return typeof slug === 'string' && SLUG_PATTERN.test(slug)
+      ? { ok: true, value: { slug } }
+      : { ok: false, response: { status: 502, body: {} } };
   }
 
   /**
