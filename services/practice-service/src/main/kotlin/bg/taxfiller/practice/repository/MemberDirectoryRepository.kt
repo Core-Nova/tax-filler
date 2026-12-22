@@ -24,6 +24,15 @@ interface MemberDirectory {
         roles: Set<String>,
     ): List<String>
 
+    /**
+     * Whether [memberSub] is a member seen active: announced active by identity's member events, or known from their own
+     * token ([rolesChanged]) and not announced deactivated since.
+     */
+    fun isSeenActive(
+        firmId: UUID,
+        memberSub: String,
+    ): Boolean
+
     /** Whether identity announced [memberSub] deactivated in the firm (and not joined again since). */
     fun isDeactivated(
         firmId: UUID,
@@ -71,4 +80,16 @@ class JdbcMemberDirectory(
             .params(firmId, memberSub)
             .query(Int::class.java)
             .single() > 0
+
+    override fun isSeenActive(
+        firmId: UUID,
+        memberSub: String,
+    ): Boolean =
+        jdbc
+            .sql(
+                "select coalesce((select active from member_status where firm_id = ? and member_sub = ?), " +
+                    "exists (select 1 from member_role where firm_id = ? and member_sub = ?))",
+            ).params(firmId, memberSub, firmId, memberSub)
+            .query(Boolean::class.java)
+            .single()
 }

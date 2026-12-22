@@ -54,9 +54,18 @@ class IndividualProposalService(
             val today = LocalDate.ofInstant(core.clock.instant(), core.clock.zone)
             val data = proposalData(clientId, entity!!.id, signerOf(caller, clientId), year, services, today)
             val proposal = commands.createIn(ProposalKind, caller, data)
-            if (page.poaWithProposal) commands.createIn(PoaKind, caller, poaData(clientId, entity.id))
+            if (page.poaWithProposal) withProposal(commands.createIn(PoaKind, caller, poaData(clientId, entity.id)), proposal.id)
             core.views.view(ProposalKind, caller, proposal)
         }
+    }
+
+    /** Marks the power of attorney drafted with [proposalId] (read-only to members), so the notice to sign can link it. */
+    private fun withProposal(
+        poa: StoredRecord,
+        proposalId: UUID,
+    ) {
+        val data = poa.data.deepCopy().put(PoaKind.PROPOSAL_ID, proposalId.toString())
+        store.writer.update(PoaKind.table, store.rows.toRow(poa.copy(data = data)))
     }
 
     /** The client group's active person entity made first. */

@@ -111,7 +111,7 @@ class PoaRules(
         if (after.status == PoaKind.SIGNING &&
             change.before?.status == PoaKind.DRAFT
         ) {
-            notices.poaSent(after.firmId, after.clientId, after.id)
+            notices.poaSent(after.firmId, after.clientId, after.id, uuidIn(after.data, PoaKind.PROPOSAL_ID))
         }
     }
 

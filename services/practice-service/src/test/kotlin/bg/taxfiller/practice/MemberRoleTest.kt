@@ -3,6 +3,7 @@ package bg.taxfiller.practice
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberDeactivated
+import bg.taxfiller.practice.event.MemberEventsListener
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -70,6 +71,71 @@ class MemberRoleTest : JourneyTestBase() {
         inFirm(firm) { jdbc.sql("delete from member_role").update() }
         signUp(firm)
         recipients(firm) shouldContainExactlyInAnyOrder listOf(partner.sub)
+    }
+
+    @Test
+    fun `identity's role change is followed without waiting for the member's token`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val other = partner(firm)
+        openPage(partner, emptyList())
+        roleChanged(firm, other.sub, listOf("accountant"))
+        signUp(firm)
+        recipients(firm) shouldContainExactlyInAnyOrder listOf(partner.sub)
+        roleChanged(firm, other.sub, listOf("partner"))
+        signUp(firm)
+        recipients(firm) shouldContainExactlyInAnyOrder listOf(partner.sub, other.sub)
+    }
+
+    @Test
+    fun `the page's lead owner and members to tell may be any member seen active, by the join event or by their token`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val announced = accountant(firm)
+        val earlier = unannounced(firm, "accountant")
+        val never = unannounced(firm, "accountant")
+        val leaver = accountant(firm)
+        get("public-page", earlier).status shouldBe 200
+        val user = UUID.fromString(leaver.sub)
+        val off = MemberDeactivated(UUID.randomUUID(), FIXED_INSTANT, UUID.fromString(firm), user, UUID.randomUUID(), user, null)
+        memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), someone(), 1))
+
+        val refused =
+            putPage(partner, mapOf("enabled" to false, "leadOwnerId" to never.sub, "notifyMemberIds" to listOf(announced.sub, leaver.sub)))
+        refused.status shouldBe 400
+        refused.body!!["errors"].map { it["field"].asText() } shouldContainExactlyInAnyOrder listOf("leadOwnerId", "notifyMemberIds[1]")
+
+        val page =
+            putPage(
+                partner,
+                mapOf(
+                    "enabled" to true,
+                    "slug" to slugFor(firm),
+                    "leadOwnerId" to earlier.sub,
+                    "notifyMemberIds" to listOf(announced.sub, earlier.sub),
+                ),
+            )
+        page.status shouldBe 200
+        signUp(firm)
+        recipients(firm) shouldContainExactlyInAnyOrder listOf(earlier.sub)
+    }
+
+    private fun roleChanged(
+        firm: String,
+        sub: String,
+        roles: List<String>,
+    ) {
+        val payload =
+            mapOf(
+                "eventId" to someone(),
+                "occurredAt" to FIXED_INSTANT.toString(),
+                "firmId" to firm,
+                "actorId" to someone(),
+                "memberId" to someone(),
+                "userId" to sub,
+                "roles" to roles,
+            )
+        memberEvents.onChanged(Event(MemberEventsListener.MEMBER_CHANGED, json.writeValueAsBytes(payload), someone(), 1))
     }
 
     private companion object {

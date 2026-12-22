@@ -53,6 +53,7 @@ class MemberEventsConfig {
 
 /**
  * The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`,
+ * `practice-identity-member-changed`,
  * `practice-identity-contact-joined`, `practice-identity-self-signup` (AF56), `practice-compliance-aml-approved`).
  */
 @Configuration
@@ -71,6 +72,7 @@ class MemberConsumerConfig {
             listOf(
                 runner(props, members, "practice-identity-member-joined", FirmEvents.MEMBER_JOINED, listener::onJoined),
                 runner(props, members, "practice-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, listener::onDeactivated),
+                runner(props, members, "practice-identity-member-changed", MemberEventsListener.MEMBER_CHANGED, listener::onChanged),
                 runner(props, members, "practice-identity-contact-joined", FirmEvents.CONTACT_JOINED, portal::onJoined),
                 runner(props, members, "practice-identity-self-signup", SelfSignupListener.SUBJECT, signups::onVerified),
                 runner(

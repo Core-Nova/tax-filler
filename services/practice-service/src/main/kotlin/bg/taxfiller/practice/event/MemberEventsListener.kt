@@ -7,9 +7,11 @@ import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.practice.service.MemberStatusService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
+import java.util.UUID
 
 /**
- * identity's `identity.member.joined.v1` and `identity.member.deactivated.v1` into the member projection. A payload
+ * identity's `identity.member.joined.v1`, `identity.member.changed.v1` and `identity.member.deactivated.v1` into the
+ * member projection. A payload
  * that cannot be read throws, so the consumer retries and finally gives up with a log line naming the subject only.
  */
 class MemberEventsListener(
@@ -21,9 +23,30 @@ class MemberEventsListener(
         members.joined(joined.firmId, joined.userId, joined.roles)
     }
 
+    /**
+     * identity's `identity.member.changed.v1` (a partner changed the member's firm roles): `firmId`, `userId` and the
+     * `roles` after the change; the rest is ignored. libs/messaging has no payload class for it yet, so it is read here.
+     */
+    fun onChanged(event: Event) {
+        val payload = json.readTree(event.data)
+        val firmId = UUID.fromString(payload.path(FIRM_ID).asText())
+        val userId = UUID.fromString(payload.path(USER_ID).asText())
+        val roles = payload.path(ROLES)
+        require(roles.isArray) { "roles missing" }
+        members.rolesChanged(firmId, userId, roles.map { it.asText() })
+    }
+
     fun onDeactivated(event: Event) {
         val deactivated = json.readValue(event.data, MemberDeactivated::class.java)
         members.deactivated(deactivated.firmId, deactivated.userId)
+    }
+
+    companion object {
+        /** identity's role change; under `identity.member.>`, so on stream `MEMBERS`. */
+        const val MEMBER_CHANGED = "identity.member.changed.v1"
+        private const val FIRM_ID = "firmId"
+        private const val USER_ID = "userId"
+        private const val ROLES = "roles"
     }
 }
 

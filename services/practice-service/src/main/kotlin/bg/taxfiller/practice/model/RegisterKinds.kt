@@ -29,6 +29,10 @@ object PoaKind : RecordKind {
     override val writePermission = PracticePermissions.POA_WRITE
     override val extraSortKeys = setOf(EXPIRES_ON)
 
+    /** AF59: the proposal it was drafted with, set by the server. */
+    const val PROPOSAL_ID = "proposalId"
+    override val readOnlyFields = setOf(PROPOSAL_ID)
+
     override val machine =
         StateMachine<TransitionContext>(
             type,

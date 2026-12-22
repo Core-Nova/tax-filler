@@ -9,7 +9,7 @@ import java.util.UUID
 /**
  * AF59 (flag `portal.journey`): a proposal or a power of attorney sent to a client group is announced to its portal
  * contacts who may sign (`notify.requested` key `practice.proposal.to_sign`, audience contact), in the transaction of the
- * send. Refs are ids only. Off, or with nobody who may sign, nothing is sent.
+ * send. Refs are ids only: `proposalId` or `poaId` (with the `proposalId` it came with, when any) and `clientId`. Off, or with nobody who may sign, nothing is sent.
  */
 class SigningNotices(
     private val signers: PortalSigners,
@@ -20,23 +20,28 @@ class SigningNotices(
         firmId: UUID,
         clientId: UUID,
         proposalId: UUID,
-    ) = toSign(firmId, clientId, PROPOSAL_ID to proposalId)
+    ) = toSign(firmId, clientId, mapOf(PROPOSAL_ID to proposalId))
 
+    /**
+     * A power of attorney sent for signature; [proposalId] is the proposal it was drafted with (the individual proposal),
+     * also named so the catalogue's link (`/portal/proposals/{proposalId}`) leads her to it.
+     */
     fun poaSent(
         firmId: UUID,
         clientId: UUID,
         poaId: UUID,
-    ) = toSign(firmId, clientId, POA_ID to poaId)
+        proposalId: UUID?,
+    ) = toSign(firmId, clientId, listOfNotNull(POA_ID to poaId, proposalId?.let { PROPOSAL_ID to it }).toMap())
 
     private fun toSign(
         firmId: UUID,
         clientId: UUID,
-        ref: Pair<String, UUID>,
+        ids: Map<String, UUID>,
     ) {
         if (!flags.enabled(FeatureFlags.JOURNEY, firmId.toString(), emptySet())) return
         val accounts = signers.signers(firmId, clientId)
         if (accounts.isEmpty()) return
-        val refs = mapOf(ref.first to ref.second.toString(), CLIENT_ID to clientId.toString())
+        val refs = ids.mapValues { it.value.toString() } + (CLIENT_ID to clientId.toString())
         events.notifyRequested(firmId, KEY, accounts, refs, RecipientAudience.CONTACT)
     }
 

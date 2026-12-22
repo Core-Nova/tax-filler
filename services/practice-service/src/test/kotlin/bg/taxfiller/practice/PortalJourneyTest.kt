@@ -88,7 +88,8 @@ class PortalJourneyTest : JourneyTestBase() {
 
         val sent = notices(p.firm, "practice.proposal.to_sign")
         sent.map { it["refs"].fieldNames().asSequence().toSet() } shouldContainExactly
-            listOf(setOf("proposalId", "clientId"), setOf("poaId", "clientId"))
+            listOf(setOf("proposalId", "clientId"), setOf("poaId", "proposalId", "clientId"))
+        sent[1]["refs"]["proposalId"].asText() shouldBe proposal.id
         sent.forEach {
             it["recipientIds"].map { id -> id.asText() } shouldContainExactly listOf(p.account)
             it["recipientAudience"].asText() shouldBe "contact"

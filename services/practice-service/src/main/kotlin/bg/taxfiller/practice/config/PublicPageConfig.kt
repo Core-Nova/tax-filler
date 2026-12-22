@@ -27,7 +27,6 @@ import bg.taxfiller.practice.service.SelfSignupRecords
 import bg.taxfiller.practice.service.SelfSignupService
 import bg.taxfiller.practice.service.SelfSignupSources
 import bg.taxfiller.practice.service.SigningNotices
-import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
 import bg.taxfiller.security.service.ServiceClientCredentials
@@ -65,9 +64,9 @@ class PublicPageConfig {
     fun publicPageParts(
         store: PublicPageStore,
         branding: BrandingStore,
-        projection: AccessProjection,
+        members: MemberDirectory,
         flags: FeatureFlags,
-    ): PublicPageParts = PublicPageParts(store, branding, projection, flags)
+    ): PublicPageParts = PublicPageParts(store, branding, members, flags)
 
     @Bean
     fun publicPageService(
@@ -139,12 +138,11 @@ class PublicPageConfig {
         shape: RecordDataShape,
         events: PracticeEventRecorder,
         announcer: PortalAccessAnnouncer,
-        projection: AccessProjection,
         members: MemberDirectory,
         consents: JdbcSelfSignupStore,
         props: PracticeProperties,
     ): SelfSignupRecords {
-        val people = SelfSignupPeople(projection, members, consents, props.selfSignup.newsTextVersion)
+        val people = SelfSignupPeople(members, consents, props.selfSignup.newsTextVersion)
         return SelfSignupRecords(core.store, shape, events, announcer, people, core.clock)
     }
 

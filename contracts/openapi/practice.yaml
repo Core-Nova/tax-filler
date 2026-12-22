@@ -4083,6 +4083,7 @@ components:
         holderKind: { type: string, enum: [member, firm], default: firm, description: "AF33: who holds the power: one member (with `holderId`) or the firm" }
         holderId: { type: [string, 'null'], format: uuid, description: "AF33: the member's account id; an active member (400 `not_member`); only with `holderKind` member" }
         capabilities: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [filing, eservices, representation] }, description: "AF33: what the power covers; none listed: it permits no filing" }
+        proposalId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'AF59: the individual proposal it was drafted with (`poaWithProposal`), set by the server; the notice to sign names it too' }
     Poa:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

@@ -8,19 +8,19 @@ import bg.taxfiller.practice.model.PublicPage
 import bg.taxfiller.practice.model.SlugTakenException
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.BrandingStore
+import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.practice.repository.PublicPageStore
-import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.IfMatch
 import bg.taxfiller.web.NotFoundException
 import org.springframework.dao.DuplicateKeyException
 import java.time.Clock
 import java.util.UUID
 
-/** What the public page reads besides its own table: the firm's branding, the member projection and the flags. */
+/** What the public page reads besides its own table: the firm's branding, the members seen active and the flags. */
 data class PublicPageParts(
     val store: PublicPageStore,
     val branding: BrandingStore,
-    val projection: AccessProjection,
+    val members: MemberDirectory,
     val flags: FeatureFlags,
 )
 
@@ -28,7 +28,7 @@ data class PublicPageParts(
  * A firm's public page (AF56, flag `portal.public_page`; off: 404): members read it with `firm.read`, set it with
  * `firm.manage` and `If-Match` once it exists. An open page needs an address (`slug`, unique across firms: 409
  * `slug_taken`); its services must be live catalogue services (400 `service_not_live`), its lead owner and the members to
- * tell active members (400 `not_member`). The tokenless read finds the firm by the address and shows only an open page
+ * tell members seen active, by identity's member events or by their own token (400 `not_member`). The tokenless read finds the firm by the address and shows only an open page
  * of a firm with the flag on, with its live services and, when the firm has portal branding on, its name, colour and logo.
  */
 class PublicPageService(
@@ -119,7 +119,7 @@ class PublicPageService(
     private fun active(
         firmId: UUID,
         member: UUID,
-    ): Boolean = parts.projection.isActiveMember(firmId, member.toString())
+    ): Boolean = parts.members.isSeenActive(firmId, member.toString())
 
     private fun requireOn(firmId: UUID) {
         if (!parts.flags.enabled(FeatureFlags.PUBLIC_PAGE, firmId.toString(), emptySet())) throw NotFoundException()

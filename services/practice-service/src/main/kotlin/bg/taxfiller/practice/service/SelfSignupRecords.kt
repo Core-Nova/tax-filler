@@ -18,7 +18,6 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.repository.ContactConsents
 import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.practice.repository.SelfSignupRow
-import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -31,9 +30,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-/** Who hears of a sign-up and where its consent goes: the member projection, the role directory and the consent register. */
+/** Who hears of a sign-up and where its consent goes: the member directory and the consent register. */
 data class SelfSignupPeople(
-    val projection: AccessProjection,
     val members: MemberDirectory,
     val consents: ContactConsents,
     /** The version of the firm-news consent text when identity does not name one. */
@@ -72,7 +70,7 @@ class SelfSignupRecords(
         listOf(client to CLIENT_DOC, entity to ENTITY_DOC, contact to PERSON_DOC).forEach { (record, type) ->
             events.searchDocUpserted(firm, null, SearchDocFacts(type, record.id, record.clientId, record.status, name))
         }
-        val owner = page.leadOwnerId?.takeIf { people.projection.isActiveMember(firm, it.toString()) }
+        val owner = page.leadOwnerId?.takeIf { people.members.isSeenActive(firm, it.toString()) }
         val lead = insert(LeadKind, at, null, LeadKind.NEW, leadData(name, details, owner, client.id, page.version))
         val access =
             insert(PortalAccessKind, at, client.id, PortalAccessKind.ACTIVE, accessData(client.id, contact.id, details.userId))
@@ -111,7 +109,7 @@ class SelfSignupRecords(
         page: PublicPage,
     ): List<String> {
         if (owner != null) return listOf(owner.toString())
-        val named = page.notifyMemberIds.map { it.toString() }.filter { people.projection.isActiveMember(firm, it) }
+        val named = page.notifyMemberIds.map { it.toString() }.filter { people.members.isSeenActive(firm, it) }
         if (named.isNotEmpty()) return named
         val managers = people.members.activeWithRoles(firm, MANAGERS)
         if (managers.isNotEmpty()) return managers

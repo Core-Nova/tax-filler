@@ -188,6 +188,8 @@ data class PoaData(
     val holderId: UUID? = null,
     /** AF33: what it covers, from `filing`, `eservices`, `representation`; none listed: it permits no filing. */
     @field:Size(max = 3) val capabilities: List<String>? = null,
+    /** AF59: the proposal it was drafted with (the individual proposal), set by the server; the notice to sign links it. */
+    val proposalId: UUID? = null,
 )
 
 /** `KepData`: a KEP certificate of a member (account id) or a contact, with its expiry. `holderKind` defaults to member. */

@@ -15,7 +15,7 @@ data class MemberRoles(
  * (`member_inactive`), without waiting for their token to run out; joining (or rejoining) lets them in again.
  * Repeated events change nothing, so redeliveries are harmless. AF56: the roles a member joined with are kept too
  * (`member_role`), so a public-page sign-up that names nobody reaches the members with `firm.manage`; later changes
- * come from the members' tokens ([MemberRoleSync]).
+ * from `identity.member.changed.v1`, and from the members' tokens ([MemberRoleSync]) where an event was missed.
  */
 class MemberStatusService(
     private val projection: AccessProjection,
@@ -28,6 +28,16 @@ class MemberStatusService(
         roles: List<String> = emptyList(),
     ) = transactions.inFirm(firmId) {
         projection.memberStatusChanged(firmId, userId.toString(), active = true)
+        this.roles.directory.rolesChanged(firmId, userId.toString(), roles)
+        this.roles.sync.forget(firmId, userId.toString())
+    }
+
+    /** identity's `identity.member.changed.v1`: the roles after a partner's change; the status is left alone. */
+    fun rolesChanged(
+        firmId: UUID,
+        userId: UUID,
+        roles: List<String>,
+    ) = transactions.inFirm(firmId) {
         this.roles.directory.rolesChanged(firmId, userId.toString(), roles)
         this.roles.sync.forget(firmId, userId.toString())
     }

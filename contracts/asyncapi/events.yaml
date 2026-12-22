@@ -1237,6 +1237,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityFirmSelfSignupVerified' }
     title: practice-service consumes identity.firm.self_signup_verified.v1 (AF56; durable `practice-identity-self-signup`)
+  practice-service_receiveIdentityMemberChanged:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberChanged' }
+    title: practice-service consumes identity.member.changed.v1 (AF56, the roles of who hears of a self sign-up; durable `practice-identity-member-changed`)
   practice-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
