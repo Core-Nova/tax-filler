@@ -40,7 +40,10 @@ export class FakeOidc implements OidcClient {
       ? { userId: 'user-1', roles: ['TAX_USER'], sid: `sid-of-${token}` }
       : { userId: 'user-1', roles: ['TAX_USER'] };
   }
-  async register(email: string, password: string) {
+  /** The browser address each registration was sent with (identity's per-address sign-up limit keys on it). */
+  registerIps: string[] = [];
+  async register(email: string, password: string, _acceptance?: unknown, clientIp = '') {
+    this.registerIps.push(clientIp);
     if (password.length < 10) return { status: 400, body: { code: 'weak_password' } };
     return { status: 202, body: { status: 'verification_sent', email } };
   }

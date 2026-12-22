@@ -27,6 +27,11 @@ data:
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   # /api/admin answers only to this origin (the admin host); the admin sign-in returns to it
   ADMIN_APP_ORIGIN: https://admin.taxfiller.localhost
+  # Who may name the client's address (req.ip: every per-address limit, the sign-up X-Client-Ip, the signature address
+  # hashes). The path is ingress-nginx -> Kong -> BFF, both inside the k3s pod network (10.42.0.0/16, as KONG_TRUSTED_IPS):
+  # the client is the right-most X-Forwarded-For address outside it, so whatever she writes in front cannot be chosen.
+  # Never `true` (the left-most entry is hers; the BFF refuses it with NODE_ENV=production). deploy/README.md.
+  TRUST_PROXY: 10.42.0.0/16
 ---
 apiVersion: apps/v1
 kind: Deployment

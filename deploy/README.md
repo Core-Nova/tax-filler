@@ -137,6 +137,25 @@ maximum), CORS for the web origin answered by ingress-nginx, NetworkPolicy `allo
 (ingress-nginx to seaweedfs:8333). A host, not a path prefix, because SigV4 signs the Host and the path: a
 prefix would need a rewrite and break the signature. `S3_PUBLIC_ENDPOINT` in `document-service-config` names it.
 
+## Client addresses behind the proxies (BFF `TRUST_PROXY`)
+
+The path of a browser request is ingress-nginx → Kong → BFF. Kong trusts `X-Forwarded-For` only from the k3s pod
+network (`KONG_TRUSTED_IPS: 10.42.0.0/16`) and appends the ingress pod's address; the BFF's `TRUST_PROXY` is the same
+range (base `bff-config`), so `req.ip` is the right-most `X-Forwarded-For` address outside the pod network. Whatever a
+client writes in front of the chain is never chosen: every per-address limit (public page, sign-up, approval link,
+analytics), the `X-Client-Ip` identity's sign-up and password-reset limits key on, and the address hashes of online
+signatures depend on it. `true` (the left-most entry, which the client writes) is refused by the BFF with
+`NODE_ENV=production`; a hop count (`2` for ingress-nginx and Kong) is the alternative if the pod network changes.
+
+To verify on a running cluster (the repository cannot show it):
+
+- the pod CIDR is still `10.42.0.0/16` (`kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'`);
+- ingress-nginx sees the real browser address, not a node address after SNAT: its Service needs
+  `externalTrafficPolicy: Local` (k3s servicelb), else every request carries the node's address and the limits are
+  shared; check a BFF log line's address against the browser's;
+- ingress-nginx's ConfigMap keeps `use-forwarded-headers` and `compute-full-forwarded-for` off (the defaults), so it
+  passes on only the address it saw.
+
 ## Admin host (X19)
 
 `admin.<env host>` (`admin.taxfiller.localhost`, `admin.prod.taxfiller.localhost`, `admin.staging.`, `admin.dev.`)

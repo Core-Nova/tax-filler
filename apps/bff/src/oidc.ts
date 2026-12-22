@@ -27,11 +27,16 @@ export interface OidcClient {
   exchangeCode(code: string, verifier: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   verifyAccessToken(token: string): Promise<Identity>;
-  /** `acceptance`: the terms and the privacy notice were accepted, and where (D15); left out by an older client. */
+  /**
+   * `acceptance`: the terms and the privacy notice were accepted, and where (D15); undefined for an older client.
+   * `clientIp` is the browser's address (`req.ip`): identity keys its per-address sign-up limit on it, so it must never
+   * be the BFF's own address.
+   */
   register(
     email: string,
     password: string,
-    acceptance?: RegisterAcceptance,
+    acceptance: RegisterAcceptance | undefined,
+    clientIp: string,
   ): Promise<{ status: number; body: unknown }>;
   verifyEmail(token: string): Promise<{ status: number; body: unknown }>;
   /** `clientIp` is the browser's address; identity uses it for its per-address limit only. */
@@ -154,8 +159,13 @@ export class HttpOidcClient implements OidcClient {
     return { userId: payload.sub, roles, clientId, delegated, ...(sid ? { sid } : {}) };
   }
 
-  register(email: string, password: string, acceptance?: RegisterAcceptance) {
-    return this.json('/v1/users', { email, password, ...acceptance });
+  register(
+    email: string,
+    password: string,
+    acceptance: RegisterAcceptance | undefined,
+    clientIp: string,
+  ) {
+    return this.json('/v1/users', { email, password, ...acceptance }, { 'x-client-ip': clientIp });
   }
 
   verifyEmail(token: string) {

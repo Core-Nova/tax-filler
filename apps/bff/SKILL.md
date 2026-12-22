@@ -895,6 +895,12 @@ added when the list does not answer or lacks the line: the file then goes to sor
   (`routes/firmPublicPage.ts`): `GET|PUT /api/firm/v1/settings/public-page` and
   `POST /api/firm/v1/clients/{id}/individual-proposal` pass to practice-service. A tokenless call sends no
   `authorization` header (`clients/http.ts`). Tests: `test/publicPage.test.ts`, `test/journey.test.ts`.
+- **Client address (`req.ip`).** `TRUST_PROXY` (`src/trustProxy.ts`, `config.ts`) is `false`, a hop count 1 to 5 or a list
+  of proxy addresses and CIDR ranges; the cluster sets the pod network `10.42.0.0/16` (ingress-nginx and Kong), so the
+  client is the right-most `X-Forwarded-For` address outside it and an address she writes in front is never chosen.
+  `true` is refused with `NODE_ENV=production`. Every per-address limit and every `X-Client-Ip` to identity (sign-up,
+  the firm page's sign-up, password reset) use `req.ip`. Tests: `test/trustProxy.test.ts`, `test/app.test.ts`,
+  `test/publicPage.test.ts`; deploy/README.md says what to verify on a running cluster.
 - **Not offered yet** (501 `not_implemented`): meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
 

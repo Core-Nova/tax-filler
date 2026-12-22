@@ -1,4 +1,5 @@
-﻿import { Redis } from 'ioredis';
+﻿import type { FastifyInstance } from 'fastify';
+import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { sessionCookieName } from '../src/config.js';
@@ -325,6 +326,28 @@ function definePasswordResetAndCorsTests(h: AppHarness) {
     expect(h.oidc.resetRequests).toEqual([{ email: 'a@example.test', ip: '203.0.113.7' }]);
   });
 
+  it('registration sends the browser address to identity; a client-written X-Forwarded-For cannot choose it', async () => {
+    // as in the cluster: the proxies are one network, the client is the right-most address outside it
+    await h.make({ TRUST_PROXY: PROXIES, NODE_ENV: 'production' });
+    await registerVia(h.app, '203.0.113.66, 198.51.100.7');
+    await registerVia(h.app, '192.0.2.200, 203.0.113.66, 198.51.100.7');
+    expect(h.oidc.registerIps).toEqual(['203.0.113.66', '203.0.113.66']);
+  });
+
+  it('with a hop count the client is that many proxies from the socket, whatever she prepends', async () => {
+    await h.make({ TRUST_PROXY: '2' });
+    await h.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { email: 'a@example.test', password: 'long enough pw' },
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': '192.0.2.200, 203.0.113.66, 198.51.100.7',
+      },
+    });
+    expect(h.oidc.registerIps).toEqual(['203.0.113.66']);
+  });
+
   it('password reset confirm maps identity answers to stable codes and needs no CSRF token', async () => {
     expect(
       (await postJson(h.app, CONFIRM, { token: 'good', newPassword: 'long enough pw' })).statusCode,
@@ -381,6 +404,23 @@ function defineUnknownRouteTests(h: AppHarness) {
     expect(bad.json().code).toBe('malformed_request');
   });
 }
+
+/** The proxies' network in the trust tests (a documentation range standing in for the cluster's pod network). */
+const PROXIES = '198.51.100.0/24';
+
+/** A registration that arrives through a proxy of PROXIES with this X-Forwarded-For (and a forged X-Client-Ip). */
+const registerVia = (app: FastifyInstance, forwarded: string) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    remoteAddress: '198.51.100.9',
+    payload: { email: 'a@example.test', password: 'long enough pw' },
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-for': forwarded,
+      'x-client-ip': '192.0.2.1',
+    },
+  });
 
 describe('BFF session and sign-in', () => {
   const h = new AppHarness();

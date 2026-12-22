@@ -112,6 +112,7 @@ async function register(ctx: AppContext, req: FastifyRequest, reply: FastifyRepl
     email,
     password,
     acceptTerms === undefined ? undefined : { acceptTerms, channel },
+    req.ip,
   );
   if (res.status === 202) return reply.code(202).send({ status: 'verification_sent' });
   const code = (res.body as { code?: string } | undefined)?.code;

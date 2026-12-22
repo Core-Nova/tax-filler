@@ -45,7 +45,7 @@ afterEach(async () => {
   await ctx.app.close();
 });
 
-async function build(token = jwt({ sub: PERSON })) {
+async function build(token = jwt({ sub: PERSON }), env: Record<string, string> = {}) {
   lines = [];
   const logStream = new Writable({
     write(chunk, _enc, done) {
@@ -55,7 +55,7 @@ async function build(token = jwt({ sub: PERSON })) {
   });
   const limiter = new MemoryRateLimiter(() => START);
   ctx = await firmApp(token, 2000, undefined, (upstream) => ({
-    config: loadConfig({ LOG_LEVEL: 'info' }),
+    config: loadConfig({ LOG_LEVEL: 'info', ...env }),
     logStream,
     publicPages: { pages: new PublicPageService(upstream, limiter, { timeoutMs: 2000 }), limiter },
   }));
@@ -184,6 +184,32 @@ describe('sign-up from the page (AF56)', () => {
       expect((await signUp(bad)).statusCode).toBe(400);
     }
     expect(ctx.upstream.seen).toEqual([]);
+  });
+});
+
+/** A sign-up that arrives through a proxy of 198.51.100.0/24, the client 203.0.113.66 with her own address in front. */
+const signUpThrough = (spoofed: string, email: string) =>
+  ctx.app.inject({
+    method: 'POST',
+    url: `/api/v1/firms/${SLUG}/sign-up`,
+    remoteAddress: '198.51.100.9',
+    headers: { 'x-forwarded-for': `${spoofed}, 203.0.113.66, 198.51.100.7` },
+    payload: { ...FORM, email },
+  });
+
+describe('the per-address limits behind the cluster proxies (AF56)', () => {
+  it('a client-written X-Forwarded-For cannot choose the rate-limit key', async () => {
+    await build(jwt({ sub: PERSON }), { TRUST_PROXY: '198.51.100.0/24' });
+    ctx.upstream.answers['identity POST /v1/users'] = SENT;
+    for (let i = 0; i < 5; i += 1) {
+      expect(
+        (await signUpThrough(`192.0.2.${String(i)}`, `p${String(i)}@example.test`)).statusCode,
+      ).toBe(202);
+    }
+    expect((await signUpThrough('192.0.2.99', 'p9@example.test')).statusCode).toBe(429);
+    expect(identityCalls().every((c) => c.call.headers['x-client-ip'] === '203.0.113.66')).toBe(
+      true,
+    );
   });
 });
 

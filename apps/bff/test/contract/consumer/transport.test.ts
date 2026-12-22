@@ -54,7 +54,7 @@ describe('identity-service: sign-in, registration and password reset', () => {
       {
         method: 'register',
         hits: 'POST /v1/users',
-        call: (c) => c.register('person@example.com', 'a synthetic phrase'),
+        call: (c) => c.register('person@example.com', 'a synthetic phrase', undefined, '192.0.2.1'),
       },
       {
         method: 'verifyEmail',

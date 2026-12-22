@@ -49,6 +49,7 @@ import { registerJourneyRoutes } from './routes/journey.js';
 import { registerPublicPageRoutes } from './routes/publicPage.js';
 import { registerReturnPortalRoutes } from './routes/returnPortal.js';
 import { registerSignInRoutes } from './routes/signIn.js';
+import { fastifyTrustProxy } from './trustProxy.js';
 import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
 import { ownBuildInfo } from './services/systemVersions.js';
@@ -81,7 +82,7 @@ function createFastify(deps: Deps): FastifyInstance {
     },
     bodyLimit: 1024 * 1024,
     // behind the gateway the caller's address is in X-Forwarded-For; the estimate limit uses it
-    trustProxy: config.TRUST_PROXY,
+    trustProxy: fastifyTrustProxy(config.TRUST_PROXY),
   });
 }
 

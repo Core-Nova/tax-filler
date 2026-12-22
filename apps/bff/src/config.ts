@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { trustProxyOf, type TrustProxy } from './trustProxy.js';
+
+const NO_PROXY: TrustProxy = { kind: 'none', hops: 0, ranges: [] };
 
 const bool = z
   .enum(['true', 'false'])
@@ -95,8 +98,23 @@ const Schema = z.object({
   /** The client's approval-link page (AC07): calls per address and window over open, code and verify. */
   APPROVAL_LINK_RATE_LIMIT: z.coerce.number().int().positive().default(20),
   APPROVAL_LINK_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(600),
-  /** true behind the gateway: the client address is then read from X-Forwarded-For. */
-  TRUST_PROXY: bool,
+  /**
+   * Which proxies may name the client's address in `X-Forwarded-For` (`req.ip`, every per-address limit and the address
+   * hashes): `false` (default), a hop count 1 to 5, or a comma-separated list of proxy addresses and CIDR ranges (the
+   * client is the right-most address outside them). `true` takes the left-most address, which the client writes itself:
+   * refused with `NODE_ENV=production`. The cluster sets the pod network (deploy/k8s/base/apps/bff/deployment.yaml).
+   */
+  TRUST_PROXY: z
+    .string()
+    .default('false')
+    .transform((raw, ctx) => {
+      const parsed = trustProxyOf(raw);
+      if (!parsed)
+        ctx.addIssue({ code: 'custom', message: 'false, a hop count 1-5 or addresses/CIDRs' });
+      return parsed ?? NO_PROXY;
+    }),
+  /** `production` in the cluster: `TRUST_PROXY=true` is refused there. */
+  NODE_ENV: z.string().default('development'),
   /** admin-service: the feature flag snapshot comes from here. */
   ADMIN_URL: z.string().url().default('http://localhost:8087'),
   /** Identity's admin API (users). Defaults to the identity address above. */
@@ -172,7 +190,14 @@ const Schema = z.object({
 export type Config = z.infer<typeof Schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return Schema.parse(env);
+  const config = Schema.parse(env);
+  if (config.TRUST_PROXY.kind === 'all' && config.NODE_ENV === 'production') {
+    // the left-most X-Forwarded-For is whatever the client sent: every per-address limit would be the client's choice
+    throw new Error(
+      "TRUST_PROXY=true is refused with NODE_ENV=production: set a hop count or the proxies' CIDRs",
+    );
+  }
+  return config;
 }
 
 /**
