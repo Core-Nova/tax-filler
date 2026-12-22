@@ -132,7 +132,8 @@ class PracticeConfig {
         store: RecordStore,
         clients: ClientReferences,
         events: PracticeEventRecorder,
-    ): RecordRules = SearchFeedRules(EntityRules(clients, store.reader), EntityKind.type, events)
+        clock: Clock,
+    ): RecordRules = SearchFeedRules(EntityRules(clients, store.reader, clock), EntityKind.type, events)
 
     @Bean
     fun contactRules(

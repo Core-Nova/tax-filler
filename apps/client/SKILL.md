@@ -1404,6 +1404,12 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
   the answer shows the phase or the missing facts or the source candidates and, whenever a date is unconfirmed, the
   `[verify]` caveat text ("check nra.bg"), plus "engineering reference, not legal advice". Facts are typed per check and
   never stored. Text: `i18n/bookkeepingBridgeMessages.ts`; model: `model/bridges.ts`. Tests: `test/bookkeepingBridges.test.tsx`.
+- Entity size class (AF41): the entity's record form (`model/recordFields.ts`) has "Size class" (an enum with an empty
+  "Not set" choice, which clears it) and "Size class as of" (the balance-sheet date); practice-service refuses one without
+  the other or a future date. `ClientFile` passes `BridgesCard` the stored class of the chosen entity, or of the only one
+  (`storedSizeClass`); the SAF-T form starts from it (`saftFormFor`; the member may change it, the request stays as it was)
+  and shows "Stored for this entity: <class>, as of <date>" (`saft-stored`) so a stale class is visible. Tests:
+  `test/firmEntitySizeClass.test.tsx`.
 - Not built: uploading a camt.053 or MT940 file from the client (the upload picker still accepts PDF, JPEG and PNG only).
 
 ## Live chat (AF15, flag `firm.live_chat`)

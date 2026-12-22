@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Entities, contacts and pinned facts of a client group: references, roles, delete blockers and the pin limit. */
@@ -31,43 +34,80 @@ class ChildRecordRulesTest {
 
     private fun problem(block: () -> Unit) = shouldThrow<ValidationFailedException> { block() }.problems()
 
+    /** Noon UTC: tomorrow has begun east of UTC+12, so a date one day ahead is today somewhere. */
+    private val today = LocalDate.of(2026, 3, 31)
+
+    private fun entityRules() =
+        EntityRules(world.clients, world.reader, Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
+
     private fun entityOf(client: UUID = this.client.id) = aRecord("active", clientId = client).also { world.has(RecordTables.ENTITY, it) }
 
     // entities
 
     @Test
     fun `an entity of a client group the caller may write is accepted`() {
-        EntityRules(
-            world.clients,
-            world.reader,
-        ).prepare(draft("""{"clientId":"${client.id}","name":"Acme Ltd"}""")).path("name").asText() shouldBe
+        entityRules().prepare(draft("""{"clientId":"${client.id}","name":"Acme Ltd"}""")).path("name").asText() shouldBe
             "Acme Ltd"
     }
 
     @Test
     fun `an entity needs an existing client group`() {
-        problem { EntityRules(world.clients, world.reader).prepare(draft("""{"name":"x"}""")) } shouldBe listOf("clientId" to "not_found")
-        problem { EntityRules(world.clients, world.reader).prepare(draft("""{"clientId":"${UUID.randomUUID()}"}""")) } shouldBe
+        problem { entityRules().prepare(draft("""{"name":"x"}""")) } shouldBe listOf("clientId" to "not_found")
+        problem { entityRules().prepare(draft("""{"clientId":"${UUID.randomUUID()}"}""")) } shouldBe
             listOf("clientId" to "not_found")
     }
 
     @Test
     fun `an entity of a former client group is locked`() {
         val former = world.client("former")
-        shouldThrow<RecordLockedException> { EntityRules(world.clients, world.reader).prepare(draft("""{"clientId":"${former.id}"}""")) }
+        shouldThrow<RecordLockedException> { entityRules().prepare(draft("""{"clientId":"${former.id}"}""")) }
     }
 
     @Test
     fun `an entity never moves to another client group`() {
         val before = aRecord("active", clientId = UUID.randomUUID())
-        problem { EntityRules(world.clients, world.reader).prepare(draft("""{"clientId":"${client.id}"}""", before)) } shouldBe
+        problem { entityRules().prepare(draft("""{"clientId":"${client.id}"}""", before)) } shouldBe
             listOf("clientId" to "immutable")
+    }
+
+    @Test
+    fun `a size class is stored with the date it was determined for`() {
+        val data = entityRules().prepare(draft("""{"clientId":"${client.id}","sizeClass":"small","sizeClassAsOf":"2025-12-31"}"""))
+        data.path("sizeClass").asText() shouldBe "small"
+        data.path("sizeClassAsOf").asText() shouldBe "2025-12-31"
+        entityRules()
+            .prepare(
+                draft("""{"clientId":"${client.id}","sizeClass":"micro","sizeClassAsOf":"$today"}"""),
+            ).has("sizeClass") shouldBe
+            true
+    }
+
+    @Test
+    fun `an entity without a size class needs no date`() {
+        entityRules().prepare(draft("""{"clientId":"${client.id}","name":"Acme Ltd"}""")).has("sizeClassAsOf") shouldBe false
+    }
+
+    @Test
+    fun `a size class without its date, or a date without a class, is refused`() {
+        problem { entityRules().prepare(draft("""{"clientId":"${client.id}","sizeClass":"small"}""")) } shouldBe
+            listOf("sizeClassAsOf" to "required")
+        problem { entityRules().prepare(draft("""{"clientId":"${client.id}","sizeClassAsOf":"2025-12-31"}""")) } shouldBe
+            listOf("sizeClass" to "required")
+    }
+
+    @Test
+    fun `a size class date after today everywhere is refused`() {
+        problem {
+            entityRules().prepare(draft("""{"clientId":"${client.id}","sizeClass":"small","sizeClassAsOf":"${today.plusDays(2)}"}"""))
+        } shouldBe listOf("sizeClassAsOf" to "in_future")
+        // Tomorrow in UTC is already today east of it: accepted.
+        entityRules().prepare(draft("""{"clientId":"${client.id}","sizeClass":"small","sizeClassAsOf":"${today.plusDays(1)}"}"""))
     }
 
     @Test
     fun `an entity with contacts or facts is not deleted`() {
         val entity = entityOf()
-        val rules = EntityRules(world.clients, world.reader)
+        val rules = entityRules()
         rules.deleteBlocker(entity) shouldBe null
         `when`(world.reader.referencing(RecordTables.CONTACT, entity.firmId, entity.id)).thenReturn(1)
         rules.deleteBlocker(entity) shouldBe "has_contacts"

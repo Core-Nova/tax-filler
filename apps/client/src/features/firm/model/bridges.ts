@@ -1,4 +1,4 @@
-import type { SaftReadiness, SaftReadinessRequest } from '@taxfiller/api-types';
+import type { RecordEnvelope, SaftReadiness, SaftReadinessRequest } from '@taxfiller/api-types';
 
 /** The size classes of the Accounting Act (art. 19) the SAF-T roll-out table is keyed on. */
 export const SIZE_CLASSES = ['micro', 'small', 'medium', 'large'] as const;
@@ -24,6 +24,36 @@ export const EMPTY_SAFT_FORM: SaftForm = {
   taxesAndContributions: '',
   currency: 'BGN',
 };
+
+/** AF41: the size class practice-service holds for an entity and the balance-sheet date it was determined for. */
+export interface StoredSizeClass {
+  sizeClass: SizeClass;
+  asOf: string;
+}
+
+const isSizeClass = (value: unknown): value is SizeClass =>
+  typeof value === 'string' && (SIZE_CLASSES as readonly string[]).includes(value);
+
+/**
+ * The stored size class of the chosen entity, or of the only entity when none is chosen; `undefined` when there is
+ * none (or no date with it, which the service never stores).
+ */
+export function storedSizeClass(
+  entities: RecordEnvelope[],
+  entityId: string | undefined,
+): StoredSizeClass | undefined {
+  const only = entities.length === 1 ? entities[0] : undefined;
+  const entity = entityId ? entities.find((e) => e.id === entityId) : only;
+  const data = entity?.data ?? {};
+  const asOf = data['sizeClassAsOf'];
+  if (!isSizeClass(data['sizeClass']) || typeof asOf !== 'string') return undefined;
+  return { sizeClass: data['sizeClass'], asOf };
+}
+
+/** The form to start from: the stored class prefilled (the member may still change it), else empty. */
+export function saftFormFor(stored: StoredSizeClass | undefined): SaftForm {
+  return stored ? { ...EMPTY_SAFT_FORM, sizeClass: stored.sizeClass } : EMPTY_SAFT_FORM;
+}
 
 /** A typed amount as the contract's decimal string (a comma is read as the point); `undefined` when it is no amount. */
 export function amountOf(text: string): string | undefined {

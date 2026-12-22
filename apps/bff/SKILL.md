@@ -985,6 +985,9 @@ Tests: `entityRetention.test.ts`.
   strings) and drops other query parameters. CSV answers are sent as attachments with `Cache-Control: private, no-store`;
   the `X-Export-Layout` header is not forwarded (the layout is in the file's header row). Nothing of a statement or of the
   facts is logged. Contract: `contracts/openapi/bff-firm.yaml`. Tests: `test/firmBridges.test.ts`.
+- The entity's size class and its date (`sizeClass`, `sizeClassAsOf`, practice `EntityData`, AF41) need no BFF code: the
+  record routes pass an entity's `data` to practice-service and back as it is, refusals included
+  (`test/firmRecords.test.ts`, "an entity size class").
 
 ## Bank matches (AF41d, `routes/firmStatementMatching.ts`)
 

@@ -3,6 +3,8 @@ package bg.taxfiller.practice
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Entities, contacts and pinned facts: references within one client group, transitions, deletes and the former lock. */
@@ -138,4 +140,44 @@ class ChildRecordsTest : PracticeTestBase() {
         delete("entities/${company.id}", partner, locked.ifMatch()).code shouldBe "record_locked"
         entity(partner, client.id).code shouldBe "record_locked"
     }
+
+    @Test
+    fun `an entity keeps a size class with its date, and refuses one that is unknown, undated or in the future`() {
+        val firm = newFirm()
+        val accountant = accountant(firm)
+        val client = newClient(partner(firm))
+        val base = mapOf("clientId" to client.id, "name" to "Example Ltd", "entityKind" to "company")
+        val asOf = LocalDate.now(ZoneOffset.UTC).minusYears(1).toString()
+        val plain = create("entities", accountant, base)
+        plain.status shouldBe 201
+        plain.body!!["data"].has("sizeClass") shouldBe false
+        plain.body!!["data"].has("sizeClassAsOf") shouldBe false
+
+        val sized = create("entities", accountant, base + mapOf("sizeClass" to "small", "sizeClassAsOf" to asOf))
+        sized.status shouldBe 201
+        get("entities/${sized.id}", accountant).body!!["data"].run {
+            this["sizeClass"].asText() shouldBe "small"
+            this["sizeClassAsOf"].asText() shouldBe asOf
+        }
+        val edited = patch("entities/${sized.id}", accountant, sized.ifMatch(), mapOf("sizeClass" to "medium"))
+        edited.body!!["data"]["sizeClass"].asText() shouldBe "medium"
+        val cleared = patch("entities/${edited.id}", accountant, edited.ifMatch(), mapOf("sizeClass" to null, "sizeClassAsOf" to null))
+        cleared.status shouldBe 200
+        cleared.body!!["data"].has("sizeClass") shouldBe false
+
+        refused(accountant, base + mapOf("sizeClass" to "huge", "sizeClassAsOf" to asOf)) shouldBe ("sizeClass" to "Pattern")
+        refused(accountant, base + mapOf("sizeClass" to "small")) shouldBe ("sizeClassAsOf" to "required")
+        val future = LocalDate.now(ZoneOffset.UTC).plusDays(30).toString()
+        refused(accountant, base + mapOf("sizeClass" to "small", "sizeClassAsOf" to future)) shouldBe ("sizeClassAsOf" to "in_future")
+    }
+
+    /** The first field problem of an entity create that is refused, as (field, code). */
+    private fun refused(
+        who: Member,
+        data: Map<String, Any?>,
+    ): Pair<String, String> =
+        create("entities", who, data).run {
+            status shouldBe 400
+            body!!["errors"][0].let { it["field"].asText() to it["code"].asText() }
+        }
 }

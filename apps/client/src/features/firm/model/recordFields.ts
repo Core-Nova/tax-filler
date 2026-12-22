@@ -37,6 +37,27 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'name', label: label('Име', 'Name'), kind: 'text' },
     { key: 'registerId', label: label('Номер в регистъра', 'Register number'), kind: 'text' },
     { key: 'yearEnd', label: label('Край на годината', 'Year end'), kind: 'text' },
+    {
+      // AF41: entered by a person (nothing computes it); prefills the SAF-T readiness check of the bridges card.
+      key: 'sizeClass',
+      label: label(
+        'Размер на предприятието (чл. 19 от Закона за счетоводството)',
+        'Size class (Accounting Act, art. 19)',
+      ),
+      kind: 'enum',
+      options: [
+        { value: '', label: label('Не е определен', 'Not set') },
+        { value: 'micro', label: label('Микро', 'Micro') },
+        { value: 'small', label: label('Малко', 'Small') },
+        { value: 'medium', label: label('Средно', 'Medium') },
+        { value: 'large', label: label('Голямо', 'Large') },
+      ],
+    },
+    {
+      key: 'sizeClassAsOf',
+      label: label('Размерът е към (дата на баланса)', 'Size class as of (balance-sheet date)'),
+      kind: 'date',
+    },
   ],
   members: [{ key: 'team', label: label('Екип', 'Team'), kind: 'text' }],
   services: [

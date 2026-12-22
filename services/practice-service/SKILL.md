@@ -52,6 +52,13 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   carries `client`, so a restricted client is 404 for unassigned people without `client.restricted.read`. Lists leave
   them out the same way. A create names its client in the body: the client itself is decided there
   (`ClientReferences`; hidden or missing is 400 `validation_failed` on `clientId`).
+- **Entity size class (AF41).** `EntityData.sizeClass` (`micro`, `small`, `medium`, `large`: the Accounting Act art. 19
+  categories, the values of document-service's SAF-T readiness check) and `sizeClassAsOf` (the balance-sheet date it was
+  determined for) are optional, plain data on the entity's create and edit (`client.write`, no flag). A person enters
+  them; nothing computes a class from figures (thresholds are tax-year data, not service code). `EntityRules` refuses a
+  class without its date or a date without a class (400 `required` on the missing one) and a date after today in every
+  time zone (400 `in_future`); an unknown class is 400 `Pattern`. Stored in the entity's `data` (jsonb), so no migration.
+  The client prefills the SAF-T readiness form with it. Tests: `ChildRecordRulesTest`, `ChildRecordsTest`.
 - **Member ids** in assignments (`leadId`, `backupId`, `teamIds`) and in events are account ids (token `sub`,
   identity `MemberData.userId`): the ids the decision function and `client_access` use. AF04: every id a create or edit
   adds must be an active member of the firm as `member_status` knows it (identity announced them joined and not

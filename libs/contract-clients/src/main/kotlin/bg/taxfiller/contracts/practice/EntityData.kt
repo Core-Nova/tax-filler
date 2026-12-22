@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.practice
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.LocalDate
 import java.util.UUID
 
 /** `EntityData` of contracts/openapi/practice.yaml: a shape the service answers or accepts. */
@@ -14,4 +15,6 @@ data class EntityData(
     val registerId: String? = null,
     val vatRegistered: Boolean? = null,
     val yearEnd: String? = null,
+    val sizeClass: String? = null,
+    val sizeClassAsOf: LocalDate? = null,
 )

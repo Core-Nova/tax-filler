@@ -750,3 +750,76 @@ describe('firm record routes: automation rules and tasks made by hand (Settings 
     expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/tasks?assignee=${MEMBER}&limit=100`);
   });
 });
+
+describe('firm record routes: an entity size class (AF41)', () => {
+  const sized = { sizeClass: 'small', sizeClassAsOf: '2025-12-31' };
+  const entityData = { clientId: CLIENT, name: 'Example Ltd', entityKind: 'company', ...sized };
+
+  it('passes the size class and its date to practice on create and edit, and back on read', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['practice POST /v1/entities'] = {
+      status: 201,
+      body: envelope('entity', 'active', { data: entityData }),
+    };
+    const created = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/entities',
+      headers: { ...write, 'idempotency-key': KEY },
+      payload: entityData,
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json<{ data: Record<string, unknown> }>().data).toMatchObject(sized);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'POST',
+      path: '/v1/entities',
+      body: entityData,
+    });
+
+    ctx.upstream.answers[`practice PATCH /v1/entities/${JOB}`] = {
+      status: 200,
+      body: envelope('entity', 'active', { data: { ...entityData, sizeClass: 'medium' } }),
+    };
+    const edited = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/firm/v1/entities/${JOB}`,
+      headers: { ...write, 'if-match': '"4"', 'content-type': 'application/merge-patch+json' },
+      payload: JSON.stringify({ sizeClass: 'medium', sizeClassAsOf: '2026-12-31' }),
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(ctx.upstream.seen.at(-1)?.call.body).toEqual({
+      sizeClass: 'medium',
+      sizeClassAsOf: '2026-12-31',
+    });
+
+    ctx.upstream.answers[`practice GET /v1/entities/${JOB}`] = {
+      status: 200,
+      body: envelope('entity', 'active', { data: entityData }),
+    };
+    const read = await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/entities/${JOB}`,
+      headers: { cookie },
+    });
+    expect(read.json<{ data: Record<string, unknown> }>().data).toMatchObject(sized);
+  });
+
+  it('passes a refusal of practice back unchanged', async () => {
+    ctx = await firmApp();
+    const refused = {
+      type: 'x',
+      title: 'Validation failed',
+      status: 400,
+      code: 'validation_failed',
+      errors: [{ field: 'sizeClassAsOf', code: 'required' }],
+    };
+    ctx.upstream.answers[`practice PATCH /v1/entities/${JOB}`] = { status: 400, body: refused };
+    const res = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/firm/v1/entities/${JOB}`,
+      headers: { ...write, 'if-match': '"4"', 'content-type': 'application/merge-patch+json' },
+      payload: JSON.stringify({ sizeClass: 'small' }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual(refused);
+  });
+});

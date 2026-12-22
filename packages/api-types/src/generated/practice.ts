@@ -2214,6 +2214,17 @@ export interface components {
              * @example 12-31
              */
             yearEnd?: string | null;
+            /**
+             * @description AF41: the size category (Accounting Act art. 19) a person entered; nothing computes it. Comes with `sizeClassAsOf` (400 `required` on the one missing); prefills the SAF-T readiness check.
+             * @enum {string|null}
+             */
+            sizeClass?: "micro" | "small" | "medium" | "large" | null;
+            /**
+             * Format: date
+             * @description AF41: the balance-sheet date the size class was determined for; required with `sizeClass`, not after today (400 `in_future`).
+             * @example 2025-12-31
+             */
+            sizeClassAsOf?: string | null;
         };
         Entity: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["EntityData"];

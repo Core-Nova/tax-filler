@@ -10,15 +10,16 @@ import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useCalls } from '../hooks/useRecordCalls';
 import {
-  EMPTY_SAFT_FORM,
   SAFT_CURRENCIES,
   SIZE_CLASSES,
   type SaftForm,
   type SizeClass,
+  type StoredSizeClass,
   bridgeNotice,
   byLanguage,
   needsVerify,
   saftBody,
+  saftFormFor,
   saftProblem,
 } from '../model/bridges';
 import { CallNoticeLine, Caption, ChoiceRow, Section } from './FileParts';
@@ -68,10 +69,17 @@ function ReadinessResult({ result }: { result: SaftReadiness }) {
   );
 }
 
-function SaftCheck({ clientId, entityId }: { clientId: string; entityId: string | undefined }) {
+interface SaftCheckProps {
+  clientId: string;
+  entityId: string | undefined;
+  stored?: StoredSizeClass;
+}
+
+function SaftCheck({ clientId, entityId, stored }: SaftCheckProps) {
   const copyOf = useCopy();
+  const colors = useColors();
   const { api } = useFirm();
-  const [form, setForm] = useState<SaftForm>(EMPTY_SAFT_FORM);
+  const [form, setForm] = useState<SaftForm>(() => saftFormFor(stored));
   const [shown, setShown] = useState(false);
   const [result, setResult] = useState<SaftReadiness | null>(null);
   const calls = useCalls(() => undefined, bridgeNotice);
@@ -102,6 +110,14 @@ function SaftCheck({ clientId, entityId }: { clientId: string; entityId: string 
         value={form.sizeClass}
         onChange={(value) => set({ sizeClass: value as SizeClass })}
       />
+      {stored ? (
+        <Text variant="caption" color={colors.textSecondary} testID="saft-stored">
+          {copyOf('firm.bridge.saft.stored', {
+            size: copyOf(`firm.bridge.saft.size.${stored.sizeClass}`),
+            asOf: stored.asOf,
+          })}
+        </Text>
+      ) : null}
       <Caption text={copyOf('firm.bridge.saft.vat')} />
       <ChoiceRow
         id="saft-vat"
@@ -179,14 +195,9 @@ function IndexExport({ clientId }: { clientId: string }) {
 /**
  * The bookkeeping bridges of a client file (AF41, flag `firm.bookkeeping_bridges`; the card is absent while it is off):
  * the documents index as CSV and the SAF-T readiness check, whose answer carries the `[verify]` caveat of the dates.
+ * The check starts from the size class practice-service holds for the entity ([stored]), shown with its date.
  */
-export function BridgesCard({
-  clientId,
-  entityId,
-}: {
-  clientId: string;
-  entityId: string | undefined;
-}) {
+export function BridgesCard({ clientId, entityId, stored }: SaftCheckProps) {
   const copyOf = useCopy();
   const on = useFlag('firm.bookkeeping_bridges');
   if (!on) return null;
@@ -197,7 +208,12 @@ export function BridgesCard({
       note={copyOf('firm.bridge.card.note')}
     >
       <IndexExport clientId={clientId} />
-      <SaftCheck clientId={clientId} entityId={entityId} />
+      <SaftCheck
+        key={`${entityId ?? 'all'}:${stored?.sizeClass ?? ''}:${stored?.asOf ?? ''}`}
+        clientId={clientId}
+        entityId={entityId}
+        stored={stored}
+      />
     </Section>
   );
 }

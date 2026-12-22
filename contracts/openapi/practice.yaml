@@ -3637,6 +3637,19 @@ components:
         registerId: { type: [string, 'null'], maxLength: 20, description: Company register number (no personal identifier), example: '000000000' }
         vatRegistered: { type: boolean }
         yearEnd: { type: [string, 'null'], pattern: '^[0-9]{2}-[0-9]{2}$', description: MM-DD, example: 12-31 }
+        sizeClass:
+          type: [string, 'null']
+          enum: [micro, small, medium, large, null]
+          description: >-
+            AF41: the size category (Accounting Act art. 19) a person entered; nothing computes it. Comes with
+            `sizeClassAsOf` (400 `required` on the one missing); prefills the SAF-T readiness check.
+        sizeClassAsOf:
+          type: [string, 'null']
+          format: date
+          description: >-
+            AF41: the balance-sheet date the size class was determined for; required with `sizeClass`, not after today
+            (400 `in_future`).
+          example: '2025-12-31'
     Entity:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

@@ -41,6 +41,7 @@ import { CallNoticeLine, Caption, ChoiceRow, MultiChoiceRow, Section } from './F
 import { ReferralCard, RelatedPeopleCard } from './CrmCards';
 import { AuthoritiesCard } from './AuthoritiesCard';
 import { BridgesCard } from './BridgesCard';
+import { storedSizeClass } from '../model/bridges';
 import { ClientQuestionnaire } from './ClientQuestionnaire';
 import { IndividualProposalCard } from '../../publicPageSettings';
 import { PortalAccessCard } from './PortalAccessCard';
@@ -433,7 +434,13 @@ function cardsOf(tab: ClientTab, { clientId, screen, entityId, onReload }: FileP
     case 'work':
       return <ClientQuestionnaire clientId={clientId} />;
     case 'documents':
-      return <BridgesCard clientId={clientId} entityId={entityId} />;
+      return (
+        <BridgesCard
+          clientId={clientId}
+          entityId={entityId}
+          stored={storedSizeClass(envelopesOf(screen, 'entities'), entityId)}
+        />
+      );
     case 'compliance':
       return <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />;
     case 'billing':

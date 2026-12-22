@@ -49,7 +49,16 @@ data class EntityData(
     @field:Size(max = 20) val registerId: String? = null,
     val vatRegistered: Boolean? = null,
     @field:Pattern(regexp = "^[0-9]{2}-[0-9]{2}$") val yearEnd: String? = null,
+    /**
+     * AF41: the size category (Accounting Act art. 19) a person entered; nothing computes it here. [sizeClassAsOf] is the
+     * balance-sheet date it was determined for: required with a class, never in the future (checked by `EntityRules`).
+     */
+    @field:Pattern(regexp = SIZE_CLASSES) val sizeClass: String? = null,
+    val sizeClassAsOf: LocalDate? = null,
 )
+
+/** AF41: the size categories of an entity, the values document-service's SAF-T readiness check takes. */
+const val SIZE_CLASSES = "micro|small|medium|large"
 
 /** One role of a contact: for one entity, or the whole client group when [entityId] is null. */
 @JsonInclude(JsonInclude.Include.NON_NULL)

@@ -12,6 +12,9 @@ import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.node.ObjectNode
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** The `clientId` of [data] as a UUID, or null when it is missing or not one. */
@@ -22,16 +25,41 @@ internal fun uuidIn(
     field: String,
 ): UUID? = data.path(field).takeIf { it.isTextual }?.let { runCatching { UUID.fromString(it.asText()) }.getOrNull() }
 
-/** Entities: of a client group the caller may write; never deleted while a contact role or a fact points at them. */
+/**
+ * Entities: of a client group the caller may write; never deleted while a contact role or a fact points at them. AF41: a
+ * size class comes with the date it was determined for (`sizeClassAsOf`), and that date is not in the future.
+ */
 class EntityRules(
     private val clients: ClientReferences,
     private val reader: RecordReader,
+    private val clock: Clock,
 ) : NoRules(EntityKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
         clients.requireSameClient(draft.before, clientId)
         clients.requireClient(draft.caller, clientId, PracticePermissions.CLIENT_WRITE)
+        requireSizeClassDate(draft.data)
         return draft.data
+    }
+
+    /**
+     * Class and date go together (400 `required` on the one missing). "Future" means after today everywhere on earth
+     * (the latest offset), so a date entered just after midnight in the firm's own time zone is never refused.
+     */
+    private fun requireSizeClassDate(data: JsonNode) {
+        val sizeClass = data.path(SIZE_CLASS).takeIf { it.isTextual }?.asText()
+        val asOf =
+            data
+                .path(SIZE_CLASS_AS_OF)
+                .takeIf { it.isTextual }
+                ?.asText()
+                ?.let(LocalDate::parse)
+        when {
+            sizeClass != null && asOf == null -> throw ValidationFailedException(SIZE_CLASS_AS_OF, "required")
+            sizeClass == null && asOf != null -> throw ValidationFailedException(SIZE_CLASS, "required")
+            asOf != null && asOf.isAfter(LocalDate.now(clock.withZone(ZoneOffset.MAX))) ->
+                throw ValidationFailedException(SIZE_CLASS_AS_OF, "in_future")
+        }
     }
 
     override fun deleteBlocker(record: StoredRecord): String? =
@@ -40,6 +68,11 @@ class EntityRules(
             reader.referencing(RecordTables.FACT, record.firmId, record.id) > 0 -> "has_facts"
             else -> null
         }
+
+    private companion object {
+        const val SIZE_CLASS = "sizeClass"
+        const val SIZE_CLASS_AS_OF = "sizeClassAsOf"
+    }
 }
 
 /**
