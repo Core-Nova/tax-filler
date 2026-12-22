@@ -133,6 +133,8 @@ export interface FirmApi {
   planner(week?: string): Promise<FirmScreen>;
   search(q: string): Promise<FirmSearchResult>;
   clientOverview(id: string): Promise<FirmScreen>;
+  /** The onboarding board: leads with their prospects, meetings, AML files, proposals and intake forms (`firm.crm`). */
+  onboarding(): Promise<FirmScreen>;
   /** AF50: the at-a-glance rail of a client page, one read. */
   clientRail(id: string): Promise<FirmClientRail>;
   /** AF33: who may file for an entity at an authority (flag `firm.authorities`; 404 when it is off or the client is hidden). */
@@ -444,6 +446,10 @@ export class HttpFirmApi implements FirmApi {
 
   clientOverview(id: string) {
     return this.read<FirmScreen>(`/clients/${seg(id)}/overview`);
+  }
+
+  onboarding() {
+    return this.read<FirmScreen>('/onboarding');
   }
 
   clientRail(id: string) {

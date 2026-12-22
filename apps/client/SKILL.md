@@ -421,7 +421,14 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   for the previous workspace stays) and opens `/firm` or `/portal` by kind. Portal access of a contact is the "Portal
   access" card of the client file (`features/firm/components/PortalAccessCard.tsx`): status, day invited, "Invite to the
   portal" / "Send again" from the record's `invite` action, prepare and remove for `client.write`.
-- **CRM (AF39, practice flag `firm.crm`).** The client file also shows where the client came from and related clients (`features/firm/components/CrmCards.tsx`; a 404 of the list means the flag is off and the card is not shown), contact roles manager and payroll, and a pinned-facts counter (10 at most). The Leads screen (`LeadsScreen.tsx`, route `/firm/leads`, More tab with `client.read`) lists prospects by stage; every move is a button the server offers (keyboard works), losing asks for a reason, winning makes the client group. Models in `model/crm.ts`, text in `i18n/crmMessages.ts`.
+- **CRM (AF39, practice flag `firm.crm`).** The client file also shows where the client came from and related clients (`features/firm/components/CrmCards.tsx`; a 404 of the list means the flag is off and the card is not shown), contact roles manager and payroll, and a pinned-facts counter (10 at most). The Leads screen (`LeadsScreen.tsx`, route `/firm/leads`, More tab with `client.read`) lists prospects by stage; every move is a button the server offers (keyboard works), losing asks for a reason, winning makes the client group. Models in `model/crm.ts`, text in `i18n/crmMessages.ts`. The Onboarding board (`OnboardingScreen.tsx`, route `/firm/onboarding`, sidebar under Clients with `client.read`; one
+  read `GET /api/firm/v1/onboarding`, same flag) puts every lead in a column, enquiry → meeting → AML checks → proposal →
+  signed → active (lost on "All"), from its client group's meeting, AML file, proposal and prospect status
+  (`model/onboarding.ts`: furthest step wins; nobody is taken for active unless the prospects list arrived whole). A card
+  opens the record of its stage (side sheet in the wide frame; leads are openable records now) and offers the next step
+  through the existing calls: take on (`win`), book the first meeting (calendar form with the client), start AML
+  (`POST /aml-files`), open AML, draft the proposal (proposal form with the client), send it, open the client. "New
+  client" creates a lead. Text in `i18n/onboardingMessages.ts`; tests `onboardingModel.test.ts`, `onboardingScreen.test.tsx`.
 - Queue at rest: `createPersistentStore` is memory-only on the web, never localStorage. On a phone it encrypts with
   AES-GCM (key in the keystore) when `crypto.subtle` exists; Hermes has none and `expo-crypto` is not installed, so
   today the keystore alone holds the queue. Installing a Web Crypto provider turns encryption on with no code change.

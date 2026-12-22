@@ -817,6 +817,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/onboarding:
+    get:
+      tags: [firm-screens]
+      operationId: firmOnboarding
+      summary: 'The onboarding board: enquiries with their meetings, AML files, proposals and intake forms'
+      description: |
+        One page (at most 100) of each list the board joins by client id in the app: `leads` (practice-service, flag
+        `firm.crm`; this read decides, so its 404 while the flag is off and its 403 are the answer, unchanged),
+        `prospects` (client groups in status `prospect`), `meetings` (work-service), `aml-files` (compliance-service),
+        `proposals` and `intake-forms` (practice-service). Items are labelled record envelopes, as in the record lists.
+        A list the member may not read is left out; one whose service does not answer is named in `partial`.
+      x-permission: client.read
+      x-permission-note: 'Each list is read with the caller''s own token; the services filter by firm and client access.'
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The screen
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screen' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/clients/{id}/overview:
     get:
       tags: [firm-screens]

@@ -199,7 +199,7 @@ export function bodyOfForm(form: MeetingForm): { body: MeetingBody } | { problem
 }
 
 /** A form for a new meeting on a day, an hour long from 09:00. */
-export function blankForm(day: string): MeetingForm {
+export function blankForm(day: string, clientId = ''): MeetingForm {
   return {
     title: '',
     day,
@@ -208,7 +208,7 @@ export function blankForm(day: string): MeetingForm {
     location: '',
     videoUrl: '',
     reminders: '15',
-    clientId: '',
+    clientId,
     attendees: [],
   };
 }

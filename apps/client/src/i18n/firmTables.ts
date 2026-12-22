@@ -10,6 +10,7 @@ import { authorityMessages } from './authorityMessages';
 import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
 import { statementMatchingMessages } from './statementMatchingMessages';
 import { crmMessages } from './crmMessages';
+import { onboardingMessages } from './onboardingMessages';
 import { dataProtectionMessages } from './dataProtectionMessages';
 import { firmExportMessages } from './firmExportMessages';
 import { firmFileMessages } from './firmFileMessages';
@@ -54,6 +55,7 @@ export const firmTables = {
     ...firmPhoneMessages.bg,
     ...firmFileMessages.bg,
     ...crmMessages.bg,
+    ...onboardingMessages.bg,
     ...authorityMessages.bg,
     ...firmRecordsMessages.bg,
     ...quickCreateMessages.bg,
@@ -82,6 +84,7 @@ export const firmTables = {
     ...firmPhoneMessages.en,
     ...firmFileMessages.en,
     ...crmMessages.en,
+    ...onboardingMessages.en,
     ...authorityMessages.en,
     ...firmRecordsMessages.en,
     ...quickCreateMessages.en,

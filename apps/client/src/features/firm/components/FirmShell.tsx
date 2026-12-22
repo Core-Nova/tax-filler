@@ -46,6 +46,7 @@ export const HIDDEN_TABS = [
   ['aml', 'firm.aml.title'],
   ['intake', 'firm.intake.title'],
   ['leads', 'firm.leads.title'],
+  ['onboarding', 'firm.onb.title'],
   ['billing', 'firm.area.billing.title'],
   ['settings', 'firm.area.settings.title'],
   ['time', 'firm.time.title'],

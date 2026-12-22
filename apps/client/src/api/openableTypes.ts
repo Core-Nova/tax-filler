@@ -21,6 +21,7 @@ export const OPENABLE: RecordType[] = [
   'files',
   'aml-files',
   'intake-forms',
+  'leads',
   'extra-work',
   'time-entries',
   'nra-letters',

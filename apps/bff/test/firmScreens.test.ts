@@ -714,3 +714,91 @@ describe('client rail (AF50)', () => {
     expect((await get(`/api/firm/v1/clients/${CLIENT}/rail`, {})).statusCode).toBe(401);
   });
 });
+
+interface BoardBody {
+  sections: { key: string; count?: number; items: { status: { label?: string } }[] }[];
+  partial?: string[];
+}
+
+describe('onboarding board', () => {
+  it('reads one page of each list with the member token and labels the envelopes', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['practice GET /v1/leads'] = {
+      status: 200,
+      body: page([
+        envelope('lead', 'won', {
+          data: { name: 'Sample Lead', kind: 'company', clientId: CLIENT },
+        }),
+      ]),
+    };
+    ctx.upstream.answers['practice GET /v1/clients'] = {
+      status: 200,
+      body: page(
+        [
+          envelope('client', 'prospect', {
+            id: CLIENT,
+            data: { name: 'Sample Group', kind: 'company' },
+          }),
+        ],
+        { prospect: 1, client: 9 },
+      ),
+    };
+    for (const key of [
+      'compliance GET /v1/aml-files',
+      'work GET /v1/meetings',
+      'practice GET /v1/proposals',
+      'practice GET /v1/intake-forms',
+    ])
+      ctx.upstream.answers[key] = { status: 200, body: page([]) };
+    const res = await get('/api/firm/v1/onboarding');
+    expect(res.statusCode).toBe(200);
+    const body = res.json<BoardBody>();
+    expect(body.sections.map((s) => s.key)).toEqual([
+      'leads',
+      'prospects',
+      'meetings',
+      'aml-files',
+      'proposals',
+      'intake-forms',
+    ]);
+    const prospects = body.sections.find((s) => s.key === 'prospects');
+    expect(prospects?.count).toBe(1);
+    expect(prospects?.items[0]?.status.label).toBe('Потенциален клиент');
+    expect(body.partial).toBeUndefined();
+    expect(ctx.upstream.pathOf('practice', '/v1/leads')).toBe('/v1/leads?limit=100');
+    expect(ctx.upstream.pathOf('practice', '/v1/clients')).toBe(
+      '/v1/clients?status=prospect&limit=100',
+    );
+    expect(ctx.upstream.pathOf('work', '/v1/meetings')).toBe('/v1/meetings?limit=100');
+    expect(ctx.upstream.pathOf('compliance', '/v1/aml-files')).toBe('/v1/aml-files?limit=100');
+    expect(ctx.upstream.pathOf('practice', '/v1/intake-forms')).toBe('/v1/intake-forms?limit=100');
+  });
+
+  it('passes the leads refusal on unchanged, and degrades the other lists', async () => {
+    ctx = await firmApp();
+    const denied = {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      code: 'permission_missing',
+    };
+    ctx.upstream.answers['practice GET /v1/leads'] = { status: 403, body: denied };
+    const refused = await get('/api/firm/v1/onboarding');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toEqual(denied);
+
+    ctx.upstream.answers['practice GET /v1/leads'] = { status: 200, body: page([]) };
+    ctx.upstream.answers['work GET /v1/meetings'] = 'throw';
+    ctx.upstream.answers['compliance GET /v1/aml-files'] = {
+      status: 403,
+      body: denied,
+    };
+    const res = await get('/api/firm/v1/onboarding');
+    expect(res.statusCode).toBe(200);
+    const body = res.json<BoardBody>();
+    expect(body.partial).toEqual(['meetings']);
+    const keys = body.sections.map((s) => s.key);
+    expect(keys).not.toContain('aml-files');
+    expect(keys).toContain('leads');
+  });
+});

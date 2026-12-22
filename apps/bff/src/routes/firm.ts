@@ -121,6 +121,10 @@ function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
     return sendScreen(req, reply, await screens.search(callerOf(req), query.data.q));
   });
 
+  app.get('/api/firm/v1/onboarding', async (req, reply) =>
+    sendScreen(req, reply, await screens.onboarding(callerOf(req))),
+  );
+
   app.get('/api/firm/v1/clients/:id/overview', async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');

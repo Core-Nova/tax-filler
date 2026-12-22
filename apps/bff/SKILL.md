@@ -61,7 +61,7 @@ GET  /version                    → this BFF's {service, version, commit, built
 GET  /metrics                    → Prometheus text, no session, outside /api, not routed by the ingress or Kong (OP01; section "Metrics")
 POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 always (also when off), 400 for a non-template, 429 over the limit (OP03; section "Product analytics")
 
-/api/firm/v1/today|triage|planner|reports/{name}|search|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
+/api/firm/v1/today|triage|planner|reports/{name}|search|onboarding|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
@@ -669,6 +669,10 @@ Flag `accountant.client_approval_link`. Code: `routes/approvalLinks.ts`, `servic
   `my-time`, `invoices` (insights counts), `my-jobs`, `my-triage`; triage `new`, `assigned-to-me`, `snoozed`; planner
   `items`, `capacity` (ISO week to its Monday); reports `rows`, `totals`; overview `group`, `entities`, `people`, `facts`,
   `jobs`, `requests`, `invoices`. Search maps insights hit types to record types and answers `{items, partial?}`.
+- **Onboarding board** (`GET /api/firm/v1/onboarding`, `FirmScreenService.onboarding`, lists in `services/firmOnboarding.ts`):
+  one page (100) each of `leads` (the main read: practice's 404 while `firm.crm` is off, or 403, is the answer),
+  `prospects` (client groups `status=prospect`), `meetings`, `aml-files`, `proposals`, `intake-forms`, as labelled
+  envelopes. The app joins them by client id into the stages. Tests: `firmScreens.test.ts` ("onboarding board").
 - **Client rail** (AF50, `GET /api/firm/v1/clients/{id}/rail`, `services/firmRail.ts`, `FirmScreenService.clientRail`): one fan-out
   (2 s per call) for the at-a-glance rail beside every client tab: practice (client, assignment, engagements), compliance
   (AML file: status, rating = risk), billing (invoices) and work (jobs). The client read decides (404/403 unchanged); a failed

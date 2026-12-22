@@ -137,6 +137,7 @@ function MeetingFormCard({
   id,
   existing,
   day,
+  clientId = '',
   directory,
   mine,
   onDone,
@@ -146,6 +147,7 @@ function MeetingFormCard({
   id: string | null;
   existing: CalendarMeeting | null;
   day: string;
+  clientId?: string;
   directory: Directory;
   onDone: () => void;
   onClose: () => void;
@@ -154,7 +156,9 @@ function MeetingFormCard({
   const colors = useColors();
   const { errorText } = useI18n();
   const flow = useMeeting(id);
-  const [form, setForm] = useState<MeetingForm>(existing ? formOf(existing) : blankForm(day));
+  const [form, setForm] = useState<MeetingForm>(
+    existing ? formOf(existing) : blankForm(day, clientId),
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const { save } = flow;
   const submit = useCallback(async () => {
@@ -353,6 +357,7 @@ export function MeetingPanel({
         id={null}
         existing={null}
         day={panel.day}
+        {...(panel.clientId ? { clientId: panel.clientId } : {})}
         directory={directory}
         mine={mine}
         onDone={onDone}

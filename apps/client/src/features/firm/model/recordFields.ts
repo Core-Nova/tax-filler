@@ -103,6 +103,14 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
   'intake-forms': [
     { key: 'templateKey', label: label('Образец', 'Form'), kind: 'text', readOnly: true },
   ],
+  leads: [
+    { key: 'name', label: label('Име', 'Name'), kind: 'text' },
+    { key: 'contactName', label: label('Лице за контакт', 'Contact person'), kind: 'text' },
+    { key: 'email', label: label('Имейл', 'E-mail'), kind: 'text' },
+    { key: 'phone', label: label('Телефон', 'Phone'), kind: 'text' },
+    { key: 'nextStepOn', label: label('Следваща стъпка на', 'Next step on'), kind: 'date' },
+    { key: 'nextStep', label: label('Следваща стъпка', 'Next step'), kind: 'text' },
+  ],
   'extra-work': [
     { key: 'description', label: label('Описание', 'Description'), kind: 'text' },
     { key: 'workDate', label: label('Дата на работата', 'Work date'), kind: 'date' },

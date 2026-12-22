@@ -18,6 +18,7 @@ import {
 import type { FirmService, Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { fanOut, type PartLogger, type ScreenPart } from './fanOut.js';
+import { ONBOARDING_LIMIT, ONBOARDING_LISTS } from './firmOnboarding.js';
 import { railOf, railParts } from './firmRail.js';
 import { statusLabel, withLabels } from './records.js';
 import { JOBS_READ_LIMIT, jobRiskPart, orderJobsByRisk } from './todayRisk.js';
@@ -390,6 +391,24 @@ export class FirmScreenService {
       listPart('requests', 'work', 'requests', recent, language),
       listPart('invoices', 'billing', 'invoices', recent, language),
     ]);
+  }
+
+  /**
+   * The onboarding board (enquiry to active client): one page of each list in `ONBOARDING_LISTS`. The leads read
+   * decides (404 while `firm.crm` is off); the other lists degrade to `partial` or are left out when not readable.
+   */
+  async onboarding(caller: FirmCaller): Promise<ScreenOutcome<Screen>> {
+    const parts = ONBOARDING_LISTS.map((list, index) => ({
+      ...listPart(
+        list.key,
+        list.service,
+        list.type,
+        { status: list.status, limit: ONBOARDING_LIMIT },
+        caller.language,
+      ),
+      ...(index === 0 ? { primary: true } : {}),
+    }));
+    return this.screen(caller.token, parts);
   }
 
   /** The at-a-glance rail of a client page (AF50): the client read decides, a failed part is named in `partial`. */

@@ -90,6 +90,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/calendar/meetings/{id}/cancel` | `meeting.write` | not compared |
 | POST | `/api/firm/v1/calendar/meetings/{id}/response` | `job.read` | not compared |
 | GET | `/api/firm/v1/search` | `firm.read`; insights-service filters every hit by firm and the client_access projection. | not compared |
+| GET | `/api/firm/v1/onboarding` | `client.read`; Each list is read with the caller's own token; the services filter by firm and client access. | not compared |
 | GET | `/api/firm/v1/clients/{id}/overview` | `client.read` | not compared |
 | GET | `/api/firm/v1/clients/{id}/chat` | `mail.read`; conversation-service decides (`mail.read` on the client; a restricted client is its 404); the BFF forwards the token and relays problems unchanged. | not compared |
 | POST | `/api/firm/v1/clients/{id}/chat/read` | `mail.read`; conversation-service decides (`mail.read` on the client); the BFF forwards the token and relays problems unchanged. | not compared |

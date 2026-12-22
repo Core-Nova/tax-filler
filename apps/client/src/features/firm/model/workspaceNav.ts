@@ -21,6 +21,7 @@ export interface NavGroup {
 const PERMISSION: Record<string, string> = {
   pipelines: 'job.read',
   engagements: 'client.read',
+  onboarding: 'client.read',
   reports: 'report.read',
   proposals: 'client.read',
   planner: 'report.read',
@@ -42,6 +43,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { key: 'clients', label: 'firm.tab.clients' },
       { key: 'leads', label: 'firm.leads.title' },
+      { key: 'onboarding', label: 'firm.onb.title' },
       { key: 'documents', label: 'firm.doc.title' },
       { key: 'engagements', label: 'firm.eng.title' },
     ],

@@ -248,14 +248,17 @@ export function ProposalFormView({
   clients,
   services,
   onSubmit,
+  initialClient = '',
 }: {
   busy: boolean;
   clients: Choice[];
   services: Choice[];
   onSubmit: (clientId: string, body: Record<string, unknown>) => Promise<boolean>;
+  /** The client group already chosen (the onboarding board drafts for one). */
+  initialClient?: string;
 }) {
   const copyOf = useCopy();
-  const [clientId, setClientId] = useState('');
+  const [clientId, setClientId] = useState(initialClient);
   const [form, setForm] = useState<ProposalForm>(PROPOSAL_START);
   const [shown, setShown] = useState(false);
   const problem = shown ? proposalProblem(form) : null;

@@ -562,6 +562,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The onboarding board: enquiries with their meetings, AML files, proposals and intake forms
+         * @description One page (at most 100) of each list the board joins by client id in the app: `leads` (practice-service, flag
+         *     `firm.crm`; this read decides, so its 404 while the flag is off and its 403 are the answer, unchanged),
+         *     `prospects` (client groups in status `prospect`), `meetings` (work-service), `aml-files` (compliance-service),
+         *     `proposals` and `intake-forms` (practice-service). Items are labelled record envelopes, as in the record lists.
+         *     A list the member may not read is left out; one whose service does not answer is named in `partial`.
+         */
+        get: operations["firmOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/clients/{id}/overview": {
         parameters: {
             query?: never;
@@ -6991,6 +7015,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmOnboarding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The screen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Screen"];
                 };
             };
             401: components["responses"]["Problem"];

@@ -94,7 +94,8 @@ function ServicesTab({ manage }: { manage: boolean }) {
   );
 }
 
-function serviceChoices(items: ReturnType<typeof itemsOfLoad>) {
+/** The services of the catalogue as choices of a proposal line (key and name). */
+export function serviceChoices(items: ReturnType<typeof itemsOfLoad>) {
   return items.map((s) => ({
     value: String((s.data as { key?: string }).key ?? ''),
     label: titleOf(s),
