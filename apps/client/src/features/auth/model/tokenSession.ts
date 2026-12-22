@@ -35,10 +35,13 @@ export class TokenSession {
     this.now = deps.now ?? Date.now;
   }
 
-  /** Opens the sign-in page. True when signed in; false when the person closed it. Errors are thrown. */
-  async signIn(): Promise<boolean> {
+  /**
+   * Opens the sign-in page, in [uiLocales] (the app's language, OIDC `ui_locales`) when given. True when signed in; false
+   * when the person closed it. Errors are thrown.
+   */
+  async signIn(uiLocales?: string): Promise<boolean> {
     const { oauth, settings } = this.deps;
-    const grant = await oauth.authorize(settings);
+    const grant = await oauth.authorize(uiLocales ? { ...settings, uiLocales } : settings);
     if (!grant) return false;
     const tokens = await oauth.exchange(settings, grant.code, grant.codeVerifier);
     await this.keep(tokens);

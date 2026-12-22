@@ -432,6 +432,14 @@ paths:
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: starts the sign-in redirect'
+      parameters:
+        - name: ui_locales
+          in: query
+          required: false
+          description: >-
+            The app's language, passed on to the authorize request as OIDC `ui_locales` so the sign-in page opens in
+            it. A value other than `bg` or `en` is left out (the sign-in page then follows Accept-Language).
+          schema: { type: string, maxLength: 35 }
       responses:
         '302': { description: Redirect to the authorize endpoint }
         '404': { $ref: '#/components/responses/Problem' }

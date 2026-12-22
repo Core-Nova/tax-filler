@@ -227,6 +227,8 @@ export interface OAuthSettings {
   /** The app's own scheme: `taxfiller://auth/callback` (registered exactly at identity). */
   redirectUri: string;
   scopes: readonly string[];
+  /** OIDC `ui_locales`: the app's language (`bg`, `en`), so identity's sign-in page opens in it. */
+  uiLocales?: string;
 }
 
 /** identity refused the grant (`invalid_grant`: the refresh token is spent, revoked or replayed). */

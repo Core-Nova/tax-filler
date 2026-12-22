@@ -23,7 +23,8 @@ export interface Identity {
 
 /** What the BFF needs from the identity provider. An interface so tests can substitute it. */
 export interface OidcClient {
-  authorizeUrl(state: string, challenge: string): string;
+  /** `uiLocales`: OIDC `ui_locales`, the app's language, so identity's sign-in page opens in it. */
+  authorizeUrl(state: string, challenge: string, uiLocales?: string): string;
   exchangeCode(code: string, verifier: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<TokenSet>;
   verifyAccessToken(token: string): Promise<Identity>;
@@ -51,6 +52,16 @@ export interface OidcClient {
 export interface RegisterAcceptance {
   acceptTerms: boolean;
   channel: 'web' | 'app';
+}
+
+/** The languages identity's sign-in page speaks; any other `ui_locales` value is not passed on. */
+const SIGN_IN_LANGUAGES = new Set(['bg', 'en']);
+
+/** The app's language for `ui_locales` from a query value (`bg`, `en`, `en-GB`), or undefined when it is none of them. */
+export function signInLanguage(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const language = value.trim().split(/[\s-]/)[0]?.toLowerCase() ?? '';
+  return SIGN_IN_LANGUAGES.has(language) ? language : undefined;
 }
 
 export function newPkce(): { verifier: string; challenge: string } {
@@ -116,7 +127,7 @@ export class HttpOidcClient implements OidcClient {
     this.redirectUri = this.settings.redirectUri;
   }
 
-  authorizeUrl(state: string, challenge: string): string {
+  authorizeUrl(state: string, challenge: string, uiLocales?: string): string {
     const url = new URL('/oauth2/authorize', this.config.IDENTITY_ISSUER);
     url.search = new URLSearchParams({
       response_type: 'code',
@@ -126,6 +137,7 @@ export class HttpOidcClient implements OidcClient {
       state,
       code_challenge: challenge,
       code_challenge_method: 'S256',
+      ...(uiLocales ? { ui_locales: uiLocales } : {}),
     }).toString();
     return url.toString();
   }

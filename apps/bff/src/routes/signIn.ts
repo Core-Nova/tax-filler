@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type AppContext, destroySession, safeEqual } from '../appShared.js';
 import { sessionCookieName } from '../config.js';
 import { consentChannel } from '../models/account.js';
-import { newPkce } from '../oidc.js';
+import { newPkce, signInLanguage } from '../oidc.js';
 import { type Session, randomId } from '../session.js';
 import { describeMe } from '../services/bootstrap.js';
 import { problem } from './problem.js';
@@ -21,7 +21,7 @@ const Register = z.object({
 
 const VerifyEmail = z.object({ token: z.string().min(1).max(200) });
 
-async function login(ctx: AppContext, reply: FastifyReply) {
+async function login(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
   const { store, oidc, now, cookieOptions } = ctx;
   const state = randomId(24);
   const { verifier, challenge } = newPkce();
@@ -32,7 +32,9 @@ async function login(ctx: AppContext, reply: FastifyReply) {
     path: '/api/v1/auth',
     maxAge: LOGIN_TTL_SECONDS,
   });
-  return reply.redirect(oidc.authorizeUrl(state, challenge));
+  // the app's language goes on as OIDC ui_locales, so the sign-in page opens in it
+  const uiLocales = signInLanguage((req.query as { ui_locales?: unknown }).ui_locales);
+  return reply.redirect(oidc.authorizeUrl(state, challenge, uiLocales));
 }
 
 /** Exchanges the code for tokens and builds the new session; throws when the code or token is refused. */
@@ -149,7 +151,7 @@ async function me(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
 /** Sign-in, sign-out, registration, e-mail verification and `GET /api/v1/me`. */
 export function registerSignInRoutes(ctx: AppContext): void {
   const { app } = ctx;
-  app.get('/api/v1/auth/login', async (_req, reply) => login(ctx, reply));
+  app.get('/api/v1/auth/login', async (req, reply) => login(ctx, req, reply));
   app.get('/api/v1/auth/callback', async (req, reply) => callback(ctx, req, reply));
   app.post('/api/v1/auth/logout', async (req, reply) => logout(ctx, req, reply));
   app.post('/api/v1/auth/register', async (req, reply) => register(ctx, req, reply));

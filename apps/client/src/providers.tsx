@@ -137,17 +137,19 @@ const BFF_URL = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:8080';
 function startSignIn(
   native: TokenSession | null,
   api: Api,
+  lang: Language,
   reload: () => Promise<void>,
   onError: () => void,
 ): void {
+  // the sign-in page opens in the app's language (OIDC ui_locales)
   if (native) {
     native
-      .signIn()
+      .signIn(lang)
       .then((signedIn) => (signedIn ? reload() : undefined))
       .catch(onError);
     return;
   }
-  if (Platform.OS === 'web') window.location.assign(api.loginUrl);
+  if (Platform.OS === 'web') window.location.assign(api.loginUrl(lang));
 }
 
 /** Ends the session: a phone revokes its refresh token at identity and empties the keystore; the web ends the BFF session. */
@@ -324,19 +326,19 @@ export function Providers({ children }: { children: ReactNode }) {
 
   useDefaultJurisdiction(api, queries, flagUser, selectCountry);
 
+  const signInFailed = useCallback(() => active.current && setState({ status: 'error' }), []);
   const auth = useMemo<Auth>(
     () => ({
       state,
       api,
       reload,
-      signIn: () =>
-        startSignIn(native, api, reload, () => active.current && setState({ status: 'error' })),
+      signIn: () => startSignIn(native, api, lang, reload, signInFailed),
       signOut: async () => {
         await endSession(native, api, queries);
         if (active.current) setState({ status: 'signedOut' });
       },
     }),
-    [state, api, reload, native, queries],
+    [state, api, reload, native, queries, lang, signInFailed],
   );
 
   return (

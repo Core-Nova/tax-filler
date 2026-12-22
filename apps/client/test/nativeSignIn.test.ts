@@ -99,6 +99,17 @@ describe('TokenSession', () => {
     expect(await session.accessToken()).toBe('access-1');
   });
 
+  it("passes the app's language to the sign-in page", async () => {
+    const { identity, session } = setup();
+    const seen: unknown[] = [];
+    identity.authorize = (s?: unknown) => {
+      seen.push(s);
+      return Promise.resolve({ code: 'code-1', codeVerifier: 'verifier-1' });
+    };
+    await session.signIn('en');
+    expect(seen[0]).toMatchObject({ clientId: NATIVE_CLIENT_ID, uiLocales: 'en' });
+  });
+
   it('a closed browser leaves the person signed out', async () => {
     const { identity, storage, session } = setup();
     identity.cancel = true;
@@ -247,6 +258,14 @@ function bearerApi(tokens: string[]) {
   return { api, seen, bearer };
 }
 
+describe('the web sign-in start', () => {
+  it("carries the app's language to the BFF as ui_locales", () => {
+    const api = new Api({ baseUrl: 'http://bff.test' });
+    expect(api.loginUrl('bg')).toBe('http://bff.test/api/v1/auth/login?ui_locales=bg');
+    expect(api.loginUrl()).toBe('http://bff.test/api/v1/auth/login');
+  });
+});
+
 describe('Api with a bearer source', () => {
   it('sends the token, never a cookie or a CSRF token', async () => {
     const { api, seen } = bearerApi(['good']);
@@ -318,6 +337,14 @@ describe('the native OAuth adapter (expo-auth-session replaced)', () => {
       responseType: 'code',
     });
     expect(requests[0]).not.toHaveProperty('clientSecret');
+  });
+
+  it("sends the app's language as ui_locales, and nothing extra without one", async () => {
+    const { requests, oauth } = fakeModule({ type: 'success', params: { code: 'c1' } });
+    await oauth.authorize({ ...settings, uiLocales: 'bg' });
+    expect(requests[0]).toMatchObject({ extraParams: { ui_locales: 'bg' } });
+    await oauth.authorize(settings);
+    expect(requests[1]).not.toHaveProperty('extraParams');
   });
 
   it('a dismissed or failed browser gives null', async () => {

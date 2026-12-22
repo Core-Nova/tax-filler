@@ -1,6 +1,8 @@
 package bg.taxfiller.identity.controller
 
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpSession
+import org.springframework.security.web.savedrequest.SavedRequest
 import org.springframework.stereotype.Component
 import java.util.Locale
 
@@ -18,8 +20,14 @@ enum class PageLang(
 }
 
 /**
- * Picks the language of a page: `?lang=` (remembered in the session, so the redirects and posts of one sign-in keep it),
- * then the remembered choice, then Accept-Language, then the configured default.
+ * Picks the language of a page, first match wins:
+ * 1. an explicit choice on the page (`?lang=`, the BG/EN switch), remembered in the session so the redirects and posts of
+ *    one sign-in keep it;
+ * 2. the OIDC `ui_locales` of the authorization request that sent the browser here (the language the app is in), read
+ *    from the request Spring Security saved before the redirect to `/login`, and kept in the session for the pages that
+ *    follow it (the code step) after the saved request is used up;
+ * 3. Accept-Language;
+ * 4. the configured default (Bulgarian).
  */
 @Component
 class PageLanguages(
@@ -32,7 +40,24 @@ class PageLanguages(
             request.getSession(true).setAttribute(ATTRIBUTE, it)
             return it
         }
-        (request.getSession(false)?.getAttribute(ATTRIBUTE) as? PageLang)?.let { return it }
+        val session = request.getSession(false)
+        (session?.getAttribute(ATTRIBUTE) as? PageLang)?.let { return it }
+        appLanguage(session)?.let { return it }
+        return fromHeader(request)
+    }
+
+    /** The app's language from `ui_locales` (space-separated, preferred first) of the saved authorization request. */
+    private fun appLanguage(session: HttpSession?): PageLang? {
+        if (session == null) return null
+        val saved = session.getAttribute(SAVED_REQUEST) as? SavedRequest
+        // the saved request is the newest authorization request: it alone says what the app asks for now
+        if (saved == null) return session.getAttribute(APP_ATTRIBUTE) as? PageLang
+        val asked = saved.getParameterValues(UI_LOCALES)?.firstOrNull()?.let(::firstSupported)
+        if (asked == null) session.removeAttribute(APP_ATTRIBUTE) else session.setAttribute(APP_ATTRIBUTE, asked)
+        return asked
+    }
+
+    private fun fromHeader(request: HttpServletRequest): PageLang {
         // without the header the container reports the server's own locale, which says nothing about the visitor
         if (request.getHeader("Accept-Language").isNullOrBlank()) return default
         return request.locales
@@ -43,7 +68,23 @@ class PageLanguages(
 
     companion object {
         const val PARAM = "lang"
+
+        /** The OIDC authorization request parameter (OpenID Connect Core 1.0, 3.1.2.1). */
+        const val UI_LOCALES = "ui_locales"
         private const val ATTRIBUTE = "taxfiller.page.lang"
+        private const val APP_ATTRIBUTE = "taxfiller.page.app-lang"
+
+        /** Where `HttpSessionRequestCache` keeps the request it saved (its default attribute name). */
+        private const val SAVED_REQUEST = "SPRING_SECURITY_SAVED_REQUEST"
+
+        /** The first supported language of a `ui_locales` value such as `bg-BG en`; null when none is supported. */
+        fun firstSupported(uiLocales: String): PageLang? =
+            uiLocales
+                .split(' ')
+                .asSequence()
+                .filter { it.isNotBlank() }
+                .mapNotNull { PageLang.of(Locale.forLanguageTag(it).language) }
+                .firstOrNull()
     }
 }
 

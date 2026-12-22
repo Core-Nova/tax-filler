@@ -58,6 +58,7 @@ export function createNativeOAuth(load: () => AuthSessionModule = authSession): 
         responseType: AuthSession.ResponseType.Code,
         usePKCE: true,
         codeChallengeMethod: AuthSession.CodeChallengeMethod.S256,
+        ...(settings.uiLocales ? { extraParams: { ui_locales: settings.uiLocales } } : {}),
       });
       const result = await request.promptAsync(endpoints(settings));
       if (result.type !== 'success') return null;

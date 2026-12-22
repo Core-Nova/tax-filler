@@ -146,8 +146,10 @@ export class Api {
     return `${this.options.baseUrl}${path}`;
   }
 
-  get loginUrl(): string {
-    return `${this.options.baseUrl}/api/v1/auth/login`;
+  /** The BFF's sign-in start; [lang] (the app's language) becomes `ui_locales`, so the sign-in page opens in it. */
+  loginUrl(lang?: string): string {
+    const base = `${this.options.baseUrl}/api/v1/auth/login`;
+    return lang ? `${base}?${new URLSearchParams({ ui_locales: lang }).toString()}` : base;
   }
 
   /** Returns the signed-in user, or null when nobody is signed in. */

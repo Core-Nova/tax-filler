@@ -16,8 +16,9 @@ export class FakeOidc implements OidcClient {
   exchanges: { code: string; verifier: string }[] = [];
   refreshes = 0;
   failRefresh = false;
-  authorizeUrl(state: string, challenge: string) {
-    return `http://identity.test/oauth2/authorize?state=${state}&code_challenge=${challenge}`;
+  authorizeUrl(state: string, challenge: string, uiLocales?: string) {
+    const locales = uiLocales ? `&ui_locales=${uiLocales}` : '';
+    return `http://identity.test/oauth2/authorize?state=${state}&code_challenge=${challenge}${locales}`;
   }
   async exchangeCode(code: string, verifier: string): Promise<TokenSet> {
     this.exchanges.push({ code, verifier });

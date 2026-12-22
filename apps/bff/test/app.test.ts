@@ -31,6 +31,20 @@ function defineSignInTests(h: AppHarness) {
     expect(c.path).toBe('/api/v1/auth');
   });
 
+  it("login passes the app's language on as ui_locales, and only bg or en", async () => {
+    const cases: [string, string | null][] = [
+      ['?ui_locales=bg', 'bg'],
+      ['?ui_locales=en-GB', 'en'],
+      ['?ui_locales=de', null],
+      ['', null],
+    ];
+    for (const [query, expected] of cases) {
+      const res = await h.app.inject({ method: 'GET', url: `/api/v1/auth/login${query}` });
+      const location = new URL(res.headers.location as string);
+      expect(location.searchParams.get('ui_locales')).toBe(expected);
+    }
+  });
+
   it('callback creates a session cookie that scripts cannot read', async () => {
     const { cb } = await h.signIn();
     expect(cb.statusCode).toBe(302);

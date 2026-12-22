@@ -1,5 +1,7 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.identity.controller.PageLang
+import bg.taxfiller.identity.controller.PageLanguages
 import bg.taxfiller.identity.event.LoginAttemptListener
 import bg.taxfiller.identity.model.Base32
 import bg.taxfiller.identity.model.NO_PASSWORD
@@ -19,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.web.util.UriComponentsBuilder
 
 /** D20: the identity-owned sign-in, sign-out and second-step pages and their shared stylesheet. */
 class LoginPagesTest : IdentityTestBase() {
@@ -118,6 +121,66 @@ class LoginPagesTest : IdentityTestBase() {
         page("/login?lang=en", acceptLanguage = "bg", session = session) shouldContain "<html lang=\"en\">"
         page("/login", acceptLanguage = "bg", session = session) shouldContain "Create an account"
         page("/login?lang=bg", session = session) shouldContain "Забравена парола?"
+    }
+
+    /** Starts a BFF authorization in [session] (as the app does), so `/login` follows a saved authorization request. */
+    private fun authorize(
+        session: MockHttpSession,
+        uiLocales: String?,
+    ) {
+        val url =
+            UriComponentsBuilder
+                .fromPath("/oauth2/authorize")
+                .queryParam("response_type", "code")
+                .queryParam("client_id", props.clients.bff.id)
+                .queryParam(
+                    "redirect_uri",
+                    props.clients.bff.redirectUris
+                        .first(),
+                ).queryParam("scope", "openid")
+                .queryParam("state", "s")
+                .queryParam("code_challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+                .queryParam("code_challenge_method", "S256")
+                .apply { uiLocales?.let { queryParam("ui_locales", it) } }
+                .build()
+                .toUriString()
+        mvc
+            .get(url) {
+                this.session = session
+                accept = MediaType.TEXT_HTML
+            }.andExpect { status { is3xxRedirection() } }
+    }
+
+    @Test
+    fun `ui_locales of the authorization request beats Accept-Language, and the page switch beats both`() {
+        val session = MockHttpSession()
+        authorize(session, "bg")
+        page("/login", acceptLanguage = "en-US,en;q=0.9", session = session) shouldContain "<html lang=\"bg\">"
+        // the page switch is an explicit choice: it wins over the app's language and stays
+        page("/login?lang=en", session = session) shouldContain "<html lang=\"en\">"
+        authorize(session, "bg")
+        page("/login", acceptLanguage = "bg", session = session) shouldContain "<html lang=\"en\">"
+
+        val english = MockHttpSession()
+        authorize(english, "en-GB bg")
+        page("/login", acceptLanguage = "bg", session = english) shouldContain "Forgot your password?"
+        page("/logout", acceptLanguage = "bg", session = english) shouldContain "<html lang=\"en\">"
+
+        // no or an unsupported ui_locales falls back to Accept-Language, then to Bulgarian
+        val none = MockHttpSession()
+        authorize(none, "de")
+        page("/login", acceptLanguage = "en", session = none) shouldContain "<html lang=\"en\">"
+        authorize(none, null)
+        page("/login", session = none) shouldContain "<html lang=\"bg\">"
+    }
+
+    @Test
+    fun `a ui_locales value names the first supported language`() {
+        PageLanguages.firstSupported("bg") shouldBe PageLang.BG
+        PageLanguages.firstSupported("en-US bg") shouldBe PageLang.EN
+        PageLanguages.firstSupported("de  BG-bg") shouldBe PageLang.BG
+        PageLanguages.firstSupported("de fr") shouldBe null
+        PageLanguages.firstSupported("") shouldBe null
     }
 
     @Test
