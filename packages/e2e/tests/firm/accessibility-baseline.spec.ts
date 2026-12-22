@@ -5,6 +5,7 @@ import { expectAccessible } from '../a11y';
 import { APP_ORIGIN_RE, APP_URL, LOGIN_START_URL } from '../env';
 import { type Account, uiSignIn } from './identity';
 import { type Firm, type Practice, makeFirm, makePractice } from './world';
+import { v2World, signInAs } from './v2-world';
 
 /**
  * AF47, the accessibility baseline of the firm and the portal: axe-core (WCAG 2.2 A and AA, no rule switched off, through
@@ -94,9 +95,8 @@ test.describe('firm member', () => {
       await signIn(page, firm.members.partner.account);
       for (const [path, name] of FIRM_SCREENS) {
         await page.goto(`${APP_URL}${path}`);
-        await expect(page.getByTestId('firm-title').or(page.getByTestId('today-list'))).toBeVisible(
-          LOADED,
-        );
+        // the Today screen shows both its title and its list, so the title alone is the "loaded" signal
+        await expect(page.getByTestId('firm-title')).toBeVisible(LOADED);
         await expectBaseline(page, `firm ${name}`);
       }
     },
@@ -144,7 +144,7 @@ test.describe('firm member', () => {
   );
 
   test(
-    'a record sheet closes on Esc and gives focus back to the row (desktop frame)',
+    'a record sheet closes on Esc and gives focus back to the card (desktop frame)',
     A11Y,
     async ({ page }, testInfo) => {
       test.skip(
@@ -152,22 +152,20 @@ test.describe('firm member', () => {
         'the side sheet is part of the wide web frame',
       );
       test.setTimeout(SLOW);
-      const { firm } = await worldOf(testInfo.project.name);
-      await signIn(page, firm.members.partner.account);
-      await page.goto(`${APP_URL}/firm/clients`);
-      const row = page.locator('[data-testid^="row-"]').first();
-      await expect(row).toBeVisible(LOADED);
-      await row.focus();
-      await page.keyboard.press('Enter'); // Enter opens a focused row
+      // the sheet opens from a pipeline card (not from a client row) and needs the pinned flag firm.workspace_frame
+      const { firm, jobs } = await v2World(testInfo.project.name);
+      await signInAs(page, firm.members.partner.account);
+      await page.goto(`${APP_URL}/firm/pipelines`);
+      const opener = page.getByTestId(`open-${(jobs[0] as { id: string }).id}`);
+      await expect(opener).toBeVisible(LOADED);
+      await opener.focus();
+      await page.keyboard.press('Enter');
       const sheet = page.getByTestId('record-sheet');
-      test.skip(
-        !(await sheet.isVisible({ timeout: 10_000 }).catch(() => false)),
-        'flag firm.workspace_frame is off',
-      );
+      await expect(sheet).toBeVisible(LOADED);
       await expectAccessible(page, 'firm record sheet');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
-      await expect(row).toBeFocused();
+      await expect(opener).toBeFocused();
     },
   );
 });
