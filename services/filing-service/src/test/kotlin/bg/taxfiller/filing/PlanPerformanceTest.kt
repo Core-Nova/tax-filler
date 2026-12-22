@@ -94,6 +94,9 @@ class PlanPerformanceTest : StatusTestBase() {
         return PlanPerformanceSender(due, recorder, clock, PlanPerformanceSettings(baseBackoffSeconds = 30))
     }
 
+    // test-quality: allow-clock the move to prepared stamps the row with the application's real clock, so the sender's fake clock starts just after it
+    private fun justAfterPreparation(): Instant = Instant.now().plusSeconds(1)
+
     private fun prepared(owner: String): UUID {
         val case = completeCase(owner)
         transition(case.id, bearer(owner), "ready_for_review").andExpect { status { isOk() } }
@@ -119,7 +122,7 @@ class PlanPerformanceTest : StatusTestBase() {
         row(caseId)["outcome"] shouldBe null
         callsFor(owner).shouldBeEmpty()
 
-        sender(FakeClock(Instant.now().plusSeconds(1))).runOnce()
+        sender(FakeClock(justAfterPreparation())).runOnce()
         row(caseId)["outcome"] shouldBe PlanPerformanceSender.OUTCOME_SENT
         val body = callsFor(owner).single().second
         body["taxYear"].asInt() shouldBe cases.find(caseId)!!.taxYear
@@ -134,7 +137,7 @@ class PlanPerformanceTest : StatusTestBase() {
         val caseId = prepared(owner)
         statusOf(caseId) shouldBe "prepared"
 
-        val clock = FakeClock(Instant.now().plusSeconds(1))
+        val clock = FakeClock(justAfterPreparation())
         val sender = sender(clock)
         sender.runOnce()
         row(caseId)["attempts"] shouldBe 1
@@ -153,7 +156,7 @@ class PlanPerformanceTest : StatusTestBase() {
     fun `preparing the same return again keeps one row and sends it again, and billing's 404 closes it as not taken`() {
         val owner = user()
         val caseId = prepared(owner)
-        val clock = FakeClock(Instant.now().plusSeconds(1))
+        val clock = FakeClock(justAfterPreparation())
         sender(clock).runOnce()
         row(caseId)["outcome"] shouldBe PlanPerformanceSender.OUTCOME_SENT
 

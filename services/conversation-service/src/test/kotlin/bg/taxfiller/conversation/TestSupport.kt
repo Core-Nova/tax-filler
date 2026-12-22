@@ -151,6 +151,7 @@ class FakeMailSender : MailSender {
 
     override fun send(mail: OutgoingMail): String {
         if (failing) throw MailUnavailableException()
+        // test-quality: allow-sleep a slow mail server is the situation under test: concurrent senders must overlap inside the hand-over
         if (delayMs > 0) Thread.sleep(delayMs)
         sent += mail
         check(!failAfterAccept) { "failed after the server accepted the mail" }
