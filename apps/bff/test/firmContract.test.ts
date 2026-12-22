@@ -14,6 +14,8 @@ import { ChatStateService } from '../src/services/chatState.js';
 import { ClientAccessCheck, PortalChatAccess } from '../src/services/eventAccess.js';
 import { FirmEventHub } from '../src/services/firmEvents.js';
 import { PortalService } from '../src/services/portal.js';
+import { registerQuestionnaireRoutes } from '../src/routes/questionnaire.js';
+import { QuestionnaireService } from '../src/services/questionnaire.js';
 
 const CONTRACT = new URL('../../../contracts/openapi/bff-firm.yaml', import.meta.url);
 
@@ -63,6 +65,14 @@ async function servedFirmRoutes(): Promise<string[]> {
         hub: new FirmEventHub(new PortalChatAccess(), { bufferSize: 1, bufferMs: 1 }),
       },
     },
+  );
+  registerQuestionnaireRoutes(
+    app,
+    new QuestionnaireService(
+      unused,
+      { exchange: () => Promise.resolve({ status: 400, body: {} }) },
+      { enabled: () => Promise.resolve(false) },
+    ),
   );
   await app.ready();
   await app.close();

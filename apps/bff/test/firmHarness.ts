@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { Deps } from '../src/appDeps.js';
 import type { RecordCall, RecordUpstream } from '../src/clients/records.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { FirmService } from '../src/models/records.js';
@@ -135,6 +136,8 @@ export async function firmApp(
   accessToken = memberToken,
   timeoutMs = 2000,
   actionUrls?: ActionUrlPolicy,
+  /** More dependencies built on the fake services (AF57: the questionnaire), or overrides such as `config`. */
+  extra: (upstream: FakeFirmUpstream) => Partial<Deps> = () => ({}),
 ): Promise<FirmApp> {
   const store = new MemorySessionStore(now);
   await store.set(
@@ -190,6 +193,7 @@ export async function firmApp(
       chat: new ChatStateService(upstream, timeoutMs),
       events: { hub: portalHub, heartbeatMs: 50, now },
     },
+    ...extra(upstream),
   });
   return { app, upstream, store, portalAccess, hub, portalHub };
 }

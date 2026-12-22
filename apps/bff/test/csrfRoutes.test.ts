@@ -98,6 +98,7 @@ beforeAll(async () => {
     workspaces: unused(),
     handoff: unused(),
     portal: unused(),
+    questionnaire: unused(),
     now: () => NOW,
   };
   app = await buildApp(deps);

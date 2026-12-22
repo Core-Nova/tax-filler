@@ -108,6 +108,10 @@ const UNAVAILABLE_CODES = new Set([
   'identity_unavailable',
   'address_unavailable',
   'text_settings_unavailable',
+  // AF57: filing-service opening a firm's client's case (her data key, identity's grants, the pack registry)
+  'keys_unavailable',
+  'grants_unavailable',
+  'engine_unavailable',
 ]);
 
 /**

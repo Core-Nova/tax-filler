@@ -44,6 +44,7 @@ import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerPublicBrandingRoute } from './routes/portalBranding.js';
 import { registerPortalInviteRoutes } from './routes/portalInvite.js';
+import { registerQuestionnaireRoutes } from './routes/questionnaire.js';
 import { registerSignInRoutes } from './routes/signIn.js';
 import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
@@ -120,6 +121,8 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.plans) registerPlanRoutes(app, deps.plans);
   if (deps.approvalLinks) registerApprovalLinkRoutes(app, deps.approvalLinks);
   if (deps.portal) registerPortalRoutes(app, deps.portal, deps.portalLive);
+  // after both gates (firm and portal): AF57
+  if (deps.portal && deps.questionnaire) registerQuestionnaireRoutes(app, deps.questionnaire);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   registerBootstrapRoute(

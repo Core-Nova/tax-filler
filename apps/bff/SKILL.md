@@ -845,6 +845,20 @@ added when the list does not answer or lacks the line: the file then goes to sor
   one of the contact's client groups, read from the access projection when the stream opens; a changed access takes
   effect at the next reconnect (at most the token's 15 minutes). Kong and the Ingress route `/api/portal/v1/events`
   like the firm stream. Tests: `test/liveChat.test.ts`, `test/integration/firmEventStream.test.ts`.
+- **Questionnaire (AF57, flag `portal.questionnaire`, read per caller through the flag client; off: 404 `not_found`
+  before any call).** `routes/questionnaire.ts`, `services/questionnaire.ts`, `models/questionnaire.ts` (dep
+  `questionnaire`, registered after the firm and portal gates). Portal, her own token only: `POST /return/start` (filing
+  `POST /v1/cases/firm-client` with the token's firm and her client group; `case_exists` answers 200 with that case; no
+  country: tax-engine's registry default), `GET /return/progress`, `GET /return/interview` (`at` dropped when not a key),
+  `PUT /return/answers/{key}` (`If-Match`), `GET /return/review` (answers by section with the year's pack texts from
+  tax-engine; untitled without the pack) and `POST /return/submit`; her case is found in filing's `GET /v1/cases` by
+  `firmId` and `firmClientId` (none: 404 `questionnaire_not_started`). filing-service decides the lock: 409
+  `answers_locked` with `reason` passes on unchanged, as do 403s and `grant_required`. Firm: `GET
+  /api/firm/v1/clients/{id}/questionnaire` reads the client (practice decides), its portal accounts, a live firm grant
+  one of them gave (identity `held`), then her case only with the member's token exchanged under that grant (404
+  `questionnaire_not_found` otherwise). No answer value is logged (`cache-control: no-store`). Not done: the BFF cannot
+  give the firm grant for her (identity has no in-person route for it yet), so start relies on filing's
+  `grant_required`. Tests: `test/questionnaire.test.ts`.
 - **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
 

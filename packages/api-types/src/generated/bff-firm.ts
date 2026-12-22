@@ -667,6 +667,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/clients/{id}/questionnaire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client's questionnaire for the firm: progress by section and her answers, read only (AF57)
+         * @description Flag `portal.questionnaire` (off: 404 `not_found`). The member's own token reads the client (practice
+         *     `GET /v1/clients/{id}`; a refusal is the answer) and the client's portal accesses (`GET /v1/portal-access?client=`,
+         *     the contacts' accounts), then identity `GET /v1/delegations` (`held`): a live firm grant (`granteeKind firm`,
+         *     this firm, `active`, not ended) one of those accounts gave. The member's token is exchanged under that grant
+         *     (RFC 8693, `act.sub` = the member) and only that token reads filing-service: her case of this client
+         *     (`firmClientId`), its progress and answers; texts from the year's rule pack (tax-engine). No grant, or no
+         *     case: 404 `questionnaire_not_found`. Never read with the member's own token; filing-service records the
+         *     delegate's read on `act`. `no-store`; nothing of the answers is logged.
+         */
+        get: operations["firmClientQuestionnaire"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/events": {
         parameters: {
             query?: never;
@@ -2286,6 +2313,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/v1/return/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the questionnaire for the firm (AF57)
+         * @description Flag `portal.questionnaire` (off: 404 `not_found`). She starts it on the screen that says what the firm will see.
+         *     filing-service `POST /v1/cases/firm-client` with her own token (`firmId` from the token, `clientId` her client
+         *     group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it.
+         *     filing-service checks for a live firm grant of the year (409 `grant_required`; identity-service offers no route
+         *     yet for her to give one in person, so the sharing has to exist before she starts). `country` absent: the
+         *     default country of tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering
+         *     is 503 `engine_unavailable`. The BFF never assumes a country.
+         */
+        post: operations["portalQuestionnaireStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her questionnaire's progress by section (AF57)
+         * @description Flag `portal.questionnaire` (off: 404 `not_found`). Her firm case of the year (`year` absent: the newest one)
+         *     from filing-service `GET /v1/cases`, then `GET /v1/cases/{id}/progress`. No case yet: 404
+         *     `questionnaire_not_started`. No answer value is in it.
+         */
+        get: operations["portalQuestionnaireProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The current question of her questionnaire (AF57)
+         * @description Flag `portal.questionnaire`. filing-service `GET /v1/cases/{id}/interview` of her firm case, with her token; the
+         *     answer is the self-filing interview's (`InterviewResponse` of bff.yaml, contracts/questions/README.md), so
+         *     Back is `at` = `step.previous`. No case yet: 404 `questionnaire_not_started`.
+         */
+        get: operations["portalQuestionnaireInterview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/answers/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one answer of her questionnaire (AF57)
+         * @description Flag `portal.questionnaire`. filing-service `PUT /v1/cases/{id}/answers/{key}` with her token and `If-Match`. Once
+         *     the return went to her for approval the answer is 409 `answers_locked` with `reason` (`sent_for_approval`,
+         *     `approved`, `filed`); a stale version is 409 `case_changed`; the engine's checks are 400 with their code. The
+         *     value is never logged.
+         */
+        put: operations["portalQuestionnaireAnswer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her answers by section, for the review page (AF57)
+         * @description Flag `portal.questionnaire`. Her firm case's progress and stored answers (filing `GET /v1/cases/{id}/progress`
+         *     and `GET /v1/cases/{id}/answers`, a pure read), with the question texts and option labels of the year's rule pack
+         *     (tax-engine `GET /v1/{country}/{year}/questions`). When the pack cannot be read the answers come without texts.
+         *     `no-store`. No case yet: 404 `questionnaire_not_started`.
+         */
+        get: operations["portalQuestionnaireReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the questionnaire to the firm (AF57)
+         * @description Flag `portal.questionnaire`. filing-service `POST /v1/cases/{id}/submit` with her token: 204. 409
+         *     `case_not_complete` while a required question is open, 409 `answers_locked` (with `reason`) once locked.
+         */
+        post: operations["portalQuestionnaireSubmit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/v1/branding": {
         parameters: {
             query?: never;
@@ -3819,6 +3983,104 @@ export interface components {
                 code: string;
             }[];
         };
+        /**
+         * @description A rule pack text by language tag (CY19, `LocalText` of bff.yaml); the client shows its language, else English, else any
+         * @example {
+         *       "bg": "Доходи",
+         *       "en": "Income"
+         *     }
+         */
+        QuestionnaireLocalText: {
+            [key: string]: string;
+        };
+        /** @description AF57: a 409 of her questionnaire; `answers_locked` carries why */
+        AnswersLockedProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            reason?: "sent_for_approval" | "approved" | "filed";
+        };
+        /** @description AF57: her firm case as filing-service sends it (`Case` of bff.yaml): ids, year, status and version, no answer */
+        PortalReturnCase: {
+            /** Format: uuid */
+            id: string;
+            taxYear: number;
+            status: string;
+            version: number;
+            currency?: string;
+            /** Format: uuid */
+            firmId?: string | null;
+            /** Format: uuid */
+            firmClientId?: string | null;
+        };
+        /**
+         * @description AF57: filing-service's interview answer passed on unchanged: `InterviewResponse` of bff.yaml (`case`, `step`,
+         *     `currentValue`, `answers`; contracts/questions/README.md). The renderer is the self-filing one.
+         */
+        PortalInterview: {
+            case: components["schemas"]["PortalReturnCase"];
+            /** @description `InterviewStep` of tax-engine.yaml, unchanged */
+            step: Record<string, unknown>;
+            /** @description The stored answer of the question shown */
+            currentValue?: unknown;
+            /** @description Stored answers by question key */
+            answers: Record<string, unknown>;
+        };
+        QuestionnaireBlock: {
+            key: string;
+            title: components["schemas"]["QuestionnaireLocalText"] | null;
+            /** @enum {string} */
+            state: "done" | "current" | "todo";
+        };
+        /** @description AF57: filing-service's progress of her firm case (no answer value) with the case's id, year, status and version */
+        QuestionnaireProgress: {
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            status: string;
+            version: number;
+            blocks: components["schemas"]["QuestionnaireBlock"][];
+            answered: number;
+            total: number;
+            /** @description No required question is open */
+            complete: boolean;
+            /**
+             * Format: date-time
+             * @description When she sent it to the firm
+             */
+            submittedAt: string | null;
+            /** @description From `awaiting_client_approval` on her answers cannot change */
+            locked: boolean;
+            /** @enum {string|null} */
+            lockReason: "sent_for_approval" | "approved" | "filed" | null;
+        };
+        QuestionnaireAnswer: {
+            /** @description The question key (`?at=` of the interview) */
+            key: string;
+            /** @description The question type (SINGLE, MULTI, MONEY, ...); `UNKNOWN` when the pack could not be read */
+            type: string;
+            /** @description The question; null when the pack could not be read */
+            text: components["schemas"]["QuestionnaireLocalText"] | null;
+            /** @description The stored answer as filing-service holds it (money a decimal string) */
+            value: unknown;
+            /** @description SINGLE and MULTI: the labels of the chosen options, in pack order; else null */
+            choices: components["schemas"]["QuestionnaireLocalText"][] | null;
+        };
+        QuestionnaireSection: {
+            key: string;
+            title: components["schemas"]["QuestionnaireLocalText"] | null;
+            /** @enum {string} */
+            state: "done" | "current" | "todo";
+            answers: components["schemas"]["QuestionnaireAnswer"][];
+        };
+        /**
+         * @description AF57: her answers by section in the pack's order, with the progress. A section lists the stored answers of its
+         *     questions; an answer to a question the pack no longer has is left out. Labels come from the year's rule pack.
+         */
+        QuestionnaireReview: {
+            progress: components["schemas"]["QuestionnaireProgress"];
+            /** @description The case's currency (pack.yaml), for amounts */
+            currency: string | null;
+            sections: components["schemas"]["QuestionnaireSection"][];
+        };
         /** @enum {string} */
         RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
@@ -4911,6 +5173,8 @@ export interface components {
         PortalEntityFilter: string;
         /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
         PortalClient: string;
+        /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+        QuestionnaireYear: number;
         /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
         OptionalIfMatch: string;
         /** @description A client-made UUID, passed on to the service so a retry registers nothing new */
@@ -6068,6 +6332,33 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmClientQuestionnaire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress and answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireReview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -9729,6 +10020,270 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalQuestionnaireStart: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    year: number;
+                    country?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The case she already has for the firm and year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnCase"];
+                };
+            };
+            /** @description The new case */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnCase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `grant_required` or `jurisdiction_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            /** @description `keys_unavailable`, `grants_unavailable`, `engine_unavailable` or `audit_unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    portalQuestionnaireProgress: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireProgress"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalQuestionnaireInterview: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+                /** @description Question key to revisit; a value that is not a plausible key is dropped */
+                at?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Case, step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInterview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalQuestionnaireAnswer: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The answer; its JSON type follows the question type (money as a decimal string) */
+                    value: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Case with its new version, the next step and stored answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalInterview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `answers_locked` (with `reason`) or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AnswersLockedProblem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalQuestionnaireReview: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionnaireReview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalQuestionnaireSubmit: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent to the firm */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `case_not_complete` or `answers_locked` (with `reason`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AnswersLockedProblem"];
+                };
+            };
+            502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

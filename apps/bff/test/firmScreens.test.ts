@@ -196,7 +196,9 @@ describe('composed screens', () => {
     expect(screen.partial).toBeUndefined();
     expect(idsOf(screen)).toEqual(['b', 'a']);
   });
+});
 
+describe('composed screens: partial answers', () => {
   it('a failing or slow part is partial, never a whole-page error', async () => {
     ctx = await firmApp(memberToken, 30);
     ctx.upstream.answers[`insights GET /v1/today/${MEMBER}`] = 'hang';

@@ -8,10 +8,10 @@ import type { ScreenPart } from './fanOut.js';
  * it, highest first. A job with no score (no deadline, a fine the pack does not know, the flag off) counts as 0 and
  * keeps its place after the scored ones, in the order work-service gave. Nothing here makes up an amount.
  */
-export const JOB_RISK_SECTION = 'job-risk';
+const JOB_RISK_SECTION = 'job-risk';
 
 /** Deadlines read for the scores (work-service's page maximum); jobs further out keep their place. */
-export const RISK_DEADLINE_LIMIT = 100;
+const RISK_DEADLINE_LIMIT = 100;
 
 /** Jobs read before the list is cut to what Today shows, so a job at risk is not lost behind ten quiet ones. */
 export const JOBS_READ_LIMIT = 50;

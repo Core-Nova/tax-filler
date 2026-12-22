@@ -114,23 +114,25 @@ describe('notification settings of the signed-in person (AF19, AF20)', () => {
   });
 });
 
+/** One notice of the member's inbox, with or without its audience. */
+const inboxItem = (id: string, audience?: 'team' | 'clients') => ({
+  id,
+  eventKey: 'work.job.assigned',
+  title: 'T',
+  body: 'B',
+  path: `/firm/jobs/${JOB}`,
+  createdAt: '2026-12-09T08:30:00Z',
+  ...(audience ? { audience } : {}),
+});
+
 describe('the notice audience of the Updates tabs (AF45)', () => {
   it('passes the inbox through with each notice audience, path and no extra field added', async () => {
     ctx = await firmApp();
-    const item = (id: string, audience?: 'team' | 'clients') => ({
-      id,
-      eventKey: 'work.job.assigned',
-      title: 'T',
-      body: 'B',
-      path: `/firm/jobs/${JOB}`,
-      createdAt: '2026-12-09T08:30:00Z',
-      ...(audience ? { audience } : {}),
-    });
     const inbox = {
       items: [
-        item(JOB, 'team'),
-        item('00000000-0000-4000-8000-000000000001', 'clients'),
-        item('00000000-0000-4000-8000-000000000002'),
+        inboxItem(JOB, 'team'),
+        inboxItem('00000000-0000-4000-8000-000000000001', 'clients'),
+        inboxItem('00000000-0000-4000-8000-000000000002'),
       ],
     };
     ctx.upstream.answers['notification GET /v1/notifications/inbox'] = { status: 200, body: inbox };

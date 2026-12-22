@@ -18,7 +18,9 @@ export type FirmService =
   /** Not record owners: the services the member's own notifications, the firm access log and the penalty rules come from. */
   | 'notification'
   | 'audit'
-  | 'taxengine';
+  | 'taxengine'
+  /** AF57: a firm's client's questionnaire (her case, read by the firm under her firm grant). */
+  | 'filing';
 
 /** The owner of every record type; the service answers the same path under `/v1/<type>`. */
 export const RECORD_OWNERS: Record<RecordType, FirmService> = {

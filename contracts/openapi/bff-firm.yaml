@@ -929,6 +929,34 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/questionnaire:
+    get:
+      tags: [firm-screens]
+      operationId: firmClientQuestionnaire
+      summary: "The client's questionnaire for the firm: progress by section and her answers, read only (AF57)"
+      description: |
+        Flag `portal.questionnaire` (off: 404 `not_found`). The member's own token reads the client (practice
+        `GET /v1/clients/{id}`; a refusal is the answer) and the client's portal accesses (`GET /v1/portal-access?client=`,
+        the contacts' accounts), then identity `GET /v1/delegations` (`held`): a live firm grant (`granteeKind firm`,
+        this firm, `active`, not ended) one of those accounts gave. The member's token is exchanged under that grant
+        (RFC 8693, `act.sub` = the member) and only that token reads filing-service: her case of this client
+        (`firmClientId`), its progress and answers; texts from the year's rule pack (tax-engine). No grant, or no
+        case: 404 `questionnaire_not_found`. Never read with the member's own token; filing-service records the
+        delegate's read on `act`. `no-store`; nothing of the answers is logged.
+      x-permission: client.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: Progress and answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuestionnaireReview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/events:
     get:
       tags: [firm-screens]
@@ -3606,6 +3634,213 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/start:
+    post:
+      tags: [portal]
+      operationId: portalQuestionnaireStart
+      summary: Start the questionnaire for the firm (AF57)
+      description: |
+        Flag `portal.questionnaire` (off: 404 `not_found`). She starts it on the screen that says what the firm will see.
+        filing-service `POST /v1/cases/firm-client` with her own token (`firmId` from the token, `clientId` her client
+        group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it.
+        filing-service checks for a live firm grant of the year (409 `grant_required`; identity-service offers no route
+        yet for her to give one in person, so the sharing has to exist before she starts). `country` absent: the
+        default country of tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering
+        is 503 `engine_unavailable`. The BFF never assumes a country.
+      x-permission: case.manage
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [year]
+              properties:
+                year: { type: integer, minimum: 2020, maximum: 2100 }
+                country: { type: string, pattern: '^[A-Za-z]{2}$' }
+      responses:
+        '200':
+          description: The case she already has for the firm and year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnCase' }
+        '201':
+          description: The new case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnCase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`grant_required` or `jurisdiction_not_open`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: "`keys_unavailable`, `grants_unavailable`, `engine_unavailable` or `audit_unavailable`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /api/portal/v1/return/progress:
+    get:
+      tags: [portal]
+      operationId: portalQuestionnaireProgress
+      summary: Her questionnaire's progress by section (AF57)
+      description: |
+        Flag `portal.questionnaire` (off: 404 `not_found`). Her firm case of the year (`year` absent: the newest one)
+        from filing-service `GET /v1/cases`, then `GET /v1/cases/{id}/progress`. No case yet: 404
+        `questionnaire_not_started`. No answer value is in it.
+      x-permission: case.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+      responses:
+        '200':
+          description: The progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuestionnaireProgress' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/interview:
+    get:
+      tags: [portal]
+      operationId: portalQuestionnaireInterview
+      summary: The current question of her questionnaire (AF57)
+      description: |
+        Flag `portal.questionnaire`. filing-service `GET /v1/cases/{id}/interview` of her firm case, with her token; the
+        answer is the self-filing interview's (`InterviewResponse` of bff.yaml, contracts/questions/README.md), so
+        Back is `at` = `step.previous`. No case yet: 404 `questionnaire_not_started`.
+      x-permission: case.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - name: at
+          in: query
+          required: false
+          description: Question key to revisit; a value that is not a plausible key is dropped
+          schema: { type: string }
+      responses:
+        '200':
+          description: Case, step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInterview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/answers/{key}:
+    put:
+      tags: [portal]
+      operationId: portalQuestionnaireAnswer
+      summary: Save one answer of her questionnaire (AF57)
+      description: |
+        Flag `portal.questionnaire`. filing-service `PUT /v1/cases/{id}/answers/{key}` with her token and `If-Match`. Once
+        the return went to her for approval the answer is 409 `answers_locked` with `reason` (`sent_for_approval`,
+        `approved`, `filed`); a stale version is 409 `case_changed`; the engine's checks are 400 with their code. The
+        value is never logged.
+      x-permission: case.write
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_]{1,40}$' }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { description: The answer; its JSON type follows the question type (money as a decimal string) }
+      responses:
+        '200':
+          description: Case with its new version, the next step and stored answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInterview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`answers_locked` (with `reason`) or `case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/AnswersLockedProblem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/review:
+    get:
+      tags: [portal]
+      operationId: portalQuestionnaireReview
+      summary: Her answers by section, for the review page (AF57)
+      description: |
+        Flag `portal.questionnaire`. Her firm case's progress and stored answers (filing `GET /v1/cases/{id}/progress`
+        and `GET /v1/cases/{id}/answers`, a pure read), with the question texts and option labels of the year's rule pack
+        (tax-engine `GET /v1/{country}/{year}/questions`). When the pack cannot be read the answers come without texts.
+        `no-store`. No case yet: 404 `questionnaire_not_started`.
+      x-permission: case.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+      responses:
+        '200':
+          description: The review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuestionnaireReview' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/submit:
+    post:
+      tags: [portal]
+      operationId: portalQuestionnaireSubmit
+      summary: Send the questionnaire to the firm (AF57)
+      description: |
+        Flag `portal.questionnaire`. filing-service `POST /v1/cases/{id}/submit` with her token: 204. 409
+        `case_not_complete` while a required question is open, 409 `answers_locked` (with `reason`) once locked.
+      x-permission: case.manage
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Sent to the firm }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`case_not_complete` or `answers_locked` (with `reason`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/AnswersLockedProblem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/branding:
     get:
       tags: [portal]
@@ -4646,6 +4881,12 @@ components:
       required: false
       description: The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm
       schema: { type: string, format: uuid }
+    QuestionnaireYear:
+      name: year
+      in: query
+      required: false
+      description: 'AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group'
+      schema: { type: integer, minimum: 2020, maximum: 2100 }
     OptionalIfMatch:
       name: If-Match
       in: header
@@ -5564,6 +5805,107 @@ components:
             properties:
               field: { type: string }
               code: { type: string }
+    QuestionnaireLocalText:
+      type: object
+      description: A rule pack text by language tag (CY19, `LocalText` of bff.yaml); the client shows its language, else English, else any
+      minProperties: 1
+      additionalProperties: { type: string }
+      example: { bg: 'Доходи', en: 'Income' }
+    AnswersLockedProblem:
+      description: 'AF57: a 409 of her questionnaire; `answers_locked` carries why'
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            reason: { type: string, enum: [sent_for_approval, approved, filed] }
+    PortalReturnCase:
+      type: object
+      description: 'AF57: her firm case as filing-service sends it (`Case` of bff.yaml): ids, year, status and version, no answer'
+      required: [id, taxYear, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        taxYear: { type: integer }
+        status: { type: string }
+        version: { type: integer }
+        currency: { type: string }
+        firmId: { type: [string, 'null'], format: uuid }
+        firmClientId: { type: [string, 'null'], format: uuid }
+    PortalInterview:
+      type: object
+      description: |
+        AF57: filing-service's interview answer passed on unchanged: `InterviewResponse` of bff.yaml (`case`, `step`,
+        `currentValue`, `answers`; contracts/questions/README.md). The renderer is the self-filing one.
+      required: [case, step, answers]
+      properties:
+        case: { $ref: '#/components/schemas/PortalReturnCase' }
+        step: { type: object, description: '`InterviewStep` of tax-engine.yaml, unchanged' }
+        currentValue: { description: The stored answer of the question shown, else null }
+        answers: { type: object, description: Stored answers by question key }
+    QuestionnaireBlock:
+      type: object
+      required: [key, title, state]
+      properties:
+        key: { type: string }
+        title:
+          oneOf:
+            - { $ref: '#/components/schemas/QuestionnaireLocalText' }
+            - { type: 'null' }
+        state: { type: string, enum: [done, current, todo] }
+    QuestionnaireProgress:
+      type: object
+      description: "AF57: filing-service's progress of her firm case (no answer value) with the case's id, year, status and version"
+      required: [caseId, taxYear, status, version, blocks, answered, total, complete, submittedAt, locked, lockReason]
+      properties:
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        status: { type: string }
+        version: { type: integer }
+        blocks: { type: array, items: { $ref: '#/components/schemas/QuestionnaireBlock' } }
+        answered: { type: integer }
+        total: { type: integer }
+        complete: { type: boolean, description: No required question is open }
+        submittedAt: { type: [string, 'null'], format: date-time, description: When she sent it to the firm }
+        locked: { type: boolean, description: 'From `awaiting_client_approval` on her answers cannot change' }
+        lockReason: { type: [string, 'null'], enum: [sent_for_approval, approved, filed, null] }
+    QuestionnaireAnswer:
+      type: object
+      required: [key, type, text, value, choices]
+      properties:
+        key: { type: string, description: The question key (`?at=` of the interview) }
+        type: { type: string, description: 'The question type (SINGLE, MULTI, MONEY, ...); `UNKNOWN` when the pack could not be read' }
+        text:
+          description: The question; null when the pack could not be read
+          oneOf:
+            - { $ref: '#/components/schemas/QuestionnaireLocalText' }
+            - { type: 'null' }
+        value: { description: 'The stored answer as filing-service holds it (money a decimal string)' }
+        choices:
+          description: 'SINGLE and MULTI: the labels of the chosen options, in pack order; else null'
+          oneOf:
+            - type: array
+              items: { $ref: '#/components/schemas/QuestionnaireLocalText' }
+            - { type: 'null' }
+    QuestionnaireSection:
+      type: object
+      required: [key, title, state, answers]
+      properties:
+        key: { type: string }
+        title:
+          oneOf:
+            - { $ref: '#/components/schemas/QuestionnaireLocalText' }
+            - { type: 'null' }
+        state: { type: string, enum: [done, current, todo] }
+        answers: { type: array, items: { $ref: '#/components/schemas/QuestionnaireAnswer' } }
+    QuestionnaireReview:
+      type: object
+      description: |
+        AF57: her answers by section in the pack's order, with the progress. A section lists the stored answers of its
+        questions; an answer to a question the pack no longer has is left out. Labels come from the year's rule pack.
+      required: [progress, currency, sections]
+      properties:
+        progress: { $ref: '#/components/schemas/QuestionnaireProgress' }
+        currency: { type: [string, 'null'], description: "The case's currency (pack.yaml), for amounts" }
+        sections: { type: array, items: { $ref: '#/components/schemas/QuestionnaireSection' } }
     RecordType:
       type: string
       enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]

@@ -87,6 +87,8 @@ import { ChatStateService } from './services/chatState.js';
 import { CHAT_EVENT_SUBJECTS, chatEventsOf } from './models/firmEvents.js';
 import { FirmEventHub } from './services/firmEvents.js';
 import { PortalService } from './services/portal.js';
+import { QUESTIONNAIRE_FLAG } from './models/questionnaire.js';
+import { QuestionnaireService } from './services/questionnaire.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
@@ -147,6 +149,7 @@ const firmUpstream = new HttpRecordUpstream({
   notification: config.NOTIFICATION_URL,
   audit: config.AUDIT_URL,
   taxengine: config.TAX_ENGINE_URL,
+  filing: config.FILING_URL,
 });
 // the firm event stream and the portal access projection read NATS; the BFF starts without it and connects later
 const hub = new FirmEventHub(
@@ -313,6 +316,11 @@ const app = await buildApp({
     chat: new ChatStateService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
     events: { hub: portalHub },
   },
+  // AF57: her own case for the firm; the firm reads it only with the token exchanged under her firm grant
+  questionnaire: new QuestionnaireService(firmUpstream, identityDelegation, {
+    enabled: async (userId, roles) =>
+      (await flags.forSubject({ userId, roles })).flags[QUESTIONNAIRE_FLAG] === true,
+  }),
   portal: new PortalService(firmUpstream, portalAccess, {
     timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
     actionUrls: {

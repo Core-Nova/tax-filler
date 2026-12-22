@@ -20,6 +20,13 @@ afterEach(async () => ctx?.app.close());
 
 const write = { cookie, 'x-csrf-token': CSRF };
 
+/** The members these tests read from a record, a page of records or a problem. */
+interface Answer {
+  items: { status: { label: string } }[];
+  status: { label: string };
+  code: string;
+}
+
 describe('firm record routes (AX13)', () => {
   it('lists through the owning service: contract filters only, assignee=me is the member id', async () => {
     ctx = await firmApp();
@@ -33,7 +40,7 @@ describe('firm record routes (AX13)', () => {
       headers: { cookie, 'accept-language': 'en' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().items[0].status.label).toBe('Overdue');
+    expect(res.json<Answer>().items[0]?.status.label).toBe('Overdue');
     expect(ctx.upstream.seen[0]).toMatchObject({
       service: 'billing',
       token: memberToken,
@@ -84,7 +91,7 @@ describe('firm record routes (AX13)', () => {
       headers: { cookie },
     });
     expect(read.headers.etag).toBe('"4"');
-    expect(read.json().status.label).toBe('За преглед');
+    expect(read.json<Answer>().status.label).toBe('За преглед');
 
     ctx.upstream.answers['work POST /v1/jobs'] = { status: 201, body: envelope('job', 'waiting') };
     const created = await ctx.app.inject({
@@ -144,7 +151,7 @@ describe('firm record routes: the lead pipeline (AF39)', () => {
       headers: { cookie, 'accept-language': 'bg' },
     });
     expect(list.statusCode).toBe(200);
-    expect(list.json().items[0].status.label).toBe('Изпратена оферта');
+    expect(list.json<Answer>().items[0]?.status.label).toBe('Изпратена оферта');
     expect(ctx.upstream.seen.at(-1)?.call.path).toBe('/v1/leads?status=new%2Ccontacted');
 
     ctx.upstream.answers[`practice POST /v1/leads/${JOB}/transitions`] = {
@@ -158,7 +165,7 @@ describe('firm record routes: the lead pipeline (AF39)', () => {
       payload: { to: 'lost', input: { lostReason: 'price' } },
     });
     expect(lost.statusCode).toBe(200);
-    expect(lost.json().status.label).toBe('Lost');
+    expect(lost.json<Answer>().status.label).toBe('Lost');
     expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
       method: 'POST',
       body: { to: 'lost', input: { lostReason: 'price' } },
@@ -202,7 +209,7 @@ describe('firm record routes: expiry filters and sending (AF33, AF32)', () => {
       payload: { message: 'Please sign', channel: 'email' },
     });
     expect(sent.statusCode).toBe(200);
-    expect(sent.json().status.label).toBe('Sent');
+    expect(sent.json<Answer>().status.label).toBe('Sent');
     expect(ctx.upstream.seen.at(-1)).toMatchObject({
       service: 'practice',
       call: {
@@ -250,7 +257,7 @@ describe('inviting a portal contact', () => {
       headers: { ...write, 'if-match': '"3"', 'accept-language': 'en' },
     });
     expect(sent.statusCode).toBe(200);
-    expect(sent.json().status.label).toBe('Invited');
+    expect(sent.json<Answer>().status.label).toBe('Invited');
     expect(ctx.upstream.seen.at(-1)).toMatchObject({
       service: 'practice',
       call: { method: 'POST', path, headers: { 'if-match': '"3"' } },
@@ -467,7 +474,7 @@ describe('one thread by id (deep link of the inbox)', () => {
       headers: { cookie },
     });
     expect(gone.statusCode).toBe(404);
-    expect(gone.json().code).toBe('not_found');
+    expect(gone.json<Answer>().code).toBe('not_found');
     const before = ctx.upstream.seen.length;
     const bad = await ctx.app.inject({
       method: 'GET',
@@ -538,7 +545,7 @@ describe('firm record routes: validation, CSRF and service failures (AX13)', () 
       payload: {},
     });
     expect(noCsrf.statusCode).toBe(403);
-    expect(noCsrf.json().code).toBe('csrf_token_invalid');
+    expect(noCsrf.json<Answer>().code).toBe('csrf_token_invalid');
     const bearer = await ctx.app.inject({
       method: 'POST',
       url: '/api/firm/v1/jobs',
@@ -562,7 +569,7 @@ describe('firm record routes: validation, CSRF and service failures (AX13)', () 
       ctx.upstream.answers[`work GET /v1/jobs/${JOB}`] = answer as never;
       const res = await ctx.app.inject({ method: 'GET', url, headers: { cookie } });
       expect(res.statusCode).toBe(status);
-      expect(res.json().code).toBe(code);
+      expect(res.json<Answer>().code).toBe(code);
       expect(JSON.stringify(res.json())).not.toContain('stack');
     }
   });
