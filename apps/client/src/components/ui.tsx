@@ -14,12 +14,21 @@ import {
   type TextInputProps,
   type TextStyle,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useContentWidth } from './contentWidth';
 import { useColors } from '../providers';
-import { type TypeVariant, breakpoints, radius, size, space, type } from '../theme/tokens';
+import {
+  type TypeVariant,
+  breakpoints,
+  radius,
+  size,
+  space,
+  stroke,
+  tileShadow,
+  type,
+} from '../theme/tokens';
 
 /** `data-variant` of the shared buttons (AF48; see components/buttons.tsx): tests count the primaries of an area. */
 const MARK_PRIMARY = { dataSet: { variant: 'primary' } } as Record<string, unknown>;
@@ -162,7 +171,7 @@ export function Screen({
 }) {
   useHardwareBack(onBack);
   const colors = useColors();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const column = screenColumn(width, wide);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -258,7 +267,7 @@ export function PrimaryButton({
       {...MARK_PRIMARY}
       style={({ pressed }) => ({
         minHeight: size.primaryButton,
-        borderRadius: radius.pill,
+        borderRadius: radius.button,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: space.xl,
@@ -364,18 +373,33 @@ export function Field({
   );
 }
 
-export function Card({ children }: { children: ReactNode }) {
+/** A panel of the Calm professional direction: the surface, a hairline border, radius 8 and a light shadow. */
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  /** Sizing inside a layout (a column's flex basis); never colours. */
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
   const colors = useColors();
   return (
     <View
-      style={{
-        backgroundColor: colors.surface,
-        borderRadius: radius.card,
-        borderWidth: 1.5,
-        borderColor: colors.border,
-        padding: space.lg,
-        gap: space.sm,
-      }}
+      testID={testID}
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderRadius: radius.card,
+          borderWidth: stroke.hairline,
+          borderColor: colors.border,
+          padding: space.lg,
+          gap: space.sm,
+          ...tileShadow,
+        },
+        style,
+      ]}
     >
       {children}
     </View>
@@ -409,7 +433,7 @@ export function SecondaryButton({
       {...MARK_SECONDARY}
       style={({ pressed }) => ({
         minHeight: size.primaryButton,
-        borderRadius: radius.pill,
+        borderRadius: radius.button,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: space.xl,

@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { toHref } from '../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { ScrollView } from 'react-native';
+import { useContentWidth } from '../../components/contentWidth';
 import { chosenCase } from '../../features/questionnaire/model/stepMemory';
 import { nextAfter } from '../../features/finish/api/loaders';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
@@ -326,7 +327,7 @@ export default function DocumentsScreen() {
   const scannerAvailable = usePlatform().scanner.available;
   const scanFlag = useFlag('documents.camera_scanner');
   const scanOn = scanFlag && scannerAvailable;
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const desktop = width >= breakpoints.desktop;
   // the drop area is for a computer: web, from the tablet width
   const wide = width >= breakpoints.tablet;

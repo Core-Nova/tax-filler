@@ -1,83 +1,35 @@
-import { View } from 'react-native';
-import { SignOutAction } from '../../../components/SignOutAction';
-import {
-  Card,
-  LinkButton,
-  PrimaryButton,
-  Screen,
-  SecondaryButton,
-  Text,
-} from '../../../components/ui';
-import type { MessageKey } from '../../../i18n/messages';
-import { useColors, useI18n } from '../../../providers';
-import { space } from '../../../theme/tokens';
-import { useFlag } from '../../flags/useFlag';
-import { hasStarted, type HomeData } from '../model/home';
-import { HomeReturns } from './HomeReturns';
-import { HomeStages } from './HomeStages';
-import type { CaseInfo } from '../../../interview/types';
 import type { PackJurisdiction } from '@taxfiller/api-types';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useContentWidth, useInFrame } from '../../../components/contentWidth';
+import { Card, Screen, Text } from '../../../components/ui';
+import type { CaseInfo } from '../../../interview/types';
+import { useColors, useI18n } from '../../../providers';
+import { size, space } from '../../../theme/tokens';
+import { type HomeData, type MainAction, homeLayoutFor, mainAction } from '../model/home';
+import {
+  AccountCard,
+  DocumentsButton,
+  type HomeLinkActions,
+  HomeLinks,
+  LoadFailed,
+  MainButton,
+  ReturnsStartFailed,
+} from './HomeParts';
+import { HomeReturns } from './HomeReturns';
+import { HomeProgress } from './HomeStages';
 
-/**
- * Start or Continue. The wrapper's id tells the two states apart for the phone flows (`start-return`, `continue-return`);
- * the button keeps `start-interview` for the browser specs.
- */
-function MainButton({ home, onPress }: { home: HomeData | null; onPress: () => void }) {
-  const { t } = useI18n();
-  const started = hasStarted(home);
-  return (
-    <View testID={started ? 'continue-return' : 'start-return'}>
-      <PrimaryButton
-        testID="start-interview"
-        label={started ? t('home.continue') : t('home.start')}
-        onPress={onPress}
-      />
-    </View>
-  );
-}
-
-/** The notice when the stages could not be read: says so, offers to try again; the rest of the screen stays. */
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
-  const { t } = useI18n();
-  const colors = useColors();
-  return (
-    <View testID="home-load-failed" accessibilityRole="alert" style={{ gap: space.sm }}>
-      <Text variant="caption" color={colors.error}>
-        {t('home.loadFailed')}
-      </Text>
-      <SecondaryButton testID="home-retry" label={t('home.retry')} onPress={onRetry} />
-    </View>
-  );
-}
-
-/** What the signed-in home shows; separate from the route so a test can render it with data. */
-export function HomeBody({
-  me,
-  home,
-  onContinue,
-  onDocuments,
-  onAccount,
-  onSignOut,
-  onToggleLang,
-  onRetry,
-  onDelegations,
-  onClients,
-  onApproval,
-  returns,
-}: {
-  me: { id: string; roles: string[] };
+export interface HomeBodyProps extends HomeLinkActions {
+  me: { id: string; roles: string[]; email?: unknown };
   home: HomeData | null;
+  /** The return Home is about (picked or just started here); absent means the server's own return. */
+  focus?: CaseInfo | null;
+  /** The room the page has; absent, the window's width less a frame's sidebar (tests pass one). */
+  width?: number;
   onContinue: () => void;
   onDocuments: () => void;
-  onAccount: () => void;
-  onSignOut: () => void;
-  onToggleLang: () => void;
   /** Set when the stages could not be read (a service is down or slow): the screen says so and offers to try again. */
   onRetry?: () => void;
-  /** The accountant network (flag `accountant.network`): give access, my clients, a return to approve. */
-  onDelegations?: () => void;
-  onClients?: () => void;
-  onApproval?: () => void;
   /** Every return by country and year, and the ones to start (CY17); drawn only when there is something to choose. */
   returns?: {
     cases: CaseInfo[];
@@ -87,49 +39,23 @@ export function HomeBody({
     /** Opens a return: the interview, documents and review then work on it. */
     onOpen?: (caseId: string) => void;
   };
-}) {
+}
+
+function Title() {
   const { t } = useI18n();
-  const colors = useColors();
-  const network = useFlag('accountant.network');
-  const isAccountant = me.roles.includes('ACCOUNTANT');
   return (
-    <Screen
-      scroll
-      footer={
-        <>
-          <MainButton home={home} onPress={onContinue} />
-          <SecondaryButton
-            testID="open-documents"
-            label={t('home.documents')}
-            onPress={onDocuments}
-          />
-          {network && onApproval ? (
-            <LinkButton testID="open-approval" label={t('home.approval')} onPress={onApproval} />
-          ) : null}
-          {network && onDelegations ? (
-            <LinkButton
-              testID="open-delegations"
-              label={t('home.delegations')}
-              onPress={onDelegations}
-            />
-          ) : null}
-          {network && isAccountant && onClients ? (
-            <LinkButton
-              testID="open-clients"
-              label={t('home.accountantClients')}
-              onPress={onClients}
-            />
-          ) : null}
-          <LinkButton testID="open-account" label={t('home.account')} onPress={onAccount} />
-          <SignOutAction link testID="sign-out" label={t('home.signOut')} onSignOut={onSignOut} />
-        </>
-      }
-    >
-      <Text variant="question" accessibilityRole="header" testID="home-title">
-        {t('home.title')}
-      </Text>
-      {onRetry ? <LoadFailed onRetry={onRetry} /> : null}
-      {home ? <HomeStages stages={home.stages} /> : null}
+    <Text variant="question" accessibilityRole="header" testID="home-title">
+      {t('home.title')}
+    </Text>
+  );
+}
+
+/** The return's progress, the list of returns and a failed start: the main column on a wide page. */
+function ReturnParts({ props, focus }: { props: HomeBodyProps; focus: CaseInfo | null }) {
+  const { home, returns } = props;
+  return (
+    <>
+      <HomeProgress home={home} focus={focus} />
       {returns ? (
         <HomeReturns
           cases={returns.cases}
@@ -139,33 +65,121 @@ export function HomeBody({
           {...(returns.onOpen ? { onOpen: returns.onOpen } : {})}
         />
       ) : null}
-      {returns?.failed ? (
-        <Text
-          variant="caption"
-          color={colors.error}
-          accessibilityRole="alert"
-          testID="returns-start-failed"
-        >
-          {t('home.returns.startFailed')}
-        </Text>
-      ) : null}
-      <Card>
-        <Text variant="label" color={colors.textSecondary}>
-          {t('home.signedInAs')}
-        </Text>
-        <Text variant="body" testID="user-id">
-          {me.id}
-        </Text>
-        <Text variant="label" color={colors.textSecondary} style={{ marginTop: space.sm }}>
-          {t('home.role')}
-        </Text>
-        {me.roles.map((role) => (
-          <Text key={role} variant="answer" testID={`role-${role}`}>
-            {t(`home.role.${role}` as MessageKey) ?? role}
-          </Text>
-        ))}
-      </Card>
-      <LinkButton label={t('lang.switch')} onPress={onToggleLang} testID="lang-switch" />
+      {returns?.failed ? <ReturnsStartFailed /> : null}
+    </>
+  );
+}
+
+/** Phone: one column; Start or Continue and Documents stay pinned at the foot, everything else scrolls above them. */
+function PhoneHome({ props, focus, action }: LayoutProps) {
+  return (
+    <Screen
+      scroll
+      footer={
+        <>
+          <MainButton action={action} onPress={props.onContinue} />
+          <DocumentsButton onPress={props.onDocuments} />
+        </>
+      }
+    >
+      <Title />
+      {props.onRetry ? <LoadFailed onRetry={props.onRetry} /> : null}
+      <ReturnParts props={props} focus={focus} />
+      <AccountCard me={props.me} />
+      <HomeLinks
+        actions={props}
+        isAccountant={props.me.roles.includes('ACCOUNTANT')}
+        inFrame={false}
+      />
     </Screen>
+  );
+}
+
+/**
+ * Tablet and desktop (DM08): the whole page scrolls, the actions sit beside the heading, and the cards stand side by
+ * side (the return on the left, the account and the other links on the right), wrapping when the room runs out.
+ */
+function WideHome({ props, focus, action }: LayoutProps) {
+  const colors = useColors();
+  const { t } = useI18n();
+  const inFrame = useInFrame();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        testID="home-page"
+        contentContainerStyle={{
+          width: '100%',
+          maxWidth: size.wideColumn,
+          alignSelf: 'center',
+          padding: space.xl,
+          gap: space.xl,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: space.lg,
+          }}
+        >
+          <Title />
+          <View
+            testID="home-actions"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}
+          >
+            <MainButton action={action} onPress={props.onContinue} />
+            <DocumentsButton onPress={props.onDocuments} />
+          </View>
+        </View>
+        {props.onRetry ? <LoadFailed onRetry={props.onRetry} /> : null}
+        <View
+          testID="home-columns"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'flex-start',
+            gap: space.xl,
+          }}
+        >
+          <View style={{ flexGrow: 2, flexBasis: size.sidePanel, gap: space.lg }}>
+            <ReturnParts props={props} focus={focus} />
+          </View>
+          <View style={{ flexGrow: 1, flexBasis: size.sidePanel, gap: space.lg }}>
+            <AccountCard me={props.me} />
+            <Card testID="home-more">
+              <Text variant="label" accessibilityRole="header" aria-level={2}>
+                {t('home.more')}
+              </Text>
+              <HomeLinks
+                actions={props}
+                isAccountant={props.me.roles.includes('ACCOUNTANT')}
+                inFrame={inFrame}
+              />
+            </Card>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+interface LayoutProps {
+  props: HomeBodyProps;
+  focus: CaseInfo | null;
+  action: MainAction;
+}
+
+/** What the signed-in home shows; separate from the route so a test can render it with data. */
+export function HomeBody(props: HomeBodyProps) {
+  const room = useContentWidth();
+  const width = props.width ?? room;
+  const focus = props.focus === undefined ? (props.home?.case ?? null) : props.focus;
+  const action = mainAction(focus, props.home);
+  return homeLayoutFor(width) === 'wide' ? (
+    <WideHome props={props} focus={focus} action={action} />
+  ) : (
+    <PhoneHome props={props} focus={focus} action={action} />
   );
 }

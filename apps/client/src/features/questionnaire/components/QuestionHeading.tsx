@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
+import { useContentWidth } from '../../../components/contentWidth';
 import { useFrameMode } from '../hooks/useFrameMode';
 import { LinkButton, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
@@ -27,7 +28,7 @@ export function QuestionHeading({
 }) {
   const colors = useColors();
   const { lang, t } = useI18n();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const [helpOpen, setHelpOpen] = useState(false);
   const helpInPanel = useFrameMode() === 'desktop';
   const help = helpInPanel ? '' : localText(question.help, lang);

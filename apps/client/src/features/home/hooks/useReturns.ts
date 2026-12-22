@@ -13,7 +13,8 @@ export interface ReturnsState {
   cases: CaseInfo[];
   choices: PackJurisdiction[];
   failed: boolean;
-  start: (j: PackJurisdiction) => void;
+  /** Starts a return; `onStarted` gets the new return, so Home can make it the one its main button continues. */
+  start: (j: PackJurisdiction, onStarted?: (created: CaseInfo) => void) => void;
 }
 
 const NO_CASES: CaseInfo[] = [];
@@ -38,9 +39,12 @@ export function useReturns(signedIn: boolean): ReturnsState {
     invalidates: [queryKeys.cases.all, queryKeys.home.all],
   });
   const start = useCallback(
-    (j: PackJurisdiction) => {
+    (j: PackJurisdiction, onStarted?: (created: CaseInfo) => void) => {
       setFailed(false);
-      create.mutate(j, { onError: () => setFailed(true) });
+      create.mutate(j, {
+        onError: () => setFailed(true),
+        onSuccess: (created) => onStarted?.(created),
+      });
     },
     [create],
   );

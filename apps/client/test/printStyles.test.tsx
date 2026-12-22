@@ -46,7 +46,7 @@ describe('print stylesheet (R06)', () => {
   });
 
   it('uses ink on paper, not the theme colours', () => {
-    expect(printBlock()).toContain('#1B1F3B');
+    expect(printBlock()).toContain('#151A24');
     expect(printBlock()).toContain('#FFFFFF');
   });
 });

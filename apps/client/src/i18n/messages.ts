@@ -30,6 +30,7 @@ import { buttonMessages } from './buttonMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
+import { taxpayerFrameMessages } from './taxpayerFrameMessages';
 import { portalMessages } from './portalMessages';
 import { portalQuestionnaireMessages } from './portalQuestionnaireMessages';
 import { publicPageMessages } from './publicPageMessages';
@@ -290,6 +291,7 @@ const core = {
     ...countryUi.bg,
     ...frameMessages.bg,
     ...homeMessages.bg,
+    ...taxpayerFrameMessages.bg,
     ...accountMessages.bg,
     ...planMessages.bg,
     ...notificationMessages.bg,
@@ -568,6 +570,7 @@ const core = {
     ...countryUi.en,
     ...frameMessages.en,
     ...homeMessages.en,
+    ...taxpayerFrameMessages.en,
     ...accountMessages.en,
     ...planMessages.en,
     ...notificationMessages.en,

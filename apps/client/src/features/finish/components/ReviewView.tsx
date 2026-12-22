@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { useContentWidth } from '../../../components/contentWidth';
 import { SummaryCard } from '../../../components/SummaryCard';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
@@ -506,7 +507,7 @@ function DesktopReview({ props }: { props: ReviewViewProps }) {
 
 /** The review: result, summary cards, warnings to acknowledge, and the prepare button. */
 export function ReviewView(props: ReviewViewProps) {
-  const device = useWindowDimensions().width;
+  const device = useContentWidth();
   const width = props.width ?? device;
   return width >= breakpoints.desktop ? (
     <DesktopReview props={props} />

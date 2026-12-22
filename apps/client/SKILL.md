@@ -491,25 +491,27 @@ components), "UI 4 · Mobile", "UI 5 · Desktop", "UI 6 · Copy". This section i
 summary for code; when it and the document disagree, the document wins and this
 file is corrected in the same change.
 
-**Colour tokens** (light / dark), Indigo palette, revision 2026-11-16. Never hard-code a hex in a
+**Colour tokens** (light / dark), "Calm professional" direction (owner decision 2026-12-22, DM08; source
+`docs/demo/firm-workspace-v2.html`), one set for the taxpayer screens and the firm workspace. Never hard-code a hex in a
 component; `src/theme/tokens.ts` holds the named palette and the semantic tokens below.
 
-| Token                       | Light                              | Dark                       | Use                                              |
-| --------------------------- | ---------------------------------- | -------------------------- | ------------------------------------------------ |
-| `text`                      | Ink `#1B1F3B`                      | Frost `#ECEDF7`            | questions, values, body                          |
-| `textSecondary`             | Slate `#585D70`                    | Haze `#A3A6BD`             | help, labels, captions                           |
-| `brand`                     | Indigo `#4338CA`                   | Periwinkle `#A5B4FC`       | primary button, selected border, links, progress |
-| `brandPressed`              | Deep indigo `#3730A3`              | Pale periwinkle `#C7D2FE`  | pressed, hover                                   |
-| `brandTint`                 | Lilac wash `#EEF0FD`               | Deep indigo wash `#272B52` | selected answer, reassurance strip               |
-| `onBrand`                   | White                              | Night `#12131F`            | label on the primary button                      |
-| `background`                | Paper `#FAF9F6`                    | Night `#12131F`            | page                                             |
-| `surface`                   | White                              | Dusk `#1C1E2E`             | cards, answer tiles, sheets                      |
-| `border`                    | Mist `#E3E5EC`                     | `#2E3150` (our assumption) | dividers, progress track                         |
-| `outline`                   | Heather `#898DAD`                  | Dim heather `#7C80A0`      | unselected tile and input outlines (>= 3:1)      |
-| `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FEF3D6` | Sun / Dusk gold `#3A2E12`  | refund / relief highlight                        |
-| `success`                   | Leaf `#15803D`                     | `#4ADE80`                  | done, valid                                      |
-| `warning`                   | Amber `#B45309`                    | `#FB923C`                  | check this value, deferred                       |
-| `error`                     | Brick `#B91C1C`                    | `#F87171`                  | invalid input, failed upload                     |
+| Token                       | Light                              | Dark                      | Use                                              |
+| --------------------------- | ---------------------------------- | ------------------------- | ------------------------------------------------ |
+| `text`                      | Ink `#151A24`                      | Frost `#E5E8EE`           | questions, values, body                          |
+| `textSecondary`             | Slate `#5B6475`                    | Haze `#8E97A8`            | help, labels, captions                           |
+| `brand`                     | Accent `#2B59C3`                   | Sky `#7096FF`             | primary button, selected border, links, progress |
+| `brandPressed`              | Deep accent `#22479C`              | Pale sky `#94B0FF`        | pressed, hover                                   |
+| `brandTint`                 | Accent wash `#E8EEFB`              | Sky wash `#1C2745`        | selected answer, current sidebar entry           |
+| `onBrand`                   | White                              | Deep night `#0C1220`      | label on the primary button                      |
+| `background`                | Canvas `#F5F6F8`                   | Night `#0E1218`           | page                                             |
+| `surface`                   | White                              | Dusk `#151A22`            | cards, answer tiles, sheets, sidebar, top bar    |
+| `surfaceMuted`              | Mist `#EEF0F4`                     | Raised dusk `#1B2230`     | table heads, hovered rows, muted chips           |
+| `border`                    | Line `#E1E4EA`                     | `#262E3C`                 | dividers, card borders                           |
+| `outline`                   | Steel `#858D9C`                    | Dim steel `#6B7486`       | unselected tile and input outlines (>= 3:1)      |
+| `goodNews` / `goodNewsTint` | Sun `#F4B740` / Sun wash `#FBF0DC` | Sun / Dusk gold `#33270F` | refund / relief highlight                        |
+| `success`                   | Leaf `#1D7A46`                     | `#5FD193`                 | done, valid                                      |
+| `warning`                   | Amber `#9A5B00`                    | `#F0B552`                 | check this value, deferred                       |
+| `error`                     | Brick `#B42318`                    | `#FF8A80`                 | invalid input, failed upload                     |
 
 `test/contrast.test.ts` recomputes the contrast of the design's required pairs from these tokens; `test/themeContrast.test.ts`
 checks every text, UI-part and divider pair the screens combine in both schemes (R07).
@@ -523,17 +525,17 @@ Rules: brand colour means "tappable or selected" and nothing else; amounts are
 colour alone (icon + words); dark theme follows the system, shows elevation by a
 lighter surface, and never tints document images, the camera view or the PDF.
 
-**Type** — Inter (Cyrillic), tabular figures for amounts; Source Serif 4 Bold (Cyrillic) only for
-the question heading (24/30 phone, 30/38 from 1024) and the greeting (28/34). Size / line height,
+**Type** — Inter (Cyrillic) everywhere, headings included (DM08), tabular figures for amounts; the question heading
+24/30 phone, 30/38 from 1024, the greeting 28/34. Size / line height,
 weight: title 22/28 700 · tile 18/24 500 · amount-large 32/36 700 ·
 answer 18/24 600 · body 17/24 400 · label 15/20 500 · caption 13/18 400.
 Nothing below 13. Follow system text size to 200%; stack, never truncate.
 
 **Space and shape** — spacing scale 4, 8, 12, 16, 24, 32, 48; phone side padding
 20; gap between answer buttons 12; touch target ≥ 48 (answer buttons 60, primary
-button 56, shutter 72); radius 16 cards and answer buttons, 12 inputs, full for
-the primary button; border 1.5 (`outline` on controls, `border` on cards), 2 in
-`brand` when selected; no shadows except one on bottom sheets (light theme);
+button 56, shutter 72); radius 8 cards and answer tiles, 6 inputs and buttons (`radius.button`), full only for
+chips and badges; border 1 `border` on cards, 1.5 `outline` on controls, 2 in `brand` when selected; one light
+shadow (`tileShadow`, 0 1 2) on cards and tiles;
 motion 200 ms ease-out slide, cross-fade under reduced motion.
 
 **Components** (14, in `src/components/`): ProgressHeader, AnswerButton,
@@ -571,8 +573,8 @@ ask their own endpoint only when the part is `unavailable` or missing; a BFF wit
 (`storeUrl`, overridable with `EXPO_PUBLIC_STORE_URL_IOS|ANDROID`), the web app reloads.
 
 **Answer tile** (`components/AnswerTile`) — full width, min 64, label centred Inter 18/24 500,
-2px Heather border, radius 12, soft shadow; selected = Indigo border, Lilac wash, tick at right;
-pressed = Deep indigo border; disabled faded. Single choice still advances 200 ms after the tap;
+2px `outline` border, radius 8, light shadow; selected = `brand` border, `brandTint`, tick at right;
+pressed = `brandPressed` border; disabled faded. Single choice still advances 200 ms after the tap;
 multi choice keeps Continue.
 
 **Question screen order** — reassurance strip (Lilac wash, "Данните ви са криптирани" left,
@@ -594,6 +596,26 @@ country?)` sends only what is named; the registry's default fills the rest. Fail
 status, else the case's own) and, under it, one sentence for the server's reason code (`home.returns.reason.<code>`, `{count}`
 for missing documents or details; `homeMessages.ts`, bg and en). A code the app has no message for shows the status word only.
 The client decides nothing: `model/returns.ts` `stateOf`/`reasonKey` only look up. Test: `test/homeReturnReasons.test.tsx`.
+
+## Taxpayer desktop frame and Home focus (DM08)
+
+- **Frame**: `features/taxpayerFrame` wraps the root navigator (`app/_layout.tsx`). On the web from 1024 px, for a signed-in
+  person who is no firm member or portal contact (bootstrap parts), on the taxpayer's pages (`model/taxpayerNav.ts`
+  `framesPath`: Home, questions, documents except the camera, details, review, prepared, account, help, history, finish,
+  data access) it draws the firm workspace's shape: sidebar (`TaxpayerSidebar`, 232: the return's steps in order, account,
+  help, sign out at the foot), a top bar (section name, language) and the main landmark. The tree keeps its shape when the
+  frame is off, so the navigator never remounts. Copy `i18n/taxpayerFrameMessages.ts` (`taxpayer.nav.*`).
+- **Room**: screens size themselves with `useContentWidth()` (`components/contentWidth.tsx`: the window less the frame's
+  sidebar, `FrameInset`), not `useWindowDimensions`: `Screen`, the interview (`useFrameMode`, block page, heading), review and
+  documents. The interview's three columns need 1168 beside the sidebar (a 1400 window).
+- **Home**: `homeLayoutFor` gives one column with Start/Continue and Documents pinned at the foot under 720, and from 720 a
+  page that scrolls as a whole with the actions beside the heading and the cards in two columns (return on the left,
+  account and links on the right; sign out and language left to the frame inside it).
+- **Focus**: Home is about one return (`model/home.ts` `focusCase`, `hooks/useHomeFocus.ts`): the one started or opened on
+  Home in this session, else the server's (latest year). The main button (`mainAction`) and Documents hand it over
+  (`chooseCase`) and name its year ("Продължи декларацията за 2025 г."); the progress card says the year and shows the five
+  stages only for the server's return, for another one its status and reason. The account card shows the e-mail when the
+  session carries one (`signedInLabel`), never the account id. Tests: `test/homeFocus.test.tsx`, `test/taxpayerFrame.test.tsx`.
 
 ## Countries and years without a constant (CY18)
 

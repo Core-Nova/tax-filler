@@ -1,43 +1,76 @@
 /**
- * Design tokens from the design document, tab "UI 3 · Design language" (revision 2026-11-16,
- * Indigo palette). Components never hard-code a colour, size or radius: they read these.
+ * Design tokens: the "Calm professional" direction (owner decision 2026-12-22, DM08), one set for the taxpayer screens
+ * and the firm workspace. Source: docs/demo/firm-workspace-v2.html (its CSS custom properties). Components never
+ * hard-code a colour, size or radius: they read these.
  */
 
-/** The design's named palette. The semantic `palette` below is built from it. */
+/** The direction's named palette (the demo's custom property in brackets). The semantic `palette` is built from it. */
 export const named = {
   light: {
-    ink: '#1B1F3B',
-    slate: '#585D70',
-    indigo: '#4338CA',
-    deepIndigo: '#3730A3',
-    lilacWash: '#EEF0FD',
-    paper: '#FAF9F6',
+    /** --fg */
+    ink: '#151A24',
+    /** --muted */
+    slate: '#5B6475',
+    /** --accent */
+    accent: '#2B59C3',
+    /** the accent pressed: not in the demo, a deeper step of the same blue (our assumption) */
+    deepAccent: '#22479C',
+    /** --accentbg, --sel */
+    accentWash: '#E8EEFB',
+    /** --bg */
+    canvas: '#F5F6F8',
+    /** --surface */
     white: '#FFFFFF',
-    heather: '#898DAD',
-    mist: '#E3E5EC',
+    /** --surface2 */
+    mist: '#EEF0F4',
+    /** --line */
+    line: '#E1E4EA',
+    /** a field's outline: not in the demo (its fields use --line); darker so it reaches 3:1 (our assumption) */
+    steel: '#858D9C',
     sun: '#F4B740',
-    sunWash: '#FEF3D6',
-    leaf: '#15803D',
-    amber: '#B45309',
-    brick: '#B91C1C',
+    /** --warnbg */
+    sunWash: '#FBF0DC',
+    /** --ok */
+    leaf: '#1D7A46',
+    /** --warn */
+    amber: '#9A5B00',
+    /** --bad */
+    brick: '#B42318',
+    /** acting for a client: kept from the earlier palette */
     plum: '#6B21A8',
   },
   dark: {
-    night: '#12131F',
-    dusk: '#1C1E2E',
-    frost: '#ECEDF7',
-    haze: '#A3A6BD',
-    periwinkle: '#A5B4FC',
-    palePeriwinkle: '#C7D2FE',
-    deepIndigoWash: '#272B52',
-    dimHeather: '#7C80A0',
-    // the design document gives no dark divider colour; this one is our assumption
-    dividerDusk: '#2E3150',
-    duskGold: '#3A2E12',
+    /** --bg */
+    night: '#0E1218',
+    /** --surface */
+    dusk: '#151A22',
+    /** --surface2 */
+    duskRaised: '#1B2230',
+    /** --fg */
+    frost: '#E5E8EE',
+    /** --muted */
+    haze: '#8E97A8',
+    /** --accent */
+    sky: '#7096FF',
+    /** the accent pressed (our assumption) */
+    paleSky: '#94B0FF',
+    /** --accentfg */
+    deepNight: '#0C1220',
+    /** --accentbg */
+    skyWash: '#1C2745',
+    /** a field's outline (our assumption, 3:1 on the surface) */
+    dimSteel: '#6B7486',
+    /** --line */
+    dividerDusk: '#262E3C',
+    /** --warnbg */
+    duskGold: '#33270F',
     sun: '#F4B740',
-    lightLeaf: '#4ADE80',
-    lightAmber: '#FB923C',
-    lightBrick: '#F87171',
+    /** --ok */
+    lightLeaf: '#5FD193',
+    /** --warn */
+    lightAmber: '#F0B552',
+    /** --bad */
+    lightBrick: '#FF8A80',
     lavender: '#D8B4FE',
   },
 } as const;
@@ -50,14 +83,16 @@ export const palette = {
   light: {
     text: l.ink,
     textSecondary: l.slate,
-    brand: l.indigo,
-    brandPressed: l.deepIndigo,
-    brandTint: l.lilacWash,
+    brand: l.accent,
+    brandPressed: l.deepAccent,
+    brandTint: l.accentWash,
     onBrand: l.white,
-    background: l.paper,
+    background: l.canvas,
     surface: l.white,
-    border: l.mist,
-    outline: l.heather,
+    /** A second surface: table heads, a hovered row, a muted chip, the search field of a top bar. */
+    surfaceMuted: l.mist,
+    border: l.line,
+    outline: l.steel,
     goodNews: l.sun,
     goodNewsTint: l.sunWash,
     success: l.leaf,
@@ -69,14 +104,15 @@ export const palette = {
   dark: {
     text: d.frost,
     textSecondary: d.haze,
-    brand: d.periwinkle,
-    brandPressed: d.palePeriwinkle,
-    brandTint: d.deepIndigoWash,
-    onBrand: d.night,
+    brand: d.sky,
+    brandPressed: d.paleSky,
+    brandTint: d.skyWash,
+    onBrand: d.deepNight,
     background: d.night,
     surface: d.dusk,
+    surfaceMuted: d.duskRaised,
     border: d.dividerDusk,
-    outline: d.dimHeather,
+    outline: d.dimSteel,
     goodNews: d.sun,
     goodNewsTint: d.duskGold,
     success: d.lightLeaf,
@@ -90,14 +126,14 @@ export const palette = {
 export type ColorScheme = keyof typeof palette;
 export type Colors = { [K in keyof (typeof palette)['light']]: string };
 
-/** Elevation of an answer tile: 0 4 12 rgba(27,31,59,0.06). */
+/** Elevation of a panel or an answer tile, as the direction draws its panels: 0 1 2 rgba(16,24,40,0.05). */
 export const tileShadow = {
-  shadowColor: '#1B1F3B',
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.06,
-  shadowRadius: 12,
+  shadowColor: '#101828',
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.05,
+  shadowRadius: 2,
   elevation: 1,
-  boxShadow: '0 4px 12px rgba(27, 31, 59, 0.06)',
+  boxShadow: '0 1px 2px rgba(16, 24, 40, 0.05)',
 } as const;
 
 /** Colours that do not follow the light/dark theme: scrims over content and a scanned page. */
@@ -119,12 +155,12 @@ export const fixed = {
 } as const;
 
 export const type = {
-  /** Question heading on phones. Source Serif 4 carries Cyrillic. */
-  question: { fontSize: 24, lineHeight: 30, fontFamily: 'SourceSerif4_700Bold' },
+  /** Question heading on phones. The direction uses Inter for headings too (it carries Cyrillic). */
+  question: { fontSize: 24, lineHeight: 30, fontFamily: 'Inter_700Bold' },
   /** Question heading from the desktop breakpoint. */
-  questionLarge: { fontSize: 30, lineHeight: 38, fontFamily: 'SourceSerif4_700Bold' },
+  questionLarge: { fontSize: 30, lineHeight: 38, fontFamily: 'Inter_700Bold' },
   /** The guide's greeting on a new return. */
-  greeting: { fontSize: 28, lineHeight: 34, fontFamily: 'SourceSerif4_700Bold' },
+  greeting: { fontSize: 28, lineHeight: 34, fontFamily: 'Inter_700Bold' },
   title: { fontSize: 22, lineHeight: 28, fontFamily: 'Inter_700Bold' },
   amountLarge: { fontSize: 32, lineHeight: 36, fontFamily: 'Inter_700Bold' },
   answer: { fontSize: 18, lineHeight: 24, fontFamily: 'Inter_600SemiBold' },
@@ -139,7 +175,8 @@ export type TypeVariant = keyof typeof type;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { xs: 4, card: 16, input: 12, tile: 12, pill: 999 } as const;
+/** Radii of the direction: a panel (--r) and a control (--rs); a pill stays for chips and badges. */
+export const radius = { xs: 4, card: 8, input: 6, tile: 8, button: 6, pill: 999 } as const;
 
 /** Border widths: a hairline divider, the resting and the emphasised outline of a field or tile, a highlight frame. */
 export const stroke = { hairline: 1, regular: 1.5, strong: 2, frame: 3 } as const;
@@ -164,6 +201,10 @@ export const size = {
   sidePanel: 280,
   /** The primary button of the questionnaire frame (tablet and desktop). */
   frameButton: 320,
+  /** The left sidebar of a workspace frame (firm and taxpayer), as in the direction's `.pro .side`. */
+  sidebar: 232,
+  /** The widest the main column of a workspace frame gets (the direction's `.pro .content`). */
+  frameContent: 1400,
 } as const;
 
 /**

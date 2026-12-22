@@ -6,6 +6,11 @@
 export const homeMessages = {
   bg: {
     'home.stages': 'Твоята декларация',
+    'home.stagesFor': 'Твоята декларация за {year} г.',
+    'home.startYear': 'Започни декларацията за {year} г.',
+    'home.continueYear': 'Продължи декларацията за {year} г.',
+    'home.focusStatus': 'Състояние: {status}',
+    'home.more': 'Още',
     'home.returns': 'Твоите декларации',
     'home.returns.start': 'Започни декларация за',
     'home.returns.startFailed': 'Не успяхме да започнем декларацията. Опитай отново.',
@@ -50,6 +55,11 @@ export const homeMessages = {
   },
   en: {
     'home.stages': 'Your return',
+    'home.stagesFor': 'Your {year} return',
+    'home.startYear': 'Start your {year} return',
+    'home.continueYear': 'Continue your {year} return',
+    'home.focusStatus': 'Status: {status}',
+    'home.more': 'More',
     'home.returns': 'Your returns',
     'home.returns.start': 'Start a return for',
     'home.returns.startFailed': 'We could not start the return. Try again.',

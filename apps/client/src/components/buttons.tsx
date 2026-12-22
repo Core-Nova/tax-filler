@@ -75,7 +75,7 @@ export function DangerButton({
       {...variantMark('danger')}
       style={({ pressed }) => ({
         minHeight: compact ? size.touchTarget : size.primaryButton,
-        borderRadius: radius.pill,
+        borderRadius: radius.button,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: compact ? space.lg : space.xl,

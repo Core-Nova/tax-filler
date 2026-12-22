@@ -283,8 +283,8 @@ class LoginPagesTest : IdentityTestBase() {
             }
         val css = page("/assets/identity.css")
         css shouldContain "prefers-color-scheme: dark"
-        css shouldContain "#4338ca"
-        css shouldContain "#a5b4fc"
+        css shouldContain "#2b59c3"
+        css shouldContain "#7096ff"
         css shouldNotContain "@import"
         css shouldNotContain "http"
         mvc.get("/assets/fonts/SourceSerif4_700Bold.ttf").andExpect { status { isOk() } }

@@ -103,7 +103,10 @@ describe('Continue target', () => {
     [['done', 'done', 'done', 'done', 'done']],
   ])('shows Continue and every stage for %j', (states) => {
     renderBody(homeOf(states, { screen: 'review' }));
-    expect(screen.getByTestId('start-interview').textContent).toBe('Продължи');
+    // the main button names the year of the return it continues (DM08)
+    expect(screen.getByTestId('start-interview').textContent).toBe(
+      'Продължи декларацията за 2026 г.',
+    );
     expect(
       screen.getByTestId('continue-return').contains(screen.getByTestId('start-interview')),
     ).toBe(true);

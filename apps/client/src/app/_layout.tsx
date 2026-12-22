@@ -20,6 +20,7 @@ import { ConnectionBanner } from '../features/connection/components/ConnectionBa
 import { ActingBanner } from '../features/delegation/components/ActingBanner';
 import { LegalFooterSlot } from '../features/legal/components/LegalFooterSlot';
 import { NotificationLinkHandler } from '../features/links/components/NotificationLinkHandler';
+import { TaxpayerFrame } from '../features/taxpayerFrame';
 import { PlatformProvider } from '../platform';
 import { ShortcutsHost } from '../components/ShortcutsHost';
 import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
@@ -71,7 +72,10 @@ export default function RootLayout() {
               <ActingBanner />
               <View style={{ flex: 1 }}>
                 <AppErrorBoundary>
-                  <ThemedStack />
+                  {/* DM08: the taxpayer's sidebar and top bar on a wide web page; nothing on a phone */}
+                  <TaxpayerFrame>
+                    <ThemedStack />
+                  </TaxpayerFrame>
                 </AppErrorBoundary>
               </View>
               <CookieConsent />

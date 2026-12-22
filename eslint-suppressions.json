@@ -5145,9 +5145,6 @@
     }
   },
   "apps/client/src/features/home/components/HomeBody.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "sonarjs/no-nested-conditional": {
       "count": 1
     },
@@ -5172,15 +5169,7 @@
       "count": 4
     }
   },
-  "apps/client/src/features/home/components/HomeStages.tsx": {
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
   "apps/client/src/features/home/components/SignedInHome.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "sonarjs/prefer-read-only-props": {
       "count": 1
     }

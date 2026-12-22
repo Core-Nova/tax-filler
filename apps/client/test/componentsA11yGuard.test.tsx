@@ -94,6 +94,7 @@ const NOT_CONTROLS = new Set([
   'ShortcutsHost', // mounts ShortcutsDialog, covered above
   'MAIN_ID',
   'MainLandmark',
+  'FrameInset', // hands the sidebar's width to the screens inside a frame; draws nothing
   'ThemedStack',
   'ThemedStatusBar',
   'Area',

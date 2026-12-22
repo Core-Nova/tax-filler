@@ -8,9 +8,9 @@ export interface TileState {
 }
 
 /**
- * Look of an answer tile per state (design language, "answer tile"): 64 high, 2px Heather
- * border, radius 12, soft shadow; selected = Indigo border and Lilac wash; pressed = deeper
- * border; disabled = faded. Pure, so the states are unit-tested.
+ * Look of an answer tile per state (Calm professional direction): 64 high, 2px outline border,
+ * radius 8, a light shadow; selected = accent border and accent wash; pressed = deeper border;
+ * disabled = faded. Pure, so the states are unit-tested.
  */
 export function tileAppearance(state: TileState, colors: Colors) {
   const { selected, pressed, hovered, disabled } = state;

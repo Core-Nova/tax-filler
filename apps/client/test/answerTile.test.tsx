@@ -9,33 +9,33 @@ const noop = () => undefined;
 describe('answer tile look per state', () => {
   const c = palette.light;
 
-  it('rests as the design specifies: 64 high, 2px Heather border, radius 12, soft shadow', () => {
+  it('rests as the Calm professional direction draws it: 64 high, 2px outline border, radius 8, a light shadow', () => {
     const a = tileAppearance({}, c);
     expect(a.minHeight).toBe(64);
     expect(a.minHeight).toBe(size.tile);
     expect(a.width).toBe('100%');
     expect(a.borderWidth).toBe(2);
-    expect(a.borderColor).toBe('#898DAD');
-    expect(a.borderRadius).toBe(12);
+    expect(a.borderColor).toBe('#858D9C');
+    expect(a.borderRadius).toBe(8);
     expect(a.borderRadius).toBe(radius.tile);
     expect(a.backgroundColor).toBe(c.surface);
     expect(a.opacity).toBe(1);
-    expect(a.boxShadow).toBe('0 4px 12px rgba(27, 31, 59, 0.06)');
+    expect(a.boxShadow).toBe('0 1px 2px rgba(16, 24, 40, 0.05)');
     expect(a.shadowOffset).toEqual(tileShadow.shadowOffset);
-    expect(a.shadowOpacity).toBe(0.06);
+    expect(a.shadowOpacity).toBe(0.05);
   });
 
-  it('selected has an Indigo border and the Lilac wash', () => {
+  it('selected has the accent border and the accent wash', () => {
     const a = tileAppearance({ selected: true }, c);
-    expect(a.borderColor).toBe('#4338CA');
-    expect(a.backgroundColor).toBe('#EEF0FD');
+    expect(a.borderColor).toBe('#2B59C3');
+    expect(a.backgroundColor).toBe('#E8EEFB');
     expect(a.borderWidth).toBe(2);
   });
 
-  it('pressed goes to the deeper indigo border, also when selected', () => {
-    expect(tileAppearance({ pressed: true }, c).borderColor).toBe('#3730A3');
-    expect(tileAppearance({ pressed: true, selected: true }, c).borderColor).toBe('#3730A3');
-    expect(tileAppearance({ pressed: true }, c).backgroundColor).toBe('#EEF0FD');
+  it('pressed goes to the deeper accent border, also when selected', () => {
+    expect(tileAppearance({ pressed: true }, c).borderColor).toBe('#22479C');
+    expect(tileAppearance({ pressed: true, selected: true }, c).borderColor).toBe('#22479C');
+    expect(tileAppearance({ pressed: true }, c).backgroundColor).toBe('#E8EEFB');
   });
 
   it('hover shows the brand border without filling', () => {
@@ -48,11 +48,11 @@ describe('answer tile look per state', () => {
     expect(tileAppearance({ disabled: true }, c).opacity).toBeLessThan(1);
   });
 
-  it('the dark scheme uses Dim heather, Periwinkle and the Deep indigo wash', () => {
+  it('the dark scheme uses Dim steel, Sky and the Sky wash', () => {
     const d = palette.dark;
-    expect(tileAppearance({}, d).borderColor).toBe('#7C80A0');
-    expect(tileAppearance({ selected: true }, d).borderColor).toBe('#A5B4FC');
-    expect(tileAppearance({ selected: true }, d).backgroundColor).toBe('#272B52');
+    expect(tileAppearance({}, d).borderColor).toBe('#6B7486');
+    expect(tileAppearance({ selected: true }, d).borderColor).toBe('#7096FF');
+    expect(tileAppearance({ selected: true }, d).backgroundColor).toBe('#1C2745');
   });
 
   it('the label is Inter 18/24 Medium', () => {

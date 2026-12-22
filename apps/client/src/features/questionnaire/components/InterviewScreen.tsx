@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
-import { useWindowDimensions } from 'react-native';
+import { useContentWidth } from '../../../components/contentWidth';
 import { isSupportedSchema } from '../../../interview/logic';
 import type { InterviewResponse } from '../../../interview/types';
 import { HealthConsentGate } from '../../account';
@@ -24,7 +24,7 @@ function failureOf(load: Load, data: InterviewResponse | null): string | undefin
  * page; every other width, and the flag off, shows one question per screen.
  */
 export function InterviewScreen({ routeKey }: { routeKey: string | undefined }) {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const blockPage = useFlag('questionnaire.desktop_block_page');
   return usesBlockPage(width, blockPage) ? (
     <BlockInterviewScreen routeKey={routeKey} />
