@@ -32,6 +32,7 @@ const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(
 vi.mock('expo-router', () => ({
   useRouter: () => router,
   useFocusEffect: () => undefined,
+  useLocalSearchParams: () => ({}),
   Redirect: ({ href }: { href: string }) => createElement('div', { 'data-href': href }),
 }));
 

@@ -217,13 +217,26 @@ const overview = (partial?: string[]) =>
   );
 
 describe('Client overview', () => {
-  it('shows the group with its risk note, opens a job and does not open a fact', async () => {
-    renderFirm(<ClientOverviewScreen id="g1" />, fakeApi({ clientOverview: ok(overview()) }));
+  it('shows the group with its risk note on Overview, and does not open a fact', async () => {
+    renderFirm(
+      <ClientOverviewScreen id="g1" tab="overview" />,
+      fakeApi({ clientOverview: ok(overview()) }),
+    );
     await waitFor(() => dom.getByText('Sample Family'));
     expect(text('client-risk')).toContain('Late documents');
+    expect(dom.getByTestId('row-f1').getAttribute('role')).not.toBe('button');
+    expect(dom.queryByTestId('row-j1')).toBeNull();
+  });
+
+  it('opens a job from the Work tab', async () => {
+    renderFirm(
+      <ClientOverviewScreen id="g1" tab="work" />,
+      fakeApi({ clientOverview: ok(overview()) }),
+    );
+    await waitFor(() => dom.getByTestId('row-j1'));
+    expect(dom.queryByText('Sample Family')).toBeNull();
     click('row-j1');
     expect(router.push).toHaveBeenCalledWith('/firm/record/jobs/j1');
-    expect(dom.getByTestId('row-f1').getAttribute('role')).not.toBe('button');
   });
 
   it('a section that did not load offers "try again"', async () => {
@@ -231,7 +244,7 @@ describe('Client overview', () => {
       .fn()
       .mockResolvedValueOnce(overview(['invoices']))
       .mockResolvedValue(overview());
-    renderFirm(<ClientOverviewScreen id="g1" />, fakeApi({ clientOverview }));
+    renderFirm(<ClientOverviewScreen id="g1" tab="billing" />, fakeApi({ clientOverview }));
     await waitFor(() => dom.getByTestId('partial-invoices'));
     click('partial-retry-invoices');
     await waitFor(() => expect(dom.queryByTestId('partial-invoices')).toBeNull());

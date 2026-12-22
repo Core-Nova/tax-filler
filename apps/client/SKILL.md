@@ -1284,6 +1284,18 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
   on the current one); the area address redirects to the first tab. Phone: the area address is a list of pages (`area-row-<key>`,
   title and one line each) and a tab page shows its own title with a back link (`area-back`); no strip. Components:
   `components/AreaTabs.tsx`, `SettingsTabs.tsx`, `BillingScreen.tsx` (prop `tab`; the in-page chips are gone).
+- **The client page is tabbed the same way** (design `docs/demo/firm-workspace-v2.html`, client page; `model/clientTabs.ts`):
+  `/firm/clients/<id>/<overview|work|documents|messages|compliance|billing>` with `?company=<id>` for the company switch,
+  routes `app/firm/clients/[id]/{index,[tab]}.tsx` (screens of the clients stack, so each tab is a history entry; an unknown
+  tab redirects to `/firm/clients/<id>`). Overview: group, companies, people, facts, assignment, pinned facts, contacts,
+  portal access, referral, related people. Work: jobs (the tab shows their count), requests, questionnaire. Documents:
+  bookkeeping bridges and a link to `/firm/documents?client=&entity=` (the screen now opens on them). Messages: the client
+  conversation (`mail.read`, otherwise one line). Compliance: authorities (powers of attorney), links to AML files and NRA
+  letters. Engagement and billing: invoices, the individual proposal, links to billing and engagements (`tabLinks` keeps
+  only the links the member may open). Wide: header, strip `client-tab-<key>`, rail beside (desktop) or above (tablet);
+  `/firm/clients/<id>` shows Overview. Phone: the client address is the rail summary and a list of pages
+  (`client-row-<key>`); a tab page has its own title and `client-tab-back`. Components: `ClientOverviewScreen.tsx`
+  (prop `tab`, `company`), `ClientTabs.tsx`, `ClientFile.tsx` (cards per tab). Tests: `test/clientTabs.test.tsx`.
 - Invoices filters are All, Draft, Sent, Overdue and Paid, each chip with its count and total (`invoiceTotals`,
   `filterOf`; sent = issued or part paid and not past due; overdue = marked overdue or past due and open; totals per currency,
   never added across currencies; credit notes and credited invoices are in All only). One read of the first 100 invoices

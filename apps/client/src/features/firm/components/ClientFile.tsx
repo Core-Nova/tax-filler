@@ -1,5 +1,5 @@
 import type { FirmScreen, RecordEnvelope } from '@taxfiller/api-types';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
@@ -32,6 +32,7 @@ import {
   withRole,
   withoutRole,
 } from '../model/clientFile';
+import type { ClientTab } from '../model/clientTabs';
 import { MAX_PINNED } from '../model/crm';
 import { can } from '../model/more';
 import { titleOf } from '../model/rows';
@@ -403,30 +404,50 @@ function ContactsCard({
   );
 }
 
-/** The editable parts of a client file under the overview: who works on it, pinned facts, contacts with their roles. */
-export function ClientFile({
-  clientId,
-  screen,
-  entityId,
-  onReload,
-}: {
+interface FileProps {
   clientId: string;
   screen: FirmScreen;
   entityId: string | undefined;
   onReload: () => void;
-}) {
+}
+
+/** The cards of each tab of the client page; Messages has the conversation instead (in ClientTabParts). */
+function cardsOf(tab: ClientTab, { clientId, screen, entityId, onReload }: FileProps): ReactNode {
+  switch (tab) {
+    case 'overview':
+      return (
+        <>
+          <AssignmentCard clientId={clientId} />
+          <FactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
+          <ContactsCard
+            clientId={clientId}
+            screen={screen}
+            entityId={entityId}
+            onReload={onReload}
+          />
+          <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
+          <ReferralCard clientId={clientId} />
+          <RelatedPeopleCard clientId={clientId} />
+        </>
+      );
+    case 'work':
+      return <ClientQuestionnaire clientId={clientId} />;
+    case 'documents':
+      return <BridgesCard clientId={clientId} entityId={entityId} />;
+    case 'compliance':
+      return <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />;
+    case 'billing':
+      return <IndividualProposalCard clientId={clientId} />;
+    default:
+      return null;
+  }
+}
+
+/** The editable parts of one tab of a client file, under its lists (who works on it, facts, contacts, authorities…). */
+export function ClientFile({ tab, ...props }: FileProps & { tab: ClientTab }) {
   return (
-    <View style={{ gap: space.md, paddingBottom: space.xl }} testID="client-file">
-      <AssignmentCard clientId={clientId} />
-      <FactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
-      <ContactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
-      <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
-      <IndividualProposalCard clientId={clientId} />
-      <ClientQuestionnaire clientId={clientId} />
-      <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />
-      <BridgesCard clientId={clientId} entityId={entityId} />
-      <ReferralCard clientId={clientId} />
-      <RelatedPeopleCard clientId={clientId} />
+    <View style={{ gap: space.md, paddingBottom: space.xl }} testID={`client-file-${tab}`}>
+      {cardsOf(tab, props)}
     </View>
   );
 }

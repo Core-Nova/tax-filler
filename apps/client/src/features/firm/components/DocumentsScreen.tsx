@@ -495,17 +495,23 @@ function useFolderOverview(
   return { entities, folders, ready, folderList };
 }
 
+interface DocumentsScreenProps {
+  onOpen: (type: string, id: string) => void;
+  /** The client (and company) the screen opens on, from `?client=` and `?entity=` (a client page's Documents tab). */
+  initial?: { clientId: string; entityId: string };
+}
+
 /**
  * Documents by client, company and year, with folders per kind, by month and new since my last visit, upload (one or
  * several), download, versions, re-filing (drag on the web, "Move to…" everywhere), restore from the bin (AF11).
  */
-export function DocumentsScreen({ onOpen }: { onOpen: (type: string, id: string) => void }) {
+export function DocumentsScreen({ onOpen, initial }: Readonly<DocumentsScreenProps>) {
   const copyOf = useCopy();
   const colors = useColors();
   const directory = useDirectory();
   const years = yearChoices(isoDay(new Date()));
-  const [clientId, setClientId] = useState('');
-  const [entityId, setEntityId] = useState('');
+  const [clientId, setClientId] = useState(initial?.clientId ?? '');
+  const [entityId, setEntityId] = useState(initial?.entityId ?? '');
   const [year, setYear] = useState(years[0] ?? new Date().getFullYear());
   const [folder, setFolder] = useState<Folder | null>(null);
   const [view, setView] = useState<DocView>('folders');

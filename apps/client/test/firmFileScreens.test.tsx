@@ -334,7 +334,7 @@ const team = [ana, boris];
 describe('Client file (AF04, AF06, AF39)', () => {
   it('filters people by company with the entity chips', async () => {
     const api = lists({ members: team }, { clientOverview: ok(overview) });
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('entity-filter-e1'));
     expect(dom.getByTestId('row-p2')).toBeTruthy();
     click('entity-filter-e1');
@@ -347,7 +347,7 @@ describe('Client file (AF04, AF06, AF39)', () => {
   it('saves lead, backup, team and restricted access as one assignment', async () => {
     const create = ok(record());
     const api = lists({ members: team }, { clientOverview: ok(overview), create });
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('assign-lead-u1'));
     click('assign-save');
     await waitFor(() => dom.getByTestId('assign-error'));
@@ -377,7 +377,7 @@ describe('Client file (AF04, AF06, AF39)', () => {
       { members: team, assignments: [assignment] },
       { clientOverview: ok(overview), edit },
     );
-    const view = renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    const view = renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('assignment-restricted'));
     expect(text('assignment-current')).toContain('Водещ: Ana');
     click('assign-restricted');
@@ -391,7 +391,11 @@ describe('Client file (AF04, AF06, AF39)', () => {
       ),
     );
     view.unmount();
-    renderFirm(<ClientOverviewScreen id="c1" />, api, me({ permissions: ['firm.read'] }));
+    renderFirm(
+      <ClientOverviewScreen id="c1" tab="overview" />,
+      api,
+      me({ permissions: ['firm.read'] }),
+    );
     await waitFor(() => dom.getByTestId('assignment-current'));
     expect(dom.queryByTestId('assignment-form')).toBeNull();
   });
@@ -407,7 +411,7 @@ describe('Client file (AF04, AF06, AF39)', () => {
       { members: [ana, boris, vera], assignments: [assignment] },
       { clientOverview: ok(overview), edit: refused },
     );
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('assign-team-u3'));
     expect(text('assign-team-u3')).toContain('напуснал');
     expect(dom.queryByTestId('assign-backup-u3')).not.toBeNull();
@@ -419,7 +423,7 @@ describe('Client file (AF04, AF06, AF39)', () => {
 
   it('does not offer a colleague who left for a client they were never on', async () => {
     const api = lists({ members: [ana, boris, vera] }, { clientOverview: ok(overview) });
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('assign-lead-u1'));
     expect(dom.queryByTestId('assign-lead-u3')).toBeNull();
     expect(dom.queryByTestId('assign-team-u3')).toBeNull();
@@ -432,7 +436,7 @@ describe('Client file facts and contacts (AF39)', () => {
     const remove = ok(undefined);
     const edit = ok(contact1);
     const api = lists({ members: team }, { clientOverview: ok(overview), create, remove, edit });
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('fact-f1'));
     type('fact-text', 'Prefers e-mail');
     click('fact-pin');
@@ -471,7 +475,7 @@ describe('Client file facts and contacts (AF39)', () => {
   it('adds a contact with one role for the whole group', async () => {
     const create = ok(record());
     const api = lists({ members: team }, { clientOverview: ok(overview), create });
-    renderFirm(<ClientOverviewScreen id="c1" />, api, permitted);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api, permitted);
     await waitFor(() => dom.getByTestId('contact-add'));
     click('contact-add');
     await waitFor(() => dom.getByText('Въведи име.'));

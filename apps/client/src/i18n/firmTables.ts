@@ -5,6 +5,7 @@
  */
 import { workspaceFrameMessages } from './workspaceFrameMessages';
 import { areaTabsMessages } from './areaTabsMessages';
+import { clientTabsMessages } from './clientTabsMessages';
 import { authorityMessages } from './authorityMessages';
 import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
 import { statementMatchingMessages } from './statementMatchingMessages';
@@ -44,6 +45,7 @@ export const firmTables = {
     ...firmTimerMessages.bg,
     ...workspaceFrameMessages.bg,
     ...areaTabsMessages.bg,
+    ...clientTabsMessages.bg,
     ...workflowMessages.bg,
     ...paletteMessages.bg,
     ...recordSheetMessages.bg,
@@ -69,6 +71,7 @@ export const firmTables = {
     ...firmTimerMessages.en,
     ...workspaceFrameMessages.en,
     ...areaTabsMessages.en,
+    ...clientTabsMessages.en,
     ...workflowMessages.en,
     ...paletteMessages.en,
     ...recordSheetMessages.en,

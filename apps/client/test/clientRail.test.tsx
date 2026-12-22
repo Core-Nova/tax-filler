@@ -259,7 +259,7 @@ describe('client rail on a phone (AF50)', () => {
     click('rail-action-time');
     expect(router.push).toHaveBeenCalledWith('/firm/time?client=c1');
     const card = dom.getByTestId('rail-card');
-    const first = dom.getByTestId('client-group');
-    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const pages = dom.getByTestId('client-page-list');
+    expect(card.compareDocumentPosition(pages) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

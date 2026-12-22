@@ -142,7 +142,7 @@ describe('Portal access in the client file', () => {
   it('shows status and date per contact, and invites or sends again with the version read', async () => {
     const invite = ok(invitedNew);
     renderFirm(
-      <ClientOverviewScreen id="c1" />,
+      <ClientOverviewScreen id="c1" tab="overview" />,
       api([invitedNew, invitedSent], { invitePortalAccess: invite }),
       writer,
     );
@@ -164,13 +164,13 @@ describe('Portal access in the client file', () => {
       status: state('active'),
       actions: [action('remove', 'transition', 'removed')],
     });
-    const view = renderFirm(<ClientOverviewScreen id="c1" />, api([active]), writer);
+    const view = renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api([active]), writer);
     await waitFor(() => dom.getByTestId('portal-status-a3'));
     expect(text('portal-status-a3')).toBe('Активен');
     expect(text('portal-invited-a3')).toBe('Поканен на 01.12.2026');
     expect(dom.queryByTestId('portal-invite-a3')).toBeNull();
     view.unmount();
-    renderFirm(<ClientOverviewScreen id="c1" />, api([invitedNew]), reader);
+    renderFirm(<ClientOverviewScreen id="c1" tab="overview" />, api([invitedNew]), reader);
     await waitFor(() => dom.getByTestId('portal-status-a1'));
     expect(dom.queryByTestId('portal-invite-a1')).toBeNull();
     expect(dom.queryByTestId('portal-remove-a1')).toBeNull();
@@ -181,7 +181,11 @@ describe('Portal access in the client file', () => {
   it('prepares an access with the chosen rights, and removes one', async () => {
     const create = ok(invitedNew);
     const transition = ok(invitedNew);
-    renderFirm(<ClientOverviewScreen id="c1" />, api([invitedNew], { create, transition }), writer);
+    renderFirm(
+      <ClientOverviewScreen id="c1" tab="overview" />,
+      api([invitedNew], { create, transition }),
+      writer,
+    );
     await waitFor(() => dom.getByTestId('portal-prepare-p2'));
     click('portal-right-p2-upload');
     click('portal-right-p2-approve');
@@ -208,7 +212,7 @@ describe('Portal access in the client file', () => {
       .mockRejectedValueOnce(new ApiError(503, 'identity_unavailable'))
       .mockRejectedValueOnce(new ApiError(409, 'record_changed'));
     renderFirm(
-      <ClientOverviewScreen id="c1" />,
+      <ClientOverviewScreen id="c1" tab="overview" />,
       api([invitedNew], { invitePortalAccess: invite }),
       writer,
     );

@@ -5,7 +5,8 @@ import { Card, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
-import { type OverviewSection, overviewSections } from '../model/overview';
+import type { OverviewSection } from '../model/overview';
+import { type ClientTab, tabSections } from '../model/clientTabs';
 import { rowOf } from '../model/rows';
 import { PartialNote, RowCard } from './FirmParts';
 
@@ -44,9 +45,10 @@ function SectionBody({ section, onRetry, onOpen }: SectionProps) {
   );
 }
 
-/** One client: the group, then entities, people, facts, open work, requests and invoices as stacked sections. */
+/** One tab of a client: its lists (the group, companies, people, work, invoices) as stacked sections, then its cards. */
 export function ClientOverviewView({
   screen,
+  tab,
   onRetry,
   onOpen,
   entityId,
@@ -55,6 +57,7 @@ export function ClientOverviewView({
   listRef,
 }: {
   screen: FirmScreen;
+  tab: ClientTab;
   onRetry: () => void;
   onOpen: (type: RecordType, id: string) => void;
   /** Show only this company's people, facts, jobs, requests and invoices. */
@@ -70,7 +73,7 @@ export function ClientOverviewView({
       testID="client-sections"
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
-      data={overviewSections(screen, entityId)}
+      data={tabSections(screen, tab, entityId)}
       ListHeaderComponent={
         header ? <View style={{ paddingBottom: space.md }}>{header}</View> : undefined
       }
