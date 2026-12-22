@@ -157,6 +157,9 @@ export function serviceEnv(name, e2e, base = {}) {
   const env = { ...seed };
   if (name === 'identity') {
     env.TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT = '1000';
+    // every spec signs up from 127.0.0.1 while portal.self_signup is on: the default 20 sign-ups an hour per client
+    // address (AF56) would silently drop the rest of a run's sign-ups, and their verification mails with them
+    env.TAXFILLER_IDENTITY_SIGNUPLIMITS_PERIPLIMIT = '100000';
     // staff sign in through the BFF on :8080 (tests/firm/identity.ts) and through the admin panel on :8088
     // (tests/admin): both callbacks are registered, as the two entries of the admin client's list
     E2E_ADMIN_REDIRECTS.forEach((uri, i) => {

@@ -29,6 +29,12 @@ test('--e2e turns on the flags the specs need', () => {
     /^identity\.phone_number,accountant\.slots/,
   );
   assert.equal(serviceEnv('identity', true).TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT, '1000');
+  assert.equal(
+    serviceEnv('identity', true).TAXFILLER_IDENTITY_SIGNUPLIMITS_PERIPLIMIT,
+    '100000',
+    'all specs sign up from one address: the sign-up limit must not drop them',
+  );
+  assert.equal(serviceEnv('identity', false).TAXFILLER_IDENTITY_SIGNUPLIMITS_PERIPLIMIT, undefined);
   const identity = serviceEnv('identity', true);
   assert.equal(
     identity.TAXFILLER_IDENTITY_CLIENTS_ADMIN_REDIRECTURIS_0,
