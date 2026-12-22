@@ -107,6 +107,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/me` | `firm.read` | not compared |
+| GET | `/api/firm/v1/roles` | `firm.read` | not compared |
 | GET | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.read`); passed through with the member's token (GET /v1/checklists/{jobId}). | not compared |
 | PUT | `/api/firm/v1/jobs/{id}/checklist` | `firm.read`; work-service decides (`job.write`); a filed job's checklist is 409 `record_locked`. | not compared |
 | GET | `/api/firm/v1/template-library` | `firm.read`; work-service decides (`firm.read`; every member reads) and answers 404 while `firm.templates` is off; passed through with the member's token. | not compared |

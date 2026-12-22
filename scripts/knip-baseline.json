@@ -83,7 +83,6 @@
   "exports|apps/bff/src/oidc.ts|taxpayerOidcSettings": 1,
   "exports|apps/bff/src/services/adminSession.ts|ADMIN_LOGIN_TTL_SECONDS": 1,
   "exports|apps/bff/src/services/finish.ts|toSavedOutcome": 1,
-  "exports|apps/bff/src/services/firmAccount.ts|permissionsOf": 1,
   "exports|apps/bff/src/services/firmScreens.ts|todaySections": 1,
   "exports|apps/bff/src/services/firmScreens.ts|pageSection": 1,
   "exports|apps/bff/src/services/firmScreens.ts|recordSection": 1,

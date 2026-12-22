@@ -6,8 +6,7 @@ import { validDay } from './reports';
  * The create flows the palette, the N shortcut and the buttons on Today and Pipelines open in a dialog (demo
  * `FLOW.task`, `FLOW.job`, `FLOW.enq`, the proposal builder): which ones a member may start and the bodies they send.
  */
-const CREATE_FLOWS = ['task', 'job', 'client', 'proposal'] as const;
-export type CreateFlow = (typeof CREATE_FLOWS)[number];
+export type CreateFlow = 'task' | 'job' | 'client' | 'proposal';
 
 /** The permission each flow's create call needs (the services check it again). */
 const FLOW_PERMISSION: Record<CreateFlow, string> = {
