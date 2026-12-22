@@ -67,7 +67,8 @@ Each step can also be run alone. Nothing needs a password or account: every cred
 pnpm dev:stack
 ```
 
-This builds the Kotlin services once, then starts every service, the BFF and the web app in one terminal, each line
+To use the app by hand (sign-up codes, uploads, accountant and firm), see
+[docs/operations/local-use.md](docs/operations/local-use.md). This builds the Kotlin services once, then starts every service, the BFF and the web app in one terminal, each line
 prefixed with its name. Open http://localhost:8082 when the web app says it is ready. Ctrl+C stops everything.
 Options: `-- --only identity,tax-engine,filing,bff,web` (just these), `-- --no-build` (reuse the last build),
 `-- --e2e` (raise identity's password-reset limit for repeated end-to-end runs and turn on the flags the e2e specs need: `identity.phone_number`, `notifications.sms` with the http text sink, `admin.email_templates`, `firm.work`, `firm.document_requests`). The JVMs get `mail.smtp.localhost=localhost` (no slow reverse lookup of the host name) and the BFF a 3 s connect timeout (`DOWNSTREAM_CONNECT_TIMEOUT_MS`) for the first call on a cold JVM; `gradle.properties` sizes Gradle (3 GB) and the Kotlin daemon (2 GB) for building all services.

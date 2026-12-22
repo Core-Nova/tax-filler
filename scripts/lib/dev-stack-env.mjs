@@ -95,8 +95,12 @@ const E2E_ADMIN_REDIRECTS = [
 
 /** Extra environment of one Kotlin service. `base` is the environment the child inherits. */
 export function serviceEnv(name, e2e, base = {}) {
-  if (!e2e) return {};
-  const env = {};
+  // identity's `dev` profile only runs DevSeedRunner: the admin, support and analyst accounts and the git-ignored
+  // dev-admins.env with their passwords, which the admin panel and the staff e2e specs sign in with
+  const seed =
+    name === 'identity' ? { SPRING_PROFILES_ACTIVE: base.SPRING_PROFILES_ACTIVE ?? 'dev' } : {};
+  if (!e2e) return seed;
+  const env = { ...seed };
   if (name === 'identity') {
     env.TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT = '1000';
     // staff sign in through the BFF on :8080 (tests/firm/identity.ts) and through the admin panel on :8088

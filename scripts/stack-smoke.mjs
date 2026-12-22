@@ -50,6 +50,7 @@ export function parseArgs(argv) {
   const options = { keep: false, skipInstall: false, noBuild: false, timeoutSec: 900 };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
+    if (a === '--') continue; // pnpm 12 passes the separator of `pnpm stack:smoke -- --keep` through
     if (a === '--keep') options.keep = true;
     else if (a === '--skip-install') options.skipInstall = true;
     else if (a === '--no-build') options.noBuild = true;
@@ -287,7 +288,8 @@ function installAndInfra(options) {
 
 function auditLogs() {
   step(7, `log audit of ${LOG_DIR}`);
-  const r = run(process.execPath, ['scripts/log-audit.mjs', '--dir', LOG_DIR]);
+  // by name: on Windows run() goes through the shell, which splits C:\Program Files\nodejs\node.exe at the space
+  const r = run('node', ['scripts/log-audit.mjs', '--dir', LOG_DIR]);
   return r.status ?? 1;
 }
 

@@ -11,6 +11,16 @@ test('without --e2e no service gets extra environment', () => {
   assert.deepEqual(serviceEnv('work', false), {});
 });
 
+test('identity always runs with the dev profile, so a fresh database gets the staff accounts', () => {
+  assert.deepEqual(serviceEnv('identity', false), { SPRING_PROFILES_ACTIVE: 'dev' });
+  assert.equal(serviceEnv('identity', true).SPRING_PROFILES_ACTIVE, 'dev');
+  assert.equal(
+    serviceEnv('identity', false, { SPRING_PROFILES_ACTIVE: 'local' }).SPRING_PROFILES_ACTIVE,
+    'local',
+  );
+  assert.equal(serviceEnv('filing', true).SPRING_PROFILES_ACTIVE, undefined);
+});
+
 test('--e2e turns on the flags the specs need', () => {
   assert.match(
     serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED,
@@ -31,7 +41,7 @@ test('--e2e turns on the flags the specs need', () => {
     serviceEnv('identity', true, own).TAXFILLER_IDENTITY_CLIENTS_ADMIN_REDIRECTURIS_1,
     'http://admin.test/cb',
   );
-  assert.deepEqual(serviceEnv('identity', false), {});
+  assert.deepEqual(serviceEnv('identity', false), { SPRING_PROFILES_ACTIVE: 'dev' });
   assert.equal(
     serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED,
     'firm.work,firm.practice,firm.crm,firm.authorities,firm.proposals,firm.deadline_generation,firm.penalty_risk,firm.document_requests,firm.templates,firm.conversation,firm.feedback,firm.reports,firm.time_tracking,firm.calendar,firm.booking,firm.inbox_tools,firm.thread_states,firm.mail,firm.live_chat,firm.absence_cover,firm.billing,firm.files,firm.document_sorting,firm.insights,firm.notifications,firm.recurring_work,firm.portal_branding',

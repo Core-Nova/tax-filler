@@ -10,6 +10,10 @@ import {
   waitForHealth,
 } from './stack-smoke.mjs';
 
+test('parseArgs: the separator pnpm passes through is ignored', () => {
+  assert.equal(parseArgs(['--', '--keep']).options.keep, true);
+});
+
 test('parseArgs: defaults, flags and a timeout', () => {
   assert.deepEqual(parseArgs([]).options, {
     keep: false,

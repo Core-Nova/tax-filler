@@ -29,6 +29,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Rule pack BG/2025 sources, December 2026](legal/bg-2025-pack-sources.md): where each 2025 amount comes from and what stays `[verify]` (CY20)
 - [Dependency, image and secret scanning](security/scanning.md): scanners, severity policy, allowlist with expiry, local commands, CI jobs (P03)
 - [Backup and restore](operations/backup-restore.md): PostgreSQL dumps and object-store mirror, restore into a fresh target, rehearsal with measured timings, retention (P11)
+- [Using the app on this computer](operations/local-use.md): start everything on localhost, addresses, sign-up codes in Mailpit, uploads, accountant and firm, start again from empty
 - [Runbook](operations/runbook.md): start, stop, deploy, roll back, restore, rotate secrets, read alerts; what is unverified or not built (Y17)
 - [Capacity and load test of prod: k6 scenarios, profiles, smoke results, what to watch, owner run template (OP11)](operations/capacity.md)
 - [Chaos drills: method, alerting that exists, results and findings (OP12)](operations/chaos-drills.md)
