@@ -42,7 +42,7 @@ keys:
       default: 'http://localhost:8081/oauth2/token',
     }
   PRACTICE_SERVICE_CLIENT_ID:
-    { property: taxfiller.practice.service-client.client-id, type: string, default: 'practice-service' }
+    { property: taxfiller.practice.service-client.client-id, type: string, default: 'taxfiller-practice-service' }
   PRACTICE_SERVICE_CLIENT_SECRET:
     {
       property: taxfiller.practice.service-client.client-secret,

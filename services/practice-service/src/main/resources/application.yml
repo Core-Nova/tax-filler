@@ -37,7 +37,7 @@ taxfiller:
     # AF56: this service's OAuth client in identity-service (client credentials); an empty secret reads no sign-up
     service-client:
       token-uri: ${PRACTICE_TOKEN_URI:http://localhost:8081/oauth2/token}
-      client-id: ${PRACTICE_SERVICE_CLIENT_ID:practice-service}
+      client-id: ${PRACTICE_SERVICE_CLIENT_ID:taxfiller-practice-service}
       client-secret: ${PRACTICE_SERVICE_CLIENT_SECRET:}
     self-signup:
       # the version of the firm-news consent text, when identity does not name one

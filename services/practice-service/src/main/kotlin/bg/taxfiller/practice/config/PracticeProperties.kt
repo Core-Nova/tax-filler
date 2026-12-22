@@ -25,7 +25,7 @@ data class PracticeProperties(
     /** Not a data class: the secret must not show in a text form. */
     class ServiceClient(
         val tokenUri: String = "http://localhost:8081/oauth2/token",
-        val clientId: String = "practice-service",
+        val clientId: String = "taxfiller-practice-service",
         /** Empty: no machine token, so a sign-up cannot be read and its event waits for the next delivery. */
         val clientSecret: String = "",
     ) {
