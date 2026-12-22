@@ -1,6 +1,8 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { SecondaryButton, Text } from '../../../components/ui';
+import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
+import { toHref } from '../../../platform';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
@@ -12,7 +14,6 @@ import { canSeeSettings } from '../model/more';
 import { REPORTS, type ReportName } from '../model/reports';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { CapacitySettings } from './CapacitySettings';
-import { PlannerCard } from './PlannerCard';
 import { TimeSettingsCard } from './TimeSettingsCard';
 import { ReportBody, ReportControls } from './ReportsView';
 
@@ -80,6 +81,7 @@ export function ReportsScreen() {
   const copyOf = useCopy();
   const directory = useDirectory();
   const { me } = useFirm();
+  const router = useRouter();
   const [name, setName] = useState<ReportName>(REPORTS[0]);
   const [params, setParams] = useState<ReportParams>(() => defaultParams(new Date()));
   return (
@@ -98,7 +100,14 @@ export function ReportsScreen() {
           <ReportData name={name} params={params} />
         </View>
         <ExportButton name={name} params={params} />
-        <PlannerCard people={directory.people} canMove={canSeeSettings(me)} />
+        <LinkButton
+          testID="reports-open-planner"
+          align="flex-start"
+          label={copyOf('firm.plannerPage.open')}
+          onPress={() => {
+            router.push(toHref('/firm/planner'));
+          }}
+        />
         {canSeeSettings(me) ? <CapacitySettings people={directory.people} /> : null}
         {canSeeSettings(me) ? <TimeSettingsCard people={directory.people} /> : null}
       </ScrollView>

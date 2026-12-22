@@ -296,70 +296,14 @@ describe('Services, engagements and proposals (AF07, AF32)', () => {
   });
 });
 
-describe('Proposals (AF32)', () => {
-  it('writes a proposal with lines and a total, sends it, and shows the signed lock', async () => {
-    const create = ok(record());
-    const sendProposal = ok(record());
-    const draft = record({
-      id: 'd1',
-      data: { title: 'Draft offer', lines: [{}], total: { amount: '10.00', currency: 'EUR' } },
-      status: status('draft'),
-      actions: [{ key: 'send', kind: 'command', to: 'sent' } as RecordAction],
-    });
-    const signed = record({
-      id: 'g1',
-      data: { title: 'Signed offer', lines: [{}] },
-      status: status('signed'),
-      lock: { reason: 'proposal_signed' } as never,
-    });
-    const api = lists(
-      {
-        proposals: [draft, signed],
-        services: [service],
-        clients: [record({ id: 'c1', data: { name: 'Client' } })],
-      },
-      { create, sendProposal },
-    );
-    renderFirm(<EngagementsScreen />, api, manager);
+describe('Proposals (AF32) from Engagements', () => {
+  it('the proposals tab leads to their own page under Money', async () => {
+    renderFirm(<EngagementsScreen />, lists({}), manager);
     click('eng-tab-proposals');
-    await waitFor(() => dom.getByTestId('proposal-d1'));
-    expect(text('proposal-lock-g1')).toContain('подписана');
-    expect(dom.queryByTestId('proposal-send-g1')).toBeNull();
-    click('proposal-send-d1');
-    await waitFor(() => expect(sendProposal).toHaveBeenCalledWith('d1', 3, {}));
-    await waitFor(() => dom.getByTestId('prop-client-c1'));
-    click('prop-client-c1');
-    type('prop-title', 'New offer');
-    click('prop-line-0-service-vat_monthly');
-    type('prop-line-0-from', '2026-03-01');
-    type('prop-line-0-amount', '10.10');
-    click('prop-add-line');
-    click('prop-line-1-service-vat_monthly');
-    type('prop-line-1-from', '2026-04-01');
-    type('prop-line-1-amount', '5');
-    expect(text('prop-total')).toContain('15.10 EUR');
-    click('prop-save');
-    await waitFor(() =>
-      expect(create).toHaveBeenCalledWith(
-        'proposals',
-        expect.objectContaining({ clientId: 'c1', title: 'New offer' }),
-      ),
-    );
-  });
-
-  it('a locked proposal that cannot be sent again reports the conflict with a reload', async () => {
-    const draft = record({
-      id: 'd1',
-      data: { title: 'Offer', lines: [] },
-      status: status('draft'),
-      actions: [{ key: 'send', kind: 'command', to: 'sent' } as RecordAction],
-    });
-    const sendProposal = vi.fn().mockRejectedValue(new ApiError(409, 'record_changed'));
-    renderFirm(<EngagementsScreen />, lists({ proposals: [draft] }, { sendProposal }), manager);
-    click('eng-tab-proposals');
-    await waitFor(() => dom.getByTestId('proposal-send-d1'));
-    click('proposal-send-d1');
-    await waitFor(() => dom.getByTestId('call-notice-reload'));
+    await waitFor(() => dom.getByTestId('eng-open-proposals'));
+    expect(dom.queryByTestId('proposal-form')).toBeNull();
+    click('eng-open-proposals');
+    expect(router.push).toHaveBeenCalledWith('/firm/proposals');
   });
 });
 

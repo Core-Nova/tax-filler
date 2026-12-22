@@ -6910,22 +6910,19 @@
   },
   "apps/client/test/firmFileScreens.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 21
+      "count": 19
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/require-await": {
       "count": 2
     },
     "@typescript-eslint/unbound-method": {
       "count": 3
-    },
-    "sonarjs/assertions-in-tests": {
-      "count": 1
     },
     "sonarjs/testing-library-query-assertion": {
       "count": 1

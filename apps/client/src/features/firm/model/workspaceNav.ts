@@ -22,6 +22,8 @@ const PERMISSION: Record<string, string> = {
   pipelines: 'job.read',
   engagements: 'client.read',
   reports: 'report.read',
+  proposals: 'client.read',
+  planner: 'report.read',
   settings: 'firm.manage',
 };
 
@@ -47,10 +49,12 @@ const GROUPS: NavGroup[] = [
   {
     key: 'money',
     items: [
+      { key: 'proposals', label: 'firm.prop.title' },
       { key: 'billing', label: 'firm.bill.title' },
       { key: 'time', label: 'firm.time.title' },
       { key: 'recurring', label: 'firm.rec.title' },
       { key: 'penalties', label: 'firm.pen.title' },
+      { key: 'planner', label: 'firm.plannerPage.title' },
     ],
   },
   {

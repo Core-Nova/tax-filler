@@ -1,0 +1,80 @@
+/**
+ * Text of the Money pages Proposals (AF32) and Planner (AF36) in the firm sidebar. Merged into the firm tables in
+ * firmTables.ts. Keys built at run time: `firm.prop.filter.<open|signed|ended|all>`,
+ * `firm.prop.step.<draft|sent|viewed|signed>`, `firm.prop.ended.<declined|withdrawn|expired>`.
+ */
+export const firmProposalMessages = {
+  bg: {
+    'firm.prop.title': 'Оферти',
+    'firm.prop.sub':
+      'Услуги и такси от каталога. Клиентът подписва онлайн; подписаната оферта създава договорите, повтарящите се задачи и фактурирането.',
+    'firm.prop.new': 'Нова оферта',
+    'firm.prop.back': '‹ Оферти',
+    'firm.prop.filter.open': 'Неподписани',
+    'firm.prop.filter.signed': 'Подписани',
+    'firm.prop.filter.ended': 'Приключени',
+    'firm.prop.filter.all': 'Всички',
+    'firm.prop.empty': 'Няма оферти тук.',
+    'firm.prop.esign': 'Електронен подпис',
+    'firm.prop.step.draft': 'Чернова',
+    'firm.prop.step.sent': 'Изпратена',
+    'firm.prop.step.viewed': 'Видяна',
+    'firm.prop.step.signed': 'Подписана',
+    'firm.prop.ended.declined': 'Клиентът отказа офертата.',
+    'firm.prop.ended.withdrawn': 'Офертата е оттеглена.',
+    'firm.prop.ended.expired': 'Срокът на офертата изтече без подпис.',
+    'firm.prop.declineReason': 'Причина: {reason}',
+    'firm.prop.lines': 'Услуги в офертата',
+    'firm.prop.noLines': 'Офертата няма редове.',
+    'firm.prop.from': 'от {date}',
+    'firm.prop.validUntil': 'валидна до {date}',
+    'firm.prop.renewal': 'подновяване',
+    'firm.prop.actions': 'Действия',
+    'firm.prop.sendNote':
+      'Писмото за договора се прави от шаблона на кантората с тези услуги и отива за електронен подпис.',
+    'firm.prop.moved': 'Офертите вече са на отделна страница в раздел „Пари“.',
+    'firm.prop.open': 'Към офертите',
+    'firm.plannerPage.title': 'Планиране',
+    'firm.plannerPage.sub':
+      'Кой има време тази седмица: планираните часове спрямо капацитета, и прехвърляне на работа към колега.',
+    'firm.plannerPage.open': 'Планиране на капацитета ›',
+    'firm.plannerPage.off':
+      'Планирането не е включено за кантората или ролята ти не вижда справки.',
+  },
+  en: {
+    'firm.prop.title': 'Proposals',
+    'firm.prop.sub':
+      'Services and fees from the catalogue. Clients sign online; a signed proposal sets up the engagements, the recurring jobs and the billing.',
+    'firm.prop.new': 'New proposal',
+    'firm.prop.back': '‹ Proposals',
+    'firm.prop.filter.open': 'Not signed yet',
+    'firm.prop.filter.signed': 'Signed',
+    'firm.prop.filter.ended': 'Ended',
+    'firm.prop.filter.all': 'All',
+    'firm.prop.empty': 'No proposals here.',
+    'firm.prop.esign': 'E-signature',
+    'firm.prop.step.draft': 'Drafted',
+    'firm.prop.step.sent': 'Sent',
+    'firm.prop.step.viewed': 'Viewed',
+    'firm.prop.step.signed': 'Signed',
+    'firm.prop.ended.declined': 'The client declined the proposal.',
+    'firm.prop.ended.withdrawn': 'The proposal was withdrawn.',
+    'firm.prop.ended.expired': 'The proposal expired without a signature.',
+    'firm.prop.declineReason': 'Reason: {reason}',
+    'firm.prop.lines': 'Services in the proposal',
+    'firm.prop.noLines': 'The proposal has no lines.',
+    'firm.prop.from': 'from {date}',
+    'firm.prop.validUntil': 'valid until {date}',
+    'firm.prop.renewal': 'renewal',
+    'firm.prop.actions': 'Actions',
+    'firm.prop.sendNote':
+      "The engagement letter is generated from the firm's template with these services and goes out for e-signature.",
+    'firm.prop.moved': 'Proposals now have their own page under Money.',
+    'firm.prop.open': 'Open proposals',
+    'firm.plannerPage.title': 'Planner',
+    'firm.plannerPage.sub':
+      'Who has room this week: planned hours against capacity, and handing work to a colleague.',
+    'firm.plannerPage.open': 'Capacity planner ›',
+    'firm.plannerPage.off': 'The planner is off for the firm, or your role does not read reports.',
+  },
+};

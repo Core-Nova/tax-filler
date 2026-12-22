@@ -1,13 +1,12 @@
-import type { RecordEnvelope } from '@taxfiller/api-types';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { lockText } from '../../records';
+import { toHref } from '../../../platform';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
-import { useDirectory } from '../hooks/useDirectory';
 import {
   type CallNotice,
   itemsOfLoad,
@@ -16,10 +15,10 @@ import {
   useRecords,
 } from '../hooks/useRecordCalls';
 import { formatDate } from '../../../i18n/dates';
-import { moneyLine, proposalSummary } from '../model/engagements';
+import { moneyLine } from '../model/engagements';
+import { PROPOSALS_HREF } from '../model/proposals';
 import { nameIn, titleOf } from '../model/rows';
-import { EngagementFormView, ProposalFormView, ServiceFormView } from './EngagementForms';
-import { FeeLetterSection } from './FeeLetterSection';
+import { EngagementFormView, ServiceFormView } from './EngagementForms';
 import { CallNoticeLine, Caption, ChoiceRow, MoveButtons, Section } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 
@@ -161,79 +160,28 @@ function EngagementsTab() {
   );
 }
 
-/** The name of a catalogue service by its key; the key itself when the firm has no such service. */
-function serviceNameOf(services: RecordEnvelope[], key: string): string {
-  const match = services.find((s) => (s.data as { key?: string }).key === key);
-  return match ? titleOf(match) : key;
-}
-
+/** Proposals have their own page under Money; the tab keeps a way there so nothing is lost. */
 function ProposalsTab() {
   const copyOf = useCopy();
   const colors = useColors();
-  const { api } = useFirm();
-  const directory = useDirectory();
-  const services = useRecords('services', { limit: 100 });
-  const list = useRecords('proposals', { limit: 100 });
-  const calls = useCalls(list.reload, writeProblem);
-  const writes = useRecordWrites('proposals', calls);
+  const router = useRouter();
   return (
-    <Section
-      id="proposals"
-      title={copyOf('firm.eng.proposals')}
-      failed={list.state.status === 'error'}
-      onRetry={list.reload}
-    >
-      {itemsOfLoad(list.state).map((p) => {
-        const s = proposalSummary(p);
-        const total = s.total ? ` · ${copyOf('firm.eng.total', { total: s.total })}` : '';
-        return (
-          <View key={p.id} testID={`proposal-${p.id}`} style={{ gap: space.xs }}>
-            <Text variant="answer">{s.title}</Text>
-            <Text variant="caption" color={colors.textSecondary}>
-              {`${p.status.label ?? p.status.key} · ${copyOf('firm.eng.lines', { n: String(s.lines) })}${total}`}
-            </Text>
-            {s.lock ? (
-              <Text testID={`proposal-lock-${p.id}`} color={colors.warning}>
-                {copyOf(lockText(s.lock))}
-              </Text>
-            ) : null}
-            {s.canSend ? (
-              <ChipButton
-                testID={`proposal-send-${p.id}`}
-                label={copyOf('firm.eng.send')}
-                disabled={calls.busy}
-                onPress={() => void calls.run(() => api.sendProposal(p.id, p.version, {}))}
-              />
-            ) : null}
-            <MoveButtons
-              record={p}
-              busy={calls.busy}
-              label={moveLabel(copyOf)}
-              onMove={(r, a, input) => void writes.move(r, a, input)}
-            />
-            <FeeLetterSection
-              proposal={p}
-              serviceName={(key) => serviceNameOf(itemsOfLoad(services.state), key)}
-              onChanged={list.reload}
-            />
-          </View>
-        );
-      })}
-      <ProposalFormView
-        busy={calls.busy}
-        clients={directory.clients.map((c) => ({ value: c.id, label: c.name }))}
-        services={serviceChoices(itemsOfLoad(services.state))}
-        onSubmit={(_, body) => writes.create(body)}
-      />
-      <Text variant="caption" color={colors.textSecondary}>
-        {copyOf('firm.eng.signedNote')}
-      </Text>
-      <CallNoticeLine notice={calls.notice} onReload={list.reload} />
+    <Section id="proposals" title={copyOf('firm.eng.proposals')}>
+      <Text color={colors.textSecondary}>{copyOf('firm.prop.moved')}</Text>
+      <View style={{ alignSelf: 'flex-start' }}>
+        <ChipButton
+          testID="eng-open-proposals"
+          label={copyOf('firm.prop.open')}
+          onPress={() => {
+            router.push(toHref(PROPOSALS_HREF));
+          }}
+        />
+      </View>
     </Section>
   );
 }
 
-/** Services catalogue, engagements per company x service x period, and proposals (AF07, AF32). */
+/** Services catalogue and engagements per company x service x period (AF07); proposals moved to their own page (AF32). */
 export function EngagementsScreen() {
   const copyOf = useCopy();
   const { me } = useFirm();

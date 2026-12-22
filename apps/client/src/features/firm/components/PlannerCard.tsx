@@ -86,10 +86,26 @@ function MemberBlock({
  * The planner (AF36): one week at a time, every member's planned hours against their capacity and the jobs and tasks
  * due that week; a person who manages the firm hands one to a colleague. Hidden while the flag is off for the firm.
  */
-export function PlannerCard({ people, canMove }: { people: MemberName[]; canMove: boolean }) {
+export function PlannerCard({
+  people,
+  canMove,
+  hiddenNote = false,
+}: {
+  people: MemberName[];
+  canMove: boolean;
+  /** On the planner's own page a week that cannot be read says so instead of leaving the page empty. */
+  hiddenNote?: boolean;
+}) {
   const copyOf = useCopy();
   const colors = useColors();
   const { week, state, note, step, move } = usePlannerWeek();
+  if (state.status === 'hidden' && hiddenNote) {
+    return (
+      <Text testID="planner-off" color={colors.textSecondary}>
+        {copyOf('firm.plannerPage.off')}
+      </Text>
+    );
+  }
   if (state.status !== 'ready') return null;
   return (
     <Card>

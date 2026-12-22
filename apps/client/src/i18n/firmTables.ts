@@ -16,6 +16,7 @@ import { firmInboxMessages } from './firmInboxMessages';
 import { firmMailMessages } from './firmMailMessages';
 import { firmPhoneMessages } from './firmPhoneMessages';
 import { firmPlannerMessages } from './firmPlannerMessages';
+import { firmProposalMessages } from './firmProposalMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
@@ -30,6 +31,7 @@ export const firmTables = {
   bg: {
     ...firmWorkMessages.bg,
     ...firmPlannerMessages.bg,
+    ...firmProposalMessages.bg,
     ...dataProtectionMessages.bg,
     ...firmExportMessages.bg,
     ...templateLibraryMessages.bg,
@@ -54,6 +56,7 @@ export const firmTables = {
   en: {
     ...firmWorkMessages.en,
     ...firmPlannerMessages.en,
+    ...firmProposalMessages.en,
     ...dataProtectionMessages.en,
     ...firmExportMessages.en,
     ...templateLibraryMessages.en,

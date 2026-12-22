@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
 import type { PlannerWeek } from '../src/features/firm/model/plannerTypes';
+import { PlannerScreen } from '../src/features/firm/components/PlannerScreen';
 import { ReportsScreen } from '../src/features/firm/components/ReportsScreen';
 import {
   loadPercent,
@@ -14,8 +15,9 @@ import {
 import { cellsOf } from '../src/features/firm/model/reports';
 import { fakeApi, me, record, renderFirm, screen } from './firmFixtures';
 
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock('expo-router', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
   useFocusEffect: () => undefined,
   Redirect: ({ href }: { href: string }) => createElement('div', { 'data-href': href }),
 }));
@@ -107,7 +109,7 @@ describe('planner week model (AF36)', () => {
   });
 });
 
-describe('Reports: the planner card', () => {
+describe('Money: the planner page', () => {
   it('shows each member against capacity, flags a week over capacity and hands work to a colleague', async () => {
     const plannerWeek = vi.fn(async () => plan());
     const movePlannerWork = vi.fn(async () => ({
@@ -116,7 +118,7 @@ describe('Reports: the planner card', () => {
       memberId: 'm2',
       version: 2,
     }));
-    renderFirm(<ReportsScreen />, api({ plannerWeek, movePlannerWork }), manager);
+    renderFirm(<PlannerScreen />, api({ plannerWeek, movePlannerWork }), manager);
     await waitFor(() => dom.getByTestId('planner-card'));
     expect(dom.getByTestId('planner-member-m1').textContent).toContain('46.00');
     expect(dom.getByTestId('planner-member-m1').textContent).toContain('115%');
@@ -130,7 +132,7 @@ describe('Reports: the planner card', () => {
 
   it('steps to the next week and offers no move to a person who may not manage the firm', async () => {
     const plannerWeek = vi.fn(async () => plan());
-    renderFirm(<ReportsScreen />, api({ plannerWeek }), reader);
+    renderFirm(<PlannerScreen />, api({ plannerWeek }), reader);
     await waitFor(() => dom.getByTestId('planner-card'));
     expect(dom.queryByTestId(`planner-move-${JOB}-m2`)).toBeNull();
     const first = dom.getByTestId('planner-week').textContent;
@@ -144,7 +146,7 @@ describe('Reports: the planner card', () => {
       throw new Error('reviewer_must_differ');
     });
     renderFirm(
-      <ReportsScreen />,
+      <PlannerScreen />,
       api({ plannerWeek: vi.fn(async () => plan()), movePlannerWork }),
       manager,
     );
@@ -153,9 +155,9 @@ describe('Reports: the planner card', () => {
     await waitFor(() => expect(dom.getByText(/Прехвърлянето не е възможно/)).toBeTruthy());
   });
 
-  it('shows no planner when the service answers 404', async () => {
+  it('says the planner is off when the service answers 404', async () => {
     renderFirm(
-      <ReportsScreen />,
+      <PlannerScreen />,
       api({
         plannerWeek: vi.fn(async () => {
           throw new Error('404');
@@ -163,7 +165,18 @@ describe('Reports: the planner card', () => {
       }),
       manager,
     );
-    await waitFor(() => dom.getByTestId('report-pick-profitability'));
+    await waitFor(() => dom.getByTestId('planner-off'));
     expect(dom.queryByTestId('planner-card')).toBeNull();
+  });
+});
+
+describe('Reports: the way to the planner', () => {
+  it('keeps a link to the planner page instead of the card', async () => {
+    const plannerWeek = vi.fn(() => Promise.resolve(plan()));
+    renderFirm(<ReportsScreen />, api({ plannerWeek }), manager);
+    await waitFor(() => dom.getByTestId('reports-open-planner'));
+    expect(dom.queryByTestId('planner-card')).toBeNull();
+    fireEvent.click(dom.getByTestId('reports-open-planner'));
+    expect(router.push).toHaveBeenCalledWith('/firm/planner');
   });
 });

@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/client';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
-import { EngagementsScreen } from '../src/features/firm/components/EngagementsScreen';
+import { ProposalDetailScreen } from '../src/features/firm/components/ProposalDetailScreen';
 import type { FeeLetter } from '../src/features/feeLetter';
 import { fakeApi, me, record, renderFirm } from './firmFixtures';
 
@@ -75,16 +75,15 @@ const letter = (state: 'draft' | 'sent'): FeeLetter => ({
 });
 
 function api(state: 'draft' | 'sent', over: Partial<FirmApi>): FirmApi {
-  const list = vi.fn((kind: string) =>
-    Promise.resolve(page(kind === 'proposals' ? [proposal(state)] : [])),
-  );
-  return fakeApi({ list, ...over });
+  const list = vi.fn(() => Promise.resolve(page([])));
+  const get = vi.fn(() => Promise.resolve(proposal(state)));
+  const history = vi.fn(() => Promise.resolve({ items: [], nextCursor: null }));
+  return fakeApi({ list, get, history, ...over });
 }
 
 async function openSection(state: 'draft' | 'sent', over: Partial<FirmApi>) {
   const fake = api(state, over);
-  renderFirm(<EngagementsScreen />, fake, manager);
-  click('eng-tab-proposals');
+  renderFirm(<ProposalDetailScreen id={PROPOSAL} />, fake, manager);
   await waitFor(() => dom.getByTestId(`fee-letter-toggle-${PROPOSAL}`));
   click(`fee-letter-toggle-${PROPOSAL}`);
   return fake;
@@ -94,8 +93,7 @@ describe('Fee-change letter on the proposal screen', () => {
   it('reads nothing until the section is opened, then shows each line with its own currency', async () => {
     const feeLetter = ok(letter('sent'));
     const fake = api('sent', { feeLetter });
-    renderFirm(<EngagementsScreen />, fake, manager);
-    click('eng-tab-proposals');
+    renderFirm(<ProposalDetailScreen id={PROPOSAL} />, fake, manager);
     await waitFor(() => dom.getByTestId(`fee-letter-toggle-${PROPOSAL}`));
     expect(feeLetter).not.toHaveBeenCalled();
     click(`fee-letter-toggle-${PROPOSAL}`);
@@ -186,6 +184,9 @@ describe('Fee-change letter on the proposal screen', () => {
     click('fee-change-apply');
     await waitFor(() => {
       expect(text('fee-change-problem')).toContain('от -50 до 100');
+    });
+    await waitFor(() => {
+      expect(dom.getByTestId('fee-change-apply').hasAttribute('disabled')).toBe(false);
     });
     click('fee-change-apply');
     await waitFor(() => {
