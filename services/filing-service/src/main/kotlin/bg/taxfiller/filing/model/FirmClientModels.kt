@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.model
 
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -20,6 +21,28 @@ interface FirmGrantSource {
 class GrantsUnavailableException(
     cause: Throwable? = null,
 ) : RuntimeException("identity-service is unavailable", cause)
+
+/**
+ * Whether an account is an active portal contact of a firm's client group (AF57), from filing-service's own copy of
+ * practice-service's `practice.portal.access_changed.v1`; never practice-service's database.
+ */
+interface PortalContacts {
+    fun isActiveContact(
+        accountId: UUID,
+        firmId: UUID,
+        clientId: UUID,
+    ): Boolean
+}
+
+/** One `practice.portal.access_changed.v1` as filing-service keeps it: ids, whether it is active, and when. */
+data class PortalAccessChange(
+    val portalAccessId: UUID,
+    val firmId: UUID,
+    val clientId: UUID,
+    val accountId: UUID?,
+    val active: Boolean,
+    val occurredAt: Instant,
+)
 
 /** `POST /v1/cases/firm-client` as the service reads it (AF57). */
 data class FirmClientCase(

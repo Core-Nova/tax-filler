@@ -7,6 +7,7 @@ import bg.taxfiller.filing.model.FirmGrantSource
 import bg.taxfiller.filing.model.GrantsUnavailableException
 import bg.taxfiller.filing.model.JurisdictionSource
 import bg.taxfiller.filing.model.NewCase
+import bg.taxfiller.filing.model.PortalContacts
 import bg.taxfiller.filing.model.RegisteredJurisdiction
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.repository.CaseRepository
@@ -26,7 +27,9 @@ import java.util.UUID
  * account, as `POST /v1/cases`), for a firm she gave a live firm grant for the year (AX04, asked of identity-service with
  * her token). Behind flag `portal.questionnaire` (404 while off) and only with `privacy.taxpayer_keys` on for her
  * (503 `keys_unavailable`): its answers are sealed with her data key. One case per taxpayer, country and year: an
- * existing one is 409 `case_exists` with its id, nothing changed.
+ * existing one is 409 `case_exists` with its id, nothing changed. The client group must be hers: her own account an active
+ * portal contact of `clientId` at `firmId` ([PortalContacts], filing's copy of practice's portal access), else 403
+ * `not_client_contact`, so she cannot attach her case to another client group of the firm or of another firm.
  */
 @Service
 @Suppress("LongParameterList") // constructor injection of the collaborators of one flow
@@ -37,6 +40,7 @@ class FirmClientCaseService(
     private val grants: FirmGrantSource,
     private val guard: PermissionGuard,
     private val flags: FeatureFlags,
+    private val contacts: PortalContacts,
 ) {
     fun open(
         principal: Principal,
@@ -50,6 +54,9 @@ class FirmClientCaseService(
         }
         val owner = UUID.fromString(principal.subject)
         cases.currentOf(owner, request.country, request.taxYear)?.let { throw caseExists(it) }
+        if (!contacts.isActiveContact(owner, request.firmId, request.clientId)) {
+            throw ProblemException(HttpStatus.FORBIDDEN, "not_client_contact", "You are not a client of this firm")
+        }
         val target = jurisdiction(owner, request, bearerToken)
         if (!hasGrant(request, bearerToken)) {
             throw ProblemException(HttpStatus.CONFLICT, "grant_required", "Share this year with the firm first")

@@ -1,12 +1,17 @@
 package bg.taxfiller.filing
 
 import bg.taxfiller.filing.crypto.TaxpayerKeys
+import bg.taxfiller.filing.event.PortalAccessChangedListener
 import bg.taxfiller.filing.model.FirmGrantSource
 import bg.taxfiller.filing.model.GrantsUnavailableException
 import bg.taxfiller.filing.model.RulesTokenSource
 import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.PortalContactRepository
 import bg.taxfiller.filing.service.FiledNoticeService
 import bg.taxfiller.filing.service.JobStatusChange
+import bg.taxfiller.filing.service.UserErasureService
+import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.PracticeEvents
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -29,6 +34,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.post
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -82,13 +88,38 @@ abstract class FirmClientTestBase : CaseApiTestBase() {
             content = """{"taxYear":2026,"country":"BG","firmId":"$firmId","clientId":"$client"}"""
         }
 
+    @Autowired lateinit var portalAccess: PortalAccessChangedListener
+
     /** A token whose grant check passes: the fake matches the exact bearer, so the test keeps one token per owner. */
     protected fun grantedOwner(): Pair<String, String> {
         val owner = user()
         val token = tokens.user(owner)
         grants.granted += token to firm
+        contactOf(owner)
         return owner to "Bearer $token"
     }
+
+    /** practice-service's `practice.portal.access_changed.v1` for [owner] as a contact of [clientId] at [firmId], as delivered. */
+    protected fun contactOf(
+        owner: String,
+        firmId: UUID = firm,
+        clientId: UUID = client,
+        active: Boolean = true,
+        at: Instant = Instant.now(),
+    ) {
+        val accessId = UUID.nameUUIDFromBytes("$owner|$firmId|$clientId".toByteArray())
+        val payload =
+            """{"schemaVersion":1,"eventId":"${UUID.randomUUID()}","occurredAt":"$at","firmId":"$firmId","actorId":null,
+            |"portalAccessId":"$accessId","clientId":"$clientId","contactId":"${UUID.randomUUID()}","accountId":"$owner",
+            |"active":$active,"rights":["sign","pay","upload","approve"],"entityIds":[]}
+            """.trimMargin().replace("\n", "")
+        portalAccess.onEvent(Event(PracticeEvents.PORTAL_ACCESS_CHANGED, payload.toByteArray(), null, 1))
+    }
+
+    protected fun firmClientBody(
+        firmId: UUID,
+        clientId: UUID,
+    ) = """{"taxYear":2026,"country":"BG","firmId":"$firmId","clientId":"$clientId"}"""
 
     protected fun post(
         path: String,
@@ -122,6 +153,10 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
     }
 
     @Autowired lateinit var notices: FiledNoticeService
+
+    @Autowired lateinit var contacts: PortalContactRepository
+
+    @Autowired lateinit var erasure: UserErasureService
 
     @BeforeEach
     fun reset() {
@@ -174,6 +209,7 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
     @Test
     fun `without a live firm grant the case is refused with grant_required, and 503 when identity cannot say`() {
         val owner = user()
+        contactOf(owner)
         openFirmCase(owner).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("grant_required") }
@@ -183,6 +219,40 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
             status { isServiceUnavailable() }
             jsonPath("$.code") { value("grants_unavailable") }
         }
+    }
+
+    @Test
+    fun `she opens a case only for her own client group - another client of the firm or of another firm is refused`() {
+        val (_, auth) = grantedOwner()
+        val otherFirm = UUID.randomUUID()
+        grants.granted += auth.removePrefix("Bearer ") to otherFirm
+        post("/v1/cases/firm-client", auth, firmClientBody(firm, UUID.randomUUID())).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("not_client_contact") }
+        }
+        post("/v1/cases/firm-client", auth, firmClientBody(otherFirm, client)).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("not_client_contact") }
+        }
+        post("/v1/cases/firm-client", auth, firmClientBody(firm, client)).andExpect { status { isCreated() } }
+    }
+
+    @Test
+    fun `an ended portal access refuses, an older event does not bring it back, and erasure forgets it`() {
+        val (owner, auth) = grantedOwner()
+        val now = Instant.now()
+        contactOf(owner, active = false, at = now.plusSeconds(60))
+        contactOf(owner, active = true, at = now.minusSeconds(60))
+        post("/v1/cases/firm-client", auth, firmClientBody(firm, client)).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("not_client_contact") }
+        }
+
+        val other = user()
+        contactOf(other)
+        contacts.isActiveContact(UUID.fromString(other), firm, client) shouldBe true
+        erasure.erase(UUID.fromString(other))
+        contacts.isActiveContact(UUID.fromString(other), firm, client) shouldBe false
     }
 
     @Test

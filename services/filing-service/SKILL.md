@@ -404,7 +404,7 @@ the accountant may have the same case open.
 
 ## Events
 
-Consumes: `document.extracted`, `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
+Consumes: `document.extracted`, `practice.portal.access_changed.v1` (AF57, durable `filing-practice-portal-access`), `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`, `user.consent_decided` (V13, "Health data consent" below).
 Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
@@ -473,7 +473,10 @@ firm by a firm grant (AX04); the firm reads it by token exchange as any delegate
   notice while off). Off, answers behave as before.
 - **Opening** (`FirmClientCaseService`, `POST /v1/cases/firm-client {taxYear, country, firmId, clientId}` → 201 `Case`):
   her own token in person (`case.manage` on her account). Needs `privacy.taxpayer_keys` on for her (else 503
-  `keys_unavailable`). A live grant she gave to the firm for the year and country is asked of identity-service with her
+  `keys_unavailable`). `clientId` must be hers: her account an active portal contact of that client group at `firmId`,
+  from `portal_contact_access` (V32), filing's own copy of `practice.portal.access_changed.v1` (durable
+  `filing-practice-portal-access`, `PortalAccessChangedListener` → `PortalContactService`; ids, `active`, `occurredAt`;
+  an older event never replaces a newer one; erased with the account), else 403 `not_client_contact`. A live grant she gave to the firm for the year and country is asked of identity-service with her
   token (`GET /v1/delegations`, `given`, `granteeKind firm`, `firmId`, status `active`, not ended; `IdentityFirmGrants`,
   setting `taxfiller.filing.questionnaire.identity-url` = `FILING_IDENTITY_URL`): else 409 `grant_required`, 503
   `grants_unavailable` when identity cannot say. An existing case of hers there is 409 `case_exists` with `caseId`.

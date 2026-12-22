@@ -4,11 +4,15 @@ import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.client.IdentityFirmGrants
 import bg.taxfiller.filing.event.JobStatusChangedConsumer
 import bg.taxfiller.filing.event.JobStatusChangedListener
+import bg.taxfiller.filing.event.PortalAccessChangedConsumer
+import bg.taxfiller.filing.event.PortalAccessChangedListener
 import bg.taxfiller.filing.model.FirmGrantSource
 import bg.taxfiller.filing.model.RulesTokenSource
 import bg.taxfiller.filing.service.FiledNoticeService
+import bg.taxfiller.filing.service.PortalContactService
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
+import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
@@ -103,6 +107,32 @@ class QuestionnaireConfig {
                 "filing-service-work-jobs",
                 WorkEvents.streamSpec,
                 ConsumerSettings(WorkEvents.STREAM, "${props.consumerPrefix}-work-job-status-changed", WorkEvents.JOB_STATUS_CHANGED),
+                listener::onEvent,
+            ),
+        )
+
+    @Bean
+    fun portalAccessChangedListener(
+        json: ObjectMapper,
+        service: PortalContactService,
+    ): PortalAccessChangedListener = PortalAccessChangedListener(json, service)
+
+    @Bean
+    fun portalAccessChangedConsumer(
+        props: FilingProperties,
+        listener: PortalAccessChangedListener,
+    ): PortalAccessChangedConsumer =
+        PortalAccessChangedConsumer(
+            props.consumerEnabled,
+            ConsumerRunner(
+                props.natsUrl,
+                "filing-service-practice-portal-access",
+                PracticeEvents.streamSpec,
+                ConsumerSettings(
+                    PracticeEvents.STREAM,
+                    "${props.consumerPrefix}-practice-portal-access",
+                    PracticeEvents.PORTAL_ACCESS_CHANGED,
+                ),
                 listener::onEvent,
             ),
         )

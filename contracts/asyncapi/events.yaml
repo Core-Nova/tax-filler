@@ -1517,6 +1517,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
     title: insights-service consumes work.job.status_changed.v1 (AX12; durable `insights-work-job-status-changed`)
+  filing-service_receivePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: "filing-service keeps which client groups an account is an active portal contact of (AF57, durable `filing-practice-portal-access`; ids, `active` and `occurredAt` only, an older event never replaces a newer one): `POST /v1/cases/firm-client` opens a case only for her own client group"
   filing-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
