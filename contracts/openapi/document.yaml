@@ -58,7 +58,7 @@ info:
     reading the file; portal contacts reach neither versions nor the bin.
 
     **Bank statement import (AF41, flag `firm.bank_import`, needs `firm.files`).** A firm file of kind `bank_statements`
-    may be a camt.053 (ISO 20022 XML) or MT940 (SWIFT text) file. `complete` parses it with deterministic parsers (no
+    may be a camt.053 (ISO 20022 XML), a camt.052 (intraday account report: booked entries only, the pending ones are counted in `skippedPending`) or MT940 (SWIFT text) file. `complete` parses it with deterministic parsers (no
     DOCTYPE or entity is ever read: billion laughs and XXE are refused), normalises it and requires opening balance plus
     the transactions to equal the closing balance; otherwise the file is `rejected` (422) with a reason code
     (`statement_malformed`, `statement_forbidden_xml`, `statement_balance_mismatch` and so on) and its bytes are deleted.
@@ -1159,7 +1159,7 @@ paths:
       operationId: fileStatement
       summary: The normalised bank statement of a firm file (AF41, flag `firm.bank_import`)
       description: |
-        A firm file of kind `bank_statements` uploaded as camt.053 (XML) or MT940 (text) is read at `complete` into one
+        A firm file of kind `bank_statements` uploaded as camt.053 or camt.052 (XML) or MT940 (text) is read at `complete` into one
         statement model per statement in the file; each reconciles (opening balance plus the signed transactions equals
         the closing balance) or the whole file is refused. Money is a decimal string, never a float; nothing is converted.
         `Cache-Control: private, no-store`. 404 while the flag is off for the firm, for a portal contact, for a file that
@@ -1870,8 +1870,9 @@ components:
       properties:
         fileId: { type: string, format: uuid }
         importedAt: { type: string, format: date-time }
-        format: { type: string, enum: [camt.053, mt940] }
+        format: { type: string, enum: [camt.053, camt.052, mt940] }
         parserVersion: { type: string, example: '1' }
+        skippedPending: { type: integer, minimum: 0, description: 'camt.052 only: entries of the report that were not booked (pending) and left out; they arrive booked in the end-of-day camt.053' }
         statements:
           type: array
           items: { $ref: '#/components/schemas/BankStatement' }
@@ -1900,6 +1901,7 @@ components:
         counterpartyName: { type: string, maxLength: 140 }
         counterpartyIban: { type: string, description: Only when checksum-valid }
         reference: { type: string, maxLength: 35 }
+        entryKey: { type: string, pattern: '^[0-9a-f]{32}$', description: 'Stable key of a booked entry on an account: the same entry has the same key in a camt.052 report and in the camt.053 of that day, so a later import can be matched to an earlier one. Not unique inside a file.' }
     SaftReadinessRequest:
       type: object
       additionalProperties: false

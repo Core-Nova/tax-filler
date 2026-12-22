@@ -707,7 +707,7 @@ export interface paths {
         };
         /**
          * The normalised bank statement of a firm file (AF41, flag `firm.bank_import`)
-         * @description A firm file of kind `bank_statements` uploaded as camt.053 (XML) or MT940 (text) is read at `complete` into one
+         * @description A firm file of kind `bank_statements` uploaded as camt.053 or camt.052 (XML) or MT940 (text) is read at `complete` into one
          *     statement model per statement in the file; each reconciles (opening balance plus the signed transactions equals
          *     the closing balance) or the whole file is refused. Money is a decimal string, never a float; nothing is converted.
          *     `Cache-Control: private, no-store`. 404 while the flag is off for the firm, for a portal contact, for a file that
@@ -1268,9 +1268,11 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
             /** @enum {string} */
-            format: "camt.053" | "mt940";
+            format: "camt.053" | "camt.052" | "mt940";
             /** @example 1 */
             parserVersion: string;
+            /** @description camt.052 only: entries of the report that were not booked (pending) and left out; they arrive booked in the end-of-day camt.053 */
+            skippedPending?: number;
             statements: components["schemas"]["BankStatement"][];
         };
         BankStatement: {
@@ -1310,6 +1312,8 @@ export interface components {
             /** @description Only when checksum-valid */
             counterpartyIban?: string;
             reference?: string;
+            /** @description Stable key of a booked entry on an account: the same entry has the same key in a camt.052 report and in the camt.053 of that day, so a later import can be matched to an earlier one. Not unique inside a file. */
+            entryKey?: string;
         };
         SaftReadinessRequest: {
             /** Format: uuid */

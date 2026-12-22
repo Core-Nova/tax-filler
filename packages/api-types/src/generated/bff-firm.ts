@@ -3768,9 +3768,11 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
             /** @enum {string} */
-            format: "camt.053" | "mt940";
+            format: "camt.053" | "camt.052" | "mt940";
             /** @example 1 */
             parserVersion: string;
+            /** @description camt.052 only: entries of the report that were not booked (pending) and left out; they arrive booked in the end-of-day camt.053 */
+            skippedPending?: number;
             statements: components["schemas"]["BankStatement"][];
         };
         BankStatement: {
@@ -3810,6 +3812,8 @@ export interface components {
             /** @description Only when checksum-valid */
             counterpartyIban?: string;
             reference?: string;
+            /** @description Stable key of a booked entry on an account: the same entry has the same key in a camt.052 report and in the camt.053 of that day, so a later import can be matched to an earlier one. Not unique inside a file. */
+            entryKey?: string;
         };
         SaftReadinessRequest: {
             /** Format: uuid */

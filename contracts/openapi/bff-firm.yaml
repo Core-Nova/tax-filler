@@ -5798,8 +5798,9 @@ components:
       properties:
         fileId: { type: string, format: uuid }
         importedAt: { type: string, format: date-time }
-        format: { type: string, enum: [camt.053, mt940] }
+        format: { type: string, enum: [camt.053, camt.052, mt940] }
         parserVersion: { type: string, example: '1' }
+        skippedPending: { type: integer, minimum: 0, description: 'camt.052 only: entries of the report that were not booked (pending) and left out; they arrive booked in the end-of-day camt.053' }
         statements:
           type: array
           items: { $ref: '#/components/schemas/BankStatement' }
@@ -5828,6 +5829,7 @@ components:
         counterpartyName: { type: string, maxLength: 140 }
         counterpartyIban: { type: string, description: Only when checksum-valid }
         reference: { type: string, maxLength: 35 }
+        entryKey: { type: string, pattern: '^[0-9a-f]{32}$', description: 'Stable key of a booked entry on an account: the same entry has the same key in a camt.052 report and in the camt.053 of that day, so a later import can be matched to an earlier one. Not unique inside a file.' }
     SaftReadinessRequest:
       type: object
       additionalProperties: false

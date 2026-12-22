@@ -15,4 +15,5 @@ data class BankTransaction(
     val counterpartyName: String? = null,
     val counterpartyIban: String? = null,
     val reference: String? = null,
+    val entryKey: String? = null,
 )

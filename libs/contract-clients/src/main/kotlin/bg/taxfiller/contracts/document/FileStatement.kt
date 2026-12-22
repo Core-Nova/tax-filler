@@ -13,5 +13,6 @@ data class FileStatement(
     val importedAt: Instant,
     val format: String,
     val parserVersion: String,
+    val skippedPending: Int? = null,
     val statements: List<BankStatement>,
 )

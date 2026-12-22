@@ -50,11 +50,11 @@ export const firmRecordsMessages = {
     'firm.doc.refused.type': 'Приемат се само PDF, JPEG и PNG.',
     'firm.doc.refused.size': 'Файлът е празен или по-голям от 20 МБ.',
     'firm.doc.refused.type.bank':
-      'В папка „Банкови извлечения“ се приемат PDF, JPEG, PNG, camt.053 (XML) и MT940 (текст).',
+      'В папка „Банкови извлечения“ се приемат PDF, JPEG, PNG, camt.053 и camt.052 (XML) и MT940 (текст).',
     'firm.doc.refused.size.bank':
-      'Файлът е празен или по-голям от допустимото (20 МБ; 5 МБ за camt.053 и MT940).',
+      'Файлът е празен или по-голям от допустимото (20 МБ; 5 МБ за camt.053, camt.052 и MT940).',
     'firm.doc.pickBank':
-      'Тук може да качите и банково извлечение във формат camt.053 (XML) или MT940 (до 5 МБ).',
+      'Тук може да качите и банково извлечение във формат camt.053 или camt.052 (XML) или MT940 (до 5 МБ).',
     'firm.doc.unreadable': 'Файлът не може да се прочете. Опитай с друг.',
     'firm.doc.failed': 'Качването не успя. Опитай пак.',
     'firm.doc.toBin': 'В кошчето',
@@ -437,11 +437,11 @@ export const firmRecordsMessages = {
     'firm.doc.refused.type': 'Only PDF, JPEG and PNG are accepted.',
     'firm.doc.refused.size': 'The file is empty or larger than 20 MB.',
     'firm.doc.refused.type.bank':
-      'The bank statements folder takes PDF, JPEG, PNG, camt.053 (XML) and MT940 (text) files.',
+      'The bank statements folder takes PDF, JPEG, PNG, camt.053 and camt.052 (XML) and MT940 (text) files.',
     'firm.doc.refused.size.bank':
-      'The file is empty or larger than allowed (20 MB; 5 MB for camt.053 and MT940).',
+      'The file is empty or larger than allowed (20 MB; 5 MB for camt.053, camt.052 and MT940).',
     'firm.doc.pickBank':
-      'You can also upload a bank statement as camt.053 (XML) or MT940 (up to 5 MB) here.',
+      'You can also upload a bank statement as camt.053 or camt.052 (XML) or MT940 (up to 5 MB) here.',
     'firm.doc.unreadable': 'The file cannot be read. Try another one.',
     'firm.doc.failed': 'The upload did not work. Try again.',
     'firm.doc.toBin': 'Move to bin',

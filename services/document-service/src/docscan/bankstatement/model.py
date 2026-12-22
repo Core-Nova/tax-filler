@@ -1,4 +1,4 @@
-"""The normalised bank statement (AF41): what camt.053 and MT940 both become.
+"""The normalised bank statement (AF41): what camt.053, camt.052 and MT940 all become.
 
 Money is ``Decimal`` (never float) and always in the statement's own currency; nothing is
 converted. A statement is accepted only when it reconciles: opening balance plus the signed
@@ -8,6 +8,7 @@ statement and entry number; never a name, an account number or an amount from th
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -18,6 +19,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_ENTRIES = 20000
 MAX_STATEMENTS = 400
 FORMAT_CAMT053 = "camt.053"
+FORMAT_CAMT052 = "camt.052"
 FORMAT_MT940 = "mt940"
 
 
@@ -56,7 +58,18 @@ class Transaction:
     counterparty_iban: str | None = None
     reference: str | None = None  # end-to-end id, customer reference or the bank's own
 
-    def to_json(self) -> dict[str, Any]:
+    def entry_key(self, iban: str) -> str:
+        """A stable key of a booked entry on an account: the same entry gives the same key in a
+        camt.052 and in the camt.053 of that day, so a later import can be matched to an earlier
+        one and counted once. Not unique inside a file (two equal payments share it)."""
+        parts = (
+            iban, self.booking_date.isoformat(), format(self.amount.normalize(), "f"),
+            self.currency, self.value_date.isoformat() if self.value_date else "",
+            self.counterparty_iban or "", self.reference or "",
+        )  # fmt: skip
+        return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:32]
+
+    def to_json(self, iban: str | None = None) -> dict[str, Any]:
         out: dict[str, Any] = {
             "bookingDate": self.booking_date.isoformat(),
             "amount": str(self.amount),
@@ -68,6 +81,8 @@ class Transaction:
             "counterpartyIban": self.counterparty_iban,
             "reference": self.reference,
         }
+        if iban:
+            optional["entryKey"] = self.entry_key(iban)
         return out | {k: v for k, v in optional.items() if v is not None}
 
 
@@ -90,7 +105,7 @@ class Statement:
             "periodTo": self.period_to.isoformat(),
             "openingBalance": str(self.opening_balance),
             "closingBalance": str(self.closing_balance),
-            "transactions": [t.to_json() for t in self.transactions],
+            "transactions": [t.to_json(self.iban) for t in self.transactions],
         }
         if self.statement_id:
             out["statementId"] = self.statement_id
@@ -103,17 +118,21 @@ class StatementFile:
 
     format: str
     statements: tuple[Statement, ...] = field(default_factory=tuple)
+    skipped_pending: int | None = None  # camt.052 only: entries not booked, left out
 
     @property
     def transaction_count(self) -> int:
         return sum(len(s.transactions) for s in self.statements)
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "format": self.format,
             "parserVersion": PARSER_VERSION,
             "statements": [s.to_json() for s in self.statements],
         }
+        if self.skipped_pending is not None:
+            out["skippedPending"] = self.skipped_pending
+        return out
 
 
 def reconcile(statement: Statement, where: str | None = None) -> None:

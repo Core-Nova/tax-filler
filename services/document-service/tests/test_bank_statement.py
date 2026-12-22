@@ -10,10 +10,12 @@ from decimal import Decimal
 import pytest
 
 from docscan.bankstatement import (
+    FORMAT_CAMT052,
     FORMAT_CAMT053,
     FORMAT_MT940,
     REASONS,
     StatementError,
+    parse_camt052,
     parse_camt053,
     parse_mt940,
     parse_statement,
@@ -181,17 +183,17 @@ def test_other_files_are_refused(data):
     refused(data)
 
 
-def test_camt052_and_other_namespaces_are_not_read_yet():
+def test_other_namespaces_and_a_camt052_body_in_a_camt053_reader_are_refused():
     opening, rows = samples.lines(1, count=1)
     xml = samples.camt053(opening, rows).decode()
-    assert (
-        refused(xml.replace("camt.053.001.08", "camt.052.001.08").encode())
-        == "statement_unsupported_format"
-    )
     assert (
         refused(xml.replace("urn:iso:std:iso:20022:tech:xsd:", "urn:example:").encode())
         == "statement_unsupported_format"
     )
+    report = samples.camt052(opening, rows)
+    with pytest.raises(StatementError) as info:
+        parse_camt053(report)
+    assert info.value.code == "statement_unsupported_format"
     ok = parse_camt053(xml.replace("camt.053.001.08", "camt.053.001.02").encode())
     assert ok.statements
 
@@ -260,3 +262,83 @@ def test_errors_never_carry_content():
     text = f"{info.value} {info.value.code} {info.value.where}"
     assert rows[0].name not in text
     assert samples.accounts()[0] not in text
+
+
+# ---------------------------------------------------------------- camt.052 (intraday report)
+def test_camt052_gives_the_same_model_and_names_its_format():
+    opening, rows = samples.lines(2, count=4)
+    iban, _ = samples.accounts(2)
+    got = parse_statement(samples.camt052(opening, rows, iban=iban))
+    assert got.format == FORMAT_CAMT052 == "camt.052"
+    [st] = got.statements
+    assert (st.iban, st.currency, st.opening_balance) == (iban, "EUR", opening)
+    assert st.closing_balance == samples.closing_of(opening, rows)
+    assert [t.amount for t in st.transactions] == [r.amount for r in rows]
+    assert all(isinstance(t.amount, Decimal) for t in st.transactions)
+    assert st.statement_id == "RPT-1"
+    assert got.skipped_pending == 0
+    assert parse_camt052(samples.camt052(opening, rows)).format == FORMAT_CAMT052
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_pending_entries_are_skipped_counted_and_never_reconciled(legacy):
+    opening, rows = samples.lines(4, count=3)
+    pending = [samples.Line(date(2026, 11, 30), Decimal("99.99"), ref="PEND1")] * 2
+    got = parse_statement(samples.camt052(opening, rows, pending=pending, legacy_status=legacy))
+    [st] = got.statements
+    assert got.skipped_pending == 2
+    assert [t.reference for t in st.transactions] == [r.ref for r in rows]
+    assert st.closing_balance == samples.closing_of(opening, rows)
+    assert got.to_json()["skippedPending"] == 2
+
+
+def test_interim_balances_are_ignored_when_the_booked_ones_are_there():
+    opening, rows = samples.lines(5, count=2)
+    plain = parse_statement(samples.camt052(opening, rows, balances=("OPBD", "CLBD")))
+    interim = parse_statement(
+        samples.camt052(opening, rows, balances=("OPBD", "ITAV", "ITBD", "CLBD"))
+    )
+    assert plain.statements == interim.statements
+
+
+@pytest.mark.parametrize("balances", [("ITBD",), ("ITBD", "ITAV"), ("OPBD", "ITBD"), ("CLBD",), ()])
+def test_a_report_without_booked_opening_and_closing_is_refused(balances):
+    opening, rows = samples.lines(6, count=2)
+    assert refused(samples.camt052(opening, rows, balances=balances)) == "statement_balance_missing"
+
+
+def test_a_report_that_does_not_add_up_is_refused():
+    opening, rows = samples.lines(7, count=2)
+    xml = samples.camt052(opening, rows).decode()
+    broken = xml.replace(f'Ccy="EUR">{abs(samples.closing_of(opening, rows))}<', 'Ccy="EUR">1.00<')
+    assert refused(broken.encode()) == "statement_balance_mismatch"
+
+
+def test_a_report_keeps_the_currency_of_the_file():
+    opening, rows = samples.lines(8, count=2)
+    st = parse_statement(samples.camt052(opening, rows, cur="USD")).statements[0]
+    assert st.currency == "USD"
+    assert {t.currency for t in st.transactions} == {"USD"}
+
+
+def test_a_report_is_read_with_the_same_xml_hardening():
+    opening, rows = samples.lines(9, count=1)
+    good = samples.camt052(opening, rows).decode()
+    bomb = '<!DOCTYPE d [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]>'
+    hostile = good.replace("<Document", bomb + "<Document", 1)
+    assert refused(hostile.encode()) == "statement_forbidden_xml"
+    decl = '<!DOCTYPE d [<!ENTITY x SYSTEM "file:///etc/hosts">]><Document'
+    xxe = good.replace("<Document", decl, 1)
+    assert refused(xxe.encode()) == "statement_forbidden_xml"
+
+
+def test_a_booked_entry_of_a_report_and_of_the_end_of_day_statement_share_one_key():
+    opening, rows = samples.lines(3, count=5)
+    iban, _ = samples.accounts(3)
+    report = parse_statement(samples.camt052(opening, rows, iban=iban)).statements[0]
+    eod = parse_statement(samples.camt053(opening, rows, iban=iban)).statements[0]
+    keys = [t["entryKey"] for t in report.to_json()["transactions"]]
+    assert keys == [t["entryKey"] for t in eod.to_json()["transactions"]]
+    assert len(set(keys)) == len(keys)
+    other = parse_statement(samples.camt053(opening, rows, iban=samples.accounts(4)[0]))
+    assert other.statements[0].to_json()["transactions"][0]["entryKey"] != keys[0]

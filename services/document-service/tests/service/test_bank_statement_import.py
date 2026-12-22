@@ -96,6 +96,28 @@ async def test_an_mt940_file_is_imported_too(client, on, member):
     ]
 
 
+async def test_a_camt052_report_then_the_camt053_of_the_day_share_entry_keys(client, on, member):
+    opening, rows = samples.lines(3, count=4)
+    pending = [samples.Line(rows[-1].day, Decimal("12.34"), ref="PEND0001")]
+    report = samples.camt052(opening, rows, pending=pending)
+    _, first = await upload(client, member(), report, name="intraday.xml")
+    assert first.status_code == 200, first.text
+    _, second = await upload(client, member(), samples.camt053(opening, rows))
+    assert second.status_code == 200, second.text
+    one = (await client.get(f"/v1/files/{first.json()['id']}/statement", headers=member())).json()
+    two = (await client.get(f"/v1/files/{second.json()['id']}/statement", headers=member())).json()
+    assert one["format"] == "camt.052"
+    assert one["skippedPending"] == 1
+    assert "skippedPending" not in two
+    keys = [t["entryKey"] for t in one["statements"][0]["transactions"]]
+    assert len(keys) == len(rows)  # the pending entry was never imported
+    assert keys == [t["entryKey"] for t in two["statements"][0]["transactions"]]
+    assert "PEND0001" not in json.dumps(one)
+    # only the end-of-day statement is announced, so a consumer never counts the day twice
+    announced = await events(on, "statement_imported")
+    assert [e["format"] for e in announced] == ["camt.053"]
+
+
 async def test_an_event_with_ids_only_announces_the_import(client, on, member):
     data, _, rows = statement_file()
     _, done = await upload(client, member(), data)

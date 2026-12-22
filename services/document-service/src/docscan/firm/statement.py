@@ -15,7 +15,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from docscan.bankstatement import PARSER_VERSION, StatementError, StatementFile, parse_statement
+from docscan.bankstatement import (
+    FORMAT_CAMT052,
+    PARSER_VERSION,
+    StatementError,
+    StatementFile,
+    parse_statement,
+)
 from docscan.clients.bus import Bus
 from docscan.clients.storage import Storage
 from docscan.config import Settings
@@ -108,6 +114,11 @@ class StatementService:
     async def announce_imported(
         self, row: dict[str, Any], parsed: StatementFile, actor: str | None
     ) -> None:
+        """An intraday report (camt.052) is stored and served but not announced: its booked entries
+        come again in the end-of-day statement, and a consumer of the event (billing's matching)
+        would count them twice."""
+        if parsed.format == FORMAT_CAMT052:
+            return
         payload = {
             **self._head(row, "imported", actor),
             "format": parsed.format,

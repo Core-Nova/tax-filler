@@ -58,14 +58,14 @@ def _bal(code: str, amount: Decimal, day: date, cur: str) -> str:
     )
 
 
-def _entry(r: Line, cur: str) -> str:
+def _entry(r: Line, cur: str, status: str = "<Sts><Cd>BOOK</Cd></Sts>") -> str:
     credit = r.amount >= 0
     party, acct = ("Dbtr", "DbtrAcct") if credit else ("Cdtr", "CdtrAcct")
     iban = f"<{acct}><Id><IBAN>{r.iban}</IBAN></Id></{acct}>" if r.iban else ""
     return (
         f'<Ntry><Amt Ccy="{cur}">{abs(r.amount)}</Amt>'
         f"<CdtDbtInd>{'CRDT' if credit else 'DBIT'}</CdtDbtInd>"
-        f"<Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>{r.day}</Dt></BookgDt>"
+        f"{status}<BookgDt><Dt>{r.day}</Dt></BookgDt>"
         f"<ValDt><Dt>{r.day}</Dt></ValDt>"
         f"<NtryDtls><TxDtls><Refs><EndToEndId>{r.ref}</EndToEndId></Refs>"
         f"<RltdPties><{party}><Nm>{r.name}</Nm></{party}>{iban}</RltdPties>"
@@ -91,6 +91,36 @@ def camt053(  # noqa: PLR0913
         f"<FrToDt><FrDtTm>{first}T00:00:00</FrDtTm><ToDtTm>{last}T23:59:59</ToDtTm></FrToDt>"
         f"{_bal('OPBD', opening, first, cur)}{_bal('CLBD', closing, last, cur)}"
         f"{''.join(_entry(r, cur) for r in rows)}</Stmt></BkToCstmrStmt></Document>"
+    )
+    return body.encode("utf-8")
+
+
+def camt052(  # noqa: PLR0913
+    opening: Decimal,
+    rows: list[Line],
+    pending: list[Line] | None = None,
+    iban: str | None = None,
+    cur: str = "EUR",
+    balances: tuple[str, ...] = ("OPBD", "CLBD", "ITBD"),
+    legacy_status: bool = False,
+) -> bytes:
+    """An intraday report (``BkToCstmrAcctRpt/Rpt``) of the same day as ``camt053``: the booked
+    ``rows`` and, apart from the balances, the ``pending`` entries (status PDNG)."""
+    iban = iban or accounts()[0]
+    closing = closing_of(opening, rows)
+    day = date(2026, 11, 30)
+    book = "<Sts>BOOK</Sts>" if legacy_status else "<Sts><Cd>BOOK</Cd></Sts>"
+    pend = "<Sts>PDNG</Sts>" if legacy_status else "<Sts><Cd>PDNG</Cd></Sts>"
+    values = {"OPBD": opening, "CLBD": closing, "ITBD": closing, "ITAV": closing}
+    bals = "".join(_bal(code, values[code], day, cur) for code in balances)
+    entries = "".join(_entry(r, cur, book) for r in rows)
+    entries += "".join(_entry(r, cur, pend) for r in pending or [])
+    ns = NS.replace("camt.053", "camt.052")
+    body = (
+        f'<?xml version="1.0" encoding="UTF-8"?><Document xmlns="{ns}"><BkToCstmrAcctRpt>'
+        f"<GrpHdr><MsgId>MSG2</MsgId><CreDtTm>{day}T12:00:00</CreDtTm></GrpHdr>"
+        f"<Rpt><Id>RPT-1</Id><Acct><Id><IBAN>{iban}</IBAN></Id><Ccy>{cur}</Ccy></Acct>"
+        f"{bals}{entries}</Rpt></BkToCstmrAcctRpt></Document>"
     )
     return body.encode("utf-8")
 
