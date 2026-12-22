@@ -221,6 +221,17 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "journal import (AF41): controller > service > repository > model > parser"
+type = "layers"
+layers = [
+    "docscan.firm.journal_controller",
+    "docscan.firm.journal",
+    "docscan.firm.journal_repository",
+    "docscan.firm.journal_model",
+    "docscan.firm.journal_csv",
+]
+
+[[tool.importlinter.contracts]]
 name = "the SAF-T roll-out table knows no layer (AF41)"
 type = "forbidden"
 source_modules = ["docscan.saft"]

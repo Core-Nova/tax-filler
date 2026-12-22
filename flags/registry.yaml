@@ -953,6 +953,19 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # Journal import (AF41): document-service reads journal entries from our own neutral CSV layout `taxfiller.journal.v1`
+  # (no vendor format is documented with a source), maps the client's accounts through a per-client account mapping and
+  # stores them only after a member confirms a preview; confirmed imports never change. Off, or for a portal contact, the
+  # routes answer 404. Needs `firm.files` and `firm.bookkeeping_bridges`. Targeting key is the firm (token `ws`). Server
+  # only for now: the BFF routes and the screen come in a later slice.
+  firm.journal_import:
+    description: document-service imports journal entries from a neutral CSV file with a per-client account mapping, after a member confirms a preview
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Phone security (R02, MB11). The privacy screen is on by default and can be switched off if a device misbehaves.
   security.biometric_unlock:
     description: On the phone, offer to lock the app with the fingerprint, face or device code after it was in the background for a minute; sign-in again is always the way out

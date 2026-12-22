@@ -5,6 +5,7 @@ second line of defence."""
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from psycopg import Connection
@@ -13,6 +14,8 @@ from psycopg.rows import DictRow
 from docscan.firmretention import EntityRetention
 
 from .repository import FirmDatabase
+
+RunStep = Callable[[Connection[DictRow]], dict[str, int]]
 
 # what an erased file keeps: its ids, place and dates; nothing a person wrote or the file said
 ERASED_NAME = "erased"
@@ -107,9 +110,14 @@ class EntityRetentionRepository:
         return bool(gone)
 
     # ---------------------------------------------------------------- erasure runs
-    def add_run(self, firm_id: str, run: dict[str, Any]) -> dict[str, Any]:
+    def add_run(
+        self, firm_id: str, run: dict[str, Any], also: RunStep | None = None
+    ) -> tuple[dict[str, Any], dict[str, int]]:
+        """The run record and, in the same transaction, ``also`` (the erasure of what another
+        repository keeps for the entity, given the connection); returns the row and its counts."""
         with self.fdb.bound(firm_id) as c:
-            return c.execute(  # type: ignore[return-value]
+            counts = also(c) if also is not None else {}
+            row = c.execute(
                 """insert into entity_erasure (id, firm_id, client_id, entity_id, actor_id,
                        act_id, at, files, versions, statements, bytes, kept, failed)
                    values (%(id)s, %(firm_id)s, %(client_id)s, %(entity_id)s, %(actor_id)s,
@@ -118,6 +126,7 @@ class EntityRetentionRepository:
                    returning *""",
                 {**run, "firm_id": firm_id},
             ).fetchone()
+        return dict(row) if row is not None else {}, counts
 
     def runs(self, firm_id: str, client_id: str, entity_id: str) -> list[dict[str, Any]]:
         with self.fdb.bound(firm_id) as c:

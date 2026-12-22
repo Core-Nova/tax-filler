@@ -34,6 +34,7 @@ from docscan.firm.erasure_controller import router as entity_retention_router
 from docscan.firm.export_controller import router as client_exports_router
 from docscan.firm.firm_export_controller import router as firm_exports_router
 from docscan.firm.ingest_controller import router as ingest_router
+from docscan.firm.journal_controller import router as journal_router
 from docscan.firm.kinds_controller import router as kinds_router
 from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
@@ -164,6 +165,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(files_router)
     app.include_router(statement_router)
     app.include_router(bridges_router)  # AF41 phase 2, flag firm.bookkeeping_bridges
+    app.include_router(journal_router)  # AF41, flag firm.journal_import
     app.include_router(client_exports_router)  # AF28, flag firm.data_protection
     app.include_router(firm_exports_router)  # AF27, flag firm.firm_export
     app.include_router(entity_retention_router)  # AF28, flag firm.data_protection

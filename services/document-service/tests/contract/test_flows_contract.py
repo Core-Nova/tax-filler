@@ -1,8 +1,9 @@
 """Responses of working flows, not only of empty requests, against contracts/openapi/document.yaml:
 documents (create, upload, scan, read, page image, delete, export), firm files (create, complete,
-read, change, transitions, versions, bin and restore, sorting, visits), client exports and the
-entity retention. Every answer on the way, success or problem detail, is checked with
-``check_response``; each test ends by asserting that nothing was reported. Synthetic data only."""
+read, change, transitions, versions, bin and restore, sorting, visits), client exports, the
+entity retention and the journal import. Every answer on the way, success or problem detail, is
+checked with ``check_response``; each test ends by asserting that nothing was reported. Synthetic
+data only."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from docscan.flags import (
     FIRM_DATA_PROTECTION,
     FIRM_DOCUMENT_SORTING,
     FIRM_FILES,
+    FIRM_JOURNAL_IMPORT,
     FlagRule,
 )
 from tests.contract.openapi_check import check_response
@@ -27,6 +29,8 @@ from tests.service.conftest import auth
 from tests.service.test_bank_statement_import import statement_file
 from tests.service.test_firm_files import CLIENT, ENTITY, member_headers
 from tests.service.test_flow import run_worker
+from tests.service.test_journal_import import FILE as JOURNAL
+from tests.service.test_journal_import import FULL as FULL_MAPPING
 
 DOC = "/v1/documents/{documentId}"
 FILE = "/v1/files/{fileId}"
@@ -55,6 +59,7 @@ def on(comps):
         FIRM_DOCUMENT_SORTING,
         FIRM_BANK_IMPORT,
         FIRM_BOOKKEEPING_BRIDGES,
+        FIRM_JOURNAL_IMPORT,
     ):
         comps.flags.set_rule(flag, FlagRule(everyone=True))
     comps.files.sorting.reader = InProcessReader()
@@ -315,4 +320,46 @@ async def test_bank_statement_and_bookkeeping_bridges(client, on, member):
     body = {"clientId": CLIENT, "sizeClass": "micro", "vatRegistered": True}
     assert (await hit("POST", ready, ready, json=body)).status_code == 200
     assert (await hit("POST", ready, ready, json={})).status_code == 400
+    assert hit.found == []
+
+
+async def test_account_mapping_and_journal_import(client, on, member):
+    hit = Recorder(client, member(), None)
+    mapping, imports = "/v1/bookkeeping/account-mapping", "/v1/bookkeeping/journal-imports"
+    one, q = imports + "/{importId}", f"?client={CLIENT}&entity={ENTITY}"
+    assert (await hit("GET", mapping + q, mapping)).status_code == 200
+    rows = {"rows": FULL_MAPPING[:2]}
+    assert (await hit("PUT", mapping + q, mapping, json=rows)).status_code == 200
+    assert (await hit("PUT", mapping + q, mapping, json=rows)).status_code == 428
+    stale = {"If-Match": '"9"'}
+    assert (await hit("PUT", mapping + q, mapping, json=rows, headers=stale)).status_code == 409
+    assert (await hit("PUT", mapping + q, mapping, json={"rows": 1})).status_code == 400
+    csv = {"Content-Type": "text/csv"}
+    made = await hit("POST", imports + q, imports, content=JOURNAL, headers=csv)
+    assert made.status_code == 201, made.text
+    iid = made.json()["id"]
+    bad = await hit("POST", imports + q, imports, content=b"x;y\n1;2\n", headers=csv)
+    assert bad.status_code == 422
+    plain = {"Content-Type": "text/plain"}
+    assert (
+        await hit("POST", imports + q, imports, content=JOURNAL, headers=plain)
+    ).status_code == 415
+    assert (await hit("GET", imports + q, imports)).status_code == 200
+    assert (await hit("GET", f"{imports}/{iid}", one)).status_code == 200
+    assert (await hit("GET", f"{imports}/{iid}/lines", one + "/lines")).status_code == 200
+    incomplete = await hit("POST", f"{imports}/{iid}/confirm", one + "/confirm")
+    assert incomplete.status_code == 409
+    full = {"rows": FULL_MAPPING}
+    put = await hit("PUT", mapping + q, mapping, json=full, headers={"If-Match": '"1"'})
+    assert put.status_code == 200
+    changed = await hit("POST", f"{imports}/{iid}/confirm", one + "/confirm")
+    assert changed.json()["code"] == "mapping_changed"
+    again = (await hit("POST", imports + q, imports, content=JOURNAL, headers=csv)).json()["id"]
+    done = await hit("POST", f"{imports}/{again}/confirm", one + "/confirm")
+    assert done.status_code == 200, done.text
+    dup = await hit("POST", imports + q, imports, content=JOURNAL, headers=csv)
+    assert dup.status_code == 409
+    assert (await hit("DELETE", f"{imports}/{again}", one)).status_code == 409
+    assert (await hit("DELETE", f"{imports}/{iid}", one)).status_code == 204
+    assert (await hit("GET", f"{imports}/{uuid.uuid4()}", one)).status_code == 404
     assert hit.found == []

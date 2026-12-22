@@ -24,6 +24,7 @@ FIRM_FILES = "firm.files"
 FIRM_DOCUMENT_SORTING = "firm.document_sorting"  # AF12; targeting key is the firm
 FIRM_BANK_IMPORT = "firm.bank_import"  # AF41; targeting key is the firm
 FIRM_BOOKKEEPING_BRIDGES = "firm.bookkeeping_bridges"  # AF41 phase 2; targeting key is the firm
+FIRM_JOURNAL_IMPORT = "firm.journal_import"  # AF41, needs the two above; targeting key is the firm
 FIRM_BIN_PURGE = "firm.bin_purge"  # AF11; targeting key is the firm
 FIRM_DATA_PROTECTION = "firm.data_protection"  # AF28; targeting key is the firm
 FIRM_EXPORT = "firm.firm_export"  # AF27, needs firm.files; targeting key is the firm
@@ -37,6 +38,7 @@ CODE_DEFAULTS: dict[str, bool] = {
     FIRM_DOCUMENT_SORTING: False,
     FIRM_BANK_IMPORT: False,
     FIRM_BOOKKEEPING_BRIDGES: False,
+    FIRM_JOURNAL_IMPORT: False,
     FIRM_BIN_PURGE: False,
     FIRM_DATA_PROTECTION: False,
     FIRM_EXPORT: False,

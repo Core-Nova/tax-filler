@@ -57,6 +57,7 @@ from docscan.firm.config import (
     build_bin_purge,
     build_export_builder,
     build_firm_export_builder,
+    build_journal_sweep,
 )
 from docscan.firm.consumer import AccessConsumer
 from docscan.flags import BARCODES, ERROR_REPORTING, FlagClient, FlagStore
@@ -249,10 +250,16 @@ class Worker:
                 await to_thread.run_sync(
                     cleanup_export_copies, self.storage, 2 * self.s.export_url_ttl
                 )
+                await self.expire_journal_previews()
             except Exception as exc:
                 log.error("cleanup failed", extra=ctx(error=type(exc).__name__))
                 report_error(exc, _job("cleanup"))
             await asyncio.sleep(600)
+
+    async def expire_journal_previews(self) -> int:
+        """AF41: deletes the journal import previews nobody confirmed in time (every firm)."""
+        sweep = build_journal_sweep(self.s, self.db, self.flags)
+        return await to_thread.run_sync(sweep.expire_previews)
 
     async def purge_bin(self) -> int:
         """AF11: one pass of the bin purge (flag firm.bin_purge, per firm); returns the number of

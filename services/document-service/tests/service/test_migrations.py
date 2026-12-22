@@ -122,13 +122,26 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     )
     # V23 (0013): the confidential mark of a firm file and why it is set
     assert {"confidential", "confidential_reason"} <= _columns(conninfo, schema, "firm_file")
-    assert _version(conninfo, schema) == ["0014"]
+    # AF41 (0015): the account mapping per client, journal imports and their lines
+    assert {"client_id", "entity_key", "version", "row_count"} <= _columns(
+        conninfo, schema, "account_mapping"
+    )
+    assert {"source_account", "target_account", "label"} <= _columns(
+        conninfo, schema, "account_mapping_row"
+    )
+    assert {"status", "sha256", "total", "unmapped", "mapping_version", "expires_at"} <= _columns(
+        conninfo, schema, "journal_import"
+    )
+    assert {"debit_account", "debit_target", "amount", "counterparty_eik"} <= _columns(
+        conninfo, schema, "journal_import_line"
+    )
+    assert _version(conninfo, schema) == ["0015"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0014"]
+    assert _version(conninfo, schema) == ["0015"]
 
 
 def _downgrade(conninfo: str, schema: str, revision: str) -> None:
@@ -149,7 +162,7 @@ def test_0012_downgrades_to_0011_and_upgrades_again(conninfo, schema):
     assert _columns(conninfo, schema, "firm_export") == set()
     assert _columns(conninfo, schema, "firm_export_client") == set()
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0014"]
+    assert _version(conninfo, schema) == ["0015"]
     assert "lease_token" in _columns(conninfo, schema, "firm_export")
 
 
@@ -159,7 +172,7 @@ def test_0013_downgrades_to_0012_and_upgrades_again(conninfo, schema):
     assert _version(conninfo, schema) == ["0012"]
     assert not {"confidential", "confidential_reason"} & _columns(conninfo, schema, "firm_file")
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0014"]
+    assert _version(conninfo, schema) == ["0015"]
     assert "confidential" in _columns(conninfo, schema, "firm_file")
 
 
@@ -182,7 +195,44 @@ def test_0014_widens_the_statement_format_check_and_downgrades(conninfo, schema)
         ).fetchone()[0]
     assert "camt.052" not in check
     upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0015"]
+
+
+def _numeric_columns(conninfo: str, schema: str) -> dict[tuple[str, str], str]:
+    with psycopg.connect(conninfo) as c:
+        rows = c.execute(
+            "select table_name, column_name, data_type from information_schema.columns "
+            "where table_schema = %s and column_name in ('total', 'amount')",
+            (schema,),
+        ).fetchall()
+    return {(r[0], r[1]): r[2] for r in rows}
+
+
+def _security(conninfo: str, schema: str, table: str) -> tuple[bool, bool]:
+    with psycopg.connect(conninfo) as c:
+        row = c.execute(
+            "select relrowsecurity, relforcerowsecurity from pg_class "
+            "where relname = %s and relnamespace = %s::regnamespace",
+            (table, schema),
+        ).fetchone()
+    return bool(row[0]), bool(row[1])
+
+
+def test_0015_keeps_money_as_numeric_forces_row_security_and_downgrades(conninfo, schema):
+    upgrade(conninfo, schema)
+    assert _numeric_columns(conninfo, schema) == {
+        ("journal_import", "total"): "numeric",
+        ("journal_import_line", "amount"): "numeric",
+    }
+    for table in ("account_mapping", "account_mapping_row", "journal_import", "journal_import_line"):
+        assert _security(conninfo, schema, table) == (True, True), table
+    _downgrade(conninfo, schema, "0014")
     assert _version(conninfo, schema) == ["0014"]
+    for table in ("account_mapping", "account_mapping_row", "journal_import", "journal_import_line"):
+        assert _columns(conninfo, schema, table) == set(), table
+    upgrade(conninfo, schema)
+    assert _version(conninfo, schema) == ["0015"]
+    assert "sha256" in _columns(conninfo, schema, "journal_import")
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -196,7 +246,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0014"]
+    assert _version(conninfo, schema) == ["0015"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(_count(schema, "document")).fetchone()[0] == 1
         assert c.execute(_count(schema, "schema_migrations")).fetchone()[0] == 2

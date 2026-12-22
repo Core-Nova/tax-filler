@@ -35,6 +35,14 @@ Design consequences (phase 2 and later, not built):
   is configuration per client, not code.
 - Never import without a person's confirmation of the mapping; never overwrite booked records.
 
+What was built (document-service, flag `firm.journal_import`, 2026-12): a journal-entry import in **our own** neutral CSV
+layout `taxfiller.journal.v1` (one row per journal line: `entry_date`, `document_number`, `debit_account`, `credit_account`,
+`amount`, `currency`, optional `counterparty_eik` and `description`), not any vendor's format; a per-client account mapping
+(source account to the firm's account, versioned, opaque codes, no chart of accounts or SAF-T nomenclature assumed, `[verify]`);
+and a two-step import: a preview shows counts, totals, dates and unmapped accounts, and only a member's confirmation books it, once
+per file, never changed afterwards. Not built: BFF routes and a screen, named-program adapters. See
+`services/document-service/SKILL.md`, "Journal import".
+
 ## 2. Bank statement formats
 
 What banks offer corporate clients for accounting is MT940 (SWIFT text) first, camt.053 (ISO 20022 XML) increasingly,

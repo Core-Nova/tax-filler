@@ -440,12 +440,13 @@ once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`),
   sweep). A live file leaves the search feed (`search.doc.removed.v1`). The run is stored in `entity_erasure` (ids of
   firm, client, entity, run, the partner `sub` and the delegate `act`, the time, counts of files, versions,
   statements, bytes, kept, failed) and returned 201; `GET .../erasures?client=` lists the last 50. Logs: ids and counts.
+  The same transaction deletes the entity's journal imports, their lines and its account mapping (AF41, "Journal import").
 - Every call decides `client.offboard` (partners) on the client group and leaves a decision record with its `clientId`;
   responses are `private, no-store`. Off, every route is 404. Open work in work-service is checked by the BFF before it
   asks for a run; this service makes no call to work-service.
 - Not built here: the entity's records in practice, work, billing and conversation (their own services), and
   idempotency replay bodies of the files' create calls (`idempotency_key`, kept until their own cleanup).
-- Tests: `tests/service/test_entity_retention.py`, `tests/test_firmretention.py` (entity rules),
+- Tests: `tests/service/test_entity_retention.py` (journal data included), `tests/test_firmretention.py` (entity rules),
   `tests/service/test_migrations.py` (0011).
 
 ## E-mail attachments (AF14a, flag `firm.files`)
@@ -573,12 +574,75 @@ counterpartyIban, reference`). Also needs `firm.bank_import`; reads through `Sta
   converted: other currency is 422 `currency_mismatch`). Answers `phase_found`, `facts_missing` (`missing`, `couldBe`) or
   `undetermined` (`candidates` from the sources, `noLaterThan`). Only wave 1 (2026-01, two sources) is `verify: false`; the 2030
   final wave (month not sourced) and every candidate are `verify: true`; the middle waves are not encoded (the sources disagree).
-  No service holds the size class or the figures (practice's entity has `entityKind`, `vatRegistered`, `yearEnd` only), so they
+  The figures are held by no service and practice's entity size class (AF41) is prefilled by the client, so all facts still
   come in the request; nothing is stored. Decision `client.read` on resource `client`.
 - Tests: `tests/test_saft_table.py` (table, check, CSV layouts), `tests/service/test_bookkeeping_bridges.py` (routes, flags,
   decisions, logs).
-- Not built: named-program adapters, chart-of-accounts mapping, SAF-T file generation or submission, reading entity facts from
-  practice-service once it holds a size class.
+- Not built: named-program adapters (they still wait for a pilot firm's sample files), a shipped chart of accounts (the
+  per-client account mapping of the journal import is next section), SAF-T file generation or submission, reading entity facts from
+  practice-service here (the client prefills the class practice-service holds).
+
+## Journal import (AF41, flag firm.journal_import)
+
+Needs `firm.files` and `firm.bookkeeping_bridges`; targeting key is the firm (default off, server only). Off, or for a portal
+contact, every route is 404. Code: `docscan/firm/journal_csv.py` (parser, pure), `journal_model.py` (keys, views, cursors),
+`journal.py` (`JournalImportService`), `journal_repository.py`, `journal_controller.py`; import-linter keeps the layers. Design
+from `skills/tax-law/bg/bookkeeping-bridges` section 1: mapping is configuration per client, nothing is imported without a
+person's confirmation, booked records are never overwritten.
+
+- **Layout `taxfiller.journal.v1`** (our own, not a vendor's: no program's format is documented with a source). One row per
+  journal line. Header (case and space insensitive, any order, no other column): required `entry_date` (`YYYY-MM-DD`, 2000 to
+  2100), `document_number` (at most 64), `debit_account`, `credit_account` (account codes, below; not the same), `amount`
+  (`[0-9]{1,15}(.[0-9]{1,2})?`, above zero, `Decimal` only, never a float), `currency` (3 capital letters); optional
+  `counterparty_eik` (9 or 13 digits passing the checksum of the scanner country's adapter, `docscan_bg.identifiers.is_valid_eik`
+  for BG; a country without an EIK rule checks the shape only) and `description` (at most 200). UTF-8 with or without BOM;
+  comma or semicolon, read from the header line (both, or neither, is refused).
+- **Hardening** as the broker CSV: 5 MiB, 20 000 rows, 20 columns, 200 characters per cell; UTF-16, cp1251 and NUL bytes refused;
+  a text cell starting with `= + - @ | %` or holding a control character is refused (not neutralised); one currency per file
+  (`mixed_currencies`), nothing converted. Any problem refuses the whole file: 422 `journal_invalid` with `issues` (row, column,
+  code; at most 50; never the cell's text).
+- **Account codes** are opaque: `[A-Za-z0-9][A-Za-z0-9./-]{0,31}` (ASCII). No chart of accounts is shipped and no target
+  nomenclature assumed (the NRA SAF-T account nomenclature is `[verify]`).
+- **Mapping** `GET`/`PUT /v1/bookkeeping/account-mapping?client=&entity=` (entity optional: without it, the client group's own
+  mapping; an import uses the mapping of exactly its client and entity). Rows `sourceAccount → targetAccount` with an optional
+  `label` (at most 100, no control characters), each source once, at most 2000; replaced as a whole. `version` (0 while none, the
+  `ETag`): the first PUT needs no `If-Match`, a change does (428), a stale one is 409 `record_changed` with `currentVersion`.
+- **Preview** `POST /v1/bookkeeping/journal-imports?client=&entity=`, body `text/csv` (415 otherwise, 413 past 5 MiB): parses,
+  applies the current mapping and stores status `preview` with the lines (source accounts only): `lineCount`, `accountCount`,
+  `totals` per currency as decimal strings, `dateFrom`/`dateTo`, `unmappedAccounts`, `mappingVersion` (null when none), `sha256`,
+  `expiresAt`. A file byte-identical (sha256) to an import already confirmed for the same client and entity is 409
+  `already_imported` (also enforced by a partial unique index at confirm).
+- **Confirm** `POST .../{id}/confirm`: 409 `mapping_changed` (the mapping is not the preview's version: preview again),
+  `mapping_incomplete` (with `unmappedAccounts`), `already_confirmed`, `already_imported`; else status `confirmed` and every line
+  stored with its source and mapped accounts (`debitTarget`, `creditTarget`). Confirmed imports never change: no update route,
+  `DELETE` only for a preview (409 `import_confirmed`), and database triggers refuse an update of a confirmed import or a mapped
+  line.
+- **Reading** `GET .../journal-imports?client=&entity=` (newest first, keyset `cursor`, `limit` 1 to 100), `GET .../{id}`,
+  `GET .../{id}/lines` (file order, `cursor`, `limit` 1 to 500).
+- **Expiry**: a preview lives `JOURNAL_PREVIEW_TTL_DAYS` (7). Past `expiresAt` every read and confirm treats it as gone (404); the
+  worker's clean-up loop (`Worker.expire_journal_previews`, every 10 minutes) deletes it with its lines, finding the firms through
+  the select policy `journal_import_sweep` (`app.sweep = 'journal_preview'`, previews only) and deleting under each firm's own
+  row-level security.
+- **Decisions**: members only; reads `client.read`, writes (mapping PUT, preview, confirm, delete) `job.write` (the permission of a
+  firm-file upload), on resource `account_mapping` or `journal_import` with the client, each recorded (`audit.decision.v1` with
+  `firmId` and `clientId`); a restricted client is 404, an unknown import is recorded as `not_found` and 404.
+- **Storage**: migration `0015_journal_import.py` (expand only): `account_mapping`, `account_mapping_row`, `journal_import`,
+  `journal_import_line`; amounts `numeric`, `firm_id` on every row and in every key and index, forced row-level security.
+- **Logs** carry ids, counts and status only (`importId`, `clientId`, `lines`, `unmapped`, `rows`, `version`, `code`); never
+  account codes, amounts, document numbers, EIKs or descriptions. **No event** is published: no consumer exists yet.
+- Tests: `tests/test_journal_csv.py` (layout, every refusal, limits, decimals, delimiters, BOM),
+  `tests/service/test_journal_import.py` (flags, contacts, restricted clients, mapping versions, preview, confirm refusals,
+  immutability, duplicate file, expiry, decisions, logs), `tests/service/test_migrations.py` (0015),
+  `tests/contract/test_flows_contract.py` (answers against `openapi/document.yaml`).
+- **Erasure (AF28)**: an entity's deletion run also deletes, in the transaction that stores the run, every journal import of
+  that client and entity (previews and confirmed, with their lines) and its account mapping
+  (`journal_repository.erase_entity_journal`); the counts (`journalImports`, `journalLines`, `accountMappings`) go to the log
+  only, the stored run and its answer are unchanged. Another entity, the client group's own (nil entity key) rows and other
+  firms are untouched; there is no client-group or firm erasure in this service, so the nil-key rows have no erasure path yet.
+  A run refused (`legal_hold`, `open_files`, `nothing_due`) deletes nothing, journal data included.
+- Not built: BFF routes and a client screen for the journal import (a later slice); named-program adapters (wait for sample
+  files); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
+  imports and mapping, which waits for a client-group erasure.
 
 ## Broker CSV (K19, parser only)
 

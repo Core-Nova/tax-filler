@@ -84,6 +84,7 @@ keys:
   CLIENT_EXPORT_INTERVAL_SECONDS:
     { type: int, default: '30', binding: env, reader: docscan/config.py }
   CLIENT_EXPORT_TTL_DAYS: { type: int, default: '7', binding: env, reader: docscan/config.py }
+  JOURNAL_PREVIEW_TTL_DAYS: { type: int, default: '7', binding: env, reader: docscan/config.py }
   FIRM_EXPORT_MAX_FILES: { type: int, default: '50000', binding: env, reader: docscan/config.py }
   FIRM_EXPORT_MAX_BYTES:
     { type: int, default: '21474836480', binding: env, reader: docscan/config.py }

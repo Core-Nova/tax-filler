@@ -800,6 +800,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bookkeeping/account-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The account mapping of a client group or one of its entities (AF41, flag `firm.journal_import`)
+         * @description The rows `sourceAccount` (the client's account as the journal file names it) to `targetAccount` (the firm's), with
+         *     an optional label. Version 0 and no rows when none is set. `ETag` is the version. Decided as `client.read` on the
+         *     client (recorded); a restricted client and a portal contact are 404. `Cache-Control: private, no-store`.
+         */
+        get: operations["getAccountMapping"];
+        /**
+         * Replace the account mapping of a client group or one of its entities (AF41, flag `firm.journal_import`)
+         * @description Replaces every row as a whole (rows not listed are dropped). Account codes are opaque: letters, digits, dot, dash
+         *     and slash, starting with a letter or digit, at most 32 (400 `invalid_account`); each source account once (400
+         *     `duplicate_source_account`); a label at most 100 characters without control characters (400 `invalid_label`); at
+         *     most 2000 rows. No chart of accounts is shipped and no target nomenclature assumed (the NRA SAF-T account
+         *     nomenclature is `[verify]`). A first mapping needs no `If-Match` (or `"0"`, the empty mapping's `ETag`); changing
+         *     one does (428 `if_match_required`),
+         *     and a stale version is 409 `record_changed` with `currentVersion`. A preview made with an earlier version can no
+         *     longer be confirmed (`mapping_changed`). Decided as `job.write` on the client (recorded).
+         */
+        put: operations["putAccountMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/journal-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The journal imports of a client group or one of its entities, newest first (AF41, flag `firm.journal_import`)
+         * @description Previews past their expiry are left out. Decided as `client.read` on the client (recorded).
+         */
+        get: operations["listJournalImports"];
+        put?: never;
+        /**
+         * Read a journal CSV and store it as a preview (AF41, flag `firm.journal_import`)
+         * @description The body is the file (`text/csv`, at most 5 MiB; another type is 415 `unsupported_content_type`, a larger one 413
+         *     `file_too_large`) in layout `taxfiller.journal.v1`: UTF-8 with or without a byte order mark, a header row (any
+         *     order, case and spaces ignored, no other column), comma or semicolon (read from the header line). Columns:
+         *     `entry_date` (YYYY-MM-DD, 2000 to 2100), `document_number` (at most 64), `debit_account`, `credit_account`
+         *     (account codes as in the mapping, different from each other), `amount` (unsigned decimal, point, at most 2
+         *     decimals, above zero), `currency` (3 capital letters, one per file), optional `counterparty_eik` (9 or 13 digits
+         *     with a valid EIK/BULSTAT checksum) and `description` (at most 200). At most 20,000 rows; a cell a spreadsheet would
+         *     run as a formula (`= + - @ | %`) or one with a control character is refused; nothing is converted. Any problem
+         *     refuses the whole file: 422 `journal_invalid` with `issues` (row, column, code; never the cell's text). A file
+         *     byte-identical (sha256) to an import already confirmed for the same client and entity is 409 `already_imported`.
+         *     The current mapping is applied: the answer lists `unmappedAccounts` and the `mappingVersion` used. Nothing is
+         *     booked until `confirm`; the preview expires at `expiresAt` (7 days). Decided as `job.write` on the client.
+         */
+        post: operations["previewJournalImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/journal-imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One journal import (AF41, flag `firm.journal_import`)
+         * @description Decided as `client.read` on the import's client (recorded). An expired preview, another firm's import and a restricted client's are 404.
+         */
+        get: operations["getJournalImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a journal import preview (AF41, flag `firm.journal_import`)
+         * @description Only a `preview` may be deleted; a confirmed import never changes (409 `import_confirmed`). Decided as `job.write` on the client.
+         */
+        delete: operations["deleteJournalImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/journal-imports/{importId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lines of a journal import in file order (AF41, flag `firm.journal_import`)
+         * @description The source accounts as listed and, once confirmed, the mapped ones (`debitTarget`, `creditTarget`; null in a
+         *     preview). Amounts are decimal strings. `limit` 1 to 500 (default 100). Decided as `client.read` on the client.
+         */
+        get: operations["listJournalImportLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookkeeping/journal-imports/{importId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book a journal import preview with the account mapping (AF41, flag `firm.journal_import`)
+         * @description Stores every line with its source and mapped accounts and makes the import `confirmed`; from then on it never
+         *     changes. 409 `mapping_changed` (with `mappingVersion`) when the mapping is not the version the preview was made
+         *     with (make a new preview), `mapping_incomplete` (with `unmappedAccounts`) while an account has no mapping,
+         *     `already_confirmed`, or `already_imported` when the same file was confirmed for the client and entity meanwhile.
+         *     An expired preview is 404. Decided as `job.write` on the client (recorded).
+         */
+        post: operations["confirmJournalImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/firm-files": {
         parameters: {
             query?: never;
@@ -1408,6 +1545,123 @@ export interface components {
             candidates?: components["schemas"]["SaftCandidate"][];
         };
         /**
+         * @description An account code, opaque (the firm's or the client's own plan; no nomenclature is assumed)
+         * @example 411
+         */
+        AccountCode: string;
+        AccountMappingRow: {
+            sourceAccount: components["schemas"]["AccountCode"];
+            targetAccount: components["schemas"]["AccountCode"];
+            label?: string | null;
+        };
+        AccountMappingPut: {
+            rows: components["schemas"]["AccountMappingRow"][];
+        };
+        AccountMapping: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string | null;
+            /** @description 0 while no mapping is set */
+            version: number;
+            rows: components["schemas"]["AccountMappingRow"][];
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        MoneyTotal: {
+            currency: string;
+            /**
+             * @description Decimal string, never a JSON number
+             * @example 2481.25
+             */
+            amount: string;
+        };
+        JournalImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string | null;
+            /** @enum {string} */
+            status: "preview" | "confirmed";
+            /** @example taxfiller.journal.v1 */
+            layout: string;
+            /** @description Of the file's bytes; a confirmed file is not imported again */
+            sha256: string;
+            size: number;
+            lineCount: number;
+            /** @description Distinct accounts the lines name */
+            accountCount: number;
+            /** @description Sum of the amounts per currency (one currency per file) */
+            totals: components["schemas"]["MoneyTotal"][];
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** @description Source accounts without a mapping when the preview was made */
+            unmappedAccounts: components["schemas"]["AccountCode"][];
+            /** @description The mapping version the preview was made with; null when there was none */
+            mappingVersion: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description A preview's expiry; null once confirmed
+             */
+            expiresAt: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+        };
+        JournalImportPage: {
+            items: components["schemas"]["JournalImport"][];
+            nextCursor: string | null;
+        };
+        JournalLine: {
+            line: number;
+            /** @description The line of the record in the file (1 is the header) */
+            row: number;
+            /** Format: date */
+            entryDate: string;
+            documentNumber: string;
+            debitAccount: components["schemas"]["AccountCode"];
+            creditAccount: components["schemas"]["AccountCode"];
+            /** @description The mapped account once confirmed */
+            debitTarget: string | null;
+            /** @description The mapped account once confirmed */
+            creditTarget: string | null;
+            /** @example 1200.50 */
+            amount: string;
+            currency: string;
+            counterpartyEik: string | null;
+            description: string | null;
+        };
+        JournalLinePage: {
+            items: components["schemas"]["JournalLine"][];
+            nextCursor: string | null;
+        };
+        JournalIssue: {
+            /** @description The file line (1 is the header, 0 the whole file) */
+            row: number;
+            /** @description The column name, or empty */
+            column: string;
+            /** @description file_too_large, encoding_not_utf8, binary_content, empty_file, unknown_delimiter, ambiguous_delimiter, malformed_csv, no_rows, too_many_rows, too_many_columns, unknown_column, duplicate_column, missing_column, wrong_cell_count, required, too_long, formula_or_control_character, invalid_date, date_out_of_range, invalid_account, same_account, invalid_amount, zero_amount, invalid_currency, mixed_currencies, invalid_eik */
+            code: string;
+        };
+        JournalInvalidProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            code?: "journal_invalid";
+            issues: components["schemas"]["JournalIssue"][];
+        };
+        JournalConfirmProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "mapping_changed" | "mapping_incomplete" | "already_confirmed" | "already_imported";
+            /** @description With `mapping_changed`: the current version (0 when none) */
+            mappingVersion?: number;
+            /** @description With `mapping_incomplete` */
+            unmappedAccounts?: components["schemas"]["AccountCode"][];
+        };
+        /**
          * @description The kind of a firm file, its folder under the year
          * @enum {string}
          */
@@ -1994,6 +2248,11 @@ export interface components {
         /** @description The entity (company or person) of a client group, as practice-service names it */
         EntityId: string;
         FileId: string;
+        ImportId: string;
+        /** @description The client group */
+        JournalClient: string;
+        /** @description One entity of the client group; without it, the client group's own mapping and imports */
+        JournalEntity: string;
         /** @description The CSV delimiter (`semicolon` for spreadsheets with a decimal comma locale) */
         CsvDelimiter: "comma" | "semicolon";
         /** @description The record `version` the caller last read, quoted (`"7"`). Missing is 428 `if_match_required`, stale 409 `record_changed`. */
@@ -3527,6 +3786,273 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getAccountMapping: {
+        parameters: {
+            query: {
+                /** @description The client group */
+                client: components["parameters"]["JournalClient"];
+                /** @description One entity of the client group; without it, the client group's own mapping and imports */
+                entity?: components["parameters"]["JournalEntity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mapping */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMapping"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putAccountMapping: {
+        parameters: {
+            query: {
+                /** @description The client group */
+                client: components["parameters"]["JournalClient"];
+                /** @description One entity of the client group; without it, the client group's own mapping and imports */
+                entity?: components["parameters"]["JournalEntity"];
+            };
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); checked when given (stale 409 `record_changed`). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountMappingPut"];
+            };
+        };
+        responses: {
+            /** @description The saved mapping */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountMapping"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listJournalImports: {
+        parameters: {
+            query: {
+                /** @description The client group */
+                client: components["parameters"]["JournalClient"];
+                /** @description One entity of the client group; without it, the client group's own mapping and imports */
+                entity?: components["parameters"]["JournalEntity"];
+                /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalImportPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    previewJournalImport: {
+        parameters: {
+            query: {
+                /** @description The client group */
+                client: components["parameters"]["JournalClient"];
+                /** @description One entity of the client group; without it, the client group's own mapping and imports */
+                entity?: components["parameters"]["JournalEntity"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description The preview */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalImport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+            /** @description `journal_invalid`: the file is refused as a whole */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JournalInvalidProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getJournalImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalImport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteJournalImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listJournalImportLines: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page (opaque; anything else is 400 `invalid_cursor`) */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalLinePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmJournalImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmed import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalImport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `mapping_changed`, `mapping_incomplete`, `already_confirmed` or `already_imported` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["JournalConfirmProblem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };

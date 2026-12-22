@@ -12,6 +12,7 @@ from docscan.firmretention import load_rules
 from docscan.firmsort.engine import build_sorter
 from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
 from docscan.flags import FlagClient
+from docscan.pipeline.adapters import current_adapter
 from docscan.repositories.db import Database
 from docscan.services.audit import DecisionAuditor
 
@@ -26,6 +27,9 @@ from .firm_export import FirmExportService
 from .firm_export_build import ArchiveWriter, FirmExportBuilder
 from .firm_export_repository import FirmExportRepository
 from .ingest import IngestService
+from .journal import JournalImportService
+from .journal_csv import plain_eik
+from .journal_repository import AccountMappingRepository, JournalImportRepository
 from .kinds import RecordKindService
 from .model import KINDS
 from .purge import BinPurge
@@ -76,9 +80,34 @@ def build_file_service(
     service.bridges = BridgeService(  # AF41 phase 2, flag firm.bookkeeping_bridges
         settings.scan_country, BridgeRepository(firm_db), (access, deps.flags, service.statements)
     )
+    service.journal = build_journal_service(settings, firm_db, access, deps.flags)  # AF41
     service.ingest = IngestService(service)  # AF14a: e-mail attachments from conversation-service
     service.kinds = RecordKindService(access)  # AF52: the lifecycles, for any member of the firm
     return service
+
+
+def adapter_eik(value: str) -> bool:
+    """The EIK check of the scanner country's adapter (the checksum, BG), read at call time; a
+    country without an EIK rule falls back to 9 or 13 digits."""
+    rule = current_adapter().identifiers.get("eik")
+    return rule.validate(value) if rule is not None else plain_eik(value)
+
+
+def build_journal_service(
+    settings: Settings, firm_db: FirmDatabase, access: FileAccess, flags: FlagClient
+) -> JournalImportService:
+    """AF41, flag firm.journal_import: the account mappings and the journal imports."""
+    repos = (AccountMappingRepository(firm_db), JournalImportRepository(firm_db))
+    return JournalImportService(settings, repos, (access, flags, adapter_eik))
+
+
+def build_journal_sweep(
+    settings: Settings, db: Database, flags: FlagClient
+) -> JournalImportService:
+    """AF41: the expiry of journal import previews, for the worker (no decisions are made)."""
+    firm_db = FirmDatabase(db)
+    access = FileAccess(AccessRepository(firm_db), flags, None)
+    return build_journal_service(settings, firm_db, access, flags)
 
 
 def build_export_builder(settings: Settings, db: Database, storage: Storage) -> ExportBuilder:

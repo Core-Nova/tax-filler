@@ -7,6 +7,9 @@ rules of AF11 for that entity's files, and a legal hold that keeps all of them. 
 ends the partner deletes the entity's files: ``plan`` (the dry run) lists what would go and what
 is kept, ``erase`` deletes the bytes of every due file from the object store and leaves its row as
 a tombstone (``retention_repository.erase_file``), then writes one erasure run with ids and counts.
+In the run's own transaction the entity's journal imports (previews and confirmed, with their lines)
+and its account mapping are deleted too (AF41, ``journal_repository.erase_entity_journal``); their
+counts go to the log only.
 
 Refused while the entity has a legal hold (409 ``legal_hold``) or files still being taken in
 (``uploading`` or ``to_sort``: 409 ``open_files``); open work in work-service is checked by the BFF
@@ -21,6 +24,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from functools import partial
 from typing import Any
 
 from docscan.clients.storage import Storage
@@ -33,6 +37,7 @@ from docscan.schemas.problems import ProblemError, not_found
 from docscan.schemas.records import if_match_version
 
 from .access import FileAccess
+from .journal_repository import erase_entity_journal
 from .retention_repository import EntityRetentionRepository, setting_of
 
 log = logging.getLogger("docscan.firm.erasure")
@@ -199,14 +204,15 @@ class EntityRetentionService:
         tally = Tally()
         for row, _ in plan.due:
             self._erase_one(principal, (firm, client, erasure_id), row, tally)
-        run = self.repo.add_run(firm, {
+        journal = partial(erase_entity_journal, scope=(firm, client, entity))  # AF41, same tx
+        run, removed = self.repo.add_run(firm, {
             "id": erasure_id, "client_id": client, "entity_id": entity,
             "actor_id": principal.subject, "act_id": principal.actor, "at": moment,
             "files": tally.files, "versions": tally.versions, "statements": tally.statements,
             "bytes": tally.bytes, "kept": len(plan.kept), "failed": tally.failed,
-        })  # fmt: skip
+        }, also=journal)  # fmt: skip
         counts = ctx(erasureId=str(erasure_id), entityId=entity, files=tally.files,
-                     failed=tally.failed)  # fmt: skip
+                     failed=tally.failed, **removed)  # fmt: skip
         log.info("entity files erased", extra=counts)
         return run_view(run)
 

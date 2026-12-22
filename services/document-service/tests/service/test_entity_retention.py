@@ -13,10 +13,27 @@ from datetime import UTC, datetime
 import pytest
 
 from docscan.firm.repository import FirmDatabase
-from docscan.flags import FIRM_BIN_PURGE, FIRM_DATA_PROTECTION, FIRM_FILES, FlagRule
+from docscan.flags import (
+    FIRM_BIN_PURGE,
+    FIRM_BOOKKEEPING_BRIDGES,
+    FIRM_DATA_PROTECTION,
+    FIRM_FILES,
+    FIRM_JOURNAL_IMPORT,
+    FlagRule,
+)
 
 from .test_document_store import age_bin, bin_it, pdf_bytes, purge_of
-from .test_firm_files import CLIENT, ENTITY, FIRM, PARTNER, SECRET_CLIENT, member_headers, stored
+from .test_firm_files import (
+    CLIENT,
+    ENTITY,
+    FIRM,
+    OTHER_FIRM,
+    PARTNER,
+    SECRET_CLIENT,
+    member_headers,
+    stored,
+)
+from .test_journal_import import FILE, FULL, journal, preview, put_mapping
 
 OTHER_ENTITY = str(uuid.UUID(int=22))
 LATER = datetime(2031, 6, 1, 9, 0, tzinfo=UTC)  # "other" files of 2026 are due (kept to 2029)
@@ -239,3 +256,67 @@ async def test_the_bin_purge_archives_a_file_under_a_legal_hold(
     age_bin(comps, f["id"], 45)
     result, _ = purge_of(comps).sweep()
     assert (result.deleted, result.archived) == (0, 1)
+
+
+def _journal_rows(comps, firm: str) -> dict[tuple[str, str], int]:
+    """(table, entity key) -> rows of the firm's journal tables (lines counted per import's key)."""
+    counts: dict[tuple[str, str], int] = {}
+    with FirmDatabase(comps.db).bound(firm) as c:
+        for table, query in (
+            ("import", "select entity_key k, count(*) n from journal_import group by entity_key"),
+            ("line", "select i.entity_key k, count(*) n from journal_import_line l join "
+                     "journal_import i on i.id = l.import_id group by i.entity_key"),
+            ("mapping", "select entity_key k, count(*) n from account_mapping group by entity_key"),
+            ("mapping_row",
+             "select entity_key k, count(*) n from account_mapping_row group by entity_key"),
+        ):  # fmt: skip
+            for row in c.execute(query).fetchall():
+                counts[(table, str(row["k"]))] = row["n"]
+    return counts
+
+
+async def _journal_of(client, headers, entity: str | None, data: bytes) -> None:
+    """A mapping, one confirmed import and one preview for the client and ``entity``."""
+    assert (await put_mapping(client, headers, FULL, entity=entity)).status_code == 200
+    made = await preview(client, headers, data, entity=entity)
+    assert made.status_code == 201, made.text
+    done = await client.post(f"/v1/bookkeeping/journal-imports/{made.json()['id']}/confirm",
+                             headers=headers)  # fmt: skip
+    assert done.status_code == 200, done.text
+    other = journal("2026-04-01,INV-9,411,702,9,EUR,,")
+    assert (await preview(client, headers, other, entity=entity)).status_code == 201
+
+
+async def test_a_run_also_deletes_the_entitys_journal_imports_and_mapping(
+    client, on, member, sample, caplog
+):
+    comps = on
+    partner = member(PARTNER, "partner")
+    for flag in (FIRM_BOOKKEEPING_BRIDGES, FIRM_JOURNAL_IMPORT):
+        comps.flags.set_rule(flag, FlagRule(everyone=True))
+    stranger = member(firm=OTHER_FIRM)
+    await _journal_of(client, member(), ENTITY, FILE)
+    await _journal_of(client, member(), OTHER_ENTITY, FILE)
+    await _journal_of(client, member(), None, FILE)  # the client group's own (nil entity key)
+    await _journal_of(client, stranger, ENTITY, FILE)  # another firm, same ids
+    nil = str(uuid.UUID(int=0))
+    before = _journal_rows(comps, FIRM)
+    assert before[("import", ENTITY)] == 2
+    assert before[("line", ENTITY)] == 4
+    await stored(client, member(), pdf_bytes(sample, b"j"), kind="other", year=2025)
+    with caplog.at_level("INFO", logger="docscan.firm.erasure"):
+        r = await run(client, partner, dry=False)
+    assert r.status_code == 201, r.text
+    after = _journal_rows(comps, FIRM)
+    assert not [k for k in after if k[1] == ENTITY]  # imports, lines, mapping and its rows gone
+    kept = {k: v for k, v in before.items() if k[1] != ENTITY}
+    assert after == kept
+    assert {k[1] for k in kept} == {OTHER_ENTITY, nil}
+    assert _journal_rows(comps, OTHER_FIRM)[("import", ENTITY)] == 2  # another firm's untouched
+    record = next(x for x in caplog.records if x.getMessage() == "entity files erased")
+    assert {k: record.ctx[k] for k in ("journalImports", "journalLines", "accountMappings")} == {
+        "journalImports": 2, "journalLines": 4, "accountMappings": 1,
+    }  # fmt: skip
+    gone = await client.get(f"/v1/bookkeeping/account-mapping?client={CLIENT}&entity={ENTITY}",
+                            headers=member())  # fmt: skip
+    assert gone.json()["version"] == 0

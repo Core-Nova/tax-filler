@@ -680,6 +680,14 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/files/{fileId}/statement/export` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | GET | `/v1/bookkeeping/files-index` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | POST | `/v1/bookkeeping/saft-readiness` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| GET | `/v1/bookkeeping/account-mapping` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| PUT | `/v1/bookkeeping/account-mapping` | `job.write`; Members only; a portal contact gets 404. | not compared |
+| GET | `/v1/bookkeeping/journal-imports` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| POST | `/v1/bookkeeping/journal-imports` | `job.write`; Members only; a portal contact gets 404. | not compared |
+| GET | `/v1/bookkeeping/journal-imports/{importId}` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| DELETE | `/v1/bookkeeping/journal-imports/{importId}` | `job.write`; Members only; a portal contact gets 404. | not compared |
+| GET | `/v1/bookkeeping/journal-imports/{importId}/lines` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
+| POST | `/v1/bookkeeping/journal-imports/{importId}/confirm` | `job.write`; Members only; a portal contact gets 404. | not compared |
 | POST | `/v1/internal/firm-files` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
 | POST | `/v1/internal/firm-files/{fileId}/file` | none (services only: a client-credentials token with the scope files:ingest) | not compared |
 | GET | `/health/live` | none (liveness or readiness probe; no data) | not compared |

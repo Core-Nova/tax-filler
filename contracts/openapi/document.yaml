@@ -78,6 +78,19 @@ info:
     confirmed by two sources); the size class and figures come in the request (no service holds them) and nothing is
     stored. Members only (a portal contact gets 404); every decision is recorded with the client.
 
+    **Journal import (AF41, flag `firm.journal_import`, needs `firm.files` and `firm.bookkeeping_bridges`).** Journal
+    entries come in our own neutral CSV layout `taxfiller.journal.v1` (no vendor format is documented with a source): one
+    row per journal line with `entry_date`, `document_number`, `debit_account`, `credit_account`, `amount`, `currency`
+    and optional `counterparty_eik`, `description`. A per-client account mapping (`/v1/bookkeeping/account-mapping`,
+    versioned as a whole, `If-Match`) maps the client's accounts to the firm's; account codes are opaque and no chart of
+    accounts is assumed. Import is two steps: `POST /v1/bookkeeping/journal-imports` stores a `preview` (counts, totals
+    as decimal strings, date range, the accounts without a mapping, the mapping version used) and only
+    `POST .../{importId}/confirm` books it, refused while an account is unmapped (`mapping_incomplete`) or when the
+    mapping changed since the preview (`mapping_changed`). A file already confirmed for the client and entity is 409
+    `already_imported`. Confirmed imports never change; only a preview may be deleted, and a preview expires after
+    7 days. Members only (a portal contact gets 404); reads `client.read`, writes `job.write`, each decision recorded
+    with the client. No event is published.
+
     **Document sorting (AF12, flag `firm.document_sorting`, needs `firm.files`).** A file that arrives without a kind
     is read (text layer, else local Tesseract; no LLM, no cloud OCR) and sorted by declarative template rules per kind:
     invoice, credit and debit note, bank statement, payroll sheet, contract, NRA letter. At or above the confidence
@@ -1271,6 +1284,222 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/account-mapping:
+    get:
+      operationId: getAccountMapping
+      summary: The account mapping of a client group or one of its entities (AF41, flag `firm.journal_import`)
+      description: |
+        The rows `sourceAccount` (the client's account as the journal file names it) to `targetAccount` (the firm's), with
+        an optional label. Version 0 and no rows when none is set. `ETag` is the version. Decided as `client.read` on the
+        client (recorded); a restricted client and a portal contact are 404. `Cache-Control: private, no-store`.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters:
+        - { $ref: '#/components/parameters/JournalClient' }
+        - { $ref: '#/components/parameters/JournalEntity' }
+      responses:
+        '200':
+          description: The mapping
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountMapping' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      operationId: putAccountMapping
+      summary: Replace the account mapping of a client group or one of its entities (AF41, flag `firm.journal_import`)
+      description: |
+        Replaces every row as a whole (rows not listed are dropped). Account codes are opaque: letters, digits, dot, dash
+        and slash, starting with a letter or digit, at most 32 (400 `invalid_account`); each source account once (400
+        `duplicate_source_account`); a label at most 100 characters without control characters (400 `invalid_label`); at
+        most 2000 rows. No chart of accounts is shipped and no target nomenclature assumed (the NRA SAF-T account
+        nomenclature is `[verify]`). A first mapping needs no `If-Match` (or `"0"`, the empty mapping's `ETag`); changing
+        one does (428 `if_match_required`),
+        and a stale version is 409 `record_changed` with `currentVersion`. A preview made with an earlier version can no
+        longer be confirmed (`mapping_changed`). Decided as `job.write` on the client (recorded).
+      x-permission: job.write
+      x-permission-note: 'Members only; a portal contact gets 404.'
+      parameters:
+        - { $ref: '#/components/parameters/JournalClient' }
+        - { $ref: '#/components/parameters/JournalEntity' }
+        - { $ref: '#/components/parameters/IfMatchOptional' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountMappingPut' }
+      responses:
+        '200':
+          description: The saved mapping
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountMapping' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/journal-imports:
+    post:
+      operationId: previewJournalImport
+      summary: Read a journal CSV and store it as a preview (AF41, flag `firm.journal_import`)
+      description: |
+        The body is the file (`text/csv`, at most 5 MiB; another type is 415 `unsupported_content_type`, a larger one 413
+        `file_too_large`) in layout `taxfiller.journal.v1`: UTF-8 with or without a byte order mark, a header row (any
+        order, case and spaces ignored, no other column), comma or semicolon (read from the header line). Columns:
+        `entry_date` (YYYY-MM-DD, 2000 to 2100), `document_number` (at most 64), `debit_account`, `credit_account`
+        (account codes as in the mapping, different from each other), `amount` (unsigned decimal, point, at most 2
+        decimals, above zero), `currency` (3 capital letters, one per file), optional `counterparty_eik` (9 or 13 digits
+        with a valid EIK/BULSTAT checksum) and `description` (at most 200). At most 20,000 rows; a cell a spreadsheet would
+        run as a formula (`= + - @ | %`) or one with a control character is refused; nothing is converted. Any problem
+        refuses the whole file: 422 `journal_invalid` with `issues` (row, column, code; never the cell's text). A file
+        byte-identical (sha256) to an import already confirmed for the same client and entity is 409 `already_imported`.
+        The current mapping is applied: the answer lists `unmappedAccounts` and the `mappingVersion` used. Nothing is
+        booked until `confirm`; the preview expires at `expiresAt` (7 days). Decided as `job.write` on the client.
+      x-permission: job.write
+      x-permission-note: 'Members only; a portal contact gets 404.'
+      parameters:
+        - { $ref: '#/components/parameters/JournalClient' }
+        - { $ref: '#/components/parameters/JournalEntity' }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string }
+      responses:
+        '201':
+          description: The preview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalImport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422':
+          description: '`journal_invalid`: the file is refused as a whole'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/JournalInvalidProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    get:
+      operationId: listJournalImports
+      summary: The journal imports of a client group or one of its entities, newest first (AF41, flag `firm.journal_import`)
+      description: Previews past their expiry are left out. Decided as `client.read` on the client (recorded).
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters:
+        - { $ref: '#/components/parameters/JournalClient' }
+        - { $ref: '#/components/parameters/JournalEntity' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalImportPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/journal-imports/{importId}:
+    get:
+      operationId: getJournalImport
+      summary: One journal import (AF41, flag `firm.journal_import`)
+      description: Decided as `client.read` on the import's client (recorded). An expired preview, another firm's import and a restricted client's are 404.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters: [{ $ref: '#/components/parameters/ImportId' }]
+      responses:
+        '200':
+          description: The import
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalImport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      operationId: deleteJournalImport
+      summary: Delete a journal import preview (AF41, flag `firm.journal_import`)
+      description: Only a `preview` may be deleted; a confirmed import never changes (409 `import_confirmed`). Decided as `job.write` on the client.
+      x-permission: job.write
+      x-permission-note: 'Members only; a portal contact gets 404.'
+      parameters: [{ $ref: '#/components/parameters/ImportId' }]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/journal-imports/{importId}/lines:
+    get:
+      operationId: listJournalImportLines
+      summary: The lines of a journal import in file order (AF41, flag `firm.journal_import`)
+      description: |
+        The source accounts as listed and, once confirmed, the mapped ones (`debitTarget`, `creditTarget`; null in a
+        preview). Amounts are decimal strings. `limit` 1 to 500 (default 100). Decided as `client.read` on the client.
+      x-permission: client.read
+      x-permission-note: 'Members only; a portal contact gets 404 even with portal.read.'
+      parameters:
+        - { $ref: '#/components/parameters/ImportId' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: One page of lines
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalLinePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/bookkeeping/journal-imports/{importId}/confirm:
+    post:
+      operationId: confirmJournalImport
+      summary: Book a journal import preview with the account mapping (AF41, flag `firm.journal_import`)
+      description: |
+        Stores every line with its source and mapped accounts and makes the import `confirmed`; from then on it never
+        changes. 409 `mapping_changed` (with `mappingVersion`) when the mapping is not the version the preview was made
+        with (make a new preview), `mapping_incomplete` (with `unmappedAccounts`) while an account has no mapping,
+        `already_confirmed`, or `already_imported` when the same file was confirmed for the client and entity meanwhile.
+        An expired preview is 404. Decided as `job.write` on the client (recorded).
+      x-permission: job.write
+      x-permission-note: 'Members only; a portal contact gets 404.'
+      parameters: [{ $ref: '#/components/parameters/ImportId' }]
+      responses:
+        '200':
+          description: The confirmed import
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalImport' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`mapping_changed`, `mapping_incomplete`, `already_confirmed` or `already_imported`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/JournalConfirmProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/internal/firm-files:
     post:
       tags: [internal]
@@ -1468,6 +1697,23 @@ components:
       name: fileId
       in: path
       required: true
+      schema: { type: string, format: uuid }
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    JournalClient:
+      name: client
+      in: query
+      required: true
+      description: The client group
+      schema: { type: string, format: uuid }
+    JournalEntity:
+      name: entity
+      in: query
+      required: false
+      description: One entity of the client group; without it, the client group's own mapping and imports
       schema: { type: string, format: uuid }
     CsvDelimiter:
       name: delimiter
@@ -1953,6 +2199,139 @@ components:
         candidates:
           type: array
           items: { $ref: '#/components/schemas/SaftCandidate' }
+    AccountCode:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$'
+      description: An account code, opaque (the firm's or the client's own plan; no nomenclature is assumed)
+      example: '411'
+    AccountMappingRow:
+      type: object
+      additionalProperties: false
+      required: [sourceAccount, targetAccount]
+      properties:
+        sourceAccount: { $ref: '#/components/schemas/AccountCode' }
+        targetAccount: { $ref: '#/components/schemas/AccountCode' }
+        label: { type: [string, 'null'], maxLength: 100 }
+    AccountMappingPut:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/AccountMappingRow' }
+    AccountMapping:
+      type: object
+      required: [clientId, entityId, version, rows, updatedAt]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 0, description: 0 while no mapping is set }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/AccountMappingRow' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    MoneyTotal:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        amount: { type: string, pattern: '^\d{1,18}\.\d{2}$', description: 'Decimal string, never a JSON number', example: '2481.25' }
+    JournalImport:
+      type: object
+      required: [id, clientId, entityId, status, layout, sha256, size, lineCount, accountCount, totals, dateFrom, dateTo, unmappedAccounts, mappingVersion, createdAt, expiresAt, confirmedAt]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [preview, confirmed] }
+        layout: { type: string, example: taxfiller.journal.v1 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$', description: Of the file's bytes; a confirmed file is not imported again }
+        size: { type: integer, minimum: 0 }
+        lineCount: { type: integer, minimum: 1 }
+        accountCount: { type: integer, minimum: 1, description: Distinct accounts the lines name }
+        totals:
+          type: array
+          description: Sum of the amounts per currency (one currency per file)
+          items: { $ref: '#/components/schemas/MoneyTotal' }
+        dateFrom: { type: string, format: date }
+        dateTo: { type: string, format: date }
+        unmappedAccounts:
+          type: array
+          description: Source accounts without a mapping when the preview was made
+          items: { $ref: '#/components/schemas/AccountCode' }
+        mappingVersion: { type: [integer, 'null'], description: The mapping version the preview was made with; null when there was none }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time, description: A preview's expiry; null once confirmed }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+    JournalImportPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JournalImport' }
+        nextCursor: { type: [string, 'null'] }
+    JournalLine:
+      type: object
+      required: [line, row, entryDate, documentNumber, debitAccount, creditAccount, debitTarget, creditTarget, amount, currency, counterpartyEik, description]
+      properties:
+        line: { type: integer, minimum: 1 }
+        row: { type: integer, minimum: 2, description: The line of the record in the file (1 is the header) }
+        entryDate: { type: string, format: date }
+        documentNumber: { type: string }
+        debitAccount: { $ref: '#/components/schemas/AccountCode' }
+        creditAccount: { $ref: '#/components/schemas/AccountCode' }
+        debitTarget: { type: [string, 'null'], description: The mapped account once confirmed }
+        creditTarget: { type: [string, 'null'], description: The mapped account once confirmed }
+        amount: { type: string, pattern: '^\d{1,15}\.\d{2}$', example: '1200.50' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        counterpartyEik: { type: [string, 'null'], pattern: '^(\d{9}|\d{13})$' }
+        description: { type: [string, 'null'] }
+    JournalLinePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JournalLine' }
+        nextCursor: { type: [string, 'null'] }
+    JournalIssue:
+      type: object
+      required: [row, column, code]
+      properties:
+        row: { type: integer, minimum: 0, description: 'The file line (1 is the header, 0 the whole file)' }
+        column: { type: string, description: 'The column name, or empty' }
+        code:
+          type: string
+          description: >
+            file_too_large, encoding_not_utf8, binary_content, empty_file, unknown_delimiter, ambiguous_delimiter,
+            malformed_csv, no_rows, too_many_rows, too_many_columns, unknown_column, duplicate_column, missing_column,
+            wrong_cell_count, required, too_long, formula_or_control_character, invalid_date, date_out_of_range,
+            invalid_account, same_account, invalid_amount, zero_amount, invalid_currency, mixed_currencies, invalid_eik
+    JournalInvalidProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [issues]
+          properties:
+            code: { const: journal_invalid }
+            issues:
+              type: array
+              maxItems: 50
+              items: { $ref: '#/components/schemas/JournalIssue' }
+    JournalConfirmProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [mapping_changed, mapping_incomplete, already_confirmed, already_imported] }
+            mappingVersion: { type: integer, description: 'With `mapping_changed`: the current version (0 when none)' }
+            unmappedAccounts:
+              type: array
+              description: With `mapping_incomplete`
+              items: { $ref: '#/components/schemas/AccountCode' }
     FileKind:
       type: string
       description: The kind of a firm file, its folder under the year

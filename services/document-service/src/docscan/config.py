@@ -101,6 +101,11 @@ class Settings:
         default_factory=lambda: int(_env("BIN_PURGE_INTERVAL_SECONDS", "86400"))
     )
     bin_purge_batch: int = 200
+    # AF41 (flag firm.journal_import): an unconfirmed journal import preview is kept this many days,
+    # then the worker's clean-up deletes it (reads stop showing it at once)
+    journal_preview_ttl_days: int = field(
+        default_factory=lambda: int(_env("JOURNAL_PREVIEW_TTL_DAYS", "7"))
+    )
     # AF28 (flag firm.data_protection): a client's export. The worker looks for exports to build,
     # expire or give up every interval; a zip is kept for ttl days and its link lasts link_ttl
     # seconds; an export still collecting after collect_minutes failed (the BFF gave up); one

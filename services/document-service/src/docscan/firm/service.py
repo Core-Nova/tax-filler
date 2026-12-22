@@ -122,6 +122,7 @@ class FileService:
         self.entity_settings: Any = None  # EntityRetentionRepository (AF28), set by the wiring
         self.entity_retention: Any = None  # EntityRetentionService (AF28), set by the wiring
         self.bridges: Any = None  # BridgeService (AF41 phase 2), set by the wiring
+        self.journal: Any = None  # JournalImportService (AF41 journal import), set by the wiring
         self.kinds: Any = None  # RecordKindService (AF52, GET /v1/record-kinds), set by the wiring
 
     # ---------------------------------------------------------------- reading
