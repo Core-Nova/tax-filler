@@ -30,6 +30,11 @@ export const portalReturnSummaryMessages = {
     'portal.rs.pay.payee': 'Получател',
     'portal.rs.pay.iban': 'Сметка (IBAN)',
     'portal.rs.pay.code': 'Основание за плащане',
+    'portal.rs.discount': 'Ако платиш до {date}, имаш отстъпка от {rate} % от данъка.',
+    'portal.rs.discount.cap': 'Отстъпката е най-много {cap}.',
+    'portal.rs.discount.verify': 'Отстъпката още не е сверена с официалния източник.',
+    'portal.rs.hold.aml':
+      'Фирмата първо проверява самоличността ти. Докато това не е готово, декларацията не се подава.',
     'portal.rs.pay.verify':
       'Данните за плащането са за проверка. Сверете ги с НАП, преди да платите.',
     'portal.rs.refund': 'Имаш данък за връщане: {amount}.',
@@ -89,6 +94,12 @@ export const portalReturnSummaryMessages = {
     'portal.rs.pay.payee': 'Payee',
     'portal.rs.pay.iban': 'Account (IBAN)',
     'portal.rs.pay.code': 'Payment code',
+    'portal.rs.discount': 'If you pay by {date}, you get a {rate} % discount on the tax.',
+    'portal.rs.discount.cap': 'The discount is at most {cap}.',
+    'portal.rs.discount.verify':
+      'The discount has not been checked against the official source yet.',
+    'portal.rs.hold.aml':
+      'The firm is checking your identity first. Your return is not filed until that is done.',
     'portal.rs.pay.verify':
       'The payment details are still to be checked. Compare them with the NRA before you pay.',
     'portal.rs.refund': 'You have tax to be refunded: {amount}.',

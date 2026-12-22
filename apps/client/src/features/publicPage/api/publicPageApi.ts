@@ -18,6 +18,8 @@ export interface PublicPageApi {
   page(slug: string): Promise<PublicFirmPage>;
   /** Always the same 202 whether or not the address is known; 429 `rate_limited` with a wait. */
   signUp(slug: string, body: SignUpBody): Promise<void>;
+  /** The address of the firm's open page by its id (the link of the sign-in-and-join mail); 404 without an open page. */
+  slugOf(firmId: string): Promise<{ slug: string }>;
   /** For a signed-in account: 202 `pending`; 403 `email_not_verified`, 409 `already_member`. */
   join(slug: string, newsConsent: boolean): Promise<void>;
 }
@@ -30,6 +32,15 @@ export class HttpPublicPageApi implements PublicPageApi {
 
   page(slug: string) {
     return this.api.request<PublicFirmPage>('GET', base(slug), undefined, { retries: 0 });
+  }
+
+  slugOf(firmId: string) {
+    return this.api.request<{ slug: string }>(
+      'GET',
+      `/api/v1/firms/by-id/${encodeURIComponent(firmId)}`,
+      undefined,
+      { retries: 0 },
+    );
   }
 
   async signUp(slug: string, body: SignUpBody) {

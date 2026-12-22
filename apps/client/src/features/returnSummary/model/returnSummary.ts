@@ -13,6 +13,35 @@ export const MESSAGES_PATH = '/portal/messages';
 export const INVOICES_PATH = '/portal/invoices';
 export const PORTAL_HOME = '/portal';
 
+/** The early-payment discount as tax-engine's `PaymentDiscount` gives it; every amount a string, nothing computed here. */
+export interface PayDiscount {
+  rate: string;
+  cap: string | null;
+  until: string;
+  condition: Record<string, string> | null;
+  verify: boolean;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The discount of the pay block, or null when the payload has none or not the expected shape. */
+export function discountOf(value: unknown): PayDiscount | null {
+  if (!isRecord(value) || typeof value.rate !== 'string' || typeof value.until !== 'string') {
+    return null;
+  }
+  return {
+    rate: value.rate,
+    cap: typeof value.cap === 'string' ? value.cap : null,
+    until: value.until,
+    condition: isRecord(value.condition) ? (value.condition as Record<string, string>) : null,
+    verify: value.verify !== false,
+  };
+}
+
+/** Whether the job waits for the firm's identity check. */
+export const holdsAml = (view: ReturnView) => view.job?.holds.includes('aml') ?? false;
+
 /** The case status in which she may approve. */
 export const AWAITING_APPROVAL = 'awaiting_client_approval';
 

@@ -4,7 +4,12 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiError } from '../src/api/client';
 import type { PublicPageApi } from '../src/features/publicPage/api/publicPageApi';
-import { JoinScreen, PublicPageScreen, SignUpScreen } from '../src/features/publicPage';
+import {
+  JoinByIdScreen,
+  JoinScreen,
+  PublicPageScreen,
+  SignUpScreen,
+} from '../src/features/publicPage';
 import {
   feeText,
   formProblem,
@@ -64,6 +69,7 @@ const fakeApi = (over: Partial<Mocks> = {}): Mocks => ({
   page: vi.fn().mockResolvedValue(page()),
   signUp: vi.fn().mockResolvedValue(undefined),
   join: vi.fn().mockResolvedValue(undefined),
+  slugOf: vi.fn().mockResolvedValue({ slug: 'test-firm' }),
   ...over,
 });
 
@@ -318,5 +324,51 @@ describe('the model', () => {
     expect(formProblem(EMPTY_FORM)?.field).toBe('name');
     expect(waitMinutes(61_000)).toBe(2);
     expect(waitMinutes(undefined)).toBe(1);
+  });
+});
+
+describe('the link of the sign-in-and-join mail (/firms/by-id/{firmId}/join)', () => {
+  const FIRM = '00000000-0000-4000-8000-0000000000f1';
+
+  it('asks for the address and replaces the route with /firms/{slug}/join', async () => {
+    const api = fakeApi();
+    show(createElement(JoinByIdScreen, { firmId: FIRM, api }));
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith('/firms/test-firm/join');
+    });
+    expect(api.slugOf).toHaveBeenCalledWith(FIRM);
+  });
+
+  it('flag off or an id that is not one: no such page, nothing asked', () => {
+    const api = fakeApi();
+    const bad = show(createElement(JoinByIdScreen, { firmId: 'nope', api }));
+    expect(dom.getByTestId('pub-missing')).toBeTruthy();
+    bad.unmount();
+    setFlagOverride('portal.public_page', false);
+    show(createElement(JoinByIdScreen, { firmId: FIRM, api }));
+    expect(dom.getByTestId('pub-missing')).toBeTruthy();
+    expect(api.slugOf).not.toHaveBeenCalled();
+  });
+
+  it('404 reads as no such page and does not redirect', async () => {
+    const api = fakeApi({ slugOf: vi.fn().mockRejectedValue(problem(404, 'not_found')) });
+    show(createElement(JoinByIdScreen, { firmId: FIRM, api }));
+    await dom.findByTestId('pub-missing');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('429 and network errors give a plain alert with a retry that asks again', async () => {
+    const api = fakeApi({
+      slugOf: vi
+        .fn()
+        .mockRejectedValueOnce(problem(429, 'rate_limited'))
+        .mockResolvedValue({ slug: 'test-firm' }),
+    });
+    show(createElement(JoinByIdScreen, { firmId: FIRM, api }));
+    expect((await dom.findByTestId('pub-error')).getAttribute('role')).toBe('alert');
+    click('pub-retry');
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith('/firms/test-firm/join');
+    });
   });
 });

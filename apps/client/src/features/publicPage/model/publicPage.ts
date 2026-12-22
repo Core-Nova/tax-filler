@@ -16,6 +16,10 @@ export const pagePath = (slug: string) => `/firms/${slug}`;
 export const signUpPath = (slug: string) => `/firms/${slug}/sign-up`;
 export const joinPath = (slug: string) => `/firms/${slug}/join`;
 
+/** A firm id (uuid); one that is not is a missing page without a call. */
+export const isFirmId = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
 /** The address rule of bff.yaml; a slug that is not one is a missing page without a call. */
 export const isSlug = (slug: string) => /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/.test(slug);
 

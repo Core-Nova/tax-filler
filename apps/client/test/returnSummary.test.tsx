@@ -300,3 +300,56 @@ describe('the desktop entry to the Notifications page', () => {
     expect(dom.queryByTestId('portal-more-notices')).toBeNull();
   });
 });
+
+describe('the early-payment discount and the identity-check hold', () => {
+  const discount = {
+    rate: '5',
+    cap: '500.00',
+    until: '2027-03-31',
+    condition: { bg: 'Ако платиш изцяло.', en: 'If you pay in full.' },
+    verify: true,
+  };
+
+  it('shows the discount as the payload gives it: rate, until-date, cap as a string, condition, to be checked', async () => {
+    const api = fakeApi({
+      view: vi.fn().mockResolvedValue(filed({ pay: { ...filedPay, discount } })),
+    });
+    renderDom(createElement(ReturnSummaryScreen, { api }));
+    const note = await dom.findByTestId('rs-discount');
+    expect(note.textContent).toContain('5 %');
+    expect(note.textContent).toContain('Ако платиш изцяло.');
+    expect(dom.getByTestId('rs-discount-cap').textContent).toMatch(/500,00/);
+    expect(dom.getByTestId('rs-discount-verify')).toBeTruthy();
+  });
+
+  it('no discount block without a discount, and none without a cap line or check note when not given', async () => {
+    const none = fakeApi({ view: vi.fn().mockResolvedValue(filed({ pay: filedPay })) });
+    const first = renderDom(createElement(ReturnSummaryScreen, { api: none }));
+    await dom.findByTestId('rs-pay');
+    expect(dom.queryByTestId('rs-discount')).toBeNull();
+    first.unmount();
+    const bare = { ...discount, cap: null, verify: false };
+    const api = fakeApi({
+      view: vi.fn().mockResolvedValue(filed({ pay: { ...filedPay, discount: bare } })),
+    });
+    renderDom(createElement(ReturnSummaryScreen, { api }));
+    await dom.findByTestId('rs-discount');
+    expect(dom.queryByTestId('rs-discount-cap')).toBeNull();
+    expect(dom.queryByTestId('rs-discount-verify')).toBeNull();
+  });
+
+  it('says plainly that the firm checks her identity first when the job holds aml', async () => {
+    const held = view();
+    const api = fakeApi({
+      view: vi.fn().mockResolvedValue({ ...held, job: { ...held.job, holds: ['aml'] } }),
+    });
+    renderDom(createElement(ReturnSummaryScreen, { api }));
+    expect((await dom.findByTestId('rs-hold')).textContent).toContain('самоличността');
+  });
+
+  it('no hold line without a hold', async () => {
+    renderDom(createElement(ReturnSummaryScreen, { api: fakeApi() }));
+    await dom.findByTestId('rs-view');
+    expect(dom.queryByTestId('rs-hold')).toBeNull();
+  });
+});

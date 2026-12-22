@@ -2,4 +2,5 @@
 export { PublicPageScreen } from './components/PublicPageScreen';
 export { SignUpScreen } from './components/SignUpScreen';
 export { JoinScreen } from './components/JoinScreen';
+export { JoinByIdScreen } from './components/JoinByIdScreen';
 export type { PublicPageApi } from './api/publicPageApi';

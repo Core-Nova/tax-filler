@@ -6,7 +6,10 @@ import { useCopy } from '../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import {
+  discountOf,
+  holdsAml,
   moneyText,
+  type PayDiscount,
   type ReturnSummary,
   type ReturnSummaryLine,
   type ReturnView,
@@ -115,6 +118,51 @@ export function SummaryCard({ summary }: Readonly<{ summary: ReturnSummary }>) {
   );
 }
 
+function DiscountNote({ value, currency }: Readonly<{ value: unknown; currency: string }>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const { lang } = useI18n();
+  const discount: PayDiscount | null = discountOf(value);
+  if (!discount) return null;
+  return (
+    <View style={{ gap: 2 }} testID="rs-discount">
+      <Text>
+        {copyOf('portal.rs.discount', {
+          rate: discount.rate,
+          date: formatDate(discount.until, lang),
+        })}
+      </Text>
+      {discount.cap ? (
+        <Text variant="caption" color={colors.textSecondary} testID="rs-discount-cap">
+          {copyOf('portal.rs.discount.cap', { cap: moneyText(discount.cap, currency, lang) })}
+        </Text>
+      ) : null}
+      {discount.condition ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {localText(discount.condition, lang)}
+        </Text>
+      ) : null}
+      {discount.verify ? (
+        <Text variant="caption" color={colors.warning} testID="rs-discount-verify">
+          {copyOf('portal.rs.discount.verify')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** The plain line while the firm checks her identity first (`holds` has `aml`). */
+export function HoldNote({ view }: Readonly<{ view: ReturnView }>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  if (!holdsAml(view)) return null;
+  return (
+    <Text testID="rs-hold" color={colors.textSecondary}>
+      {copyOf('portal.rs.hold.aml')}
+    </Text>
+  );
+}
+
 function Detail({
   label,
   value,
@@ -164,6 +212,7 @@ export function AfterFiling({ view }: Readonly<{ view: ReturnView }>) {
               value={pay.paymentCode}
               testID="rs-pay-code"
             />
+            <DiscountNote value={pay.discount} currency={pay.currency} />
             {pay.verify ? (
               <Text testID="rs-pay-verify" color={colors.warning} accessibilityRole="alert">
                 {copyOf('portal.rs.pay.verify')}

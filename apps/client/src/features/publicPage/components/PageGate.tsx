@@ -9,7 +9,7 @@ import { useFlag } from '../../flags/useFlag';
 import type { PublicPageApi } from '../api/publicPageApi';
 import { PUBLIC_PAGE_FLAG, isSlug, type PublicFirmPage } from '../model/publicPage';
 
-function Missing({ testID }: Readonly<{ testID: string }>) {
+export function Missing({ testID }: Readonly<{ testID: string }>) {
   const copyOf = useCopy();
   return (
     <Screen>

@@ -13,7 +13,7 @@ import type { ReturnApi } from '../api/returnApi';
 import { useHttpReturnApi } from '../hooks/useReturnApi';
 import { PORTAL_HOME, canApprove, lacks, type ReturnView } from '../model/returnSummary';
 import { ApproveBlock, PaidNote, QuestionBlock } from './ReturnActions';
-import { AfterFiling, SummaryCard } from './ReturnParts';
+import { AfterFiling, HoldNote, SummaryCard } from './ReturnParts';
 
 const NOT_FOUND = 'return_not_found';
 
@@ -58,6 +58,7 @@ function ReturnContent({
   return (
     <View style={{ gap: space.md }} testID="rs-view">
       <StatusLine view={view} />
+      <HoldNote view={view} />
       {lacks(view, 'job') ? <Missing part="job" onRetry={reload} /> : null}
       {view.summary ? <SummaryCard summary={view.summary} /> : null}
       {lacks(view, 'summary') ? <Missing part="summary" onRetry={reload} /> : null}
