@@ -2911,6 +2911,7 @@ components:
           description: '`occurredAt` is the time of the write. Ids and the year only: never the question, never the answer.'
           properties:
             firmId: { type: string, format: uuid, description: 'The firm of the case (`tax_case.firm_id`)' }
+            firmClientId: { type: string, format: uuid, description: 'The firm''s client the case was opened for (`tax_case.firm_client_id`, as on `case.created`); the BFF turns the event into a live update of that client. Optional and additive (schema version unchanged)' }
     CaseDocumentsRequested:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'

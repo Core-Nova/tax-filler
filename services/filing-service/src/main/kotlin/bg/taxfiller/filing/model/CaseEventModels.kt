@@ -140,4 +140,7 @@ data class CaseAnswersChanged(
     val caseId: UUID,
     val taxYear: Int,
     val firmId: UUID,
+    /** The firm's client the case was opened for (`tax_case.firm_client_id`, as on `case.created`); left out when unknown. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val firmClientId: UUID? = null,
 )

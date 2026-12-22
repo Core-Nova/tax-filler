@@ -413,7 +413,7 @@ still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every a
 [contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11),
 `case.documents_requested` (N12). AF57: `case.created`, `case.status_changed`, `case.awaiting_approval` and
 `case.approved` of a firm's client's case carry `firmId` (`case.created` also `firmClientId` and `taxpayerId`); AF58:
-`case.answers_changed` (`caseId`, `taxYear`, `firmId` only) for every saved answer of a firm's client's case, flag
+`case.answers_changed` (`caseId`, `taxYear`, `firmId`, optional `firmClientId`; ids only) for every saved answer of a firm's client's case, flag
 `portal.questionnaire` (`case.answered` stays the first answer of any case, for the usage counters). AF60:
 consumes `work.job.status_changed.v1` (durable `filing-work-job-status-changed`, stream WORK) and writes
 `notify.requested` to the outbox (see "Questionnaire of a firm's client").

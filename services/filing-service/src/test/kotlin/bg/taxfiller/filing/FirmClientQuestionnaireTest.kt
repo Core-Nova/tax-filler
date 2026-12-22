@@ -374,7 +374,9 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
         changed.size shouldBe 2
         changed.forEach {
             it["firmId"].asText() shouldBe firm.toString()
-            it.fieldNames().asSequence().toSet() - "schemaVersion" shouldBe setOf("eventId", "occurredAt", "caseId", "taxYear", "firmId")
+            it["firmClientId"].asText() shouldBe client.toString()
+            it.fieldNames().asSequence().toSet() - "schemaVersion" shouldBe
+                setOf("eventId", "occurredAt", "caseId", "taxYear", "firmId", "firmClientId")
         }
 
         val personalOwner = user()

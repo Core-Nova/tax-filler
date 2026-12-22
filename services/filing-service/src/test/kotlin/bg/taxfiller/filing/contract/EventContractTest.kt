@@ -136,6 +136,8 @@ class EventContractTest {
         assertAllValid("case.created", "case.status_changed", "case.awaiting_approval", "case.approved", "case.answers_changed")
         sent.forEach { (_, payload) -> json.readTree(payload)["firmId"].asText() shouldBe case.firmId.toString() }
         json.readTree(sent.first().second)["firmClientId"].asText() shouldBe case.firmClientId.toString()
+        val changed = sent.single { it.first == "case.answers_changed" }.second
+        json.readTree(changed)["firmClientId"].asText() shouldBe case.firmClientId.toString()
     }
 
     @Test

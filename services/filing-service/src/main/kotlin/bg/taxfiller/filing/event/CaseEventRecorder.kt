@@ -126,7 +126,7 @@ class OutboxCaseEventRecorder(
     override fun answersChanged(case: TaxCase) {
         val firm = case.firmId ?: return
         val id = UUID.randomUUID()
-        add(id, CaseEventSubjects.ANSWERS_CHANGED, CaseAnswersChanged(id, clock.instant(), case.id, case.taxYear, firm))
+        add(id, CaseEventSubjects.ANSWERS_CHANGED, CaseAnswersChanged(id, clock.instant(), case.id, case.taxYear, firm, case.firmClientId))
     }
 
     override fun delegateRead(
