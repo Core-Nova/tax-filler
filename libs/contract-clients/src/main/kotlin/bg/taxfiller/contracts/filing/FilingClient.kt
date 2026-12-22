@@ -70,6 +70,17 @@ interface GetMissingApi {
 }
 
 /**
+ * `GET /v1/cases/{id}/documents/required` of filing-service (`requiredDocuments`).
+ * Call map: work-filing-required-documents.
+ */
+interface RequiredDocumentsApi {
+    fun requiredDocuments(
+        id: UUID,
+        bearer: String,
+    ): RequiredDocumentsResponse
+}
+
+/**
  * filing-service's operations that other services call (contracts/service-calls.yaml), over [http] (the
  * RestClient with filing-service's base URL). Errors are Spring's RestClientException, as from any RestClient call.
  */
@@ -79,7 +90,8 @@ class FilingRestClient(
     GetChildrenDeclarationApi,
     GetComputationApi,
     GetDetailsApi,
-    GetMissingApi {
+    GetMissingApi,
+    RequiredDocumentsApi {
     override fun getCase(
         id: UUID,
         bearer: String,
@@ -144,4 +156,16 @@ class FilingRestClient(
             .retrieve()
             .body(MissingResponse::class.java)
             ?: throw RestClientException("filing-service getMissing: empty answer")
+
+    override fun requiredDocuments(
+        id: UUID,
+        bearer: String,
+    ): RequiredDocumentsResponse =
+        http
+            .get()
+            .uri("/v1/cases/{id}/documents/required", id)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(RequiredDocumentsResponse::class.java)
+            ?: throw RestClientException("filing-service requiredDocuments: empty answer")
 }

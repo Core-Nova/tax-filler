@@ -11,4 +11,7 @@ data class RegisterRequest(
     val password: String,
     val acceptTerms: Boolean? = null,
     val channel: String? = null,
+    val origin: SignupOrigin? = null,
+    val displayName: String? = null,
+    val newsConsent: Boolean? = null,
 )

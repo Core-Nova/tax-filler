@@ -16,4 +16,7 @@ data class PortalRequest(
     val due: LocalDate? = null,
     val progress: PortalRequestProgress,
     val lines: List<PortalRequestLine>,
+    val version: Int? = null,
+    val kind: String? = null,
+    val caseId: UUID? = null,
 )

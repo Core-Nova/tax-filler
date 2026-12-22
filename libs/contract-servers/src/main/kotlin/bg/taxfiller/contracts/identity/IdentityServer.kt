@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
+import java.util.UUID
 
 // Not generated (implement these by hand):
 //   GET /v1/legal/{document} (getLegalDocument): answer text/markdown
@@ -371,6 +372,14 @@ interface GetMyWorkspaceEndpoint {
     ): Workspace
 }
 
+/** `GET /v1/internal/self-signups/{signupId}` of identity-service (`getSelfSignup`). */
+interface GetSelfSignupEndpoint {
+    @GetMapping("/internal/self-signups/{signupId}")
+    fun getSelfSignup(
+        @PathVariable("signupId") signupId: UUID,
+    ): SelfSignup
+}
+
 /** `GET /v1/users/{id}/erasure` of identity-service (`getUserErasure`). */
 interface GetUserErasureEndpoint {
     @GetMapping("/users/{id}/erasure")
@@ -388,6 +397,15 @@ interface InviteManagedClientEndpoint {
         @PathVariable("taxpayerId") taxpayerId: String,
         @RequestBody request: ManagedClientInvite,
     ): ManagedClient
+}
+
+/** `POST /v1/firm-self-joins` of identity-service (`joinFirmFromPage`). */
+interface JoinFirmFromPageEndpoint {
+    @PostMapping("/firm-self-joins")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    fun joinFirmFromPage(
+        @RequestBody request: FirmSelfJoinRequest,
+    ): JoinFirmFromPageResponse
 }
 
 /** `GET /v1/absences` of identity-service (`listAbsences`). */

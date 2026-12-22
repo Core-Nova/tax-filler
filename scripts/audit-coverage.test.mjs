@@ -51,6 +51,8 @@ export const NO_PERMISSION = {
     recordedIn:
       'services/identity-service/src/main/kotlin/bg/taxfiller/identity/service/ContactPointService.kt',
   },
+  'identity-service GET /v1/internal/self-signups/{}':
+    "practice-service (scope signups:read) reads the name and address a person typed on a firm's public page for that firm, only until the sign-up is taken up",
   'identity-service GET /login/google/terms': SIGN_IN,
   'identity-service POST /login/google/terms': SIGN_IN,
   'identity-service POST /login/google/terms/cancel': SIGN_IN,
@@ -93,6 +95,10 @@ export const NO_PERMISSION = {
   'tax-engine POST /v1/{}/{}/validate': STATELESS,
   'tax-engine POST /v1/{}/{}/missing': STATELESS,
   'tax-engine GET /v1/{}/{}/deadlines': RULE_PACK,
+  'tax-engine GET /v1/{}/{}/payment': RULE_PACK,
+  // AF58: also a person's route (@DecidedInService document.read, decided and recorded in RequiredDocumentsService)
+  'filing-service GET /v1/cases/{}/documents/required':
+    "work-service (scope documents:required) reads which documents a firm's client's return needs (document types, counts and the pack's texts; no answers, no amounts), only for a case she opened for that firm under her grant; any other case is 403",
   'tax-engine POST /v1/estimate': 'anonymous estimate: ' + STATELESS,
   'tax-engine GET /v1/jurisdictions': RULE_PACK,
   'tax-engine POST /v1/{}/interview/next': STATELESS,
@@ -180,6 +186,8 @@ export function endpointsOf(service) {
       kind: kindOf(e, file.raw),
       permissions: e.access.permissions ?? [],
       names: /\bresource\s*=/.test(annotationsAbove(file.raw, e.line)),
+      // a route that also takes a service's own token (@ServiceCall, people = true) besides a person's decided one
+      serviceCall: /@ServiceCall\(/.test(annotationsAbove(file.raw, e.line)),
       where: `${e.file}:${e.line}`,
     })),
   );
@@ -271,7 +279,7 @@ test('every exemption still names a @NoPermission route, and a recording one rec
   const none = new Set(
     services
       .flatMap(endpointsOf)
-      .filter((e) => e.kind === 'none' || e.kind === 'service')
+      .filter((e) => e.kind === 'none' || e.kind === 'service' || e.serviceCall)
       .map((e) => e.key),
   );
   const stale = Object.keys(NO_PERMISSION).filter((key) => !none.has(key));

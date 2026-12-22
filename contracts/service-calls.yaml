@@ -77,6 +77,19 @@ calls:
     caller: services/notification-service/src/main/kotlin/bg/taxfiller/notification/client/HttpRecipientDirectory.kt
     handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/ContactPointController.kt
     mapping: '@GetMapping("/internal/accounts/{id}/contact-points")'
+  # AF56: practice-service reads a verified sign-up from a firm's public page (name, address, news tick); the event
+  # identity.firm.self_signup_verified.v1 carries ids only
+  - id: practice-identity-self-signup
+    from: practice-service
+    to: identity-service
+    auth: service
+    route: GET /v1/internal/self-signups/{signupId}
+    client: taxfiller-practice-service
+    scope: signups:read
+    caller: services/practice-service/src/main/kotlin/bg/taxfiller/practice/client/HttpSelfSignups.kt
+    config: services/practice-service/src/main/kotlin/bg/taxfiller/practice/config/PublicPageConfig.kt
+    handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/SelfSignupController.kt
+    mapping: '@GetMapping("/internal/self-signups/{signupId}")'
   - id: filing-reminder-deadlines
     from: filing-service
     to: tax-engine
@@ -88,6 +101,32 @@ calls:
     config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/ReminderConfig.kt
     handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
     mapping: '@GetMapping("/{country}/{year}/deadlines")'
+  # AF58: work-service syncs a firm's client's return request from filing's required document list (firm cases only,
+  # 403 firm_case_required otherwise); filing-service then asks tax-engine with its own token (filing-document-rules)
+  - id: work-filing-required-documents
+    from: work-service
+    to: filing-service
+    auth: service
+    route: GET /v1/cases/{id}/documents/required
+    client: taxfiller-work-service
+    scope: documents:required
+    caller: services/work-service/src/main/kotlin/bg/taxfiller/work/client/HttpRequiredDocuments.kt
+    config: services/work-service/src/main/kotlin/bg/taxfiller/work/config/ReturnJourneyConfig.kt
+    handler: services/filing-service/src/main/kotlin/bg/taxfiller/filing/controller/DocumentController.kt
+    mapping: '@GetMapping("/cases/{id}/documents/required")'
+  # AF58: filing-service reads the document rules of a year's pack for work-service's call above (no person's token
+  # there); the answers travel in the request, nothing is stored
+  - id: filing-document-rules
+    from: filing-service
+    to: tax-engine
+    auth: service
+    route: POST /v1/{country}/{year}/documents/required
+    client: taxfiller-filing-service
+    scope: documents:rules
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/HttpEngineClient.kt
+    config: services/filing-service/src/main/kotlin/bg/taxfiller/filing/config/QuestionnaireConfig.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DocumentsController.kt
+    mapping: '@PostMapping("/{country}/{year}/documents/required")'
   - id: conversation-contact-matches
     from: conversation-service
     to: practice-service
@@ -193,12 +232,34 @@ calls:
     handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/InterviewController.kt
     mapping: '@PostMapping("/{country}/{year}/interview/next")'
     data: rule-pack # @NoPermission: stateless, the answers travel in the request and nothing is stored; any valid person's token
+  # AF57: before opening her case for a firm, filing-service checks with her own token that she gave the firm a live
+  # grant for the year (her own grants list; nothing of the answer is kept or logged)
+  - id: filing-firm-grants
+    from: filing-service
+    to: identity-service
+    auth: user
+    route: GET /v1/delegations
+    caller: services/filing-service/src/main/kotlin/bg/taxfiller/filing/client/IdentityFirmGrants.kt
+    handler: services/identity-service/src/main/kotlin/bg/taxfiller/identity/controller/DelegationController.kt
+    mapping: '@GetMapping'
   - id: work-deadlines
     from: work-service
     to: tax-engine
     auth: user
     route: GET /v1/{country}/{year}/deadlines
     caller: services/work-service/src/main/kotlin/bg/taxfiller/work/client/TaxEngineDeadlineSource.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
+    mapping: '@GetMapping("/{country}/{year}/deadlines")'
+  # AF59: a job made from an event (no person's token) reads the due date with work-service's own token
+  - id: work-deadlines-service
+    from: work-service
+    to: tax-engine
+    auth: service
+    route: GET /v1/{country}/{year}/deadlines
+    client: taxfiller-work-service
+    scope: deadlines:read
+    caller: services/work-service/src/main/kotlin/bg/taxfiller/work/client/TaxEngineDeadlineSource.kt
+    config: services/work-service/src/main/kotlin/bg/taxfiller/work/config/PlanningConfig.kt
     handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/DeadlineController.kt
     mapping: '@GetMapping("/{country}/{year}/deadlines")'
   - id: billing-engagement-fees

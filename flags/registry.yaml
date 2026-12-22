@@ -295,7 +295,8 @@ flags:
   # Individual client journey (AF57): the questionnaire of a firm's client. filing-service opens a firm-client case
   # (POST /v1/cases/firm-client), seals its answers with the taxpayer's data key (needs privacy.taxpayer_keys), serves
   # progress and submit and locks the answers once the return went to her for approval; the BFF and the client show the
-  # questionnaire. Off: those routes are 404 and answers behave as before. Targeting key is the taxpayer (FILING_FLAGS_ENABLED).
+  # questionnaire. identity-service lets a portal contact give the firm the grant the case needs (POST /v1/delegations/firm).
+  # Off: those routes are 404 and answers behave as before. Targeting key is the taxpayer (FILING_FLAGS_ENABLED).
   portal.questionnaire:
     description: The individual client's questionnaire for a firm - firm-client cases, sealed answers, progress, submit and the answer lock
     owner: client
@@ -310,6 +311,40 @@ flags:
   # Targeting key is the taxpayer.
   portal.return_summary:
     description: The individual client's return summary - result, payment details, her paid note and the notice after filing
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # Individual client journey (AF56, AF62): a firm's public page. practice-service serves the page settings
+  # (GET|PUT /v1/public-page), the tokenless read at its address (/v1/public/firms/{slug}) and the individual proposal
+  # drafted from its services; the BFF and the client show the page and its settings. Off: those routes are 404.
+  # Targeting key is the firm (PRACTICE_FLAGS_ENABLED).
+  portal.public_page:
+    description: A firm's public page - its settings, the page read without a token and the individual proposal from its services
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
+  # Individual client journey (AF56): sign-up from a firm's public page. identity-service takes `origin` on sign-up and
+  # the self-joins; practice-service turns the verified sign-up into a prospect, a lead and portal access; the BFF
+  # serves the sign-up form. Off: identity ignores the origin and practice passes the event over. Targeting key is the firm.
+  portal.self_signup:
+    description: Sign-up from a firm's public page - the origin on sign-up, self-joins and the prospect with portal access it makes
+    owner: client
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Individual client journey (AF59): the stepper home, powers of attorney signed in the portal (practice-service
+  # /v1/portal/poas) and the notice to the contacts who sign when a proposal or a power of attorney is sent to them.
+  # Off: the portal routes are 404 and no such notice goes out. Targeting key is the firm.
+  portal.journey:
+    description: The individual client's journey - the stepper home, powers of attorney signed in the portal and the notices to sign
     owner: client
     type: boolean
     default: false

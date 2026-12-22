@@ -33,6 +33,7 @@ events:
   case.status_changed: 1
   case.awaiting_approval: 1
   case.approved: 1
+  case.answers_changed: 1
   case.documents_requested: 1
   case.draft_expiring: 1
   case.data_accessed: 1
@@ -49,10 +50,12 @@ events:
   flags.changed: 1
   identity.firm.created.v1: 1
   identity.member.joined.v1: 1
+  identity.member.changed.v1: 1
   identity.member.deactivated.v1: 1
   identity.member.absence_set.v1: 1
   identity.member.absence_removed.v1: 1
   identity.firm.contact_joined.v1: 1
+  identity.firm.self_signup_verified.v1: 1
   practice.client.status_changed.v1: 1
   practice.client.access_changed.v1: 1
   practice.engagement.created.v1: 1
@@ -61,12 +64,14 @@ events:
   practice.proposal.signed.v1: 1
   practice.poa.signed.v1: 1
   practice.portal.access_changed.v1: 1
+  practice.client.self_signed_up.v1: 1
   practice.poa.expiring.v1: 1
   practice.kep.expiring.v1: 1
   work.job.status_changed.v1: 1
   work.job.assigned.v1: 1
   work.request.sent.v1: 1
   work.request.completed.v1: 1
+  work.request.item_changed.v1: 1
   work.approval.requested.v1: 1
   work.approval.answered.v1: 1
   work.deadline.due_soon.v1: 1

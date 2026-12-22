@@ -19,5 +19,7 @@ data class RequestData(
     val sentOn: LocalDate? = null,
     val autoReminders: Int? = null,
     val lastReminderOn: LocalDate? = null,
+    val kind: String? = null,
+    val caseId: UUID? = null,
     val items: List<RequestItem>,
 )

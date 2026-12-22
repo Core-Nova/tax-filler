@@ -22,10 +22,10 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: notification-service } } # notification-contact-points, notification-token, keys-notification
+        - podSelector: { matchLabels: { app: practice-service } } # practice-identity-self-signup, practice-portal-invitations, keys-practice
+        - podSelector: { matchLabels: { app: filing-service } } # filing-firm-grants, filing-token, keys-filing
         - podSelector: { matchLabels: { app: billing-service } } # billing-workspace-membership, keys-billing
-        - podSelector: { matchLabels: { app: practice-service } } # practice-portal-invitations, keys-practice
         - podSelector: { matchLabels: { app: bff } } # bff-identity, bff-token
-        - podSelector: { matchLabels: { app: filing-service } } # filing-token, keys-filing
         - podSelector: { matchLabels: { app: document-service } } # document-token, keys-document
         - podSelector: { matchExpressions: [{ key: taxfiller.io/scan-country, operator: Exists }] } # document-token, keys-document (document-service workers)
         - podSelector: { matchLabels: { app: tax-engine } } # keys-tax-engine
@@ -51,8 +51,8 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-correction-windows, filing-jurisdictions, filing-engine
-        - podSelector: { matchLabels: { app: work-service } } # work-deadlines
+        - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-document-rules, filing-correction-windows, filing-jurisdictions, filing-engine
+        - podSelector: { matchLabels: { app: work-service } } # work-deadlines, work-deadlines-service
         - podSelector: { matchLabels: { app: bff } } # bff-tax-engine
       ports:
         - { protocol: TCP, port: 8083 }
@@ -68,6 +68,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
+        - podSelector: { matchLabels: { app: work-service } } # work-filing-required-documents
         - podSelector: { matchLabels: { app: submission-service } } # submission-reads-case
         - podSelector: { matchLabels: { app: bff } } # bff-filing
       ports:

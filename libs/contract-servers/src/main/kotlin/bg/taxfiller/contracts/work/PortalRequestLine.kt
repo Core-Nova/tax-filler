@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.work
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.LocalDate
 import java.util.UUID
 
 /** `PortalRequestLine` of contracts/openapi/work.yaml: a shape the service answers or accepts. */
@@ -15,4 +16,14 @@ data class PortalRequestLine(
     val note: String? = null,
     val required: Boolean,
     val received: Boolean,
+    val state: String? = null,
+    val docType: String? = null,
+    val copy: Int? = null,
+    val source: String? = null,
+    val why: Map<String, String>? = null,
+    val where: Map<String, String>? = null,
+    val availableFrom: LocalDate? = null,
+    val stateNote: String? = null,
+    val rejectReason: RejectReason? = null,
+    val portalKind: String? = null,
 )

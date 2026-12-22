@@ -95,6 +95,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/clients/{id}/chat/read` | `mail.read`; conversation-service decides (`mail.read` on the client); the BFF forwards the token and relays problems unchanged. | not compared |
 | GET | `/api/firm/v1/entities/{id}/filing-authority` | `client.read` | not compared |
 | GET | `/api/firm/v1/clients/{id}/rail` | `client.read` | not compared |
+| GET | `/api/firm/v1/clients/{id}/questionnaire` | `client.read` | not compared |
+| GET | `/api/firm/v1/settings/public-page` | `firm.read` | not compared |
+| PUT | `/api/firm/v1/settings/public-page` | `firm.manage` | not compared |
+| POST | `/api/firm/v1/clients/{id}/individual-proposal` | `proposal.write` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
@@ -202,6 +206,18 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/{records}/{id}/history` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/bulk` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | GET | `/api/portal/v1/home` | `portal.read` | not compared |
+| POST | `/api/portal/v1/return/start` | `case.manage` (in person) | not compared |
+| GET | `/api/portal/v1/return/progress` | `case.read` | not compared |
+| GET | `/api/portal/v1/return/interview` | `case.read` | not compared |
+| PUT | `/api/portal/v1/return/answers/{key}` | `case.write` | not compared |
+| GET | `/api/portal/v1/return/review` | `case.read` | not compared |
+| POST | `/api/portal/v1/return/submit` | `case.manage` (in person) | not compared |
+| GET | `/api/portal/v1/journey` | `portal.read` | not compared |
+| GET | `/api/portal/v1/poas` | `portal.read` | not compared |
+| GET | `/api/portal/v1/news-consent` | `portal.read` | not compared |
+| PUT | `/api/portal/v1/news-consent` | `portal.read` | not compared |
+| GET | `/api/portal/v1/notifications` | `account.manage` (in person) | not compared |
+| GET | `/api/portal/v1/notifications/catalogue` | `account.manage` (in person) | not compared |
 | GET | `/api/portal/v1/branding` | `portal.read` | not compared |
 | GET | `/api/portal/v1/entities` | `portal.read` | not compared |
 | GET | `/api/portal/v1/requests` | `portal.upload` | not compared |
@@ -386,6 +402,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/firm-invitations/accept` | `firm.join` (in person) | not compared |
 | POST | `/api/v1/portal-invitations/accept` | `firm.join` (in person) | not compared |
 | GET | `/api/v1/portal-branding/{firmId}` | none (anonymous: a firm's public face (name, colour, logo) for its invitation landing; no client data) | not compared |
+| GET | `/api/v1/firms/{slug}` | none (anonymous: a firm's open public page (texts, live services, default fees, branding); no client data) | not compared |
+| POST | `/api/v1/firms/{slug}/sign-up` | none (anonymous: relays registration to identity-service with the page as its origin) | not compared |
+| POST | `/api/v1/firms/{slug}/join` | `firm.join` (in person) | not compared |
 | GET | `/api/v1/me/firms` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/active-firm` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/workspaces` | `account.manage` (in person) | not compared |
@@ -757,11 +776,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/admin/accountants/{userId}/suspend` | `admin.users.roles` | @Requires |
 | GET | `/v1/admin/users/{id}/sessions` | `admin.users.read` | @Requires |
 | GET | `/v1/internal/accounts/{id}/contact-points` | none (services only: a client-credentials token with the scope contact-points:read, checked in ContactPointService) | @NoPermission |
+| GET | `/v1/internal/self-signups/{signupId}` | none (services only: a client-credentials token with the scope signups:read, checked in SelfSignupReadService) | @NoPermission |
 | GET | `/v1/users/{id}/erasure` | `admin.users.read` | @Requires |
 | GET | `/v1/delegations` | `grant.read.own` | @Requires |
 | DELETE | `/v1/delegations/{id}` | `grant.revoke`; decided in the service per record (the accountant holding the grant may end it too) | @DecidedInService |
 | POST | `/v1/delegations/invitations` | `grant.create` (in person) | @Requires |
 | DELETE | `/v1/delegations/invitations/{id}` | `grant.create` (in person) | @Requires |
+| POST | `/v1/delegations/firm` | `grant.create` (in person) | @Requires |
 | POST | `/v1/delegations/invitations/accept` | `grant.accept` (in person) | @Requires |
 | POST | `/v1/authz/check` | none (asks about the caller's own token; reads no stored record and answers only allow or deny) | @NoPermission |
 | POST | `/v1/firms` | `firm.create` (in person) | @Requires |
@@ -793,6 +814,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/invites/accept` | `firm.join` (in person) | @Requires |
 | POST | `/v1/contact-invites` | `client.write` | @Requires |
 | POST | `/v1/contact-invites/accept` | `firm.join` (in person) | @Requires |
+| POST | `/v1/firm-self-joins` | `firm.join` (in person) | @Requires |
 | GET | `/v1/absences` | `firm.read` | @Requires |
 | POST | `/v1/absences` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
 | DELETE | `/v1/absences/{id}` | `firm.read`; decided in the service: one's own absence, or anyone's with `firm.members.manage` (else 403 `permission_missing`) | @Requires |
@@ -944,6 +966,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/portal/proposals/{id}` | `portal.read` | @Requires |
 | POST | `/v1/portal/proposals/{id}/accept` | `portal.sign` | @Requires |
 | POST | `/v1/portal/proposals/{id}/decline` | `portal.sign` | @Requires |
+| GET | `/v1/portal/news-consent` | `portal.read`; decided in the service (the client group is a query parameter) | @DecidedInService |
+| PUT | `/v1/portal/news-consent` | `portal.read`; decided in the service (the client group is a query parameter); the consent is her own | @DecidedInService |
+| GET | `/v1/portal/poas` | `portal.read`; decided in the service (the client group is a query parameter) | @DecidedInService |
+| POST | `/v1/portal/poas/{id}/sign` | `portal.sign` | @Requires |
 | POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | @NoPermission |
 | GET | `/v1/poas` | `client.read` | @Requires |
 | POST | `/v1/poas` | `poa.write` | @Requires |
@@ -993,6 +1019,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/v1/firm-branding/logo` | `firm.manage` | @Requires |
 | DELETE | `/v1/firm-branding/logo` | `firm.manage` | @Requires |
 | GET | `/v1/public/branding/{firmId}` | none (a firm's public face (name, colour, logo) for its portal and invitation landing; no client data) | @NoPermission |
+| GET | `/v1/public-page` | `firm.read` | @Requires |
+| PUT | `/v1/public-page` | `firm.manage` | @Requires |
+| GET | `/v1/public/firms/{slug}` | none (a firm's open public page (its texts, live services and default fees, branding); no client data) | @NoPermission |
+| POST | `/v1/clients/{id}/individual-proposal` | `proposal.write` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 | GET | `/v1/record-kinds` | `firm.read` | @Requires |
@@ -1082,8 +1112,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/requests/{id}/transitions` | `job.write` | @Requires |
 | GET | `/v1/requests/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/requests/{id}/items/{itemId}/received` | `job.write` | @Requires |
+| POST | `/v1/requests/{id}/items/{itemId}/accept` | `job.write` | @Requires |
+| POST | `/v1/requests/{id}/items/{itemId}/reject` | `job.write` | @Requires |
+| POST | `/v1/requests/{id}/items/{itemId}/reopen` | `job.write` | @Requires |
 | POST | `/v1/requests/{id}/remind` | `job.write` | @Requires |
 | GET | `/v1/portal/requests` | `portal.upload` | @DecidedInService |
+| POST | `/v1/portal/requests/{id}/items/{itemId}/dont-have` | `portal.upload` | @Requires |
+| POST | `/v1/portal/requests/{id}/items/{itemId}/later` | `portal.upload` | @Requires |
+| POST | `/v1/portal/requests/{id}/items/{itemId}/reopen` | `portal.upload` | @Requires |
+| GET | `/v1/portal/returns` | `portal.read` | @DecidedInService |
 | GET | `/v1/meetings` | `job.read` | @Requires |
 | POST | `/v1/meetings` | `meeting.write` | @Requires |
 | GET | `/v1/meetings/{id}` | `job.read` | @Requires |

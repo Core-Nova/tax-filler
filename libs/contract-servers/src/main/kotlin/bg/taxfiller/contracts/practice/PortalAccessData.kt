@@ -16,4 +16,5 @@ data class PortalAccessData(
     val rights: List<String>,
     val invitedAt: Instant? = null,
     val invitationId: UUID? = null,
+    val origin: String? = null,
 )

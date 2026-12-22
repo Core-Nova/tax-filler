@@ -467,6 +467,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/FILING_DB_URL', jdbcUrl(pg, 'filing')),
       replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
       replaceOp('/data/BILLING_URL', `http://billing-service.${app}.svc:8096`),
+      replaceOp('/data/FILING_IDENTITY_URL', `http://identity-service.${app}.svc:8081`),
       replaceOp('/data/TAXFILLER_FILING_NATSURL', `nats://nats.${data}.svc:4222`),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'submission-service-config' }, [
@@ -1079,6 +1080,9 @@ CONVERSATION_SERVICE_CLIENT_SECRET=CHANGE_ME
 # API and scan workers as FLAGS_CLIENT_SECRET; optional (absent: the client is not registered and document-service does not
 # read admin-service's flag snapshot, only DOCUMENT_FLAGS_ENABLED and the registry defaults)
 DOCUMENT_SERVICE_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-practice-service (AF56, scope signups:read): identity and practice-service read the same
+# key; optional (absent: the client is not registered and sign-ups from a firm's public page do not become prospects)
+PRACTICE_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32

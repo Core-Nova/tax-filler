@@ -14,4 +14,5 @@ data class ContactData(
     val phone: String? = null,
     val language: String? = null,
     val roles: List<ContactDataRolesItem>,
+    val newsConsent: ContactDataNewsConsent? = null,
 )

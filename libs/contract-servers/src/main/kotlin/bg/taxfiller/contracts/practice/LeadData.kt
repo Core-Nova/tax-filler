@@ -21,4 +21,5 @@ data class LeadData(
     val nextStep: String? = null,
     val lostReason: String? = null,
     val clientId: UUID? = null,
+    val origin: LeadDataOrigin? = null,
 )

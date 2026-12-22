@@ -157,6 +157,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/FILING_IDENTITY_URL",
+          "value": "http://identity-service.taxfiller-staging.svc:8081"
+        },
+        {
+          "op": "replace",
           "path": "/data/TAXFILLER_FILING_NATSURL",
           "value": "nats://nats.taxfiller-staging-data.svc:4222"
         }

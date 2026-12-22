@@ -6,6 +6,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
+import java.util.UUID
 
 /**
  * `POST /v1/contact-invites` of identity-service (`createContactInvite`).
@@ -41,6 +42,25 @@ interface GetMyWorkspaceApi {
 }
 
 /**
+ * `GET /v1/internal/self-signups/{signupId}` of identity-service (`getSelfSignup`).
+ * Call map: practice-identity-self-signup.
+ */
+interface GetSelfSignupApi {
+    fun getSelfSignup(
+        signupId: UUID,
+        bearer: String,
+    ): SelfSignup
+}
+
+/**
+ * `GET /v1/delegations` of identity-service (`listMyDelegations`).
+ * Call map: filing-firm-grants.
+ */
+interface ListMyDelegationsApi {
+    fun listMyDelegations(bearer: String): MyDelegations
+}
+
+/**
  * identity-service's operations that other services call (contracts/service-calls.yaml), over [http] (the
  * RestClient with identity-service's base URL). Errors are Spring's RestClientException, as from any RestClient call.
  */
@@ -48,7 +68,9 @@ class IdentityRestClient(
     private val http: RestClient,
 ) : CreateContactInviteApi,
     GetAccountContactPointsApi,
-    GetMyWorkspaceApi {
+    GetMyWorkspaceApi,
+    GetSelfSignupApi,
+    ListMyDelegationsApi {
     override fun createContactInvite(
         request: ContactInviteCreate,
         bearer: String,
@@ -86,4 +108,25 @@ class IdentityRestClient(
             .retrieve()
             .body(Workspace::class.java)
             ?: throw RestClientException("identity-service getMyWorkspace: empty answer")
+
+    override fun getSelfSignup(
+        signupId: UUID,
+        bearer: String,
+    ): SelfSignup =
+        http
+            .get()
+            .uri("/v1/internal/self-signups/{signupId}", signupId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(SelfSignup::class.java)
+            ?: throw RestClientException("identity-service getSelfSignup: empty answer")
+
+    override fun listMyDelegations(bearer: String): MyDelegations =
+        http
+            .get()
+            .uri("/v1/delegations")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(MyDelegations::class.java)
+            ?: throw RestClientException("identity-service listMyDelegations: empty answer")
 }

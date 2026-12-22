@@ -258,6 +258,15 @@ channels:
       submission-service (the approval gate before filing) and notification-service (telling the accountant).
     messages:
       approved: { $ref: '#/components/messages/CaseApprovalStep' }
+  caseAnswersChanged:
+    address: case.answers_changed
+    description: |
+      AF58: an answer of a firm's client's case (one with `firmId`) was saved, by her or by the firm under its grant;
+      every write, flag `portal.questionnaire` on for the taxpayer. Outbox event of filing-service (stream FILING),
+      written with the answer. `case.answered` stays the first answer of any case (usage counters). Ids and the year
+      only: never which question, never an answer.
+    messages:
+      changed: { $ref: '#/components/messages/CaseAnswersChanged' }
   caseDataAccessed:
     address: case.data_accessed
     description: |
@@ -357,6 +366,12 @@ channels:
       A member joined the firm. Published by identity-service through its outbox (AX04). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityMemberJoined' }
+  identityMemberChanged:
+    address: identity.member.changed.v1
+    description: |
+      A member's firm roles changed (`PATCH /v1/members/{id}`); the payload carries the roles after the change. Not published for a change of team only. Published by identity-service through its outbox, in the transaction of the change. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityMemberChanged' }
   identityMemberDeactivated:
     address: identity.member.deactivated.v1
     description: |
@@ -381,6 +396,12 @@ channels:
       A person accepted their invitation to a firm's client portal with a matching, verified address. It gives no access by itself: practice-service activates the portal access when the invitation is the one it asked for last. Published by identity-service through its outbox. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityFirmContactJoined' }
+  identityFirmSelfSignupVerified:
+    address: identity.firm.self_signup_verified.v1
+    description: |
+      A person who signed up on a firm's public page verified their address, or a signed-in person asked to join the firm from its page (AF56, flag `portal.self_signup`). It gives no access by itself: practice-service reads the sign-up from identity (`GET /v1/internal/self-signups/{signupId}`, scope `signups:read`) and makes the prospect and the portal access. Published by identity-service through its outbox, in the transaction of the verification or the join. Firm workspace event; payload carries ids only, never names or addresses. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmSelfSignupVerified' }
   practiceClientStatusChanged:
     address: practice.client.status_changed.v1
     description: |
@@ -429,6 +450,12 @@ channels:
       A portal contact's access to a client group changed (invited, joined, rights or entities edited, removed, deleted); the payload is the access's state after the change, and the firm services keep their portal access projection from it. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/PracticePortalAccessChanged' }
+  practiceClientSelfSignedUp:
+    address: practice.client.self_signed_up.v1
+    description: |
+      A person who signed up on a firm's public page became a prospect: practice-service made the client group, its lead and an active portal access for their account (AF56). Published by practice-service through its outbox. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/PracticeClientSelfSignedUp' }
   practicePoaExpiring:
     address: practice.poa.expiring.v1
     description: |
@@ -465,6 +492,12 @@ channels:
       Every item of a request is in. Published by work-service through its outbox (AX07). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkRequestCompleted' }
+  workRequestItemChanged:
+    address: work.request.item_changed.v1
+    description: |
+      AF58 (flag `portal.return_documents`): one line of a document request changed state (`needed`, `not_available_yet`, `dont_have`, `sent`, `accepted`, `rejected`, `withdrawn`), by an upload, the client, the firm, the return's sync or the sweep. Published by work-service through its outbox. Firm workspace event; payload carries ids and codes only, never a line title, the client's note or the firm's reason. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkRequestItemChanged' }
   workApprovalRequested:
     address: work.approval.requested.v1
     description: |
@@ -892,6 +925,26 @@ operations:
     action: receive
     channel: { $ref: '#/channels/caseCreated' }
     title: billing-service takes a client slot from case.created (AC08; durable `billing-filing-case-created`; only a case with `workspaceId` and `taxpayerId`)
+  work-service_receiveCaseCreated:
+    action: receive
+    channel: { $ref: '#/channels/caseCreated' }
+    title: "work-service links a firm client's case (AF58, AF59; durable `work-filing-case-created`; only with `firmId` and `firmClientId`): `client_case`, the personal return job's `caseId`, the return's sync; once per event"
+  work-service_receiveCaseAnswersChanged:
+    action: receive
+    channel: { $ref: '#/channels/caseAnswersChanged' }
+    title: "work-service syncs the return's document request after every saved answer (AF58; durable `work-filing-case-answers-changed`; debounced 60 s per case; without `firmId` the firm is looked up in `client_case`; a case no firm knows is ignored). `case.answered` (first answer only) is not consumed"
+  work-service_receiveCaseStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/caseStatusChanged' }
+    title: "work-service locks the return's lines from `awaiting_client_approval` on and syncs again when the case goes back (AF58; durable `work-filing-case-status-changed`; only with `firmId`)"
+  work-service_receiveCaseAwaitingApproval:
+    action: receive
+    channel: { $ref: '#/channels/caseAwaitingApproval' }
+    title: "work-service moves the case's job to client_approval and opens the approval with `caseId` (AF60, flag `portal.journey`; durable `work-filing-case-awaiting-approval`; only with `firmId`; once per event)"
+  work-service_receiveCaseApproved:
+    action: receive
+    channel: { $ref: '#/channels/caseApproved' }
+    title: "work-service answers the case's approval `approved` for the case's actor and moves the job to ready_to_file (AF60, flag `portal.journey`; durable `work-filing-case-approved`; only with `firmId`; once per event)"
   billing-service_receiveCasePrepared:
     action: receive
     channel: { $ref: '#/channels/casePrepared' }
@@ -920,6 +973,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/caseApproved' }
     title: filing-service, the client approved a return in person (outbox, Nats-Msg-Id = eventId)
+  filingService_publishAnswersChanged:
+    action: send
+    channel: { $ref: '#/channels/caseAnswersChanged' }
+    title: filing-service, an answer of a firm's client's case was saved (AF58, flag `portal.questionnaire`; outbox, Nats-Msg-Id = eventId)
   filingService_publishDraftExpiring:
     action: send
     channel: { $ref: '#/channels/caseDraftExpiring' }
@@ -1128,6 +1185,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/identityMemberJoined' }
     title: identity-service publishes identity.member.joined.v1 (AX04, outbox; Nats-Msg-Id = eventId)
+  identity-service_publishIdentityMemberChanged:
+    action: send
+    channel: { $ref: '#/channels/identityMemberChanged' }
+    title: identity-service publishes identity.member.changed.v1 (outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -1164,10 +1225,18 @@ operations:
     action: send
     channel: { $ref: '#/channels/identityFirmContactJoined' }
     title: identity-service publishes identity.firm.contact_joined.v1 (outbox; Nats-Msg-Id = eventId)
+  identity-service_publishIdentityFirmSelfSignupVerified:
+    action: send
+    channel: { $ref: '#/channels/identityFirmSelfSignupVerified' }
+    title: identity-service publishes identity.firm.self_signup_verified.v1 (AF56, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityFirmContactJoined:
     action: receive
     channel: { $ref: '#/channels/identityFirmContactJoined' }
     title: practice-service consumes identity.firm.contact_joined.v1 (durable `practice-identity-contact-joined`)
+  practice-service_receiveIdentityFirmSelfSignupVerified:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmSelfSignupVerified' }
+    title: practice-service consumes identity.firm.self_signup_verified.v1 (AF56; durable `practice-identity-self-signup`)
   practice-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -1243,7 +1312,7 @@ operations:
   work-service_receivePracticeClientStatusChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
-    title: work-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `work-practice-client-status-changed`)
+    title: "work-service consumes practice.client.status_changed.v1 (AF59, durable `work-practice-client-status-changed`; keeps `client_status` and, on `to: client`, clears the `aml` hold of the client group's jobs; once per event)"
   conversation-service_receivePracticeClientStatusChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
@@ -1368,6 +1437,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
     title: practice-service publishes practice.portal.access_changed.v1 (AX06, outbox; Nats-Msg-Id = eventId)
+  practice-service_publishPracticeClientSelfSignedUp:
+    action: send
+    channel: { $ref: '#/channels/practiceClientSelfSignedUp' }
+    title: practice-service publishes practice.client.self_signed_up.v1 (AF56, outbox; Nats-Msg-Id = eventId)
   identity-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
@@ -1500,6 +1573,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workRequestCompleted' }
     title: conversation-service consumes work.request.completed.v1 (design, AX01, not built; durable `conversation-work-request-completed`)
+  work-service_publishWorkRequestItemChanged:
+    action: send
+    channel: { $ref: '#/channels/workRequestItemChanged' }
+    title: work-service publishes work.request.item_changed.v1 (AF58, outbox; Nats-Msg-Id = eventId)
   work-service_publishWorkApprovalRequested:
     action: send
     channel: { $ref: '#/channels/workApprovalRequested' }
@@ -2203,6 +2280,10 @@ components:
       x-schema-version: 1
       name: case.awaiting_approval / case.approved
       payload: { $ref: '#/components/schemas/CaseApprovalStep' }
+    CaseAnswersChanged:
+      x-schema-version: 1
+      name: case.answers_changed
+      payload: { $ref: '#/components/schemas/CaseAnswersChanged' }
     CaseDocumentsRequested:
       x-schema-version: 1
       name: case.documents_requested
@@ -2246,6 +2327,11 @@ components:
       name: identity.member.joined.v1
       summary: "A member joined the firm. Published by identity-service (AX04)."
       payload: { $ref: '#/components/schemas/IdentityMemberJoined' }
+    IdentityMemberChanged:
+      x-schema-version: 1
+      name: identity.member.changed.v1
+      summary: "A member's firm roles changed. Published by identity-service."
+      payload: { $ref: '#/components/schemas/IdentityMemberChanged' }
     IdentityMemberDeactivated:
       x-schema-version: 1
       name: identity.member.deactivated.v1
@@ -2266,6 +2352,11 @@ components:
       name: identity.firm.contact_joined.v1
       summary: "A person accepted their invitation to a firm's client portal. Published by identity-service."
       payload: { $ref: '#/components/schemas/IdentityFirmContactJoined' }
+    IdentityFirmSelfSignupVerified:
+      x-schema-version: 1
+      name: identity.firm.self_signup_verified.v1
+      summary: "A sign-up from a firm's public page was verified, or a signed-in person asked to join from it (AF56). Published by identity-service."
+      payload: { $ref: '#/components/schemas/IdentityFirmSelfSignupVerified' }
     PracticeClientStatusChanged:
       x-schema-version: 1
       name: practice.client.status_changed.v1
@@ -2306,6 +2397,11 @@ components:
       name: practice.portal.access_changed.v1
       summary: "A portal contact's access to a client group changed. Published by practice-service through its outbox (AX06)."
       payload: { $ref: '#/components/schemas/PracticePortalAccessChanged' }
+    PracticeClientSelfSignedUp:
+      x-schema-version: 1
+      name: practice.client.self_signed_up.v1
+      summary: "A public-page sign-up became a prospect with a lead and portal access (AF56). Published by practice-service through its outbox."
+      payload: { $ref: '#/components/schemas/PracticeClientSelfSignedUp' }
     PracticePoaExpiring:
       x-schema-version: 1
       name: practice.poa.expiring.v1
@@ -2336,6 +2432,11 @@ components:
       name: work.request.completed.v1
       summary: "Every item of a request is in. Published by work-service through its outbox (AX07)."
       payload: { $ref: '#/components/schemas/WorkRequestCompleted' }
+    WorkRequestItemChanged:
+      x-schema-version: 1
+      name: work.request.item_changed.v1
+      summary: "A line of a document request changed state (AF58). Published by work-service through its outbox."
+      payload: { $ref: '#/components/schemas/WorkRequestItemChanged' }
     WorkApprovalRequested:
       x-schema-version: 1
       name: work.approval.requested.v1
@@ -2783,6 +2884,14 @@ components:
             taxpayerId: { type: string, format: uuid, description: 'Whose case it is (the client to tell)' }
             version: { type: integer, description: The case version sent or approved (a transition keeps it) }
             actorId: { type: string, format: uuid, description: 'Token `act.sub`, else `sub`: the accountant who sent it, or the client who approved' }
+    CaseAnswersChanged:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [firmId]
+          description: '`occurredAt` is the time of the write. Ids and the year only: never the question, never the answer.'
+          properties:
+            firmId: { type: string, format: uuid, description: 'The firm of the case (`tax_case.firm_id`)' }
     CaseDocumentsRequested:
       allOf:
         - $ref: '#/components/schemas/CaseEvent'
@@ -2987,6 +3096,19 @@ components:
         memberId: { type: string, format: uuid }
         userId: { type: string, format: uuid, description: The member's account id (the `sub` of their tokens) }
         roles: { type: array, items: { type: string }, description: 'Firm role keys (catalogue `firmRoles`)' }
+    IdentityMemberChanged:
+      type: object
+      description: "A member's firm roles changed (ids and role keys only). Published by identity-service."
+      required: [eventId, occurredAt, firmId, actorId, memberId, userId, roles]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, description: The partner who changed the roles (token `sub`) }
+        memberId: { type: string, format: uuid }
+        userId: { type: string, format: uuid, description: The member's account id (the `sub` of their tokens) }
+        roles: { type: array, items: { type: string }, description: 'Firm role keys after the change (catalogue `firmRoles`)' }
     IdentityMemberDeactivated:
       type: object
       description: "A member was deactivated; work and conversations reassign. Published by identity-service (AX04)."
@@ -3013,6 +3135,19 @@ components:
         portalAccessId: { type: string, format: uuid, description: practice-service's portal access }
         invitationId: { type: string, format: uuid, description: The invitation accepted; an access that waits for another one ignores the event }
         userId: { type: string, format: uuid, description: The contact's account id (the `sub` of their tokens) }
+    IdentityFirmSelfSignupVerified:
+      type: object
+      description: "A sign-up from a firm's public page was verified, or a signed-in person asked to join from it (AF56). Published by identity-service."
+      required: [eventId, occurredAt, firmId, actorId, signupId, userId, pageVersion]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: string, format: uuid, description: The person themselves (the sign-up and the join are their own acts) }
+        signupId: { type: string, format: uuid, description: 'The sign-up to read at `GET /v1/internal/self-signups/{signupId}`; one event per sign-up' }
+        userId: { type: string, format: uuid, description: The account (the `sub` of its tokens) }
+        pageVersion: { type: integer, minimum: 1, description: The version of the firm's public page the person saw }
     IdentityMemberAbsenceSet:
       type: object
       description: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."
@@ -3083,7 +3218,7 @@ components:
         engagementId: { type: string, format: uuid }
         entityId: { type: string, format: uuid }
         serviceKey: { type: string, description: Service code }
-        period: { type: string, description: "The period the engagement starts in, after the service's recurrence: 2026-03 (monthly), 2026-Q1 (quarterly), 2026 (yearly or one-off)" }
+        period: { type: string, description: "The period the engagement starts in, after the service's recurrence: 2026-03 (monthly), 2026-Q1 (quarterly), 2026 (yearly or one-off); an engagement that names its period (AF59: the tax year of a personal return) is for that one" }
     PracticeEngagementEnded:
       type: object
       description: "An engagement ended. Published by practice-service through its outbox (AX06)."
@@ -3132,7 +3267,7 @@ components:
               engagementId: { type: string, format: uuid }
               entityId: { type: string, format: uuid }
               serviceKey: { type: string, description: Service code }
-              period: { type: string, description: "The period the engagement starts in: 2026-03, 2026-Q1 or 2026" }
+              period: { type: string, description: "The period the engagement is for: 2026-03, 2026-Q1 or 2026; the period it starts in unless it names one (AF59: the tax year of a personal return)" }
     PracticePoaSigned:
       type: object
       description: "A power of attorney was signed. Published by practice-service through its outbox (AX06)."
@@ -3163,6 +3298,21 @@ components:
         rights: { type: array, items: { type: string, enum: [sign, pay, upload, approve] }, description: 'Each adds `portal.<right>`; every active access has `portal.read` and `portal.message`' }
         entityIds: { type: array, items: { type: string, format: uuid }, description: Entities the contact may use; empty means all of the group }
         status: { type: [string, 'null'], enum: [invited, active, removed, deleted, null], description: 'The state the access is in now; absent in events published before the field existed' }
+        origin: { type: [string, 'null'], enum: [invitation, self_signup, null], description: 'AF56: how the access came to be; `self_signup` for one a public-page sign-up made (identity-service then makes the portal contact). Absent: invitation' }
+    PracticeClientSelfSignedUp:
+      type: object
+      description: "A public-page sign-up became a prospect with a lead and portal access (AF56). Ids only: the name and the address stay in practice-service's records."
+      required: [eventId, occurredAt, firmId, actorId, clientId, leadId, portalAccessId, source]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: string, enum: [system], description: The service acted on identity's event }
+        clientId: { type: string, format: uuid, description: The prospect client group }
+        leadId: { type: string, format: uuid }
+        portalAccessId: { type: string, format: uuid }
+        source: { type: string, enum: [public_page] }
     PracticePoaExpiring:
       type: object
       description: "A power of attorney is about to expire. Design (AX01, not built)."
@@ -3207,6 +3357,7 @@ components:
         preparerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's preparer (null when none); absent in payloads from before" }
         reviewerId: { type: [string, 'null'], format: uuid, description: "AX12: the job's reviewer (null when none); absent in payloads from before" }
         due: { type: [string, 'null'], format: date, description: "AX12: the job's due date (null when none); absent in payloads from before" }
+        caseId: { type: string, format: uuid, description: "AF58-AF60: the return's case (filing-service) of a firm client's return; absent otherwise" }
     WorkJobAssigned:
       type: object
       description: "A job was assigned to members. Published by work-service through its outbox (AX07)."
@@ -3236,6 +3387,7 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         requestId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid, description: "AF58-AF60: the return's case (filing-service) of a firm client's return; absent otherwise" }
     WorkRequestCompleted:
       type: object
       description: "Every item of a request is in. Published by work-service through its outbox (AX07)."
@@ -3261,6 +3413,7 @@ components:
         approvalId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         jobId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid, description: "AF58-AF60: the return's case (filing-service) of a firm client's return; absent otherwise" }
     WorkApprovalAnswered:
       type: object
       description: "A client answered an approval request (code only, never the note). Published by work-service through its outbox (AX07)."
@@ -3274,6 +3427,26 @@ components:
         approvalId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         answer: { type: string, enum: [approved, query], description: 'Answer code: the approval''s new status (AX07: the portal answers approve or ask a question, never decline)' }
+        caseId: { type: string, format: uuid, description: "AF58-AF60: the return's case (filing-service) of a firm client's return; absent otherwise" }
+    WorkRequestItemChanged:
+      type: object
+      description: "A line of a document request changed state (AF58). Ids and codes only: never the line's title, the client's note or the firm's reason."
+      required: [eventId, occurredAt, firmId, requestId, clientId, itemId, to, reason]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub` (the client or the member); null for the system (the sync, the sweep, a document-service upload)' }
+        requestId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        itemId: { type: string, format: uuid }
+        from:
+          type: [string, 'null']
+          enum: [needed, not_available_yet, dont_have, sent, accepted, rejected, withdrawn, null]
+          description: The state before; null for a line the sync added
+        to: { type: string, enum: [needed, not_available_yet, dont_have, sent, accepted, rejected, withdrawn] }
+        reason: { type: string, enum: [upload, client, firm, sync, sweep], description: What moved the line }
     WorkDeadlineDueSoon:
       type: object
       description: "A deadline is due soon (scheduler). Design (AX01, not built)."

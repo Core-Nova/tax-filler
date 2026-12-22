@@ -98,6 +98,15 @@ interface CreateFactEndpoint {
     ): Fact
 }
 
+/** `POST /v1/clients/{id}/individual-proposal` of practice-service (`createIndividualProposal`). */
+interface CreateIndividualProposalEndpoint {
+    @PostMapping("/clients/{id}/individual-proposal")
+    fun createIndividualProposal(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: IndividualProposalRequest,
+    ): ResponseEntity<Proposal>
+}
+
 /** `POST /v1/intake-forms` of practice-service (`createIntakeForm`). */
 interface CreateIntakeFormEndpoint {
     @PostMapping("/intake-forms")
@@ -439,6 +448,20 @@ interface GetPublicBrandingEndpoint {
     fun getPublicBranding(
         @PathVariable("firmId") firmId: UUID,
     ): Branding
+}
+
+/** `GET /v1/public/firms/{slug}` of practice-service (`getPublicFirmPage`). */
+interface GetPublicFirmPageEndpoint {
+    @GetMapping("/public/firms/{slug}")
+    fun getPublicFirmPage(
+        @PathVariable("slug") slug: String,
+    ): PublicFirmPage
+}
+
+/** `GET /v1/public-page` of practice-service (`getPublicPage`). */
+interface GetPublicPageEndpoint {
+    @GetMapping("/public-page")
+    fun getPublicPage(): ResponseEntity<FirmPublicPage>
 }
 
 /** `GET /v1/related-people/{id}` of practice-service (`getRelatedPerson`). */
@@ -824,6 +847,15 @@ interface PortalAcceptProposalEndpoint {
     ): PortalProposal
 }
 
+/** `PUT /v1/portal/news-consent` of practice-service (`portalDecideNewsConsent`). */
+interface PortalDecideNewsConsentEndpoint {
+    @PutMapping("/portal/news-consent")
+    fun portalDecideNewsConsent(
+        @RequestBody request: NewsConsentRequest,
+        @RequestParam("client") client: UUID,
+    ): NewsConsent
+}
+
 /** `POST /v1/portal/proposals/{id}/decline` of practice-service (`portalDeclineProposal`). */
 interface PortalDeclineProposalEndpoint {
     @PostMapping("/portal/proposals/{id}/decline")
@@ -857,12 +889,37 @@ interface PortalListFeeLettersEndpoint {
     ): FeeLetterPage
 }
 
+/** `GET /v1/portal/poas` of practice-service (`portalListPoas`). */
+interface PortalListPoasEndpoint {
+    @GetMapping("/portal/poas")
+    fun portalListPoas(
+        @RequestParam("client") client: UUID,
+    ): PortalPoaPage
+}
+
 /** `GET /v1/portal/clients/{id}/proposals` of practice-service (`portalListProposals`). */
 interface PortalListProposalsEndpoint {
     @GetMapping("/portal/clients/{id}/proposals")
     fun portalListProposals(
         @PathVariable("id") id: UUID,
     ): PortalProposalPage
+}
+
+/** `GET /v1/portal/news-consent` of practice-service (`portalReadNewsConsent`). */
+interface PortalReadNewsConsentEndpoint {
+    @GetMapping("/portal/news-consent")
+    fun portalReadNewsConsent(
+        @RequestParam("client") client: UUID,
+    ): NewsConsent
+}
+
+/** `POST /v1/portal/poas/{id}/sign` of practice-service (`portalSignPoa`). */
+interface PortalSignPoaEndpoint {
+    @PostMapping("/portal/poas/{id}/sign")
+    fun portalSignPoa(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: SignPoaRequest,
+    ): PortalPoa
 }
 
 /** `POST /v1/proposals/{id}/sign-callback` of practice-service (`proposalSignCallback`). */
@@ -1152,6 +1209,15 @@ interface UpdateProposalEndpoint {
         @RequestBody request: ProposalData,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<Proposal>
+}
+
+/** `PUT /v1/public-page` of practice-service (`updatePublicPage`). */
+interface UpdatePublicPageEndpoint {
+    @PutMapping("/public-page")
+    fun updatePublicPage(
+        @RequestBody request: FirmPublicPageUpdate,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<FirmPublicPage>
 }
 
 /** `PATCH /v1/related-people/{id}` of practice-service (`updateRelatedPerson`). */

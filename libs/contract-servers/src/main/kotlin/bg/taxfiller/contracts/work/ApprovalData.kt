@@ -17,4 +17,5 @@ data class ApprovalData(
     val question: String? = null,
     val answeredAt: Instant? = null,
     val reminders: Int? = null,
+    val caseId: UUID? = null,
 )

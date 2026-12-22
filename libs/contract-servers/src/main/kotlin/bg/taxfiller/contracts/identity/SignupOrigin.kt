@@ -3,11 +3,13 @@
 package bg.taxfiller.contracts.identity
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.util.UUID
 
-/** `MyDelegations` of contracts/openapi/identity.yaml: a shape the service answers or accepts. */
+/** `SignupOrigin` of contracts/openapi/identity.yaml: a shape the service answers or accepts. */
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class MyDelegations(
-    val given: List<Grant>,
-    val held: List<Grant>,
-    val invitations: List<Invitation>,
+data class SignupOrigin(
+    val kind: String,
+    val firmId: UUID,
+    val pageVersion: Int,
+    val slug: String? = null,
 )

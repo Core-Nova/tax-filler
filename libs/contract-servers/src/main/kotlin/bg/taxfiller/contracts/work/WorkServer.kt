@@ -22,6 +22,16 @@ import java.util.UUID
 //   GET /actuator/health/liveness (healthLive): outside /v1 (framework or @Unversioned)
 //   GET /version (version): outside /v1 (framework or @Unversioned)
 
+/** `POST /v1/requests/{id}/items/{itemId}/accept` of work-service (`acceptRequestItem`). */
+interface AcceptRequestItemEndpoint {
+    @PostMapping("/requests/{id}/items/{itemId}/accept")
+    fun acceptRequestItem(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Request>
+}
+
 /** `POST /v1/approvals/{id}/answer` of work-service (`answerApproval`). */
 interface AnswerApprovalEndpoint {
     @PostMapping("/approvals/{id}/answer")
@@ -900,6 +910,14 @@ interface ListPortalRequestsEndpoint {
     fun listPortalRequests(): PortalRequestList
 }
 
+/** `GET /v1/portal/returns` of work-service (`listPortalReturns`). */
+interface ListPortalReturnsEndpoint {
+    @GetMapping("/portal/returns")
+    fun listPortalReturns(
+        @RequestParam("client") client: UUID,
+    ): PortalReturnList
+}
+
 /** `GET /v1/record-kinds` of work-service (`listRecordKinds`). */
 interface ListRecordKindsEndpoint {
     @GetMapping("/record-kinds")
@@ -1033,12 +1051,55 @@ interface PauseTimerEndpoint {
     fun pauseTimer(): TimerState
 }
 
+/** `POST /v1/portal/requests/{id}/items/{itemId}/dont-have` of work-service (`portalRequestItemDontHave`). */
+interface PortalRequestItemDontHaveEndpoint {
+    @PostMapping("/portal/requests/{id}/items/{itemId}/dont-have")
+    fun portalRequestItemDontHave(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestBody(required = false) request: DontHaveInput?,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<PortalRequest>
+}
+
+/** `POST /v1/portal/requests/{id}/items/{itemId}/later` of work-service (`portalRequestItemLater`). */
+interface PortalRequestItemLaterEndpoint {
+    @PostMapping("/portal/requests/{id}/items/{itemId}/later")
+    fun portalRequestItemLater(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestBody request: LaterInput,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<PortalRequest>
+}
+
+/** `POST /v1/portal/requests/{id}/items/{itemId}/reopen` of work-service (`portalRequestItemReopen`). */
+interface PortalRequestItemReopenEndpoint {
+    @PostMapping("/portal/requests/{id}/items/{itemId}/reopen")
+    fun portalRequestItemReopen(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<PortalRequest>
+}
+
 /** `POST /v1/templates/preview` of work-service (`previewTemplate`). */
 interface PreviewTemplateEndpoint {
     @PostMapping("/templates/preview")
     fun previewTemplate(
         @RequestBody request: TemplatePreviewInput,
     ): RenderedTemplate
+}
+
+/** `POST /v1/requests/{id}/items/{itemId}/reject` of work-service (`rejectRequestItem`). */
+interface RejectRequestItemEndpoint {
+    @PostMapping("/requests/{id}/items/{itemId}/reject")
+    fun rejectRequestItem(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestBody request: RejectInput,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Request>
 }
 
 /** `POST /v1/requests/{id}/remind` of work-service (`remindRequest`). */
@@ -1067,6 +1128,16 @@ interface RenderTemplateForJobEndpoint {
         @PathVariable("templateId") templateId: UUID,
         @RequestBody request: TemplateUseInput,
     ): RenderedTemplate
+}
+
+/** `POST /v1/requests/{id}/items/{itemId}/reopen` of work-service (`reopenRequestItem`). */
+interface ReopenRequestItemEndpoint {
+    @PostMapping("/requests/{id}/items/{itemId}/reopen")
+    fun reopenRequestItem(
+        @PathVariable("id") id: UUID,
+        @PathVariable("itemId") itemId: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Request>
 }
 
 /** `PUT /v1/calendar/meetings/{id}` of work-service (`replaceCalendarMeeting`). */

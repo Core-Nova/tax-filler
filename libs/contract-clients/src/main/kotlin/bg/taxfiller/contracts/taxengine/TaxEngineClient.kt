@@ -81,7 +81,7 @@ interface NextStepApi {
 
 /**
  * `POST /v1/{country}/{year}/documents/required` of tax-engine (`requiredDocuments`).
- * Call map: filing-engine.
+ * Call map: filing-document-rules, filing-engine.
  */
 interface RequiredDocumentsApi {
     fun requiredDocuments(

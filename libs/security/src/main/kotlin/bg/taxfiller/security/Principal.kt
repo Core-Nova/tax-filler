@@ -115,6 +115,18 @@ object Scopes {
     const val PLAN_PERFORMANCE_WRITE = "plan-performance:write"
 
     /**
+     * Service-to-service only: practice-service reads a self sign-up from a firm's public page (name, e-mail, news consent)
+     * from identity-service (AF56). Events carry ids only; the personal data is pulled with this scope.
+     */
+    const val SIGNUPS_READ = "signups:read"
+
+    /** Service-to-service only: work-service reads a return's required document list from filing-service (AF58). */
+    const val DOCUMENTS_REQUIRED = "documents:required"
+
+    /** Service-to-service only: filing-service reads the document rules of a year's rule pack from tax-engine (AF58). */
+    const val DOCUMENTS_RULES = "documents:rules"
+
+    /**
      * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
      * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
      * contracts/service-calls.yaml (checked by `pnpm contracts:check`).
@@ -127,6 +139,9 @@ object Scopes {
             CONTACTS_MATCH to "practice-service",
             FILES_INGEST to "document-service",
             PLAN_PERFORMANCE_WRITE to "billing-service",
+            SIGNUPS_READ to "identity-service",
+            DOCUMENTS_REQUIRED to "filing-service",
+            DOCUMENTS_RULES to "tax-engine",
         )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)

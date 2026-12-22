@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.work
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.LocalDate
 import java.util.UUID
 
 /** `RequestItem` of contracts/openapi/work.yaml: a shape the service answers or accepts. */
@@ -16,4 +17,14 @@ data class RequestItem(
     val required: Boolean? = null,
     val received: Boolean? = null,
     val documentId: UUID? = null,
+    val state: String? = null,
+    val docType: String? = null,
+    val copy: Int? = null,
+    val source: String? = null,
+    val why: Map<String, String>? = null,
+    val where: Map<String, String>? = null,
+    val availableFrom: LocalDate? = null,
+    val stateNote: String? = null,
+    val rejectReason: RejectReason? = null,
+    val portalKind: String? = null,
 )
