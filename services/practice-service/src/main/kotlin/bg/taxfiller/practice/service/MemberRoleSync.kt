@@ -4,6 +4,7 @@ import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.FirmRole
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -22,8 +23,15 @@ class MemberRoleSync(
 ) {
     private val known = ConcurrentHashMap<String, List<String>>()
 
-    fun seen(principal: Principal) {
-        if (principal.isDelegated || principal.isClientToken) return
+    /**
+     * [issuedAt] is the token's `iat`; without it nothing is learned. Roles from a token issued no later than identity's
+     * last announcement about the member (a role change, a deactivation) are not written and not remembered.
+     */
+    fun seen(
+        principal: Principal,
+        issuedAt: Instant?,
+    ) {
+        if (issuedAt == null || principal.isDelegated || principal.isClientToken) return
         val firm = FirmClaims.firmOrNull(principal) ?: return
         val roles =
             principal.wsRoles
@@ -33,7 +41,7 @@ class MemberRoleSync(
         if (roles.isEmpty()) return
         val key = "$firm/${principal.subject}"
         if (known[key] == roles) return
-        write(firm, principal.subject, roles)
+        if (!write(firm, principal.subject, roles, issuedAt)) return
         if (known.size >= MAX_REMEMBERED) known.clear()
         known[key] = roles
     }
@@ -50,7 +58,8 @@ class MemberRoleSync(
         firm: UUID,
         sub: String,
         roles: List<String>,
-    ) = transactions.inFirm(firm) { directory.rolesChanged(firm, sub, roles) }
+        issuedAt: Instant,
+    ): Boolean = transactions.inFirm(firm) { directory.rolesLearned(firm, sub, roles, issuedAt) }
 
     private companion object {
         /** Members remembered per process before the memory starts again (a write each on their next request). */

@@ -4,9 +4,14 @@ import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.practice.event.MemberEventsListener
+import bg.taxfiller.practice.service.MemberRoleSync
+import bg.taxfiller.security.Principal
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -16,6 +21,8 @@ import java.util.UUID
  * known, the member who last saved the page is. Random ids only.
  */
 class MemberRoleTest : JourneyTestBase() {
+    @Autowired lateinit var roleSync: MemberRoleSync
+
     private fun recipients(firm: String): List<String> =
         notices(firm, "practice.lead.self_signup").last()["recipientIds"].map { it.asText() }
 
@@ -120,15 +127,89 @@ class MemberRoleTest : JourneyTestBase() {
         recipients(firm) shouldContainExactlyInAnyOrder listOf(earlier.sub)
     }
 
+    @Test
+    fun `a token issued before identity's role change does not write the old roles back`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val other = partner(firm)
+        openPage(partner, emptyList())
+        val issued = issuedAt(other.token)
+        roleChanged(firm, other.sub, listOf("accountant"), issued.plusSeconds(1))
+        get("public-page", other).status shouldBe 200
+        signUp(firm)
+        recipients(firm) shouldContainExactlyInAnyOrder listOf(partner.sub)
+    }
+
+    @Test
+    fun `a token issued after identity's role change counts`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val other = partner(firm)
+        openPage(partner, emptyList())
+        roleChanged(firm, other.sub, listOf("accountant"), issuedAt(other.token).minusSeconds(60))
+        get("public-page", other).status shouldBe 200
+        signUp(firm)
+        recipients(firm) shouldContainExactlyInAnyOrder listOf(partner.sub, other.sub)
+    }
+
+    @Test
+    fun `a token issued before a deactivation teaches nothing, one issued after it is no reactivation`() {
+        val firm = newFirm()
+        val stale = unannounced(firm, "partner")
+        deactivated(firm, stale.sub, issuedAt(stale.token).plusSeconds(1))
+        roleSync.seen(principalOf(stale, "partner"), issuedAt(stale.token))
+        rolesOf(firm, stale.sub) shouldBe null
+
+        val later = unannounced(firm, "partner")
+        deactivated(firm, later.sub, issuedAt(later.token).minusSeconds(60))
+        roleSync.seen(principalOf(later, "partner"), issuedAt(later.token))
+        rolesOf(firm, later.sub) shouldBe "{partner}"
+        val partner = partner(firm)
+        val refused = putPage(partner, mapOf("enabled" to false, "leadOwnerId" to later.sub))
+        refused.body!!["errors"].map { it["field"].asText() } shouldContainExactlyInAnyOrder listOf("leadOwnerId")
+    }
+
+    private fun issuedAt(token: String): Instant =
+        Instant.ofEpochSecond(json.readTree(Base64.getUrlDecoder().decode(token.split('.')[1]))["iat"].asLong())
+
+    private fun principalOf(
+        who: Member,
+        vararg roles: String,
+    ): Principal = Principal(who.sub, null, emptySet(), emptySet(), emptySet(), null, null, ws = who.firm, wsRoles = roles.toSet())
+
+    private fun rolesOf(
+        firm: String,
+        sub: String,
+    ): String? =
+        inFirm(firm) {
+            jdbc
+                .sql("select roles::text from member_role where member_sub = ?")
+                .param(sub)
+                .query(String::class.java)
+                .optional()
+                .orElse(null)
+        }
+
+    private fun deactivated(
+        firm: String,
+        sub: String,
+        at: Instant,
+    ) {
+        val user = UUID.fromString(sub)
+        val off = MemberDeactivated(UUID.randomUUID(), at, UUID.fromString(firm), user, UUID.randomUUID(), user, null)
+        memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), someone(), 1))
+    }
+
     private fun roleChanged(
         firm: String,
         sub: String,
         roles: List<String>,
+        at: Instant = FIXED_INSTANT,
     ) {
         val payload =
             mapOf(
                 "eventId" to someone(),
-                "occurredAt" to FIXED_INSTANT.toString(),
+                "occurredAt" to at.toString(),
                 "firmId" to firm,
                 "actorId" to someone(),
                 "memberId" to someone(),

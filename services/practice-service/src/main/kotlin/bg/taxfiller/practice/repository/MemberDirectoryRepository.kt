@@ -1,6 +1,8 @@
 package bg.taxfiller.practice.repository
 
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -9,11 +11,31 @@ import java.util.UUID
  * Every call runs in a transaction bound to the firm.
  */
 interface MemberDirectory {
+    /** The roles identity announced; [at] is the event's `occurredAt`, kept as the member's last announcement. */
     fun rolesChanged(
         firmId: UUID,
         memberSub: String,
         roles: List<String>,
+        at: Instant,
     )
+
+    /** Notes identity's last announcement about [memberSub] (a deactivation) without changing roles. */
+    fun announced(
+        firmId: UUID,
+        memberSub: String,
+        at: Instant,
+    )
+
+    /**
+     * Roles read from the member's own token issued at [issuedAt]: written only when the token is newer than identity's
+     * last announcement about the member; false when it is not (a token from before a role change or deactivation).
+     */
+    fun rolesLearned(
+        firmId: UUID,
+        memberSub: String,
+        roles: List<String>,
+        issuedAt: Instant,
+    ): Boolean
 
     /**
      * Members with any of [roles] who are not deactivated: `member_status` says inactive only after identity's
@@ -47,6 +69,7 @@ class JdbcMemberDirectory(
         firmId: UUID,
         memberSub: String,
         roles: List<String>,
+        at: Instant,
     ) {
         jdbc
             .sql(
@@ -54,7 +77,35 @@ class JdbcMemberDirectory(
                     "on conflict (firm_id, member_sub) do update set roles = excluded.roles",
             ).params(firmId, memberSub, roles.distinct().sorted().toTypedArray())
             .update()
+        announced(firmId, memberSub, at)
     }
+
+    override fun announced(
+        firmId: UUID,
+        memberSub: String,
+        at: Instant,
+    ) {
+        jdbc
+            .sql(
+                "insert into member_event_at (firm_id, member_sub, at) values (?, ?, ?) " +
+                    "on conflict (firm_id, member_sub) do update set at = greatest(member_event_at.at, excluded.at)",
+            ).params(firmId, memberSub, Timestamp.from(at))
+            .update()
+    }
+
+    override fun rolesLearned(
+        firmId: UUID,
+        memberSub: String,
+        roles: List<String>,
+        issuedAt: Instant,
+    ): Boolean =
+        jdbc
+            .sql(
+                "insert into member_role (firm_id, member_sub, roles) select ?, ?, ?::text[] where not exists " +
+                    "(select 1 from member_event_at where firm_id = ? and member_sub = ? and at >= ?) " +
+                    "on conflict (firm_id, member_sub) do update set roles = excluded.roles",
+            ).params(firmId, memberSub, roles.distinct().sorted().toTypedArray(), firmId, memberSub, Timestamp.from(issuedAt))
+            .update() > 0
 
     override fun activeWithRoles(
         firmId: UUID,

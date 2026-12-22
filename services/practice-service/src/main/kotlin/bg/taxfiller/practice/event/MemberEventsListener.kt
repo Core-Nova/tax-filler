@@ -7,6 +7,7 @@ import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.practice.service.MemberStatusService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.SmartLifecycle
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -20,7 +21,7 @@ class MemberEventsListener(
 ) {
     fun onJoined(event: Event) {
         val joined = json.readValue(event.data, MemberJoined::class.java)
-        members.joined(joined.firmId, joined.userId, joined.roles)
+        members.joined(joined.firmId, joined.userId, joined.roles, joined.occurredAt)
     }
 
     /**
@@ -33,12 +34,13 @@ class MemberEventsListener(
         val userId = UUID.fromString(payload.path(USER_ID).asText())
         val roles = payload.path(ROLES)
         require(roles.isArray) { "roles missing" }
-        members.rolesChanged(firmId, userId, roles.map { it.asText() })
+        val at = Instant.parse(payload.path(OCCURRED_AT).asText())
+        members.rolesChanged(firmId, userId, roles.map { it.asText() }, at)
     }
 
     fun onDeactivated(event: Event) {
         val deactivated = json.readValue(event.data, MemberDeactivated::class.java)
-        members.deactivated(deactivated.firmId, deactivated.userId)
+        members.deactivated(deactivated.firmId, deactivated.userId, deactivated.occurredAt)
     }
 
     companion object {
@@ -47,6 +49,7 @@ class MemberEventsListener(
         private const val FIRM_ID = "firmId"
         private const val USER_ID = "userId"
         private const val ROLES = "roles"
+        private const val OCCURRED_AT = "occurredAt"
     }
 }
 

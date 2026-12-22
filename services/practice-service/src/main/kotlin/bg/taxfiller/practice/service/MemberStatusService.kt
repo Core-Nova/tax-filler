@@ -2,6 +2,7 @@ package bg.taxfiller.practice.service
 
 import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.records.AccessProjection
+import java.time.Instant
 import java.util.UUID
 
 /** Where a member's roles go: the directory, and the token learning that must write them again after an event. */
@@ -15,7 +16,8 @@ data class MemberRoles(
  * (`member_inactive`), without waiting for their token to run out; joining (or rejoining) lets them in again.
  * Repeated events change nothing, so redeliveries are harmless. AF56: the roles a member joined with are kept too
  * (`member_role`), so a public-page sign-up that names nobody reaches the members with `firm.manage`; later changes
- * from `identity.member.changed.v1`, and from the members' tokens ([MemberRoleSync]) where an event was missed.
+ * from `identity.member.changed.v1`, and from the members' tokens ([MemberRoleSync]) where an event was missed. Each
+ * event's `occurredAt` is kept, so a token issued before it cannot write roles back.
  */
 class MemberStatusService(
     private val projection: AccessProjection,
@@ -25,10 +27,11 @@ class MemberStatusService(
     fun joined(
         firmId: UUID,
         userId: UUID,
-        roles: List<String> = emptyList(),
+        roles: List<String>,
+        at: Instant,
     ) = transactions.inFirm(firmId) {
         projection.memberStatusChanged(firmId, userId.toString(), active = true)
-        this.roles.directory.rolesChanged(firmId, userId.toString(), roles)
+        this.roles.directory.rolesChanged(firmId, userId.toString(), roles, at)
         this.roles.sync.forget(firmId, userId.toString())
     }
 
@@ -37,13 +40,19 @@ class MemberStatusService(
         firmId: UUID,
         userId: UUID,
         roles: List<String>,
+        at: Instant,
     ) = transactions.inFirm(firmId) {
-        this.roles.directory.rolesChanged(firmId, userId.toString(), roles)
+        this.roles.directory.rolesChanged(firmId, userId.toString(), roles, at)
         this.roles.sync.forget(firmId, userId.toString())
     }
 
     fun deactivated(
         firmId: UUID,
         userId: UUID,
-    ) = transactions.inFirm(firmId) { projection.memberStatusChanged(firmId, userId.toString(), active = false) }
+        at: Instant,
+    ) = transactions.inFirm(firmId) {
+        projection.memberStatusChanged(firmId, userId.toString(), active = false)
+        this.roles.directory.announced(firmId, userId.toString(), at)
+        this.roles.sync.forget(firmId, userId.toString())
+    }
 }
