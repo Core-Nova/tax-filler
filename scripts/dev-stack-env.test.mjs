@@ -7,12 +7,14 @@ test('mergeFlags keeps what the shell set and adds each flag once', () => {
   assert.equal(mergeFlags('x, a', ['a', 'b']), 'x,a,b');
 });
 
-test('without --e2e no service gets extra environment', () => {
-  assert.deepEqual(serviceEnv('work', false), {});
+test('without --e2e no service gets a flag, and services without machine clients get nothing', () => {
+  assert.deepEqual(serviceEnv('billing', false), {});
+  assert.equal(serviceEnv('work', false).WORK_FLAGS_ENABLED, undefined);
+  assert.equal(serviceEnv('practice', false).PRACTICE_FLAGS_ENABLED, undefined);
 });
 
 test('identity always runs with the dev profile, so a fresh database gets the staff accounts', () => {
-  assert.deepEqual(serviceEnv('identity', false), { SPRING_PROFILES_ACTIVE: 'dev' });
+  assert.equal(serviceEnv('identity', false).SPRING_PROFILES_ACTIVE, 'dev');
   assert.equal(serviceEnv('identity', true).SPRING_PROFILES_ACTIVE, 'dev');
   assert.equal(
     serviceEnv('identity', false, { SPRING_PROFILES_ACTIVE: 'local' }).SPRING_PROFILES_ACTIVE,
@@ -41,15 +43,17 @@ test('--e2e turns on the flags the specs need', () => {
     serviceEnv('identity', true, own).TAXFILLER_IDENTITY_CLIENTS_ADMIN_REDIRECTURIS_1,
     'http://admin.test/cb',
   );
-  assert.deepEqual(serviceEnv('identity', false), { SPRING_PROFILES_ACTIVE: 'dev' });
-  assert.equal(
-    serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED,
-    'firm.work,firm.practice,firm.crm,firm.authorities,firm.proposals,firm.deadline_generation,firm.penalty_risk,firm.document_requests,firm.templates,firm.conversation,firm.feedback,firm.reports,firm.time_tracking,firm.calendar,firm.booking,firm.inbox_tools,firm.thread_states,firm.mail,firm.live_chat,firm.absence_cover,firm.billing,firm.files,firm.document_sorting,firm.insights,firm.notifications,firm.recurring_work,firm.portal_branding',
+  assert.equal(serviceEnv('identity', false).IDENTITY_FLAGS_ENABLED, undefined);
+  const work = serviceEnv('work', true, { WORK_FLAGS_ENABLED: 'firm.work' }).WORK_FLAGS_ENABLED;
+  assert.match(
+    work,
+    /^firm\.work,firm\.practice,firm\.crm,firm\.authorities,firm\.proposals,firm\.deadline_generation,/,
   );
+  assert.match(work, /,firm\.portal_branding,portal\.return_documents,portal\.journey$/);
   const n = serviceEnv('notification', true);
   assert.equal(
     n.NOTIFICATION_FLAGS_ENABLED,
-    'notifications.sms,admin.email_templates,email.accountant_network',
+    'notifications.sms,admin.email_templates,email.accountant_network,portal.notices_page',
   );
   assert.equal(n.NOTIFICATION_SMS_PROVIDER, 'http');
   assert.match(serviceEnv('practice', true).PRACTICE_FLAGS_ENABLED, /^firm\.practice,/);
@@ -71,6 +75,59 @@ test('--e2e turns on the flags the specs need', () => {
   );
   assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
   assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
+});
+
+/** The flags of one service in --e2e mode, as a list. */
+const flagsOf = (name, variable) => (serviceEnv(name, true)[variable] ?? '').split(',');
+
+test('--e2e turns on the flags of the individual client journey in each service that reads them', () => {
+  const expected = {
+    identity: ['IDENTITY_FLAGS_ENABLED', ['portal.self_signup', 'portal.questionnaire']],
+    practice: [
+      'PRACTICE_FLAGS_ENABLED',
+      ['portal.public_page', 'portal.self_signup', 'portal.journey'],
+    ],
+    work: ['WORK_FLAGS_ENABLED', ['portal.return_documents', 'portal.journey']],
+    conversation: ['CONVERSATION_FLAGS_ENABLED', ['portal.return_documents']],
+    filing: [
+      'FILING_FLAGS_ENABLED',
+      ['portal.questionnaire', 'portal.return_summary', 'privacy.taxpayer_keys'],
+    ],
+    'tax-engine': ['ENGINE_FLAGS_ENABLED', ['portal.return_summary']],
+    notification: ['NOTIFICATION_FLAGS_ENABLED', ['portal.notices_page']],
+    billing: ['BILLING_FLAGS_ENABLED', ['billing.invoice_notice']],
+  };
+  for (const [name, [variable, flags]] of Object.entries(expected)) {
+    for (const flag of flags) assert.ok(flagsOf(name, variable).includes(flag), `${name} ${flag}`);
+  }
+  assert.equal(serviceEnv('tax-engine', false).ENGINE_FLAGS_ENABLED, undefined);
+  // flags the shell set stay, each flag once
+  const own = serviceEnv('filing', true, { FILING_FLAGS_ENABLED: 'portal.questionnaire,x.y' });
+  assert.equal(
+    own.FILING_FLAGS_ENABLED.split(',').filter((f) => f === 'portal.questionnaire').length,
+    1,
+  );
+  assert.ok(own.FILING_FLAGS_ENABLED.startsWith('portal.questionnaire,x.y,'));
+});
+
+test('identity, practice-service and work-service share the development secrets of their machine clients, with or without --e2e', () => {
+  for (const e2e of [false, true]) {
+    const identity = serviceEnv('identity', e2e);
+    const practice = serviceEnv('practice', e2e);
+    const work = serviceEnv('work', e2e);
+    assert.ok(identity.PRACTICE_SERVICE_CLIENT_SECRET);
+    assert.equal(practice.PRACTICE_SERVICE_CLIENT_SECRET, identity.PRACTICE_SERVICE_CLIENT_SECRET);
+    assert.ok(identity.WORK_SERVICE_CLIENT_SECRET);
+    assert.equal(work.WORK_SERVICE_CLIENT_SECRET, identity.WORK_SERVICE_CLIENT_SECRET);
+    assert.equal(practice.PRACTICE_SERVICE_CLIENT_ID, 'taxfiller-practice-service');
+    assert.equal(practice.PRACTICE_TOKEN_URI, 'http://localhost:8081/oauth2/token');
+    assert.equal(work.WORK_TOKEN_URL, 'http://localhost:8081/oauth2/token');
+    assert.equal(work.FILING_URL, 'http://localhost:8084');
+    assert.equal(serviceEnv('filing', e2e).FILING_IDENTITY_URL, 'http://localhost:8081');
+  }
+  const own = serviceEnv('identity', true, { WORK_SERVICE_CLIENT_SECRET: 'mine' });
+  assert.equal(own.WORK_SERVICE_CLIENT_SECRET, 'mine');
+  assert.equal(serviceEnv('billing', true).PRACTICE_SERVICE_CLIENT_SECRET, undefined);
 });
 
 test('the shell may override the SMS provider settings', () => {

@@ -5,7 +5,9 @@
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit and turns on the flags the e2e specs need
 //                                          (identity.phone_number, notifications.sms with the http text sink, admin.email_templates,
 //                                          firm.work, firm.document_requests, filing's consent.health_data, billing's
-//                                          billing.withdrawal and one fictional test plan); flags already set in the shell stay
+//                                          billing.withdrawal and one fictional test plan, and the individual client journey:
+//                                          portal.* and billing.invoice_notice, privacy.taxpayer_keys in filing); flags already
+//                                          set in the shell stay
 //   pnpm dev:stack -- --skip web           leave these out (CI serves the exported web build itself, S04)
 //   pnpm dev:stack -- --ready-file <path>  write the file once every port above accepts connections (CI waits for it)
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)
@@ -15,6 +17,8 @@
 // Feature flags: each service reads the flags its environment turns on from its own *_FLAGS_ENABLED variable
 // (PRACTICE_FLAGS_ENABLED=firm.practice, ..., DOCUMENT_FLAGS_ENABLED=firm.files); set them in the shell before the
 // command, they are inherited by every child. Default: none, so the firm features answer 404.
+// Always (with or without --e2e), identity, practice-service and work-service get fixed development secrets for the
+// machine clients taxfiller-practice-service and taxfiller-work-service (scripts/lib/dev-stack-env.mjs, DEV_CLIENTS).
 // Builds the Kotlin services once with Gradle (one build, no lock contention), then runs each jar. Output is
 // prefixed with the service name. Ctrl+C stops everything.
 import { spawn, spawnSync } from 'node:child_process';

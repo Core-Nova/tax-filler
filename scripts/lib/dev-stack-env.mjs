@@ -48,19 +48,43 @@ const ACCOUNTANT = [
   'identity.own_workspace_claim',
   'accountant.workspace_clients',
 ];
+// Individual client journey (AF56 to AF62, tests/individual-journey.api.spec.ts): the flags each service reads, per
+// service name of dev-stack (flags/registry.yaml says which service reads which). The BFF and the client read the
+// `client: true` ones from admin-service's snapshot, not from the environment; specs pin them in the browser
+// (`JOURNEY_CLIENT_FLAGS` in tests/individual/flags.ts) or switch them through the admin API.
+const JOURNEY = {
+  identity: ['portal.self_signup', 'portal.questionnaire'],
+  practice: ['portal.public_page', 'portal.self_signup', 'portal.journey'],
+  work: ['portal.return_documents', 'portal.journey'],
+  conversation: ['portal.return_documents'],
+  // privacy.taxpayer_keys: the questionnaire seals her answers with her own data key
+  filing: ['portal.questionnaire', 'portal.return_summary', 'privacy.taxpayer_keys'],
+  'tax-engine': ['portal.return_summary'],
+  notification: ['portal.notices_page'],
+  billing: ['billing.invoice_notice'],
+};
 const E2E_FLAGS = {
-  identity: ['IDENTITY_FLAGS_ENABLED', ['identity.phone_number', ...ACCOUNTANT]],
+  identity: [
+    'IDENTITY_FLAGS_ENABLED',
+    ['identity.phone_number', ...ACCOUNTANT, ...JOURNEY.identity],
+  ],
   notification: [
     'NOTIFICATION_FLAGS_ENABLED',
-    ['notifications.sms', 'admin.email_templates', 'email.accountant_network'],
+    [
+      'notifications.sms',
+      'admin.email_templates',
+      'email.accountant_network',
+      ...JOURNEY.notification,
+    ],
   ],
-  practice: ['PRACTICE_FLAGS_ENABLED', FIRM],
-  work: ['WORK_FLAGS_ENABLED', FIRM],
-  conversation: ['CONVERSATION_FLAGS_ENABLED', FIRM],
+  practice: ['PRACTICE_FLAGS_ENABLED', [...FIRM, ...JOURNEY.practice]],
+  work: ['WORK_FLAGS_ENABLED', [...FIRM, ...JOURNEY.work]],
+  conversation: ['CONVERSATION_FLAGS_ENABLED', [...FIRM, ...JOURNEY.conversation]],
+  'tax-engine': ['ENGINE_FLAGS_ENABLED', JOURNEY['tax-engine']],
   // billing.withdrawal (V14, V31): paid plans with the right of withdrawal; the plan below gives /account/plans something to list
   billing: [
     'BILLING_FLAGS_ENABLED',
-    [...FIRM, ...ACCOUNTANT, 'billing.saved_methods', 'billing.withdrawal'],
+    [...FIRM, ...ACCOUNTANT, 'billing.saved_methods', 'billing.withdrawal', ...JOURNEY.billing],
   ],
   compliance: ['COMPLIANCE_FLAGS_ENABLED', ['firm.compliance']],
   insights: ['INSIGHTS_FLAGS_ENABLED', ['firm.insights']],
@@ -68,7 +92,10 @@ const E2E_FLAGS = {
   document: ['DOCUMENT_FLAGS_ENABLED', ['firm.files', 'accountant.taxpayer_access']],
   // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer
   // them give it first (children.spec.ts), and health-consent.spec.ts's delegate test needs the refusal
-  filing: ['FILING_FLAGS_ENABLED', ['accountant.taxpayer_access', 'consent.health_data']],
+  filing: [
+    'FILING_FLAGS_ENABLED',
+    ['accountant.taxpayer_access', 'consent.health_data', ...JOURNEY.filing],
+  ],
 };
 // the development secrets tests/firm/world.ts signs its callbacks and webhooks with
 const E2E_SECRETS = {
@@ -88,6 +115,31 @@ const E2E_TEST_PLAN = {
   TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_TERMSVERSION: '2026-12',
 };
 
+// The machine clients of the individual journey (AF56, AF58, AF59). identity registers `taxfiller-practice-service`
+// and `taxfiller-work-service` only when their secrets are set, and the two services ask for a token only when theirs is
+// set. Fixed development values (never a real secret), the same on both sides, also without --e2e; the shell wins.
+const DEV_PRACTICE_CLIENT_SECRET = 'dev-practice-service-secret';
+const DEV_WORK_CLIENT_SECRET = 'dev-work-service-secret';
+const DEV_CLIENTS = {
+  identity: {
+    PRACTICE_SERVICE_CLIENT_SECRET: DEV_PRACTICE_CLIENT_SECRET,
+    WORK_SERVICE_CLIENT_SECRET: DEV_WORK_CLIENT_SECRET,
+  },
+  practice: {
+    PRACTICE_SERVICE_CLIENT_SECRET: DEV_PRACTICE_CLIENT_SECRET,
+    PRACTICE_SERVICE_CLIENT_ID: 'taxfiller-practice-service',
+    PRACTICE_TOKEN_URI: 'http://localhost:8081/oauth2/token',
+  },
+  work: {
+    WORK_SERVICE_CLIENT_SECRET: DEV_WORK_CLIENT_SECRET,
+    WORK_SERVICE_CLIENT_ID: 'taxfiller-work-service',
+    WORK_TOKEN_URL: 'http://localhost:8081/oauth2/token',
+    FILING_URL: 'http://localhost:8084',
+  },
+  // filing-service reads the taxpayer's grants to a firm from identity-service (AF57)
+  filing: { FILING_IDENTITY_URL: 'http://localhost:8081' },
+};
+
 const E2E_ADMIN_REDIRECTS = [
   'http://localhost:8080/api/admin/auth/callback',
   'http://localhost:8088/api/admin/auth/callback',
@@ -99,6 +151,8 @@ export function serviceEnv(name, e2e, base = {}) {
   // dev-admins.env with their passwords, which the admin panel and the staff e2e specs sign in with
   const seed =
     name === 'identity' ? { SPRING_PROFILES_ACTIVE: base.SPRING_PROFILES_ACTIVE ?? 'dev' } : {};
+  for (const [key, value] of Object.entries(DEV_CLIENTS[name] ?? {}))
+    seed[key] = base[key] ?? value;
   if (!e2e) return seed;
   const env = { ...seed };
   if (name === 'identity') {

@@ -104,6 +104,50 @@ Flags already listed in `*_FLAGS_ENABLED` stay (comma-separated). identity limit
 number; each test makes a new account and draws a number from 1 000. Status: **written without a free stack, not run yet**; it type-checks
 and lints, and the test ids come from `apps/client/src/features/account/components/Phone*.tsx` and `TextSettingsSection.tsx`.
 
+## Individual client journey (AF63)
+
+`tests/individual-journey.api.spec.ts` (tag `@individual`, desktop project, no browser; helpers in `tests/individual/world.ts`,
+flag lists in `tests/individual/flags.ts`) walks the API half of a person's journey with a firm: the firm switches on and fills its
+public page (`PUT /api/firm/v1/settings/public-page`), a new person signs up from the page and verifies her address from the mail in
+Mailpit, appears in the firm as a prospect with a lead of source `self_signup`, the firm drafts and sends the individual proposal,
+she signs it, starts and answers her questionnaire (`/api/portal/v1/return/*`) and reads `GET /api/portal/v1/journey`. A flag that is
+off answers 404 and the spec skips itself, naming the flag. The screens (axe in both themes on phone and desktop, a keyboard-only
+walk, a rejected file, the firm filing, her approval and payment, the second run with a salary and one child ending in a refund) are
+the rest of AF63 and come with the screens. **Written without a running stack, not run yet**; it type-checks and lints.
+
+Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e` sets all of these (`JOURNEY` in
+`scripts/lib/dev-stack-env.mjs`, tests in `scripts/dev-stack-env.test.mjs`), and flags already in the shell stay:
+
+| Service      | Variable                     | Journey flags                                                                             |
+| ------------ | ---------------------------- | ----------------------------------------------------------------------------------------- |
+| identity     | `IDENTITY_FLAGS_ENABLED`     | `portal.self_signup`, `portal.questionnaire`                                              |
+| practice     | `PRACTICE_FLAGS_ENABLED`     | `portal.public_page`, `portal.self_signup`, `portal.journey`                              |
+| work         | `WORK_FLAGS_ENABLED`         | `portal.return_documents`, `portal.journey`                                               |
+| conversation | `CONVERSATION_FLAGS_ENABLED` | `portal.return_documents`                                                                 |
+| filing       | `FILING_FLAGS_ENABLED`       | `portal.questionnaire`, `portal.return_summary`, `privacy.taxpayer_keys` (sealed answers) |
+| tax-engine   | `ENGINE_FLAGS_ENABLED`       | `portal.return_summary`                                                                   |
+| notification | `NOTIFICATION_FLAGS_ENABLED` | `portal.notices_page`                                                                     |
+| billing      | `BILLING_FLAGS_ENABLED`      | `billing.invoice_notice`                                                                  |
+
+Machine clients, set by `dev:stack` with or without `--e2e` (fixed development values, never printed, the shell wins):
+`PRACTICE_SERVICE_CLIENT_SECRET` (identity and practice-service, client `taxfiller-practice-service`, `PRACTICE_TOKEN_URI`),
+`WORK_SERVICE_CLIENT_SECRET` (identity and work-service, `WORK_TOKEN_URL`, `FILING_URL`) and `FILING_IDENTITY_URL` (filing-service).
+identity registers the two clients only when their secrets are set.
+
+The client flags (`client: true` in `flags/registry.yaml`: `portal.public_page`, `portal.questionnaire`, `portal.return_documents`,
+`portal.journey`, `portal.return_summary`, `portal.notices_page`) are read by the BFF from admin-service's snapshot, not from the
+environment. A browser spec pins them with `test.use({ flags: { ...PINNED_FLAGS, ...JOURNEY_CLIENT_FLAGS } })` (anonymous page:
+`pinFlags(page, JOURNEY_CLIENT_FLAGS)`); to see them by hand, switch them on in the admin panel (Feature flags). The BFF itself needs
+nothing: it passes the services' 404 on.
+
+```bash
+pnpm infra:up
+pnpm dev:stack -- --e2e
+pnpm --filter @taxfiller/e2e exec playwright test tests/individual-journey.api.spec.ts --project=desktop
+```
+
+The sign-up from a page is limited to 5 in 10 minutes per address, so a second run inside that window gets 429.
+
 ## Visual regression baselines (Q05)
 
 `tests/visual/*.spec.ts`, tag `@visual`: `toHaveScreenshot` on the key screens at phone (375 x 812, `mobile`) and desktop

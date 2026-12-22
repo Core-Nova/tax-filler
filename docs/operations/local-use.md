@@ -50,6 +50,24 @@ that folder first: without it identity gives the staff accounts new passwords an
 - **Text messages** go to a test receiver on port 18099 that only the end-to-end tests run; by hand they are not
   delivered anywhere.
 
+## Individual client journey
+
+A person with no accountant signs up on a firm's public page and is taken through her return with that firm. `pnpm dev:stack -- --e2e`
+switches on the services' flags for it (`portal.public_page`, `portal.self_signup`, `portal.questionnaire`, `portal.return_documents`,
+`portal.journey`, `portal.return_summary`, `portal.notices_page`, `billing.invoice_notice`, and `privacy.taxpayer_keys` in
+filing-service for her sealed answers) and gives identity, practice-service and work-service the development secrets of their
+machine clients. The web app and the BFF read the client flags from the admin panel, so for the screens open
+**http://localhost:8088**, Feature flags, and switch those `portal.*` flags on for everyone (they are off by default). Then:
+
+1. As the firm partner (an approved accountant with a firm, see Firm above), open Settings, tab Portal (http://localhost:8082/firm/settings/portal), card Public page: choose the services, set an
+   address (slug) and open the page.
+2. In another browser profile open **http://localhost:8082/firms/<slug>**, sign up with a
+   made-up address, and take the verification link from Mailpit (http://localhost:8025).
+3. She lands in the firm's Onboarding as a lead "self sign-up (public page)"; draft the individual proposal on her client page (card Individual proposal) and send
+   it. She signs it in her portal, answers the questionnaire and sees her steps on the Home.
+
+Details, flag table and the API test of this walk: [packages/e2e/README.md](../../packages/e2e/README.md), "Individual client journey".
+
 ## Start again from empty
 
 `pnpm infra:reset`, then `pnpm infra:up`: deletes every local account, return and uploaded file. On the next start
