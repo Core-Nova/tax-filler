@@ -220,6 +220,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/portal/v1/news-consent` | `portal.read` | not compared |
 | PUT | `/api/portal/v1/news-consent` | `portal.read` | not compared |
 | GET | `/api/portal/v1/notifications` | `account.manage` (in person) | not compared |
+| POST | `/api/portal/v1/notifications/{id}/read` | `account.manage` (in person) | not compared |
 | GET | `/api/portal/v1/notifications/catalogue` | `account.manage` (in person) | not compared |
 | GET | `/api/portal/v1/return/documents` | `portal.upload` | not compared |
 | POST | `/api/portal/v1/requests/{id}/items/{itemId}/dont-have` | `portal.upload` | not compared |

@@ -56,7 +56,8 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'practice.client.access_changed.v1': { type: 'client.changed', idField: 'clientId' },
   // AF56: a sign-up from the public page became a prospect with a lead
   'practice.client.self_signed_up.v1': { type: 'lead.changed', idField: 'leadId' },
-  // AF57: an answer of a firm's client's questionnaire was saved; the event names the case, not the client group
+  // AF57: an answer of a firm's client's questionnaire was saved: `client.changed` of `firmClientId` when the event names
+  // it (firmEventOf), else `questionnaire.changed` with the case id
   'case.answers_changed': { type: 'questionnaire.changed', idField: 'caseId' },
   'practice.engagement.created.v1': { type: 'engagement.changed', idField: 'engagementId' },
   'practice.engagement.ended.v1': { type: 'engagement.changed', idField: 'engagementId' },
@@ -112,6 +113,7 @@ const REQUEST_ITEM_CHANGED = 'work.request.item_changed.v1';
 export const PORTAL_EVENT_SUBJECTS = [...CHAT_EVENT_SUBJECTS, REQUEST_ITEM_CHANGED];
 
 const DEACTIVATED = 'identity.member.deactivated.v1';
+const ANSWERS_CHANGED = 'case.answers_changed';
 const ACCESS_CHANGED = 'practice.client.access_changed.v1';
 
 const text = (value: unknown): string | undefined =>
@@ -142,6 +144,9 @@ export function firmEventOf(
   };
   const clientId = text(fields.clientId);
   if (clientId) event.clientId = clientId;
+  const firmClientId = subject === ANSWERS_CHANGED ? text(fields.firmClientId) : undefined;
+  if (firmClientId)
+    Object.assign(event, { type: 'client.changed', id: firmClientId, clientId: firmClientId });
   if (subject === DEACTIVATED) event.deactivatedMember = id;
   if (subject === ACCESS_CHANGED) event.accessChanged = true;
   return event;

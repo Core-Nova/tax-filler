@@ -140,6 +140,13 @@ function registerNotices(app: FastifyInstance, deps: JourneyDeps) {
     return composed(req, reply, () => deps.notices.sent(portalCallerOf(req), query.data));
   });
 
+  app.post('/api/portal/v1/notifications/:id/read', async (req, reply) => {
+    const params = PoaParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    if (await off(req, reply, deps, NOTICES_FLAG)) return reply;
+    return relayed(req, reply, () => deps.notices.markRead(portalCallerOf(req), params.data.id));
+  });
+
   app.get('/api/portal/v1/notifications/catalogue', async (req, reply) => {
     if (await off(req, reply, deps, NOTICES_FLAG)) return reply;
     return relayed(req, reply, () => deps.notices.catalogue(portalCallerOf(req)));

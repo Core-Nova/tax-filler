@@ -600,6 +600,10 @@ describe('live updates (AF56, AF57, AF58)', () => {
     expect(
       firmEventsOf('case.answers_changed', { firmId: FIRM, caseId: CASE, taxYear: 2026 }, at),
     ).toMatchObject([{ type: 'questionnaire.changed', id: CASE }]);
+    const named = { firmId: FIRM, caseId: CASE, taxYear: 2026, firmClientId: CLIENT };
+    expect(firmEventsOf('case.answers_changed', named, at)).toMatchObject([
+      { type: 'client.changed', id: CLIENT, clientId: CLIENT, firmId: FIRM },
+    ]);
     expect(portalEventsOf('work.request.item_changed.v1', item, at)).toMatchObject([
       { type: 'request.changed', id: REQUEST, clientId: CLIENT },
     ]);

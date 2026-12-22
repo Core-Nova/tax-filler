@@ -36,6 +36,7 @@ const ACCESS = '8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f';
 const CONTACT = '9d0e1f2a-3b4c-4d5e-9f6a-7b8c9d0e1f2a';
 const EVENT = '0e1f2a3b-4c5d-4e6f-9a7b-8c9d0e1f2a3b';
 const HASH = 'a'.repeat(64);
+const INBOX = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 /** A made-up name typed as a signature: it must never reach a log line. */
 const SIGNER = 'Test Signer';
 
@@ -363,6 +364,7 @@ describe('portal Notifications page (AF61)', () => {
         eventKey: 'practice.proposal.to_sign',
         at: '2026-12-09T09:00:00Z',
         readAt: null,
+        inboxItemId: INBOX,
         link: '/portal',
         channels: [{ channel: 'email', status: 'sent', at: '2026-12-09T09:00:05Z' }],
       },
@@ -384,6 +386,7 @@ describe('portal Notifications page (AF61)', () => {
     bffFirm.check('get', '/api/portal/v1/notifications', res);
     expect(res.json<PortalSentNotices>().items[0]).toMatchObject({
       read: false,
+      inboxItemId: INBOX,
       title: 'A proposal to sign',
       channels: [{ channel: 'email', status: 'sent' }],
     });
@@ -393,6 +396,35 @@ describe('portal Notifications page (AF61)', () => {
     expect(ctx.upstream.pathOf('notification', '/v1/notifications/sent')).toBe(
       '/v1/notifications/sent?limit=20',
     );
+  });
+
+  it('marks the in-app copy read with her token; it needs the CSRF token and the flag', async () => {
+    await build();
+    ctx.upstream.answers[`notification POST /v1/notifications/inbox/${INBOX}/read`] = {
+      status: 204,
+      body: undefined,
+    };
+    const url = `/api/portal/v1/notifications/${INBOX}/read`;
+    const res = await ctx.app.inject({ method: 'POST', url, headers: write });
+    expect(res.statusCode).toBe(204);
+    bffFirm.check('post', '/api/portal/v1/notifications/{id}/read', res);
+    expect(ctx.upstream.seen.at(-1)).toMatchObject({ token: herToken, service: 'notification' });
+    expect((await ctx.app.inject({ method: 'POST', url, headers: { cookie } })).statusCode).toBe(
+      403,
+    );
+    expect(
+      (
+        await ctx.app.inject({
+          method: 'POST',
+          url: '/api/portal/v1/notifications/x/read',
+          headers: write,
+        })
+      ).statusCode,
+    ).toBe(404);
+    flags.delete('portal.notices_page');
+    const calls = ctx.upstream.seen.length;
+    expect((await ctx.app.inject({ method: 'POST', url, headers: write })).statusCode).toBe(404);
+    expect(ctx.upstream.seen).toHaveLength(calls);
   });
 
   it('without the catalogue the items come without texts and partial says so; the catalogue route passes on', async () => {

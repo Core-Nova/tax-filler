@@ -2659,6 +2659,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the in-app copy of a sent notice read (AF61)
+         * @description Flag `portal.notices_page` (off: 404). `id` is the notice's `inboxItemId`. notification-service
+         *     `POST /v1/notifications/inbox/{id}/read` with her own token: 204, idempotent (the first read time is kept); 404 when
+         *     the id is not one of her in-app notices.
+         */
+        post: operations["portalMarkNoticeRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/v1/notifications/catalogue": {
         parameters: {
             query?: never;
@@ -4628,6 +4650,11 @@ export interface components {
              */
             readAt: string | null;
             read: boolean;
+            /**
+             * Format: uuid
+             * @description The in-app copy's id, what `POST /api/portal/v1/notifications/{id}/read` takes; null without an in-app copy
+             */
+            inboxItemId?: string | null;
             /** @description App path to open */
             link: string;
             channels: {
@@ -7344,7 +7371,7 @@ export interface operations {
              *     same firm who may see the record's client (asked of practice-service). AF15: a client's chat that changed (a
              *     message from either side, a read marker that moved) is `chat.changed` with the thread id. AF56: a sign-up from the
              *     public page is `lead.changed` (the lead id); AF57: a saved answer of a firm's client is `questionnaire.changed`
-             *     with the case id (the event names no client group, so every member of the firm gets it); AF58: a document
+             *     with the case id, or `client.changed` of the client when the event names it (`firmClientId`); AF58: a document
              *     line that changed state is `request.changed` (the request id). A comment line `:hb` is sent as a
              *     heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
              *     member is deactivated; the client reconnects with `Last-Event-ID`.
@@ -11411,6 +11438,36 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    portalMarkNoticeRead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

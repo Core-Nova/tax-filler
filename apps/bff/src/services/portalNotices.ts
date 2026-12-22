@@ -21,6 +21,8 @@ interface PortalSentNotice {
   at: string;
   readAt: string | null;
   read: boolean;
+  /** The in-app copy's id (what mark-read takes); null when the notice had no in-app delivery. */
+  inboxItemId: string | null;
   link: string;
   channels: SentChannel[];
   /** The catalogue text in her language; null when the catalogue could not be read. */
@@ -76,6 +78,7 @@ function noticeOf(
     at,
     readAt,
     read: readAt !== null,
+    inboxItemId: typeof item.inboxItemId === 'string' ? item.inboxItemId : null,
     link,
     channels: channelsOf(item.channels),
     title: text?.title ?? null,
@@ -106,6 +109,15 @@ export class PortalNoticeService {
     return this.call(caller.token, {
       method: 'GET',
       path: `/v1/notifications/catalogue?audience=contact&locale=${language}`,
+      headers: {},
+    });
+  }
+
+  /** Marks the in-app copy of a notice read (`POST /v1/notifications/inbox/{id}/read`, idempotent): 204. */
+  markRead(caller: PortalCaller, inboxItemId: string): Promise<UpstreamResponse> {
+    return this.call(caller.token, {
+      method: 'POST',
+      path: `/v1/notifications/inbox/${encodeURIComponent(inboxItemId)}/read`,
       headers: {},
     });
   }
