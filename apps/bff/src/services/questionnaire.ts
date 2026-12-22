@@ -60,7 +60,17 @@ function ownProblem(status: number, code: string): UpstreamResponse {
   };
 }
 
+/** identity's refusal of a grant to a firm she is no portal contact of (not a deny reason of the permission check). */
+const notAContact = (res: UpstreamResponse) =>
+  res.status === 403 && isRow(res.body) && res.body.code === 'not_a_contact';
+
 const get = (path: string): RecordCall => ({ method: 'GET', path, headers: {} });
+
+/**
+ * What the firm needs under her grant: read her answers and documents and prepare the return (AF57). Not `case:write`:
+ * the answers are hers until the firm sends the return back to her.
+ */
+const FIRM_GRANT_SCOPES = ['case:read', 'documents:read', 'filing:prepare'] as const;
 
 /**
  * The questionnaire of a firm's private client (AF57). In the portal every call carries her own token; on the firm side
@@ -83,12 +93,22 @@ export class QuestionnaireService {
   }
 
   /**
-   * Opens her case for the firm (filing `POST /v1/cases/firm-client`), 201; her existing one (409 `case_exists`) is
-   * read and answered 200, so a second tap changes nothing. A missing country is the pack registry's default.
+   * Gives the firm her grant for the year (identity `POST /v1/delegations/firm`, her own token; 200 when a live one
+   * already covers it), then opens her case for the firm (filing `POST /v1/cases/firm-client`), 201; her existing one
+   * (409 `case_exists`) is read and answered 200, so a second tap changes nothing. A missing country is the pack
+   * registry's default. A refused grant is the answer and no case is opened: identity's 403 `not_a_contact` (her
+   * contact of the firm ended) is 404 `not_found`, as for anything she may not know exists; 404 while the flag is off.
    */
   async start(her: Her, opening: Opening): Promise<UpstreamResponse> {
     const country = opening.country ?? (await this.defaultCountry(her.token));
     if (!country) return ownProblem(503, 'engine_unavailable');
+    const grant = await this.call('identity', her.token, {
+      method: 'POST',
+      path: '/v1/delegations/firm',
+      headers: {},
+      body: { firmId: her.firmId, taxYear: opening.year, country, scopes: [...FIRM_GRANT_SCOPES] },
+    });
+    if (!ok(grant)) return notAContact(grant) ? ownProblem(404, 'not_found') : grant;
     const res = await this.call('filing', her.token, {
       method: 'POST',
       path: '/v1/cases/firm-client',

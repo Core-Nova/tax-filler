@@ -957,6 +957,97 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/settings/public-page:
+    get:
+      tags: [firm-screens]
+      operationId: firmPublicPageSettings
+      summary: "The firm's public page settings (AF56, AF62)"
+      description: |
+        practice-service `GET /v1/public-page` with the member's token (`firm.read`; flag `portal.public_page` for the
+        firm, off: 404). `version` 0 and the page closed while nothing is set; the `ETag` once it exists.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The page settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPublicPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [firm-screens]
+      operationId: firmUpdatePublicPageSettings
+      summary: "Set the firm's public page (AF56, AF62)"
+      description: |
+        practice-service `PUT /v1/public-page` (`firm.manage`), the whole page; `If-Match` with the version read once the
+        page exists (428 without it, 409 `record_changed` for another). An open page needs a `slug`; another firm's slug is
+        409 `slug_taken`; services must be live (400 `validation_failed`, `service_not_live`) and members active.
+      x-permission: firm.manage
+      parameters:
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmPublicPageUpdate' }
+      responses:
+        '200':
+          description: The page after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPublicPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`record_changed` (another version) or `slug_taken`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/individual-proposal:
+    post:
+      tags: [firm-screens]
+      operationId: firmIndividualProposal
+      summary: Draft the fee proposal from the public page's services for a person who came through it (AF62)
+      description: |
+        practice-service `POST /v1/clients/{id}/individual-proposal` (`proposal.write`; flag `portal.public_page`): a draft
+        proposal with one line per live page service at its default fee and, with the page's `poaWithProposal`, a draft
+        power of attorney. No such service or no person entity: 400 `validation_failed`.
+      x-permission: proposal.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [year]
+              properties:
+                year: { type: integer, minimum: 2000, maximum: 2100, description: The tax year the proposal is for }
+      responses:
+        '201':
+          description: The draft proposal (a record envelope of type `proposal`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/events:
     get:
       tags: [firm-screens]
@@ -3641,12 +3732,15 @@ paths:
       summary: Start the questionnaire for the firm (AF57)
       description: |
         Flag `portal.questionnaire` (off: 404 `not_found`). She starts it on the screen that says what the firm will see.
-        filing-service `POST /v1/cases/firm-client` with her own token (`firmId` from the token, `clientId` her client
-        group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it.
-        filing-service checks for a live firm grant of the year (409 `grant_required`; identity-service offers no route
-        yet for her to give one in person, so the sharing has to exist before she starts). `country` absent: the
-        default country of tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering
-        is 503 `engine_unavailable`. The BFF never assumes a country.
+        First the firm's grant for the year: identity-service `POST /v1/delegations/firm` with her own token (`firmId`
+        from the token, the year, the country, scopes `case:read`, `documents:read`, `filing:prepare`; a live grant that
+        already covers it is kept). identity's 403 `not_a_contact` is 404 `not_found`; any other refusal is the answer
+        and no case is opened. Then filing-service `POST /v1/cases/firm-client` with her own token (`clientId` her client
+        group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it;
+        filing's 409 `grant_required` is still passed on should the grant not be found. She withdraws the grant with
+        identity's `DELETE /v1/delegations/{id}` (no portal route for it). `country` absent: the default country of
+        tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering is 503
+        `engine_unavailable`. The BFF never assumes a country.
       x-permission: case.manage
       parameters:
         - $ref: '#/components/parameters/PortalClient'
@@ -3841,6 +3935,163 @@ paths:
               schema: { $ref: '#/components/schemas/AnswersLockedProblem' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/journey:
+    get:
+      tags: [portal]
+      operationId: portalJourney
+      summary: "Her return with the firm as a stepper, the one thing to do first and what the firm is doing (AF59)"
+      description: |
+        Flag `portal.journey` (off: 404 `not_found`). Composed with her own token: her questionnaire's progress (filing,
+        only while `portal.questionnaire` is on for her), the proposals and powers of attorney sent to her (practice).
+        Steps in order: `questionnaire`, `documents`, `signatures` (fee proposal and power of attorney), `return`,
+        `payment`. A step whose service is not built for this journey yet (documents, return, payment) or whose flag is off
+        is `unavailable`, never guessed. `first` and `waiting` are ranked with the home's rules (portalHomeRank).
+        `firmDoing` is read from her case (sent to the firm, awaiting her approval, filing, filed); null when nothing says.
+        A part that did not answer is named in `partial` and the rest still answers. `no-store`.
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+      responses:
+        '200':
+          description: The journey
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalJourney' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/portal/v1/poas:
+    get:
+      tags: [portal]
+      operationId: portalListPoas
+      summary: The powers of attorney sent to her client group (AF59)
+      description: |
+        Flag `portal.journey` (off: 404). practice-service `GET /v1/portal/poas?client=` with her own token: status
+        `signing` and later, newest first, each with the `contentHash` of the text she signs.
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+      responses:
+        '200':
+          description: The powers of attorney
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPoaPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/news-consent:
+    get:
+      tags: [portal]
+      operationId: portalNewsConsent
+      summary: "Her last decision on the firm's news (AF56)"
+      description: |
+        practice-service `GET /v1/portal/news-consent?client=` with her own token (its flag `portal.self_signup`, off:
+        404). All null when she never decided.
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+      responses:
+        '200':
+          description: Her last decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsConsent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [portal]
+      operationId: portalDecideNewsConsent
+      summary: "Withdraw her consent to the firm's news, or give it again (AF56)"
+      description: practice-service `PUT /v1/portal/news-consent?client=`; the same decision twice records nothing new.
+      x-permission: portal.read
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [given, withdrawn] }
+      responses:
+        '200':
+          description: Her last decision after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsConsent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/notifications:
+    get:
+      tags: [portal]
+      operationId: portalSentNotifications
+      summary: What was sent to her, with each channel, its time, read state and the catalogue text (AF61)
+      description: |
+        Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/sent` and the catalogue of the
+        `contact` audience in her language, with her own token; newest first. Paging: the `at` of the last item as
+        `before`. Without the catalogue the items come with null texts and `partial: [catalogue]`. `no-store`.
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: before
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The sent notices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalSentNotices' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/portal/v1/notifications/catalogue:
+    get:
+      tags: [portal]
+      operationId: portalNoticeCatalogue
+      summary: The notice keys a portal contact may get, with their texts and channel defaults (AF61)
+      description: |
+        Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue?audience=contact`
+        in her language (`Accept-Language`, `bg` or `en`), unchanged. Fixed texts: no names, no amounts.
+      x-permission: account.manage
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The keys
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalNoticeCatalogue' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/portal/v1/branding:
     get:
       tags: [portal]
@@ -4146,23 +4397,46 @@ paths:
     post:
       tags: [portal]
       operationId: portalSignPoa
-      summary: 'Sign a power of attorney'
+      summary: 'Accept a power of attorney online with a simple e-signature (AF59)'
+      description: |
+        Flag `portal.journey` (off: 404). practice-service `POST /v1/portal/poas/{id}/sign` with her own token
+        (`portal.sign`): her tick, the name she typed and the `contentHash` she read (409 `content_changed` when the text
+        changed since); the BFF adds the hash of her address (never the address). Only one out for signature (else 409
+        `transition_not_allowed`); signing again answers the same. The legal form an NRA power of attorney needs is
+        [verify]: the firm registers it with the NRA as before.
       x-permission: portal.sign
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consent, signerName, contentHash]
+              properties:
+                consent: { type: boolean, const: true, description: She ticked that she gives the power of attorney }
+                signerName: { type: string, minLength: 2, maxLength: 120, description: The name typed as the signature }
+                contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` she read }
       responses:
         '200':
-          description: Signature started or done
+          description: The signed power of attorney
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SignResult' }
-        '409': { $ref: '#/components/responses/Conflict' }
+              schema: { $ref: '#/components/schemas/PortalPoa' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`content_changed` (the text changed since she read it) or `transition_not_allowed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-        '501': { $ref: '#/components/responses/NotImplemented' }
   /api/portal/v1/booking/slots:
     get:
       tags: [portal]
@@ -5906,6 +6180,148 @@ components:
         progress: { $ref: '#/components/schemas/QuestionnaireProgress' }
         currency: { type: [string, 'null'], description: "The case's currency (pack.yaml), for amounts" }
         sections: { type: array, items: { $ref: '#/components/schemas/QuestionnaireSection' } }
+    PageTexts:
+      type: object
+      description: 'AF56: a firm text per language, at most 2000 characters each'
+      maxProperties: 2
+      properties:
+        bg: { type: string, maxLength: 2000 }
+        en: { type: string, maxLength: 2000 }
+    FirmPublicPage:
+      type: object
+      description: "AF56: the firm's public page as its members set it (practice-service `FirmPublicPage`); member ids are account ids"
+      required: [enabled, intro, howItWorks, serviceIds, notifyMemberIds, poaWithProposal, version]
+      properties:
+        enabled: { type: boolean, description: Open to the public at its slug }
+        slug: { type: [string, 'null'], pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        intro: { $ref: '#/components/schemas/PageTexts' }
+        howItWorks: { $ref: '#/components/schemas/PageTexts' }
+        serviceIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        leadOwnerId: { type: [string, 'null'], format: uuid }
+        notifyMemberIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        poaWithProposal: { type: boolean }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    FirmPublicPageUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        slug: { type: [string, 'null'], pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        intro: { $ref: '#/components/schemas/PageTexts' }
+        howItWorks: { $ref: '#/components/schemas/PageTexts' }
+        serviceIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        leadOwnerId: { type: [string, 'null'], format: uuid }
+        notifyMemberIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        poaWithProposal: { type: boolean }
+    PortalPoa:
+      type: object
+      description: 'AF59: a power of attorney sent to her client group, as practice-service shows it to its portal contact'
+      required: [id, clientId, scope, holderKind, status, contentHash]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        scope: { type: string, enum: [general, tax_authority, social_security, vat] }
+        holderKind: { type: string, enum: [member, firm] }
+        status: { type: string, enum: [signing, signed, active, renewing] }
+        documentId: { type: [string, 'null'], format: uuid }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of what she signs }
+        signerName: { type: [string, 'null'] }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+    PortalPoaPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PortalPoa' } }
+    NewsConsent:
+      type: object
+      description: "AF56: her last decision on the firm's news; all null when she never decided"
+      required: [decision, textVersion, decidedAt]
+      properties:
+        decision: { type: [string, 'null'], enum: [given, withdrawn, null] }
+        textVersion: { type: [string, 'null'], maxLength: 40 }
+        decidedAt: { type: [string, 'null'], format: date-time }
+    JourneyStep:
+      type: object
+      required: [key, state]
+      properties:
+        key: { type: string, enum: [questionnaire, documents, signatures, return, payment] }
+        state:
+          type: string
+          enum: [todo, current, done, waiting, unavailable]
+          description: '`waiting`: on the firm (nothing sent to her yet); `unavailable`: not offered yet or its flag is off'
+    PortalJourney:
+      type: object
+      description: 'AF59: her return with the firm for one client group'
+      required: [clientId, taxYear, steps, waiting, firmDoing]
+      properties:
+        clientId: { type: string, format: uuid }
+        taxYear: { type: [integer, 'null'], description: The year of her questionnaire; null before she starts it }
+        steps: { type: array, items: { $ref: '#/components/schemas/JourneyStep' } }
+        first: { $ref: '#/components/schemas/PortalTodo' }
+        waiting: { type: array, items: { $ref: '#/components/schemas/PortalTodo' } }
+        firmDoing:
+          oneOf:
+            - type: object
+              required: [key, text]
+              properties:
+                key: { type: string, enum: [reviewing_answers, awaiting_approval, filing, filed] }
+                text: { type: string, description: The line in her language }
+            - { type: 'null' }
+        partial:
+          type: array
+          description: The parts that did not answer
+          items: { type: string, enum: [questionnaire, signatures] }
+    PortalSentNotice:
+      type: object
+      required: [eventId, eventKey, at, readAt, read, link, channels, title, body]
+      properties:
+        eventId: { type: string, format: uuid }
+        eventKey: { type: string }
+        at: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time, description: When the in-app copy was read }
+        read: { type: boolean }
+        link: { type: string, description: App path to open }
+        channels:
+          type: array
+          items:
+            type: object
+            required: [channel, status, at]
+            properties:
+              channel: { type: string, enum: [email, push, sms, viber, in_app] }
+              status: { type: string, enum: [scheduled, sending, retrying, sent, failed, dead, skipped, held] }
+              at: { type: string, description: When the delivery last changed }
+        title: { type: [string, 'null'], description: The catalogue text in her language; null without the catalogue }
+        body: { type: [string, 'null'] }
+    PortalSentNotices:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PortalSentNotice' } }
+        partial: { type: array, items: { type: string, enum: [catalogue] } }
+    PortalNoticeCatalogue:
+      type: object
+      description: "AF61: notification-service's `NoticeCatalogue` of the contact audience, unchanged"
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [key, label, title, body, channels]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              title: { type: string }
+              body: { type: string }
+              smsText: { type: [string, 'null'] }
+              channels:
+                type: object
+                required: [defaults]
+                properties:
+                  defaults: { type: object, additionalProperties: { type: boolean } }
     RecordType:
       type: string
       enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
@@ -6165,7 +6581,7 @@ components:
         partial: { $ref: '#/components/schemas/Partial' }
     TodoKind:
       type: string
-      enum: [sign, approve, poa, meeting, request_item, pay, invitation]
+      enum: [sign, approve, poa, meeting, request_item, pay, invitation, questionnaire]
     PortalTodo:
       type: object
       required: [kind, id, title]
@@ -6368,11 +6784,6 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PortalProposal' }
-    SignResult:
-      type: object
-      properties:
-        signUrl: { type: string, format: uri, description: 'Where the e-signature provider continues, when the signature is not done in the page' }
-        status: { $ref: '#/components/schemas/Status' }
     MeetingRequest:
       type: object
       required: [slot]

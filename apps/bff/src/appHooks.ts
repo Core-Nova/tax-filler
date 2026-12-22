@@ -35,6 +35,12 @@ const ANONYMOUS_POSTS = new Set([
   '/api/analytics/view',
 ]);
 
+/** AF56: the sign-up from a firm's public page (`/api/v1/firms/{slug}/sign-up`); anonymous like `/auth/register`. */
+const ANONYMOUS_POST_PATTERNS = [/^\/api\/v1\/firms\/[a-z0-9-]{3,48}\/sign-up$/];
+
+const isAnonymousPost = (path: string) =>
+  ANONYMOUS_POSTS.has(path) || ANONYMOUS_POST_PATTERNS.some((pattern) => pattern.test(path));
+
 /** What the authentication hook needs besides the context: the session refresher and the token checks. */
 export interface AuthParts {
   refresher: SessionRefresher;
@@ -146,7 +152,7 @@ export function registerAuthHook(ctx: AppContext, parts: AuthParts): void {
     // Cross-site request forgery: a changing request made with the cookie must also carry the
     // per-session token in a header, which another site cannot read or set.
     const path = req.url.split('?')[0] ?? '';
-    if (!SAFE_METHODS.has(req.method) && !ANONYMOUS_POSTS.has(path)) {
+    if (!SAFE_METHODS.has(req.method) && !isAnonymousPost(path)) {
       const sent = req.headers['x-csrf-token'];
       if (typeof sent !== 'string' || !safeEqual(sent, session.csrfToken)) {
         return problem(req, reply, 403, 'csrf_token_invalid', 'Request could not be verified');

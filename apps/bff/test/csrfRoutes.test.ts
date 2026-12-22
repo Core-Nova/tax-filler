@@ -39,6 +39,8 @@ const NO_CSRF: Record<string, string> = {
     'anonymous: the signed link token of a meeting invitation is the proof',
   'POST /api/analytics/view':
     'OP03: counts a screen by its template, signed in or out; changes nothing else',
+  'POST /api/v1/firms/:slug/sign-up':
+    "AF56: anonymous sign-up from a firm's public page; no session to ride on, the same answer for every address",
 };
 
 const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -99,6 +101,8 @@ beforeAll(async () => {
     handoff: unused(),
     portal: unused(),
     questionnaire: unused(),
+    journey: unused(),
+    publicPages: unused(),
     now: () => NOW,
   };
   app = await buildApp(deps);

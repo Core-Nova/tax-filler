@@ -163,6 +163,10 @@ async function build(token = herToken, on = true) {
     }),
   }));
   await ctx.portalAccess.apply(access());
+  ctx.upstream.answers['identity POST /v1/delegations/firm'] = {
+    status: 201,
+    body: grantOf(GRANT),
+  };
 }
 
 const get = (url: string) => ctx.app.inject({ method: 'GET', url, headers: { cookie } });
@@ -240,6 +244,31 @@ describe('portal questionnaire: flag and who may (AF57)', () => {
 });
 
 describe('portal questionnaire: start (AF57)', () => {
+  it('gives the firm her grant for the year first, with her own token and the scopes the firm needs', async () => {
+    await build();
+    ctx.upstream.answers['filing POST /v1/cases/firm-client'] = { status: 201, body: firmCase() };
+    expect((await postStart({ year: 2026, country: 'BG' })).statusCode).toBe(201);
+    const [grant, open] = ctx.upstream.seen;
+    expect(grant?.call.path).toBe('/v1/delegations/firm');
+    expect(grant?.token).toBe(herToken);
+    expect(grant?.call.body).toEqual({
+      firmId: FIRM,
+      taxYear: 2026,
+      country: 'BG',
+      scopes: ['case:read', 'documents:read', 'filing:prepare'],
+    });
+    expect(open?.call.path).toBe('/v1/cases/firm-client');
+  });
+
+  it('a grant identity refuses (403 not_a_contact) is 404 and no case is opened', async () => {
+    await build();
+    ctx.upstream.answers['identity POST /v1/delegations/firm'] = problemOf(403, 'not_a_contact');
+    const res = await postStart({ year: 2026, country: 'BG' });
+    expect([res.statusCode, codeOf(res)]).toEqual([404, 'not_found']);
+    bffFirm.check('post', '/api/portal/v1/return/start', res);
+    expect(tokensTo('filing')).toEqual([]);
+  });
+
   it('opens her case with her own token for the firm of her token and her client group (201)', async () => {
     await build();
     ctx.upstream.answers['filing POST /v1/cases/firm-client'] = { status: 201, body: firmCase() };

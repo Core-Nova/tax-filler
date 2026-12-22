@@ -7,6 +7,8 @@ const RANKS = [
   'poa',
   'request_item',
   'sign',
+  // AF59: her questionnaire for the firm, after anything to sign and before invitations
+  'questionnaire',
   'invitation',
   'pay',
   'meeting',
@@ -30,8 +32,8 @@ function byDue(a: PortalTodo, b: PortalTodo): number {
 
 /**
  * The to-dos in the order the portal home shows them: by rank (an overdue payment, approvals, powers of attorney,
- * requested uploads, proposals to sign, invitations, payments not yet due, meetings), then the earlier due date (none
- * last), then id, so the same input always gives the same list. The input is not changed.
+ * requested uploads, proposals to sign, the questionnaire (AF59), invitations, payments not yet due, meetings), then
+ * the earlier due date (none last), then id, so the same input always gives the same list. The input is not changed.
  */
 export function rankTodos(todos: readonly PortalTodo[]): PortalTodo[] {
   return [...todos].sort(

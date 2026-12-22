@@ -89,6 +89,9 @@ import { FirmEventHub } from './services/firmEvents.js';
 import { PortalService } from './services/portal.js';
 import { QUESTIONNAIRE_FLAG } from './models/questionnaire.js';
 import { QuestionnaireService } from './services/questionnaire.js';
+import { JourneyService } from './services/journey.js';
+import { PortalNoticeService } from './services/portalNotices.js';
+import { PublicPageService } from './services/publicPage.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
@@ -190,6 +193,13 @@ const acting = new ActingService(identityDelegation, store, {
 });
 // identity's managed clients of a workspace and their public claim (AC06)
 const managedClients = new HttpIdentityManagedClientsClient(config.IDENTITY_INTERNAL_URL);
+/** A client flag for this person, through the flag client (off when the registry does not have it). */
+const flagOn = async (flag: string, userId: string, roles: string[]) =>
+  (await flags.forSubject({ userId, roles })).flags[flag] === true;
+const questionnaire = new QuestionnaireService(firmUpstream, identityDelegation, {
+  enabled: (userId, roles) => flagOn(QUESTIONNAIRE_FLAG, userId, roles),
+});
+
 const app = await buildApp({
   config,
   store,
@@ -317,10 +327,22 @@ const app = await buildApp({
     events: { hub: portalHub },
   },
   // AF57: her own case for the firm; the firm reads it only with the token exchanged under her firm grant
-  questionnaire: new QuestionnaireService(firmUpstream, identityDelegation, {
-    enabled: async (userId, roles) =>
-      (await flags.forSubject({ userId, roles })).flags[QUESTIONNAIRE_FLAG] === true,
-  }),
+  questionnaire,
+  // AF59, AF61: the journey stepper, powers of attorney, news consent and the Notifications page (her own token)
+  journey: {
+    journey: new JourneyService(firmUpstream, questionnaire, {
+      timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+      enabled: flagOn,
+    }),
+    notices: new PortalNoticeService(firmUpstream, { timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS }),
+  },
+  // AF56: a firm's public page and the sign-up from it (tokenless reads; the browser's address to identity)
+  publicPages: {
+    pages: new PublicPageService(firmUpstream, limiter, {
+      timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
+    }),
+    limiter,
+  },
   portal: new PortalService(firmUpstream, portalAccess, {
     timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
     actionUrls: {

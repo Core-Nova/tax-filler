@@ -21,8 +21,9 @@ function isFileType(contentType: string): boolean {
 
 /** One JSON call to an internal service with the caller's bearer token; the body is parsed if it is JSON. */
 export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
+  // a tokenless call (a public read, the anonymous sign-up) sends no `authorization` at all, never an empty bearer
   const headers: Record<string, string> = {
-    authorization: `Bearer ${call.token}`,
+    ...(call.token ? { authorization: `Bearer ${call.token}` } : {}),
     accept: 'application/json',
     ...call.headers,
   };

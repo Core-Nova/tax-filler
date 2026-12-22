@@ -4184,6 +4184,141 @@ paths:
               schema: { $ref: '#/components/schemas/PortalBranding' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/firms/{slug}:
+    get:
+      tags: [firm]
+      operationId: publicFirmPage
+      summary: "A firm's public page, without a session (AF56)"
+      description: |
+        practice-service's tokenless `GET /v1/public/firms/{slug}`, field by field: the firm's texts, its live services
+        with the catalogue default fee (a decimal string and its currency), its name, accent and logo when it has portal
+        branding, whether sign-up is open and the page version to send back. No client data. 404 alike for an unknown
+        address, a closed page and a firm with `portal.public_page` off (practice-service decides it for the firm).
+        60 reads a minute per browser address (429 `rate_limited` with `Retry-After`). `Cache-Control: public, max-age=60`.
+      security: []
+      x-permission: none
+      x-permission-reason: "anonymous: a firm's open public page (texts, live services, default fees, branding); no client data"
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFirmPage' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: "`rate_limited`"
+          headers:
+            Retry-After:
+              description: Seconds until the next window
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/firms/{slug}/sign-up:
+    post:
+      tags: [auth]
+      operationId: firmPageSignUp
+      summary: "Create an account from a firm's public page (AF56)"
+      description: |
+        Public: no session, no CSRF token. Reads the page first (404 when it is not open or its sign-up is closed:
+        `signUpOpen`, practice-service's `portal.self_signup` for the firm), then identity-service `POST /v1/users` with
+        the page as `origin` (`firmId`, `pageVersion`, `slug`), the typed name, the optional news tick, `acceptTerms` with
+        the channel from `X-Client-Platform` (identity records the terms and privacy versions in force) and the browser's
+        address in `X-Client-Ip`. The answer is the same 202 whether or not the address is known; 5 sign-ups in 10 minutes
+        per browser address (429 `rate_limited`), 3 a day per typed address (over it: the same 202, nothing sent). No
+        address, name or password is logged.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays registration to identity-service with the page as its origin'
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmSignUpRequest' }
+      responses:
+        '202':
+          description: Verification link sent (or already registered; the answer is the same)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: verification_sent }
+        '400':
+          description: "`validation_failed`, `weak_password`, `terms_not_accepted` or `invalid_origin`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429':
+          description: "`rate_limited`"
+          headers:
+            Retry-After:
+              description: Seconds until the next window
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/firms/{slug}/join:
+    post:
+      tags: [firm]
+      operationId: firmPageJoin
+      summary: "Join a firm from its public page, signed in (AF56)"
+      description: |
+        For a person who already has an account (the `firm_join_existing` mail links to the page's join screen). Reads the
+        page (404 when it is not open or its sign-up is closed), then identity-service `POST /v1/firm-self-joins` with her
+        own token (`firmId`, `pageVersion`, `slug`, the optional news tick): 202 `pending`; the portal access follows
+        within seconds and her next token carries the firm. 403 `email_not_verified`, 409 `already_member` for a member
+        of the firm.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: firm.join
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                newsConsent: { type: boolean, description: "The optional tick for the firm's news" }
+      responses:
+        '202':
+          description: Asked; the access follows within seconds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: pending }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /api/v1/me/firms:
     get:
       tags: [firm]
@@ -5924,6 +6059,51 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    FirmPageTexts:
+      type: object
+      description: 'AF56: a firm text per language (`bg`, `en`), at most 2000 characters each'
+      additionalProperties: { type: string, maxLength: 2000 }
+    PublicFirmService:
+      type: object
+      required: [key, name, description, recurrence, feeFrom]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        recurrence: { type: [string, 'null'], enum: [none, monthly, quarterly, yearly, null] }
+        feeFrom:
+          description: The catalogue default fee; null without one
+          oneOf:
+            - type: object
+              required: [amount, currency]
+              properties:
+                amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]+)?$', description: Decimal string }
+                currency: { type: string }
+            - { type: 'null' }
+    PublicFirmPage:
+      type: object
+      description: "AF56: a firm's open public page; no client data"
+      required: [firmId, name, logoUrl, accent, intro, howItWorks, services, signUpOpen, pageVersion]
+      properties:
+        firmId: { type: string, format: uuid }
+        name: { type: [string, 'null'], description: "The firm's display name from its portal branding" }
+        logoUrl: { type: [string, 'null'], description: The tokenless branding read that carries the logo }
+        accent: { type: [string, 'null'] }
+        intro: { $ref: '#/components/schemas/FirmPageTexts' }
+        howItWorks: { $ref: '#/components/schemas/FirmPageTexts' }
+        services: { type: array, items: { $ref: '#/components/schemas/PublicFirmService' } }
+        signUpOpen: { type: boolean }
+        pageVersion: { type: integer, minimum: 1 }
+    FirmSignUpRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, displayName, acceptTerms]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+        displayName: { type: string, minLength: 1, maxLength: 200, description: The name the firm will see }
+        acceptTerms: { type: boolean, const: true, description: The terms and the privacy notice were accepted }
+        newsConsent: { type: boolean, description: "The optional tick for the firm's news" }
     PortalBranding:
       type: object
       description: |

@@ -30,6 +30,8 @@ import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
 import type { QuestionnaireService } from './services/questionnaire.js';
+import type { JourneyDeps } from './routes/journey.js';
+import type { PublicPageDeps } from './routes/publicPage.js';
 import type { DocumentClient, FilingClient } from './upstream.js';
 import type { ErrorReporter } from './services/errorReporting.js';
 import type { DeepHealthDeps } from './routes/deepHealth.js';
@@ -111,6 +113,10 @@ export interface Deps {
   portalLive?: PortalLiveDeps;
   /** AF57: a firm's client's questionnaire (portal) and the firm's read of it; needs `portal` (and `firm` for the read). */
   questionnaire?: QuestionnaireService;
+  /** AF59, AF61: the journey stepper, powers of attorney to sign, news consent and the Notifications page; needs `portal`. */
+  journey?: JourneyDeps;
+  /** AF56: a firm's public page, the sign-up from it and joining from it (bff.yaml); when absent those routes do not exist. */
+  publicPages?: PublicPageDeps;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */

@@ -2768,6 +2768,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/firms/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A firm's public page, without a session (AF56)
+         * @description practice-service's tokenless `GET /v1/public/firms/{slug}`, field by field: the firm's texts, its live services
+         *     with the catalogue default fee (a decimal string and its currency), its name, accent and logo when it has portal
+         *     branding, whether sign-up is open and the page version to send back. No client data. 404 alike for an unknown
+         *     address, a closed page and a firm with `portal.public_page` off (practice-service decides it for the firm).
+         *     60 reads a minute per browser address (429 `rate_limited` with `Retry-After`). `Cache-Control: public, max-age=60`.
+         */
+        get: operations["publicFirmPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{slug}/sign-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account from a firm's public page (AF56)
+         * @description Public: no session, no CSRF token. Reads the page first (404 when it is not open or its sign-up is closed:
+         *     `signUpOpen`, practice-service's `portal.self_signup` for the firm), then identity-service `POST /v1/users` with
+         *     the page as `origin` (`firmId`, `pageVersion`, `slug`), the typed name, the optional news tick, `acceptTerms` with
+         *     the channel from `X-Client-Platform` (identity records the terms and privacy versions in force) and the browser's
+         *     address in `X-Client-Ip`. The answer is the same 202 whether or not the address is known; 5 sign-ups in 10 minutes
+         *     per browser address (429 `rate_limited`), 3 a day per typed address (over it: the same 202, nothing sent). No
+         *     address, name or password is logged.
+         */
+        post: operations["firmPageSignUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{slug}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm from its public page, signed in (AF56)
+         * @description For a person who already has an account (the `firm_join_existing` mail links to the page's join screen). Reads the
+         *     page (404 when it is not open or its sign-up is closed), then identity-service `POST /v1/firm-self-joins` with her
+         *     own token (`firmId`, `pageVersion`, `slug`, the optional news tick): 202 `pending`; the portal access follows
+         *     within seconds and her next token carries the firm. 403 `email_not_verified`, 409 `already_member` for a member
+         *     of the firm.
+         */
+        post: operations["firmPageJoin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/firms": {
         parameters: {
             query?: never;
@@ -3882,6 +3956,52 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description AF56: a firm text per language (`bg`, `en`), at most 2000 characters each */
+        FirmPageTexts: {
+            [key: string]: string;
+        };
+        PublicFirmService: {
+            key: string;
+            name: string;
+            description: string | null;
+            /** @enum {string|null} */
+            recurrence: "none" | "monthly" | "quarterly" | "yearly" | null;
+            /** @description The catalogue default fee; null without one */
+            feeFrom: {
+                /** @description Decimal string */
+                amount: string;
+                currency: string;
+            } | null;
+        };
+        /** @description AF56: a firm's open public page; no client data */
+        PublicFirmPage: {
+            /** Format: uuid */
+            firmId: string;
+            /** @description The firm's display name from its portal branding */
+            name: string | null;
+            /** @description The tokenless branding read that carries the logo */
+            logoUrl: string | null;
+            accent: string | null;
+            intro: components["schemas"]["FirmPageTexts"];
+            howItWorks: components["schemas"]["FirmPageTexts"];
+            services: components["schemas"]["PublicFirmService"][];
+            signUpOpen: boolean;
+            pageVersion: number;
+        };
+        FirmSignUpRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /** @description The name the firm will see */
+            displayName: string;
+            /**
+             * @description The terms and the privacy notice were accepted
+             * @constant
+             */
+            acceptTerms: true;
+            /** @description The optional tick for the firm's news */
+            newsConsent?: boolean;
+        };
         /**
          * @description AF27 (the same shape as bff-firm.yaml `PortalBranding`): every field absent when the firm did not set it;
          *     `onAccentColour` reaches WCAG AA (4.5:1) on `accentColour` and the two come together; `logo` is a `data:` address
@@ -10916,6 +11036,137 @@ export interface operations {
             };
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    publicFirmPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFirmPage"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            /** @description `rate_limited` */
+            429: {
+                headers: {
+                    /** @description Seconds until the next window */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    firmPageSignUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmSignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Verification link sent (or already registered; the answer is the same) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "verification_sent";
+                    };
+                };
+            };
+            /** @description `validation_failed`, `weak_password`, `terms_not_accepted` or `invalid_origin` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["Problem"];
+            /** @description `rate_limited` */
+            429: {
+                headers: {
+                    /** @description Seconds until the next window */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    firmPageJoin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description The optional tick for the firm's news */
+                    newsConsent?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Asked; the access follows within seconds */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "pending";
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     listMyWorkspaces: {

@@ -11,11 +11,12 @@ const overdue = { key: 'overdue', tone: 'danger' } as const;
 const ids = (todos: PortalTodo[]) => todos.map((t) => t.id);
 
 describe('portal home ranking (AF51)', () => {
-  it('an overdue payment, approvals, powers of attorney, uploads, proposals, invitations, then the rest', () => {
+  it('an overdue payment, approvals, powers of attorney, uploads, proposals, the questionnaire, invitations, then the rest', () => {
     const all = [
       todo('meeting', 'meeting'),
       todo('pay', 'due-later', { status: { key: 'issued', tone: 'info' } }),
       todo('invitation', 'invitation'),
+      todo('questionnaire', 'questionnaire'),
       todo('sign', 'proposal'),
       todo('request_item', 'upload'),
       todo('poa', 'poa'),
@@ -28,6 +29,7 @@ describe('portal home ranking (AF51)', () => {
       'poa',
       'upload',
       'proposal',
+      'questionnaire',
       'invitation',
       'due-later',
       'meeting',

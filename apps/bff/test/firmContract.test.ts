@@ -16,6 +16,9 @@ import { FirmEventHub } from '../src/services/firmEvents.js';
 import { PortalService } from '../src/services/portal.js';
 import { registerQuestionnaireRoutes } from '../src/routes/questionnaire.js';
 import { QuestionnaireService } from '../src/services/questionnaire.js';
+import { registerJourneyRoutes } from '../src/routes/journey.js';
+import { JourneyService } from '../src/services/journey.js';
+import { PortalNoticeService } from '../src/services/portalNotices.js';
 
 const CONTRACT = new URL('../../../contracts/openapi/bff-firm.yaml', import.meta.url);
 
@@ -74,6 +77,17 @@ async function servedFirmRoutes(): Promise<string[]> {
       { enabled: () => Promise.resolve(false) },
     ),
   );
+  registerJourneyRoutes(app, {
+    journey: new JourneyService(
+      unused,
+      { progress: () => Promise.reject(new Error('unused')) },
+      {
+        timeoutMs: 1,
+        enabled: () => Promise.resolve(false),
+      },
+    ),
+    notices: new PortalNoticeService(unused, { timeoutMs: 1 }),
+  });
   await app.ready();
   await app.close();
   return routes;

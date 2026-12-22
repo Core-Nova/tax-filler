@@ -24,17 +24,19 @@ function verdict(count: number, limit: number, windowSeconds: number, nowMs: num
 }
 
 export class MemoryRateLimiter implements RateLimiter {
-  private counts = new Map<string, number>();
+  /** Count and end of its window (ms) per key; limits with different windows may share one limiter. */
+  private counts = new Map<string, { count: number; endsAt: number }>();
   constructor(private now: () => number = Date.now) {}
 
   async hit(name: string, subject: string, limit: number, windowSeconds: number) {
     const nowMs = this.now();
-    const window = Math.floor(nowMs / (windowSeconds * 1000));
+    const windowMs = windowSeconds * 1000;
+    const window = Math.floor(nowMs / windowMs);
     const key = `${name}:${digest(subject)}:${window}`;
-    // keys of earlier windows are useless: drop them so the map stays small
-    for (const k of this.counts.keys()) if (!k.endsWith(`:${window}`)) this.counts.delete(k);
-    const count = (this.counts.get(key) ?? 0) + 1;
-    this.counts.set(key, count);
+    // windows that have ended are useless: drop them so the map stays small
+    for (const [k, entry] of this.counts) if (entry.endsAt <= nowMs) this.counts.delete(k);
+    const count = (this.counts.get(key)?.count ?? 0) + 1;
+    this.counts.set(key, { count, endsAt: (window + 1) * windowMs });
     return verdict(count, limit, windowSeconds, nowMs);
   }
 }

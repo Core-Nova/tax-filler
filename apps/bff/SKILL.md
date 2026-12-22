@@ -853,13 +853,34 @@ added when the list does not answer or lacks the line: the file then goes to sor
   `PUT /return/answers/{key}` (`If-Match`), `GET /return/review` (answers by section with the year's pack texts from
   tax-engine; untitled without the pack) and `POST /return/submit`; her case is found in filing's `GET /v1/cases` by
   `firmId` and `firmClientId` (none: 404 `questionnaire_not_started`). filing-service decides the lock: 409
-  `answers_locked` with `reason` passes on unchanged, as do 403s and `grant_required`. Firm: `GET
-  /api/firm/v1/clients/{id}/questionnaire` reads the client (practice decides), its portal accounts, a live firm grant
-  one of them gave (identity `held`), then her case only with the member's token exchanged under that grant (404
-  `questionnaire_not_found` otherwise). No answer value is logged (`cache-control: no-store`). Not done: the BFF cannot
-  give the firm grant for her (identity has no in-person route for it yet), so start relies on filing's
-  `grant_required`. Tests: `test/questionnaire.test.ts`.
-- **Not offered yet** (501 `not_implemented`): proposal and power-of-attorney signing, meetings, colleagues, changes.
+  `answers_locked` with `reason` passes on unchanged, as do 403s and `grant_required`. Firm:
+  `GET /api/firm/v1/clients/{id}/questionnaire` reads the client (practice decides), its portal accounts, a live firm
+  grant one of them gave (identity `held`), then her case only with the member's token exchanged under that grant (404
+  `questionnaire_not_found` otherwise). No answer value is logged (`cache-control: no-store`). Start first gives the
+  firm her grant for the year (identity `POST /v1/delegations/firm`, scopes `case:read`, `documents:read`,
+  `filing:prepare`; `not_a_contact` is 404). Tests: `test/questionnaire.test.ts`.
+- **Journey (AF59, flag `portal.journey`), news consent (AF56) and the Notifications page (AF61, flag
+  `portal.notices_page`).** `routes/journey.ts`, `services/journey.ts`, `models/journey.ts`, `services/portalNotices.ts`
+  (dep `journey`, after the portal gate; flags read per caller through the flag client, off: 404 before any call).
+  `GET /journey` composes her questionnaire progress (only while `portal.questionnaire` is on for her), the proposals
+  and powers of attorney sent to her: steps `questionnaire`, `documents`, `signatures`, `return`, `payment`; documents,
+  return and payment are `unavailable` until work-service's return documents and the AF60 summary exist. `first` and
+  `waiting` come from `portalHomeRank` (`questionnaire` ranks after `sign`); `firmDoing` from her case's submit and lock.
+  `GET /poas` and `POST /poas/{id}/sign` (her tick, typed name and the `contentHash` she read, plus the BFF's address
+  hash) and `GET|PUT /news-consent` pass to practice-service (`portal.self_signup` is practice's own for the consent).
+  `GET /notifications` joins notification-service's sent list with the contact catalogue texts in her language
+  (`partial: [catalogue]` without them); `GET /notifications/catalogue` passes on. Tests: `test/journey.test.ts`.
+- **Public page (AF56, bff.yaml).** `routes/publicPage.ts`, `services/publicPage.ts`, `models/publicPage.ts` (dep
+  `publicPages`): `GET /api/v1/firms/{slug}` (practice's tokenless read field by field, 60 a minute per browser
+  address, `public, max-age=60`), `POST /api/v1/firms/{slug}/sign-up` (anonymous and CSRF-exempt by pattern in
+  `appHooks.ts`; identity `POST /v1/users` with the page as `origin`, the typed name, the news tick, `acceptTerms` and
+  `X-Client-Ip`; the same 202 for every address; 5 per 10 minutes per browser address, 3 a day per typed address, over
+  it the same 202 and nothing sent) and `POST /api/v1/firms/{slug}/join` (signed in; identity `POST /v1/firm-self-joins`).
+  practice-service decides `portal.public_page` and `signUpOpen` (`portal.self_signup`) for the firm. Firm side
+  (`routes/firmPublicPage.ts`): `GET|PUT /api/firm/v1/settings/public-page` and
+  `POST /api/firm/v1/clients/{id}/individual-proposal` pass to practice-service. A tokenless call sends no
+  `authorization` header (`clients/http.ts`). Tests: `test/publicPage.test.ts`, `test/journey.test.ts`.
+- **Not offered yet** (501 `not_implemented`): meetings, colleagues, changes.
   No service has a contact operation for them; the home's other to-do kinds wait for the same.
 
 ## A person's own notifications (O06)

@@ -694,6 +694,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/settings/public-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's public page settings (AF56, AF62)
+         * @description practice-service `GET /v1/public-page` with the member's token (`firm.read`; flag `portal.public_page` for the
+         *     firm, off: 404). `version` 0 and the page closed while nothing is set; the `ETag` once it exists.
+         */
+        get: operations["firmPublicPageSettings"];
+        /**
+         * Set the firm's public page (AF56, AF62)
+         * @description practice-service `PUT /v1/public-page` (`firm.manage`), the whole page; `If-Match` with the version read once the
+         *     page exists (428 without it, 409 `record_changed` for another). An open page needs a `slug`; another firm's slug is
+         *     409 `slug_taken`; services must be live (400 `validation_failed`, `service_not_live`) and members active.
+         */
+        put: operations["firmUpdatePublicPageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/individual-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft the fee proposal from the public page's services for a person who came through it (AF62)
+         * @description practice-service `POST /v1/clients/{id}/individual-proposal` (`proposal.write`; flag `portal.public_page`): a draft
+         *     proposal with one line per live page service at its default fee and, with the page's `poaWithProposal`, a draft
+         *     power of attorney. No such service or no person entity: 400 `validation_failed`.
+         */
+        post: operations["firmIndividualProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/events": {
         parameters: {
             query?: never;
@@ -2325,12 +2374,15 @@ export interface paths {
         /**
          * Start the questionnaire for the firm (AF57)
          * @description Flag `portal.questionnaire` (off: 404 `not_found`). She starts it on the screen that says what the firm will see.
-         *     filing-service `POST /v1/cases/firm-client` with her own token (`firmId` from the token, `clientId` her client
-         *     group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it.
-         *     filing-service checks for a live firm grant of the year (409 `grant_required`; identity-service offers no route
-         *     yet for her to give one in person, so the sharing has to exist before she starts). `country` absent: the
-         *     default country of tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering
-         *     is 503 `engine_unavailable`. The BFF never assumes a country.
+         *     First the firm's grant for the year: identity-service `POST /v1/delegations/firm` with her own token (`firmId`
+         *     from the token, the year, the country, scopes `case:read`, `documents:read`, `filing:prepare`; a live grant that
+         *     already covers it is kept). identity's 403 `not_a_contact` is 404 `not_found`; any other refusal is the answer
+         *     and no case is opened. Then filing-service `POST /v1/cases/firm-client` with her own token (`clientId` her client
+         *     group): 201 with the new case. Idempotent: filing's 409 `case_exists` reads that case and answers 200 with it;
+         *     filing's 409 `grant_required` is still passed on should the grant not be found. She withdraws the grant with
+         *     identity's `DELETE /v1/delegations/{id}` (no portal route for it). `country` absent: the default country of
+         *     tax-engine's pack registry (`GET /v1/jurisdictions`, her token); the registry not answering is 503
+         *     `engine_unavailable`. The BFF never assumes a country.
          */
         post: operations["portalQuestionnaireStart"];
         delete?: never;
@@ -2444,6 +2496,121 @@ export interface paths {
          *     `case_not_complete` while a required question is open, 409 `answers_locked` (with `reason`) once locked.
          */
         post: operations["portalQuestionnaireSubmit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/journey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her return with the firm as a stepper, the one thing to do first and what the firm is doing (AF59)
+         * @description Flag `portal.journey` (off: 404 `not_found`). Composed with her own token: her questionnaire's progress (filing,
+         *     only while `portal.questionnaire` is on for her), the proposals and powers of attorney sent to her (practice).
+         *     Steps in order: `questionnaire`, `documents`, `signatures` (fee proposal and power of attorney), `return`,
+         *     `payment`. A step whose service is not built for this journey yet (documents, return, payment) or whose flag is off
+         *     is `unavailable`, never guessed. `first` and `waiting` are ranked with the home's rules (portalHomeRank).
+         *     `firmDoing` is read from her case (sent to the firm, awaiting her approval, filing, filed); null when nothing says.
+         *     A part that did not answer is named in `partial` and the rest still answers. `no-store`.
+         */
+        get: operations["portalJourney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/poas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The powers of attorney sent to her client group (AF59)
+         * @description Flag `portal.journey` (off: 404). practice-service `GET /v1/portal/poas?client=` with her own token: status
+         *     `signing` and later, newest first, each with the `contentHash` of the text she signs.
+         */
+        get: operations["portalListPoas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/news-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her last decision on the firm's news (AF56)
+         * @description practice-service `GET /v1/portal/news-consent?client=` with her own token (its flag `portal.self_signup`, off:
+         *     404). All null when she never decided.
+         */
+        get: operations["portalNewsConsent"];
+        /**
+         * Withdraw her consent to the firm's news, or give it again (AF56)
+         * @description practice-service `PUT /v1/portal/news-consent?client=`; the same decision twice records nothing new.
+         */
+        put: operations["portalDecideNewsConsent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was sent to her, with each channel, its time, read state and the catalogue text (AF61)
+         * @description Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/sent` and the catalogue of the
+         *     `contact` audience in her language, with her own token; newest first. Paging: the `at` of the last item as
+         *     `before`. Without the catalogue the items come with null texts and `partial: [catalogue]`. `no-store`.
+         */
+        get: operations["portalSentNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/notifications/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The notice keys a portal contact may get, with their texts and channel defaults (AF61)
+         * @description Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue?audience=contact`
+         *     in her language (`Accept-Language`, `bg` or `en`), unchanged. Fixed texts: no names, no amounts.
+         */
+        get: operations["portalNoticeCatalogue"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2701,7 +2868,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign a power of attorney */
+        /**
+         * Accept a power of attorney online with a simple e-signature (AF59)
+         * @description Flag `portal.journey` (off: 404). practice-service `POST /v1/portal/poas/{id}/sign` with her own token
+         *     (`portal.sign`): her tick, the name she typed and the `contentHash` she read (409 `content_changed` when the text
+         *     changed since); the BFF adds the hash of her address (never the address). Only one out for signature (else 409
+         *     `transition_not_allowed`); signing again answers the same. The legal form an NRA power of attorney needs is
+         *     [verify]: the firm registers it with the NRA as before.
+         */
         post: operations["portalSignPoa"];
         delete?: never;
         options?: never;
@@ -4081,6 +4255,143 @@ export interface components {
             currency: string | null;
             sections: components["schemas"]["QuestionnaireSection"][];
         };
+        /** @description AF56: a firm text per language, at most 2000 characters each */
+        PageTexts: {
+            bg?: string;
+            en?: string;
+        };
+        /** @description AF56: the firm's public page as its members set it (practice-service `FirmPublicPage`); member ids are account ids */
+        FirmPublicPage: {
+            /** @description Open to the public at its slug */
+            enabled: boolean;
+            slug?: string | null;
+            intro: components["schemas"]["PageTexts"];
+            howItWorks: components["schemas"]["PageTexts"];
+            serviceIds: string[];
+            /** Format: uuid */
+            leadOwnerId?: string | null;
+            notifyMemberIds: string[];
+            poaWithProposal: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        FirmPublicPageUpdate: {
+            enabled: boolean;
+            slug?: string | null;
+            intro?: components["schemas"]["PageTexts"];
+            howItWorks?: components["schemas"]["PageTexts"];
+            serviceIds?: string[];
+            /** Format: uuid */
+            leadOwnerId?: string | null;
+            notifyMemberIds?: string[];
+            poaWithProposal?: boolean;
+        };
+        /** @description AF59: a power of attorney sent to her client group, as practice-service shows it to its portal contact */
+        PortalPoa: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** @enum {string} */
+            scope: "general" | "tax_authority" | "social_security" | "vat";
+            /** @enum {string} */
+            holderKind: "member" | "firm";
+            /** @enum {string} */
+            status: "signing" | "signed" | "active" | "renewing";
+            /** Format: uuid */
+            documentId?: string | null;
+            /** @description SHA-256 of what she signs */
+            contentHash: string;
+            signerName?: string | null;
+            /** Format: date-time */
+            acceptedAt?: string | null;
+        };
+        PortalPoaPage: {
+            items: components["schemas"]["PortalPoa"][];
+        };
+        /** @description AF56: her last decision on the firm's news; all null when she never decided */
+        NewsConsent: {
+            /** @enum {string|null} */
+            decision: "given" | "withdrawn" | null;
+            textVersion: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        JourneyStep: {
+            /** @enum {string} */
+            key: "questionnaire" | "documents" | "signatures" | "return" | "payment";
+            /**
+             * @description `waiting`: on the firm (nothing sent to her yet); `unavailable`: not offered yet or its flag is off
+             * @enum {string}
+             */
+            state: "todo" | "current" | "done" | "waiting" | "unavailable";
+        };
+        /** @description AF59: her return with the firm for one client group */
+        PortalJourney: {
+            /** Format: uuid */
+            clientId: string;
+            /** @description The year of her questionnaire; null before she starts it */
+            taxYear: number | null;
+            steps: components["schemas"]["JourneyStep"][];
+            first?: components["schemas"]["PortalTodo"];
+            waiting: components["schemas"]["PortalTodo"][];
+            firmDoing: {
+                /** @enum {string} */
+                key: "reviewing_answers" | "awaiting_approval" | "filing" | "filed";
+                /** @description The line in her language */
+                text: string;
+            } | null;
+            /** @description The parts that did not answer */
+            partial?: ("questionnaire" | "signatures")[];
+        };
+        PortalSentNotice: {
+            /** Format: uuid */
+            eventId: string;
+            eventKey: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the in-app copy was read
+             */
+            readAt: string | null;
+            read: boolean;
+            /** @description App path to open */
+            link: string;
+            channels: {
+                /** @enum {string} */
+                channel: "email" | "push" | "sms" | "viber" | "in_app";
+                /** @enum {string} */
+                status: "scheduled" | "sending" | "retrying" | "sent" | "failed" | "dead" | "skipped" | "held";
+                /** @description When the delivery last changed */
+                at: string;
+            }[];
+            /** @description The catalogue text in her language; null without the catalogue */
+            title: string | null;
+            body: string | null;
+        };
+        PortalSentNotices: {
+            items: components["schemas"]["PortalSentNotice"][];
+            partial?: "catalogue"[];
+        };
+        /** @description AF61: notification-service's `NoticeCatalogue` of the contact audience, unchanged */
+        PortalNoticeCatalogue: {
+            keys: {
+                key: string;
+                label: string;
+                title: string;
+                body: string;
+                smsText?: string | null;
+                channels: {
+                    defaults: {
+                        [key: string]: boolean;
+                    };
+                };
+            }[];
+        };
         /** @enum {string} */
         RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
@@ -4342,7 +4653,7 @@ export interface components {
             partial?: components["schemas"]["Partial"];
         };
         /** @enum {string} */
-        TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay" | "invitation";
+        TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay" | "invitation" | "questionnaire";
         PortalTodo: {
             kind: components["schemas"]["TodoKind"];
             /**
@@ -4570,14 +4881,6 @@ export interface components {
         };
         PortalProposalPage: {
             items: components["schemas"]["PortalProposal"][];
-        };
-        SignResult: {
-            /**
-             * Format: uri
-             * @description Where the e-signature provider continues, when the signature is not done in the page
-             */
-            signUrl?: string;
-            status?: components["schemas"]["Status"];
         };
         MeetingRequest: {
             /** Format: date-time */
@@ -6358,6 +6661,121 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmPublicPageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPublicPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmUpdatePublicPageSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmPublicPageUpdate"];
+            };
+        };
+        responses: {
+            /** @description The page after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPublicPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `record_changed` (another version) or `slug_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmIndividualProposal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The tax year the proposal is for */
+                    year: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft proposal (a record envelope of type `proposal`) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
@@ -10287,6 +10705,196 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    portalJourney: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journey */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalJourney"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    portalListPoas: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The powers of attorney */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPoaPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalNewsConsent: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Her last decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsConsent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalDecideNewsConsent: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "given" | "withdrawn";
+                };
+            };
+        };
+        responses: {
+            /** @description Her last decision after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsConsent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalSentNotifications: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string;
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sent notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSentNotices"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    portalNoticeCatalogue: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalNoticeCatalogue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+        };
+    };
     portalBranding: {
         parameters: {
             query?: never;
@@ -10695,22 +11303,45 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description She ticked that she gives the power of attorney
+                     * @constant
+                     */
+                    consent: true;
+                    /** @description The name typed as the signature */
+                    signerName: string;
+                    /** @description The `contentHash` she read */
+                    contentHash: string;
+                };
+            };
+        };
         responses: {
-            /** @description Signature started or done */
+            /** @description The signed power of attorney */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignResult"];
+                    "application/json": components["schemas"]["PortalPoa"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
+            /** @description `content_changed` (the text changed since she read it) or `transition_not_allowed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

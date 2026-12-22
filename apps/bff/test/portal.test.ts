@@ -762,7 +762,6 @@ describe('portal routes: entities, account, not offered (AX13 slice B)', () => {
     const account = await ctx.app.inject({ url: '/api/portal/v1/account', headers: { cookie } });
     expect(account.json()).toEqual({ contactId: CONTACT });
     for (const [method, url] of [
-      ['POST', `/api/portal/v1/poas/${JOB}/sign`],
       ['GET', '/api/portal/v1/meetings'],
       ['POST', '/api/portal/v1/colleagues'],
       ['POST', '/api/portal/v1/changes'],

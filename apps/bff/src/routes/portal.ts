@@ -65,7 +65,6 @@ function sendOutcome<T>(req: FastifyRequest, reply: FastifyReply, outcome: Porta
 
 /** Operations no service offers to portal contacts yet (bff-firm.yaml: 501 `not_implemented`). */
 const NOT_OFFERED = [
-  ['POST', '/api/portal/v1/poas/:id/sign'],
   ['GET', '/api/portal/v1/meetings'],
   ['POST', '/api/portal/v1/meetings'],
   ['POST', '/api/portal/v1/meetings/:id/transitions'],
