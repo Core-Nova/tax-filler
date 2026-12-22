@@ -376,13 +376,22 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
     firmPatch(
       'practice',
       'practice',
-      [...common, replaceOp('/data/PRACTICE_IDENTITY_URL', firmUrl(app, 'identity', 8081))],
+      [
+        ...common,
+        replaceOp('/data/PRACTICE_IDENTITY_URL', firmUrl(app, 'identity', 8081)),
+        replaceOp('/data/PRACTICE_TOKEN_URI', `${firmUrl(app, 'identity', 8081)}/oauth2/token`),
+      ],
       pg,
     ),
     firmPatch(
       'work',
       'work',
-      [...common, replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`)],
+      [
+        ...common,
+        replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+        replaceOp('/data/FILING_URL', firmUrl(app, 'filing', 8084)),
+        replaceOp('/data/WORK_TOKEN_URL', `${firmUrl(app, 'identity', 8081)}/oauth2/token`),
+      ],
       pg,
     ),
     firmPatch(
@@ -1083,6 +1092,9 @@ DOCUMENT_SERVICE_CLIENT_SECRET=CHANGE_ME
 # client credentials secret of taxfiller-practice-service (AF56, scope signups:read): identity and practice-service read the same
 # key; optional (absent: the client is not registered and sign-ups from a firm's public page do not become prospects)
 PRACTICE_SERVICE_CLIENT_SECRET=CHANGE_ME
+# client credentials secret of taxfiller-work-service (AF58, scope documents:required): identity and work-service read the same
+# key; optional (absent: the client is not registered and the return's document requests are not synced from filing)
+WORK_SERVICE_CLIENT_SECRET=CHANGE_ME
 IDENTITY_MFA_KEY=CHANGE_ME
 # identity signing-key encryption (KEK): base64 of 32 bytes; losing or changing it makes the stored signing keys unreadable (see identity-service README)
 IDENTITY_SIGNING_KEK=CHANGE_ME_B64_32

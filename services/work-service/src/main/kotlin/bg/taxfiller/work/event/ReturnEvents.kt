@@ -11,7 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.scheduling.annotation.Scheduled
 
 /**
- * The individual client's return (AF58-AF60): filing-service's `case.created`, `case.answered`, `case.status_changed`,
+ * The individual client's return (AF58-AF60): filing-service's `case.created`, `case.answers_changed`, `case.status_changed`,
  * `case.awaiting_approval` and `case.approved` (stream FILING), and practice's `practice.client.status_changed.v1`. A
  * payload that cannot be read throws, so the consumer retries and finally gives up with a log line naming the subject only.
  */
@@ -23,7 +23,7 @@ class ReturnEventsListener(
 ) {
     fun onCaseCreated(event: Event) = cases.created(read(event))
 
-    fun onCaseAnswered(event: Event) = cases.answered(read(event))
+    fun onCaseAnswersChanged(event: Event) = cases.answersChanged(read(event))
 
     fun onCaseStatusChanged(event: Event) = cases.statusChanged(read(event))
 

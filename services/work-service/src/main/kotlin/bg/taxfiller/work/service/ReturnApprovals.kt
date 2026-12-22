@@ -1,7 +1,11 @@
 package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.CaseEvents
+import bg.taxfiller.records.HistoryKind
+import bg.taxfiller.records.HistoryLine
+import bg.taxfiller.records.RecordRef
 import bg.taxfiller.work.dto.FilingCaseEvent
+import bg.taxfiller.work.model.Actor
 import bg.taxfiller.work.model.ApprovalKind
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.FeatureFlags
@@ -22,7 +26,8 @@ data class ReturnApprovalPorts(
 /**
  * work-service follows the legal approval, which is filing-service's (AF60, flag `portal.journey`, read per firm):
  * `case.awaiting_approval` for a case with a job moves the job to client_approval (from waiting, in progress or review),
- * which opens the client approval with the case (`work.approval.requested.v1` with `caseId`, the existing notice);
+ * which opens the client approval with the case unless one is already waiting (an approval the firm opened by hand is
+ * reused and gets the case) (`work.approval.requested.v1` with `caseId`, the existing notice);
  * `case.approved` answers that approval `approved` on behalf of the case's actor (the client, in person in filing) and
  * moves the job to ready_to_file. Each event once per firm; a case without a job, or a job already past that step,
  * changes nothing.
@@ -37,6 +42,8 @@ class ReturnApprovals(
 
     fun awaitingApproval(event: FilingCaseEvent) {
         handle(event, CaseEvents.AWAITING_APPROVAL) { firmId, job ->
+            val waiting = waitingApproval(firmId, job)
+            if (waiting != null) stampCase(waiting, event.caseId)
             if (job.status in BEFORE_APPROVAL) {
                 ports.transitions.moveIn(JobKind, Caller.system(firmId), job, MoveCommand(JobKind.CLIENT_APPROVAL, emptyMap(), null))
             }
@@ -46,12 +53,7 @@ class ReturnApprovals(
     fun approved(event: FilingCaseEvent) {
         handle(event, CaseEvents.APPROVED) { firmId, job ->
             val caller = event.actorId?.let { Caller.systemFor(firmId, it) } ?: Caller.system(firmId)
-            val waiting =
-                store.reader
-                    .withField(RecordTables.APPROVAL, firmId, ApprovalKind.JOB_ID, job.id.toString())
-                    .firstOrNull { it.status == ApprovalKind.SENT }
-                    ?.let { store.reader.findForUpdate(RecordTables.APPROVAL, firmId, it.id) }
-                    ?.let(store.rows::toModel)
+            val waiting = waitingApproval(firmId, job)
             if (waiting != null) {
                 ports.answers.approveFromCase(caller, waiting)
             } else if (job.status == JobKind.CLIENT_APPROVAL) {
@@ -72,6 +74,34 @@ class ReturnApprovals(
                 jobOf(firmId, event.caseId)?.let { work(firmId, it) }
             }
         }
+    }
+
+    /** The approval of [job] waiting for the client (`sent`), locked; one the firm opened by hand counts too. */
+    private fun waitingApproval(
+        firmId: UUID,
+        job: StoredRecord,
+    ): StoredRecord? =
+        store.reader
+            .withField(RecordTables.APPROVAL, firmId, ApprovalKind.JOB_ID, job.id.toString())
+            .firstOrNull { it.status == ApprovalKind.SENT }
+            ?.let { store.reader.findForUpdate(RecordTables.APPROVAL, firmId, it.id) }
+            ?.let(store.rows::toModel)
+
+    /**
+     * A waiting approval the firm opened by hand is the return's approval: it gets the case (a history line naming
+     * `caseId`), so no second one is opened (the job's move sees one waiting).
+     */
+    private fun stampCase(
+        approval: StoredRecord,
+        caseId: UUID,
+    ) {
+        if (approval.data.hasNonNull(ApprovalKind.CASE_ID)) return
+        val now = clock.instant()
+        val data = approval.data.deepCopy().put(ApprovalKind.CASE_ID, caseId.toString())
+        val updated = approval.copy(version = approval.version + 1, data = data, updatedAt = now)
+        store.writer.update(RecordTables.APPROVAL, store.rows.toRow(updated))
+        val line = HistoryLine(now, Actor.SYSTEM_ID, HistoryKind.EDITED, changes = listOf(ApprovalKind.CASE_ID))
+        store.activity.add(RecordRef(approval.firmId, ApprovalKind.type, approval.id), line)
     }
 
     private fun jobOf(

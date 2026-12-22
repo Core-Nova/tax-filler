@@ -16,6 +16,8 @@ data:
   IDENTITY_ISSUER: https://taxfiller.localhost
   # identity-service makes and mails the portal invitations, called with the member's token
   PRACTICE_IDENTITY_URL: http://identity-service.taxfiller.svc:8081
+  # AF56: the token endpoint of practice-service's own client (scope signups:read)
+  PRACTICE_TOKEN_URI: http://identity-service.taxfiller.svc:8081/oauth2/token
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -58,6 +60,13 @@ spec:
                 { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_PRACTICE_SERVICE } }
             - name: PRACTICE_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # AF56, P06: the same value as identity-service's (client taxfiller-practice-service); absent, no sign-up is read
+            - name: PRACTICE_SERVICE_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: PRACTICE_SERVICE_CLIENT_SECRET, optional: true },
+                }
             # the e-signature callback key; while the secret is absent every provider callback is refused (401)
             - name: PRACTICE_ESIGN_CALLBACK_SECRET
               valueFrom:

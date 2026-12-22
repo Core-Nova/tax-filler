@@ -26,7 +26,8 @@ data class ReturnCasePorts(
  * filing-service's case events for a firm's client's return (AF58, AF59). `case.created` with `firmId` and
  * `firmClientId` records the case in `client_case` (once per event), gives a personal return job of the same client
  * group and year that has no case yet its `caseId` (flag `portal.journey`) and schedules the return's sync.
- * `case.answered` (no firm in the event: the firm is looked up from `client_case`) schedules the sync after the debounce.
+ * `case.answers_changed` (every saved answer of a firm client's case; `case.answered` is only a case's first answer, so it
+ * is not consumed) schedules the sync after the debounce; an event without `firmId` has its firm looked up in `client_case`.
  * `case.status_changed` locks the case's lines from `awaiting_client_approval` on ([CaseStatuses.LOCKED]) and a move
  * back unlocks them and syncs again. A case no firm knows, or a firm with `firm.work` off, changes nothing.
  */
@@ -53,8 +54,8 @@ class ReturnCaseEvents(
         }
     }
 
-    fun answered(event: FilingCaseEvent) {
-        val firmId = transactions.withoutFirm { ports.cases.firmOf(event.caseId) } ?: return
+    fun answersChanged(event: FilingCaseEvent) {
+        val firmId = event.firmId ?: transactions.withoutFirm { ports.cases.firmOf(event.caseId) } ?: return
         if (!work(firmId)) return
         transactions.inFirm(firmId) { ports.sync.scheduleDebounced(firmId, event.caseId) }
     }

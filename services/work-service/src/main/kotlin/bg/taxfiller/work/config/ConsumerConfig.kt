@@ -154,7 +154,7 @@ class EventConsumerConfig {
         val filing = CaseEvents.streamSpec
         return listOf(
             runner(props, filing, "work-filing-case-created", CaseEvents.CREATED, returns::onCaseCreated),
-            runner(props, filing, "work-filing-case-answered", CaseEvents.ANSWERED, returns::onCaseAnswered),
+            runner(props, filing, "work-filing-case-answers-changed", CASE_ANSWERS_CHANGED, returns::onCaseAnswersChanged),
             runner(props, filing, "work-filing-case-status-changed", CASE_STATUS_CHANGED, returns::onCaseStatusChanged),
             runner(props, filing, "work-filing-case-awaiting-approval", CaseEvents.AWAITING_APPROVAL, returns::onCaseAwaitingApproval),
             runner(props, filing, "work-filing-case-approved", CaseEvents.APPROVED, returns::onCaseApproved),
@@ -180,5 +180,8 @@ class EventConsumerConfig {
     private companion object {
         /** filing-service's `case.status_changed` (libs/messaging names no constant for it). */
         const val CASE_STATUS_CHANGED = "case.status_changed"
+
+        /** filing-service's `case.answers_changed` (AF58): every saved answer of a firm client's case. */
+        const val CASE_ANSWERS_CHANGED = "case.answers_changed"
     }
 }

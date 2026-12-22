@@ -15,6 +15,9 @@ data:
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   IDENTITY_ISSUER: https://taxfiller.localhost
   TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
+  # AF58: filing's required documents of a firm client's case, with work-service's own token from identity
+  FILING_URL: http://filing-service.taxfiller.svc:8084
+  WORK_TOKEN_URL: http://identity-service.taxfiller.svc:8081/oauth2/token
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -57,6 +60,13 @@ spec:
                 { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_WORK_SERVICE } }
             - name: WORK_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # AF58, P06: the same value as identity-service's (client taxfiller-work-service); absent, the return's sync waits
+            - name: WORK_SERVICE_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: WORK_SERVICE_CLIENT_SECRET, optional: true },
+                }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

@@ -162,7 +162,7 @@ class ReturnDocumentsTest : ReturnTestBase() {
         caseCreated(firm, someone(), caseId)
         syncNow()
         requires(caseId, "employer_cert" to 1)
-        returns.onCaseAnswered(event("case.answered", caseEvent(caseId, null)))
+        returns.onCaseAnswersChanged(event("case.answers_changed", caseEvent(caseId, firm)))
         syncNow()
         returnRequest(firm, caseId).shouldBeNull()
         val due =
@@ -175,5 +175,24 @@ class ReturnDocumentsTest : ReturnTestBase() {
                     .toInstant()
             }
         (due.epochSecond - TEST_NOW.epochSecond) shouldBe 60L
+    }
+
+    @Test
+    fun `every later answer schedules the sync again, and an event without its firm finds it`() {
+        val firm = newFirm()
+        val caseId = someone()
+        requires(caseId)
+        caseCreated(firm, someone(), caseId)
+        syncNow()
+        returns.onCaseAnswersChanged(event("case.answers_changed", caseEvent(caseId, null)))
+        returns.onCaseAnswersChanged(event("case.answers_changed", caseEvent(caseId, firm)))
+        inFirm(firm) {
+            jdbc
+                .sql("select count(*) from return_sync where case_id = cast(? as uuid)")
+                .param(caseId)
+                .query(Int::class.java)
+                .single()
+        } shouldBe 1
+        returns.onCaseAnswersChanged(event("case.answers_changed", caseEvent(someone(), null)))
     }
 }

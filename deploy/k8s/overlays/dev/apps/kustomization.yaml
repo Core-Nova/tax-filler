@@ -400,6 +400,11 @@ patches:
           "op": "replace",
           "path": "/data/PRACTICE_IDENTITY_URL",
           "value": "http://identity-service.taxfiller-dev.svc:8081"
+        },
+        {
+          "op": "replace",
+          "path": "/data/PRACTICE_TOKEN_URI",
+          "value": "http://identity-service.taxfiller-dev.svc:8081/oauth2/token"
         }
       ]
   - target: { kind: ConfigMap, name: work-service-config }
@@ -429,6 +434,16 @@ patches:
           "op": "replace",
           "path": "/data/TAX_ENGINE_URL",
           "value": "http://tax-engine.taxfiller-dev.svc:8083"
+        },
+        {
+          "op": "replace",
+          "path": "/data/FILING_URL",
+          "value": "http://filing-service.taxfiller-dev.svc:8084"
+        },
+        {
+          "op": "replace",
+          "path": "/data/WORK_TOKEN_URL",
+          "value": "http://identity-service.taxfiller-dev.svc:8081/oauth2/token"
         }
       ]
   - target: { kind: ConfigMap, name: conversation-service-config }

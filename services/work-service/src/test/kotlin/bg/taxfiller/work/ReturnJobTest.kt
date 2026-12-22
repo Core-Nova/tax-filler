@@ -169,4 +169,46 @@ class ReturnJobTest : ReturnTestBase() {
         returns.onCaseApproved(event("case.approved", caseEvent(someone(), firm, mapOf("taxpayerId" to someone(), "version" to 1))))
         outboxWhere("work.approval.answered.v1", "firmId", firm).shouldBeEmpty()
     }
+
+    @Test
+    fun `an approval the firm opened by hand is reused, not doubled`() {
+        val firm = newFirm()
+        val client = someone()
+        clientStatus(firm, client, "prospect", "client")
+        val caseId = caseCreated(firm, client)
+        signed(firm, client)
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        var job = jobsOf(firm, client).single()
+        val jobId = job["id"].asText()
+        val edit = mapOf("preparerId" to preparer.sub, "reviewerId" to reviewer.sub)
+        patch("jobs/$jobId", partner(firm), "\"${job["version"].asInt()}\"", edit).status shouldBe 200
+        var step = get("jobs/$jobId", preparer)
+        step = move("jobs/$jobId", preparer, step.ifMatch(), "in_progress").also { it.status shouldBe 200 }
+        move("jobs/$jobId", preparer, step.ifMatch(), "review").status shouldBe 200
+        val byHand = create("approvals", reviewer, mapOf("jobId" to jobId, "clientId" to client, "title" to "Example approval"))
+        byHand.status shouldBe 201
+        jobsOf(firm, client).single()["status"]["key"].asText() shouldBe "client_approval"
+
+        returns.onCaseAwaitingApproval(
+            event(
+                "case.awaiting_approval",
+                caseEvent(
+                    caseId,
+                    firm,
+                    mapOf(
+                        "taxpayerId" to someone(),
+                        "version" to 4,
+                    ),
+                ),
+            ),
+        )
+        val approvals = get("approvals?job=$jobId", reviewer).body!!["items"].toList()
+        approvals shouldHaveSize 1
+        approvals.single()["data"]["caseId"].asText() shouldBe caseId
+
+        returns.onCaseApproved(event("case.approved", caseEvent(caseId, firm, mapOf("taxpayerId" to someone(), "version" to 4))))
+        get("approvals/${byHand.id}", reviewer).body!!["status"]["key"].asText() shouldBe "approved"
+        jobsOf(firm, client).single()["status"]["key"].asText() shouldBe "ready_to_file"
+    }
 }
