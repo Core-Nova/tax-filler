@@ -72,10 +72,28 @@ class ApprovalAnswerService(
                 )
             }
             val updated = store(caller, current, to, context)
-            ports.events.approvalAnswered(caller.eventActorId, ClientRecordFacts(caller.firmId, current.id, current.clientId), to)
+            val facts = ClientRecordFacts(caller.firmId, current.id, current.clientId, uuidIn(current.data, ApprovalKind.CASE_ID))
+            ports.events.approvalAnswered(caller.eventActorId, facts, to)
             if (to == ApprovalKind.APPROVED) moveJob(caller, uuidIn(current.data, ApprovalKind.JOB_ID)!!)
             views.view(ApprovalKind, caller, updated)
         }
+
+    /**
+     * AF60: the client approved the return in filing-service (`case.approved`, in person there): [approval], still
+     * waiting, is answered `approved` as the system on her behalf ([caller] is `systemFor` the case's actor) and its job
+     * moves to ready_to_file. Call inside the firm's transaction; nothing for an approval no longer waiting.
+     */
+    fun approveFromCase(
+        caller: Caller,
+        approval: StoredRecord,
+    ) {
+        if (approval.status != ApprovalKind.SENT) return
+        val context = TransitionContext(caller, approval, emptyMap())
+        val updated = store(caller, approval, ApprovalKind.APPROVED, context)
+        val facts = ClientRecordFacts(caller.firmId, approval.id, approval.clientId!!, uuidIn(approval.data, ApprovalKind.CASE_ID))
+        ports.events.approvalAnswered(caller.eventActorId, facts, ApprovalKind.APPROVED)
+        uuidIn(updated.data, ApprovalKind.JOB_ID)?.let { moveJob(caller, it) }
+    }
 
     private fun store(
         caller: Caller,

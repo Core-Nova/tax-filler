@@ -70,6 +70,21 @@ fun interface FeatureFlags {
          * compliance calendar; off, the `/v1/job-templates` routes answer 404.
          */
         const val RECURRING_WORK = "firm.recurring_work"
+
+        /**
+         * The return's documents (AF58): one document request per firm client's return, synced from filing's required
+         * list, the line states and their routes, and the reminders that follow them; off, requests work as before.
+         */
+        const val RETURN_DOCUMENTS = "portal.return_documents"
+
+        /**
+         * The individual client's journey (AF59, AF60): a personal return job's due date and case, the AML hold, the job
+         * following filing's approval events, the "return filed" notice and `GET /v1/portal/returns`; off, none of it.
+         */
+        const val JOURNEY = "portal.journey"
+
+        /** practice-service's AML gate (AX09); read here to make a personal return job of a prospect held (AF59). */
+        const val AML_REQUIRED = "firm.aml_required"
     }
 }
 

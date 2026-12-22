@@ -7,6 +7,7 @@ import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.work.event.JobFacts
 import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.JobKind
+import bg.taxfiller.work.model.JobOnHoldException
 import bg.taxfiller.work.model.RecordChange
 import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.model.StoredChecklist
@@ -33,6 +34,8 @@ data class JobDependants(
     val checklists: ChecklistStore,
     val approvals: ApprovalLinks,
     val holds: BillingHolds,
+    /** AF60: the "return filed" notice to the client's contacts ([ReturnFiledNotice.NONE]: none). */
+    val filed: ReturnFiledNotice = ReturnFiledNotice.NONE,
 )
 
 /**
@@ -83,6 +86,9 @@ class JobRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
+        if (move.to == JobKind.IN_PROGRESS && context.record.status == JobKind.WAITING && !data.path(JobKind.HOLDS).isEmpty) {
+            throw JobOnHoldException()
+        }
         when (move.to) {
             JobKind.REVIEW -> {
                 inputUuid(context, JobKind.REVIEWER_ID)?.let { data.put(JobKind.REVIEWER_ID, it.toString()) }
@@ -113,6 +119,7 @@ class JobRules(
             if (after.status == JobKind.CLIENT_APPROVAL && !dependants.approvals.waiting(after.firmId, after.id)) {
                 dependants.approvals.openFor(change.caller, after)
             }
+            if (after.status == JobKind.FILED) dependants.filed.filed(change.caller, after)
         }
         val members = membersOf(after)
         if (members.isNotEmpty() && (before == null || membersOf(before) != members)) {
@@ -191,6 +198,7 @@ class JobRules(
                 .path(BUDGET_HOURS)
                 .takeIf { it.isNumber }
                 ?.decimalValue(),
+            uuidIn(job.data, JobKind.CASE_ID),
         )
 
     private fun textOf(

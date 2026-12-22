@@ -11,7 +11,9 @@ import bg.taxfiller.work.service.PortalRequestService
 import bg.taxfiller.work.service.RecordCore
 import bg.taxfiller.work.service.ReminderCadence
 import bg.taxfiller.work.service.RequestItemService
+import bg.taxfiller.work.service.RequestLineService
 import bg.taxfiller.work.service.RequestReminderService
+import bg.taxfiller.work.service.ReturnReminderPorts
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -25,15 +27,17 @@ class RequestReminderConfig {
     fun requestReminderStore(jdbc: JdbcClient): RequestReminderStore = JdbcRequestReminderStore(jdbc)
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun requestReminderService(
         core: RecordCore,
         store: RequestReminderStore,
         items: RequestItemService,
         flags: FeatureFlags,
         props: WorkProperties,
+        lines: RequestLineService,
     ): RequestReminderService {
         val cadence = ReminderCadence(props.requestReminders.days, props.requestReminders.repeatDays, props.requestReminders.max)
-        return RequestReminderService(core, store, items, flags, cadence)
+        return RequestReminderService(core, store, items, flags, cadence, ReturnReminderPorts(lines, props.returns.missingEveryDays))
     }
 
     @Bean

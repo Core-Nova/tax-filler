@@ -422,6 +422,53 @@ freed (`SlotKind.bookings`, `SlotBookings`) and a time entry following its week 
 these machines is a bug: `RecordKindsTest` tries every pair of statuses through the machines against the served moves and
 checks every status is reached from the initial one. The BFF's Workflows page reads it.
 
+## The individual client's return (AF58, AF59, AF60)
+
+Design: `docs/superpowers/specs/2026-12-21-individual-journey-design.md` ("work-service: the return's document request
+and job"). Flags (per firm): `portal.return_documents` (return requests, the sync, line states and their routes, the
+reminders that follow them) and `portal.journey` (the personal return job's plan, following filing's approval, the
+"return filed" notice, `GET /v1/portal/returns`); `firm.aml_required` (practice's gate) is read for the AML hold.
+
+- **Projections** (V27): `client_case` (filing's `case.created` with `firmId` and `firmClientId`; `locked` from
+  `case.status_changed`, locked from `awaiting_client_approval` on; `case.answered` names no firm, so its firm is looked
+  up through the select-only policy `app.case_lookup`), `return_sync` (the sync queue; the sweep reads it through
+  `app.return_sync_sweep`), `client_status` (practice's `practice.client.status_changed.v1`). `ReturnCaseEvents`,
+  `ReturnHolds`.
+- **Sync** (`ReturnRequestSync`, pure step `ReturnLinePlan`): one request per firm, client group and case (`kind:
+return`, `caseId`, unique index), made when filing first requires a line. Lines are keyed by `(docType, copy)`; a new
+  pair is `needed` (or `not_available_yet` when the pack's `availableFrom` is later), a pair no longer required is
+  `withdrawn` (a sent file stays on it), a pair required again is `needed` or `sent`. Only `source: rules` lines are
+  touched; a line the firm adds has no source. Nothing changes while the case is locked; a cancelled request is left
+  alone. Triggers: `case.created`, `case.answered` (debounced `returns.sync-debounce-seconds`), the case unlocked, the
+  personal return job made. filing is read with work-service's own token (`HttpRequiredDocuments`, scope
+  `documents:required`, call map `work-filing-required-documents`); a failure keeps the row and doubles the wait up to
+  `sync-retry-max-seconds`. The sweep (`ReturnSyncScheduler`) runs with `automations.sweep-enabled`.
+- **Line states** (`RequestLines.kt`, `RequestLineService`): `needed`, `not_available_yet`, `dont_have`, `sent`,
+  `accepted`, `rejected`, `withdrawn`; a line stored before AF58 reads as `sent` or `needed` from `received`. Client
+  routes `/v1/portal/requests/{id}/items/{itemId}/dont-have|later|reopen` (`portal.upload` on the request's client
+  group and entity; `later` at most 12 months ahead, 400 `until_too_far`), firm routes
+  `/v1/requests/{id}/items/{itemId}/accept|reject|reopen` (`job.write`), all with `If-Match`. An upload moves a line to
+  `sent` (also from `rejected`); `reject` stores `rejectReason` {code, note} (shown to her, never in a notice) and sends
+  `work.request.item_rejected`. The request is complete when every required line is `sent`, `accepted`, `dont_have` or
+  `withdrawn`. Every move writes `work.request.item_changed.v1` (ids and codes, reason `upload|client|firm|sync|sweep`).
+- **Reminders** (`RequestReminderService`): with `portal.return_documents` on, a `not_available_yet` line whose day
+  has come is `needed` again and the contacts get `work.request.item_available`; only a request with a required
+  `needed` or `rejected` line is reminded; a return's request gets `work.request.missing` every
+  `returns.missing-every-days` days from `sentOn` instead of the AF09 cadence.
+- **Job** (`PersonalReturnPlanner`, a port of `JobFactory`): a signed engagement of `returns.service-key` is due on the
+  pack's `returns.due-rule` date for its year (tax-engine with the service's own token, scope `deadlines:read`; none:
+  no due date), carries the year's case and is held (`holds: [aml]`, `start` is 409 `job_on_hold`) when
+  `firm.aml_required` is on and the client group is not a `client` in `client_status`; `to: client` clears the hold.
+- **Approval** (`ReturnApprovals`): `case.awaiting_approval` moves the case's job to client_approval (system move
+  `await-client` from waiting or in progress, `request-approval` from review), which opens the approval with `caseId`;
+  `case.approved` answers it `approved` for the case's actor and moves the job to ready_to_file. Filing the job
+  (`file`, NRA number on the job) sends `work.return.filed` to the contacts with `approve` (`PortalReturnFiledNotice`).
+  `caseId` rides on `work.request.sent.v1`, `work.approval.*.v1` and `work.job.status_changed.v1`.
+- **Portal** `GET /v1/portal/returns?client=` (`portal.read`, any portal access to the group): one item per job with a
+  case: status `preparing|awaiting_approval|approved|filed`, due, NRA number and time, waiting approval, holds.
+- Tests: `ReturnDocumentsTest`, `ReturnLinesTest`, `ReturnJobTest`, `ReturnFlagOffTest` (filing faked by
+  `FakeRequiredDocuments`, tax-engine by `FakeDeadlineSource`).
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

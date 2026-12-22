@@ -3,6 +3,9 @@ package bg.taxfiller.work
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import bg.taxfiller.work.model.DeadlineSource
+import bg.taxfiller.work.model.RequiredDocumentsSource
+import bg.taxfiller.work.model.RequiredDocumentsUnavailableException
+import bg.taxfiller.work.model.RequiredLine
 import bg.taxfiller.work.model.RuleDeadline
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -77,6 +80,21 @@ class FakeDeadlineSource : DeadlineSource {
     }
 }
 
+/**
+ * Stands in for filing-service's required documents of a case (AF58): what a test sets per case (none by default);
+ * [down] makes every read fail as an outage would.
+ */
+class FakeRequiredDocuments : RequiredDocumentsSource {
+    val byCase = ConcurrentHashMap<UUID, List<RequiredLine>>()
+
+    @Volatile var down = false
+
+    override fun required(caseId: UUID): List<RequiredLine> {
+        if (down) throw RequiredDocumentsUnavailableException("test_down")
+        return byCase[caseId].orEmpty()
+    }
+}
+
 /** The time every test lives in: a fixed mid-day in June, the same result at any hour and on any date. */
 val TEST_NOW: Instant = Instant.parse("2026-06-15T09:00:00Z")
 val FIXED_CLOCK: Clock = Clock.fixed(TEST_NOW, ZoneOffset.UTC)
@@ -110,6 +128,10 @@ class TestBeans {
     @Bean
     @Primary
     fun fakeDeadlineSource(): FakeDeadlineSource = FakeDeadlineSource()
+
+    @Bean
+    @Primary
+    fun fakeRequiredDocuments(): FakeRequiredDocuments = FakeRequiredDocuments()
 }
 
 /** Synthetic ids only: a random UUID, never a real identifier. */

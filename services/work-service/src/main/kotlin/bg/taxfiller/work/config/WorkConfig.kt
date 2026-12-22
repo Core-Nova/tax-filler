@@ -39,9 +39,11 @@ import bg.taxfiller.work.service.JobHolds
 import bg.taxfiller.work.service.JobInvoicing
 import bg.taxfiller.work.service.JobRules
 import bg.taxfiller.work.service.JobSearchFeedRules
+import bg.taxfiller.work.service.LinePorts
 import bg.taxfiller.work.service.MeetingFeedRules
 import bg.taxfiller.work.service.MeetingRules
 import bg.taxfiller.work.service.NraLetterRules
+import bg.taxfiller.work.service.PortalRequestService
 import bg.taxfiller.work.service.RecordAccessService
 import bg.taxfiller.work.service.RecordCommandService
 import bg.taxfiller.work.service.RecordCore
@@ -52,9 +54,14 @@ import bg.taxfiller.work.service.RecordRulesRegistry
 import bg.taxfiller.work.service.RecordStore
 import bg.taxfiller.work.service.RecordTransitionService
 import bg.taxfiller.work.service.RecordViews
+import bg.taxfiller.work.service.RequestItemPorts
 import bg.taxfiller.work.service.RequestItemService
 import bg.taxfiller.work.service.RequestJobLinks
+import bg.taxfiller.work.service.RequestLineService
 import bg.taxfiller.work.service.RequestRules
+import bg.taxfiller.work.service.RequestWriter
+import bg.taxfiller.work.service.ReturnFiledNotice
+import bg.taxfiller.work.service.ReturnJobPlanner
 import bg.taxfiller.work.service.SlotBookings
 import bg.taxfiller.work.service.SlotRules
 import bg.taxfiller.work.service.TaskFactory
@@ -91,7 +98,8 @@ class WorkConfig {
         checklists: ChecklistStore,
         @Lazy approvals: ApprovalLinks,
         holds: BillingHolds,
-    ): JobDependants = JobDependants(store, checklists, approvals, holds)
+        filed: ReturnFiledNotice,
+    ): JobDependants = JobDependants(store, checklists, approvals, holds, filed)
 
     /** The currency of each year's money (CY06), from `taxfiller.work.currency-since`. */
     @Bean
@@ -184,13 +192,31 @@ class WorkConfig {
     ): ApprovalLinks = ApprovalLinkService(commands, transitions, store, json)
 
     @Bean
+    fun requestWriter(core: RecordCore): RequestWriter = RequestWriter(core)
+
+    @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun requestItemService(
         core: RecordCore,
+        writer: RequestWriter,
         portal: PortalDirectory,
         events: WorkEventRecorder,
         consumed: ConsumedEvents,
         flags: FeatureFlags,
-    ): RequestItemService = RequestItemService(core, portal, events, consumed, flags)
+    ): RequestItemService = RequestItemService(core, RequestItemPorts(writer, portal, events, consumed, flags))
+
+    /** AF58: a line's state moved by the client or the firm. */
+    @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
+    fun requestLineService(
+        core: RecordCore,
+        writer: RequestWriter,
+        portal: PortalDirectory,
+        portalView: PortalRequestService,
+        items: RequestItemService,
+        events: WorkEventRecorder,
+        flags: FeatureFlags,
+    ): RequestLineService = RequestLineService(core, LinePorts(writer, portal, portalView, items, events, flags))
 
     @Bean
     fun approvalAnswerService(
@@ -267,13 +293,15 @@ class WorkConfig {
 
     /** Handled events, flags and the automations a signed proposal is offered to. */
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun jobFactoryPorts(
         consumed: ConsumedEvents,
         flags: FeatureFlags,
         json: ObjectMapper,
         automations: AutomationEngine,
         routing: AbsenceRouting,
-    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations, routing)
+        returns: ReturnJobPlanner,
+    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations, routing, returns)
 
     /** Sends what the system assigns to a member who is away to their cover (AF05). */
     @Bean

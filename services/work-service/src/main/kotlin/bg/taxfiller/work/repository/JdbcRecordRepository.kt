@@ -215,9 +215,10 @@ class JdbcRecordRepository(
 
         /**
          * `data` fields [withField] may match: the job of a task, request, approval or time entry, a job's engagement, the
-         * member of a slot, time entry or timesheet, the entity of a deadline.
+         * member of a slot, time entry or timesheet, the entity of a deadline, (AF58-AF60) the return's case of a job,
+         * request or approval and a job's client group.
          */
-        val FIELDS = setOf("jobId", "engagementId", "memberId", "entityId")
+        val FIELDS = setOf("jobId", "engagementId", "memberId", "entityId", "caseId", "clientId")
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
         val SORTS =

@@ -1266,6 +1266,135 @@ paths:
           $ref: "#/components/responses/Conflict"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/items/{itemId}/accept:
+    post:
+      tags:
+        - requests
+      operationId: acceptRequestItem
+      summary: Accept the file of a line
+      description: "AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `sent` line becomes `accepted` (else 409 `transition_not_allowed`); writes `work.request.item_changed.v1` (reason `firm`)."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/items/{itemId}/reject:
+    post:
+      tags:
+        - requests
+      operationId: rejectRequestItem
+      summary: Send the file of a line back with a reason
+      description: "AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `sent` or `accepted` line becomes `rejected` with `rejectReason` {code, note}, shown to the client and never in a notice; the line is open again for a new upload (the rejected file stays in Documents). Sends `notify.requested` key `work.request.item_rejected` to the client group's contacts with `upload` (ids only) and writes `work.request.item_changed.v1` (reason `firm`)."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectInput"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/requests/{id}/items/{itemId}/reopen:
+    post:
+      tags:
+        - requests
+      operationId: reopenRequestItem
+      summary: Need a line again
+      description: "AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`); the request's status follows (a complete request is partial again)."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/requests/{id}/remind:
     post:
       tags:
@@ -1297,13 +1426,15 @@ paths:
         - requests
       operationId: listPortalRequests
       summary: The document requests a portal contact answers (AF09)
-      description: "Flag `firm.document_requests` (off: 404). Called by the BFF for a portal contact (`ws_roles:
+      description: "Flag `firm.document_requests` or (AF58) `portal.return_documents` (both off: 404). Called by the BFF for a portal contact (`ws_roles:
         [contact]`): the requests that went out (not cancelled) of the client groups the contact holds the `upload`
         right on, narrowed to the entities their access names (a request without entities is for the whole group),
         newest first, at most 100, each with its lines and `progress` {received, required}. A line carries the
         firm-file `kind` and `period` the upload is stored as. Files are uploaded line by line through document-service
         (`requestId` and `requestItemId`); `document.received` marks the line. A firm member or a contact without the
-        right gets an empty list."
+        right gets an empty list. AF58, with `portal.return_documents` on: each line carries its `state` and the return's
+        fields, a withdrawn line without a file is left out, the request its `version` (the `If-Match` of the line
+        routes), `kind` and `caseId`; with it off a return's request is not listed."
       x-permission: portal.upload
       responses:
         "200":
@@ -1312,6 +1443,175 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PortalRequestList"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/portal/requests/{id}/items/{itemId}/dont-have:
+    post:
+      tags:
+        - requests
+      operationId: portalRequestItemDontHave
+      summary: The client does not have a document
+      description: "AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `needed` line becomes `dont_have` with her optional note for the firm (`stateNote`, at most 500 characters; never in an event or a notice). Writes `work.request.item_changed.v1` (reason `client`)."
+      x-permission: portal.upload
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DontHaveInput"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalRequest"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/portal/requests/{id}/items/{itemId}/later:
+    post:
+      tags:
+        - requests
+      operationId: portalRequestItemLater
+      summary: The document comes later
+      description: "AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `needed` line becomes `not_available_yet` until `until` (after today, at most 12 months ahead: 400 `until_too_far`; stored as `availableFrom`). No reminder about the line before that day; on it the sweep makes it `needed` again and sends `work.request.item_available`."
+      x-permission: portal.upload
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LaterInput"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalRequest"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/portal/requests/{id}/items/{itemId}/reopen:
+    post:
+      tags:
+        - requests
+      operationId: portalRequestItemReopen
+      summary: The client takes back her answer
+      description: "AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`)."
+      x-permission: portal.upload
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalRequest"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "428":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/portal/returns:
+    get:
+      tags:
+        - requests
+      operationId: listPortalReturns
+      summary: The client group's personal returns (AF59, AF60)
+      description: "Flag `portal.journey` (off: 404). Called by the BFF for a portal contact with any access to `client`
+        (`portal.read`; another client group, or a member, gets 404; `client` missing is 400). One item per job that
+        carries a return's case (`caseId`), newest year first: the client-visible `status` (`preparing`,
+        `awaiting_approval`, `approved`, `filed`), the job's `due`, the NRA receipt number and time once filed, the
+        approval waiting for her and the job's `holds` (`aml`: the firm waits for its AML check before starting)."
+      x-permission: portal.read
+      parameters:
+        - name: client
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The returns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalReturnList"
+        "400":
+          $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
         "403":
@@ -5802,6 +6102,22 @@ components:
           description: >-
             Account id of the member who was away when the system gave this job to their cover (AF05). Set by the service
             only, and kept when the job is reassigned later. Left out when nobody was covered.
+        caseId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "AF59: the return's case (filing-service) of a personal return job; set by the service from `case.created`"
+        holds:
+          type: array
+          maxItems: 5
+          readOnly: true
+          items:
+            type: string
+            enum:
+              - aml
+          description: >-
+            AF59: why the job may not start yet (409 `job_on_hold` on `start`): `aml` while the client group is a prospect
+            and the firm requires an AML file; cleared when practice-service makes it a client. Left out when none.
     CommentInput:
       type: object
       properties:
@@ -6099,6 +6415,19 @@ components:
           format: date
           readOnly: true
           description: "AF09: the day the client was last reminded, by hand or scheduled; the client group is reminded once a day"
+        kind:
+          type: string
+          enum:
+            - return
+            - general
+          readOnly: true
+          description: "AF58: `return` for the one request of a firm client's return, made and kept in step by the service from
+            filing's required list (`work.request.missing` weekly instead of the AF09 cadence); absent is general"
+        caseId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "AF58: the return's case (filing-service)"
         items:
           type: array
           minItems: 1
@@ -6151,6 +6480,57 @@ components:
           type: string
           format: uuid
           readOnly: true
+        state:
+          type: string
+          enum:
+            - needed
+            - not_available_yet
+            - dont_have
+            - sent
+            - accepted
+            - rejected
+            - withdrawn
+          readOnly: true
+          description: "AF58 (flag `portal.return_documents`): the line's state; `received` stays true for `sent` and `accepted`.
+            A line stored before AF58 reads as `sent` when its file is in, else `needed`."
+        docType:
+          type: string
+          maxLength: 60
+          readOnly: true
+          description: "AF58: the rule pack's document type of a line the return's sync made; absent on a line the firm added"
+        copy:
+          type: integer
+          minimum: 1
+          readOnly: true
+          description: "AF58: which document of the type's `count` this is (employer 1, employer 2)"
+        source:
+          type: string
+          enum:
+            - rules
+            - firm
+          readOnly: true
+          description: "AF58: `rules` for a line the sync keeps in step with filing's list; the sync never touches any other line"
+        why:
+          $ref: "#/components/schemas/LocalText"
+        where:
+          $ref: "#/components/schemas/LocalText"
+        availableFrom:
+          type: string
+          format: date
+          readOnly: true
+          description: "AF58: from when the document exists (the pack's day, or the client's `later` day)"
+        stateNote:
+          type: string
+          maxLength: 500
+          readOnly: true
+          description: "AF58: the client's note with `dont_have`"
+        rejectReason:
+          $ref: "#/components/schemas/RejectReason"
+        portalKind:
+          type: string
+          maxLength: 40
+          readOnly: true
+          description: "AF58: the portal's display group of the document type (id, certificate, contract, statement, relief, other)"
     PortalRequestList:
       type: object
       required:
@@ -6201,6 +6581,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PortalRequestLine"
+        version:
+          type: integer
+          description: "AF58: the request's version, the `If-Match` of the line routes (with `portal.return_documents` on)"
+        kind:
+          type: string
+          enum:
+            - return
+            - general
+          description: "AF58: `return` for a return's request"
+        caseId:
+          type: string
+          format: uuid
+          description: "AF58: the return's case"
     PortalRequestLine:
       type: object
       required:
@@ -6224,6 +6617,153 @@ components:
           type: boolean
         received:
           type: boolean
+        state:
+          type: string
+          enum:
+            - needed
+            - not_available_yet
+            - dont_have
+            - sent
+            - accepted
+            - rejected
+            - withdrawn
+          description: "AF58 (flag `portal.return_documents`): the line's state; `received` stays true for `sent` and `accepted`.
+            A line stored before AF58 reads as `sent` when its file is in, else `needed`."
+        docType:
+          type: string
+          maxLength: 60
+          description: "AF58: the rule pack's document type of a line the return's sync made; absent on a line the firm added"
+        copy:
+          type: integer
+          minimum: 1
+          description: "AF58: which document of the type's `count` this is (employer 1, employer 2)"
+        source:
+          type: string
+          enum:
+            - rules
+            - firm
+          description: "AF58: `rules` for a line the sync keeps in step with filing's list; the sync never touches any other line"
+        why:
+          $ref: "#/components/schemas/LocalText"
+        where:
+          $ref: "#/components/schemas/LocalText"
+        availableFrom:
+          type: string
+          format: date
+          description: "AF58: from when the document exists (the pack's day, or the client's `later` day)"
+        stateNote:
+          type: string
+          maxLength: 500
+          description: "AF58: the client's note with `dont_have`"
+        rejectReason:
+          $ref: "#/components/schemas/RejectReason"
+        portalKind:
+          type: string
+          maxLength: 40
+          description: "AF58: the portal's display group of the document type (id, certificate, contract, statement, relief, other)"
+    LocalText:
+      type: object
+      description: "A rule pack text by language (`bg`, `en`), copied from the pack at the sync (AF58)"
+      additionalProperties:
+        type: string
+    RejectReason:
+      type: object
+      description: "AF58: why the firm sent a file back; shown to the client, never in a notice or an event"
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - unreadable
+            - wrong_document
+            - wrong_year
+            - incomplete
+            - other
+        note:
+          type: string
+          maxLength: 500
+    RejectInput:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - unreadable
+            - wrong_document
+            - wrong_year
+            - incomplete
+            - other
+        note:
+          type: string
+          maxLength: 500
+    DontHaveInput:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          description: Her note for the firm (why she does not have it)
+    LaterInput:
+      type: object
+      required:
+        - until
+      properties:
+        until:
+          type: string
+          format: date
+          description: The day the document will be available (after today, at most 12 months ahead)
+    PortalReturnList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalReturn"
+    PortalReturn:
+      type: object
+      required:
+        - jobId
+        - status
+        - holds
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+        status:
+          type: string
+          enum:
+            - preparing
+            - awaiting_approval
+            - approved
+            - filed
+        due:
+          type: string
+          format: date
+        nraNumber:
+          type: string
+        filedAt:
+          type: string
+          format: date-time
+        approvalId:
+          type: string
+          format: uuid
+          description: The approval waiting for her (`sent`), when there is one
+        holds:
+          type: array
+          items:
+            type: string
+            enum:
+              - aml
     ItemReceivedInput:
       type: object
       properties:
@@ -6370,6 +6910,11 @@ components:
         reminders:
           type: integer
           readOnly: true
+        caseId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "AF60: the return's case, on an approval opened when filing sent the return to the client"
     ApprovalAnswer:
       type: object
       required:

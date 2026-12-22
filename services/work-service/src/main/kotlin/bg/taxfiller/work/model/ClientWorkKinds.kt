@@ -25,6 +25,11 @@ object RequestKind : RecordKind {
     const val AUTO_REMINDERS = "autoReminders"
     const val LAST_REMINDER_ON = "lastReminderOn"
 
+    /** Server-kept (AF58): `return` for the one request of a return (synced from filing), else absent (general); its case. */
+    const val KIND = "kind"
+    const val KIND_RETURN = "return"
+    const val CASE_ID = "caseId"
+
     /** The statuses in which items may still arrive and the client is reminded. */
     val OPEN = setOf(SENT, VIEWED, PARTIAL)
 
@@ -32,7 +37,7 @@ object RequestKind : RecordKind {
     override val table = RecordTables.REQUEST
     override val initialStatus = SENT
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(REMINDERS, SENT_ON, AUTO_REMINDERS, LAST_REMINDER_ON)
+    override val readOnlyFields = setOf(REMINDERS, SENT_ON, AUTO_REMINDERS, LAST_REMINDER_ON, KIND, CASE_ID)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -53,6 +58,8 @@ object RequestKind : RecordKind {
             listOf(
                 Transition("receive", OPEN, PARTIAL, WorkPermissions.JOB_WRITE, automatic = ITEM_RECEIVED),
                 Transition("complete", OPEN, COMPLETE, WorkPermissions.JOB_WRITE, automatic = ITEM_RECEIVED),
+                // AF58: a line of a complete request is needed again (a file sent back, the sync's new line)
+                Transition("reopen-line", setOf(COMPLETE), PARTIAL, WorkPermissions.JOB_WRITE, automatic = ITEM_CHANGED),
             ),
             isSystem = { true },
         )
@@ -60,6 +67,7 @@ object RequestKind : RecordKind {
     override val otherMoves get() = listOf(receipts)
 
     private const val ITEM_RECEIVED = "request_item.received"
+    private const val ITEM_CHANGED = "request_item.changed"
 }
 
 /**
@@ -194,7 +202,9 @@ object ApprovalKind : RecordKind {
     override val table = RecordTables.APPROVAL
     override val initialStatus = SENT
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(QUESTION, ANSWERED_AT, REMINDERS)
+    const val CASE_ID = "caseId"
+
+    override val readOnlyFields = setOf(QUESTION, ANSWERED_AT, REMINDERS, CASE_ID)
 
     private val tones = mapOf(SENT to Tone.WARNING, APPROVED to Tone.SUCCESS, QUERY to Tone.DANGER)
 

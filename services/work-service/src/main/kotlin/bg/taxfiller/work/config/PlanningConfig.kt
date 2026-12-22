@@ -2,6 +2,7 @@ package bg.taxfiller.work.config
 
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.messaging.OutboxStore
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.work.client.TaxEngineDeadlineSource
 import bg.taxfiller.work.event.WorkEventRecorder
@@ -123,10 +124,21 @@ class PlanningConfig {
         props: WorkProperties,
     ): CapacityService = CapacityService(transactions, stores, planning, store, props.capacity.hoursPerDay)
 
-    /** tax-engine's rule packs (`GET /v1/{country}/{year}/deadlines`); tests replace it with a fake. */
+    /**
+     * tax-engine's rule packs (`GET /v1/{country}/{year}/deadlines`); tests replace it with a fake. Without a person's
+     * token (AF59: a personal return job made from an event) it asks with work-service's own client (scope
+     * `deadlines:read`), when a secret is configured.
+     */
     @Bean
-    fun deadlineSource(props: WorkProperties): DeadlineSource =
-        TaxEngineDeadlineSource(TaxEngineRestClient(RestClient.builder().baseUrl(props.engineUrl).build()), props.country)
+    fun deadlineSource(
+        props: WorkProperties,
+        clock: Clock,
+    ): DeadlineSource =
+        TaxEngineDeadlineSource(
+            TaxEngineRestClient(RestClient.builder().baseUrl(props.engineUrl).build()),
+            props.country,
+            ServiceClients.tokens(props.serviceClient, Scopes.DEADLINES_READ, clock),
+        )
 
     @Bean
     fun deadlineGeneratorPorts(

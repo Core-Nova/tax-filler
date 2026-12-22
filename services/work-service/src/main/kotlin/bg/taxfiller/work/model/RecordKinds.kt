@@ -1,6 +1,7 @@
 package bg.taxfiller.work.model
 
 import bg.taxfiller.messaging.BillingEvents
+import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.records.LockReason
 import bg.taxfiller.records.RecordLifecycle
 import bg.taxfiller.records.RecordLock
@@ -137,11 +138,20 @@ object JobKind : RecordKind {
     /** Set by the system on a job created while an overdue invoice holds its client group's new work (AX10). */
     const val BILLING_HOLD = "billingHold"
 
+    /** AF59 (system): the return's case of a personal return job, and why it may not start yet (`aml`). */
+    const val CASE_ID = "caseId"
+    const val HOLDS = "holds"
+    const val HOLD_AML = "aml"
+
+    /** AF60: the system's move when filing sends the return to the client (`case.awaiting_approval`). */
+    const val AWAIT_CLIENT = "await-client"
+
     override val type = "job"
     override val table = RecordTables.JOB
     override val initialStatus = WAITING
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD, RecordKind.COVERED_FOR)
+    override val readOnlyFields =
+        setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD, RecordKind.COVERED_FOR, CASE_ID, HOLDS)
     override val assigneeField = PREPARER_ID
 
     private val tones =
@@ -182,6 +192,13 @@ object JobKind : RecordKind {
                 Transition("file", setOf(READY), FILED, WorkPermissions.JOB_FILE, listOf(NRA_NUMBER, FILED_AT)),
                 Transition("reopen", setOf(READY), REVIEW, WorkPermissions.JOB_FILE),
                 Transition(INVOICE, setOf(FILED), INVOICED, WorkPermissions.JOB_FILE, automatic = BillingEvents.FIRM_INVOICE_ISSUED),
+                Transition(
+                    AWAIT_CLIENT,
+                    setOf(WAITING, IN_PROGRESS),
+                    CLIENT_APPROVAL,
+                    WorkPermissions.JOB_REVIEW,
+                    automatic = CaseEvents.AWAITING_APPROVAL,
+                ),
             ),
             isSystem = { it.caller.principal == null },
         )

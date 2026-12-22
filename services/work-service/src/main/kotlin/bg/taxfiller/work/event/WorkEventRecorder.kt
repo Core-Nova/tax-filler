@@ -21,6 +21,7 @@ import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.work.model.WorkEventObserver
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -42,6 +43,8 @@ data class JobFacts(
     val reviewerId: String? = null,
     val due: LocalDate? = null,
     val budgetHours: BigDecimal? = null,
+    /** AF60: the return's case of a personal return job; only `work.job.status_changed.v1` carries it. */
+    val caseId: UUID? = null,
 )
 
 /** What `work.time_entry.changed.v1` names: the entry after the change ([deleted] when it was deleted). */
@@ -79,12 +82,45 @@ data class SearchDocFacts(
     val label: String?,
 )
 
-/** What an event about a request or an approval names: the record and its client group. */
+/** What an event about a request or an approval names: the record, its client group and (AF58, AF60) the return's case. */
 data class ClientRecordFacts(
     val firmId: UUID,
     val recordId: UUID,
     val clientId: UUID,
+    val caseId: UUID? = null,
 )
+
+/**
+ * What `work.request.item_changed.v1` names (AF58): the request, its client group, the line and its state before
+ * ([from], null for a new line) and after, and why ([reason], `LineChangeReason`). Never a title, a note or a reason text.
+ */
+data class LineChangeFacts(
+    val firmId: UUID,
+    val requestId: UUID,
+    val clientId: UUID,
+    val itemId: UUID,
+    val from: String?,
+    val to: String,
+    val reason: String,
+)
+
+/** Payload of `work.request.item_changed.v1` (AF58); declared here until libs/messaging names it. */
+data class RequestItemChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val requestId: UUID,
+    val clientId: UUID,
+    val itemId: UUID,
+    val from: String?,
+    val to: String,
+    val reason: String,
+) {
+    companion object {
+        const val SUBJECT = "work.request.item_changed.v1"
+    }
+}
 
 /**
  * A `notify.requested` command: whom to notify ([recipientIds], account ids) by [eventKey], with id [refs] only.
@@ -172,6 +208,12 @@ interface WorkEventRecorder {
         answer: String,
     )
 
+    /** `work.request.item_changed.v1` (AF58): a line of a request changed state. */
+    fun requestItemChanged(
+        actorId: String?,
+        change: LineChangeFacts,
+    )
+
     /** The command `notify.requested` (a reminder to a client's portal contacts). */
     fun notifyRequested(
         actorId: String?,
@@ -239,7 +281,7 @@ class OutboxWorkEventRecorder(
                 job.reviewerId,
                 job.due,
             )
-        add(id, WorkEvents.JOB_STATUS_CHANGED, payload)
+        add(id, WorkEvents.JOB_STATUS_CHANGED, payload, caseOf(job.caseId))
     }
 
     override fun jobAssigned(
@@ -356,7 +398,8 @@ class OutboxWorkEventRecorder(
         request: ClientRecordFacts,
     ) {
         val id = UUID.randomUUID()
-        add(id, WorkEvents.REQUEST_SENT, RequestSent(id, clock.instant(), request.firmId, actorId, request.recordId, request.clientId))
+        val payload = RequestSent(id, clock.instant(), request.firmId, actorId, request.recordId, request.clientId)
+        add(id, WorkEvents.REQUEST_SENT, payload, caseOf(request.caseId))
     }
 
     override fun requestCompleted(
@@ -375,7 +418,7 @@ class OutboxWorkEventRecorder(
     ) {
         val id = UUID.randomUUID()
         val payload = ApprovalRequested(id, clock.instant(), approval.firmId, actorId, approval.recordId, approval.clientId, jobId)
-        add(id, WorkEvents.APPROVAL_REQUESTED, payload)
+        add(id, WorkEvents.APPROVAL_REQUESTED, payload, caseOf(approval.caseId))
     }
 
     override fun approvalAnswered(
@@ -385,7 +428,28 @@ class OutboxWorkEventRecorder(
     ) {
         val id = UUID.randomUUID()
         val payload = ApprovalAnswered(id, clock.instant(), approval.firmId, actorId, approval.recordId, approval.clientId, answer)
-        add(id, WorkEvents.APPROVAL_ANSWERED, payload)
+        add(id, WorkEvents.APPROVAL_ANSWERED, payload, caseOf(approval.caseId))
+    }
+
+    override fun requestItemChanged(
+        actorId: String?,
+        change: LineChangeFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            RequestItemChanged(
+                id,
+                clock.instant(),
+                change.firmId,
+                actorId,
+                change.requestId,
+                change.clientId,
+                change.itemId,
+                change.from,
+                change.to,
+                change.reason,
+            )
+        add(id, RequestItemChanged.SUBJECT, payload)
     }
 
     override fun notifyRequested(
@@ -441,12 +505,17 @@ class OutboxWorkEventRecorder(
         add(id, WorkEvents.CAPACITY_CHANGED, CapacityChanged(id, clock.instant(), firmId, actorId, memberId, weeklyHours))
     }
 
+    /** The optional `caseId` (AF58, AF60) of an event whose payload class predates it; nothing when there is none. */
+    private fun caseOf(caseId: UUID?): Map<String, String> = caseId?.let { mapOf(CASE_ID to it.toString()) }.orEmpty()
+
     private fun add(
         id: UUID,
         subject: String,
         payload: Any,
+        extra: Map<String, String> = emptyMap(),
     ) {
         val tree = json.valueToTree<JsonNode>(payload)
+        extra.forEach { (key, value) -> (tree as ObjectNode).put(key, value) }
         outbox.add(id, subject, json.writeValueAsString(tree), clock.instant())
         if (!subject.startsWith(EVENT_PREFIX) || !subject.endsWith(VERSION_SUFFIX)) return
         val facts =
@@ -462,6 +531,7 @@ class OutboxWorkEventRecorder(
         const val EVENT_PREFIX = "work."
         const val VERSION_SUFFIX = ".v1"
         const val FIRM_ID = "firmId"
+        const val CASE_ID = "caseId"
         val ENVELOPE = setOf("eventId", "occurredAt", FIRM_ID, "schemaVersion")
 
         /** `work.job.status_changed.v1` → `job.status_changed`. */

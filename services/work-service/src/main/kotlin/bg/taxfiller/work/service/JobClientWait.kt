@@ -37,7 +37,7 @@ class JobClientWait(
     ) {
         if (!on(firmId)) return
         val job = store.reader.findForUpdate(RecordTables.JOB, firmId, jobId)?.let(store.rows::toModel) ?: return
-        if (job.status != JobKind.WAITING) return
+        if (job.status != JobKind.WAITING || !job.data.path(JobKind.HOLDS).isEmpty) return
         val open =
             store.reader
                 .withField(RecordTables.REQUEST, firmId, RequestRules.JOB_ID, jobId.toString())

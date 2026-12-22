@@ -1,6 +1,7 @@
 package bg.taxfiller.work.config
 
 import bg.taxfiller.messaging.BillingEvents
+import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.DocumentEvents
@@ -14,6 +15,7 @@ import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.work.event.BillingEventsListener
 import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
+import bg.taxfiller.work.event.ReturnEventsListener
 import bg.taxfiller.work.event.WorkCommandListener
 import bg.taxfiller.work.event.WorkEventConsumers
 import bg.taxfiller.work.repository.BookingStore
@@ -71,12 +73,14 @@ class EventListenersConfig {
 @ConditionalOnProperty(prefix = "taxfiller.work", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
 class EventConsumerConfig {
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun workEventConsumers(
         props: WorkProperties,
         members: MemberEventsListener,
         practice: PracticeEventsListener,
         commands: WorkCommandListener,
         billing: BillingEventsListener,
+        returns: ReturnEventsListener,
     ): WorkEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -138,6 +142,28 @@ class EventConsumerConfig {
                     BillingEvents.FIRM_INVOICE_CREDITED,
                     billing::onInvoiceCredited,
                 ),
+            ) + returnRunners(props, returns),
+        )
+    }
+
+    /** AF58-AF60: filing's case events (stream FILING) and practice's client statuses for the individual client's return. */
+    private fun returnRunners(
+        props: WorkProperties,
+        returns: ReturnEventsListener,
+    ): List<ConsumerRunner> {
+        val filing = CaseEvents.streamSpec
+        return listOf(
+            runner(props, filing, "work-filing-case-created", CaseEvents.CREATED, returns::onCaseCreated),
+            runner(props, filing, "work-filing-case-answered", CaseEvents.ANSWERED, returns::onCaseAnswered),
+            runner(props, filing, "work-filing-case-status-changed", CASE_STATUS_CHANGED, returns::onCaseStatusChanged),
+            runner(props, filing, "work-filing-case-awaiting-approval", CaseEvents.AWAITING_APPROVAL, returns::onCaseAwaitingApproval),
+            runner(props, filing, "work-filing-case-approved", CaseEvents.APPROVED, returns::onCaseApproved),
+            runner(
+                props,
+                PracticeEvents.streamSpec,
+                "work-practice-client-status-changed",
+                PracticeEvents.CLIENT_STATUS_CHANGED,
+                returns::onClientStatusChanged,
             ),
         )
     }
@@ -150,4 +176,9 @@ class EventConsumerConfig {
         handler: (Event) -> Unit,
     ): ConsumerRunner =
         ConsumerRunner(props.natsUrl, "work-service-$durable", stream, ConsumerSettings(stream.name, durable, subject), handler)
+
+    private companion object {
+        /** filing-service's `case.status_changed` (libs/messaging names no constant for it). */
+        const val CASE_STATUS_CHANGED = "case.status_changed"
+    }
 }

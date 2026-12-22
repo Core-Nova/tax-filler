@@ -30,6 +30,13 @@ interface PortalDirectory {
         right: String,
     ): List<PortalGrant>
 
+    /** Whether [accountSub] has any portal access to client group [clientId] (every access reads, `portal.read`). */
+    fun hasAccess(
+        firmId: UUID,
+        accountSub: String,
+        clientId: UUID,
+    ): Boolean
+
     /** The account ids of the client group's portal contacts that hold [right], sorted. */
     fun contacts(
         firmId: UUID,
@@ -73,6 +80,17 @@ class JdbcPortalDirectory(
                     (rs.getArray("entity_ids").array as Array<*>).map { it.toString() },
                 )
             }.list()
+
+    override fun hasAccess(
+        firmId: UUID,
+        accountSub: String,
+        clientId: UUID,
+    ): Boolean =
+        jdbc
+            .sql("select count(*) from portal_access where firm_id = ? and account_sub = ? and client_id = ?")
+            .params(firmId, accountSub, clientId)
+            .query(Int::class.java)
+            .single() > 0
 
     override fun contacts(
         firmId: UUID,

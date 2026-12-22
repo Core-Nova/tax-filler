@@ -26,7 +26,37 @@ data class WorkProperties(
     val budget: Budget = Budget(),
     val automations: Automations = Automations(),
     val requestReminders: RequestReminders = RequestReminders(),
+    /** filing-service, for a firm client's required documents (AF58, service call `work-filing-required-documents`). */
+    val filingUrl: String = "http://localhost:8084",
+    /** work-service's own OAuth client in identity-service (P06): machine tokens for filing and tax-engine. */
+    val serviceClient: ServiceClient = ServiceClient(),
+    val returns: Returns = Returns(),
 ) {
+    /** Blank [clientSecret]: no machine token, so the return's sync waits and a job made from an event has no due date. */
+    data class ServiceClient(
+        val tokenUrl: String = "http://localhost:8081/oauth2/token",
+        val clientId: String = "taxfiller-work-service",
+        val clientSecret: String = "",
+    ) {
+        override fun toString(): String = "ServiceClient($clientId)"
+    }
+
+    /**
+     * The individual client's return (AF58, AF59): the catalogue service of a personal return job and the compliance
+     * calendar rule of its due date (rule pack `deadlines.yaml`), the sync's debounce, sweep and retry, and the weekly
+     * `work.request.missing` cadence of a return's request.
+     */
+    data class Returns(
+        val serviceKey: String = "personal_return",
+        val dueRule: String = "annual_personal_return",
+        val syncDebounceSeconds: Long = 60,
+        val syncIntervalMs: Long = 15000,
+        val syncRetrySeconds: Long = 60,
+        val syncRetryMaxSeconds: Long = 3600,
+        val syncBatch: Int = 50,
+        val missingEveryDays: Int = 7,
+    )
+
     data class Capacity(
         /** Working hours a member has on each working day (Monday to Friday), before absences. */
         val hoursPerDay: BigDecimal = BigDecimal.valueOf(DEFAULT_HOURS_PER_DAY),

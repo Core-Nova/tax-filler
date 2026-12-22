@@ -35,6 +35,29 @@ keys:
   TAX_ENGINE_URL:
     { property: taxfiller.work.engine-url, type: url, default: 'http://localhost:8083' }
   WORK_COUNTRY: { property: taxfiller.work.country, type: string, default: 'BG' }
+  # AF58: filing-service's required documents of a firm client's case (service call work-filing-required-documents)
+  FILING_URL: { property: taxfiller.work.filing-url, type: url, default: 'http://localhost:8084' }
+  # AF58, AF59: this service's OAuth client in identity-service (scopes documents:required, deadlines:read). Empty secret:
+  # no machine token (the return's sync waits, a job made from a signed proposal has no due date).
+  WORK_TOKEN_URL:
+    {
+      property: taxfiller.work.service-client.token-url,
+      type: url,
+      default: 'http://localhost:8081/oauth2/token',
+    }
+  WORK_SERVICE_CLIENT_ID:
+    {
+      property: taxfiller.work.service-client.client-id,
+      type: string,
+      default: 'taxfiller-work-service',
+    }
+  WORK_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.work.service-client.client-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
   WORK_CAPACITY_HOURS_PER_DAY:
     { property: taxfiller.work.capacity.hours-per-day, type: int, default: '8' }
   # keys that sign calendar RSVP links

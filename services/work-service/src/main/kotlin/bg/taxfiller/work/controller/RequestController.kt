@@ -8,13 +8,18 @@ import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
 import bg.taxfiller.work.dto.ItemReceivedInput
+import bg.taxfiller.work.dto.RejectInput
 import bg.taxfiller.work.dto.RequestData
 import bg.taxfiller.work.dto.RequestListParams
 import bg.taxfiller.work.dto.TransitionRequest
 import bg.taxfiller.work.mapper.PageParams
+import bg.taxfiller.work.model.LineMoves
 import bg.taxfiller.work.model.RecordFilters
 import bg.taxfiller.work.model.RequestKind
+import bg.taxfiller.work.service.LineCommand
+import bg.taxfiller.work.service.LineInput
 import bg.taxfiller.work.service.RequestItemService
+import bg.taxfiller.work.service.RequestLineService
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -31,12 +36,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-/** Document requests (`/v1/requests`): the record pattern, an item received and a reminder to the client. */
+/**
+ * Document requests (`/v1/requests`): the record pattern, an item received and a reminder to the client; AF58 (flag
+ * `portal.return_documents`) the firm accepts a line's file, sends it back with a reason, or reopens the line.
+ */
 @RestController
 @RequestMapping("/requests")
 class RequestController(
     private val records: RecordEndpoints,
     private val items: RequestItemService,
+    private val lines: RequestLineService,
 ) {
     @GetMapping
     @Requires("job.read", resource = ResourceTypes.ACTIVE_FIRM)
@@ -113,6 +122,41 @@ class RequestController(
         val view = items.received(records.mapper.caller(principal), id, itemId, ifMatch, body?.documentId)
         return records.ok(view, RequestData::class.java)
     }
+
+    @PostMapping("/{id}/items/{itemId}/accept")
+    @Requires("job.write", resource = "request")
+    fun accept(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @PathVariable itemId: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ResponseEntity<RecordEnvelope<RequestData>> = line(principal, LineCommand(id, itemId, LineMoves.ACCEPT, LineInput(), ifMatch))
+
+    @PostMapping("/{id}/items/{itemId}/reject")
+    @Requires("job.write", resource = "request")
+    fun reject(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @PathVariable itemId: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+        @Valid @RequestBody body: RejectInput,
+    ): ResponseEntity<RecordEnvelope<RequestData>> =
+        line(principal, LineCommand(id, itemId, LineMoves.REJECT, LineInput(note = body.note, code = body.code), ifMatch))
+
+    @PostMapping("/{id}/items/{itemId}/reopen")
+    @Requires("job.write", resource = "request")
+    fun reopenLine(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @PathVariable itemId: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ResponseEntity<RecordEnvelope<RequestData>> = line(principal, LineCommand(id, itemId, LineMoves.REOPEN, LineInput(), ifMatch))
+
+    private fun line(
+        principal: Principal,
+        command: LineCommand,
+    ): ResponseEntity<RecordEnvelope<RequestData>> =
+        records.ok(lines.firmMove(records.mapper.caller(principal), command), RequestData::class.java)
 
     @PostMapping("/{id}/remind")
     @Requires("job.write", resource = "request")

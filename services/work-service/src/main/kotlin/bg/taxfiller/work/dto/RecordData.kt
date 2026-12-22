@@ -61,6 +61,10 @@ data class JobData(
     @field:Valid val budgetAmount: MoneyData? = null,
     val billingHold: Boolean? = null,
     val coveredFor: UUID? = null,
+    /** AF59 (server): the return's case (filing-service) of a personal return job. */
+    val caseId: UUID? = null,
+    /** AF59 (server): why the job may not start yet (`aml`: the client is still a prospect at signing). */
+    @field:Size(max = 5) val holds: List<String>? = null,
 )
 
 /** `TaskData`: a to-do, of a client group (and entity, job) or of the firm when [clientId] is left out; [coveredFor] is the system's (AF05). */
@@ -120,6 +124,25 @@ data class RequestItem(
     val required: Boolean? = null,
     val received: Boolean? = null,
     val documentId: UUID? = null,
+    /** AF58 (server): the line's state; `received` stays as `sent` or `accepted`. */
+    @field:Pattern(regexp = "needed|not_available_yet|dont_have|sent|accepted|rejected|withdrawn") val state: String? = null,
+    /** AF58 (server): the rule-pack document type and which of its `count` this is; null for a line the firm added. */
+    @field:Size(max = 60) val docType: String? = null,
+    @field:Min(1) val copy: Int? = null,
+    @field:Pattern(regexp = "rules|firm") val source: String? = null,
+    val why: Map<String, String>? = null,
+    val where: Map<String, String>? = null,
+    val availableFrom: LocalDate? = null,
+    @field:Size(max = 500) val stateNote: String? = null,
+    @field:Valid val rejectReason: RejectReason? = null,
+    @field:Size(max = 40) val portalKind: String? = null,
+)
+
+/** AF58: why the firm sent a file back; shown to the client, never in a notice. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class RejectReason(
+    @field:NotBlank @field:Pattern(regexp = "unreadable|wrong_document|wrong_year|incomplete|other") val code: String? = null,
+    @field:Size(max = 500) val note: String? = null,
 )
 
 /**
@@ -140,6 +163,10 @@ data class RequestData(
     val sentOn: LocalDate? = null,
     @field:Min(0) val autoReminders: Int? = null,
     val lastReminderOn: LocalDate? = null,
+    /** AF58 (server): `return` for the one request of a firm client's return, synced from filing; absent is general. */
+    @field:Pattern(regexp = "return|general") val kind: String? = null,
+    /** AF58 (server): the return's case (filing-service). */
+    val caseId: UUID? = null,
     @field:NotNull @field:Size(min = 1, max = 100) @field:Valid val items: List<RequestItem>? = null,
 )
 
@@ -196,6 +223,8 @@ data class ApprovalData(
     @field:Size(max = 1000) val question: String? = null,
     val answeredAt: Instant? = null,
     @field:Min(0) val reminders: Int? = null,
+    /** AF60 (server): the return's case when the approval follows filing's `case.awaiting_approval`. */
+    val caseId: UUID? = null,
 )
 
 /** `ApprovalAnswer`: the client approves, or asks [question] (required then). */

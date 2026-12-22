@@ -113,7 +113,7 @@ class ApprovalRules(
         if (requested) {
             events.approvalRequested(
                 change.caller.eventActorId,
-                ClientRecordFacts(after.firmId, after.id, after.clientId!!),
+                ClientRecordFacts(after.firmId, after.id, after.clientId!!, uuidIn(after.data, ApprovalKind.CASE_ID)),
                 jobId,
             )
         }

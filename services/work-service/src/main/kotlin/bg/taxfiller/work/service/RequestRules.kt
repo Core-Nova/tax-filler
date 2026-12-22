@@ -7,6 +7,7 @@ import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.RecordChange
 import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.model.RequestKind
+import bg.taxfiller.work.model.RequestLineFields
 import bg.taxfiller.work.model.StoredRecord
 import bg.taxfiller.work.model.TransitionContext
 import bg.taxfiller.work.model.ValidationFailedException
@@ -46,7 +47,7 @@ class RequestRules(
         clients.requireClient(draft.caller, clientId, WorkPermissions.JOB_WRITE)
         uuidIn(data, JOB_ID)?.let { requireJobOf(draft, it, clientId) }
         data.path(CHANNELS).forEach { if (it.asText() !in CHANNEL_KEYS) throw ValidationFailedException(CHANNELS, "invalid") }
-        val items = items(draft.before, data.path(RequestKind.ITEMS))
+        val items = items(draft.before, data.path(RequestKind.ITEMS), trusted = draft.caller.principal == null)
         val before = draft.before
         if (before != null && before.status !in RequestKind.OPEN && items != before.data.path(RequestKind.ITEMS)) {
             throw ValidationFailedException(RequestKind.ITEMS, "closed")
@@ -80,7 +81,7 @@ class RequestRules(
             before?.let { uuidIn(it.data, JOB_ID) }?.let { links.documents.recount(change.caller, it) }
             return
         }
-        val facts = ClientRecordFacts(after.firmId, after.id, after.clientId!!)
+        val facts = ClientRecordFacts(after.firmId, after.id, after.clientId!!, uuidIn(after.data, RequestKind.CASE_ID))
         val sent = after.status == RequestKind.SENT && (before == null || before.status == RequestKind.CANCELLED)
         if (sent) events.requestSent(change.caller.eventActorId, facts)
         val complete = after.status == RequestKind.COMPLETE && before?.status != RequestKind.COMPLETE
@@ -104,10 +105,15 @@ class RequestRules(
         if (job.clientId != clientId) throw ValidationFailedException(RecordRules.CLIENT_ID, "not_job_client")
     }
 
-    /** The items as stored: a known id keeps its arrival and document, anything else is a new item not yet received. */
+    /**
+     * The items as stored: a known id keeps its arrival, document and the server's line fields (AF58: state, document
+     * type, copy, source, texts, note, reason), anything else is a new item not yet received. Only the system ([trusted],
+     * the return's sync) brings a new item's id and server fields along.
+     */
     private fun items(
         before: StoredRecord?,
         wanted: JsonNode,
+        trusted: Boolean,
     ): ArrayNode {
         val known =
             before
@@ -119,7 +125,8 @@ class RequestRules(
         wanted.forEach { item ->
             val kept = known[item.path(ID).asText("")]
             val stored = JsonNodeFactory.instance.objectNode()
-            stored.put(ID, kept?.path(ID)?.asText() ?: UUID.randomUUID().toString())
+            val ownId = item.path(ID).takeIf { trusted && it.isTextual }?.asText()
+            stored.put(ID, kept?.path(ID)?.asText() ?: ownId ?: UUID.randomUUID().toString())
             stored.put(TITLE, item.path(TITLE).asText())
             LINE_TEXT.forEach { key ->
                 item.path(key).takeIf { it.isTextual && it.asText().isNotBlank() }?.let { stored.put(key, it.asText()) }
@@ -127,9 +134,19 @@ class RequestRules(
             if (item.path(REQUIRED).isBoolean) stored.put(REQUIRED, item.path(REQUIRED).asBoolean())
             stored.put(RECEIVED, kept?.path(RECEIVED)?.asBoolean(false) ?: false)
             kept?.path(DOCUMENT_ID)?.takeIf { it.isTextual }?.let { stored.put(DOCUMENT_ID, it.asText()) }
+            (kept ?: item.takeIf { trusted })?.let { serverFields(it, stored) }
             items.add(stored)
         }
         return items
+    }
+
+    private fun serverFields(
+        from: JsonNode,
+        to: ObjectNode,
+    ) {
+        RequestLineFields.SERVER
+            .mapNotNull { key -> from.get(key)?.takeUnless { it.isNull }?.let { key to it } }
+            .forEach { (key, value) -> to.set<JsonNode>(key, value) }
     }
 
     companion object {

@@ -5,15 +5,18 @@ import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.work.event.ClientRecordFacts
 import bg.taxfiller.work.event.JobFacts
+import bg.taxfiller.work.event.LineChangeFacts
 import bg.taxfiller.work.event.MeetingFacts
 import bg.taxfiller.work.event.MemberWeek
 import bg.taxfiller.work.event.NotifyCommand
 import bg.taxfiller.work.event.OutboxWorkEventRecorder
+import bg.taxfiller.work.event.RequestItemChanged
 import bg.taxfiller.work.event.SearchDocFacts
 import bg.taxfiller.work.event.TimeEntryFacts
 import com.fasterxml.jackson.databind.SerializationFeature
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 import java.math.BigDecimal
@@ -81,6 +84,26 @@ class EventContractTest {
             WorkEvents.REQUEST_COMPLETED,
             WorkEvents.APPROVAL_REQUESTED,
             WorkEvents.APPROVAL_ANSWERED,
+        )
+    }
+
+    @Test
+    fun `the return's events match the catalogue (AF58, AF60)`() {
+        val case = id()
+        recorder.requestSent(null, record.copy(caseId = case))
+        recorder.approvalRequested(null, record.copy(caseId = case), id())
+        recorder.approvalAnswered(actor, record.copy(caseId = case), "approved")
+        recorder.jobStatusChanged(actor, job.copy(caseId = case), "ready_to_file", "filed")
+        val line = LineChangeFacts(firm, id(), id(), id(), null, "needed", "sync")
+        recorder.requestItemChanged(null, line)
+        recorder.requestItemChanged(actor, line.copy(from = "sent", to = "rejected", reason = "firm"))
+        sent.filter { it.first != RequestItemChanged.SUBJECT }.forEach { it.second shouldContain case.toString() }
+        assertAllValid(
+            RequestItemChanged.SUBJECT,
+            WorkEvents.REQUEST_SENT,
+            WorkEvents.APPROVAL_REQUESTED,
+            WorkEvents.APPROVAL_ANSWERED,
+            WorkEvents.JOB_STATUS_CHANGED,
         )
     }
 

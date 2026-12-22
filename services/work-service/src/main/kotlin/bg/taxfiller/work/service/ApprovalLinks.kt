@@ -66,7 +66,12 @@ class ApprovalLinkService(
                     .takeIf { it.isTextual }
                     ?.let { put(TITLE, it.asText()) }
             }
-        commands.createIn(ApprovalKind, caller, data)
+        val server =
+            job.data
+                .path(JobKind.CASE_ID)
+                .takeIf { it.isTextual }
+                ?.let { json.createObjectNode().put(ApprovalKind.CASE_ID, it.asText()) }
+        commands.createIn(ApprovalKind, caller, data, server)
     }
 
     override fun requestApproval(

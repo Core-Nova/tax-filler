@@ -23,3 +23,9 @@ class ValidationFailedException(
     ) {
     constructor(field: String, code: String) : this(listOf(FieldProblem(field, code)))
 }
+
+/** AF59: a job held (`holds`, today `aml`: the client is still a prospect) does not start (409 `job_on_hold`). */
+class JobOnHoldException : ProblemException(HttpStatus.CONFLICT, "job_on_hold", "The job waits for the client to be accepted")
+
+/** AF58: `…/later` with a day more than twelve months ahead (400 `until_too_far`). */
+class UntilTooFarException : ProblemException(HttpStatus.BAD_REQUEST, "until_too_far", "The day is more than twelve months ahead")

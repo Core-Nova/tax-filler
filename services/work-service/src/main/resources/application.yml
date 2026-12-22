@@ -40,6 +40,15 @@ taxfiller:
     engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
     # the firm product's country: tax-engine's /v1/{country}/{year}/deadlines (CY05)
     country: ${WORK_COUNTRY:BG}
+    # AF58: filing-service, for a firm client's required documents (service call work-filing-required-documents)
+    filing-url: ${FILING_URL:http://localhost:8084}
+    # AF58, AF59: work-service's own OAuth client in identity-service (client credentials, P06): scope documents:required
+    # for filing's document list, deadlines:read for a personal return job's due date. Empty secret: no machine token, so
+    # the return's sync waits and a job made from a signed proposal has no due date.
+    service-client:
+      token-url: ${WORK_TOKEN_URL:http://localhost:8081/oauth2/token}
+      client-id: ${WORK_SERVICE_CLIENT_ID:taxfiller-work-service}
+      client-secret: ${WORK_SERVICE_CLIENT_SECRET:}
     # the currency of a period's money (job fees), first year of each: written from the country's packs (CY06)
     currency-since:
       '1999': BGN

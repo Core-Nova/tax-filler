@@ -29,6 +29,8 @@ data class JobFactoryPorts(
     val json: ObjectMapper,
     val observer: WorkEventObserver,
     val routing: AbsenceRouting,
+    /** AF59: the due date, case and AML hold of a personal return job ([ReturnJobPlanner.NONE]: none). */
+    val returns: ReturnJobPlanner = ReturnJobPlanner.NONE,
 )
 
 /**
@@ -76,12 +78,25 @@ class JobFactory(
         if (!ports.flags.enabled(FeatureFlags.WORK, firmId.toString(), emptySet())) return
         transactions.inFirm(firmId) {
             if (ports.consumed.firstTime(firmId, eventId, subject, clock.instant())) {
-                seeds.filterNot { exists(firmId, it) }.map(::dataOf).forEach { data ->
-                    commands.createIn(JobKind, Caller.system(firmId), data, ports.routing.toCover(JobKind, firmId, data))
-                }
+                seeds.filterNot { exists(firmId, it) }.forEach { makeOne(firmId, it) }
                 then()
             }
         }
+    }
+
+    /** One job for [seed]; a personal return (AF59) gets its due date, its case and the AML hold from [JobFactoryPorts.returns]. */
+    private fun makeOne(
+        firmId: UUID,
+        seed: JobSeed,
+    ) {
+        val data = dataOf(seed)
+        val plan = ports.returns.plan(firmId, seed)
+        plan?.due?.let { data.put(DUE, it.toString()) }
+        val server = ports.routing.toCover(JobKind, firmId, data) ?: ports.json.createObjectNode()
+        plan?.caseId?.let { server.put(JobKind.CASE_ID, it.toString()) }
+        if (plan?.held == true) server.putArray(JobKind.HOLDS).add(JobKind.HOLD_AML)
+        val job = commands.createIn(JobKind, Caller.system(firmId), data, server.takeIf { it.size() > 0 })
+        if (plan != null) ports.returns.made(job)
     }
 
     private fun exists(
@@ -118,5 +133,6 @@ class JobFactory(
         const val ENGAGEMENT_ID = "engagementId"
         const val PROPOSAL_ID = "proposalId"
         const val PROPOSAL_SIGNED_KEY = "proposal.signed"
+        const val DUE = "due"
     }
 }
