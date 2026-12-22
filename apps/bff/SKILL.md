@@ -991,7 +991,9 @@ Tests: `entityRetention.test.ts`.
   comes back unchanged), `POST`/`GET /bookkeeping/journal-imports`, `GET`/`DELETE .../{importId}`, `GET .../lines`
   (limit up to 500) and `POST .../confirm`. The upload is the raw `text/csv` body: a `text/csv` content-type parser reads
   it as bytes (`RecordCall.raw`, sent as it came; the BFF never parses or logs it), at most 5 MiB (413 `file_too_large`
-  before any call, also set in `appHooks.ts`), another type is 415 `unsupported_content_type`. The preview call has a 30 s
+  before any call), another type is 415 `unsupported_content_type`; only this route has these two codes (route config
+  `uploadRefusals`, read by the error handler in `appHooks.ts`): on every other route a body past 1 MiB or of a type no parser reads
+  is the same status with `malformed_request`, as before AF41 (test `test/bodyErrors.test.ts`). The preview call has a 30 s
   deadline. 409 codes (`mapping_changed`, `mapping_incomplete` with `unmappedAccounts`, `already_confirmed`,
   `already_imported`, `import_confirmed`), 422 `journal_invalid` with `issues` and every 404 are the service's, unchanged.
   Tests: `test/firmJournal.test.ts`.

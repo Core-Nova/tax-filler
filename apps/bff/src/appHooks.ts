@@ -14,6 +14,13 @@ import { incomingTraceparent, runWithTrace, traceOf } from './traceContext.js';
 import type { ErrorReporter } from './services/errorReporting.js';
 import { isDownstreamFailure } from './upstreamErrors.js';
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** The route's contract names 413 `file_too_large` and 415 `unsupported_content_type` for its body (AF41). */
+    uploadRefusals?: boolean;
+  }
+}
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Endpoints that work without a session, so there is nothing for a forged request to abuse. */
 const ANONYMOUS_POSTS = new Set([
@@ -172,10 +179,13 @@ export function registerErrorHandlers(app: FastifyInstance, errorReporter: Error
     // a downstream call that was not caught by its route: the BFF is fine, the service did not answer
     if (isDownstreamFailure(err)) return upstreamFailure(req, reply, err);
     const status = (err as { statusCode?: number }).statusCode;
-    // AF41: a CSV body past the limit, or a body type no route reads
-    if (status === 413) return problem(req, reply, 413, 'file_too_large', 'The file is too large');
-    if (status === 415)
-      return problem(req, reply, 415, 'unsupported_content_type', 'The file type is not supported');
+    // AF41: only a route that names these answers in its contract (the journal upload) gets them; every other route
+    // answers a body past the limit or of an unread type as it always did: the same status, `malformed_request`
+    if (req.routeOptions.config.uploadRefusals === true && (status === 413 || status === 415)) {
+      return status === 413
+        ? problem(req, reply, 413, 'file_too_large', 'The file is too large')
+        : problem(req, reply, 415, 'unsupported_content_type', 'The file type is not supported');
+    }
     if (status && status >= 400 && status < 500) {
       return problem(req, reply, status, 'malformed_request', 'The request could not be read');
     }

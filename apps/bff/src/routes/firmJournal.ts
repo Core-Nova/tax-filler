@@ -69,7 +69,7 @@ function registerMappingRoutes(app: FastifyInstance, records: RecordProxy) {
 function registerPreviewRoute(app: FastifyInstance, records: RecordProxy) {
   app.post(
     '/api/firm/v1/bookkeeping/journal-imports',
-    { bodyLimit: JOURNAL_BODY_LIMIT },
+    { bodyLimit: JOURNAL_BODY_LIMIT, config: { uploadRefusals: true } },
     async (req, reply) => {
       const query = JournalScopeQuery.safeParse(req.query);
       if (!query.success) return invalid(req, reply);
