@@ -10,10 +10,14 @@ import bg.taxfiller.practice.event.ComplianceEventsListener
 import bg.taxfiller.practice.event.MemberEventConsumers
 import bg.taxfiller.practice.event.MemberEventsListener
 import bg.taxfiller.practice.event.PortalJoinListener
+import bg.taxfiller.practice.event.SelfSignupListener
 import bg.taxfiller.practice.repository.AmlClearances
+import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.practice.service.AmlApprovalService
 import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.FirmTransactions
+import bg.taxfiller.practice.service.MemberRoleSync
+import bg.taxfiller.practice.service.MemberRoles
 import bg.taxfiller.practice.service.MemberStatusService
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -32,8 +36,10 @@ class MemberEventsConfig {
     fun memberEventsListener(
         projection: AccessProjection,
         transactions: FirmTransactions,
+        directory: MemberDirectory,
+        sync: MemberRoleSync,
         json: ObjectMapper,
-    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions), json)
+    ): MemberEventsListener = MemberEventsListener(MemberStatusService(projection, transactions, MemberRoles(directory, sync)), json)
 
     @Bean
     fun complianceEventsListener(
@@ -47,7 +53,7 @@ class MemberEventsConfig {
 
 /**
  * The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`,
- * `practice-identity-contact-joined`, `practice-compliance-aml-approved`).
+ * `practice-identity-contact-joined`, `practice-identity-self-signup` (AF56), `practice-compliance-aml-approved`).
  */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.practice", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
@@ -58,6 +64,7 @@ class MemberConsumerConfig {
         listener: MemberEventsListener,
         compliance: ComplianceEventsListener,
         portal: PortalJoinListener,
+        signups: SelfSignupListener,
     ): MemberEventConsumers {
         val members = FirmEvents.streamSpec
         return MemberEventConsumers(
@@ -65,6 +72,7 @@ class MemberConsumerConfig {
                 runner(props, members, "practice-identity-member-joined", FirmEvents.MEMBER_JOINED, listener::onJoined),
                 runner(props, members, "practice-identity-member-deactivated", FirmEvents.MEMBER_DEACTIVATED, listener::onDeactivated),
                 runner(props, members, "practice-identity-contact-joined", FirmEvents.CONTACT_JOINED, portal::onJoined),
+                runner(props, members, "practice-identity-self-signup", SelfSignupListener.SUBJECT, signups::onVerified),
                 runner(
                     props,
                     ComplianceEvents.streamSpec,

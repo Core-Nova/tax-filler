@@ -17,8 +17,14 @@ import java.util.UUID
 // in every response. Fields are nullable so a missing one is a 400 `validation_failed` naming it, not a parse error.
 // Member ids are account ids (token `sub`, identity `MemberData.userId`), the id the access checks use.
 
-/** Where a client or lead came from (a fixed list; the detail goes in `referralNote`). */
-const val REFERRAL_SOURCES = "client|partner|accountant|web|event|advertising|other"
+/** A period code: `2026` (year), `2026-Q1` (quarter) or `2026-03` (month). */
+const val PERIOD_PATTERN = "^[0-9]{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$"
+
+/**
+ * Where a client or lead came from (a fixed list; the detail goes in `referralNote`). AF56: `self_signup` marks a person
+ * who signed up on the firm's public page.
+ */
+const val REFERRAL_SOURCES = "client|partner|accountant|web|event|advertising|other|self_signup"
 
 /** `ClientGroupData`. `leadId` and `restricted` mirror the assignment; `handoverDate` is set by offboarding. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -63,6 +69,16 @@ data class ContactData(
     @field:Size(max = 30) val phone: String? = null,
     @field:Pattern(regexp = "bg|en") val language: String? = null,
     @field:NotNull @field:Size(max = 20) @field:Valid val roles: List<ContactRole>? = null,
+    /** AF56 (flag `portal.self_signup`): the contact's last decision on the firm's news; set by the server on read. */
+    val newsConsent: NewsConsentData? = null,
+)
+
+/** The contact's last decision on the firm's news (AF56): `given` or `withdrawn`, the text version and when. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class NewsConsentData(
+    val decision: String? = null,
+    val textVersion: String? = null,
+    val decidedAt: Instant? = null,
 )
 
 /** `FactData`: a pinned fact. `pinnedBy` is the member who pinned it, set by the server. */
@@ -110,6 +126,8 @@ data class EngagementData(
     @field:NotNull @field:Valid val fee: MoneyData? = null,
     @field:Pattern(regexp = "per_period|one_off|per_hour") val feeUnit: String? = null,
     val proposalId: UUID? = null,
+    /** AF59: the period the work is for (a tax year for a personal return); absent: the period of [from]. */
+    @field:Pattern(regexp = PERIOD_PATTERN) val period: String? = null,
 )
 
 /** One line of a proposal: a service for an entity (or the proposal's entity) from a date, at a fee. */
@@ -125,6 +143,8 @@ data class ProposalLineData(
     @field:Valid val previousFee: MoneyData? = null,
     /** AF32: the engagement a renewal line continues (set by the renewal sweep). */
     val engagementId: UUID? = null,
+    /** AF59: the period the work is for when not the period of [from] (the tax year of a personal return). */
+    @field:Pattern(regexp = PERIOD_PATTERN) val period: String? = null,
 )
 
 /**
@@ -214,9 +234,21 @@ data class PortalAccessData(
     @field:NotNull @field:Size(max = 4) val rights: List<String>? = null,
     val invitedAt: Instant? = null,
     val invitationId: UUID? = null,
+    /** AF56: `invitation` (absent on older accesses) or `self_signup`, set by the server. */
+    @field:Pattern(regexp = "invitation|self_signup") val origin: String? = null,
 )
 
-/** `LeadData`: a prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. */
+/** AF56: where a lead came from; `public_page` with the page version the person signed up on. Set by the server. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class LeadOriginData(
+    @field:NotNull @field:Pattern(regexp = "public_page") val kind: String? = null,
+    @field:Min(1) val pageVersion: Int? = null,
+)
+
+/**
+ * `LeadData`: a prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves; a
+ * public-page sign-up (AF56) comes with its prospect client group already made (`clientId`) and `origin`.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class LeadData(
     @field:NotBlank @field:Size(max = 120) val name: String? = null,
@@ -231,6 +263,8 @@ data class LeadData(
     @field:Size(max = 200) val nextStep: String? = null,
     @field:Pattern(regexp = "price|competitor|no_response|not_a_fit|other") val lostReason: String? = null,
     val clientId: UUID? = null,
+    /** AF56: set when the lead came from the firm's public page (with `referralSource` `self_signup`). */
+    @field:Valid val origin: LeadOriginData? = null,
 )
 
 /**

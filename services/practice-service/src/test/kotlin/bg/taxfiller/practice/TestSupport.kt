@@ -2,6 +2,9 @@ package bg.taxfiller.practice
 
 import bg.taxfiller.practice.model.IdentityUnavailableException
 import bg.taxfiller.practice.model.PortalInvitations
+import bg.taxfiller.practice.model.SelfSignupDetails
+import bg.taxfiller.practice.model.SelfSignupUnavailableException
+import bg.taxfiller.practice.model.SelfSignups
 import bg.taxfiller.security.TestTokens
 import bg.taxfiller.security.TokenVerifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -10,6 +13,7 @@ import org.springframework.context.annotation.Primary
 import org.springframework.test.context.DynamicPropertyRegistry
 import java.sql.DriverManager
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -52,6 +56,9 @@ const val RELAY_OFF = "taxfiller.practice.outbox.relay-enabled=false"
 const val PRACTICE_ON =
     "taxfiller.practice.flags.enabled=firm.practice,firm.crm,firm.authorities,firm.proposals,firm.data_protection,firm.portal_branding"
 
+/** AF56, AF59, AF62: the individual client journey on as well (its own Spring context). */
+const val JOURNEY_ON = "$PRACTICE_ON,portal.public_page,portal.self_signup,portal.journey"
+
 /** The e-signature callback key of the tests (made up; production reads it from a secret). */
 const val ESIGN_KEY = "test-only-callback-key"
 const val ESIGN_ON = "taxfiller.practice.esign.callback-secret=$ESIGN_KEY"
@@ -84,8 +91,29 @@ class FakePortalInvitations : PortalInvitations {
     fun lastFor(portalAccessId: String): Asked = asked.last { it.portalAccessId.toString() == portalAccessId }
 }
 
+/**
+ * Stands in for identity-service's sign-up read (AF56): the sign-ups it knows, and whether it answers at all. Made-up
+ * names and addresses only.
+ */
+class FakeSelfSignups : SelfSignups {
+    val known = ConcurrentHashMap<UUID, SelfSignupDetails>()
+    val asked = CopyOnWriteArrayList<UUID>()
+
+    @Volatile var down = false
+
+    override fun read(signupId: UUID): SelfSignupDetails? {
+        asked += signupId
+        if (down) throw SelfSignupUnavailableException("unreachable")
+        return known[signupId]
+    }
+}
+
 @TestConfiguration
 class TestBeans {
+    @Bean
+    @Primary
+    fun fakeSelfSignups(): FakeSelfSignups = FakeSelfSignups()
+
     @Bean
     fun testTokens() = TestTokens()
 

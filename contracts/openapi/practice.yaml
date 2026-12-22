@@ -65,6 +65,8 @@ tags:
     description: "A link from a client group or its contact to another client group or contact, with a relation (flag `firm.crm`)."
   - name: branding
     description: "How the firm's client portal looks (AF27, flag `firm.portal_branding`): display name, accent colour, logo."
+  - name: public-page
+    description: "The firm's public page and the people who sign up on it (AF56, AF62, flags `portal.public_page`, `portal.self_signup`)."
   - name: ops
     description: Health and build identity
   - name: record-kinds
@@ -1637,6 +1639,122 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/news-consent:
+    get:
+      tags: [portal-access]
+      operationId: portalReadNewsConsent
+      summary: Her consent to the firm's news, for one client group (flag `portal.self_signup`)
+      description: |
+        The portal contact's last decision on the firm's news (given at sign-up on the firm's page, or later), the text
+        version and when; all null when she never decided. It belongs to the contact of her active access in the client
+        group named in `client`; without one, 404. `portal.read` on the group is decided in the service. Flag off: 404.
+      x-permission: portal.read
+      x-permission-note: decided in the service (the client group is a query parameter)
+      parameters:
+        - name: client
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Her last decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsConsent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [portal-access]
+      operationId: portalDecideNewsConsent
+      summary: Withdraw her consent to the firm's news, or give it again (flag `portal.self_signup`)
+      description: |
+        `decision: withdrawn` withdraws it (nothing changes when she never gave it); `given` gives it again for the current
+        text version. The same decision twice records nothing new. The firm sees the decision on the contact
+        (`newsConsent`). Same checks as the read. No event and no notice.
+      x-permission: portal.read
+      x-permission-note: decided in the service (the client group is a query parameter); the consent is her own
+      parameters:
+        - name: client
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsConsentRequest' }
+      responses:
+        '200':
+          description: Her last decision after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsConsent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/poas:
+    get:
+      tags: [poas]
+      operationId: portalListPoas
+      summary: The powers of attorney sent to a client group, as its portal contact sees them (flag `portal.journey`)
+      description: |
+        Status `signing` and later (never drafts or revoked ones), newest first, each with the `contentHash` of what the
+        client signs. `portal.read` on the client group named in `client` is decided in the service: a group the caller
+        may not see, or that does not exist, is 404. Flag off: 404.
+      x-permission: portal.read
+      x-permission-note: decided in the service (the client group is a query parameter)
+      parameters:
+        - name: client
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The powers of attorney
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPoaPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/poas/{id}/sign:
+    post:
+      tags: [poas]
+      operationId: portalSignPoa
+      summary: Accept a power of attorney online with a simple e-signature (flag `portal.journey`)
+      description: |
+        Needs `consent: true`, `signerName` (2 to 120 characters) and the `contentHash` read (409 `content_changed` when
+        the power of attorney changed since). Only one out for signature (`signing`, else 409 `transition_not_allowed`).
+        Records the acceptance like a proposal's, moves it to `signed` (`signedOn` today) and publishes
+        `practice.poa.signed.v1`; accepting it again answers the same. The legal form an NRA power of attorney needs
+        (notarised or KEP) is [verify]: the firm registers it with the NRA as before.
+      x-permission: portal.sign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignPoaRequest' }
+      responses:
+        '200':
+          description: The signed power of attorney
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPoa' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/proposals/{id}/sign-callback:
     post:
       tags: [proposals]
@@ -2787,6 +2905,116 @@ paths:
               schema: { $ref: '#/components/schemas/Branding' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/public-page:
+    get:
+      tags: [public-page]
+      operationId: getPublicPage
+      summary: "The firm's public page (flag `portal.public_page`; off: 404)"
+      description: '`version` 0 and the page closed when nothing is set yet; an `ETag` once it exists.'
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The page
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPublicPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [public-page]
+      operationId: updatePublicPage
+      summary: Set the public page (flag `portal.public_page`)
+      description: |
+        Replaces the whole page; `If-Match` with the version read once the page exists (428 without it, 409
+        `record_changed` for another version). An open page needs a `slug` (400 `required`); a slug another firm uses
+        is 409 `slug_taken`. Every service must be a live catalogue service (400 `validation_failed`, code
+        `service_not_live` on `serviceIds[i]`); the lead owner and the members to tell must be active members (`not_member`).
+      x-permission: firm.manage
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmPublicPageUpdate' }
+      responses:
+        '200':
+          description: The page after the change
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmPublicPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/public/firms/{slug}:
+    get:
+      tags: [public-page]
+      operationId: getPublicFirmPage
+      summary: "A firm's open public page, read without a token (the BFF, for the page and its sign-up form)"
+      description: |
+        The firm's texts, its live page services with the catalogue default fee (`feeFrom`, a decimal amount and its
+        currency) and, when the firm has portal branding on, its name, accent and logo (`logoUrl`, the tokenless branding
+        read). `signUpOpen` says whether `portal.self_signup` is on for the firm. 404 alike for an unknown address, a
+        closed page and a firm with `firm.practice` or `portal.public_page` off. `Cache-Control: public, max-age=60`.
+      security: []
+      x-permission: none
+      x-permission-reason: "a firm's open public page (its texts, live services and default fees, branding); no client data"
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string, maxLength: 48 }
+      responses:
+        '200':
+          description: The page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFirmPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/clients/{id}/individual-proposal:
+    post:
+      tags: [proposals]
+      operationId: createIndividualProposal
+      summary: Draft the fee proposal for a person who came through the public page (AF62, flag `portal.public_page`)
+      description: |
+        A draft proposal with one line per live page service that has a default fee (`fee` = the default fee, from today)
+        for the client group's person entity, the default letter and its first active contact as the signer; with the
+        page's `poaWithProposal`, also a draft power of attorney for the NRA (scope `tax_authority`, held by the firm,
+        capability `filing`; needs `poa.write`). No such service or no person entity: 400 `validation_failed` (`lines`,
+        `entityId`). The draft goes through the proposal rules as any other (client, entity, currency of the fee).
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IndividualProposalRequest' }
+      responses:
+        '201':
+          description: The draft proposal
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Proposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -3044,6 +3272,128 @@ components:
           oneOf: [{ $ref: '#/components/schemas/BrandingLogo' }, { type: 'null' }]
         version: { type: integer, minimum: 0, description: 0 while nothing is set }
         updatedAt: { type: [string, 'null'], format: date-time }
+    FirmPublicPage:
+      type: object
+      description: 'AF56: the firm''s public page as its members set it; member ids are account ids'
+      required: [enabled, intro, howItWorks, serviceIds, notifyMemberIds, poaWithProposal, version]
+      properties:
+        enabled: { type: boolean, description: Open to the public at its slug }
+        slug: { type: [string, 'null'], pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$', example: example-firm }
+        intro: { $ref: '#/components/schemas/PageTexts' }
+        howItWorks: { $ref: '#/components/schemas/PageTexts' }
+        serviceIds:
+          type: array
+          maxItems: 20
+          description: Catalogue services shown, in this order (only live ones)
+          items: { type: string, format: uuid }
+        leadOwnerId: { type: [string, 'null'], format: uuid, description: 'The member who owns the leads; null: nobody, the members to tell (or every member with `firm.manage`) hear of them' }
+        notifyMemberIds:
+          type: array
+          maxItems: 20
+          items: { type: string, format: uuid }
+        poaWithProposal: { type: boolean, description: The individual proposal comes with a draft power of attorney }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    FirmPublicPageUpdate:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        slug: { type: [string, 'null'], minLength: 3, maxLength: 48, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        intro: { $ref: '#/components/schemas/PageTexts' }
+        howItWorks: { $ref: '#/components/schemas/PageTexts' }
+        serviceIds:
+          type: array
+          maxItems: 20
+          items: { type: string, format: uuid }
+        leadOwnerId: { type: [string, 'null'], format: uuid }
+        notifyMemberIds:
+          type: array
+          maxItems: 20
+          items: { type: string, format: uuid }
+        poaWithProposal: { type: boolean }
+    PageTexts:
+      type: object
+      description: A firm text per language, at most 2000 characters each
+      maxProperties: 2
+      properties:
+        bg: { type: string, maxLength: 2000 }
+        en: { type: string, maxLength: 2000 }
+    PublicFirmPage:
+      type: object
+      required: [firmId, intro, howItWorks, services, signUpOpen, pageVersion]
+      properties:
+        firmId: { type: string, format: uuid }
+        name: { type: [string, 'null'], description: The firm's display name from its portal branding }
+        logoUrl: { type: [string, 'null'], description: The tokenless branding read that carries the logo }
+        accent: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+        intro: { $ref: '#/components/schemas/PageTexts' }
+        howItWorks: { $ref: '#/components/schemas/PageTexts' }
+        services:
+          type: array
+          items: { $ref: '#/components/schemas/PublicFirmService' }
+        signUpOpen: { type: boolean, description: '`portal.self_signup` is on for the firm' }
+        pageVersion: { type: integer, minimum: 1, description: Sent back with a sign-up (`origin.pageVersion`) }
+    PublicFirmService:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        recurrence: { type: [string, 'null'], enum: [none, monthly, quarterly, yearly, null] }
+        feeFrom:
+          oneOf:
+            - { $ref: '#/components/schemas/Money' }
+            - { type: 'null' }
+          description: The catalogue default fee
+    IndividualProposalRequest:
+      type: object
+      required: [year]
+      properties:
+        year: { type: integer, minimum: 2000, maximum: 2100, description: The tax year the proposal is for }
+    PortalPoa:
+      type: object
+      required: [id, clientId, scope, holderKind, status, contentHash]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: [string, 'null'], format: uuid }
+        scope: { type: string, enum: [general, tax_authority, social_security, vat] }
+        holderKind: { type: string, enum: [member, firm] }
+        status: { type: string, enum: [signing, signed, active, renewing] }
+        documentId: { type: [string, 'null'], format: uuid }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of what the client signs; the acceptance quotes it }
+        signerName: { type: [string, 'null'], description: The name typed when it was accepted in the portal }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+    NewsConsent:
+      type: object
+      description: "AF56: a portal contact's last decision on the firm's news; all null when she never decided"
+      required: [decision, textVersion, decidedAt]
+      properties:
+        decision: { type: [string, 'null'], enum: [given, withdrawn, null] }
+        textVersion: { type: [string, 'null'], maxLength: 40 }
+        decidedAt: { type: [string, 'null'], format: date-time }
+    NewsConsentRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [given, withdrawn] }
+    PortalPoaPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalPoa' }
+    SignPoaRequest:
+      type: object
+      required: [consent, signerName, contentHash]
+      properties:
+        consent: { type: boolean, description: The client ticked that they give the power of attorney }
+        signerName: { type: string, minLength: 2, maxLength: 120, description: The name typed as the signature }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` the client read }
+        ipHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: Hash of the client's address (the BFF hashes it; never the address) }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]
@@ -3220,7 +3570,7 @@ components:
         since: { type: integer, description: Year the relationship started, example: 2026 }
         leadId: { type: string, format: uuid, description: "Lead member's account id, from the assignment", readOnly: true }
         riskNote: { type: [string, 'null'], maxLength: 300 }
-        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, null], description: Where the client came from }
+        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, self_signup, null], description: 'Where the client came from; `self_signup`: the firm''s public page (AF56)' }
         referralNote: { type: [string, 'null'], maxLength: 200, description: Free text about the referral; never leaves the record }
         handoverDate: { type: [string, 'null'], format: date, description: 'Set by the `offboard` transition (input `handoverDate`) and cleared on take back', readOnly: true }
         restricted: { type: boolean, description: Mirrors the assignment flag, readOnly: true }
@@ -3315,6 +3665,15 @@ components:
             properties:
               entityId: { type: [string, 'null'], format: uuid, description: Null means the whole client group }
               role: { type: string, enum: [owner, director, manager, accountant_contact, payroll, billing, approver, other] }
+        newsConsent:
+          type: object
+          readOnly: true
+          description: 'AF56 (flag portal.self_signup): the contact''s last decision on the firm''s news, derived on read; absent when the contact never decided or the flag is off'
+          required: [decision, textVersion, decidedAt]
+          properties:
+            decision: { type: string, enum: [given, withdrawn] }
+            textVersion: { type: string, maxLength: 40 }
+            decidedAt: { type: string, format: date-time }
     Contact:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -3432,7 +3791,10 @@ components:
           additionalProperties: { type: integer }
     LeadData:
       type: object
-      description: A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves.
+      description: |
+        A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. A person who
+        signed up on the firm's public page (AF56) is a lead with `referralSource` `self_signup`, `origin` and the prospect
+        client group made already (`clientId`); winning it keeps that group.
       required: [name, kind]
       properties:
         name: { type: string, maxLength: 120, example: Example Prospect }
@@ -3440,13 +3802,21 @@ components:
         contactName: { type: [string, 'null'], maxLength: 120 }
         email: { type: [string, 'null'], format: email }
         phone: { type: [string, 'null'], maxLength: 30 }
-        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, null] }
+        referralSource: { type: [string, 'null'], enum: [client, partner, accountant, web, event, advertising, other, self_signup, null] }
         referralNote: { type: [string, 'null'], maxLength: 200 }
         ownerId: { type: [string, 'null'], format: uuid, description: Account id of the member who owns the lead; an active member of the firm }
         nextStepOn: { type: [string, 'null'], format: date }
         nextStep: { type: [string, 'null'], maxLength: 200 }
         lostReason: { type: [string, 'null'], enum: [price, competitor, no_response, not_a_fit, other, null], description: 'Set by the `lose` move (input `lostReason`), cleared when the lead is reset', readOnly: true }
-        clientId: { type: [string, 'null'], format: uuid, description: The client group a won lead made, readOnly: true }
+        clientId: { type: [string, 'null'], format: uuid, description: 'The client group a won lead made (or, AF56, the prospect a public-page sign-up made)', readOnly: true }
+        origin:
+          type: [object, 'null']
+          readOnly: true
+          description: 'AF56: where the lead came from; the Onboarding screen shows "self sign-up (public page)"'
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [public_page] }
+            pageVersion: { type: [integer, 'null'], minimum: 1, description: The version of the page the person signed up on }
     Lead:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -3511,6 +3881,7 @@ components:
         to: { type: [string, 'null'], format: date }
         fee: { $ref: '#/components/schemas/Money' }
         feeUnit: { type: string, enum: [per_period, one_off, per_hour] }
+        period: { type: [string, 'null'], pattern: '^[0-9]{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$', description: 'AF59: the period the work is for (`2026`, `2026-Q1`, `2026-03`), from the proposal line; absent: the period of `from`' }
         proposalId: { type: [string, 'null'], format: uuid, description: The signed proposal that created it, readOnly: true }
     Engagement:
       allOf:
@@ -3556,6 +3927,7 @@ components:
               fee: { $ref: '#/components/schemas/Money' }
               previousFee: { $ref: '#/components/schemas/Money' }
               engagementId: { type: string, format: uuid }
+              period: { type: string, pattern: '^[0-9]{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$', description: 'AF59: the period the work is for (a tax year for a personal return), when not the period of `from`; the engagement keeps it' }
         total: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ], readOnly: true }
         sentAt: { type: [string, 'null'], format: date-time, readOnly: true }
         signedAt: { type: [string, 'null'], format: date-time, readOnly: true }
@@ -3823,6 +4195,7 @@ components:
           items: { type: string, enum: [sign, pay, upload, approve] }
         invitedAt: { type: [string, 'null'], format: date-time, readOnly: true }
         invitationId: { type: [string, 'null'], format: uuid, description: The invitation sent last and not accepted yet, readOnly: true }
+        origin: { type: [string, 'null'], enum: [invitation, self_signup, null], description: 'AF56: how the access came to be (absent: invitation)', readOnly: true }
     PortalAccess:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

@@ -185,6 +185,9 @@ object ContactKind : RecordKind {
     override val initialStatus = "active"
     override val writePermission = PracticePermissions.CLIENT_WRITE
 
+    /** AF56: the news consent is derived on read (`NewsConsentRules`), never written by a member. */
+    override val readOnlyFields = setOf("newsConsent")
+
     override val machine =
         StateMachine<TransitionContext>(
             type,

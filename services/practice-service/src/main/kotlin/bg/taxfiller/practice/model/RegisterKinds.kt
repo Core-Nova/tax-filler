@@ -126,6 +126,9 @@ object PortalAccessKind : RecordKind {
     const val INVITED_AT = "invitedAt"
     const val CONTACT_ID = "contactId"
 
+    /** AF56: `invitation` (absent) or `self_signup`, set by the server. */
+    const val ORIGIN = "origin"
+
     /** The command that sends the invitation mail. */
     const val INVITE = "invite"
 
@@ -133,7 +136,7 @@ object PortalAccessKind : RecordKind {
     override val table = RecordTables.PORTAL_ACCESS
     override val initialStatus = INVITED
     override val writePermission = PracticePermissions.CLIENT_WRITE
-    override val readOnlyFields = setOf(ACCOUNT_ID, INVITATION_ID, INVITED_AT)
+    override val readOnlyFields = setOf(ACCOUNT_ID, INVITATION_ID, INVITED_AT, ORIGIN)
 
     private val tones = mapOf(INVITED to Tone.INFO, ACTIVE to Tone.SUCCESS, REMOVED to Tone.NEUTRAL)
 
@@ -182,12 +185,15 @@ object LeadKind : RecordKind {
     const val LOST_REASON = "lostReason"
     const val CLIENT_ID = "clientId"
 
+    /** AF56: where a lead came from (`{kind: public_page, pageVersion}`), set by the server. */
+    const val ORIGIN = "origin"
+
     override val type = "lead"
     override val table = RecordTables.LEAD
     override val initialStatus = NEW
     override val writePermission = PracticePermissions.CLIENT_WRITE
     override val clientScoped = false
-    override val readOnlyFields = setOf(LOST_REASON, CLIENT_ID)
+    override val readOnlyFields = setOf(LOST_REASON, CLIENT_ID, ORIGIN)
 
     private val open = setOf(NEW, CONTACTED, PROPOSAL_SENT)
 

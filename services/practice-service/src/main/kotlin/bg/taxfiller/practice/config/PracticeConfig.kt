@@ -12,6 +12,7 @@ import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.RecordKinds
 import bg.taxfiller.practice.repository.AmlClearances
+import bg.taxfiller.practice.repository.ContactConsents
 import bg.taxfiller.practice.repository.JdbcAmlClearances
 import bg.taxfiller.practice.service.AmlGate
 import bg.taxfiller.practice.service.AssignmentRules
@@ -29,6 +30,7 @@ import bg.taxfiller.practice.service.FactRules
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.FlaggedAmlGate
 import bg.taxfiller.practice.service.FormerClientPortal
+import bg.taxfiller.practice.service.NewsConsentRules
 import bg.taxfiller.practice.service.PortalAccessWriter
 import bg.taxfiller.practice.service.ProposalRules
 import bg.taxfiller.practice.service.RecordAccessService
@@ -138,7 +140,21 @@ class PracticeConfig {
         clients: ClientReferences,
         portal: PortalAccessWriter,
         events: PracticeEventRecorder,
-    ): RecordRules = SearchFeedRules(ContactRules(clients, portal, store.reader), SEARCH_PERSON, events)
+        news: ContactNews,
+    ): RecordRules =
+        SearchFeedRules(NewsConsentRules(ContactRules(clients, portal, store.reader), news.consents, news.flags), SEARCH_PERSON, events)
+
+    /** AF56: what a contact's read adds, the firm-news consent, and the flag it is behind. */
+    data class ContactNews(
+        val consents: ContactConsents,
+        val flags: FeatureFlags,
+    )
+
+    @Bean
+    fun contactNews(
+        consents: ContactConsents,
+        flags: FeatureFlags,
+    ): ContactNews = ContactNews(consents, flags)
 
     @Bean
     fun factRules(

@@ -31,10 +31,19 @@ taxfiller:
     public-paths: /actuator/health/**,/actuator/info,/v1/proposals/*/sign-callback,/v1/public/**
   practice:
     nats-url: ${NATS_URL:nats://localhost:4222}
-    # identity-service makes and mails the portal invitations (POST /v1/contact-invites, as the calling member)
+    # identity-service makes and mails the portal invitations (POST /v1/contact-invites, as the calling member) and, AF56,
+    # answers the public-page sign-ups (GET /v1/internal/self-signups/{signupId}, this service's token, scope signups:read)
     identity-url: ${PRACTICE_IDENTITY_URL:http://localhost:8081}
-    # the durable consumers of identity.member.joined.v1, identity.member.deactivated.v1 and
-    # identity.firm.contact_joined.v1 (stream MEMBERS) and
+    # AF56: this service's OAuth client in identity-service (client credentials); an empty secret reads no sign-up
+    service-client:
+      token-uri: ${PRACTICE_TOKEN_URI:http://localhost:8081/oauth2/token}
+      client-id: ${PRACTICE_SERVICE_CLIENT_ID:practice-service}
+      client-secret: ${PRACTICE_SERVICE_CLIENT_SECRET:}
+    self-signup:
+      # the version of the firm-news consent text, when identity does not name one
+      news-text-version: ${PRACTICE_NEWS_CONSENT_VERSION:firm-news-2026-12}
+    # the durable consumers of identity.member.joined.v1, identity.member.deactivated.v1,
+    # identity.firm.contact_joined.v1 and identity.firm.self_signup_verified.v1 (stream MEMBERS) and
     # compliance.aml.approved.v1 (stream COMPLIANCE, the AML gate behind firm.aml_required)
     consumers-enabled: ${PRACTICE_CONSUMERS_ENABLED:true}
     # the currency of a fee's year, first year of each: written from the country's packs (CY06)

@@ -49,7 +49,8 @@ class PortalAccessAnnouncer(
                 active = status == PortalAccessKind.ACTIVE,
             )
         projection.portalAccessChanged(access.firmId, grant)
-        events.portalAccessChanged(access.firmId, actorId, uuidIn(data, PortalAccessKind.CONTACT_ID)!!, grant, status)
+        val origin = data.path(PortalAccessKind.ORIGIN).asText(PracticeEventRecorder.ORIGIN_INVITATION)
+        events.portalAccessChanged(access.firmId, actorId, uuidIn(data, PortalAccessKind.CONTACT_ID)!!, grant, status, origin)
     }
 
     private companion object {

@@ -45,6 +45,7 @@ class PoaRules(
     private val events: PracticeEventRecorder,
     private val clock: Clock,
     private val projection: AccessProjection,
+    private val notices: SigningNotices,
 ) : NoRules(PoaKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
@@ -105,6 +106,12 @@ class PoaRules(
         val after = change.after ?: return
         if (after.status == PoaKind.SIGNED && change.before?.status != PoaKind.SIGNED) {
             events.poaSigned(after.firmId, change.caller.actorId, after.id, after.clientId)
+        }
+        // AF59: a power of attorney sent for signature is announced to the contacts who may sign it in the portal
+        if (after.status == PoaKind.SIGNING &&
+            change.before?.status == PoaKind.DRAFT
+        ) {
+            notices.poaSent(after.firmId, after.clientId, after.id)
         }
     }
 

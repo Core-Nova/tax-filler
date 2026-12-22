@@ -16,7 +16,9 @@ import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.SignedEngagement
 import bg.taxfiller.records.PortalGrant
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 /** What an engagement event names: the engagement, its entity and service, and the period code it starts or ends in. */
@@ -94,13 +96,24 @@ interface PracticeEventRecorder {
         clientId: UUID,
     )
 
-    /** A portal access after a change: its rights ([grant], active or not) and [status], `deleted` when it is gone. */
+    /**
+     * A portal access after a change: its rights ([grant], active or not), [status] (`deleted` when it is gone) and
+     * [origin] (AF56: `invitation`, or `self_signup` for one a public-page sign-up made).
+     */
+    @Suppress("LongParameterList") // one parameter per fact of the payload
     fun portalAccessChanged(
         firmId: UUID,
         actorId: String?,
         contactId: UUID,
         grant: PortalGrant,
         status: String,
+        origin: String = ORIGIN_INVITATION,
+    )
+
+    /** AF56: a public-page sign-up became a prospect with a lead and portal access (`practice.client.self_signed_up.v1`, ids only). */
+    fun clientSelfSignedUp(
+        firmId: UUID,
+        facts: SelfSignedUpFacts,
     )
 
     /** The command `notify.requested` (AF33: an expiring power of attorney or KEP); [recipientIds] are account ids of one [recipientAudience] (V27, `member` or `contact`, the key's), [refs] ids only. */
@@ -125,7 +138,34 @@ interface PracticeEventRecorder {
         actorId: String?,
         doc: SearchDocFacts,
     )
+
+    companion object {
+        /** `origin` of a portal access a member's invitation made (also every access made before AF56). */
+        const val ORIGIN_INVITATION = "invitation"
+
+        /** `origin` of a portal access a public-page sign-up made (AF56). */
+        const val ORIGIN_SELF_SIGNUP = "self_signup"
+    }
 }
+
+/** What `practice.client.self_signed_up.v1` names: the prospect, its lead and the portal access the sign-up made. */
+data class SelfSignedUpFacts(
+    val clientId: UUID,
+    val leadId: UUID,
+    val portalAccessId: UUID,
+)
+
+/** Payload of `practice.client.self_signed_up.v1` (AF56): ids only; the system acted (`actorId` `system`). */
+data class ClientSelfSignedUp(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String,
+    val clientId: UUID,
+    val leadId: UUID,
+    val portalAccessId: UUID,
+    val source: String,
+)
 
 /** One searchable record: type (`client`, `entity`, `person`), id, client group, state code and its label (upserted only). */
 data class SearchDocFacts(
@@ -215,12 +255,14 @@ class OutboxPracticeEventRecorder(
         add(id, PracticeEvents.POA_SIGNED, PoaSigned(id, clock.instant(), firmId, actorId, poaId, clientId))
     }
 
+    @Suppress("LongParameterList") // one parameter per fact of the payload
     override fun portalAccessChanged(
         firmId: UUID,
         actorId: String?,
         contactId: UUID,
         grant: PortalGrant,
         status: String,
+        origin: String,
     ) {
         val id = UUID.randomUUID()
         val payload =
@@ -238,7 +280,18 @@ class OutboxPracticeEventRecorder(
                 grant.entityIds.sorted(),
                 status,
             )
-        add(id, PracticeEvents.PORTAL_ACCESS_CHANGED, payload)
+        val body = json.valueToTree<ObjectNode>(payload).put(ORIGIN, origin)
+        add(id, PracticeEvents.PORTAL_ACCESS_CHANGED, body)
+    }
+
+    override fun clientSelfSignedUp(
+        firmId: UUID,
+        facts: SelfSignedUpFacts,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            ClientSelfSignedUp(id, clock.instant(), firmId, SYSTEM, facts.clientId, facts.leadId, facts.portalAccessId, SOURCE_PUBLIC_PAGE)
+        add(id, CLIENT_SELF_SIGNED_UP, payload)
     }
 
     override fun searchDocUpserted(
@@ -305,7 +358,12 @@ class OutboxPracticeEventRecorder(
         payload: Any,
     ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
 
-    private companion object {
-        const val MAX_LABEL = 200
+    companion object {
+        /** AF56: the subject of [ClientSelfSignedUp] on stream `PRACTICE` (libs/messaging has no constant for it yet). */
+        const val CLIENT_SELF_SIGNED_UP = "practice.client.self_signed_up.v1"
+        private const val MAX_LABEL = 200
+        private const val ORIGIN = "origin"
+        private const val SYSTEM = "system"
+        private const val SOURCE_PUBLIC_PAGE = "public_page"
     }
 }

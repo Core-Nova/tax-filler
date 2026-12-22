@@ -6,7 +6,9 @@ import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.practice.event.AccessFacts
 import bg.taxfiller.practice.event.EngagementFacts
 import bg.taxfiller.practice.event.OutboxPracticeEventRecorder
+import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.event.SearchDocFacts
+import bg.taxfiller.practice.event.SelfSignedUpFacts
 import bg.taxfiller.records.PortalGrant
 import com.fasterxml.jackson.databind.SerializationFeature
 import io.kotest.matchers.collections.shouldContainAll
@@ -74,7 +76,18 @@ class EventContractTest {
         val grant = PortalGrant(id(), client, id().toString(), setOf("sign", "upload"), setOf(id()), true)
         recorder.portalAccessChanged(firm, actor, id(), grant, "active")
         recorder.portalAccessChanged(firm, null, id(), grant.copy(accountSub = null, active = false, entityIds = emptySet()), "deleted")
+        recorder.portalAccessChanged(firm, null, id(), grant, "active", PracticeEventRecorder.ORIGIN_SELF_SIGNUP)
         assertAllValid(PracticeEvents.PORTAL_ACCESS_CHANGED)
+        sent.map { json.readTree(it.second).path("origin").asText() } shouldBe listOf("invitation", "invitation", "self_signup")
+    }
+
+    @Test
+    fun `the self sign-up event matches the catalogue and carries ids only`() {
+        recorder.clientSelfSignedUp(firm, SelfSignedUpFacts(client, id(), id()))
+        assertAllValid(OutboxPracticeEventRecorder.CLIENT_SELF_SIGNED_UP)
+        val payload = json.readTree(sent.single().second)
+        payload.fieldNames().asSequence().toSet() shouldBe
+            setOf("eventId", "occurredAt", "firmId", "actorId", "clientId", "leadId", "portalAccessId", "source")
     }
 
     @Test

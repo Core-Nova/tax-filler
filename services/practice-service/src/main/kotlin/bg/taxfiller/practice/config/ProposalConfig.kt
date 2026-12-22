@@ -16,9 +16,11 @@ import bg.taxfiller.practice.service.FeeLetterIssuing
 import bg.taxfiller.practice.service.ProposalSendService
 import bg.taxfiller.practice.service.ProposalSigningService
 import bg.taxfiller.practice.service.RecordCore
+import bg.taxfiller.practice.service.SendFollowUps
 import bg.taxfiller.practice.service.ServiceCatalogue
 import bg.taxfiller.practice.service.SignatureInbox
 import bg.taxfiller.practice.service.SigningEffects
+import bg.taxfiller.practice.service.SigningNotices
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
 import org.springframework.context.annotation.Bean
@@ -45,7 +47,8 @@ class ProposalConfig {
         events: PracticeEventRecorder,
         flags: FeatureFlags,
         letters: FeeLetterIssuing,
-    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, letters)
+        notices: SigningNotices,
+    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, SendFollowUps(letters, notices))
 
     @Bean
     fun engagementFactory(

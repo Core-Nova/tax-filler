@@ -18,7 +18,7 @@ class MemberEventsListener(
 ) {
     fun onJoined(event: Event) {
         val joined = json.readValue(event.data, MemberJoined::class.java)
-        members.joined(joined.firmId, joined.userId)
+        members.joined(joined.firmId, joined.userId, joined.roles)
     }
 
     fun onDeactivated(event: Event) {

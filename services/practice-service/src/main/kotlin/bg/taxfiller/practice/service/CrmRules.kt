@@ -28,7 +28,8 @@ import java.util.UUID
 /**
  * Makes the client group of a won lead (AF39) in the transaction of the win: a prospect with the lead's name, kind and
  * referral, written like any other client group (history line, search document). A signed proposal or an engagement
- * activates it later (`ClientActivation`); the lead keeps only the group's id. Call inside a firm transaction.
+ * activates it later (`ClientActivation`); the lead keeps only the group's id. A lead whose client group exists already
+ * (a public-page sign-up, AF56) makes none. Call inside a firm transaction.
  */
 class LeadConversion(
     private val store: RecordStore,
@@ -41,6 +42,7 @@ class LeadConversion(
         lead: StoredRecord,
     ) {
         val clientId = UUID.fromString(lead.data.path(LeadKind.CLIENT_ID).asText())
+        if (store.reader.find(ClientGroupKind.table, lead.firmId, clientId) != null) return
         val data = lead.data.objectNode()
         data.put(NAME, lead.data.path(NAME).asText())
         data.put(KIND, lead.data.path(KIND).asText())
@@ -115,7 +117,8 @@ class LeadRules(
         val data = context.record.data.deepCopy()
         when (move.to) {
             LeadKind.LOST -> data.put(LeadKind.LOST_REASON, lostReason(context.input))
-            LeadKind.WON -> data.put(LeadKind.CLIENT_ID, UUID.randomUUID().toString())
+            // AF56: a public-page lead already has its prospect client group; winning it keeps that one
+            LeadKind.WON -> if (!data.path(LeadKind.CLIENT_ID).isTextual) data.put(LeadKind.CLIENT_ID, UUID.randomUUID().toString())
             LeadKind.NEW -> data.remove(LeadKind.LOST_REASON)
         }
         return data

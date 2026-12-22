@@ -18,7 +18,25 @@ data class PracticeProperties(
     val esign: Esign = Esign(),
     /** First year of each currency of the firm's fees, from the country's packs' `pack.yaml` (CY06): `{1999: BGN, 2026: EUR}`. */
     val currencySince: Map<Int, String> = emptyMap(),
+    /** AF56: this service's own OAuth client in identity-service, for the machine token of the sign-up read. */
+    val serviceClient: ServiceClient = ServiceClient(),
+    val selfSignup: SelfSignup = SelfSignup(),
 ) {
+    /** Not a data class: the secret must not show in a text form. */
+    class ServiceClient(
+        val tokenUri: String = "http://localhost:8081/oauth2/token",
+        val clientId: String = "practice-service",
+        /** Empty: no machine token, so a sign-up cannot be read and its event waits for the next delivery. */
+        val clientSecret: String = "",
+    ) {
+        override fun toString(): String = "ServiceClient($clientId)"
+    }
+
+    data class SelfSignup(
+        /** The version of the firm-news consent text the sign-up page shows, when identity does not name one. */
+        val newsTextVersion: String = "firm-news-2026-12",
+    )
+
     data class Outbox(
         /** On by default; tests switch it off and run the relay themselves. */
         val relayEnabled: Boolean = true,

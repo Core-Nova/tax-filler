@@ -66,5 +66,23 @@ fun interface FeatureFlags {
 
         /** On for a firm, its portal shows the firm's display name, logo and accent colour (AF27). */
         const val PORTAL_BRANDING = "firm.portal_branding"
+
+        /** On for a firm, its public page: the settings, the tokenless read and the individual proposal from it (AF56, AF62). */
+        const val PUBLIC_PAGE = "portal.public_page"
+
+        /** On for a firm, a person who signed up on its public page becomes a prospect with portal access (AF56). */
+        const val SELF_SIGNUP = "portal.self_signup"
+
+        /** On for a firm, powers of attorney are signed in the portal and contacts with `sign` hear what waits for them (AF59). */
+        const val JOURNEY = "portal.journey"
     }
+}
+
+/**
+ * identity-service's record of a self sign-up (`GET /v1/internal/self-signups/{signupId}`, this service's machine token
+ * with scope `signups:read`): the only way the person's name and address reach this service. Null when identity
+ * answers 404 or 410 `gone` (already joined, or never there); [SelfSignupUnavailableException] when it cannot answer.
+ */
+fun interface SelfSignups {
+    fun read(signupId: UUID): SelfSignupDetails?
 }

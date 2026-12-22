@@ -20,7 +20,8 @@ import java.util.UUID
 
 /**
  * The period codes of the engagement events, after the service's recurrence: `2026-03` (monthly), `2026-Q1`
- * (quarterly), `2026` (yearly, one-off or unknown).
+ * (quarterly), `2026` (yearly, one-off or unknown). An engagement that names its `period` (AF59: the tax year of a
+ * personal return, which is worked on the year after) is for that period instead.
  */
 class EngagementPeriods(
     private val catalogue: ServiceCatalogue,
@@ -38,7 +39,12 @@ class EngagementPeriods(
                 ?.path(ServiceCatalogue.RECURRENCE)
                 ?.asText()
         val entityId = UUID.fromString(engagement.data.path(ENTITY_ID).asText())
-        return EngagementFacts(engagement.id, entityId, serviceKey, period(date, recurrence))
+        val named =
+            engagement.data
+                .path(PERIOD)
+                .takeIf { it.isTextual }
+                ?.asText()
+        return EngagementFacts(engagement.id, entityId, serviceKey, named ?: period(date, recurrence))
     }
 
     private fun period(
@@ -54,6 +60,7 @@ class EngagementPeriods(
     companion object {
         const val SERVICE_KEY = "serviceKey"
         const val ENTITY_ID = "entityId"
+        const val PERIOD = "period"
         private const val MONTHS_PER_QUARTER = 3
     }
 }

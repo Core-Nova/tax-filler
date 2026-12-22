@@ -34,6 +34,28 @@ keys:
     }
   PRACTICE_IDENTITY_URL:
     { property: taxfiller.practice.identity-url, type: url, default: 'http://localhost:8081' }
+  # AF56: this service's OAuth client in identity-service, for the sign-up read (scope signups:read). Empty secret: no read.
+  PRACTICE_TOKEN_URI:
+    {
+      property: taxfiller.practice.service-client.token-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/token',
+    }
+  PRACTICE_SERVICE_CLIENT_ID:
+    { property: taxfiller.practice.service-client.client-id, type: string, default: 'practice-service' }
+  PRACTICE_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.practice.service-client.client-secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  PRACTICE_NEWS_CONSENT_VERSION:
+    {
+      property: taxfiller.practice.self-signup.news-text-version,
+      type: string,
+      default: 'firm-news-2026-12',
+    }
   PRACTICE_CONSUMERS_ENABLED:
     { property: taxfiller.practice.consumers-enabled, type: boolean, default: 'true' }
   PRACTICE_OUTBOX_RELAY_ENABLED:
