@@ -99,6 +99,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/settings/public-page` | `firm.read` | not compared |
 | PUT | `/api/firm/v1/settings/public-page` | `firm.manage` | not compared |
 | POST | `/api/firm/v1/clients/{id}/individual-proposal` | `proposal.write` | not compared |
+| POST | `/api/firm/v1/requests/{id}/items/{itemId}/accept` | `job.write` | not compared |
+| POST | `/api/firm/v1/requests/{id}/items/{itemId}/reject` | `job.write` | not compared |
+| POST | `/api/firm/v1/requests/{id}/items/{itemId}/reopen` | `job.write` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
@@ -218,6 +221,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PUT | `/api/portal/v1/news-consent` | `portal.read` | not compared |
 | GET | `/api/portal/v1/notifications` | `account.manage` (in person) | not compared |
 | GET | `/api/portal/v1/notifications/catalogue` | `account.manage` (in person) | not compared |
+| GET | `/api/portal/v1/return/documents` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/dont-have` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/later` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/reopen` | `portal.upload` | not compared |
+| POST | `/api/portal/v1/requests/{id}/items/{itemId}/ask` | `portal.message` | not compared |
+| GET | `/api/portal/v1/return` | `case.read` | not compared |
+| POST | `/api/portal/v1/return/approve` | `case.write` | not compared |
+| POST | `/api/portal/v1/return/question` | `portal.message` | not compared |
+| POST | `/api/portal/v1/return/paid` | `case.manage` (in person) | not compared |
 | GET | `/api/portal/v1/branding` | `portal.read` | not compared |
 | GET | `/api/portal/v1/entities` | `portal.read` | not compared |
 | GET | `/api/portal/v1/requests` | `portal.upload` | not compared |
@@ -251,7 +263,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/portal/v1/messages` | `portal.message` | not compared |
 | GET | `/api/portal/v1/chat` | `portal.read` | not compared |
 | POST | `/api/portal/v1/chat/read` | `portal.read` | not compared |
-| GET | `/api/portal/v1/events` | `portal.read`; Only `chat.changed` of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires. | not compared |
+| GET | `/api/portal/v1/events` | `portal.read`; Only `chat.changed` and (AF58) `request.changed` (the request id; a line changed state) of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires. | not compared |
 | GET | `/api/portal/v1/away` | `portal.read` | not compared |
 | GET | `/api/portal/v1/feedback/prompt` | `portal.read` | not compared |
 | PUT | `/api/portal/v1/feedback/{id}` | `portal.message` | not compared |

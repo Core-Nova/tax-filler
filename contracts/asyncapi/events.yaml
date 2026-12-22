@@ -2204,6 +2204,21 @@ operations:
     channel: { $ref: '#/channels/identityMemberAbsenceRemoved' }
     title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
     x-consumer: core
+  bff_receiveCaseAnswersChanged:
+    action: receive
+    channel: { $ref: '#/channels/caseAnswersChanged' }
+    title: the BFF's firm event stream, `questionnaire.changed` with the case id (AF57; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receivePracticeClientSelfSignedUp:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientSelfSignedUp' }
+    title: the BFF's firm event stream, `lead.changed` (AF56; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
+  bff_receiveWorkRequestItemChanged:
+    action: receive
+    channel: { $ref: '#/channels/workRequestItemChanged' }
+    title: the BFF's firm and portal event streams, `request.changed` (AF58; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
 components:
   messages:
     DocumentScanJob:

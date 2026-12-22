@@ -743,6 +743,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/requests/{id}/items/{itemId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a sent file of a return's document line (AF58)
+         * @description Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/accept`
+         *     with the member's token (`job.write`) and `If-Match` on the request. A `sent` line becomes `accepted` (else 409 `transition_not_allowed`).
+         */
+        post: operations["firmRequestItemAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/requests/{id}/items/{itemId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a file back with a reason the client sees (AF58)
+         * @description Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/reject`
+         *     with the member's token (`job.write`) and `If-Match` on the request. A `sent` or `accepted` line becomes `rejected` with `code` and an optional `note`, shown to the client and never in a notice or an event; the line is open again for a new upload.
+         */
+        post: operations["firmRequestItemReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/requests/{id}/items/{itemId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a line again that the client answered (AF58)
+         * @description Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/reopen`
+         *     with the member's token (`job.write`) and `If-Match` on the request. A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`).
+         */
+        post: operations["firmRequestItemReopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/events": {
         parameters: {
             query?: never;
@@ -2617,6 +2680,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/v1/return/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document list of her return: each line's why, where, from when, its state and the firm's reason (AF58)
+         * @description Flag `portal.return_documents` (off: 404). work-service's `GET /v1/portal/requests` with her own token, narrowed to
+         *     the return's requests (`kind: return`) of the client group, newest first. A line's `state` is `needed`,
+         *     `not_available_yet` (until `availableFrom`), `dont_have` (with her `stateNote`), `sent`, `accepted`, `rejected`
+         *     (with the firm's `rejectReason`) or `withdrawn`; `why` and `where` are the rule pack's texts. The request's
+         *     `version` is the `If-Match` of her moves on a line. `no-store`.
+         */
+        get: operations["portalReturnDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests/{id}/items/{itemId}/dont-have": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "I don't have this", with an optional note for the firm (AF58)
+         * @description Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/dont-have`
+         *     with her own token and `If-Match` (the request's `version`; 428 without it, 409 `record_changed` when stale): a
+         *     `needed` line becomes `dont_have`. Her note is never in an event or a notice.
+         */
+        post: operations["portalRequestItemDontHave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests/{id}/items/{itemId}/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "Not available yet": the document comes on a later day (AF58)
+         * @description Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/later` with
+         *     `If-Match`: a `needed` line becomes `not_available_yet` until `until` (after today, at most 12 months ahead, else
+         *     400 `until_too_far`); no reminder before that day. The home shows it as a `document_later` to-do.
+         */
+        post: operations["portalRequestItemLater"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests/{id}/items/{itemId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * She takes back her answer on a line (AF58)
+         * @description Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/reopen`
+         *     with `If-Match`: a `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`).
+         */
+        post: operations["portalRequestItemReopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/requests/{id}/items/{itemId}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "Ask about this": a chat message to the firm about one line (AF58)
+         * @description Flag `portal.return_documents` (off: 404). The line must be one of her requests (read with her token; else 404).
+         *     conversation-service `POST /v1/messages` with her own token into the chat of the request's client group, with
+         *     `about: work:request_item:<itemId>` so the firm sees which line it is about. The text is never logged.
+         */
+        post: operations["portalRequestItemAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her return: the plain summary, the job's state and, after filing, what to pay and by when or the refund (AF60)
+         * @description Flag `portal.return_summary` (off: 404). Her firm case of the year (`year` absent: the newest; none: 404
+         *     `return_not_found`), with her own token: filing-service's plain summary of the latest computation (incomes by
+         *     kind, tax withheld, reliefs, the result to pay or to refund; decimal strings in the year's `currency`; null
+         *     before the first computation), the job from work-service (`preparing`, `awaiting_approval`, `approved`, `filed`,
+         *     its due day, the NRA receipt number once filed). Once filed: `pay` (the amount and tax-engine's payment details of
+         *     the year: payee, account, payment code, due day, any discount; `verify` while not checked against the primary
+         *     source) or `refund` (the amount and the rule pack's words). `paidOn` is her own note. A part that did not answer is
+         *     named in `partial`. `no-store`.
+         */
+        get: operations["portalReturn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * She approves the return in person (AF60)
+         * @description Flag `portal.return_summary` (off: 404). filing-service `POST /v1/cases/{id}/transitions` `{to: approved}` with her
+         *     own token and `If-Match` (the case `version` of `GET /api/portal/v1/return`; 409 `case_changed` when stale). Only
+         *     from `awaiting_client_approval` (else 409 `illegal_transition`); a delegated token gets 403
+         *     `owner_in_person_required`. work-service follows by event.
+         */
+        post: operations["portalApproveReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * She asks the firm about the return (AF60)
+         * @description Flag `portal.return_summary` (off: 404). While the firm's approval waits for her, work-service's
+         *     `POST /v1/approvals/{id}/answer` `{answer: question, comment}` first (the job shows the query); then the text as a
+         *     chat message into the chat of her client group (conversation-service, opened on first use). Her own token; the
+         *     text is never logged.
+         */
+        post: operations["portalReturnQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/return/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Her own note of the day she paid the tax (AF60): not a payment, nothing checks it with the NRA
+         * @description Flag `portal.return_summary` (off: 404). filing-service `POST /v1/cases/{id}/paid-note` `{paidOn}` with her own
+         *     token (in person): 204. It replaces an earlier note and shows in the return as `paidOn`. 400 `paid_on_invalid` for
+         *     a day after today or before the tax year.
+         */
+        post: operations["portalReturnPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/v1/branding": {
         parameters: {
             query?: never;
@@ -3195,7 +3464,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Server-sent chat events for the portal (AF15) */
+        /** Server-sent chat and document request events for the portal (AF15, AF58) */
         get: operations["portalEvents"];
         put?: never;
         post?: never;
@@ -4345,7 +4614,7 @@ export interface components {
                 text: string;
             } | null;
             /** @description The parts that did not answer */
-            partial?: ("questionnaire" | "signatures")[];
+            partial?: ("questionnaire" | "signatures" | "documents" | "return")[];
         };
         PortalSentNotice: {
             /** Format: uuid */
@@ -4391,6 +4660,158 @@ export interface components {
                     };
                 };
             }[];
+        };
+        /** @description AF58: one line of the return's document request, as work-service shows it to her */
+        PortalReturnLine: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind?: string;
+            period?: string;
+            note?: string;
+            required: boolean;
+            received: boolean;
+            /** @enum {string} */
+            state?: "needed" | "not_available_yet" | "dont_have" | "sent" | "accepted" | "rejected" | "withdrawn";
+            docType?: string;
+            copy?: number;
+            /** @enum {string} */
+            source?: "rules" | "firm";
+            why?: components["schemas"]["QuestionnaireLocalText"];
+            where?: components["schemas"]["QuestionnaireLocalText"];
+            /**
+             * Format: date
+             * @description From when the document exists (the pack's day
+             */
+            availableFrom?: string;
+            /** @description Her note with `dont_have` */
+            stateNote?: string;
+            rejectReason?: {
+                /** @enum {string} */
+                code: "unreadable" | "wrong_document" | "wrong_year" | "incomplete" | "other";
+                note?: string;
+            };
+            /** @description The display group (id, certificate, contract, statement, relief, other) */
+            portalKind?: string;
+        };
+        /** @description AF58: the return's document request (work-service `PortalRequest`) */
+        PortalReturnRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            title?: string;
+            /** @enum {string} */
+            status: "sent" | "viewed" | "partial" | "complete";
+            /** Format: date */
+            due?: string;
+            progress: {
+                received: number;
+                required: number;
+            };
+            lines: components["schemas"]["PortalReturnLine"][];
+            /** @description The `If-Match` of her moves on a line */
+            version?: number;
+            /** @enum {string} */
+            kind?: "return" | "general";
+            /** Format: uuid */
+            caseId?: string;
+        };
+        PortalReturnDocuments: {
+            items: components["schemas"]["PortalReturnRequest"][];
+        };
+        /** @description AF60: the job of her return as work-service shows it to her */
+        ReturnJob: {
+            /** @enum {string} */
+            status: "preparing" | "awaiting_approval" | "approved" | "filed";
+            /** Format: date */
+            due: string | null;
+            /** @description The NRA receipt number once filed */
+            nraNumber: string | null;
+            /** Format: date-time */
+            filedAt: string | null;
+            /**
+             * Format: uuid
+             * @description The firm's approval waiting for her
+             */
+            approvalId: string | null;
+            holds: "aml"[];
+        };
+        ReturnSummaryLine: {
+            /** @description Incomes: the engine's category in lower case */
+            kind?: string;
+            /** @description Reliefs: the rule's key */
+            key?: string;
+            label: components["schemas"]["QuestionnaireLocalText"] | null;
+            /** @description Decimal string */
+            amount: string;
+        };
+        /** @description AF60: filing-service's plain summary of the latest computation; decimal strings in the year's currency */
+        ReturnSummary: {
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            /** Format: date-time */
+            computedAt: string;
+            caseVersion: number;
+            /** @description The computation is of the case's current version */
+            current: boolean;
+            incomes: components["schemas"]["ReturnSummaryLine"][];
+            withheld: string;
+            reliefs: components["schemas"]["ReturnSummaryLine"][];
+            result: {
+                /** @enum {string} */
+                kind: "to_pay" | "refund" | "nothing";
+                /** @description Without its sign */
+                amount: string;
+            };
+            verify: string[];
+            /** Format: date */
+            paidOn?: string;
+        };
+        /** @description AF60: her return with the firm */
+        PortalReturnView: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            caseId: string;
+            taxYear: number;
+            /** @description The case status */
+            status: string;
+            /** @description The `If-Match` of the approval */
+            version: number;
+            currency: string | null;
+            job: components["schemas"]["ReturnJob"] | null;
+            summary: components["schemas"]["ReturnSummary"] | null;
+            /** @description After filing, with tax to pay */
+            pay: {
+                /** @description Decimal string */
+                amount: string;
+                currency: string;
+                /** Format: date */
+                due: string;
+                payee: components["schemas"]["QuestionnaireLocalText"];
+                /** @description A placeholder while `verify` is true */
+                iban: string;
+                paymentCode: string;
+                /** @description tax-engine's `PaymentDiscount`, or null */
+                discount: unknown;
+                verify: boolean;
+            } | null;
+            /** @description After filing, with a refund due */
+            refund: {
+                amount: string;
+                currency: string;
+                text: components["schemas"]["QuestionnaireLocalText"] | null;
+            } | null;
+            /**
+             * Format: date
+             * @description Her own note
+             */
+            paidOn: string | null;
+            partial?: ("job" | "summary" | "payment")[];
         };
         /** @enum {string} */
         RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
@@ -4653,7 +5074,7 @@ export interface components {
             partial?: components["schemas"]["Partial"];
         };
         /** @enum {string} */
-        TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay" | "invitation" | "questionnaire";
+        TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay" | "invitation" | "questionnaire" | "document_later";
         PortalTodo: {
             kind: components["schemas"]["TodoKind"];
             /**
@@ -6780,6 +7201,131 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    firmRequestItemAccept: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request (a record envelope of type `request`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmRequestItemReject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    code: "unreadable" | "wrong_document" | "wrong_year" | "incomplete" | "other";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request (a record envelope of type `request`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmRequestItemReopen: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request (a record envelope of type `request`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     firmEvents: {
         parameters: {
             query?: never;
@@ -6796,7 +7342,10 @@ export interface operations {
              * @description `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
              *     and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
              *     same firm who may see the record's client (asked of practice-service). AF15: a client's chat that changed (a
-             *     message from either side, a read marker that moved) is `chat.changed` with the thread id. A comment line `:hb` is sent as a
+             *     message from either side, a read marker that moved) is `chat.changed` with the thread id. AF56: a sign-up from the
+             *     public page is `lead.changed` (the lead id); AF57: a saved answer of a firm's client is `questionnaire.changed`
+             *     with the case id (the event names no client group, so every member of the firm gets it); AF58: a document
+             *     line that changed state is `request.changed` (the request id). A comment line `:hb` is sent as a
              *     heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
              *     member is deactivated; the client reconnects with `Last-Event-ID`.
              */
@@ -10893,6 +11442,373 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["Problem"];
+        };
+    };
+    portalReturnDocuments: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The return's requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnDocuments"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    portalRequestItemDontHave: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemLater: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    until: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemReopen: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemAsk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The chat message (a record envelope of type `message`) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalReturn: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalApproveReturn: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /** @description The record `version` the caller last read, quoted (`"7"`); passed on to the service */
+                "If-Match"?: components["parameters"]["OptionalIfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case, approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnCase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `case_changed` or `illegal_transition` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalReturnQuestion: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The chat message (a record envelope of type `message`) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalReturnPaid: {
+        parameters: {
+            query?: {
+                /** @description The client group (`clientId` of an entity from `GET /api/portal/v1/entities`); needed only when the contact has more than one in this firm */
+                client?: components["parameters"]["PortalClient"];
+                /** @description AF57: the tax year of her questionnaire; absent, her newest one for this firm and client group */
+                year?: components["parameters"]["QuestionnaireYear"];
+            };
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    paidOn: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Noted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
         };
     };
     portalBranding: {

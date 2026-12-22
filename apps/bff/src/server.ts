@@ -84,7 +84,7 @@ import { FirmScreenService } from './services/firmScreens.js';
 import { RecordProxy } from './services/records.js';
 import { ClientAccessCheck, PortalChatAccess } from './services/eventAccess.js';
 import { ChatStateService } from './services/chatState.js';
-import { CHAT_EVENT_SUBJECTS, chatEventsOf } from './models/firmEvents.js';
+import { PORTAL_EVENT_SUBJECTS, portalEventsOf } from './models/firmEvents.js';
 import { FirmEventHub } from './services/firmEvents.js';
 import { PortalService } from './services/portal.js';
 import { QUESTIONNAIRE_FLAG } from './models/questionnaire.js';
@@ -92,6 +92,7 @@ import { QuestionnaireService } from './services/questionnaire.js';
 import { JourneyService } from './services/journey.js';
 import { PortalNoticeService } from './services/portalNotices.js';
 import { PublicPageService } from './services/publicPage.js';
+import { ReturnPortalService } from './services/returnPortal.js';
 import { HomeService } from './services/home.js';
 import { PrepareService } from './services/prepare.js';
 import { RedisRateLimiter } from './rateLimit.js';
@@ -162,12 +163,13 @@ const hub = new FirmEventHub(
   }),
   { bufferSize: 200, bufferMs: 5 * 60_000 },
 );
-// AF15: the portal's chat stream (`chat.changed` of the contact's own client groups) from the same NATS events
+// AF15, AF58: the portal's stream (`chat.changed`, `request.changed` of the contact's own client groups) from the same
+// NATS events
 const portalHub = new FirmEventHub(new PortalChatAccess(), {
   bufferSize: 200,
   bufferMs: 5 * 60_000,
-  subjects: CHAT_EVENT_SUBJECTS,
-  eventsOf: chatEventsOf,
+  subjects: PORTAL_EVENT_SUBJECTS,
+  eventsOf: portalEventsOf,
 });
 const portalAccess = new RedisPortalAccessStore(redis);
 let bus: NatsFirmBus | undefined;
@@ -198,6 +200,10 @@ const flagOn = async (flag: string, userId: string, roles: string[]) =>
   (await flags.forSubject({ userId, roles })).flags[flag] === true;
 const questionnaire = new QuestionnaireService(firmUpstream, identityDelegation, {
   enabled: (userId, roles) => flagOn(QUESTIONNAIRE_FLAG, userId, roles),
+});
+
+const returnPortal = new ReturnPortalService(firmUpstream, {
+  timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
 });
 
 const app = await buildApp({
@@ -330,12 +336,16 @@ const app = await buildApp({
   questionnaire,
   // AF59, AF61: the journey stepper, powers of attorney, news consent and the Notifications page (her own token)
   journey: {
-    journey: new JourneyService(firmUpstream, questionnaire, {
-      timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS,
-      enabled: flagOn,
-    }),
+    journey: new JourneyService(
+      firmUpstream,
+      questionnaire,
+      { timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS, enabled: flagOn },
+      returnPortal,
+    ),
     notices: new PortalNoticeService(firmUpstream, { timeoutMs: config.FIRM_SCREEN_TIMEOUT_MS }),
   },
+  // AF58, AF60: the return's documents and the return in the portal (her own token)
+  returns: { returns: returnPortal, enabled: flagOn },
   // AF56: a firm's public page and the sign-up from it (tokenless reads; the browser's address to identity)
   publicPages: {
     pages: new PublicPageService(firmUpstream, limiter, {

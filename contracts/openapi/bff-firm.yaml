@@ -1048,6 +1048,101 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '502': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/requests/{id}/items/{itemId}/accept:
+    post:
+      tags: [firm-records]
+      operationId: firmRequestItemAccept
+      summary: "Accept a sent file of a return's document line (AF58)"
+      description: |
+        Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/accept`
+        with the member's token (`job.write`) and `If-Match` on the request. A `sent` line becomes `accepted` (else 409 `transition_not_allowed`).
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The request (a record envelope of type `request`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/requests/{id}/items/{itemId}/reject:
+    post:
+      tags: [firm-records]
+      operationId: firmRequestItemReject
+      summary: "Send a file back with a reason the client sees (AF58)"
+      description: |
+        Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/reject`
+        with the member's token (`job.write`) and `If-Match` on the request. A `sent` or `accepted` line becomes `rejected` with `code` and an optional `note`, shown to the client and never in a notice or an event; the line is open again for a new upload.
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, enum: [unreadable, wrong_document, wrong_year, incomplete, other] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The request (a record envelope of type `request`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/requests/{id}/items/{itemId}/reopen:
+    post:
+      tags: [firm-records]
+      operationId: firmRequestItemReopen
+      summary: "Open a line again that the client answered (AF58)"
+      description: |
+        Flag `portal.return_documents` in work-service (off: 404). work-service `POST /v1/requests/{id}/items/{itemId}/reopen`
+        with the member's token (`job.write`) and `If-Match` on the request. A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`).
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The request (a record envelope of type `request`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/events:
     get:
       tags: [firm-screens]
@@ -1067,7 +1162,10 @@ paths:
             `text/event-stream`. Each event is `id: <id>` and `data: {"type":"job.changed","id":"<record id>"}`: the type
             and the record id only, never content; the client re-reads what it shows. An event reaches only members of the
             same firm who may see the record's client (asked of practice-service). AF15: a client's chat that changed (a
-            message from either side, a read marker that moved) is `chat.changed` with the thread id. A comment line `:hb` is sent as a
+            message from either side, a read marker that moved) is `chat.changed` with the thread id. AF56: a sign-up from the
+            public page is `lead.changed` (the lead id); AF57: a saved answer of a firm's client is `questionnaire.changed`
+            with the case id (the event names no client group, so every member of the firm gets it); AF58: a document
+            line that changed state is `request.changed` (the request id). A comment line `:hb` is sent as a
             heartbeat every 25 s (the gateway idle timeout is 60 s). The stream ends when the access token expires or the
             member is deactivated; the client reconnects with `Last-Event-ID`.
           content:
@@ -4092,6 +4190,306 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/portal/v1/return/documents:
+    get:
+      tags: [portal]
+      operationId: portalReturnDocuments
+      summary: "The document list of her return: each line's why, where, from when, its state and the firm's reason (AF58)"
+      description: |
+        Flag `portal.return_documents` (off: 404). work-service's `GET /v1/portal/requests` with her own token, narrowed to
+        the return's requests (`kind: return`) of the client group, newest first. A line's `state` is `needed`,
+        `not_available_yet` (until `availableFrom`), `dont_have` (with her `stateNote`), `sent`, `accepted`, `rejected`
+        (with the firm's `rejectReason`) or `withdrawn`; `why` and `where` are the rule pack's texts. The request's
+        `version` is the `If-Match` of her moves on a line. `no-store`.
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+      responses:
+        '200':
+          description: The return's requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnDocuments' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/portal/v1/requests/{id}/items/{itemId}/dont-have:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemDontHave
+      summary: "\"I don't have this\", with an optional note for the firm (AF58)"
+      description: |
+        Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/dont-have`
+        with her own token and `If-Match` (the request's `version`; 428 without it, 409 `record_changed` when stale): a
+        `needed` line becomes `dont_have`. Her note is never in an event or a notice.
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The request after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests/{id}/items/{itemId}/later:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemLater
+      summary: '"Not available yet": the document comes on a later day (AF58)'
+      description: |
+        Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/later` with
+        `If-Match`: a `needed` line becomes `not_available_yet` until `until` (after today, at most 12 months ahead, else
+        400 `until_too_far`); no reminder before that day. The home shows it as a `document_later` to-do.
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [until]
+              properties:
+                until: { type: string, format: date }
+      responses:
+        '200':
+          description: The request after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests/{id}/items/{itemId}/reopen:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemReopen
+      summary: She takes back her answer on a line (AF58)
+      description: |
+        Flag `portal.return_documents` (off: 404). work-service `POST /v1/portal/requests/{id}/items/{itemId}/reopen`
+        with `If-Match`: a `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`).
+      x-permission: portal.upload
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The request after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnRequest' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/requests/{id}/items/{itemId}/ask:
+    post:
+      tags: [portal]
+      operationId: portalRequestItemAsk
+      summary: '"Ask about this": a chat message to the firm about one line (AF58)'
+      description: |
+        Flag `portal.return_documents` (off: 404). The line must be one of her requests (read with her token; else 404).
+        conversation-service `POST /v1/messages` with her own token into the chat of the request's client group, with
+        `about: work:request_item:<itemId>` so the firm sees which line it is about. The text is never logged.
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '201':
+          description: The chat message (a record envelope of type `message`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return:
+    get:
+      tags: [portal]
+      operationId: portalReturn
+      summary: "Her return: the plain summary, the job's state and, after filing, what to pay and by when or the refund (AF60)"
+      description: |
+        Flag `portal.return_summary` (off: 404). Her firm case of the year (`year` absent: the newest; none: 404
+        `return_not_found`), with her own token: filing-service's plain summary of the latest computation (incomes by
+        kind, tax withheld, reliefs, the result to pay or to refund; decimal strings in the year's `currency`; null
+        before the first computation), the job from work-service (`preparing`, `awaiting_approval`, `approved`, `filed`,
+        its due day, the NRA receipt number once filed). Once filed: `pay` (the amount and tax-engine's payment details of
+        the year: payee, account, payment code, due day, any discount; `verify` while not checked against the primary
+        source) or `refund` (the amount and the rule pack's words). `paidOn` is her own note. A part that did not answer is
+        named in `partial`. `no-store`.
+      x-permission: case.read
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+      responses:
+        '200':
+          description: The return
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/approve:
+    post:
+      tags: [portal]
+      operationId: portalApproveReturn
+      summary: She approves the return in person (AF60)
+      description: |
+        Flag `portal.return_summary` (off: 404). filing-service `POST /v1/cases/{id}/transitions` `{to: approved}` with her
+        own token and `If-Match` (the case `version` of `GET /api/portal/v1/return`; 409 `case_changed` when stale). Only
+        from `awaiting_client_approval` (else 409 `illegal_transition`); a delegated token gets 403
+        `owner_in_person_required`. work-service follows by event.
+      x-permission: case.write
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - $ref: '#/components/parameters/OptionalIfMatch'
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: The case, approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalReturnCase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: "`case_changed` or `illegal_transition`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/question:
+    post:
+      tags: [portal]
+      operationId: portalReturnQuestion
+      summary: She asks the firm about the return (AF60)
+      description: |
+        Flag `portal.return_summary` (off: 404). While the firm's approval waits for her, work-service's
+        `POST /v1/approvals/{id}/answer` `{answer: question, comment}` first (the job shows the query); then the text as a
+        chat message into the chat of her client group (conversation-service, opened on first use). Her own token; the
+        text is never logged.
+      x-permission: portal.message
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '201':
+          description: The chat message (a record envelope of type `message`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/portal/v1/return/paid:
+    post:
+      tags: [portal]
+      operationId: portalReturnPaid
+      summary: 'Her own note of the day she paid the tax (AF60): not a payment, nothing checks it with the NRA'
+      description: |
+        Flag `portal.return_summary` (off: 404). filing-service `POST /v1/cases/{id}/paid-note` `{paidOn}` with her own
+        token (in person): 204. It replaces an earlier note and shows in the return as `paidOn`. 400 `paid_on_invalid` for
+        a day after today or before the tax year.
+      x-permission: case.manage
+      parameters:
+        - $ref: '#/components/parameters/PortalClient'
+        - $ref: '#/components/parameters/QuestionnaireYear'
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paidOn]
+              properties:
+                paidOn: { type: string, format: date }
+      responses:
+        '204': { description: Noted }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/portal/v1/branding:
     get:
       tags: [portal]
@@ -4901,9 +5299,9 @@ paths:
     get:
       tags: [portal]
       operationId: portalEvents
-      summary: 'Server-sent chat events for the portal (AF15)'
+      summary: 'Server-sent chat and document request events for the portal (AF15, AF58)'
       x-permission: portal.read
-      x-permission-note: 'Only `chat.changed` of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires.'
+      x-permission-note: 'Only `chat.changed` and (AF58) `request.changed` (the request id; a line changed state) of the client groups the contact has an active portal access to (read when the stream opens); the stream is cut off when the token expires.'
       parameters:
         - name: Last-Event-ID
           in: header
@@ -6273,7 +6671,7 @@ components:
         partial:
           type: array
           description: The parts that did not answer
-          items: { type: string, enum: [questionnaire, signatures] }
+          items: { type: string, enum: [questionnaire, signatures, documents, return] }
     PortalSentNotice:
       type: object
       required: [eventId, eventKey, at, readAt, read, link, channels, title, body]
@@ -6322,6 +6720,152 @@ components:
                 required: [defaults]
                 properties:
                   defaults: { type: object, additionalProperties: { type: boolean } }
+    PortalReturnLine:
+      type: object
+      description: 'AF58: one line of the return''s document request, as work-service shows it to her'
+      required: [id, title, required, received]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        kind: { type: string }
+        period: { type: string }
+        note: { type: string }
+        required: { type: boolean }
+        received: { type: boolean }
+        state: { type: string, enum: [needed, not_available_yet, dont_have, sent, accepted, rejected, withdrawn] }
+        docType: { type: string }
+        copy: { type: integer, minimum: 1 }
+        source: { type: string, enum: [rules, firm] }
+        why: { $ref: '#/components/schemas/QuestionnaireLocalText' }
+        where: { $ref: '#/components/schemas/QuestionnaireLocalText' }
+        availableFrom: { type: string, format: date, description: From when the document exists (the pack's day, or her `later` day) }
+        stateNote: { type: string, maxLength: 500, description: Her note with `dont_have` }
+        rejectReason:
+          type: object
+          required: [code]
+          properties:
+            code: { type: string, enum: [unreadable, wrong_document, wrong_year, incomplete, other] }
+            note: { type: string, maxLength: 500 }
+        portalKind: { type: string, description: 'The display group (id, certificate, contract, statement, relief, other)' }
+    PortalReturnRequest:
+      type: object
+      description: 'AF58: the return''s document request (work-service `PortalRequest`)'
+      required: [id, clientId, status, progress, lines]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [sent, viewed, partial, complete] }
+        due: { type: string, format: date }
+        progress:
+          type: object
+          required: [received, required]
+          properties:
+            received: { type: integer }
+            required: { type: integer }
+        lines: { type: array, items: { $ref: '#/components/schemas/PortalReturnLine' } }
+        version: { type: integer, description: 'The `If-Match` of her moves on a line' }
+        kind: { type: string, enum: [return, general] }
+        caseId: { type: string, format: uuid }
+    PortalReturnDocuments:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PortalReturnRequest' } }
+    ReturnJob:
+      type: object
+      description: 'AF60: the job of her return as work-service shows it to her'
+      required: [status, due, nraNumber, filedAt, approvalId, holds]
+      properties:
+        status: { type: string, enum: [preparing, awaiting_approval, approved, filed] }
+        due: { type: [string, 'null'], format: date }
+        nraNumber: { type: [string, 'null'], description: The NRA receipt number once filed }
+        filedAt: { type: [string, 'null'], format: date-time }
+        approvalId: { type: [string, 'null'], format: uuid, description: The firm's approval waiting for her }
+        holds: { type: array, items: { type: string, enum: [aml] } }
+    ReturnSummaryLine:
+      type: object
+      required: [label, amount]
+      properties:
+        kind: { type: string, description: 'Incomes: the engine''s category in lower case' }
+        key: { type: string, description: 'Reliefs: the rule''s key' }
+        label:
+          oneOf:
+            - { $ref: '#/components/schemas/QuestionnaireLocalText' }
+            - { type: 'null' }
+        amount: { type: string, description: Decimal string }
+    ReturnSummary:
+      type: object
+      description: "AF60: filing-service's plain summary of the latest computation; decimal strings in the year's currency"
+      required: [caseId, taxYear, currency, packVersion, computedAt, caseVersion, current, incomes, withheld, reliefs, result, verify]
+      properties:
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        currency: { type: string }
+        packVersion: { type: string }
+        computedAt: { type: string, format: date-time }
+        caseVersion: { type: integer }
+        current: { type: boolean, description: The computation is of the case's current version }
+        incomes: { type: array, items: { $ref: '#/components/schemas/ReturnSummaryLine' } }
+        withheld: { type: string }
+        reliefs: { type: array, items: { $ref: '#/components/schemas/ReturnSummaryLine' } }
+        result:
+          type: object
+          required: [kind, amount]
+          properties:
+            kind: { type: string, enum: [to_pay, refund, nothing] }
+            amount: { type: string, description: Without its sign }
+        verify: { type: array, items: { type: string } }
+        paidOn: { type: string, format: date }
+    PortalReturnView:
+      type: object
+      description: 'AF60: her return with the firm'
+      required: [clientId, caseId, taxYear, status, version, currency, job, summary, pay, refund, paidOn]
+      properties:
+        clientId: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        taxYear: { type: integer }
+        status: { type: string, description: The case status }
+        version: { type: integer, description: 'The `If-Match` of the approval' }
+        currency: { type: [string, 'null'] }
+        job:
+          oneOf:
+            - { $ref: '#/components/schemas/ReturnJob' }
+            - { type: 'null' }
+        summary:
+          oneOf:
+            - { $ref: '#/components/schemas/ReturnSummary' }
+            - { type: 'null' }
+        pay:
+          description: After filing, with tax to pay
+          oneOf:
+            - type: object
+              required: [amount, currency, due, payee, iban, paymentCode, discount, verify]
+              properties:
+                amount: { type: string, description: Decimal string }
+                currency: { type: string }
+                due: { type: string, format: date }
+                payee: { $ref: '#/components/schemas/QuestionnaireLocalText' }
+                iban: { type: string, description: 'A placeholder while `verify` is true' }
+                paymentCode: { type: string }
+                discount: { description: "tax-engine's `PaymentDiscount`, or null" }
+                verify: { type: boolean }
+            - { type: 'null' }
+        refund:
+          description: After filing, with a refund due
+          oneOf:
+            - type: object
+              required: [amount, currency, text]
+              properties:
+                amount: { type: string }
+                currency: { type: string }
+                text:
+                  oneOf:
+                    - { $ref: '#/components/schemas/QuestionnaireLocalText' }
+                    - { type: 'null' }
+            - { type: 'null' }
+        paidOn: { type: [string, 'null'], format: date, description: Her own note }
+        partial: { type: array, items: { type: string, enum: [job, summary, payment] } }
     RecordType:
       type: string
       enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
@@ -6581,7 +7125,7 @@ components:
         partial: { $ref: '#/components/schemas/Partial' }
     TodoKind:
       type: string
-      enum: [sign, approve, poa, meeting, request_item, pay, invitation, questionnaire]
+      enum: [sign, approve, poa, meeting, request_item, pay, invitation, questionnaire, document_later]
     PortalTodo:
       type: object
       required: [kind, id, title]

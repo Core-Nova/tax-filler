@@ -103,6 +103,7 @@ beforeAll(async () => {
     questionnaire: unused(),
     journey: unused(),
     publicPages: unused(),
+    returns: unused(),
     now: () => NOW,
   };
   app = await buildApp(deps);

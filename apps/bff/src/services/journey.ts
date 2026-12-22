@@ -14,7 +14,9 @@ import { QUESTIONNAIRE_FLAG, type QuestionnaireProgress } from '../models/questi
 import type { FirmService } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
 import type { PortalCaller, PortalOutcome } from './portal.js';
+import { returnParts } from './journeyReturn.js';
 import { rankTodos, splitFirst } from './portalHomeRank.js';
+import type { ReturnPortalService } from './returnPortal.js';
 import type { Her } from './questionnaire.js';
 
 /** Her questionnaire's progress (QuestionnaireService serves it: her own token, her firm case). */
@@ -23,7 +25,7 @@ export interface QuestionnaireProgressSource {
 }
 
 /** A flag for this person, read through the flag client. */
-type FlagCheck = (flag: string, userId: string, roles: string[]) => Promise<boolean>;
+export type FlagCheck = (flag: string, userId: string, roles: string[]) => Promise<boolean>;
 
 export interface JourneyOptions {
   timeoutMs: number;
@@ -56,6 +58,8 @@ export class JourneyService {
     private readonly upstream: RecordUpstream,
     private readonly questionnaire: QuestionnaireProgressSource,
     private readonly options: JourneyOptions,
+    /** AF58, AF60: the return's documents, job and summary; without it those steps are `unavailable`. */
+    private readonly returns?: ReturnPortalService,
   ) {}
 
   enabled(flag: string, userId: string, roles: string[]): Promise<boolean> {
@@ -117,20 +121,29 @@ export class JourneyService {
       this.questionnaireState(caller, target),
       this.signatureState(caller, clientId),
     ]);
+    const later = await returnParts(this.returns, {
+      caller,
+      clientId,
+      roles: target.roles,
+      questionnaire: questionnaire.value,
+      enabled: this.options.enabled,
+    });
     const todos: PortalTodo[] = [
       ...questionnaireTodos(questionnaire.value, clientId, caller.language),
       ...signatures.value.open,
+      ...later.todos,
     ];
     const ranked = splitFirst(rankTodos(todos));
     const partial = [
       ...(questionnaire.ok ? [] : ['questionnaire']),
       ...(signatures.ok ? [] : ['signatures']),
+      ...later.partial,
     ];
     const view: JourneyView = {
       clientId,
       taxYear:
         questionnaire.value.kind === 'progress' ? questionnaire.value.progress.taxYear : null,
-      steps: stepsOf(questionnaire.value, signatures.value),
+      steps: stepsOf(questionnaire.value, signatures.value, later),
       waiting: ranked.waiting,
       firmDoing: firmDoingOf(questionnaire.value, caller.language),
     };

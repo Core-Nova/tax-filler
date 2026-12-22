@@ -32,6 +32,7 @@ import type { PortalService } from './services/portal.js';
 import type { QuestionnaireService } from './services/questionnaire.js';
 import type { JourneyDeps } from './routes/journey.js';
 import type { PublicPageDeps } from './routes/publicPage.js';
+import type { ReturnPortalDeps } from './routes/returnPortal.js';
 import type { DocumentClient, FilingClient } from './upstream.js';
 import type { ErrorReporter } from './services/errorReporting.js';
 import type { DeepHealthDeps } from './routes/deepHealth.js';
@@ -117,6 +118,8 @@ export interface Deps {
   journey?: JourneyDeps;
   /** AF56: a firm's public page, the sign-up from it and joining from it (bff.yaml); when absent those routes do not exist. */
   publicPages?: PublicPageDeps;
+  /** AF58, AF60: the return's documents and the return itself in the portal; needs `portal`. */
+  returns?: ReturnPortalDeps;
   /** Where the logger writes (tests capture it); standard output when absent. */
   logStream?: NodeJS.WritableStream;
   /** Keeps access tokens fresh; defaults to in-process single flight (production adds the Redis lock). */

@@ -614,21 +614,6 @@
       "key": "answer work.yaml GET /v1/job-templates/{id} 200 body does not fit",
       "test": "recurringWork.test.ts",
       "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
-    },
-    {
-      "key": "request identity.yaml POST /v1/users: header \"x-client-ip\" is not declared",
-      "test": "publicPage.test.ts",
-      "reason": "identity.yaml describes X-Client-Ip (the browser's address from the BFF, for the per-address sign-up limit of AF56) in the operation's description but declares no header parameter; the BFF sends it as the description says. Drop this entry once identity.yaml declares the header."
-    },
-    {
-      "key": "answer practice.yaml POST /v1/portal/poas/{id}/sign 409 body does not fit",
-      "test": "journey.test.ts",
-      "reason": "practice.yaml documents 409 `content_changed` for this operation but answers it with the shared Conflict response, whose `ConflictProblem.code` enum does not list it; the BFF passes the code on unchanged. Drop once practice.yaml lists the code."
-    },
-    {
-      "key": "answer practice.yaml PUT /v1/public-page 409 body does not fit",
-      "test": "journey.test.ts",
-      "reason": "practice.yaml documents 409 `slug_taken` for this operation but answers it with the shared Conflict response, whose `ConflictProblem.code` enum does not list it; the BFF passes the code on unchanged. Drop once practice.yaml lists the code."
     }
   ]
 }

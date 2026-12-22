@@ -47,6 +47,7 @@ import { registerPortalInviteRoutes } from './routes/portalInvite.js';
 import { registerQuestionnaireRoutes } from './routes/questionnaire.js';
 import { registerJourneyRoutes } from './routes/journey.js';
 import { registerPublicPageRoutes } from './routes/publicPage.js';
+import { registerReturnPortalRoutes } from './routes/returnPortal.js';
 import { registerSignInRoutes } from './routes/signIn.js';
 import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
@@ -127,6 +128,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.portal && deps.questionnaire) registerQuestionnaireRoutes(app, deps.questionnaire);
   if (deps.portal && deps.journey) registerJourneyRoutes(app, deps.journey);
   if (deps.publicPages) registerPublicPageRoutes(app, deps.publicPages);
+  if (deps.portal && deps.returns) registerReturnPortalRoutes(app, deps.returns);
   if (deps.portal) registerPublicBrandingRoute(app, deps.portal);
   if (deps.flags) registerFlagRoutes(app, deps.flags);
   registerBootstrapRoute(

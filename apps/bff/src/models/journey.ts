@@ -30,7 +30,7 @@ export interface JourneyView {
   waiting: PortalTodo[];
   /** What the firm is doing now, read from her case; null when nothing says. */
   firmDoing: { key: FirmDoingKey; text: string } | null;
-  /** The parts that did not answer (`questionnaire`, `signatures`). */
+  /** The parts that did not answer (`questionnaire`, `signatures`, `documents`, `return`). */
   partial?: string[];
 }
 
@@ -89,19 +89,24 @@ function signaturesStep(state: SignatureState): StepState {
 }
 
 /**
- * The five steps in order. Documents, the return and the payment come from services not built yet for this journey
- * (work-service's return documents, the return summary of AF60): `unavailable` until they are.
+ * The five steps in order. Documents, the return and the payment come from work-service's return request and job and
+ * the return summary (AF58, AF60); each is `unavailable` while its flag is off or its service cannot say.
  */
 export function stepsOf(
   questionnaire: QuestionnaireState,
   signatures: SignatureState,
+  later: { documents: StepState; ret: StepState; payment: StepState } = {
+    documents: 'unavailable',
+    ret: 'unavailable',
+    payment: 'unavailable',
+  },
 ): JourneyStep[] {
   return [
     { key: 'questionnaire', state: questionnaireStep(questionnaire) },
-    { key: 'documents', state: 'unavailable' },
+    { key: 'documents', state: later.documents },
     { key: 'signatures', state: signaturesStep(signatures) },
-    { key: 'return', state: 'unavailable' },
-    { key: 'payment', state: 'unavailable' },
+    { key: 'return', state: later.ret },
+    { key: 'payment', state: later.payment },
   ];
 }
 

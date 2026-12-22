@@ -12,6 +12,8 @@ const RANKS = [
   'invitation',
   'pay',
   'meeting',
+  // AF58: a document she said comes later; nothing to do before its day
+  'document_later',
 ] as const;
 
 type Rank = (typeof RANKS)[number];
@@ -32,8 +34,9 @@ function byDue(a: PortalTodo, b: PortalTodo): number {
 
 /**
  * The to-dos in the order the portal home shows them: by rank (an overdue payment, approvals, powers of attorney,
- * requested uploads, proposals to sign, the questionnaire (AF59), invitations, payments not yet due, meetings), then
- * the earlier due date (none last), then id, so the same input always gives the same list. The input is not changed.
+ * requested uploads, proposals to sign, the questionnaire (AF59), invitations, payments not yet due, meetings,
+ * documents that come later (AF58)), then the earlier due date (none last), then id, so the same input always gives the
+ * same list. The input is not changed.
  */
 export function rankTodos(todos: readonly PortalTodo[]): PortalTodo[] {
   return [...todos].sort(

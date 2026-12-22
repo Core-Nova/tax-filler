@@ -25,6 +25,7 @@ import {
   relayChargeAnswer,
   type ActionUrlPolicy,
 } from './paymentAttempts.js';
+import { documentTodos } from '../models/returnDocs.js';
 import { rankTodos, splitFirst } from './portalHomeRank.js';
 import { brandingOf, filesForContact, pageInView, type PortalView } from './portalView.js';
 import { withLabels } from './records.js';
@@ -124,20 +125,8 @@ function requestTodos(body: unknown, view: PortalView = {}): PortalTodo[] {
   for (const request of body.items as Row[]) {
     if (typeof request.id !== 'string' || request.status === 'complete') continue;
     if (view.client && request.clientId !== view.client) continue;
-    if (!Array.isArray(request.lines)) continue;
-    for (const line of request.lines as Row[]) {
-      if (typeof line.id !== 'string' || line.received === true || line.required === false)
-        continue;
-      const todo: PortalTodo = {
-        kind: 'request_item',
-        id: request.id,
-        itemId: line.id,
-        title: String(line.title ?? ''),
-        actions: [],
-      };
-      if (typeof request.due === 'string') todo.due = request.due;
-      todos.push(todo);
-    }
+    // AF58: a line to upload (a rejected one too), and one she said comes later as `document_later`
+    todos.push(...documentTodos(request));
   }
   return todos;
 }

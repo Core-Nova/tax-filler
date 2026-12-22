@@ -870,6 +870,21 @@ added when the list does not answer or lacks the line: the file then goes to sor
   hash) and `GET|PUT /news-consent` pass to practice-service (`portal.self_signup` is practice's own for the consent).
   `GET /notifications` joins notification-service's sent list with the contact catalogue texts in her language
   (`partial: [catalogue]` without them); `GET /notifications/catalogue` passes on. Tests: `test/journey.test.ts`.
+- **The return (AF58, flag `portal.return_documents`; AF60, flag `portal.return_summary`).** `routes/returnPortal.ts`,
+  `services/returnPortal.ts`, `models/returnDocs.ts` (dep `returns`, after the portal gate), her own token throughout.
+  `GET /return/documents` is work-service's portal requests narrowed to the return's (`kind: return`) of the client
+  group; `POST /requests/{id}/items/{itemId}/dont-have|later|reopen` pass to work-service with `If-Match`;
+  `POST .../ask` checks the line is in her requests and writes a chat message with `about: work:request_item:<id>`.
+  `GET /return` joins her firm case, work-service's job (`/v1/portal/returns`), filing's plain summary and, once filed,
+  tax-engine's payment details (`pay`) or the refund; `POST /return/approve` is filing's transition to `approved` (in
+  person, `If-Match`), `POST /return/question` answers a waiting approval `question` and writes the chat message,
+  `POST /return/paid` is filing's paid note. The home and the journey show open lines as `request_item` and lines that
+  come later as `document_later` (last rank); the journey's documents, return and payment steps come from these reads
+  (`services/journeyReturn.ts`). Firm: `POST /api/firm/v1/requests/{id}/items/{itemId}/accept|reject|reopen`
+  (`routes/firmRequestLines.ts`). Live updates (`models/firmEvents.ts`): `work.request.item_changed.v1` →
+  `request.changed` (firm and portal streams), `practice.client.self_signed_up.v1` → `lead.changed`,
+  `case.answers_changed` → `questionnaire.changed` with the case id (the event names no client group). Tests:
+  `test/returnPortal.test.ts`.
 - **Public page (AF56, bff.yaml).** `routes/publicPage.ts`, `services/publicPage.ts`, `models/publicPage.ts` (dep
   `publicPages`): `GET /api/v1/firms/{slug}` (practice's tokenless read field by field, 60 a minute per browser
   address, `public, max-age=60`), `POST /api/v1/firms/{slug}/sign-up` (anonymous and CSRF-exempt by pattern in

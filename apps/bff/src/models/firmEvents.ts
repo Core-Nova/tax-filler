@@ -42,6 +42,8 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'work.job.planned.v1': { type: 'job.changed', idField: 'jobId' },
   'work.request.sent.v1': { type: 'request.changed', idField: 'requestId' },
   'work.request.completed.v1': { type: 'request.changed', idField: 'requestId' },
+  // AF58: a line of a document request changed state (upload, her answer, the firm's check, the return's sync)
+  'work.request.item_changed.v1': { type: 'request.changed', idField: 'requestId' },
   'work.approval.requested.v1': { type: 'approval.changed', idField: 'approvalId' },
   'work.approval.answered.v1': { type: 'approval.changed', idField: 'approvalId' },
   'work.meeting.changed.v1': { type: 'meeting.changed', idField: 'meetingId' },
@@ -52,6 +54,10 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'work.timesheet.approved.v1': { type: 'timesheet.changed', idField: 'memberId' },
   'practice.client.status_changed.v1': { type: 'client.changed', idField: 'clientId' },
   'practice.client.access_changed.v1': { type: 'client.changed', idField: 'clientId' },
+  // AF56: a sign-up from the public page became a prospect with a lead
+  'practice.client.self_signed_up.v1': { type: 'lead.changed', idField: 'leadId' },
+  // AF57: an answer of a firm's client's questionnaire was saved; the event names the case, not the client group
+  'case.answers_changed': { type: 'questionnaire.changed', idField: 'caseId' },
   'practice.engagement.created.v1': { type: 'engagement.changed', idField: 'engagementId' },
   'practice.engagement.ended.v1': { type: 'engagement.changed', idField: 'engagementId' },
   'practice.proposal.sent.v1': { type: 'proposal.changed', idField: 'proposalId' },
@@ -98,6 +104,12 @@ export const CHAT_EVENT_SUBJECTS = [
 export const FIRM_EVENT_SUBJECTS = [
   ...new Set([...Object.keys(FIRM_EVENT_TYPES), ...CHAT_EVENT_SUBJECTS]),
 ];
+
+/** AF58: the portal stream's request event, for the contact's own client groups (`clientId` in the payload). */
+const REQUEST_ITEM_CHANGED = 'work.request.item_changed.v1';
+
+/** The subjects of the portal stream: chat (AF15) and the lines of her document requests (AF58). */
+export const PORTAL_EVENT_SUBJECTS = [...CHAT_EVENT_SUBJECTS, REQUEST_ITEM_CHANGED];
 
 const DEACTIVATED = 'identity.member.deactivated.v1';
 const ACCESS_CHANGED = 'practice.client.access_changed.v1';
@@ -163,6 +175,16 @@ export function chatEventOf(
 export function chatEventsOf(subject: string, payload: unknown, receivedAt: number): FirmEvent[] {
   const event = chatEventOf(subject, payload, receivedAt);
   return event ? [event] : [];
+}
+
+/**
+ * The portal stream's events of one NATS message: `chat.changed` (AF15) and `request.changed` for a line of a request of
+ * one of her client groups (AF58; only events with a `clientId`, which the portal access check needs).
+ */
+export function portalEventsOf(subject: string, payload: unknown, receivedAt: number): FirmEvent[] {
+  if (subject !== REQUEST_ITEM_CHANGED) return chatEventsOf(subject, payload, receivedAt);
+  const event = firmEventOf(subject, payload, receivedAt);
+  return event?.clientId ? [event] : [];
 }
 
 /** Every stream event of one NATS message: the record event and, for chat, `chat.changed` (AF15). */
