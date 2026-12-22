@@ -2,6 +2,7 @@ package bg.taxfiller.identity.config
 
 import bg.taxfiller.identity.event.PortalAccessConsumer
 import bg.taxfiller.identity.event.PortalAccessListener
+import bg.taxfiller.identity.model.FeatureFlags
 import bg.taxfiller.identity.service.PortalContactService
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
@@ -18,7 +19,8 @@ class PortalContactConfig {
     fun portalAccessListener(
         contacts: PortalContactService,
         json: ObjectMapper,
-    ): PortalAccessListener = PortalAccessListener(contacts, json)
+        flags: FeatureFlags,
+    ): PortalAccessListener = PortalAccessListener(contacts, json, flags)
 }
 
 /** The durable consumer (asyncapi: `identity-practice-portal-access-changed`). */

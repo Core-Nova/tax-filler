@@ -229,7 +229,9 @@ generic.
   (client credentials, scopes `contacts:match` (AF14) and `files:ingest` (AF14a), one per token so `aud` stays one service; registered only while `CONVERSATION_SERVICE_CLIENT_SECRET` is
   set, so an environment without firm mail starts as before), `taxfiller-document-service` (client credentials, scope
   `flags:read` only, tokens for admin-service only: document-service's flag snapshot; registered only while
-  `DOCUMENT_SERVICE_CLIENT_SECRET` is set, document-service reads the same value as `FLAGS_CLIENT_SECRET`). Secrets:
+  `DOCUMENT_SERVICE_CLIENT_SECRET` is set, document-service reads the same value as `FLAGS_CLIENT_SECRET`),
+  `taxfiller-practice-service` (AF56, client credentials, scope `signups:read` only; registered only while
+  `PRACTICE_SERVICE_CLIENT_SECRET` is set, practice-service reads the same value). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),
   `NOTIFICATION_SERVICE_CLIENT_SECRET`, `FILING_SERVICE_CLIENT_SECRET`, `CONVERSATION_SERVICE_CLIENT_SECRET` and `DOCUMENT_SERVICE_CLIENT_SECRET` (the service reads the same value; the development
   value is refused behind https).
@@ -645,6 +647,29 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   `identity.member.absence_set.v1` (membership ids and, since AF05, the two members' account ids `userId` and
   `coverUserId`) and `identity.member.absence_removed.v1` (AF05) through the outbox, stream `MEMBERS` (`libs/messaging`
   `FirmEvents`); ids, role keys, dates.
+
+## Self sign-up from a firm's public page (AF56, flag `portal.self_signup`, off)
+
+Design: [individual journey](../../docs/superpowers/specs/2026-12-21-individual-journey-design.md), section "identity-service".
+
+- `POST /v1/users` takes `origin {kind: firm_page, firmId, pageVersion, slug?}`, `displayName` and `newsConsent` as raw
+  JSON (`SelfSignupMapper`): off, they are ignored as unknown fields are; on, a malformed one is 400 `invalid_origin`.
+  The answer is the same 202 in every case. New or unverified address: the origin waits in `signup_origin` (V29; one
+  waiting row per account, replaced by a new sign-up; name sealed with the `SecretCipher`, re-sealed by the key rotation
+  job). Verified address: no account change, the `firm_join_existing` mail (link `/firms/<slug>/join`, one a minute,
+  five a day). An origin naming an unknown firm is dropped. With the flag on, sign-ups are limited per typed address and
+  per client address (`SignupRateLimiter`, `taxfiller.identity.signup-limits`, hashes in `rate_limit_hit`); over a
+  limit nothing is made or sent and the answer is the same.
+- `POST /v1/users/verify` turns the waiting origin into `identity.firm.self_signup_verified.v1` (ids only, outbox, same
+  transaction). `POST /v1/firm-self-joins` (`firm.join`, verified address, 409 `already_member` for a present or former
+  member) does the same at once for a signed-in person; a contact of the firm, or a join for the firm in the last day
+  not taken up, changes nothing.
+- `GET /v1/internal/self-signups/{signupId}` (`@ServiceCall` scope `signups:read`, practice-service only): name, verified
+  address and news tick, `no-store`; 404 unknown or not verified, 410 `gone` once taken up. Consents to the firm's news
+  are recorded by practice-service, never here.
+- `practice.portal.access_changed.v1` with `origin: self_signup` and `status: active` marks the account's verified
+  origins for that firm joined and names the access; such an access then counts as an accepted invitation for the
+  contact claim (`PortalContactRepository.LIVE`).
 
 ## Contact points for notification-service
 

@@ -33,7 +33,19 @@ data class IdentityProperties(
     val consents: Consents = Consents(),
     val legalNotices: LegalNotices = LegalNotices(),
     val inactiveAccount: InactiveAccount = InactiveAccount(),
+    val signupLimits: SignupLimits = SignupLimits(),
 ) {
+    /**
+     * AF56 (flag `portal.self_signup`): sign-ups (`POST /v1/users`) per typed address and per client address in the
+     * window. Over either limit the answer is the same 202 and nothing is made or sent. Keys are hashes; unknown
+     * addresses count like known ones.
+     */
+    data class SignupLimits(
+        val perAddressLimit: Int = 3,
+        val perIpLimit: Int = 20,
+        val windowMinutes: Long = 60,
+    )
+
     /**
      * V17: the inactivity purge. An account unused for [periodDays] is deleted, after an e-mail [warningDays] before; at
      * most [batchSize] warnings and deletions per run, every `interval` (application.yml), only with the flag
@@ -88,12 +100,19 @@ data class IdentityProperties(
         val bffService: Client,
         /** Machine client of notification-service (client credentials, scope contact-points:read only). */
         val notificationService: Client,
-        /** Machine client of filing-service (client credentials, scope deadlines:read only: tax-engine's deadlines, P06). */
+        /**
+         * Machine client of filing-service (client credentials): deadlines:read (tax-engine's deadlines, P06),
+         * plan-performance:write (billing-service, V37) and documents:rules (tax-engine's document rules, AF58), one per token.
+         */
         val filingService: Client = Client("taxfiller-filing-service"),
         /** Machine client of conversation-service (AF14, client credentials, scope contacts:match only: practice-service's sender match). */
         val conversationService: Client = Client("taxfiller-conversation-service"),
         /** Machine client of document-service (client credentials, scope flags:read only: admin-service's flag snapshot). */
         val documentService: Client = Client("taxfiller-document-service"),
+        /** Machine client of practice-service (AF56, client credentials, scope signups:read only: a self sign-up from a firm's page). */
+        val practiceService: Client = Client("taxfiller-practice-service"),
+        /** Machine client of work-service (AF58, client credentials, scope documents:required only: filing-service's document list). */
+        val workService: Client = Client("taxfiller-work-service"),
     )
 
     data class Client(

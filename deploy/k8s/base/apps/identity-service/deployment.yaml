@@ -99,6 +99,13 @@ spec:
                   secretKeyRef:
                     { name: app-credentials, key: DOCUMENT_SERVICE_CLIENT_SECRET, optional: true },
                 }
+            # AF56: practice-service reads the same key (scope signups:read); absent, its client is not registered
+            - name: PRACTICE_SERVICE_CLIENT_SECRET
+              valueFrom:
+                {
+                  secretKeyRef:
+                    { name: app-credentials, key: PRACTICE_SERVICE_CLIENT_SECRET, optional: true },
+                }
             - name: IDENTITY_MFA_KEY # identity refuses to start with the development key behind https
               valueFrom: { secretKeyRef: { name: app-credentials, key: IDENTITY_MFA_KEY } }
             - name: IDENTITY_SIGNING_KEK # base64 of 32 bytes; identity refuses to start with the development KEK behind https

@@ -24,10 +24,13 @@ object SealedColumnSpecs {
     /** Accounts' phone numbers (AF21), under the MFA keys. */
     val ACCOUNT_PHONE = SealedColumns("account_phone", "user_id", "uuid", listOf("phone_cipher"))
 
+    /** The name typed on a firm's public page (AF56), under the MFA keys. */
+    val SIGNUP_ORIGIN = SealedColumns("signup_origin", "id", "uuid", listOf("display_name_cipher"))
+
     /** The private halves of the signing keys, under the signing KEKs (a retired key has none). */
     val SIGNING_KEY = SealedColumns("signing_key", "kid", "text", listOf("private_key_enc"))
 
-    val ALL = listOf(TOTP, MANAGED_CLIENT, ACCOUNT_PHONE, SIGNING_KEY)
+    val ALL = listOf(TOTP, MANAGED_CLIENT, ACCOUNT_PHONE, SIGNUP_ORIGIN, SIGNING_KEY)
 }
 
 /** One row of a [SealedColumns] table: its id as text and the stored values by column (null where empty). */

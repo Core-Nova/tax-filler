@@ -56,7 +56,12 @@ class KeyRotationConfig {
     ): KeyRotationJobs {
         val sink = registry.ifAvailable?.let { KeyUsageGauges(it) } ?: KeyUsageSink { _, _ -> }
         val mfaSources =
-            listOf(SealedColumnSpecs.TOTP, SealedColumnSpecs.MANAGED_CLIENT, SealedColumnSpecs.ACCOUNT_PHONE).map { spec ->
+            listOf(
+                SealedColumnSpecs.TOTP,
+                SealedColumnSpecs.MANAGED_CLIENT,
+                SealedColumnSpecs.ACCOUNT_PHONE,
+                SealedColumnSpecs.SIGNUP_ORIGIN,
+            ).map { spec ->
                 SealedColumnReseal(spec, repository, { _, value -> cipher.encrypt(cipher.decrypt(value)) }, identityTransactions)
             }
         val signingSource =

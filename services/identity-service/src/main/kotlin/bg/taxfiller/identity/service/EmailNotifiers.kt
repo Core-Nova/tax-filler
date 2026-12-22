@@ -84,3 +84,15 @@ interface ClientClaimNotifier {
         lastDay: LocalDate,
     )
 }
+
+/**
+ * Asks for the e-mail to a verified account whose address was used to sign up on a firm's public page (AF56, template
+ * `firm_join_existing`, param `link` to `/firms/<slug>/join`): sign in and join instead. No account change is made.
+ */
+fun interface FirmJoinNotifier {
+    fun requestJoin(
+        userId: UUID,
+        email: String,
+        slug: String,
+    )
+}

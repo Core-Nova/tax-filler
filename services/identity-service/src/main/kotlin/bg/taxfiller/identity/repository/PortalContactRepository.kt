@@ -91,7 +91,8 @@ class ContactInvitationRepository(
 
 /**
  * Rows of `portal_contact`, and the one question the token asks of them: is this account a contact of this firm now.
- * That takes an active access linked to the account, an invitation to that access the account accepted itself, and no
+ * That takes an active access linked to the account, an invitation to that access the account accepted itself (or, AF56,
+ * the account's own sign-up from the firm's page that the access was made for), and no
  * membership of the firm, active or ended (a member's token carries firm roles only, and the firm services refuse a
  * former member).
  */
@@ -166,11 +167,16 @@ class PortalContactRepository(
         )
 
     private companion object {
-        /** The live portal accesses of one account (the only parameter). */
+        /**
+         * The live portal accesses of one account (the only parameter): linked by an invitation the account accepted, or
+         * (AF56) made for the account's own sign-up from the firm's page.
+         */
         const val LIVE =
             "from portal_contact pc where pc.account_id = ? and pc.active" +
-                " and exists (select 1 from contact_invitation ci where ci.firm_id = pc.firm_id" +
+                " and (exists (select 1 from contact_invitation ci where ci.firm_id = pc.firm_id" +
                 " and ci.portal_access_id = pc.portal_access_id and ci.status = 'accepted' and ci.accepted_by = pc.account_id)" +
+                " or exists (select 1 from signup_origin so where so.firm_id = pc.firm_id" +
+                " and so.portal_access_id = pc.portal_access_id and so.user_id = pc.account_id))" +
                 " and not exists (select 1 from membership m where m.firm_id = pc.firm_id and m.user_id = pc.account_id)"
     }
 }

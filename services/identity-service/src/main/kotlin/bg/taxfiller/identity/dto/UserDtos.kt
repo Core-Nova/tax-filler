@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.dto
 
+import com.fasterxml.jackson.databind.JsonNode
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -13,6 +14,15 @@ data class RegisterRequest(
     val acceptTerms: Boolean? = null,
     /** D15: where the acceptance was given (`web` or `app`), set by the BFF from the client platform. */
     @field:Pattern(regexp = "web|app") val channel: String? = null,
+    /**
+     * AF56 (flag `portal.self_signup`): `{kind: firm_page, firmId, pageVersion, slug?}`, the firm's public page the sign-up
+     * came from. Raw JSON, so that with the flag off it is ignored as an unknown field is; read by `SelfSignupMapper`.
+     */
+    val origin: JsonNode? = null,
+    /** AF56: the name typed on the firm's page (personal data: sealed at rest, given to that firm only). */
+    val displayName: JsonNode? = null,
+    /** AF56: the optional tick for the firm's news, which practice-service records. */
+    val newsConsent: JsonNode? = null,
 )
 
 data class VerifyRequest(

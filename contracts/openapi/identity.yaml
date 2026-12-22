@@ -99,6 +99,16 @@ paths:
         Public: no token, exempt from CSRF. `acceptTerms: true` records the consents `terms` and `privacy` at the
         versions in force with `channel` (D15); `false` is refused (400 `terms_not_accepted`); left out (an older
         client) the account has no consents and is asked after sign-in (`requiresAcceptance`).
+
+        AF56, flag `portal.self_signup` (off: `origin`, `displayName` and `newsConsent` are ignored as unknown fields are):
+        `origin` names the firm's public page the sign-up came from. A new or unverified address keeps it until the address
+        is verified (a repeated sign-up replaces it and sends the link again within the resend limits); a verified address
+        is not changed, and is mailed `firm_join_existing` (link `<web app>/firms/<slug>/join`, at most one a minute and
+        five a day) when `origin.slug` is given. An origin naming a firm identity does not know is dropped. The answer and
+        its timing are the same in every case (a known address pays one password hash too). A malformed origin is 400
+        `invalid_origin` (the field named in `detail`, never the value). With the flag on, sign-ups are rate limited per
+        typed address (3 an hour) and per client address (`X-Client-Ip` from the BFF, else the caller's; 20 an hour); over
+        a limit the answer is the same 202 and nothing is made or sent.
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: registration creates an account and reads no stored data'
@@ -118,7 +128,7 @@ paths:
                 properties:
                   status: { type: string, const: verification_sent }
         '400':
-          description: "`validation_failed` (field list in `errors`), `weak_password` or `terms_not_accepted`"
+          description: "`validation_failed` (field list in `errors`), `weak_password`, `terms_not_accepted` or, AF56, `invalid_origin`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -127,7 +137,10 @@ paths:
       tags: [accounts]
       operationId: verifyEmail
       summary: Confirm an e-mail address with the token from the link
-      description: Public. Publishes `user.verified` the first time a link is used.
+      description: |
+        Public. Publishes `user.verified` the first time a link is used. AF56 (flag `portal.self_signup`): when the account
+        signed up from a firm's public page, also writes `identity.firm.self_signup_verified.v1` (ids only) through the
+        outbox in the same transaction; practice-service then reads the sign-up at `GET /v1/internal/self-signups/{signupId}`.
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: the e-mail link token is the proof'
@@ -1796,6 +1809,50 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/internal/self-signups/{signupId}:
+    get:
+      tags: [internal]
+      operationId: getSelfSignup
+      summary: One verified sign-up from a firm's public page (practice-service only)
+      description: |
+        AF56, flag `portal.self_signup` (off: 404). The name typed on the firm's page, the verified address and the news tick
+        of one sign-up whose `identity.firm.self_signup_verified.v1` practice-service received. Only a client-credentials
+        token with the scope `signups:read` is answered, and only `taxfiller-practice-service` can get one; a person's token
+        and any other service's token get 403 (`service_token_required` or `service_scope_required`). Unknown, not yet
+        verified, or of a deleted account: 404 `not_found`. Once the person is a portal contact of the firm (practice-service's
+        access is active): 410 `gone`, so the data is given out only while the sign-up is open. The answer is personal data:
+        the caller must not log or cache it; it is `Cache-Control: no-store`.
+      x-permission: none
+      x-permission-reason: 'services only: a client-credentials token with the scope signups:read, checked in SelfSignupReadService'
+      parameters:
+        - name: signupId
+          in: path
+          required: true
+          description: The `signupId` of the event (UUID)
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The sign-up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelfSignup' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`service_token_required` or `service_scope_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '410':
+          description: "`gone`: taken up already"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /v1/users/{id}/erasure:
     get:
       tags: [admin]
@@ -2910,6 +2967,49 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firm-self-joins:
+    post:
+      tags: [firm]
+      operationId: joinFirmFromPage
+      summary: Ask to join a firm from its public page (signed in, in person)
+      description: |
+        AF56, flag `portal.self_signup` (off: 404). For a person who already has an account (the `firm_join_existing` mail
+        links here through the web app). The address must be verified (403 `email_not_verified`). A person who is or was a
+        member of the firm gets 409 `already_member`. An active portal contact of the firm, or a request for the same firm
+        made in the last day and not taken up yet, changes nothing (202 again). Otherwise writes
+        `identity.firm.self_signup_verified.v1` (ids only) through the outbox; practice-service then makes the person a
+        prospect with an active portal access, and from its `practice.portal.access_changed.v1` (`origin: self_signup`) a
+        refreshed token carries `ws` and `ws_roles: [contact]`. An unknown firm is 404 `firm_not_found`.
+      x-permission: firm.join
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmSelfJoinRequest' }
+      responses:
+        '202':
+          description: Asked; the access follows within seconds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: pending }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (flag off), `firm_not_found` or `user_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`already_member`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/absences:
     get:
       tags: [firm]
@@ -3851,6 +3951,45 @@ components:
           type: boolean
           description: "D15: the terms and the privacy notice were accepted; false is refused, left out means an older client"
         channel: { type: string, enum: [web, app], description: 'Where the acceptance was given; default web' }
+        origin: { $ref: '#/components/schemas/SignupOrigin' }
+        displayName:
+          type: string
+          maxLength: 200
+          description: "AF56: the name typed on the firm's page; personal data, sealed at rest and given to that firm only"
+        newsConsent:
+          type: boolean
+          description: "AF56: the optional tick for the firm's news; practice-service records it (identity records no news purpose)"
+    SignupOrigin:
+      type: object
+      description: "AF56 (flag `portal.self_signup`): the firm's public page a sign-up came from"
+      required: [kind, firmId, pageVersion]
+      properties:
+        kind: { type: string, const: firm_page }
+        firmId: { type: string, format: uuid }
+        pageVersion: { type: integer, minimum: 1 }
+        slug:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$'
+          description: The page address, for the `firm_join_existing` link (identity does not keep firms' page addresses)
+    FirmSelfJoinRequest:
+      type: object
+      required: [firmId, pageVersion]
+      properties:
+        firmId: { type: string, format: uuid }
+        pageVersion: { type: integer, minimum: 1 }
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$' }
+        newsConsent: { type: boolean, description: "The optional tick for the firm's news; practice-service records it" }
+    SelfSignup:
+      type: object
+      description: "AF56: one verified sign-up from a firm's page, for practice-service. Personal data: never logged or cached"
+      required: [signupId, userId, firmId, email, displayName, newsConsent]
+      properties:
+        signupId: { type: string, format: uuid }
+        userId: { type: string, format: uuid, description: The account (the `sub` of its tokens) }
+        firmId: { type: string, format: uuid }
+        email: { type: string, format: email, description: The verified address }
+        displayName: { type: [string, 'null'], maxLength: 200, description: The name typed on the page; null for a join or when none was typed }
+        newsConsent: { type: boolean }
     ConsentDecisionRequest:
       type: object
       required: [purpose, version, decision]

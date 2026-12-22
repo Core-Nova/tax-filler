@@ -16,10 +16,11 @@ import java.time.Duration
 
 /**
  * The OAuth clients: the BFF (confidential; also token exchange), the admin panel (confidential, staff only), the mobile app
- * (public) and one machine client each for the BFF, notification-service, filing-service, conversation-service and
- * document-service. A machine client holds one scope, and its tokens name only the service that scope is for (`aud`, P06;
- * contracts/service-calls.yaml). conversation-service's client (AF14) and document-service's (flag snapshot) are registered
- * only once their secret is set.
+ * (public) and one machine client each for the BFF, notification-service, filing-service, conversation-service,
+ * document-service, practice-service and work-service. A machine client may hold several scopes, but each token asks for
+ * one, and its tokens name only the service that scope is for (`aud`, P06; contracts/service-calls.yaml).
+ * conversation-service's client (AF14), document-service's (flag snapshot), practice-service's (AF56, sign-ups) and
+ * work-service's (AF58, required documents) are registered only once their secret is set.
  */
 @Configuration
 class ClientsConfig(
@@ -43,7 +44,7 @@ class ClientsConfig(
                 serviceClient(
                     "client-filing-service",
                     props.clients.filingService,
-                    listOf(Scopes.DEADLINES_READ, Scopes.PLAN_PERFORMANCE_WRITE),
+                    listOf(Scopes.DEADLINES_READ, Scopes.PLAN_PERFORMANCE_WRITE, Scopes.DOCUMENTS_RULES),
                     encoder,
                     "FILING_SERVICE_CLIENT_SECRET",
                 ),
@@ -62,6 +63,22 @@ class ClientsConfig(
                     listOf(Scopes.FLAGS_READ),
                     encoder,
                     "DOCUMENT_SERVICE_CLIENT_SECRET",
+                ),
+                // AF56: practice-service reads a self sign-up from a firm's page; only once PRACTICE_SERVICE_CLIENT_SECRET is set
+                optionalServiceClient(
+                    "client-practice-service",
+                    props.clients.practiceService,
+                    listOf(Scopes.SIGNUPS_READ),
+                    encoder,
+                    "PRACTICE_SERVICE_CLIENT_SECRET",
+                ),
+                // AF58: work-service reads a return's required documents from filing-service; only once WORK_SERVICE_CLIENT_SECRET is set
+                optionalServiceClient(
+                    "client-work-service",
+                    props.clients.workService,
+                    listOf(Scopes.DOCUMENTS_REQUIRED),
+                    encoder,
+                    "WORK_SERVICE_CLIENT_SECRET",
                 ),
             ),
         )

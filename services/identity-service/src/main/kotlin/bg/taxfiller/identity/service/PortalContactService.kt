@@ -5,6 +5,7 @@ import bg.taxfiller.identity.repository.ActiveFirmRepository
 import bg.taxfiller.identity.repository.ContactInvitationRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.identity.repository.PortalContactRepository
+import bg.taxfiller.identity.repository.SignupOriginRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -21,20 +22,27 @@ class PortalContactService(
     private val invitations: ContactInvitationRepository,
     private val memberships: MembershipRepository,
     private val activeFirms: ActiveFirmRepository,
+    private val origins: SignupOriginRepository,
 ) {
     private val log = LoggerFactory.getLogger(PortalContactService::class.java)
 
-    /** [ended]: the access was removed or deleted (not merely waiting for an answer). An older event changes nothing. */
+    /**
+     * [ended]: the access was removed or deleted (not merely waiting for an answer). An older event changes nothing.
+     * [selfSignup] (AF56): practice-service made the access for the account's sign-up from the firm's page; its waiting
+     * origins are taken up and name the access, which then counts like an accepted invitation.
+     */
     @Transactional
     fun accessChanged(
         state: PortalContactState,
         ended: Boolean,
+        selfSignup: Boolean = false,
     ) {
         val before = contacts.findForUpdate(state.firmId, state.portalAccessId)
         if (!contacts.save(state)) return
         if (ended) invitations.cancelOpen(state.firmId, state.portalAccessId, state.changedAt)
         val wasActive = before?.takeIf { it.active }?.accountId
         val isActive = state.accountId?.takeIf { state.active }
+        if (selfSignup && isActive != null) origins.markJoined(isActive, state.firmId, state.portalAccessId, state.changedAt)
         if (wasActive != null && wasActive != isActive) leave(wasActive, state.firmId)
         if (isActive != null) enter(isActive, state.firmId)
         log.info("portal access followed firm={} access={} active={}", state.firmId, state.portalAccessId, state.active)

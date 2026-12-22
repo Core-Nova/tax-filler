@@ -98,6 +98,20 @@ keys:
       default: '',
       secret: true,
     }
+  PRACTICE_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.practice-service.secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
+  WORK_SERVICE_CLIENT_SECRET:
+    {
+      property: taxfiller.identity.clients.work-service.secret,
+      type: string,
+      default: '',
+      secret: true,
+    }
   IDENTITY_MFA_KEY:
     {
       property: taxfiller.identity.mfa.encryption-key,

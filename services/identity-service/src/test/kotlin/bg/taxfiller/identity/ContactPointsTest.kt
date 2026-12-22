@@ -240,6 +240,11 @@ class ContactPointsTest : IdentityTestBase() {
         // document-service's flag snapshot reader: admin-service only, as the BFF's
         audience(props.clients.documentService, "flags:read") shouldBe listOf("admin-service")
         audience(props.clients.documentService) shouldBe listOf("admin-service")
+        // AF58: filing-service's document rules token names only tax-engine
+        audience(props.clients.filingService, "documents:rules") shouldBe listOf("tax-engine")
+        // AF56: practice-service reads sign-ups here; AF58: work-service reads filing-service's document list
+        audience(props.clients.practiceService, "signups:read") shouldBe listOf("identity-service")
+        audience(props.clients.workService, "documents:required") shouldBe listOf("filing-service")
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()
         mvc
@@ -294,6 +299,52 @@ class ContactPointsTest : IdentityTestBase() {
         // its token names admin-service only, so identity's own endpoints do not take it as a bearer token
         val (id, _) = createUser()
         lookup(id, machineToken(client)).andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `the clients of practice-service and work-service hold their one scope and nothing else`() {
+        mapOf(
+            props.clients.practiceService to "signups:read",
+            props.clients.workService to "documents:required",
+        ).forEach { (client, scope) ->
+            listOf(scope, null).forEach { asked ->
+                val token = machineToken(client, asked)
+                val claims =
+                    com.nimbusds.jwt.SignedJWT
+                        .parse(token)
+                        .jwtClaimsSet
+                when (val granted = claims.getClaim("scope")) {
+                    is Collection<*> -> granted.map { it.toString() } shouldBe listOf(scope)
+                    else -> granted.toString() shouldBe scope
+                }
+                claims.subject shouldBe client.id
+            }
+            listOf("contact-points:read", "flags:read", "documents:rules", "signups:read", "documents:required")
+                .filter { it != scope }
+                .forEach { tokenRequest(client, it).andExpect { status { isBadRequest() } } }
+        }
+        // the other machine clients cannot ask for the new scopes
+        tokenRequest(props.clients.notificationService, "signups:read").andExpect { status { isBadRequest() } }
+        tokenRequest(props.clients.filingService, "documents:required").andExpect { status { isBadRequest() } }
+        tokenRequest(props.clients.workService, "documents:rules").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    fun `practice-service's and work-service's clients exist only with a secret`() {
+        val practice = { secret: String -> props.clients.copy(practiceService = props.clients.practiceService.copy(secret = secret)) }
+        val work = { secret: String -> props.clients.copy(workService = props.clients.workService.copy(secret = secret)) }
+        listOf(
+            Triple("taxfiller-practice-service", "PRACTICE_SERVICE_CLIENT_SECRET", practice),
+            Triple("taxfiller-work-service", "WORK_SERVICE_CLIENT_SECRET", work),
+        ).forEach { (id, variable, clientsWith) ->
+            ClientsConfig(props.copy(clients = clientsWith(""))).registeredClientRepository(encoder).findByClientId(id) shouldBe null
+            val refused =
+                shouldThrow<IllegalStateException> {
+                    ClientsConfig(props.copy(issuer = httpsIssuer, clients = clientsWith("dev-x")))
+                        .registeredClientRepository(encoder)
+                }
+            refused.message shouldContain variable
+        }
     }
 
     private fun documentClient(
