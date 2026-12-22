@@ -151,6 +151,7 @@ class EventContractTest {
         val invitation = ContactInvitation(id(), member.firmId, id(), "hash", InvitationStatus.OPEN, now.plusSeconds(60), actor, now)
         firms.firmCreated(member, actor)
         firms.memberJoined(member, actor)
+        firms.memberChanged(member.copy(roles = setOf("partner")), actor)
         firms.memberDeactivated(member.copy(handoverTo = id()), actor)
         firms.memberDeactivated(member, actor)
         firms.absenceSet(absence, id(), id(), actor)
@@ -160,6 +161,7 @@ class EventContractTest {
         assertAllValid(
             "identity.firm.created.v1",
             "identity.member.joined.v1",
+            "identity.member.changed.v1",
             "identity.member.deactivated.v1",
             "identity.member.absence_set.v1",
             "identity.member.absence_removed.v1",

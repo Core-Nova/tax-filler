@@ -1978,6 +1978,71 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/delegations/firm:
+    post:
+      tags: [delegation]
+      operationId: giveFirmClientGrant
+      summary: Give the firm one is a portal contact of a grant for one's return (in person)
+      description: |
+        AF57, flag `portal.questionnaire` (off: 404 `not_found`). The person's own token, in person (a delegated token is
+        refused, `grant.create` is in-person). The caller must be an active portal contact of `firmId` (else 403
+        `not_a_contact`; a member of the firm is not a contact). Makes a grant held by the firm (`granteeKind firm`,
+        `firmId`) for `taxYear` in `country` with `scopes` (delegable scopes only), ending at the end of `lastDay` (default:
+        as long as a grant may last, 15 months). The firm's working members use it by token exchange as any firm grant;
+        filing-service finds it in the person's `GET /v1/delegations` (`given`). `accountantUserId` is the firm's
+        longest-standing active partner (nobody accepted an invitation). Idempotent: a live grant to that firm that already
+        covers the year, the country and every asked scope is answered with 200 and nothing is written; otherwise 201 and
+        `identity.grant.created.v1` through the outbox. The person sees it under `given` and ends it with
+        `DELETE /v1/delegations/{id}`.
+      x-permission: grant.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firmId, taxYear, country, scopes]
+              properties:
+                firmId: { type: string, format: uuid }
+                taxYear: { type: integer, minimum: 2020, maximum: 2100 }
+                country: { type: string, pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2, a country served here' }
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items: { type: string, enum: ['case:read', 'case:write', 'documents:read', 'documents:write', 'filing:prepare'] }
+                lastDay:
+                  type: [string, 'null']
+                  format: date
+                  description: The grant's last day (inclusive); default the longest a grant may last
+      responses:
+        '200':
+          description: A live grant to the firm already covers the request; it is answered as it is
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '201':
+          description: The new grant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+        '400':
+          description: "`validation_failed`, `scope_not_delegable`, `tax_years_invalid`, `countries_invalid` or `grant_end_out_of_range`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`not_a_contact`, or the permission guard's refusal (a delegated token: `owner_in_person_required`)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found` (flag off)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/delegations/invitations/accept:
     post:
       tags: [delegation]

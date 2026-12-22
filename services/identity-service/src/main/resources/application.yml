@@ -99,7 +99,7 @@ taxfiller:
         id: taxfiller-practice-service
         secret: ${PRACTICE_SERVICE_CLIENT_SECRET:}
       # client credentials: work-service reads a return's required documents from filing-service (scope documents:required,
-      # AF58). Empty (the default): the client is not registered; a development value is refused behind https
+      # AF58) and tax-engine's deadlines for a job made from an event (scope deadlines:read, AF59). Empty (the default): the client is not registered; a development value is refused behind https
       work-service:
         id: taxfiller-work-service
         secret: ${WORK_SERVICE_CLIENT_SECRET:}

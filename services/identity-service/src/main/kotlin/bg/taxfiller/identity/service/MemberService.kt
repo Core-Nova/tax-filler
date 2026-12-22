@@ -45,7 +45,10 @@ class MemberService(
         id: String,
     ): Membership = inFirm(caller, id, memberships::findById)
 
-    /** New roles and team; [expectedVersion] (from `If-Match`) is optional. The last active partner keeps the role. */
+    /**
+     * New roles and team; [expectedVersion] (from `If-Match`) is optional. The last active partner keeps the role. A change
+     * of roles writes `identity.member.changed.v1` in the same transaction; a change of team alone announces nothing.
+     */
     @Transactional
     fun change(
         caller: FirmCaller,
@@ -60,6 +63,7 @@ class MemberService(
         if (member.isActive && FirmRoleRules.PARTNER in member.roles && FirmRoleRules.PARTNER !in roles) requireAnotherPartner(caller)
         val team = if (change.team == null) member.team else change.team.trim().ifEmpty { null }
         val updated = memberships.update(member.id, roles, team, member.version) ?: throw RecordChanged(member.version + 1)
+        if (updated.roles != member.roles) events.memberChanged(updated, caller.userId)
         log.info("member changed firm={} member={} by={}", caller.firmId, member.id, caller.userId)
         return updated
     }

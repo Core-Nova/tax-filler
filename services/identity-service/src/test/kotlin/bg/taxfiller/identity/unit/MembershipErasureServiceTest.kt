@@ -158,6 +158,11 @@ class MembershipErasureServiceTest {
             actor: UUID,
         ) = Unit
 
+        override fun memberChanged(
+            member: Membership,
+            actor: UUID,
+        ) = Unit
+
         override fun absenceSet(
             absence: Absence,
             userId: UUID,

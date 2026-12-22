@@ -202,6 +202,36 @@ class FirmTest : FirmTestBase() {
     }
 
     @Test
+    fun `a change of roles writes identity member changed with ids and role keys, a change of team alone does not`() {
+        val owner = accountWithSecondFactor(Role.ACCOUNTANT)
+        val firm = createFirm(owner)
+        val (colleague, colleagueEmail) = createUser()
+        join(owner, firm, colleague, colleagueEmail, "assistant")
+        val memberId = membershipId(firm, colleague)
+        val partner = member(owner.id, firm, "partner")
+        mvc
+            .patch("/v1/members/$memberId") {
+                with(partner)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"team":"Payroll"}"""
+            }.andExpect { status { isOk() } }
+        outbox("identity.member.changed.v1", firm).isEmpty() shouldBe true
+        mvc
+            .patch("/v1/members/$memberId") {
+                with(partner)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"roles":["accountant","assistant"]}"""
+            }.andExpect { status { isOk() } }
+        val event = outbox("identity.member.changed.v1", firm).single()
+        event["memberId"].asText() shouldBe memberId
+        event["userId"].asText() shouldBe colleague.toString()
+        event["actorId"].asText() shouldBe owner.id.toString()
+        event["roles"].map { it.asText() } shouldContainExactly listOf("accountant", "assistant")
+        event.toString() shouldNotContain colleagueEmail
+        event.toString() shouldNotContain "Payroll"
+    }
+
+    @Test
     fun `deactivation ends the sessions, writes the event and refuses the old token at once`() {
         val owner = accountWithSecondFactor(Role.ACCOUNTANT)
         val firm = createFirm(owner)

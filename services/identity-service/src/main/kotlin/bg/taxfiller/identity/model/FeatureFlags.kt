@@ -57,5 +57,11 @@ interface FeatureFlags {
          * as before.
          */
         const val SELF_SIGNUP = "portal.self_signup"
+
+        /**
+         * AF57: a portal contact gives the firm she is a contact of a grant for her return, in person
+         * (`POST /v1/delegations/firm`). Off: that route answers 404 `not_found`; the grant is seen and ended as any other.
+         */
+        const val QUESTIONNAIRE = "portal.questionnaire"
     }
 }

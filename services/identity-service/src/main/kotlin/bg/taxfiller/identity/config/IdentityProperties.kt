@@ -111,7 +111,10 @@ data class IdentityProperties(
         val documentService: Client = Client("taxfiller-document-service"),
         /** Machine client of practice-service (AF56, client credentials, scope signups:read only: a self sign-up from a firm's page). */
         val practiceService: Client = Client("taxfiller-practice-service"),
-        /** Machine client of work-service (AF58, client credentials, scope documents:required only: filing-service's document list). */
+        /**
+         * Machine client of work-service (client credentials): documents:required (filing-service's document list, AF58) and
+         * deadlines:read (tax-engine's deadlines for a job made from an event, AF59), one per token.
+         */
         val workService: Client = Client("taxfiller-work-service"),
     )
 

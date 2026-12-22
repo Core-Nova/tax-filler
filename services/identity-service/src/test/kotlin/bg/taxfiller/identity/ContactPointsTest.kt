@@ -245,6 +245,8 @@ class ContactPointsTest : IdentityTestBase() {
         // AF56: practice-service reads sign-ups here; AF58: work-service reads filing-service's document list
         audience(props.clients.practiceService, "signups:read") shouldBe listOf("identity-service")
         audience(props.clients.workService, "documents:required") shouldBe listOf("filing-service")
+        // AF59: work-service's deadlines token names only tax-engine
+        audience(props.clients.workService, "deadlines:read") shouldBe listOf("tax-engine")
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()
         mvc
@@ -302,32 +304,45 @@ class ContactPointsTest : IdentityTestBase() {
     }
 
     @Test
-    fun `the clients of practice-service and work-service hold their one scope and nothing else`() {
-        mapOf(
-            props.clients.practiceService to "signups:read",
-            props.clients.workService to "documents:required",
-        ).forEach { (client, scope) ->
-            listOf(scope, null).forEach { asked ->
-                val token = machineToken(client, asked)
-                val claims =
-                    com.nimbusds.jwt.SignedJWT
-                        .parse(token)
-                        .jwtClaimsSet
-                when (val granted = claims.getClaim("scope")) {
-                    is Collection<*> -> granted.map { it.toString() } shouldBe listOf(scope)
-                    else -> granted.toString() shouldBe scope
-                }
-                claims.subject shouldBe client.id
-            }
-            listOf("contact-points:read", "flags:read", "documents:rules", "signups:read", "documents:required")
-                .filter { it != scope }
-                .forEach { tokenRequest(client, it).andExpect { status { isBadRequest() } } }
+    fun `the client of practice-service holds its one scope and nothing else`() {
+        val client = props.clients.practiceService
+        listOf("signups:read", null).forEach { asked ->
+            val claims =
+                com.nimbusds.jwt.SignedJWT
+                    .parse(machineToken(client, asked))
+                    .jwtClaimsSet
+            grantedScopes(claims.getClaim("scope")) shouldBe listOf("signups:read")
+            claims.subject shouldBe client.id
         }
+        listOf("contact-points:read", "flags:read", "documents:rules", "documents:required", "deadlines:read")
+            .forEach { tokenRequest(client, it).andExpect { status { isBadRequest() } } }
         // the other machine clients cannot ask for the new scopes
         tokenRequest(props.clients.notificationService, "signups:read").andExpect { status { isBadRequest() } }
         tokenRequest(props.clients.filingService, "documents:required").andExpect { status { isBadRequest() } }
-        tokenRequest(props.clients.workService, "documents:rules").andExpect { status { isBadRequest() } }
     }
+
+    @Test
+    fun `the client of work-service holds documents required and deadlines read, one per token, and nothing else`() {
+        val client = props.clients.workService
+        mapOf("documents:required" to "filing-service", "deadlines:read" to "tax-engine").forEach { (scope, target) ->
+            val claims =
+                com.nimbusds.jwt.SignedJWT
+                    .parse(machineToken(client, scope))
+                    .jwtClaimsSet
+            grantedScopes(claims.getClaim("scope")) shouldBe listOf(scope)
+            claims.subject shouldBe client.id
+            claims.audience shouldBe listOf(target)
+        }
+        listOf("contact-points:read", "flags:read", "documents:rules", "signups:read")
+            .forEach { tokenRequest(client, it).andExpect { status { isBadRequest() } } }
+    }
+
+    /** The scope claim is a list or a space-separated string, depending on how it was serialised. */
+    private fun grantedScopes(granted: Any?): List<String> =
+        when (granted) {
+            is Collection<*> -> granted.map { it.toString() }
+            else -> granted.toString().split(" ")
+        }
 
     @Test
     fun `practice-service's and work-service's clients exist only with a secret`() {

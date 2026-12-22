@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.controller
 
+import bg.taxfiller.identity.dto.FirmClientGrantCreateRequest
 import bg.taxfiller.identity.dto.GrantDto
 import bg.taxfiller.identity.dto.InvitationAcceptRequest
 import bg.taxfiller.identity.dto.InvitationCreateRequest
@@ -9,6 +10,7 @@ import bg.taxfiller.identity.mapper.DelegationMapper
 import bg.taxfiller.identity.service.DelegationAcceptanceService
 import bg.taxfiller.identity.service.DelegationGrantService
 import bg.taxfiller.identity.service.DelegationInvitationService
+import bg.taxfiller.identity.service.FirmClientGrantService
 import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -36,6 +38,7 @@ class DelegationController(
     private val invitations: DelegationInvitationService,
     private val acceptance: DelegationAcceptanceService,
     private val grants: DelegationGrantService,
+    private val firmClientGrants: FirmClientGrantService,
     private val mapper: DelegationMapper,
 ) {
     @PostMapping("/invitations")
@@ -55,6 +58,21 @@ class DelegationController(
     ): ResponseEntity<Void> {
         invitations.cancel(UUID.fromString(id))
         return ResponseEntity.noContent().build()
+    }
+
+    /**
+     * AF57 (flag `portal.questionnaire`; off: 404): a portal contact, in person, gives the firm she is a contact of a grant
+     * for her return. 201 with the new grant, or 200 with the live one that already covers it.
+     */
+    @PostMapping("/firm")
+    @Requires("grant.create", resource = ResourceTypes.SELF)
+    fun giveFirm(
+        @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody body: FirmClientGrantCreateRequest,
+    ): ResponseEntity<GrantDto> {
+        val outcome = firmClientGrants.give(mapper.self(jwt), mapper.toModel(body))
+        val status = if (outcome.created) HttpStatus.CREATED else HttpStatus.OK
+        return ResponseEntity.status(status).body(mapper.toDto(outcome.grant))
     }
 
     @PostMapping("/invitations/accept")

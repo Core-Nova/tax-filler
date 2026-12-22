@@ -231,7 +231,9 @@ generic.
   `flags:read` only, tokens for admin-service only: document-service's flag snapshot; registered only while
   `DOCUMENT_SERVICE_CLIENT_SECRET` is set, document-service reads the same value as `FLAGS_CLIENT_SECRET`),
   `taxfiller-practice-service` (AF56, client credentials, scope `signups:read` only; registered only while
-  `PRACTICE_SERVICE_CLIENT_SECRET` is set, practice-service reads the same value). Secrets:
+  `PRACTICE_SERVICE_CLIENT_SECRET` is set, practice-service reads the same value), `taxfiller-work-service` (client
+  credentials, scopes `documents:required` (AF58, filing-service) and `deadlines:read` (AF59, tax-engine), one per token;
+  registered only while `WORK_SERVICE_CLIENT_SECRET` is set). Secrets:
   `BFF_CLIENT_SECRET`, `ADMIN_CLIENT_SECRET`, `BFF_SERVICE_CLIENT_SECRET` (the BFF's `FLAGS_CLIENT_SECRET` must match),
   `NOTIFICATION_SERVICE_CLIENT_SECRET`, `FILING_SERVICE_CLIENT_SECRET`, `CONVERSATION_SERVICE_CLIENT_SECRET` and `DOCUMENT_SERVICE_CLIENT_SECRET` (the service reads the same value; the development
   value is refused behind https).
@@ -414,6 +416,13 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 (`invitation-days` 7, `max-grant-months` 15, `exchange-token-minutes` 5, `expiry-interval` 5 min, `zone` Europe/Sofia,
 `accept-path`).
 
+- **Firm grant by a portal contact** (AF57, flag `portal.questionnaire`, off: 404) `POST /v1/delegations/firm {firmId,
+  taxYear, country, scopes, lastDay?}` (`grant.create`, in person; `FirmClientGrantService`): only an active portal contact
+  of the firm (else 403 `not_a_contact`). Makes a `granteeKind firm` grant for the one year and country, terms checked as an
+  invitation's, `lastDay` default the longest a grant may last; `accountantUserId` is the firm's longest-standing active
+  partner. A live grant to the firm covering the year, country and scopes is answered with 200 and nothing is written;
+  otherwise 201 and `identity.grant.created.v1`. She sees it under `given` and ends it with `DELETE /v1/delegations/{id}`;
+  filing-service's firm-client case checks it in her `GET /v1/delegations`.
 - **Invite** `POST /v1/delegations/invitations {email, scopes, taxYears, countries?, lastDay}` (`grant.create`, owner in person):
   scopes from `Scopes.ALL_DELEGABLE`, at least one year (2020 to 2100), countries (default `BG`; each one of the countries this
   environment serves, setting `delegation.countries` / `IDENTITY_GRANT_COUNTRIES`, default `BG`, else 400 `countries_invalid`,
@@ -643,7 +652,8 @@ events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTes
   is a holder; an active partner, accountant or assistant may use it (`act.sub` = that member), a deactivated member is refused as
   under a revoked grant (`grant_expired`), other roles `permission_missing`; no ACCOUNTANT platform role is needed for a firm grant.
   `GET /v1/delegations` `held` includes the grants of the caller's active firm; an active partner of the firm may end a firm grant.
-- Events: `identity.firm.created.v1`, `identity.member.joined.v1`, `identity.member.deactivated.v1`,
+- Events: `identity.firm.created.v1`, `identity.member.joined.v1`, `identity.member.changed.v1` (a change of roles by
+  `PATCH /v1/members/{id}`, the roles after it; not for a team change alone), `identity.member.deactivated.v1`,
   `identity.member.absence_set.v1` (membership ids and, since AF05, the two members' account ids `userId` and
   `coverUserId`) and `identity.member.absence_removed.v1` (AF05) through the outbox, stream `MEMBERS` (`libs/messaging`
   `FirmEvents`); ids, role keys, dates.

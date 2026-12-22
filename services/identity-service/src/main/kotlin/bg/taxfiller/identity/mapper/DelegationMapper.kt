@@ -1,12 +1,14 @@
 package bg.taxfiller.identity.mapper
 
 import bg.taxfiller.identity.dto.AuthzCheckResponse
+import bg.taxfiller.identity.dto.FirmClientGrantCreateRequest
 import bg.taxfiller.identity.dto.GrantDto
 import bg.taxfiller.identity.dto.InvitationCreateRequest
 import bg.taxfiller.identity.dto.InvitationDto
 import bg.taxfiller.identity.dto.MyDelegationsDto
 import bg.taxfiller.identity.model.DelegationGrant
 import bg.taxfiller.identity.model.DelegationInvitation
+import bg.taxfiller.identity.model.FirmClientGrantRequest
 import bg.taxfiller.identity.model.InvitationRequest
 import bg.taxfiller.identity.model.MyDelegations
 import bg.taxfiller.security.TokenClaims
@@ -36,6 +38,15 @@ class DelegationMapper {
             taxYears = body.taxYears.orEmpty().toSet(),
             countries = body.countries.orEmpty().toSet(),
             lastDay = body.lastDay!!,
+        )
+
+    fun toModel(body: FirmClientGrantCreateRequest): FirmClientGrantRequest =
+        FirmClientGrantRequest(
+            firmId = body.firmId!!,
+            taxYear = body.taxYear!!,
+            country = body.country!!.uppercase(),
+            scopes = body.scopes.orEmpty().toSet(),
+            lastDay = body.lastDay,
         )
 
     fun toDto(invitation: DelegationInvitation): InvitationDto =

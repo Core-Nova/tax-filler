@@ -13,6 +13,7 @@ import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.OutboxStore
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -31,6 +32,12 @@ interface FirmEventRecorder {
     )
 
     fun memberDeactivated(
+        member: Membership,
+        actor: UUID,
+    )
+
+    /** The member's firm roles changed ([member] after the change): `identity.member.changed.v1`. */
+    fun memberChanged(
         member: Membership,
         actor: UUID,
     )
@@ -86,6 +93,15 @@ class OutboxFirmEventRecorder(
         add(id, FirmEvents.MEMBER_DEACTIVATED, payload)
     }
 
+    override fun memberChanged(
+        member: Membership,
+        actor: UUID,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = MemberChanged(id, clock.instant(), member.firmId, actor, member.id, member.userId, member.roles.sorted())
+        add(id, MEMBER_CHANGED, payload)
+    }
+
     override fun absenceSet(
         absence: Absence,
         userId: UUID,
@@ -134,4 +150,20 @@ class OutboxFirmEventRecorder(
         subject: String,
         payload: Any,
     ) = outbox.add(id, subject, json.writeValueAsString(payload), clock.instant())
+
+    companion object {
+        /** Under `identity.member.>`, so on stream `MEMBERS` with the other member events. */
+        const val MEMBER_CHANGED = "identity.member.changed.v1"
+    }
 }
+
+/** Payload of `identity.member.changed.v1`: ids and the firm role keys after the change, nothing else. */
+data class MemberChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: UUID,
+    val memberId: UUID,
+    val userId: UUID,
+    val roles: List<String>,
+)

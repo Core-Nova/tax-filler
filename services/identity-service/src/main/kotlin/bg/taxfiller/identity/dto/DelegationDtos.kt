@@ -3,9 +3,11 @@ package bg.taxfiller.identity.dto
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 /** `POST /v1/delegations/invitations`: whom to invite and the terms of the grant; [lastDay] is the grant's last day. */
 data class InvitationCreateRequest(
@@ -14,6 +16,18 @@ data class InvitationCreateRequest(
     @field:NotNull @field:Size(min = 1, max = 10) val taxYears: List<Int>?,
     @field:Size(max = 10) val countries: List<String>? = null,
     @field:NotNull val lastDay: LocalDate?,
+)
+
+/**
+ * `POST /v1/delegations/firm` (AF57): a portal contact gives the firm she is a contact of a grant for her return of
+ * [taxYear] in [country] with [scopes]; [lastDay] (optional) is the grant's last day.
+ */
+data class FirmClientGrantCreateRequest(
+    @field:NotNull val firmId: UUID?,
+    @field:NotNull val taxYear: Int?,
+    @field:NotNull @field:Pattern(regexp = "^[A-Za-z]{2}$") val country: String?,
+    @field:NotNull @field:Size(min = 1, max = 10) val scopes: List<String>?,
+    val lastDay: LocalDate? = null,
 )
 
 /**
