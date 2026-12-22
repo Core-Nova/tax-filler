@@ -6530,7 +6530,7 @@ components:
       properties:
         case: { $ref: '#/components/schemas/PortalReturnCase' }
         step: { type: object, description: '`InterviewStep` of tax-engine.yaml, unchanged' }
-        currentValue: { description: The stored answer of the question shown, else null }
+        currentValue: { description: 'The stored answer of the question shown, else null' }
         answers: { type: object, description: Stored answers by question key }
     QuestionnaireBlock:
       type: object
@@ -6761,7 +6761,7 @@ components:
         source: { type: string, enum: [rules, firm] }
         why: { $ref: '#/components/schemas/QuestionnaireLocalText' }
         where: { $ref: '#/components/schemas/QuestionnaireLocalText' }
-        availableFrom: { type: string, format: date, description: From when the document exists (the pack's day, or her `later` day) }
+        availableFrom: { type: string, format: date, description: "From when the document exists (the pack's day, or her `later` day)" }
         stateNote: { type: string, maxLength: 500, description: Her note with `dont_have` }
         rejectReason:
           type: object
