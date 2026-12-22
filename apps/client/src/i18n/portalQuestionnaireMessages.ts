@@ -1,0 +1,101 @@
+/**
+ * Text of a firm's client's questionnaire (AF57): the first screen, the questions section by section, the review and
+ * the locked state in the portal, and the questionnaire section of the firm's client page. Merged into `messages` in
+ * messages.ts; `portal.q.lock.<reason>` is read through `copy()`. Questions and section titles come from the rule pack.
+ */
+export const portalQuestionnaireMessages = {
+  bg: {
+    'portal.q.title': 'Въпросник',
+    'portal.q.home.title': 'Попълни въпросника',
+    'portal.q.home.text': 'Около 10 минути. От отговорите фирмата прави списъка с документи.',
+    'portal.q.home.open': 'Към въпросника',
+    'portal.q.intro.title': 'Твоят въпросник за {year}',
+    'portal.q.intro.text':
+      'Отговаряш на въпроси за доходите и положението си през {year}. Отговорите се пазят, докато пишеш.',
+    'portal.q.intro.share':
+      'Фирмата ще вижда отговорите ти и колко си попълнила. Ще ги използва, за да подготви декларацията ти за {year}.',
+    'portal.q.intro.start': 'Започни',
+    'portal.q.intro.noYear': 'Сега няма отворена година за декларации. Опитай по-късно.',
+    'portal.q.error.grant_required':
+      'Фирмата още не е настроила достъпа до декларацията ти. Пиши ѝ в Съобщения.',
+    'portal.q.error.keys_unavailable': 'Не можем да започнем сега. Опитай пак след малко.',
+    'portal.q.error.generic': 'Нещо не стана. Опитай пак.',
+    'portal.q.section': 'Част {n} от {count}: {title}',
+    'portal.q.saved': 'Отговорите се пазят, докато пишеш.',
+    'portal.q.later': 'Запази и довърши по-късно',
+    'portal.q.reviewLink': 'Прегледай отговорите',
+    'portal.q.progress': 'Части',
+    'portal.q.state.done': 'готово',
+    'portal.q.state.current': 'сега',
+    'portal.q.state.todo': 'предстои',
+    'portal.q.review.title': 'Прегледай отговорите си',
+    'portal.q.review.text': 'Прочети отговорите още веднъж и ги изпрати.',
+    'portal.q.review.change': 'Промени',
+    'portal.q.review.changeLabel': 'Промени отговора на: {question}',
+    'portal.q.review.empty': 'Още няма отговори в тази част.',
+    'portal.q.review.send': 'Изпрати на фирмата',
+    'portal.q.review.sendAgain': 'Изпрати променените отговори',
+    'portal.q.review.sent': 'Изпратено на {date}. Фирмата има отговорите ти.',
+    'portal.q.review.notComplete': 'Има въпроси без отговор. Довърши ги и изпрати пак.',
+    'portal.q.review.continue': 'Продължи с въпросите',
+    'portal.q.notAnswered': 'Без отговор',
+    'portal.q.lock.sent_for_approval':
+      'Декларацията ти е изпратена за одобрение. Отговорите вече не могат да се променят. Ако нещо не е вярно, пиши на фирмата.',
+    'portal.q.lock.approved':
+      'Одобри декларацията. Отговорите вече не могат да се променят. Ако нещо не е вярно, пиши на фирмата.',
+    'portal.q.lock.filed': 'Декларацията е подадена. Отговорите вече не могат да се променят.',
+    'firm.q.title': 'Въпросник',
+    'firm.q.empty': 'Клиентът още не е започнал въпросника.',
+    'firm.q.progress': '{answered} от {total} въпроса',
+    'firm.q.submitted': 'Изпратен на {date}',
+    'firm.q.notSubmitted': 'Още не е изпратен',
+    'firm.q.locked': 'Отговорите са заключени',
+  },
+  en: {
+    'portal.q.title': 'Questionnaire',
+    'portal.q.home.title': 'Answer the questionnaire',
+    'portal.q.home.text': 'About 10 minutes. Your answers build the list of documents we need.',
+    'portal.q.home.open': 'Open the questionnaire',
+    'portal.q.intro.title': 'Your questionnaire for {year}',
+    'portal.q.intro.text':
+      'You answer questions about your income and situation in {year}. Your answers are saved as you go.',
+    'portal.q.intro.share':
+      'The firm will see your answers and how far you are. It uses them to prepare your {year} tax return.',
+    'portal.q.intro.start': 'Start',
+    'portal.q.intro.noYear': 'No tax year is open right now. Please try later.',
+    'portal.q.error.grant_required':
+      'The firm has not set up access to your return yet. Write to them in Messages.',
+    'portal.q.error.keys_unavailable': 'We cannot start right now. Please try again shortly.',
+    'portal.q.error.generic': 'Something went wrong. Please try again.',
+    'portal.q.section': 'Section {n} of {count}: {title}',
+    'portal.q.saved': 'Your answers are saved as you go.',
+    'portal.q.later': 'Save and finish later',
+    'portal.q.reviewLink': 'Review your answers',
+    'portal.q.progress': 'Sections',
+    'portal.q.state.done': 'done',
+    'portal.q.state.current': 'now',
+    'portal.q.state.todo': 'to do',
+    'portal.q.review.title': 'Review your answers',
+    'portal.q.review.text': 'Read your answers once more, then send them.',
+    'portal.q.review.change': 'Change',
+    'portal.q.review.changeLabel': 'Change the answer to: {question}',
+    'portal.q.review.empty': 'No answers in this section yet.',
+    'portal.q.review.send': 'Send to the firm',
+    'portal.q.review.sendAgain': 'Send the changed answers',
+    'portal.q.review.sent': 'Sent on {date}. The firm has your answers.',
+    'portal.q.review.notComplete': 'Some questions have no answer yet. Finish them and send again.',
+    'portal.q.review.continue': 'Continue with the questions',
+    'portal.q.notAnswered': 'Not answered',
+    'portal.q.lock.sent_for_approval':
+      'Your return was sent to you for approval. Your answers can no longer change. If something is wrong, write to the firm.',
+    'portal.q.lock.approved':
+      'You approved your return. Your answers can no longer change. If something is wrong, write to the firm.',
+    'portal.q.lock.filed': 'Your return was filed. Your answers can no longer change.',
+    'firm.q.title': 'Questionnaire',
+    'firm.q.empty': 'The client has not started the questionnaire yet.',
+    'firm.q.progress': '{answered} of {total} questions',
+    'firm.q.submitted': 'Sent on {date}',
+    'firm.q.notSubmitted': 'Not sent yet',
+    'firm.q.locked': 'The answers are locked',
+  },
+} as const;

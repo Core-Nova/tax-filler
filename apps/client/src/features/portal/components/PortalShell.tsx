@@ -40,7 +40,11 @@ export function showsInBar(name: PortalTabName, wide: boolean): boolean {
 }
 
 /** Screens reached from a card or a link only (AF17: the booking page from Home); declared, but not in the bar. */
-const HIDDEN_TABS = [['booking', 'portal.booking.title']] as const;
+const HIDDEN_TABS = [
+  ['booking', 'portal.booking.title'],
+  // AF57: the questionnaire and its review, opened from Home
+  ['return', 'portal.q.title'],
+] as const;
 
 function tabOptions(tab: { name: PortalTabName }, wide: boolean, unread: number, title: string) {
   if (!showsInBar(tab.name, wide)) return hiddenTabOptions(title);

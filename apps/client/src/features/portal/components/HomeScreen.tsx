@@ -3,6 +3,7 @@ import { toHref } from '../../../platform';
 import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { BookingHomeCard } from '../../booking/components/BookingHomeCard';
+import { QuestionnaireHomeCard } from '../../clientQuestionnaire/components/QuestionnaireHomeCard';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
@@ -51,6 +52,7 @@ export function HomeScreen() {
           />
         )}
       </PortalGate>
+      <QuestionnaireHomeCard />
       <BookingHomeCard />
       <FeedbackCard />
     </FirmFrame>

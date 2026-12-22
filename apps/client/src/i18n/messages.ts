@@ -31,6 +31,7 @@ import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { portalMessages } from './portalMessages';
+import { portalQuestionnaireMessages } from './portalQuestionnaireMessages';
 import { paymentMethodMessages } from './paymentMethodMessages';
 import { brandingMessages } from './brandingMessages';
 import { recordMessages } from './recordMessages';
@@ -306,6 +307,7 @@ const core = {
     ...buttonMessages.bg,
     ...jobRequestMessages.bg,
     ...portalMessages.bg,
+    ...portalQuestionnaireMessages.bg,
     ...paymentMethodMessages.bg,
     ...brandingMessages.bg,
     ...workspaceMessages.bg,
@@ -576,6 +578,7 @@ const core = {
     ...buttonMessages.en,
     ...jobRequestMessages.en,
     ...portalMessages.en,
+    ...portalQuestionnaireMessages.en,
     ...paymentMethodMessages.en,
     ...brandingMessages.en,
     ...workspaceMessages.en,

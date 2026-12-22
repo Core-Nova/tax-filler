@@ -175,6 +175,48 @@ export const FLAG_DEFINITIONS = {
       'Disability answers and details are asked for only after the separate health-data consent',
     removeBy: '2027-04-30',
   },
+  'portal.questionnaire': {
+    default: false,
+    owner: 'client',
+    description:
+      "The individual client's questionnaire for a firm - firm-client cases, sealed answers, progress, submit and the answer lock",
+    removeBy: '2027-12-31',
+  },
+  'portal.return_documents': {
+    default: false,
+    owner: 'client',
+    description:
+      'The individual client\'s return documents - "Ask about this" on a line, return requests, new line states',
+    removeBy: '2027-12-31',
+  },
+  'portal.return_summary': {
+    default: false,
+    owner: 'client',
+    description:
+      "The individual client's return summary - result, payment details, her paid note and the notice after filing",
+    removeBy: '2027-12-31',
+  },
+  'portal.public_page': {
+    default: false,
+    owner: 'client',
+    description:
+      "A firm's public page - its settings, the page read without a token and the individual proposal from its services",
+    removeBy: '2027-12-31',
+  },
+  'portal.journey': {
+    default: false,
+    owner: 'client',
+    description:
+      "The individual client's journey - the stepper home, powers of attorney signed in the portal and the notices to sign",
+    removeBy: '2027-12-31',
+  },
+  'portal.notices_page': {
+    default: false,
+    owner: 'notifications',
+    description:
+      'The portal Notifications page and its two routes in notification-service (sent list and catalogue texts)',
+    removeBy: '2027-12-31',
+  },
   'billing.withdrawal': {
     default: false,
     owner: 'billing',

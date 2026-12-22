@@ -267,7 +267,7 @@ const headings = (node: React.ReactElement) => {
 function looseTitles(): string[] {
   const loose: string[] = [];
   const titleTags = /<Text\b[^>]*?variant="(title|question|questionLarge)"[^>]*?>/g;
-  for (const dir of ['features/firm', 'features/portal', 'features/notifications']) {
+  for (const dir of ['features/firm', 'features/portal', 'features/notifications', 'features/clientQuestionnaire']) {
     for (const file of sources(join(SRC, dir))) {
       const tags = Array.from(read(file).matchAll(titleTags), (m) => m[0]);
       const headers = tags.filter((tag) => tag.includes('accessibilityRole="header"'));
@@ -389,7 +389,7 @@ describe('AF47 Enter opens a focused row', () => {
 
   it('no list row of the firm or the portal is a bare Pressable or a div with a click handler', () => {
     const bad: string[] = [];
-    for (const dir of ['features/firm', 'features/portal']) {
+    for (const dir of ['features/firm', 'features/portal', 'features/clientQuestionnaire']) {
       for (const file of sources(join(SRC, dir))) {
         if (/<Pressable\b|onClick=|onKeyDown=/.test(read(file))) bad.push(rel(file));
       }
