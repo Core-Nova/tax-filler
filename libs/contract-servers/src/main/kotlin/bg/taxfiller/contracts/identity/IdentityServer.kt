@@ -388,6 +388,14 @@ interface GetUserErasureEndpoint {
     ): ErasureStatus
 }
 
+/** `POST /v1/delegations/firm` of identity-service (`giveFirmClientGrant`). */
+interface GiveFirmClientGrantEndpoint {
+    @PostMapping("/delegations/firm")
+    fun giveFirmClientGrant(
+        @RequestBody request: GiveFirmClientGrantRequest,
+    ): ResponseEntity<Grant>
+}
+
 /** `POST /v1/workspaces/{id}/clients/{taxpayerId}/invite` of identity-service (`inviteManagedClient`). */
 interface InviteManagedClientEndpoint {
     @PostMapping("/workspaces/{id}/clients/{taxpayerId}/invite")
@@ -566,6 +574,7 @@ interface RegisterUserEndpoint {
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun registerUser(
         @RequestBody request: RegisterRequest,
+        @RequestHeader("X-Client-Ip", required = false) xClientIp: String?,
     ): RegisterUserResponse
 }
 

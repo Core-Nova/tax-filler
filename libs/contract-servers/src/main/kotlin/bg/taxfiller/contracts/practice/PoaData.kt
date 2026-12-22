@@ -19,4 +19,5 @@ data class PoaData(
     val holderKind: String? = null,
     val holderId: UUID? = null,
     val capabilities: List<String>? = null,
+    val proposalId: UUID? = null,
 )

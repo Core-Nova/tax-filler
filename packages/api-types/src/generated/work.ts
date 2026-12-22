@@ -408,6 +408,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/requests/{id}/items/{itemId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the file of a line
+         * @description AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `sent` line becomes `accepted` (else 409 `transition_not_allowed`); writes `work.request.item_changed.v1` (reason `firm`).
+         */
+        post: operations["acceptRequestItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/items/{itemId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the file of a line back with a reason
+         * @description AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `sent` or `accepted` line becomes `rejected` with `rejectReason` {code, note}, shown to the client and never in a notice; the line is open again for a new upload (the rejected file stays in Documents). Sends `notify.requested` key `work.request.item_rejected` to the client group's contacts with `upload` (ids only) and writes `work.request.item_changed.v1` (reason `firm`).
+         */
+        post: operations["rejectRequestItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/items/{itemId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Need a line again
+         * @description AF58, flag `portal.return_documents` (off: 404). With `If-Match` on the request. A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`); the request's status follows (a complete request is partial again).
+         */
+        post: operations["reopenRequestItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/requests/{id}/remind": {
         parameters: {
             query?: never;
@@ -437,9 +497,89 @@ export interface paths {
         };
         /**
          * The document requests a portal contact answers (AF09)
-         * @description Flag `firm.document_requests` (off: 404). Called by the BFF for a portal contact (`ws_roles: [contact]`): the requests that went out (not cancelled) of the client groups the contact holds the `upload` right on, narrowed to the entities their access names (a request without entities is for the whole group), newest first, at most 100, each with its lines and `progress` {received, required}. A line carries the firm-file `kind` and `period` the upload is stored as. Files are uploaded line by line through document-service (`requestId` and `requestItemId`); `document.received` marks the line. A firm member or a contact without the right gets an empty list.
+         * @description Flag `firm.document_requests` or (AF58) `portal.return_documents` (both off: 404). Called by the BFF for a portal contact (`ws_roles: [contact]`): the requests that went out (not cancelled) of the client groups the contact holds the `upload` right on, narrowed to the entities their access names (a request without entities is for the whole group), newest first, at most 100, each with its lines and `progress` {received, required}. A line carries the firm-file `kind` and `period` the upload is stored as. Files are uploaded line by line through document-service (`requestId` and `requestItemId`); `document.received` marks the line. A firm member or a contact without the right gets an empty list. AF58, with `portal.return_documents` on: each line carries its `state` and the return's fields, a withdrawn line without a file is left out, the request its `version` (the `If-Match` of the line routes), `kind` and `caseId`; with it off a return's request is not listed.
          */
         get: operations["listPortalRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/requests/{id}/items/{itemId}/dont-have": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The client does not have a document
+         * @description AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `needed` line becomes `dont_have` with her optional note for the firm (`stateNote`, at most 500 characters; never in an event or a notice). Writes `work.request.item_changed.v1` (reason `client`).
+         */
+        post: operations["portalRequestItemDontHave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/requests/{id}/items/{itemId}/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The document comes later
+         * @description AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `needed` line becomes `not_available_yet` until `until` (after today, at most 12 months ahead: 400 `until_too_far`; stored as `availableFrom`). No reminder about the line before that day; on it the sweep makes it `needed` again and sends `work.request.item_available`.
+         */
+        post: operations["portalRequestItemLater"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/requests/{id}/items/{itemId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The client takes back her answer
+         * @description AF58, flag `portal.return_documents` (off: 404). Called by the BFF for a portal contact with the `upload` right on the request's client group who also holds one of its entities (another client's contact: 404). With `If-Match` on the request (its `version` in the portal list). A `dont_have` or `not_available_yet` line is `needed` again (else 409 `transition_not_allowed`).
+         */
+        post: operations["portalRequestItemReopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client group's personal returns (AF59, AF60)
+         * @description Flag `portal.journey` (off: 404). Called by the BFF for a portal contact with any access to `client` (`portal.read`; another client group, or a member, gets 404; `client` missing is 400). One item per job that carries a return's case (`caseId`), newest year first: the client-visible `status` (`preparing`, `awaiting_approval`, `approved`, `filed`), the job's `due`, the NRA receipt number and time once filed, the approval waiting for her and the job's `holds` (`aml`: the firm waits for its AML check before starting).
+         */
+        get: operations["listPortalReturns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2429,6 +2569,13 @@ export interface components {
              * @description Account id of the member who was away when the system gave this job to their cover (AF05). Set by the service only, and kept when the job is reassigned later. Left out when nobody was covered.
              */
             readonly coveredFor?: string;
+            /**
+             * Format: uuid
+             * @description AF59: the return's case (filing-service) of a personal return job; set by the service from `case.created`
+             */
+            readonly caseId?: string;
+            /** @description AF59: why the job may not start yet (409 `job_on_hold` on `start`): `aml` while the client group is a prospect and the firm requires an AML file; cleared when practice-service makes it a client. Left out when none. */
+            readonly holds?: "aml"[];
         };
         CommentInput: {
             comment?: string;
@@ -2567,6 +2714,16 @@ export interface components {
              * @description AF09: the day the client was last reminded, by hand or scheduled; the client group is reminded once a day
              */
             readonly lastReminderOn?: string;
+            /**
+             * @description AF58: `return` for the one request of a firm client's return, made and kept in step by the service from filing's required list (`work.request.missing` weekly instead of the AF09 cadence); absent is general
+             * @enum {string}
+             */
+            readonly kind?: "return" | "general";
+            /**
+             * Format: uuid
+             * @description AF58: the return's case (filing-service)
+             */
+            readonly caseId?: string;
             items: components["schemas"]["RequestItem"][];
         };
         RequestItem: {
@@ -2591,6 +2748,32 @@ export interface components {
             readonly received?: boolean;
             /** Format: uuid */
             readonly documentId?: string;
+            /**
+             * @description AF58 (flag `portal.return_documents`): the line's state; `received` stays true for `sent` and `accepted`. A line stored before AF58 reads as `sent` when its file is in, else `needed`.
+             * @enum {string}
+             */
+            readonly state?: "needed" | "not_available_yet" | "dont_have" | "sent" | "accepted" | "rejected" | "withdrawn";
+            /** @description AF58: the rule pack's document type of a line the return's sync made; absent on a line the firm added */
+            readonly docType?: string;
+            /** @description AF58: which document of the type's `count` this is (employer 1, employer 2) */
+            readonly copy?: number;
+            /**
+             * @description AF58: `rules` for a line the sync keeps in step with filing's list; the sync never touches any other line
+             * @enum {string}
+             */
+            readonly source?: "rules" | "firm";
+            why?: components["schemas"]["LocalText"];
+            where?: components["schemas"]["LocalText"];
+            /**
+             * Format: date
+             * @description AF58: from when the document exists (the pack's day, or the client's `later` day)
+             */
+            readonly availableFrom?: string;
+            /** @description AF58: the client's note with `dont_have` */
+            readonly stateNote?: string;
+            rejectReason?: components["schemas"]["RejectReason"];
+            /** @description AF58: the portal's display group of the document type (id, certificate, contract, statement, relief, other) */
+            readonly portalKind?: string;
         };
         PortalRequestList: {
             items: components["schemas"]["PortalRequest"][];
@@ -2610,6 +2793,18 @@ export interface components {
                 required: number;
             };
             lines: components["schemas"]["PortalRequestLine"][];
+            /** @description AF58: the request's version, the `If-Match` of the line routes (with `portal.return_documents` on) */
+            version?: number;
+            /**
+             * @description AF58: `return` for a return's request
+             * @enum {string}
+             */
+            kind?: "return" | "general";
+            /**
+             * Format: uuid
+             * @description AF58: the return's case
+             */
+            caseId?: string;
         };
         PortalRequestLine: {
             /** Format: uuid */
@@ -2620,6 +2815,81 @@ export interface components {
             note?: string;
             required: boolean;
             received: boolean;
+            /**
+             * @description AF58 (flag `portal.return_documents`): the line's state; `received` stays true for `sent` and `accepted`. A line stored before AF58 reads as `sent` when its file is in, else `needed`.
+             * @enum {string}
+             */
+            state?: "needed" | "not_available_yet" | "dont_have" | "sent" | "accepted" | "rejected" | "withdrawn";
+            /** @description AF58: the rule pack's document type of a line the return's sync made; absent on a line the firm added */
+            docType?: string;
+            /** @description AF58: which document of the type's `count` this is (employer 1, employer 2) */
+            copy?: number;
+            /**
+             * @description AF58: `rules` for a line the sync keeps in step with filing's list; the sync never touches any other line
+             * @enum {string}
+             */
+            source?: "rules" | "firm";
+            why?: components["schemas"]["LocalText"];
+            where?: components["schemas"]["LocalText"];
+            /**
+             * Format: date
+             * @description AF58: from when the document exists (the pack's day, or the client's `later` day)
+             */
+            availableFrom?: string;
+            /** @description AF58: the client's note with `dont_have` */
+            stateNote?: string;
+            rejectReason?: components["schemas"]["RejectReason"];
+            /** @description AF58: the portal's display group of the document type (id, certificate, contract, statement, relief, other) */
+            portalKind?: string;
+        };
+        /** @description A rule pack text by language (`bg`, `en`), copied from the pack at the sync (AF58) */
+        LocalText: {
+            [key: string]: string;
+        };
+        /** @description AF58: why the firm sent a file back; shown to the client, never in a notice or an event */
+        RejectReason: {
+            /** @enum {string} */
+            code: "unreadable" | "wrong_document" | "wrong_year" | "incomplete" | "other";
+            note?: string;
+        };
+        RejectInput: {
+            /** @enum {string} */
+            code: "unreadable" | "wrong_document" | "wrong_year" | "incomplete" | "other";
+            note?: string;
+        };
+        DontHaveInput: {
+            /** @description Her note for the firm (why she does not have it) */
+            note?: string;
+        };
+        LaterInput: {
+            /**
+             * Format: date
+             * @description The day the document will be available (after today, at most 12 months ahead)
+             */
+            until: string;
+        };
+        PortalReturnList: {
+            items: components["schemas"]["PortalReturn"][];
+        };
+        PortalReturn: {
+            /** Format: uuid */
+            jobId: string;
+            /** Format: uuid */
+            caseId?: string;
+            year?: number;
+            /** @enum {string} */
+            status: "preparing" | "awaiting_approval" | "approved" | "filed";
+            /** Format: date */
+            due?: string;
+            nraNumber?: string;
+            /** Format: date-time */
+            filedAt?: string;
+            /**
+             * Format: uuid
+             * @description The approval waiting for her (`sent`), when there is one
+             */
+            approvalId?: string;
+            holds: "aml"[];
         };
         ItemReceivedInput: {
             /**
@@ -2693,6 +2963,11 @@ export interface components {
             /** Format: date-time */
             readonly answeredAt?: string;
             readonly reminders?: number;
+            /**
+             * Format: uuid
+             * @description AF60: the return's case, on an approval opened when filing sent the return to the client
+             */
+            readonly caseId?: string;
         };
         ApprovalAnswer: {
             /** @enum {string} */
@@ -4435,6 +4710,112 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    acceptRequestItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    rejectRequestItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInput"];
+            };
+        };
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    reopenRequestItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     remindRequest: {
         parameters: {
             query?: never;
@@ -4478,6 +4859,142 @@ export interface operations {
                     "application/json": components["schemas"]["PortalRequestList"];
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    portalRequestItemDontHave: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DontHaveInput"];
+            };
+        };
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemLater: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaterInput"];
+            };
+        };
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalRequestItemReopen: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listPortalReturns: {
+        parameters: {
+            query: {
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The returns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturnList"];
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

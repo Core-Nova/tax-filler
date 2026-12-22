@@ -75,7 +75,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Which documents the answers make necessary */
+        /**
+         * Which documents the answers make necessary
+         * @description A person's token, or (AF58) filing-service's own client-credentials token with the scope `documents:rules`
+         *     (service call `filing-document-rules`), used when work-service reads a firm's client's required documents from
+         *     filing-service. A machine token without that scope is 403 `service_scope_required`; one fetched for another service is 401.
+         */
         post: operations["requiredDocuments"];
         delete?: never;
         options?: never;
@@ -143,7 +148,8 @@ export interface paths {
          *     day. Texts are plain words for people (no placeholders, no amounts). `verify: true` marks values not checked
          *     against the primary source; in the BG 2026 pack every value is, and the IBAN is a placeholder, not an account.
          *     No amount to pay: that is the case's computation. 404 `payment_not_defined` for a pack without the file (BG
-         *     2025, XT), `tax_year_not_supported` for a year without a pack.
+         *     2025, XT), `tax_year_not_supported` for a year without a pack. Behind flag `portal.return_summary` for the
+         *     token's `sub`: 404 `not_found` while it is off.
          */
         get: operations["getPayment"];
         put?: never;
@@ -1909,7 +1915,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
-            /** @description `jurisdiction_not_supported`, `tax_year_not_supported` or `payment_not_defined` */
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, `payment_not_defined`, or `not_found` while the flag `portal.return_summary` is off */
             404: {
                 headers: {
                     [name: string]: unknown;

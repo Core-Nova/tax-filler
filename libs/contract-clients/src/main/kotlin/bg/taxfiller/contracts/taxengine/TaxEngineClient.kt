@@ -35,7 +35,7 @@ interface DocumentFieldsApi {
 
 /**
  * `GET /v1/{country}/{year}/deadlines` of tax-engine (`getDeadlines`).
- * Call map: filing-reminder-deadlines, filing-correction-windows, work-deadlines.
+ * Call map: filing-reminder-deadlines, filing-correction-windows, work-deadlines, work-deadlines-service.
  */
 interface GetDeadlinesApi {
     fun getDeadlines(

@@ -924,6 +924,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/portal/news-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her consent to the firm's news, for one client group (flag `portal.self_signup`)
+         * @description The portal contact's last decision on the firm's news (given at sign-up on the firm's page, or later), the text
+         *     version and when; all null when she never decided. It belongs to the contact of her active access in the client
+         *     group named in `client`; without one, 404. `portal.read` on the group is decided in the service. Flag off: 404.
+         */
+        get: operations["portalReadNewsConsent"];
+        /**
+         * Withdraw her consent to the firm's news, or give it again (flag `portal.self_signup`)
+         * @description `decision: withdrawn` withdraws it (nothing changes when she never gave it); `given` gives it again for the current
+         *     text version. The same decision twice records nothing new. The firm sees the decision on the contact
+         *     (`newsConsent`). Same checks as the read. No event and no notice.
+         */
+        put: operations["portalDecideNewsConsent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/poas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The powers of attorney sent to a client group, as its portal contact sees them (flag `portal.journey`)
+         * @description Status `signing` and later (never drafts or revoked ones), newest first, each with the `contentHash` of what the
+         *     client signs. `portal.read` on the client group named in `client` is decided in the service: a group the caller
+         *     may not see, or that does not exist, is 404. Flag off: 404.
+         */
+        get: operations["portalListPoas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/portal/poas/{id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a power of attorney online with a simple e-signature (flag `portal.journey`)
+         * @description Needs `consent: true`, `signerName` (2 to 120 characters) and the `contentHash` read (409 `content_changed` when
+         *     the power of attorney changed since). Only one out for signature (`signing`, else 409 `transition_not_allowed`).
+         *     Records the acceptance like a proposal's, moves it to `signed` (`signedOn` today) and publishes
+         *     `practice.poa.signed.v1`; accepting it again answers the same. The legal form an NRA power of attorney needs
+         *     (notarised or KEP) is [verify]: the firm registers it with the NRA as before.
+         */
+        post: operations["portalSignPoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/proposals/{id}/sign-callback": {
         parameters: {
             query?: never;
@@ -1562,6 +1636,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's public page (flag `portal.public_page`; off: 404)
+         * @description `version` 0 and the page closed when nothing is set yet; an `ETag` once it exists.
+         */
+        get: operations["getPublicPage"];
+        /**
+         * Set the public page (flag `portal.public_page`)
+         * @description Replaces the whole page; `If-Match` with the version read once the page exists (428 without it, 409
+         *     `record_changed` for another version). An open page needs a `slug` (400 `required`); a slug another firm uses
+         *     is 409 `slug_taken`. Every service must be a live catalogue service (400 `validation_failed`, code
+         *     `service_not_live` on `serviceIds[i]`); the lead owner and the members to tell must be active members (`not_member`).
+         */
+        put: operations["updatePublicPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/firms/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A firm's open public page, read without a token (the BFF, for the page and its sign-up form)
+         * @description The firm's texts, its live page services with the catalogue default fee (`feeFrom`, a decimal amount and its
+         *     currency) and, when the firm has portal branding on, its name, accent and logo (`logoUrl`, the tokenless branding
+         *     read). `signUpOpen` says whether `portal.self_signup` is on for the firm. 404 alike for an unknown address, a
+         *     closed page and a firm with `firm.practice` or `portal.public_page` off. `Cache-Control: public, max-age=60`.
+         */
+        get: operations["getPublicFirmPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{id}/individual-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft the fee proposal for a person who came through the public page (AF62, flag `portal.public_page`)
+         * @description A draft proposal with one line per live page service that has a default fee (`fee` = the default fee, from today)
+         *     for the client group's person entity, the default letter and its first active contact as the signer; with the
+         *     page's `poaWithProposal`, also a draft power of attorney for the NRA (scope `tax_authority`, held by the firm,
+         *     capability `filing`; needs `poa.write`). No such service or no person entity: 400 `validation_failed` (`lines`,
+         *     `entityId`). The draft goes through the proposal rules as any other (client, entity, currency of the fee).
+         */
+        post: operations["createIndividualProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/actuator/health/liveness": {
         parameters: {
             query?: never;
@@ -1697,6 +1845,120 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string | null;
         };
+        /** @description AF56: the firm's public page as its members set it; member ids are account ids */
+        FirmPublicPage: {
+            /** @description Open to the public at its slug */
+            enabled: boolean;
+            /** @example example-firm */
+            slug?: string | null;
+            intro: components["schemas"]["PageTexts"];
+            howItWorks: components["schemas"]["PageTexts"];
+            /** @description Catalogue services shown, in this order (only live ones) */
+            serviceIds: string[];
+            /**
+             * Format: uuid
+             * @description The member who owns the leads; null: nobody, the members to tell (or every member with `firm.manage`) hear of them
+             */
+            leadOwnerId?: string | null;
+            notifyMemberIds: string[];
+            /** @description The individual proposal comes with a draft power of attorney */
+            poaWithProposal: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        FirmPublicPageUpdate: {
+            enabled: boolean;
+            slug?: string | null;
+            intro?: components["schemas"]["PageTexts"];
+            howItWorks?: components["schemas"]["PageTexts"];
+            serviceIds?: string[];
+            /** Format: uuid */
+            leadOwnerId?: string | null;
+            notifyMemberIds?: string[];
+            poaWithProposal?: boolean;
+        };
+        /** @description A firm text per language, at most 2000 characters each */
+        PageTexts: {
+            bg?: string;
+            en?: string;
+        };
+        PublicFirmPage: {
+            /** Format: uuid */
+            firmId: string;
+            /** @description The firm's display name from its portal branding */
+            name?: string | null;
+            /** @description The tokenless branding read that carries the logo */
+            logoUrl?: string | null;
+            accent?: string | null;
+            intro: components["schemas"]["PageTexts"];
+            howItWorks: components["schemas"]["PageTexts"];
+            services: components["schemas"]["PublicFirmService"][];
+            /** @description `portal.self_signup` is on for the firm */
+            signUpOpen: boolean;
+            /** @description Sent back with a sign-up (`origin.pageVersion`) */
+            pageVersion: number;
+        };
+        PublicFirmService: {
+            key: string;
+            name: string;
+            description?: string | null;
+            /** @enum {string|null} */
+            recurrence?: "none" | "monthly" | "quarterly" | "yearly" | null;
+            /** @description The catalogue default fee */
+            feeFrom?: components["schemas"]["Money"] | null;
+        };
+        IndividualProposalRequest: {
+            /** @description The tax year the proposal is for */
+            year: number;
+        };
+        PortalPoa: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** @enum {string} */
+            scope: "general" | "tax_authority" | "social_security" | "vat";
+            /** @enum {string} */
+            holderKind: "member" | "firm";
+            /** @enum {string} */
+            status: "signing" | "signed" | "active" | "renewing";
+            /** Format: uuid */
+            documentId?: string | null;
+            /** @description SHA-256 of what the client signs; the acceptance quotes it */
+            contentHash: string;
+            /** @description The name typed when it was accepted in the portal */
+            signerName?: string | null;
+            /** Format: date-time */
+            acceptedAt?: string | null;
+        };
+        /** @description AF56: a portal contact's last decision on the firm's news; all null when she never decided */
+        NewsConsent: {
+            /** @enum {string|null} */
+            decision: "given" | "withdrawn" | null;
+            textVersion: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        NewsConsentRequest: {
+            /** @enum {string} */
+            decision: "given" | "withdrawn";
+        };
+        PortalPoaPage: {
+            items: components["schemas"]["PortalPoa"][];
+        };
+        SignPoaRequest: {
+            /** @description The client ticked that they give the power of attorney */
+            consent: boolean;
+            /** @description The name typed as the signature */
+            signerName: string;
+            /** @description The `contentHash` the client read */
+            contentHash: string;
+            /** @description Hash of the client's address (the BFF hashes it; never the address) */
+            ipHash?: string | null;
+        };
         VersionInfo: {
             /** @example practice-service */
             service: string;
@@ -1735,7 +1997,7 @@ export interface components {
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "content_changed" | "slug_taken";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
             reason?: string;
@@ -1878,10 +2140,10 @@ export interface components {
             readonly leadId?: string;
             riskNote?: string | null;
             /**
-             * @description Where the client came from
+             * @description Where the client came from; `self_signup`: the firm's public page (AF56)
              * @enum {string|null}
              */
-            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | null;
+            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | "self_signup" | null;
             /** @description Free text about the referral; never leaves the record */
             referralNote?: string | null;
             /**
@@ -1982,6 +2244,14 @@ export interface components {
                 /** @enum {string} */
                 role: "owner" | "director" | "manager" | "accountant_contact" | "payroll" | "billing" | "approver" | "other";
             }[];
+            /** @description AF56 (flag portal.self_signup): the contact's last decision on the firm's news, derived on read; absent when the contact never decided or the flag is off */
+            readonly newsConsent?: {
+                /** @enum {string} */
+                decision: "given" | "withdrawn";
+                textVersion: string;
+                /** Format: date-time */
+                decidedAt: string;
+            };
         };
         Contact: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["ContactData"];
@@ -2076,7 +2346,11 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. */
+        /**
+         * @description A prospect before it is a client group. `lostReason` and `clientId` are set by the lose and win moves. A person who
+         *     signed up on the firm's public page (AF56) is a lead with `referralSource` `self_signup`, `origin` and the prospect
+         *     client group made already (`clientId`); winning it keeps that group.
+         */
         LeadData: {
             /** @example Example Prospect */
             name: string;
@@ -2087,7 +2361,7 @@ export interface components {
             email?: string | null;
             phone?: string | null;
             /** @enum {string|null} */
-            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | null;
+            referralSource?: "client" | "partner" | "accountant" | "web" | "event" | "advertising" | "other" | "self_signup" | null;
             referralNote?: string | null;
             /**
              * Format: uuid
@@ -2104,9 +2378,16 @@ export interface components {
             readonly lostReason?: "price" | "competitor" | "no_response" | "not_a_fit" | "other" | null;
             /**
              * Format: uuid
-             * @description The client group a won lead made
+             * @description The client group a won lead made (or, AF56, the prospect a public-page sign-up made)
              */
             readonly clientId?: string | null;
+            /** @description AF56: where the lead came from; the Onboarding screen shows "self sign-up (public page)" */
+            readonly origin?: {
+                /** @enum {string} */
+                kind: "public_page";
+                /** @description The version of the page the person signed up on */
+                pageVersion?: number | null;
+            } | null;
         };
         Lead: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["LeadData"];
@@ -2166,6 +2447,8 @@ export interface components {
             fee: components["schemas"]["Money"];
             /** @enum {string} */
             feeUnit?: "per_period" | "one_off" | "per_hour";
+            /** @description AF59: the period the work is for (`2026`, `2026-Q1`, `2026-03`), from the proposal line; absent: the period of `from` */
+            period?: string | null;
             /**
              * Format: uuid
              * @description The signed proposal that created it
@@ -2216,6 +2499,8 @@ export interface components {
                 previousFee?: components["schemas"]["Money"];
                 /** Format: uuid */
                 engagementId?: string;
+                /** @description AF59: the period the work is for (a tax year for a personal return), when not the period of `from`; the engagement keeps it */
+                period?: string;
             }[];
             readonly total?: components["schemas"]["Money"] | null;
             /** Format: date-time */
@@ -2407,6 +2692,11 @@ export interface components {
             holderId?: string | null;
             /** @description AF33: what the power covers; none listed: it permits no filing */
             capabilities?: ("filing" | "eservices" | "representation")[];
+            /**
+             * Format: uuid
+             * @description AF59: the individual proposal it was drafted with (`poaWithProposal`), set by the server; the notice to sign names it too
+             */
+            readonly proposalId?: string | null;
         };
         Poa: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["PoaData"];
@@ -2513,6 +2803,11 @@ export interface components {
              * @description The invitation sent last and not accepted yet
              */
             readonly invitationId?: string | null;
+            /**
+             * @description AF56: how the access came to be (absent: invitation)
+             * @enum {string|null}
+             */
+            readonly origin?: "invitation" | "self_signup" | null;
         };
         PortalAccess: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["PortalAccessData"];
@@ -2581,7 +2876,8 @@ export interface components {
         };
         /**
          * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
-         *     `delete_not_allowed` (with `reason`) or `duplicate`
+         *     `delete_not_allowed` (with `reason`), `duplicate`, `content_changed` (the text signed is not the one now stored)
+         *     or `slug_taken` (another firm's public page has the address)
          */
         Conflict: {
             headers: {
@@ -4749,6 +5045,123 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    portalReadNewsConsent: {
+        parameters: {
+            query: {
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Her last decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsConsent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalDecideNewsConsent: {
+        parameters: {
+            query: {
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Her last decision after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsConsent"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListPoas: {
+        parameters: {
+            query: {
+                client: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The powers of attorney */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPoaPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalSignPoa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignPoaRequest"];
+            };
+        };
+        responses: {
+            /** @description The signed power of attorney */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPoa"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     proposalSignCallback: {
         parameters: {
             query?: never;
@@ -6294,6 +6707,123 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPublicPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPublicPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    updatePublicPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmPublicPageUpdate"];
+            };
+        };
+        responses: {
+            /** @description The page after the change */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPublicPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPublicFirmPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicFirmPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIndividualProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndividualProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft proposal */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
         };
     };
     healthLive: {

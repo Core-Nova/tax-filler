@@ -21,6 +21,16 @@ export interface paths {
          *     Public: no token, exempt from CSRF. `acceptTerms: true` records the consents `terms` and `privacy` at the
          *     versions in force with `channel` (D15); `false` is refused (400 `terms_not_accepted`); left out (an older
          *     client) the account has no consents and is asked after sign-in (`requiresAcceptance`).
+         *
+         *     AF56, flag `portal.self_signup` (off: `origin`, `displayName` and `newsConsent` are ignored as unknown fields are):
+         *     `origin` names the firm's public page the sign-up came from. A new or unverified address keeps it until the address
+         *     is verified (a repeated sign-up replaces it and sends the link again within the resend limits); a verified address
+         *     is not changed, and is mailed `firm_join_existing` (link `<web app>/firms/<slug>/join`, at most one a minute and
+         *     five a day) when `origin.slug` is given. An origin naming a firm identity does not know is dropped. The answer and
+         *     its timing are the same in every case (a known address pays one password hash too). A malformed origin is 400
+         *     `invalid_origin` (the field named in `detail`, never the value). With the flag on, sign-ups are rate limited per
+         *     typed address (3 an hour) and per client address (`X-Client-Ip` from the BFF, else the caller's; 20 an hour); over
+         *     a limit the answer is the same 202 and nothing is made or sent.
          */
         post: operations["registerUser"];
         delete?: never;
@@ -40,7 +50,9 @@ export interface paths {
         put?: never;
         /**
          * Confirm an e-mail address with the token from the link
-         * @description Public. Publishes `user.verified` the first time a link is used.
+         * @description Public. Publishes `user.verified` the first time a link is used. AF56 (flag `portal.self_signup`): when the account
+         *     signed up from a firm's public page, also writes `identity.firm.self_signup_verified.v1` (ids only) through the
+         *     outbox in the same transaction; practice-service then reads the sign-up at `GET /v1/internal/self-signups/{signupId}`.
          */
         post: operations["verifyEmail"];
         delete?: never;
@@ -1128,6 +1140,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/self-signups/{signupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One verified sign-up from a firm's public page (practice-service only)
+         * @description AF56, flag `portal.self_signup` (off: 404). The name typed on the firm's page, the verified address and the news tick
+         *     of one sign-up whose `identity.firm.self_signup_verified.v1` practice-service received. Only a client-credentials
+         *     token with the scope `signups:read` is answered, and only `taxfiller-practice-service` can get one; a person's token
+         *     and any other service's token get 403 (`service_token_required` or `service_scope_required`). Unknown, not yet
+         *     verified, or of a deleted account: 404 `not_found`. Once the person is a portal contact of the firm (practice-service's
+         *     access is active): 410 `gone`, so the data is given out only while the sign-up is open. The answer is personal data:
+         *     the caller must not log or cache it; it is `Cache-Control: no-store`.
+         */
+        get: operations["getSelfSignup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{id}/erasure": {
         parameters: {
             query?: never;
@@ -1241,6 +1279,35 @@ export interface paths {
          * @description An open invitation stops working; one already accepted, cancelled or run out is left as it is (204).
          */
         delete: operations["cancelDelegationInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/delegations/firm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the firm one is a portal contact of a grant for one's return (in person)
+         * @description AF57, flag `portal.questionnaire` (off: 404 `not_found`). The person's own token, in person (a delegated token is
+         *     refused, `grant.create` is in-person). The caller must be an active portal contact of `firmId` (else 403
+         *     `not_a_contact`; a member of the firm is not a contact). Makes a grant held by the firm (`granteeKind firm`,
+         *     `firmId`) for `taxYear` in `country` with `scopes` (delegable scopes only), ending at the end of `lastDay` (default:
+         *     as long as a grant may last, 15 months). The firm's working members use it by token exchange as any firm grant;
+         *     filing-service finds it in the person's `GET /v1/delegations` (`given`). `accountantUserId` is the firm's
+         *     longest-standing active partner (nobody accepted an invitation). Idempotent: a live grant to that firm that already
+         *     covers the year, the country and every asked scope is answered with 200 and nothing is written; otherwise 201 and
+         *     `identity.grant.created.v1` through the outbox. The person sees it under `given` and ends it with
+         *     `DELETE /v1/delegations/{id}`.
+         */
+        post: operations["giveFirmClientGrant"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1893,6 +1960,32 @@ export interface paths {
          *     becomes the active one when the person has none). `GET /v1/users/me/firms` lists the firm once that is so.
          */
         post: operations["acceptContactInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firm-self-joins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to join a firm from its public page (signed in, in person)
+         * @description AF56, flag `portal.self_signup` (off: 404). For a person who already has an account (the `firm_join_existing` mail
+         *     links here through the web app). The address must be verified (403 `email_not_verified`). A person who is or was a
+         *     member of the firm gets 409 `already_member`. An active portal contact of the firm, or a request for the same firm
+         *     made in the last day and not taken up yet, changes nothing (202 again). Otherwise writes
+         *     `identity.firm.self_signup_verified.v1` (ids only) through the outbox; practice-service then makes the person a
+         *     prospect with an active portal access, and from its `practice.portal.access_changed.v1` (`origin: self_signup`) a
+         *     refreshed token carries `ws` and `ws_roles: [contact]`. An unknown firm is 404 `firm_not_found`.
+         */
+        post: operations["joinFirmFromPage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2669,6 +2762,49 @@ export interface components {
              * @enum {string}
              */
             channel?: "web" | "app";
+            origin?: components["schemas"]["SignupOrigin"];
+            /** @description AF56: the name typed on the firm's page; personal data, sealed at rest and given to that firm only */
+            displayName?: string;
+            /** @description AF56: the optional tick for the firm's news; practice-service records it (identity records no news purpose) */
+            newsConsent?: boolean;
+        };
+        /** @description AF56 (flag `portal.self_signup`): the firm's public page a sign-up came from */
+        SignupOrigin: {
+            /** @constant */
+            kind: "firm_page";
+            /** Format: uuid */
+            firmId: string;
+            pageVersion: number;
+            /** @description The page address, for the `firm_join_existing` link (identity does not keep firms' page addresses) */
+            slug?: string;
+        };
+        FirmSelfJoinRequest: {
+            /** Format: uuid */
+            firmId: string;
+            pageVersion: number;
+            slug?: string;
+            /** @description The optional tick for the firm's news; practice-service records it */
+            newsConsent?: boolean;
+        };
+        /** @description AF56: one verified sign-up from a firm's page, for practice-service. Personal data: never logged or cached */
+        SelfSignup: {
+            /** Format: uuid */
+            signupId: string;
+            /**
+             * Format: uuid
+             * @description The account (the `sub` of its tokens)
+             */
+            userId: string;
+            /** Format: uuid */
+            firmId: string;
+            /**
+             * Format: email
+             * @description The verified address
+             */
+            email: string;
+            /** @description The name typed on the page; null for a join or when none was typed */
+            displayName: string | null;
+            newsConsent: boolean;
         };
         ConsentDecisionRequest: {
             /**
@@ -3428,7 +3564,10 @@ export interface operations {
     registerUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Address of the browser that asked, set by the BFF; used for the per-client-address sign-up limit only. */
+                "X-Client-Ip"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3450,7 +3589,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description `validation_failed` (field list in `errors`), `weak_password` or `terms_not_accepted` */
+            /** @description `validation_failed` (field list in `errors`), `weak_password`, `terms_not_accepted` or, AF56, `invalid_origin` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5617,6 +5756,58 @@ export interface operations {
             };
         };
     };
+    getSelfSignup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `signupId` of the event (UUID) */
+                signupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfSignup"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `service_token_required` or `service_scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `gone`: taken up already */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getUserErasure: {
         parameters: {
             query?: never;
@@ -5764,6 +5955,80 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `invitation_not_found`: no such invitation of the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    giveFirmClientGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    firmId: string;
+                    taxYear: number;
+                    /** @description ISO 3166-1 alpha-2, a country served here */
+                    country: string;
+                    scopes: ("case:read" | "case:write" | "documents:read" | "documents:write" | "filing:prepare")[];
+                    /**
+                     * Format: date
+                     * @description The grant's last day (inclusive); default the longest a grant may last
+                     */
+                    lastDay?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description A live grant to the firm already covers the request; it is answered as it is */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            /** @description The new grant */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            /** @description `validation_failed`, `scope_not_delegable`, `tax_years_invalid`, `countries_invalid` or `grant_end_out_of_range` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `not_a_contact`, or the permission guard's refusal (a delegated token: `owner_in_person_required`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (flag off) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6967,6 +7232,55 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `invitation_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `already_member` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    joinFirmFromPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmSelfJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description Asked; the access follows within seconds */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "pending";
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (flag off), `firm_not_found` or `user_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;

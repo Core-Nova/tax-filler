@@ -3142,7 +3142,8 @@ components:
     Conflict:
       description: |
         `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
-        `delete_not_allowed` (with `reason`) or `duplicate`
+        `delete_not_allowed` (with `reason`), `duplicate`, `content_changed` (the text signed is not the one now stored)
+        or `slug_taken` (another firm's public page has the address)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ConflictProblem' }
@@ -3426,7 +3427,7 @@ components:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, content_changed, slug_taken] }
             lockReason: { $ref: '#/components/schemas/LockReason' }
             reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
             currentVersion: { type: integer, description: With `record_changed` }

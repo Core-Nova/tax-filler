@@ -112,6 +112,12 @@ paths:
       security: []
       x-permission: none
       x-permission-reason: 'anonymous: registration creates an account and reads no stored data'
+      parameters:
+        - name: X-Client-Ip
+          in: header
+          required: false
+          description: Address of the browser that asked, set by the BFF; used for the per-client-address sign-up limit only.
+          schema: { type: string, maxLength: 45 }
       requestBody:
         required: true
         content:
