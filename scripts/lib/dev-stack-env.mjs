@@ -104,6 +104,8 @@ const E2E_SECRETS = {
   practice: { PRACTICE_ESIGN_CALLBACK_SECRET: 'e2e-esign-secret' },
   conversation: { CONVERSATION_INBOUND_SECRET: 'e2e-inbound-secret' },
   billing: { BILLING_PAYMENT_WEBHOOK_SECRET: 'e2e-pay-secret' },
+  // the signed STOP of tests/phone-texts.spec.ts; the spec falls back to the same literal
+  notification: { NOTIFICATION_TEXT_EVENTS_SECRET: 'e2e-text-events-secret' },
 };
 
 // One clearly fictional plan of billing-service's catalogue (`taxfiller.billing.plans.catalogue`, V31) for

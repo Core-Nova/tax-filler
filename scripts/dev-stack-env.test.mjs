@@ -175,6 +175,20 @@ test('the shell may override the SMS provider settings', () => {
   assert.equal(n.NOTIFICATION_SMS_URL, 'http://x/y');
 });
 
+test('--e2e gives notification-service a development text-events secret, the shell wins, no --e2e gives none', () => {
+  assert.equal(
+    serviceEnv('notification', true).NOTIFICATION_TEXT_EVENTS_SECRET,
+    'e2e-text-events-secret',
+  );
+  assert.equal(
+    serviceEnv('notification', true, { NOTIFICATION_TEXT_EVENTS_SECRET: 'mine' })
+      .NOTIFICATION_TEXT_EVENTS_SECRET,
+    'mine',
+  );
+  assert.equal(serviceEnv('notification', false).NOTIFICATION_TEXT_EVENTS_SECRET, undefined);
+  assert.equal(serviceEnv('identity', true).NOTIFICATION_TEXT_EVENTS_SECRET, undefined);
+});
+
 test('java options name the local host for JavaMail', () => {
   assert.ok(javaOptions().includes('-Dspring.mail.properties.mail.smtp.localhost=localhost'));
 });

@@ -12,7 +12,10 @@ import { codeTextedTo, ensureTextSink, postStop, syntheticNumber } from './text-
  */
 test.use({ flags: { ...PINNED_FLAGS, 'identity.phone_number': true } });
 
-const TEXT_EVENTS_SECRET = process.env.E2E_TEXT_EVENTS_SECRET ?? '';
+// The development-only value `dev-stack --e2e` gives notification-service (scripts/lib/dev-stack-env.mjs); the
+// environment wins, and the cluster never gets a default.
+const TEXT_EVENTS_SECRET =
+  process.env.E2E_TEXT_EVENTS_SECRET ?? (IS_CLUSTER ? '' : 'e2e-text-events-secret');
 
 test.beforeAll(async () => {
   test.skip(IS_CLUSTER, 'the SMS sink is on this machine; the cluster has no test text provider');
@@ -128,7 +131,7 @@ test('phone and texts: a signed STOP from the text vendor shows as stopped, and 
 }) => {
   test.skip(
     !TEXT_EVENTS_SECRET,
-    'set E2E_TEXT_EVENTS_SECRET to the NOTIFICATION_TEXT_EVENTS_SECRET of the stack',
+    'set E2E_TEXT_EVENTS_SECRET to the NOTIFICATION_TEXT_EVENTS_SECRET of the stack (a cluster has no default)',
   );
   await skipUnlessPhoneOn(page);
   const number = syntheticNumber();
