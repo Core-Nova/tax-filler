@@ -13,6 +13,7 @@ data class SentItem(
     val eventKey: String,
     val at: Instant,
     val readAt: Instant? = null,
+    val inboxItemId: UUID? = null,
     val link: String,
     val channels: List<SentChannel>,
 )

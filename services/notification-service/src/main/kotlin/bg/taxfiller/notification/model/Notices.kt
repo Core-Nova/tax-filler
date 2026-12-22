@@ -258,6 +258,8 @@ data class SentNotice(
     val eventKey: String,
     val at: Instant,
     val readAt: Instant?,
+    /** The id of the in-app copy in the inbox (what `POST /v1/notifications/inbox/{id}/read` takes); null with no in-app delivery. */
+    val inboxItemId: UUID?,
     val path: String,
     val channels: List<SentChannel>,
 )

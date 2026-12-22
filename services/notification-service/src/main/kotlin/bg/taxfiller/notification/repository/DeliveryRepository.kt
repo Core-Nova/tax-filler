@@ -85,6 +85,7 @@ interface DeliveryRepository {
 
 /** One delivery row as the "sent" list reads it: key, ids (refs, as stored), channel, outcome and times; no text, no address. */
 data class SentDelivery(
+    val id: UUID,
     val eventId: UUID,
     val eventKey: String,
     val channel: String,
@@ -278,7 +279,7 @@ class JdbcDeliveryRepository(
         jdbc
             .sql(
                 """
-                select d.event_id, d.event_key, d.channel, d.status, d.refs::text as refs, d.read_at, d.created_at, d.updated_at
+                select d.id, d.event_id, d.event_key, d.channel, d.status, d.refs::text as refs, d.read_at, d.created_at, d.updated_at
                 from notification_delivery d
                 join (
                     select event_id, min(created_at) as first_at
@@ -297,6 +298,7 @@ class JdbcDeliveryRepository(
             .param("limit", limit)
             .query { rs, _ ->
                 SentDelivery(
+                    rs.getObject("id", UUID::class.java),
                     rs.getObject("event_id", UUID::class.java),
                     rs.getString("event_key"),
                     rs.getString("channel"),

@@ -116,6 +116,7 @@ class NoticesPageTest {
                     jsonPath("$.items[0].eventKey") { value("work.request.item_rejected") }
                     jsonPath("$.items[0].at") { exists() }
                     jsonPath("$.items[0].readAt") { doesNotExist() }
+                    jsonPath("$.items[0].inboxItemId") { exists() }
                     jsonPath("$.items[0].link") { value("/portal/requests/$request") }
                     jsonPath("$.items[0].channels.length()") { value(3) }
                     jsonPath("$.items[0].channels[?(@.channel == 'in_app')].status") { value("sent") }
@@ -142,10 +143,24 @@ class NoticesPageTest {
         mvc.post("/v1/notifications/inbox/$id/read") { header("Authorization", bearer(me)) }.andExpect { status { isNoContent() } }
         mvc.get("/v1/notifications/sent") { header("Authorization", bearer(me)) }.andExpect {
             jsonPath("$.items[0].readAt") { exists() }
+            jsonPath("$.items[0].inboxItemId") { value(id.toString()) }
         }
         mvc.get("/v1/notifications/sent") { header("Authorization", bearer(UUID.randomUUID())) }.andExpect {
             status { isOk() }
             jsonPath("$.items.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `a notice without an in-app delivery has no inbox item and no read state`() {
+        val me = UUID.randomUUID()
+        val event = send("billing.invoice.issued", me, mapOf("invoiceId" to UUID.randomUUID().toString()))
+        jdbc.sql("delete from notification_delivery where event_id = ? and channel = 'in_app'").param(event).update()
+        mvc.get("/v1/notifications/sent") { header("Authorization", bearer(me)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].eventId") { value(event.toString()) }
+            jsonPath("$.items[0].inboxItemId") { doesNotExist() }
+            jsonPath("$.items[0].readAt") { doesNotExist() }
         }
     }
 

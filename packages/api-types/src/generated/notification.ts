@@ -831,8 +831,16 @@ export interface components {
             eventKey: string;
             /** Format: date-time */
             at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the in-app copy was read; null if unread or no in-app copy
+             */
             readAt?: string | null;
+            /**
+             * Format: uuid
+             * @description The in-app copy's id in the inbox (the id `POST /v1/notifications/inbox/{id}/read` takes); null when the notice has no in-app delivery
+             */
+            inboxItemId?: string | null;
             /** @description App path to open */
             link: string;
             channels: components["schemas"]["SentChannel"][];

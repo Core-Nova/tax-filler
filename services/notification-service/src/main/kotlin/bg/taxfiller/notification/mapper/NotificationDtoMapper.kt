@@ -141,6 +141,7 @@ class NotificationDtoMapper {
                     notice.eventKey,
                     notice.at,
                     notice.readAt,
+                    notice.inboxItemId?.toString(),
                     notice.path,
                     notice.channels.map { SentChannelDto(it.channel.code, it.status.code, it.at) },
                 )

@@ -183,6 +183,8 @@ data class SentItemDto(
     val eventKey: String,
     val at: Instant,
     val readAt: Instant?,
+    /** The in-app copy's id in the inbox, for `POST /v1/notifications/inbox/{id}/read`; null when the notice has no in-app delivery. */
+    val inboxItemId: String?,
     val link: String,
     val channels: List<SentChannelDto>,
 )

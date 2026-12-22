@@ -45,11 +45,13 @@ class SentService(
         path: String,
     ): SentNotice {
         val first = rows.first()
+        val inApp = rows.firstOrNull { it.channel == Channel.IN_APP.code }
         return SentNotice(
             eventId = first.eventId,
             eventKey = first.eventKey,
             at = rows.minOf { it.createdAt },
-            readAt = rows.firstOrNull { it.channel == Channel.IN_APP.code }?.readAt,
+            readAt = inApp?.readAt,
+            inboxItemId = inApp?.id,
             path = path,
             channels = rows.mapNotNull(::channel),
         )
