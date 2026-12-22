@@ -48,7 +48,8 @@ Revoked-grant cache (PV11): `RevokedGrantCache` is libs/security's `RevokedGrant
 it keeps a revoked grant id until the grant's planned end, at most 24 hours after the revocation, and reads the event
 payload (ISO or numeric times). `RevokedGrantFeed` fills it: one ordered, ephemeral consumer per instance (every
 instance needs every revocation, so no durable) on `identity.grant.revoked.v1`, starting `replay` (default 10 minutes,
-longer than a 5-minute delegated token) back so a restart forgets nothing that matters; it connects in the background and
+longer than a 5-minute delegated token) back so a restart forgets nothing that matters (the window is judged by the NATS server against the service's clock: a clock off by up to 5 minutes
+either way loses nothing, because replay is twice a token's life; keep clocks in sync with NTP); it connects in the background and
 retries. Services wrap it in their lifecycle (filing- and submission-service `RevokedGrantFollower`). `CaseEvents` also
 names `case.awaiting_approval` and `case.approved` (PV11, filing-service) and `case.documents_requested` (N12, filing-service).
 Failure reports (OP01c, `DeliveryFailures.kt`): `DurableConsumer` (so `ConsumerRunner`) and `OutboxRelay` tell the port

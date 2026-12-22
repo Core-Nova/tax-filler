@@ -117,21 +117,37 @@ class RevokedGrantFeedTest {
 
     @Test
     fun `nothing before the replay window is read`() {
-        // test-quality: allow-clock a real NATS server's clock
-        publish("g-old", Instant.now())
-        // The window is judged by the NATS server's clock against this JVM's, and in the WSL VM the two differ by up to
-        // a second in either direction (measured +-0.7 s, changing from minute to minute): the margins (2.5 s each
-        // way) absorb that. The old 0.5 s window and 1.5 s sleep did not, which is why the test failed now and then.
-        // test-quality: allow-sleep the replay window is judged against the real NATS server's clock
-        Thread.sleep(5000)
-        // test-quality: allow-clock a real NATS server's clock
+        // The window is judged by the NATS server against the feed's clock, so the feed gets a clock that stands between
+        // the server's own timestamps of the two messages: no sleep, and the skew between this machine and the server
+        // (measured 7 s between the WSL VM and the Windows host) cannot matter.
+        // test-quality: allow-clock the payload time is only read by the cache, which runs on the real clock
+        val old = serverTime(publish("g-old", Instant.now()))
+        // test-quality: allow-clock see above
+        val new = serverTime(publish("g-new", Instant.now()))
+        check(new.isAfter(old)) { "the server stamped both messages alike" }
+        val between = old.plus(Duration.between(old, new).dividedBy(2))
+        // test-quality: allow-clock a clock fixed on the server's own timestamps
         val cache = RevokedGrantCache(Clock.systemUTC())
-        // No waiting for the subscription: the window counts from start(), so a slow connect cannot lose g-new.
-        feed(cache, Duration.ofMillis(2500))
-        // test-quality: allow-clock a real NATS server's clock
-        publish("g-new", Instant.now())
+        feed(cache, Duration.ZERO, Clock.fixed(between, ZoneOffset.UTC))
         waitFor { "g-new" in cache.ids() }
         cache.ids() shouldContainExactly setOf("g-new")
+    }
+
+    @Test
+    fun `a service clock minutes off the server's still replays the revocations that matter`() {
+        // Replay (10 minutes by default) is longer than a delegated token lives (5 minutes), so a clock that is wrong
+        // by up to 5 minutes either way misses nothing: ahead, the window starts later but still before the revocation.
+        for (skew in listOf(Duration.ofMinutes(4), Duration.ofMinutes(-4))) {
+            val id = "g-skew-${skew.toMinutes()}"
+            // test-quality: allow-clock the cache runs on the real clock
+            publish(id, Instant.now())
+            // test-quality: allow-clock a real NATS server's clock, skewed on purpose
+            val clock = Clock.offset(Clock.systemUTC(), skew)
+            // test-quality: allow-clock a real NATS server's clock
+            val cache = RevokedGrantCache(Clock.systemUTC())
+            feed(cache, Duration.ofMinutes(10), clock)
+            waitFor { id in cache.ids() }
+        }
     }
 
     @Test
@@ -161,7 +177,7 @@ class RevokedGrantFeedTest {
                         },
                     )
             }
-        RevokedGrantFeed(NATS, "test-$tag", cache, clock, RevokedGrantFeedSettings(spec, subject, Duration.ofSeconds(5)))
+        RevokedGrantFeed(NATS, "test-$tag", cache, clock, RevokedGrantFeedSettings(spec, subject, Duration.ofMinutes(5)))
             .also { feeds += it }
             .start()
         // test-quality: allow-clock a real NATS server's clock
@@ -185,22 +201,33 @@ class RevokedGrantFeedTest {
     private fun feed(
         cache: RevokedGrantCache,
         replay: Duration = Duration.ofMinutes(10),
-    ): RevokedGrantFeed =
         // test-quality: allow-clock the feed's replay window is judged against the real NATS server's clock
-        RevokedGrantFeed(NATS, "test-$tag", cache, Clock.systemUTC(), RevokedGrantFeedSettings(spec, subject, replay))
+        clock: Clock = Clock.systemUTC(),
+    ): RevokedGrantFeed =
+        RevokedGrantFeed(NATS, "test-$tag", cache, clock, RevokedGrantFeedSettings(spec, subject, replay))
             .also { feeds += it }
             .start()
 
     private fun publish(
         grantId: String,
         occurredAt: Instant,
-    ) {
+    ): Long {
         val expires = occurredAt.plus(Duration.ofDays(30))
-        nc.jetStream().publish(
-            subject,
-            """{"grantId":"$grantId","occurredAt":"$occurredAt","expiresAt":"$expires","reason":"revoked"}""".toByteArray(),
-        )
+        return nc
+            .jetStream()
+            .publish(
+                subject,
+                """{"grantId":"$grantId","occurredAt":"$occurredAt","expiresAt":"$expires","reason":"revoked"}""".toByteArray(),
+            ).seqno
     }
+
+    /** When the NATS server stored the message: its clock, not this machine's. */
+    private fun serverTime(seq: Long): Instant =
+        nc
+            .jetStreamManagement()
+            .getMessage(spec.name, seq)
+            .time
+            .toInstant()
 
     private fun waitFor(condition: () -> Boolean) {
         // Generous: the full parallel build runs many JVMs and test databases on the same machine.
