@@ -1,5 +1,6 @@
 import type { FirmMe, FirmSearchResult } from '@taxfiller/api-types';
 import { can, canSeeSettings, recordLinks } from './more';
+import { type CreateFlow, canCreate } from './quickCreate';
 import { hitPath, hitState } from './search';
 import { goLetterOf } from './shortcuts';
 import { hrefOf, navGroups } from './workspaceNav';
@@ -8,9 +9,15 @@ export type PaletteGroup = 'records' | 'pages' | 'commands';
 
 export const PALETTE_GROUPS: PaletteGroup[] = ['records', 'pages', 'commands'];
 
-/** What picking an entry does: go to an address, or open a record (the side sheet in the frame, else its screen). */
+/**
+ * What picking an entry does: go to an address, open a record (the side sheet in the frame, else its screen) or open
+ * a create dialog over the page.
+ */
 export type PaletteAction =
-  { kind: 'go'; href: string } | { kind: 'record'; type: string; id: string } | { kind: 'none' };
+  | { kind: 'go'; href: string }
+  | { kind: 'record'; type: string; id: string }
+  | { kind: 'create'; flow: CreateFlow }
+  | { kind: 'none' };
 
 export interface PaletteEntry {
   /** Stable across renders; recents remember it. */
@@ -81,18 +88,23 @@ interface CommandSpec {
   page: string;
   /** A permission on top of the page's own, by name; `firm.manage` is the partner check. */
   permission?: string;
+  /** A create flow: the command opens its dialog over the page instead of going to `page`. */
+  flow?: CreateFlow;
 }
 
 /**
- * Commands that run a flow the client already has: each goes to the screen where the flow is. No command is listed
- * for a flow that has no screen yet (a new task has none: gap noted in SKILL.md).
+ * Commands that run a flow the client already has. "New …" opens the create dialog where the member is (demo
+ * palette); the others go to the screen where the flow is.
  */
 const COMMANDS: CommandSpec[] = [
+  { id: 'newTask', page: '', flow: 'task' },
+  { id: 'newClient', page: 'leads', flow: 'client' },
+  { id: 'newJob', page: 'pipelines', flow: 'job' },
+  { id: 'newProposal', page: 'engagements', flow: 'proposal' },
   { id: 'logTime', page: 'time' },
   { id: 'email', page: 'inbox' },
   { id: 'meeting', page: 'calendar', permission: 'meeting.write' },
   { id: 'upload', page: 'documents' },
-  { id: 'newClient', page: 'leads' },
   { id: 'invoice', page: 'billing' },
   { id: 'invite', page: 'team', permission: 'firm.manage' },
   { id: 'settings', page: 'settings', permission: 'firm.manage' },
@@ -100,9 +112,13 @@ const COMMANDS: CommandSpec[] = [
 
 function commandAllowed(me: FirmMe, spec: CommandSpec, pages: Set<string>): boolean {
   if (!pages.has(spec.page)) return false;
+  if (spec.flow) return canCreate(me, spec.flow);
   if (spec.permission === 'firm.manage') return canSeeSettings(me);
   return spec.permission === undefined || can(me, spec.permission);
 }
+
+const actionOf = (spec: CommandSpec): PaletteAction =>
+  spec.flow ? { kind: 'create', flow: spec.flow } : { kind: 'go', href: hrefOf(spec.page) };
 
 /** The commands this member may run, in menu order. */
 export function commandEntries(me: FirmMe, label: Label): PaletteEntry[] {
@@ -111,7 +127,7 @@ export function commandEntries(me: FirmMe, label: Label): PaletteEntry[] {
     id: `command:${spec.id}`,
     group: 'commands' as const,
     label: label(`firm.palette.cmd.${spec.id}`),
-    action: { kind: 'go' as const, href: hrefOf(spec.page) },
+    action: actionOf(spec),
     testId: `palette-command-${spec.id}`,
   }));
 }

@@ -8,6 +8,8 @@ import { space } from '../../../theme/tokens';
 import { useFocusTrap } from '../../../web/focusTrap';
 import { useCopy } from '../../../i18n/useCopy';
 import { type PaletteGroup, remember } from '../model/palette';
+import type { CreateFlow } from '../model/quickCreate';
+import { CreateDialog } from './CreateDialog';
 import { SearchOverlay } from './SearchOverlay';
 
 const DIALOG_ID = 'search-dialog';
@@ -62,8 +64,12 @@ export function SearchHost({
     setOpen(true);
   }, [commandsSignal]);
   const close = useCallback(() => setOpen(false), []);
+  const [creating, setCreating] = useState<CreateFlow | null>(null);
+  const endCreate = useCallback(() => {
+    setCreating(null);
+  }, []);
   const picked = useCallback((id: string) => setRecents((r) => remember(r, id)), []);
-  useFocusReturn(open);
+  useFocusReturn(open || creating !== null);
   useFocusTrap(findDialog, open); // the palette is modal (aria-modal): Tab stays inside until Esc
   useKeydown((e) => {
     if (isSearchKey(e)) {
@@ -120,9 +126,16 @@ export function SearchHost({
             backgroundColor: colors.background,
           }}
         >
-          <SearchOverlay onClose={close} recents={recents} onPicked={picked} only={only} />
+          <SearchOverlay
+            onClose={close}
+            recents={recents}
+            onPicked={picked}
+            only={only}
+            onCreate={setCreating}
+          />
         </View>
       ) : null}
+      {creating ? <CreateDialog flow={creating} onClose={endCreate} /> : null}
     </View>
   );
 }

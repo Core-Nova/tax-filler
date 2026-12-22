@@ -12,6 +12,7 @@ import { useOpenRecord } from '../hooks/useOpenRecord';
 import { usePaletteEntries } from '../hooks/usePaletteEntries';
 import { useSearch } from '../hooks/useSearch';
 import { type PaletteEntry, type PaletteGroup, moveActive } from '../model/palette';
+import type { CreateFlow } from '../model/quickCreate';
 import { canSearch } from '../model/search';
 import { PartialNote } from './FirmParts';
 import { LIST_ID, PaletteList, optionId } from './PaletteList';
@@ -39,15 +40,19 @@ function useScrollActive(active: PaletteEntry | undefined) {
 /**
  * The command palette of the firm workspace (AF46): one field over records (`GET /api/firm/v1/search`), pages and
  * commands the member may use. Arrows move, Enter runs, Esc (in `SearchHost`) closes; picking an entry closes the
- * palette and goes to the page, opens the record (the side sheet in the frame) or runs the command's screen.
+ * palette and goes to the page, opens the record (the side sheet in the frame), runs the command's screen or opens its
+ * create dialog.
  */
 export function SearchOverlay({
   onClose,
   recents = [],
   onPicked = () => undefined,
   only = null,
+  onCreate = () => undefined,
 }: {
   onClose: () => void;
+  /** Opens a create dialog (a "New …" command); the palette closes first. */
+  onCreate?: (flow: CreateFlow) => void;
   /** Entry ids picked before, newest first: listed first in their group. */
   recents?: string[];
   onPicked?: (id: string) => void;
@@ -76,9 +81,10 @@ export function SearchOverlay({
       onPicked(entry.id);
       onClose();
       if (action.kind === 'go') router.push(toHref(action.href));
+      else if (action.kind === 'create') onCreate(action.flow);
       else openRecord(action.type, action.id);
     },
-    [router, openRecord, onClose, onPicked],
+    [router, openRecord, onClose, onPicked, onCreate],
   );
   useKeydown((e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

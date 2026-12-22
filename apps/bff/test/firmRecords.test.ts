@@ -629,3 +629,124 @@ describe('who may file for an entity (AF33)', () => {
     expect(notAnId.statusCode).toBe(404);
   });
 });
+
+describe('firm record routes: automation rules and tasks made by hand (Settings → Automations, New task)', () => {
+  const rule = {
+    name: 'Tell the team',
+    trigger: { event: 'job.status_changed', afterDays: 2 },
+    conditions: [{ field: 'to', op: 'eq', value: 'filed' }],
+    action: {
+      command: 'notify.requested',
+      params: { eventKey: 'work.automation', recipients: 'job_members' },
+    },
+  };
+
+  it('creates, edits, pauses and deletes a rule at work-service, labelled in the member language', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['work POST /v1/automations'] = {
+      status: 201,
+      body: envelope('automation', 'on', { data: rule }),
+    };
+    const created = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/automations',
+      headers: { ...write, 'idempotency-key': KEY, 'accept-language': 'en' },
+      payload: rule,
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json<Answer>().status.label).toBe('On');
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'POST',
+      path: '/v1/automations',
+      body: rule,
+    });
+
+    ctx.upstream.answers[`work PATCH /v1/automations/${JOB}`] = {
+      status: 200,
+      body: envelope('automation', 'on', { data: rule }),
+    };
+    await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/firm/v1/automations/${JOB}`,
+      headers: { ...write, 'if-match': '"4"', 'content-type': 'application/merge-patch+json' },
+      payload: JSON.stringify({ name: 'Tell everyone', repeatEveryDays: null }),
+    });
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'PATCH',
+      path: `/v1/automations/${JOB}`,
+      body: { name: 'Tell everyone', repeatEveryDays: null },
+      headers: { 'if-match': '"4"' },
+    });
+
+    ctx.upstream.answers[`work POST /v1/automations/${JOB}/transitions`] = {
+      status: 200,
+      body: envelope('automation', 'off', { data: rule }),
+    };
+    const paused = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/firm/v1/automations/${JOB}/transitions`,
+      headers: { ...write, 'if-match': '"4"' },
+      payload: { to: 'off' },
+    });
+    expect(paused.json<Answer>().status.label).toBe('Изключена');
+
+    ctx.upstream.answers[`work DELETE /v1/automations/${JOB}`] = { status: 204, body: undefined };
+    const gone = await ctx.app.inject({
+      method: 'DELETE',
+      url: `/api/firm/v1/automations/${JOB}`,
+      headers: { ...write, 'if-match': '"4"' },
+    });
+    expect(gone.statusCode).toBe(204);
+  });
+
+  it("passes work-service's refusal of a member without automation.manage through", async () => {
+    ctx = await firmApp();
+    const deny = { type: 'x', title: 'Forbidden', status: 403, code: 'permission_missing' };
+    ctx.upstream.answers['work POST /v1/automations'] = { status: 403, body: deny };
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/automations',
+      headers: write,
+      payload: rule,
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual(deny);
+  });
+
+  it('creates a task by hand and lists one member tasks by assignee', async () => {
+    ctx = await firmApp();
+    ctx.upstream.answers['work POST /v1/tasks'] = {
+      status: 201,
+      body: envelope('task', 'open', { data: { title: 'Call the bank' } }),
+    };
+    const body = {
+      title: 'Call the bank',
+      source: 'manual',
+      priority: 'normal',
+      assigneeId: MEMBER,
+    };
+    const created = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/firm/v1/tasks',
+      headers: write,
+      payload: body,
+    });
+    expect(created.statusCode).toBe(201);
+    expect(ctx.upstream.seen.at(-1)?.call).toMatchObject({
+      method: 'POST',
+      path: '/v1/tasks',
+      body,
+    });
+
+    ctx.upstream.answers['work GET /v1/tasks'] = {
+      status: 200,
+      body: page([envelope('task', 'open', { data: { title: 'Call the bank' } })]),
+    };
+    await ctx.app.inject({
+      method: 'GET',
+      url: `/api/firm/v1/tasks?assignee=${MEMBER}&limit=100`,
+      headers: { cookie },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.path).toBe(`/v1/tasks?assignee=${MEMBER}&limit=100`);
+  });
+});

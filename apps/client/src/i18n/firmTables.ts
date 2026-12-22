@@ -23,6 +23,7 @@ import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { paletteMessages } from './paletteMessages';
+import { quickCreateMessages } from './quickCreateMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
@@ -54,6 +55,7 @@ export const firmTables = {
     ...crmMessages.bg,
     ...authorityMessages.bg,
     ...firmRecordsMessages.bg,
+    ...quickCreateMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -80,6 +82,7 @@ export const firmTables = {
     ...crmMessages.en,
     ...authorityMessages.en,
     ...firmRecordsMessages.en,
+    ...quickCreateMessages.en,
   },
 } as const;
 

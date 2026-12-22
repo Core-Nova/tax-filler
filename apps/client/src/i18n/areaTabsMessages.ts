@@ -25,7 +25,7 @@ export const areaTabsMessages = {
     'firm.area.settings.noManage': 'Настройките са за тези, които управляват кантората.',
     'firm.area.settings.teamOpen': 'Отвори екипа и заместванията',
     'firm.area.settings.automationsNote':
-      'Още няма правила за автоматизации, които да се настройват тук. Повтарящата се работа и шаблоните са вече налични.',
+      'Друга автоматична работа: повтарящите се задачи и шаблоните.',
     'firm.area.settings.automationsRecurring': 'Повтаряща се работа',
     'firm.area.settings.automationsTemplates': 'Шаблони за работа',
     'firm.area.settings.notificationsOpen': 'Отвори личните известия',
@@ -67,8 +67,7 @@ export const areaTabsMessages = {
     'firm.area.settings.portal.note': 'Look of the portal and the access log.',
     'firm.area.settings.noManage': 'Settings are for those who manage the firm.',
     'firm.area.settings.teamOpen': 'Open the team and cover',
-    'firm.area.settings.automationsNote':
-      'There are no automation rules to set up here yet. Recurring work and templates are available already.',
+    'firm.area.settings.automationsNote': 'Other automatic work: recurring jobs and templates.',
     'firm.area.settings.automationsRecurring': 'Recurring work',
     'firm.area.settings.automationsTemplates': 'Work templates',
     'firm.area.settings.notificationsOpen': 'Open your own notifications',

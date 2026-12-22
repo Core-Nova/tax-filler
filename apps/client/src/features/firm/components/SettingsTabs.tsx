@@ -12,6 +12,7 @@ import { useLoad } from '../../../api/query/useLoad';
 import { canSeeSettings } from '../model/more';
 import type { SettingsTab } from '../model/tabAreas';
 import { AreaPage } from './AreaTabs';
+import { AutomationSettings } from './AutomationSettings';
 import { CapacitySettings } from './CapacitySettings';
 import { FirmDefaults } from './FirmDefaults';
 import { FirmExportCard } from './FirmExportCard';
@@ -115,25 +116,29 @@ function Notifications() {
   );
 }
 
+/** The rule editor, then the screens that hold the other automatic work (recurring jobs, templates). */
 function Automations() {
   const copyOf = useCopy();
   return (
-    <PointerCard
-      testID="settings-automations"
-      note={copyOf('firm.area.settings.automationsNote')}
-      links={[
-        {
-          key: 'recurring',
-          label: copyOf('firm.area.settings.automationsRecurring'),
-          href: '/firm/recurring',
-        },
-        {
-          key: 'templates',
-          label: copyOf('firm.area.settings.automationsTemplates'),
-          href: '/firm/templates',
-        },
-      ]}
-    />
+    <>
+      <AutomationSettings />
+      <PointerCard
+        testID="settings-automations-more"
+        note={copyOf('firm.area.settings.automationsNote')}
+        links={[
+          {
+            key: 'recurring',
+            label: copyOf('firm.area.settings.automationsRecurring'),
+            href: '/firm/recurring',
+          },
+          {
+            key: 'templates',
+            label: copyOf('firm.area.settings.automationsTemplates'),
+            href: '/firm/templates',
+          },
+        ]}
+      />
+    </>
   );
 }
 
@@ -172,8 +177,8 @@ const BODIES: Record<SettingsTab, () => ReactNode> = {
 
 /**
  * One tab of the firm settings, at `/firm/settings/<tab>` (AF49). Settings are for those who manage the firm; anyone
- * else is told so. Every tab shows the cards the client already has; where there is no setting yet (automations,
- * portal security) the tab says so and links the screen that exists.
+ * else is told so. Every tab shows the cards the client already has; where there is no setting yet (portal security)
+ * the tab says so and links the screen that exists. Automations holds the rule editor (automation.manage).
  */
 export function SettingsTabScreen({ tab }: { tab: SettingsTab }) {
   const { me } = useFirm();

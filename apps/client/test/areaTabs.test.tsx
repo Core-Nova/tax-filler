@@ -119,10 +119,10 @@ describe('settings tabs (AF49)', () => {
     expect(dom.getByTestId('settings-timesheets')).toBeTruthy();
   });
 
-  it('one page per tab: automations says what is missing and links the existing screens', () => {
+  it('one page per tab: automations holds the rules and links the recurring work and templates', () => {
     params.tab = 'automations';
     renderFirm(createElement(FirmSettingsTab), api(), partner);
-    fireEvent.click(dom.getByTestId('settings-automations-recurring'));
+    fireEvent.click(dom.getByTestId('settings-automations-more-recurring'));
     expect(router.push).toHaveBeenCalledWith('/firm/recurring');
   });
 

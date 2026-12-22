@@ -1129,12 +1129,13 @@ Not changed, for the owner:
   words (all words contained in the label) and show on an empty field.
 - Pages (`model/palette.ts` `pageEntries`): the sidebar's items (`navGroups`) plus the screens of More (AML, intake,
   NRA letters, template library, notices, access log, registers, availability, hand-back), by the same permission rules
-  as the sidebar and the More screen (`recordLinks`, `can`). Commands (`commandEntries`): log time or start a timer,
-  write an e-mail (the Inbox reply flow), book a meeting (`meeting.write`), upload documents, new client or lead,
-  new invoice draft, invite a colleague and firm settings (both `firm.manage` only, via `canSeeSettings`). Every command
-  goes to the screen that holds its flow; a command needs the page it goes to to be allowed. **Gap**: there is no
-  "new task" command because the client has no task screen; the commands also do not open a create form directly
-  (no screen takes a "create" parameter yet), so each lands on its list.
+  as the sidebar and the More screen (`recordLinks`, `can`). Commands (`commandEntries`): new task, new client or lead,
+  new one-off job, new proposal, log time or start a timer, write an e-mail (the Inbox reply flow), book a meeting
+  (`meeting.write`), upload documents, new invoice draft, invite a colleague and firm settings (both `firm.manage` only,
+  via `canSeeSettings`). The four "New …" commands (action `create`) open `CreateDialog` over the page (`SearchHost`
+  holds it; `model/quickCreate.ts` `canCreate`: `job.write` for tasks and jobs, `client.write` for a lead,
+  `proposal.write` for a proposal); the others go to the screen that holds their flow. A command needs its page to be
+  allowed (Today, Leads, Pipelines, Engagements for the "New …" ones).
 - Picking a record uses `useOpenRecord` (side sheet in the frame, full screen elsewhere); a client opens its overview;
   a hit without a screen is a disabled option. Picking an entry closes the palette.
 - Keyboard: ArrowDown/ArrowUp move the active option (wrapping), Enter runs it, Esc closes (`SearchHost`) and focus goes
@@ -1151,6 +1152,25 @@ Not changed, for the owner:
 - The client portal (`app/portal`, `features/portal`) never renders `SearchHost`: no palette and no firm search there
   (`test/commandPalette.test.tsx` scans the sources). Text: `i18n/paletteMessages.ts`. No new BFF routes.
 
+### Create dialogs, My tasks and the automation rules
+
+- `components/CreateDialog.tsx`: one modal (`role="dialog"`, `aria-modal`, focus trapped on the web, Esc and Close leave)
+  per flow: New task (`QuickCreateForms` `NewTaskForm`: title, client or none for internal work, assignee, due date,
+  priority, note; `source: manual`), New job (`NewJobForm`: client, company or person, kind of work from the live
+  services, title, period, due, preparer), New client (the Leads form `NewLead`), New proposal (`ProposalFormView` of
+  the Engagements page). An accepted create is announced and closes the dialog; a refusal stays with the typed values.
+  A member whose roles do not allow the flow sees a sentence instead of the form; the services check again. Opened from
+  the palette (and N), Today (My tasks, "New task") and Pipelines ("New job").
+- Today → My tasks (`MyTasksCard`, `job.read`): `GET /tasks?assignee=<memberId>`, open and in-progress tasks, due
+  first, the server's moves on each row.
+- Settings → Automations (`AutomationSettings`, `AutomationRuleForm`, `model/automations.ts`; `automation.manage`, else a
+  sentence and nothing is read): the rules as "When … → then …" with an on/off switch (`role="switch"`, the server's
+  `pause`/`resume`), edit (merge patch with the version; empty fields sent as null) and delete (confirmed). The form
+  offers work-service's closed lists (events, `notify.requested` or `work.create_from_template`, recipients, portal
+  rights), one optional "only if field = value" condition (further conditions are kept), days after and repeat. Pipelines
+  links "All rules" for the same permission. Text: `i18n/quickCreateMessages.ts`. Tests: `test/firmQuickCreate.test.tsx`.
+  No new BFF routes (the record routes of `automations` and `tasks`).
+
 ### Web shortcuts of the firm frame (AF46)
 
 - `useFirmShortcuts` (mounted by `WorkspaceFrame`, so only in the wide web frame; `useKeydown` is a no-op on native and
@@ -1163,8 +1183,8 @@ Not changed, for the owner:
 - **G targets**: T Today, I Inbox, P Pipelines, C Clients, D Documents, B Billing, W Workflows (AF52), S Settings
   (AF49). Each only when the member may open the page (`navGroups`, the palette's rules); otherwise nothing
   happens.
-- **N choice**: opens the palette on Commands only (`SearchHost` `commandsSignal`, `SearchOverlay` `only`). The commands
-  do not open create forms (see the palette section), so no page-specific create flow is guessed.
+- **N choice**: opens the palette on Commands only (`SearchHost` `commandsSignal`, `SearchOverlay` `only`); the "New …"
+  commands there open their create dialog (see the palette section).
 - **C**: shows the Comments tab of the open record sheet and focuses its field (`RecordSheet` `commentSignal`,
   `model/focusComment.ts` waits up to two seconds for the thread). No sheet, or a record without a thread: nothing.
 - **?** opens the firm list through the R06 `ShortcutsDialog` (now with `rows` and focus return to the opener; Esc, the

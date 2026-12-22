@@ -88,7 +88,14 @@ function LoseRow({ lead, ctx }: { lead: RecordEnvelope; ctx: ListContext }) {
   );
 }
 
-function NewLead({ ctx, people }: { ctx: ListContext; people: { id: string; name: string }[] }) {
+/** A new lead or enquiry; also the "New client" create dialog of the palette. */
+export function NewLead({
+  ctx,
+  people,
+}: {
+  ctx: ListContext;
+  people: { id: string; name: string }[];
+}) {
   const copyOf = useCopy();
   const [form, setForm] = useState<LeadForm>(EMPTY_LEAD);
   const [shown, setShown] = useState(false);

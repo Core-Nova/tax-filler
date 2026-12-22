@@ -9,6 +9,7 @@ import { type TodayBlock, todayBlocks } from '../model/today';
 import { PartialNote, RowCard } from './FirmParts';
 import { HandBackCard } from './HandBackCard';
 import { MeetingsToday } from './MeetingsToday';
+import { MyTasksCard } from './MyTasksCard';
 
 interface BlockProps {
   block: TodayBlock;
@@ -88,7 +89,7 @@ function BlockCard({ block, onRetry, onOpen }: BlockProps) {
 }
 
 /**
- * Today as stacked blocks: my work, today's meetings, waiting for my review, risk, my time this week (and unpaid invoices), under the
+ * Today as stacked blocks: my tasks, my work, today's meetings, waiting for my review, risk, my time this week (and unpaid invoices), under the
  * hand-back card when the member is back from an absence (AF05).
  */
 export function TodayView({
@@ -96,11 +97,17 @@ export function TodayView({
   onRetry,
   onOpen,
   onSeeAll,
+  onNewTask,
+  tasksKey = 0,
 }: {
   screen: FirmScreen;
   onRetry: () => void;
   onOpen: (type: RecordType, id: string) => void;
   onSeeAll?: () => void;
+  /** Opens the New task dialog; without it the My tasks card has no button. */
+  onNewTask?: () => void;
+  /** Bumped after a task was created, so My tasks reads again. */
+  tasksKey?: number;
 }) {
   return (
     <FlatList
@@ -109,7 +116,16 @@ export function TodayView({
       tabIndex={0}
       style={{ flex: 1 }}
       contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
-      ListHeaderComponent={<HandBackCard onOpen={onOpen} {...(onSeeAll ? { onSeeAll } : {})} />}
+      ListHeaderComponent={
+        <View style={{ gap: space.md }}>
+          <HandBackCard onOpen={onOpen} {...(onSeeAll ? { onSeeAll } : {})} />
+          <MyTasksCard
+            onOpen={onOpen}
+            refreshKey={tasksKey}
+            {...(onNewTask ? { onNewTask } : {})}
+          />
+        </View>
+      }
       data={todayBlocks(screen)}
       keyExtractor={(block) => block.key}
       renderItem={({ item }) => <BlockCard block={item} onRetry={onRetry} onOpen={onOpen} />}
