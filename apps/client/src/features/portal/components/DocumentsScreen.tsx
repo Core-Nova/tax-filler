@@ -1,18 +1,20 @@
 import { shrinkForUpload } from '../../../documents/downscale';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { usePlatform } from '../../../platform';
 import type { PickedFile } from '../../../platform/types';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
+import { ReturnDocumentsSection } from '../../returnDocuments/components/ReturnDocumentsSection';
+import { useFlag } from '../../flags/useFlag';
 import { usePortal } from '../hooks/PortalProvider';
+import { usePortalRequestChanged } from '../hooks/usePortalRequestChanged';
 import { usePortalRequests } from '../hooks/usePortalRequests';
 import { useUpload } from '../hooks/useUpload';
 import { UPLOAD_TYPES } from '../model/documents';
 import { uploadSlots } from '../model/todos';
 import { DocumentsView, type Slot } from './DocumentsView';
-import { RequestChecklists } from './RequestChecklist';
 import { EntitySwitcher, PortalGate } from './PortalParts';
 
 /** The Documents tab: the list from the firm, and uploads to the requested items through the camera or the files adapter. */
@@ -28,10 +30,21 @@ export function DocumentsScreen() {
   const requests = usePortalRequests();
   const { reload: reloadRequests } = requests;
   const { reload: reloadDocs } = docs;
+  // AF58: counts uploads, so the return's document list is read again
+  const [uploads, setUploads] = useState(0);
+  const returnList = useFlag('portal.return_documents');
+  usePortalRequestChanged(
+    useCallback(() => {
+      reloadDocs();
+      reloadRequests();
+      setUploads((n) => n + 1);
+    }, [reloadDocs, reloadRequests]),
+  );
   const upload = useUpload(
     useCallback(() => {
       reloadDocs();
       reloadRequests();
+      setUploads((n) => n + 1);
     }, [reloadDocs, reloadRequests]),
   );
 
@@ -87,8 +100,12 @@ export function DocumentsScreen() {
           <DocumentsView
             items={page.items}
             checklists={
-              requests.data && requests.data.length > 0 ? (
-                <RequestChecklists items={requests.data} upload={checklistUpload} />
+              returnList || (requests.data && requests.data.length > 0) ? (
+                <ReturnDocumentsSection
+                  items={requests.data ?? []}
+                  upload={checklistUpload}
+                  tick={uploads}
+                />
               ) : undefined
             }
             slots={home.state.status === 'ready' ? uploadSlots(home.state.data) : []}

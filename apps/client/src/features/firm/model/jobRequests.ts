@@ -89,6 +89,11 @@ export interface LineView {
   period?: string;
   required: boolean;
   received: boolean;
+  /** AF58: the line's state (`needed`, `sent`, `dont_have`, ...), her note and day, the firm's reason for sending a file back. */
+  state?: string;
+  stateNote?: string;
+  availableFrom?: string;
+  rejectReason?: { code: string; note?: string };
 }
 
 export interface RequestView {
@@ -102,6 +107,8 @@ export interface RequestView {
   sentOn?: string;
   lastReminderOn?: string;
   open: boolean;
+  /** The record version, for `If-Match` on the line actions. */
+  version: number;
 }
 
 const OPEN = new Set(['sent', 'viewed', 'partial']);
@@ -121,6 +128,14 @@ export function requestView(record: RecordEnvelope): RequestView {
       };
       if (typeof i.kind === 'string') line.kind = i.kind;
       if (typeof i.period === 'string') line.period = i.period;
+      if (typeof i.state === 'string') line.state = i.state;
+      if (typeof i.stateNote === 'string') line.stateNote = i.stateNote;
+      if (typeof i.availableFrom === 'string') line.availableFrom = i.availableFrom;
+      const reject = i.rejectReason as { code?: unknown; note?: unknown } | undefined;
+      if (reject && typeof reject.code === 'string') {
+        line.rejectReason = { code: reject.code };
+        if (typeof reject.note === 'string') line.rejectReason.note = reject.note;
+      }
       return line;
     });
   const required = lines.filter((l) => l.required);
@@ -133,6 +148,7 @@ export function requestView(record: RecordEnvelope): RequestView {
     received: required.filter((l) => l.received).length,
     required: required.length,
     open: OPEN.has(record.status.key),
+    version: record.version,
   };
   if (typeof data.sentOn === 'string') view.sentOn = data.sentOn;
   if (typeof data.lastReminderOn === 'string') view.lastReminderOn = data.lastReminderOn;

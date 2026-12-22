@@ -42,6 +42,7 @@ const notice = (n: number, over: Partial<SentNotice> = {}): SentNotice => ({
 const fakeApi = (over: Partial<Mocks> = {}): Mocks => ({
   sent: vi.fn().mockResolvedValue({ items: [] }),
   catalogue: vi.fn().mockRejectedValue(new Error('not faked')),
+  markRead: vi.fn().mockResolvedValue(undefined),
   ...over,
 });
 const catalogue: NoticeCatalogue = {
@@ -179,5 +180,47 @@ describe('the model', () => {
     expect(noticeText(base, catalogue).title).toBe('Something to sign');
     expect(noticeText(base, null)).toEqual({ title: 'practice proposal to sign', body: null });
     expect(plainKey('a_b-c.d')).toBe('a b c d');
+  });
+});
+
+describe('read state', () => {
+  const unread = notice(1, { inboxItemId: '00000000-0000-4000-8000-0000000000aa' });
+
+  it('an unread notice is marked with words and has "Mark as read"; marking sends its inbox id and updates the row', async () => {
+    const api = fakeApi({ sent: vi.fn().mockResolvedValue({ items: [unread] }) });
+    renderDom(createElement(NoticesScreen, { api }));
+    expect((await dom.findByTestId(`notice-unread-${unread.eventId}`)).textContent).toContain(
+      'Непрочетено',
+    );
+    fireEvent.click(dom.getByTestId(`notice-read-${unread.eventId}`));
+    await waitFor(() => {
+      expect(api.markRead).toHaveBeenCalledWith('00000000-0000-4000-8000-0000000000aa');
+    });
+    await waitFor(() => {
+      expect(dom.queryByTestId(`notice-unread-${unread.eventId}`)).toBeNull();
+    });
+    expect(dom.queryByTestId(`notice-read-${unread.eventId}`)).toBeNull();
+  });
+
+  it('no button without an in-app copy or when already read', async () => {
+    const none = notice(2, { inboxItemId: null });
+    const done = notice(3, { inboxItemId: 'x', read: true, readAt: '2026-12-21T08:00:00Z' });
+    const api = fakeApi({ sent: vi.fn().mockResolvedValue({ items: [none, done] }) });
+    renderDom(createElement(NoticesScreen, { api }));
+    await dom.findByTestId(`notice-${none.eventId}`);
+    expect(dom.queryByTestId(`notice-read-${none.eventId}`)).toBeNull();
+    expect(dom.queryByTestId(`notice-read-${done.eventId}`)).toBeNull();
+    expect(dom.queryByTestId(`notice-unread-${done.eventId}`)).toBeNull();
+  });
+
+  it('a refused mark shows an alert and keeps the notice unread', async () => {
+    const api = fakeApi({
+      sent: vi.fn().mockResolvedValue({ items: [unread] }),
+      markRead: vi.fn().mockRejectedValue(new Error('no')),
+    });
+    renderDom(createElement(NoticesScreen, { api }));
+    fireEvent.click(await dom.findByTestId(`notice-read-${unread.eventId}`));
+    expect((await dom.findByTestId('notices-read-error')).getAttribute('role')).toBe('alert');
+    expect(dom.getByTestId(`notice-unread-${unread.eventId}`)).toBeTruthy();
   });
 });

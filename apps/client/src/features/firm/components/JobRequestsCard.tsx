@@ -7,10 +7,19 @@ import { useJobRequests } from '../hooks/useJobRequests';
 import { LINE_KINDS, type RequestView } from '../model/jobRequests';
 import { Section } from './FileParts';
 import { ChipButton } from './FirmParts';
+import { ReturnItemTools } from '../returnItems';
 
 type Flow = ReturnType<typeof useJobRequests>;
 
-function RequestBlock({ request, flow }: { request: RequestView; flow: Flow }) {
+function RequestBlock({
+  request,
+  flow,
+  clientId,
+}: {
+  request: RequestView;
+  flow: Flow;
+  clientId: string;
+}) {
   const colors = useColors();
   const copyOf = useCopy();
   return (
@@ -31,11 +40,14 @@ function RequestBlock({ request, flow }: { request: RequestView; flow: Flow }) {
         </Text>
       ) : null}
       {request.lines.map((l) => (
-        <Text key={l.id} testID={`jobreq-line-${l.id}`}>
-          {`${l.received ? '✓' : '○'} ${l.title}${l.period ? ` (${l.period})` : ''}${
-            l.required ? '' : ` · ${copyOf('firm.jobreq.line.optional')}`
-          } · ${copyOf(l.received ? 'firm.jobreq.line.received' : 'firm.jobreq.line.missing')}`}
-        </Text>
+        <View key={l.id} style={{ gap: space.xs }}>
+          <Text testID={`jobreq-line-${l.id}`}>
+            {`${l.received ? '✓' : '○'} ${l.title}${l.period ? ` (${l.period})` : ''}${
+              l.required ? '' : ` · ${copyOf('firm.jobreq.line.optional')}`
+            } · ${copyOf(l.received ? 'firm.jobreq.line.received' : 'firm.jobreq.line.missing')}`}
+          </Text>
+          <ReturnItemTools request={request} line={l} clientId={clientId} />
+        </View>
       ))}
       {request.open ? (
         <ChipButton
@@ -126,7 +138,7 @@ export function JobRequestsCard({
         <Text testID="jobreq-none">{copyOf('firm.jobreq.none')}</Text>
       ) : null}
       {flow.requests.map((request) => (
-        <RequestBlock key={request.id} request={request} flow={flow} />
+        <RequestBlock key={request.id} request={request} flow={flow} clientId={job.clientId} />
       ))}
       {flow.form ? (
         <View style={{ gap: space.md }} testID="jobreq-form">

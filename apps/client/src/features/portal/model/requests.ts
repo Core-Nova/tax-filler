@@ -17,6 +17,8 @@ export interface Checklist {
   clientId: string;
   title?: string;
   status: 'sent' | 'viewed' | 'partial' | 'complete';
+  /** `return` for the request of a tax return (AF58); the list of those is the return's document list. */
+  kind?: string;
   due?: string;
   progress: { received: number; required: number };
   lines: ChecklistLine[];

@@ -36,6 +36,9 @@ import { publicPageMessages } from './publicPageMessages';
 import { firmPublicPageMessages } from './firmPublicPageMessages';
 import { portalJourneyMessages } from './portalJourneyMessages';
 import { portalNoticesMessages } from './portalNoticesMessages';
+import { portalReturnDocsMessages } from './portalReturnDocsMessages';
+import { firmReturnItemsMessages } from './firmReturnItemsMessages';
+import { portalReturnSummaryMessages } from './portalReturnSummaryMessages';
 import { paymentMethodMessages } from './paymentMethodMessages';
 import { brandingMessages } from './brandingMessages';
 import { recordMessages } from './recordMessages';
@@ -316,6 +319,9 @@ const core = {
     ...firmPublicPageMessages.bg,
     ...portalJourneyMessages.bg,
     ...portalNoticesMessages.bg,
+    ...portalReturnDocsMessages.bg,
+    ...firmReturnItemsMessages.bg,
+    ...portalReturnSummaryMessages.bg,
     ...paymentMethodMessages.bg,
     ...brandingMessages.bg,
     ...workspaceMessages.bg,
@@ -591,6 +597,9 @@ const core = {
     ...firmPublicPageMessages.en,
     ...portalJourneyMessages.en,
     ...portalNoticesMessages.en,
+    ...portalReturnDocsMessages.en,
+    ...firmReturnItemsMessages.en,
+    ...portalReturnSummaryMessages.en,
     ...paymentMethodMessages.en,
     ...brandingMessages.en,
     ...workspaceMessages.en,

@@ -8,6 +8,8 @@ export interface NoticesApi {
   /** Newest first; `before` is the `at` of the last item of the page before. */
   sent(before?: string): Promise<SentNotices>;
   catalogue(): Promise<NoticeCatalogue>;
+  /** Marks the in-app copy read (`inboxItemId` of the notice); 204. */
+  markRead(inboxItemId: string): Promise<void>;
 }
 
 const READ = { retries: 0 } as const;
@@ -23,6 +25,15 @@ export class HttpNoticesApi implements NoticesApi {
       `/api/portal/v1/notifications?${query.toString()}`,
       undefined,
       READ,
+    );
+  }
+
+  async markRead(inboxItemId: string) {
+    await this.api.request<unknown>(
+      'POST',
+      `/api/portal/v1/notifications/${encodeURIComponent(inboxItemId)}/read`,
+      undefined,
+      { retries: 0 },
     );
   }
 

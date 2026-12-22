@@ -8,6 +8,7 @@ import { useCopy } from '../../../i18n/useCopy';
 import { WorkspaceSwitcher } from '../../workspace/components/WorkspaceSwitcher';
 import { useLoad } from '../../../api/query/useLoad';
 import { usePortal } from '../hooks/PortalProvider';
+import { NoticesEntry } from '../../portalNotices/components/NoticesEntry';
 import { NewsConsentSection } from '../../journey/components/NewsConsentSection';
 import { PaymentMethodsSection } from './PaymentMethodsSection';
 import { ComingSoon, PortalGate } from './PortalParts';
@@ -55,6 +56,7 @@ export function AccountScreen() {
       </PortalGate>
       <PaymentMethodsSection />
       <NewsConsentSection />
+      <NoticesEntry />
       <WorkspaceSwitcher />
       <ComingSoon name="colleagues" />
       <SecondaryButton testID="language" label={t('lang.switch')} onPress={toggle} />

@@ -62,5 +62,30 @@ export function useNotices(api: NoticesApi, lang: string) {
     }
   }, [api, state]);
 
-  return { state, paging, pagingFailed, reload, loadMore };
+  const [readFailed, setReadFailed] = useState(false);
+  const markRead = useCallback(
+    async (notice: SentNotice) => {
+      if (!notice.inboxItemId) return;
+      setReadFailed(false);
+      try {
+        await api.markRead(notice.inboxItemId);
+        const readAt = new Date().toISOString();
+        setState((now) =>
+          now.kind === 'ready'
+            ? {
+                ...now,
+                items: now.items.map((n) =>
+                  n.eventId === notice.eventId ? { ...n, read: true, readAt } : n,
+                ),
+              }
+            : now,
+        );
+      } catch {
+        setReadFailed(true);
+      }
+    },
+    [api],
+  );
+
+  return { state, paging, pagingFailed, readFailed, reload, loadMore, markRead };
 }

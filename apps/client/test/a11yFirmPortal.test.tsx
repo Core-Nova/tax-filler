@@ -276,6 +276,8 @@ function looseTitles(): string[] {
     'features/publicPageSettings',
     'features/journey',
     'features/portalNotices',
+    'features/returnDocuments',
+    'features/returnSummary',
   ]) {
     for (const file of sources(join(SRC, dir))) {
       const tags = Array.from(read(file).matchAll(titleTags), (m) => m[0]);
@@ -406,6 +408,8 @@ describe('AF47 Enter opens a focused row', () => {
       'features/publicPageSettings',
       'features/journey',
       'features/portalNotices',
+      'features/returnDocuments',
+      'features/returnSummary',
     ]) {
       for (const file of sources(join(SRC, dir))) {
         if (/<Pressable\b|onClick=|onKeyDown=/.test(read(file))) bad.push(rel(file));

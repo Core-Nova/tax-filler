@@ -15,8 +15,10 @@ import { PORTAL_HOME, noticeText, type SentNotice } from '../model/notices';
 function NoticeRow({
   notice,
   catalogue,
+  onRead,
 }: Readonly<{
   notice: SentNotice;
+  onRead: (notice: SentNotice) => void;
   catalogue: Extract<NoticesState, { kind: 'ready' }>['catalogue'];
 }>) {
   const colors = useColors();
@@ -53,10 +55,19 @@ function NoticeRow({
           ))}
         </View>
         {notice.read ? null : (
-          <Text variant="caption" testID={`notice-unread-${notice.eventId}`}>
-            {copyOf('portal.notices.unread')}
+          <Text variant="label" testID={`notice-unread-${notice.eventId}`}>
+            {`● ${copyOf('portal.notices.unread')}`}
           </Text>
         )}
+        {!notice.read && notice.inboxItemId ? (
+          <SecondaryButton
+            testID={`notice-read-${notice.eventId}`}
+            label={copyOf('portal.notices.markRead')}
+            onPress={() => {
+              onRead(notice);
+            }}
+          />
+        ) : null}
       </View>
     </Card>
   );
@@ -66,12 +77,16 @@ function NoticeList({
   data,
   paging,
   pagingFailed,
+  readFailed,
   onMore,
+  onRead,
 }: Readonly<{
   data: Extract<NoticesState, { kind: 'ready' }>;
   paging: boolean;
   pagingFailed: boolean;
+  readFailed: boolean;
   onMore: () => void;
+  onRead: (notice: SentNotice) => void;
 }>) {
   const colors = useColors();
   const copyOf = useCopy();
@@ -85,8 +100,13 @@ function NoticeList({
   return (
     <View style={{ gap: space.md }} testID="notices-list" accessibilityRole="list">
       {data.items.map((n) => (
-        <NoticeRow key={n.eventId} notice={n} catalogue={data.catalogue} />
+        <NoticeRow key={n.eventId} notice={n} catalogue={data.catalogue} onRead={onRead} />
       ))}
+      {readFailed ? (
+        <Text testID="notices-read-error" accessibilityRole="alert" color={colors.error}>
+          {copyOf('portal.notices.readFailed')}
+        </Text>
+      ) : null}
       {pagingFailed ? (
         <Text testID="notices-more-error" accessibilityRole="alert" color={colors.error}>
           {copyOf('portal.notices.moreFailed')}
@@ -107,7 +127,10 @@ function NoticeList({
 function NoticesBody({ api }: Readonly<{ api: NoticesApi }>) {
   const copyOf = useCopy();
   const { lang } = useI18n();
-  const { state, paging, pagingFailed, reload, loadMore } = useNotices(api, lang);
+  const { state, paging, pagingFailed, readFailed, reload, loadMore, markRead } = useNotices(
+    api,
+    lang,
+  );
   return (
     <FirmFrame title={copyOf('portal.notices.title')}>
       {state.kind === 'error' ? (
@@ -128,8 +151,12 @@ function NoticesBody({ api }: Readonly<{ api: NoticesApi }>) {
           data={state}
           paging={paging}
           pagingFailed={pagingFailed}
+          readFailed={readFailed}
           onMore={() => {
             void loadMore();
+          }}
+          onRead={(notice) => {
+            void markRead(notice);
           }}
         />
       ) : null}

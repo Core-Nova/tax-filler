@@ -1,0 +1,58 @@
+/**
+ * Text of the firm's actions on a return's document lines (AF58): her answer (note, day, state), accept, send back
+ * with a reason, open again, and the conflict line. Merged into `messages` in messages.ts.
+ */
+export const firmReturnItemsMessages = {
+  bg: {
+    'firm.ri.state.needed': 'Чака се документ',
+    'firm.ri.state.not_available_yet': 'Още не е наличен',
+    'firm.ri.state.dont_have': 'Клиентът няма този документ',
+    'firm.ri.state.sent': 'Изпратен файл, чака преглед',
+    'firm.ri.state.accepted': 'Приет',
+    'firm.ri.state.rejected': 'Върнат на клиента',
+    'firm.ri.state.withdrawn': 'Оттеглен',
+    'firm.ri.note': 'Бележка на клиента: {note}',
+    'firm.ri.later': 'Клиентът ще го има от {date}',
+    'firm.ri.accept': 'Приеми',
+    'firm.ri.reject': 'Върни с причина',
+    'firm.ri.reopen': 'Отвори отново',
+    'firm.ri.reasonLabel': 'Причина за връщане',
+    'firm.ri.reason.unreadable': 'Не се чете',
+    'firm.ri.reason.wrong_document': 'Не е този документ',
+    'firm.ri.reason.wrong_year': 'Не е за тази година',
+    'firm.ri.reason.incomplete': 'Непълен',
+    'firm.ri.reason.other': 'Друга причина',
+    'firm.ri.noteLabel': 'Бележка към клиента (по желание)',
+    'firm.ri.needReason': 'Избери причина.',
+    'firm.ri.rejectSend': 'Върни файла',
+    'firm.ri.conflict':
+      'Заявката се е променила междувременно. Списъкът е прочетен отново, провери и опитай пак.',
+    'firm.ri.error.generic': 'Не се получи. Опитай пак.',
+  },
+  en: {
+    'firm.ri.state.needed': 'Waiting for the document',
+    'firm.ri.state.not_available_yet': 'Not available yet',
+    'firm.ri.state.dont_have': 'The client does not have it',
+    'firm.ri.state.sent': 'File sent, waiting for review',
+    'firm.ri.state.accepted': 'Accepted',
+    'firm.ri.state.rejected': 'Sent back to the client',
+    'firm.ri.state.withdrawn': 'Withdrawn',
+    'firm.ri.note': "The client's note: {note}",
+    'firm.ri.later': 'The client will have it from {date}',
+    'firm.ri.accept': 'Accept',
+    'firm.ri.reject': 'Send back with a reason',
+    'firm.ri.reopen': 'Open again',
+    'firm.ri.reasonLabel': 'Reason for sending back',
+    'firm.ri.reason.unreadable': 'Unreadable',
+    'firm.ri.reason.wrong_document': 'Not this document',
+    'firm.ri.reason.wrong_year': 'Not for this year',
+    'firm.ri.reason.incomplete': 'Incomplete',
+    'firm.ri.reason.other': 'Another reason',
+    'firm.ri.noteLabel': 'Note to the client (optional)',
+    'firm.ri.needReason': 'Choose a reason.',
+    'firm.ri.rejectSend': 'Send the file back',
+    'firm.ri.conflict':
+      'The request changed in the meantime. The list was read again; check it and try again.',
+    'firm.ri.error.generic': 'It did not work. Please try again.',
+  },
+} as const;
