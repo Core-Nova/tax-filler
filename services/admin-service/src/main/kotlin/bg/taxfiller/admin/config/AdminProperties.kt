@@ -10,6 +10,7 @@ data class AdminProperties(
     val environments: List<String> = listOf("dev", "staging", "prod"),
     val nats: Nats = Nats(),
     val analytics: Analytics = Analytics(),
+    val devFlags: DevFlags = DevFlags(),
 ) {
     data class Nats(
         val enabled: Boolean = true,
@@ -23,5 +24,15 @@ data class AdminProperties(
         val username: String = "",
         val password: String = "",
         val timeout: Duration = Duration.ofSeconds(3),
+    )
+
+    /**
+     * Development only (`DevFlagSeedRunner`, profiles dev and local): flags switched on for everyone at start when they
+     * have no override yet. [turnOn] holds flag keys or the word `client` (every boolean `client: true` flag of the
+     * registry); [except] holds keys left alone. Both empty by default; never set in a deployment.
+     */
+    data class DevFlags(
+        val turnOn: List<String> = emptyList(),
+        val except: List<String> = emptyList(),
     )
 }

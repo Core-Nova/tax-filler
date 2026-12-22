@@ -106,6 +106,18 @@ userId, service: "admin-service"}` to the outbox (`OutboxErasureEventRecorder`);
   `AUDIT` stream while `taxfiller.admin.nats.enabled` is true. Every caller here is staff, so a record that cannot be
   written refuses the request with 503 `audit_unavailable` ([contracts/events/audit.md](../../contracts/events/audit.md)).
 
+## Development flags
+
+- `config/DevFlagSeedRunner` (profiles `dev` and `local` only, like identity's DevSeedRunner; refuses the environment
+  `prod` whatever the profile): at start, `service/DevFlagSeeder` switches on for everyone, in the served environment,
+  the boolean flags `ADMIN_DEV_FLAGS_ON` names (keys, or `client`: every `client: true` flag of the registry) less
+  `ADMIN_DEV_FLAGS_EXCEPT`. Through `FlagChangeCommands`, so validated, in the history as `dev-seed` and announced.
+- Only flags with no override are switched: a value set in the panel or written back by an e2e spec survives restarts.
+- `pnpm dev:stack -- --e2e` sets `client` and leaves `cookies.consent_banner` and `account.consent_gate` off
+  (`scripts/lib/dev-stack-env.mjs`); no deployment sets these variables.
+- Tests: `DevFlagSeedTest.kt` (selection, fresh database, kept override, second start, `prod` refused, no runner
+  without the profile).
+
 ## Tests
 
 `FlagApiTest` (MockMvc against the dev PostgreSQL, test tokens from `libs/security` testFixtures),

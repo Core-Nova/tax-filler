@@ -56,3 +56,8 @@ keys:
   UMAMI_PASSWORD:
     { property: taxfiller.admin.analytics.password, type: string, default: '', secret: true }
   UMAMI_TIMEOUT: { property: taxfiller.admin.analytics.timeout, type: duration, default: '3s' }
+  # Development only (DevFlagSeedRunner, profiles dev and local; refused for the environment prod): flags switched on for
+  # everyone at start where they have no override yet; keys, or `client` for every boolean client flag of the registry.
+  # Set by `pnpm dev:stack -- --e2e` (scripts/lib/dev-stack-env.mjs), never by a deployment.
+  ADMIN_DEV_FLAGS_ON: { property: taxfiller.admin.dev-flags.turn-on, type: list, default: '' }
+  ADMIN_DEV_FLAGS_EXCEPT: { property: taxfiller.admin.dev-flags.except, type: list, default: '' }

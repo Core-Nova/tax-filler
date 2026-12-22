@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { bffEnv, javaOptions, mergeFlags, serviceEnv } from './lib/dev-stack-env.mjs';
 
@@ -81,6 +82,36 @@ test('--e2e turns on the flags the specs need', () => {
   );
   assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
   assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
+});
+
+test('--e2e has admin-service switch on every client flag at start, in its dev profile only', () => {
+  const admin = serviceEnv('admin', true);
+  assert.equal(admin.SPRING_PROFILES_ACTIVE, 'dev');
+  assert.equal(admin.ADMIN_DEV_FLAGS_ON, 'client');
+  assert.deepEqual(admin.ADMIN_DEV_FLAGS_EXCEPT.split(','), [
+    'cookies.consent_banner',
+    'account.consent_gate',
+  ]);
+  // without --e2e admin-service runs as configured: no profile, nothing switched on
+  assert.deepEqual(serviceEnv('admin', false), {});
+  // the shell wins: its own keys are kept, its own exceptions replace the defaults
+  const own = serviceEnv('admin', true, {
+    ADMIN_DEV_FLAGS_ON: 'firm.proposals',
+    ADMIN_DEV_FLAGS_EXCEPT: '',
+    SPRING_PROFILES_ACTIVE: 'local',
+  });
+  assert.equal(own.ADMIN_DEV_FLAGS_ON, 'firm.proposals,client');
+  assert.equal(own.ADMIN_DEV_FLAGS_EXCEPT, '');
+  assert.equal(own.SPRING_PROFILES_ACTIVE, 'local');
+});
+
+test('the flags --e2e leaves off for admin-service are client flags of the registry', () => {
+  const registry = readFileSync(new URL('../flags/registry.yaml', import.meta.url), 'utf8');
+  for (const key of serviceEnv('admin', true).ADMIN_DEV_FLAGS_EXCEPT.split(',')) {
+    const entry = registry.split(/\n {2}(?=[a-z0-9_.]+:\n)/).find((b) => b.startsWith(`${key}:`));
+    assert.ok(entry, `${key} is in flags/registry.yaml`);
+    assert.match(entry, /\n {4}client: true\n/, `${key} is a client flag`);
+  }
 });
 
 /** The flags of one service in --e2e mode, as a list. */

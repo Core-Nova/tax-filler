@@ -10,6 +10,7 @@ import bg.taxfiller.admin.mapper.UsageEventMapper
 import bg.taxfiller.admin.repository.JdbcFlagHistoryRepository
 import bg.taxfiller.admin.repository.JdbcFlagValueRepository
 import bg.taxfiller.admin.repository.JdbcUsageRepository
+import bg.taxfiller.admin.service.DevFlagSeeder
 import bg.taxfiller.admin.service.FlagAdminService
 import bg.taxfiller.admin.service.FlagChangeCommands
 import bg.taxfiller.admin.service.FlagChangePublisher
@@ -106,6 +107,13 @@ class AdminConfig {
         recorder: FlagChangeRecorder,
         publisher: FlagChangePublisher,
     ): FlagChangeCommands = FlagChangeCommands(RuleValidator(), recorder, publisher)
+
+    /** Used only by the development DevFlagSeedRunner (profiles dev and local). */
+    @Bean
+    fun devFlagSeeder(
+        loader: FlagStateLoader,
+        commands: FlagChangeCommands,
+    ): DevFlagSeeder = DevFlagSeeder(loader, commands)
 
     @Bean
     fun flagSnapshotService(

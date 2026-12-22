@@ -137,7 +137,8 @@ identity registers the two clients only when their secrets are set.
 The client flags (`client: true` in `flags/registry.yaml`: `portal.public_page`, `portal.questionnaire`, `portal.return_documents`,
 `portal.journey`, `portal.return_summary`, `portal.notices_page`) are read by the BFF from admin-service's snapshot, not from the
 environment. A browser spec pins them with `test.use({ flags: { ...PINNED_FLAGS, ...JOURNEY_CLIENT_FLAGS } })` (anonymous page:
-`pinFlags(page, JOURNEY_CLIENT_FLAGS)`); to see them by hand, switch them on in the admin panel (Feature flags). The BFF itself needs
+`pinFlags(page, JOURNEY_CLIENT_FLAGS)`); `--e2e` also has admin-service switch every client flag on for everyone at start, where it
+has no override yet (except `cookies.consent_banner` and `account.consent_gate`; admin-service SKILL.md, "Development flags"). The BFF itself needs
 nothing: it passes the services' 404 on.
 
 ```bash

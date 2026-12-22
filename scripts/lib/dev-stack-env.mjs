@@ -140,6 +140,19 @@ const DEV_CLIENTS = {
   filing: { FILING_IDENTITY_URL: 'http://localhost:8081' },
 };
 
+// --e2e is "everything on": the client flags (`client: true` in flags/registry.yaml, read by the BFF and the app from
+// admin-service's snapshot, not from the environment) are switched on for everyone by admin-service itself at start
+// (DevFlagSeedRunner, dev profile only): `client` means every boolean client flag of its registry, so a new flag needs no
+// edit here. A flag that already has an override (set in the panel, or written back by a spec) keeps it. Left off: the
+// two that put something in front of every page the specs do not expect; the specs that test them pin them in the browser.
+const E2E_ADMIN = {
+  ADMIN_DEV_FLAGS_ON: 'client',
+  ADMIN_DEV_FLAGS_EXCEPT: [
+    'cookies.consent_banner', // the cookie banner over every public page (privacy-no-tracking.spec.ts pins it off)
+    'account.consent_gate', // a blocking "updated terms" screen after sign-in
+  ].join(','),
+};
+
 const E2E_ADMIN_REDIRECTS = [
   'http://localhost:8080/api/admin/auth/callback',
   'http://localhost:8088/api/admin/auth/callback',
@@ -166,6 +179,11 @@ export function serviceEnv(name, e2e, base = {}) {
       const key = `TAXFILLER_IDENTITY_CLIENTS_ADMIN_REDIRECTURIS_${i}`;
       env[key] = base[key] ?? uri;
     });
+  }
+  if (name === 'admin') {
+    env.SPRING_PROFILES_ACTIVE = base.SPRING_PROFILES_ACTIVE ?? 'dev';
+    env.ADMIN_DEV_FLAGS_ON = mergeFlags(base.ADMIN_DEV_FLAGS_ON, [E2E_ADMIN.ADMIN_DEV_FLAGS_ON]);
+    env.ADMIN_DEV_FLAGS_EXCEPT = base.ADMIN_DEV_FLAGS_EXCEPT ?? E2E_ADMIN.ADMIN_DEV_FLAGS_EXCEPT;
   }
   for (const [key, value] of Object.entries(E2E_SECRETS[name] ?? {})) env[key] = base[key] ?? value;
   if (name === 'billing') {

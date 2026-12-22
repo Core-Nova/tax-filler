@@ -7,7 +7,8 @@
 //                                          firm.work, firm.document_requests, filing's consent.health_data, billing's
 //                                          billing.withdrawal and one fictional test plan, and the individual client journey:
 //                                          portal.* and billing.invoice_notice, privacy.taxpayer_keys in filing); flags already
-//                                          set in the shell stay
+//                                          set in the shell stay; admin-service (dev profile) switches on every client flag
+//                                          of flags/registry.yaml that has no override yet (ADMIN_DEV_FLAGS_ON=client)
 //   pnpm dev:stack -- --skip web           leave these out (CI serves the exported web build itself, S04)
 //   pnpm dev:stack -- --ready-file <path>  write the file once every port above accepts connections (CI waits for it)
 //   pnpm dev:stack -- --no-build           skip the Gradle build (use the jars already built)

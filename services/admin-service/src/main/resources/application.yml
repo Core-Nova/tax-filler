@@ -41,3 +41,9 @@ taxfiller:
       username: ${UMAMI_USERNAME:}
       password: ${UMAMI_PASSWORD:}
       timeout: ${UMAMI_TIMEOUT:3s}
+    # Development only (DevFlagSeedRunner, profiles dev and local; never in prod): flags switched on for everyone at start
+    # when they have no override yet. Keys, or `client` for every boolean client flag of the registry. pnpm dev:stack -- --e2e
+    # sets ADMIN_DEV_FLAGS_ON=client (scripts/lib/dev-stack-env.mjs).
+    dev-flags:
+      turn-on: ${ADMIN_DEV_FLAGS_ON:}
+      except: ${ADMIN_DEV_FLAGS_EXCEPT:}

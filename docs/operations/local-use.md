@@ -12,7 +12,15 @@ From the repository root, each in its own terminal:
    databases with it): `wsl -d Ubuntu-24.04 -- sleep infinity`
 2. The data stores (PostgreSQL, Redis, NATS, the S3 store, Mailpit): `pnpm infra:up`
 3. Every service, the BFF and the web app, with every feature switched on: `pnpm dev:stack -- --e2e`
-   (the first start builds the Kotlin services, a few minutes; `-- --e2e --no-build` reuses the last build)
+   (the first start builds the Kotlin services, a few minutes; `-- --e2e --no-build` reuses the last build).
+   `--e2e` turns on the services' flags (their `*_FLAGS_ENABLED` variables) and has admin-service switch on, for
+   everyone, every flag the web app and the BFF read from it (`client: true` in `flags/registry.yaml`: the firm
+   workspace frame, the client portal, the accountant screens, help). New client flags are covered without an edit.
+   Two stay off because they put something in front of every page: the cookie banner (`cookies.consent_banner`) and
+   the "updated terms" screen (`account.consent_gate`). A flag that already has a value in the admin panel keeps it
+   (the seed only fills in flags nobody has set; it is listed as `dev-seed` in the flag's history). The seed runs only
+   in admin-service's `dev` profile and never for the environment `prod`
+   ([services/admin-service/SKILL.md](../../services/admin-service/SKILL.md), "Development flags").
 4. Optional, the staff admin panel: `pnpm --filter @taxfiller/admin dev`
 
 Open **<http://localhost:8082>** once the web app says it is ready. Ctrl+C in the `dev:stack` terminal stops everything.
@@ -56,8 +64,8 @@ A person with no accountant signs up on a firm's public page and is taken throug
 switches on the services' flags for it (`portal.public_page`, `portal.self_signup`, `portal.questionnaire`, `portal.return_documents`,
 `portal.journey`, `portal.return_summary`, `portal.notices_page`, `billing.invoice_notice`, and `privacy.taxpayer_keys` in
 filing-service for her sealed answers) and gives identity, practice-service and work-service the development secrets of their
-machine clients. The web app and the BFF read the client flags from the admin panel, so for the screens open
-**<http://localhost:8088>**, Feature flags, and switch those `portal.*` flags on for everyone (they are off by default). Then:
+machine clients. The client flags the web app and the BFF read from admin-service (the `portal.*` screens) are switched on
+by the same `--e2e` start (step 3 above); the first start of the BFF picks them up within 30 s. Then:
 
 1. As the firm partner (an approved accountant with a firm, see Firm above), open Settings, tab Portal (<http://localhost:8082/firm/settings/portal>), card Public page: choose the services, set an
    address (slug) and open the page.
