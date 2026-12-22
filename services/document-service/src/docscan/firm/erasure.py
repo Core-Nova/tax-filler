@@ -9,7 +9,8 @@ is kept, ``erase`` deletes the bytes of every due file from the object store and
 a tombstone (``retention_repository.erase_file``), then writes one erasure run with ids and counts.
 In the run's own transaction the entity's journal imports (previews and confirmed, with their lines)
 and its account mapping are deleted too (AF41, ``journal_repository.erase_entity_journal``); their
-counts go to the log only.
+counts go to the log only. A run for the nil UUID leaves the client group's own journal data alone
+(that key is the group's, not an entity's); the group's data has no deletion path here.
 
 Refused while the entity has a legal hold (409 ``legal_hold``) or files still being taken in
 (``uploading`` or ``to_sort``: 409 ``open_files``); open work in work-service is checked by the BFF
@@ -37,8 +38,9 @@ from docscan.schemas.problems import ProblemError, not_found
 from docscan.schemas.records import if_match_version
 
 from .access import FileAccess
+from .journal_model import NIL
 from .journal_repository import erase_entity_journal
-from .retention_repository import EntityRetentionRepository, setting_of
+from .retention_repository import EntityRetentionRepository, RunStep, setting_of
 
 log = logging.getLogger("docscan.firm.erasure")
 
@@ -204,7 +206,7 @@ class EntityRetentionService:
         tally = Tally()
         for row, _ in plan.due:
             self._erase_one(principal, (firm, client, erasure_id), row, tally)
-        journal = partial(erase_entity_journal, scope=(firm, client, entity))  # AF41, same tx
+        journal = _journal_step(firm, client, entity)  # AF41, same transaction as the run
         run, removed = self.repo.add_run(firm, {
             "id": erasure_id, "client_id": client, "entity_id": entity,
             "actor_id": principal.subject, "act_id": principal.actor, "at": moment,
@@ -242,6 +244,15 @@ class EntityRetentionService:
         firm = self._firm(principal, client)
         self._setting_row(firm, client, entity)
         return {"items": [run_view(r) for r in self.repo.runs(firm, client, entity)]}
+
+
+def _journal_step(firm: str, client: str, entity: str) -> RunStep | None:
+    """The entity's journal erasure for the run's transaction. None for the nil UUID: that is the
+    journal key of the client group as a whole (``journal_model.NIL``), never an entity, so a run
+    asked for it (a file filed under the nil id) must not delete the group's journal data."""
+    if entity == NIL:
+        return None
+    return partial(erase_entity_journal, scope=(firm, client, entity))
 
 
 def _item(row: dict[str, Any], rule: Effective) -> dict[str, Any]:

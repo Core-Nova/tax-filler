@@ -446,8 +446,35 @@ once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`),
   asks for a run; this service makes no call to work-service.
 - Not built here: the entity's records in practice, work, billing and conversation (their own services), and
   idempotency replay bodies of the files' create calls (`idempotency_key`, kept until their own cleanup).
-- Tests: `tests/service/test_entity_retention.py` (journal data included), `tests/test_firmretention.py` (entity rules),
-  `tests/service/test_migrations.py` (0011).
+- **A refused run keeps everything.** `legal_hold`, `open_files` and `nothing_due` delete nothing: no file, and none of the
+  entity's journal imports or its account mapping, since the run's transaction is never opened. A hold keeping the journal is
+  intended; the journal goes only with a run that deletes files.
+- Tests: `tests/service/test_entity_retention.py` (journal data included, refused runs, the nil id), `tests/test_firmretention.py`
+  (entity rules), `tests/service/test_migrations.py` (0011).
+
+### Known gaps in firm data deletion (checked 2026-12-22)
+
+Deletion triggers in this service today: `user.deleted` and `case.deleted` (taxpayer `document` rows only, never firm
+tables); the entity run above (HTTP, a partner, one entity); the bin purge (`firm.bin_purge`, one binned file at a time); the
+journal preview expiry (`Worker.expire_journal_previews`, previews only) and `DELETE` of a preview; the expiry of client and
+firm-wide export archives. **Nothing deletes the data of a client group as a whole or of a firm**: no such route, and no
+event for it is defined in `contracts/asyncapi/events.yaml` (practice publishes `practice.client.status_changed.v1`, which
+this service does not consume; identity has no firm-closure event). So, for as long as the database lives:
+
+- the group's own files (`firm_file.entity_id` null) with their objects, versions, bank statements (`firm.bank_import`) and
+  history go only file by file (a member bins, the purge deletes 30 days later unless kind retention archives it); a file
+  never binned stays after its retention has ended;
+- the group's confirmed journal imports and lines (entity key nil) are never deleted (no route; previews still expire), and
+  its account mapping can only be emptied by a `PUT` with no rows (the header row with its version stays);
+- ids-only rows: `file_visit`, `sort_example`, `entity_retention`, `entity_erasure`, `firm_export`, the access projection.
+
+An entity run on the nil UUID erases files filed under that id but never the group's journal data (`erasure._journal_step`).
+Closing the gap needs a contract first: a group erasure here (a route the BFF calls at offboarding, or a consumer of a new
+practice-service event such as "client group erased" with firm and client ids, published after practice's own retention
+checks), and the owner's choice of the retention clock for a group's own files and confirmed journals (Accounting Act
+register periods, `[verify]`). Open for the owner as well: an entity run deletes all the entity's journal data as soon as one
+file is due, even while other files are kept or the entity is still active (journal imports have no retention clock of
+their own), and journal data of an entity with no file left to delete can never be deleted (`nothing_due`).
 
 ## E-mail attachments (AF14a, flag `firm.files`)
 
@@ -638,8 +665,9 @@ person's confirmation, booked records are never overwritten.
   that client and entity (previews and confirmed, with their lines) and its account mapping
   (`journal_repository.erase_entity_journal`); the counts (`journalImports`, `journalLines`, `accountMappings`) go to the log
   only, the stored run and its answer are unchanged. Another entity, the client group's own (nil entity key) rows and other
-  firms are untouched; there is no client-group or firm erasure in this service, so the nil-key rows have no erasure path yet.
-  A run refused (`legal_hold`, `open_files`, `nothing_due`) deletes nothing, journal data included.
+  firms are untouched, also by a run on the nil UUID; there is no client-group or firm erasure in this service, so the nil-key
+  rows have no erasure path yet (see "Known gaps in firm data deletion"). A run refused (`legal_hold`, `open_files`,
+  `nothing_due`) deletes nothing, journal data included.
 - Not built: named-program adapters (wait for sample
   files); the BFF routes and the client screen are built (apps/bff `routes/firmJournal.ts`, client `JournalImportCard`); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
   imports and mapping, which waits for a client-group erasure.

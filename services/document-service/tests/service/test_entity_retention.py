@@ -320,3 +320,47 @@ async def test_a_run_also_deletes_the_entitys_journal_imports_and_mapping(
     gone = await client.get(f"/v1/bookkeeping/account-mapping?client={CLIENT}&entity={ENTITY}",
                             headers=member())  # fmt: skip
     assert gone.json()["version"] == 0
+
+
+def _journal_on(comps) -> None:
+    for flag in (FIRM_BOOKKEEPING_BRIDGES, FIRM_JOURNAL_IMPORT):
+        comps.flags.set_rule(flag, FlagRule(everyone=True))
+
+
+async def test_a_refused_run_keeps_the_entitys_journal_data(client, on, member, partner, sample):
+    """A hold keeps everything: legal_hold, open_files and nothing_due delete no journal row."""
+    comps = on
+    _journal_on(comps)
+    await _journal_of(client, member(), ENTITY, FILE)
+    before = _journal_rows(comps, FIRM)
+    nothing = await run(client, partner, dry=False)  # the entity has no file yet
+    assert nothing.json()["code"] == "nothing_due"
+    await stored(client, member(), pdf_bytes(sample, b"h"), kind="other", year=2020)
+    held = await put_setting(client, partner, legalHold=True)
+    assert (await run(client, partner, dry=False)).json()["code"] == "legal_hold"
+    assert _journal_rows(comps, FIRM) == before
+    await client.put(url(), json={"clientId": CLIENT, "legalHold": False},
+                     headers={**partner, "If-Match": f'"{held["version"]}"'})  # fmt: skip
+    await stored(client, member(), pdf_bytes(sample, b"s"), kind=None, year=2020)
+    assert (await run(client, partner, dry=False)).json()["code"] == "open_files"
+    assert _journal_rows(comps, FIRM) == before
+
+
+async def test_a_run_for_the_nil_id_leaves_the_client_groups_journal_data(
+    client, on, member, partner, sample
+):
+    """The nil UUID is the journal key of the client group as a whole, never an entity."""
+    comps = on
+    _journal_on(comps)
+    nil = str(uuid.UUID(int=0))
+    await _journal_of(client, member(), None, FILE)
+    await _journal_of(client, member(), ENTITY, FILE)
+    before = _journal_rows(comps, FIRM)
+    f = await stored(client, member(), pdf_bytes(sample, b"n"), kind="other", year=2025,
+                     entityId=nil)  # fmt: skip
+    r = await run(client, partner, dry=False, entity=nil)
+    assert r.status_code == 201, r.text
+    assert r.json()["files"] == 1
+    assert (await client.get(f"/v1/files/{f['id']}", headers=member())).status_code == 404
+    assert _journal_rows(comps, FIRM) == before
+    assert before[("import", nil)] == 2
