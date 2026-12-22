@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { screen as dom } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HomeView } from '../src/features/portal/components/HomeView';
 import { homeOf, renderPortal, fakePortalApi, todo } from './portalFixtures';
+
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
+  useFocusEffect: () => undefined,
+}));
 
 const noop = () => undefined;
 const home = homeOf([

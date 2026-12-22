@@ -41,6 +41,7 @@ import { ReferralCard, RelatedPeopleCard } from './CrmCards';
 import { AuthoritiesCard } from './AuthoritiesCard';
 import { BridgesCard } from './BridgesCard';
 import { ClientQuestionnaire } from './ClientQuestionnaire';
+import { IndividualProposalCard } from '../../publicPageSettings';
 import { PortalAccessCard } from './PortalAccessCard';
 import { ChipButton } from './FirmParts';
 
@@ -420,6 +421,7 @@ export function ClientFile({
       <FactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <ContactsCard clientId={clientId} screen={screen} entityId={entityId} onReload={onReload} />
       <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
+      <IndividualProposalCard clientId={clientId} />
       <ClientQuestionnaire clientId={clientId} />
       <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />
       <BridgesCard clientId={clientId} entityId={entityId} />

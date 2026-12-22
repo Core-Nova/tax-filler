@@ -32,6 +32,10 @@ import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { portalMessages } from './portalMessages';
 import { portalQuestionnaireMessages } from './portalQuestionnaireMessages';
+import { publicPageMessages } from './publicPageMessages';
+import { firmPublicPageMessages } from './firmPublicPageMessages';
+import { portalJourneyMessages } from './portalJourneyMessages';
+import { portalNoticesMessages } from './portalNoticesMessages';
 import { paymentMethodMessages } from './paymentMethodMessages';
 import { brandingMessages } from './brandingMessages';
 import { recordMessages } from './recordMessages';
@@ -308,6 +312,10 @@ const core = {
     ...jobRequestMessages.bg,
     ...portalMessages.bg,
     ...portalQuestionnaireMessages.bg,
+    ...publicPageMessages.bg,
+    ...firmPublicPageMessages.bg,
+    ...portalJourneyMessages.bg,
+    ...portalNoticesMessages.bg,
     ...paymentMethodMessages.bg,
     ...brandingMessages.bg,
     ...workspaceMessages.bg,
@@ -579,6 +587,10 @@ const core = {
     ...jobRequestMessages.en,
     ...portalMessages.en,
     ...portalQuestionnaireMessages.en,
+    ...publicPageMessages.en,
+    ...firmPublicPageMessages.en,
+    ...portalJourneyMessages.en,
+    ...portalNoticesMessages.en,
     ...paymentMethodMessages.en,
     ...brandingMessages.en,
     ...workspaceMessages.en,

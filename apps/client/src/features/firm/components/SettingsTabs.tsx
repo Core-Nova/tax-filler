@@ -20,6 +20,7 @@ import { FirstReplyCard } from './FirstReplySetting';
 import { SettingsCard } from './MoreView';
 import { StatementMatchingSetting } from './StatementMatchingSetting';
 import { PortalBrandingCard } from './PortalBrandingCard';
+import { PublicPageCard } from '../../publicPageSettings';
 import { TimeSettingsCard } from './TimeSettingsCard';
 
 /** A card with a sentence and links to the existing screens that hold the thing (a tab with no settings of its own). */
@@ -141,6 +142,7 @@ function Portal() {
   return (
     <>
       <PortalBrandingCard />
+      <PublicPageCard />
       <PointerCard
         testID="settings-security"
         note={copyOf('firm.area.settings.securityNote')}

@@ -3,6 +3,7 @@ import { useWindowDimensions } from 'react-native';
 import { SecondaryButton } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { FirmFrame } from '../../firm/components/FirmParts';
+import { NoticesEntry } from '../../portalNotices';
 import { MoreLegalLinks } from '../../legal/components/MoreLegalLinks';
 
 /**
@@ -29,6 +30,7 @@ export function PortalMoreScreen() {
           router.push('/portal/account');
         }}
       />
+      <NoticesEntry />
       <MoreLegalLinks width={width} />
     </FirmFrame>
   );

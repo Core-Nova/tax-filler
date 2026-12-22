@@ -15,6 +15,8 @@ export const REFERRAL_SOURCES = [
   'event',
   'advertising',
   'other',
+  // AF56: set by the server for a person who signed up on the firm's public page
+  'self_signup',
 ] as const;
 
 export const RELATIONS = [

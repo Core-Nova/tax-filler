@@ -1,14 +1,16 @@
+import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { Area } from '../../../components/buttons';
 import { Card, PrimaryButton, Text } from '../../../components/ui';
+import { toHref } from '../../../platform';
 import { useColors, useI18n } from '../../../providers';
 import { breakpoints, space } from '../../../theme/tokens';
 import { StatusChip } from '../../records/components/PanelParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { ChipButton, PartialNote } from '../../firm/components/FirmParts';
 import { formatDate } from '../../../i18n/dates';
-import { homeParts, monthLabel, partialOf, targetOf } from '../model/todos';
+import { homeParts, monthLabel, partialOf, targetOf, type TodoTarget } from '../model/todos';
 import type { PortalHome, PortalTodo } from '../model/types';
 import { ComingSoon } from './PortalParts';
 
@@ -29,11 +31,27 @@ type TodoProps = Omit<Props, 'home' | 'onRetry' | 'width'> & {
   primary?: boolean;
 };
 
+type Handlers = Pick<Props, 'onPay' | 'onUpload' | 'onApprove'>;
+
+/** The handler of a to-do's target; the questionnaire (AF57) opens its own screen. */
+function actionOf(
+  target: Exclude<TodoTarget, 'later'>,
+  h: Handlers,
+  openQuestionnaire: () => void,
+) {
+  if (target === 'questionnaire') return openQuestionnaire;
+  if (target === 'invoice') return h.onPay;
+  return target === 'documents' ? h.onUpload : h.onApprove;
+}
+
 function TodoAction({ todo, busy, primary, onPay, onUpload, onApprove }: TodoProps) {
   const copyOf = useCopy();
+  const router = useRouter();
   const target = targetOf(todo);
   if (target === 'later') return <ComingSoon name={todo.kind} />;
-  const action = target === 'invoice' ? onPay : target === 'documents' ? onUpload : onApprove;
+  const action = actionOf(target, { onPay, onUpload, onApprove }, () => {
+    router.push(toHref('/portal/return/questionnaire'));
+  });
   const common = {
     testID: `todo-action-${todo.id}`,
     label: copyOf(`portal.todo.action.${todo.kind}`),

@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { useI18n } from '../../../providers';
 import { BookingHomeCard } from '../../booking/components/BookingHomeCard';
 import { QuestionnaireHomeCard } from '../../clientQuestionnaire/components/QuestionnaireHomeCard';
+import { JourneyOrHome } from '../../journey/components/JourneyHome';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
@@ -40,18 +41,22 @@ export function HomeScreen() {
 
   return (
     <FirmFrame title={copyOf('portal.tab.home')}>
-      <PortalGate load={state} name="home" onRetry={reload}>
-        {(home) => (
-          <HomeView
-            home={home}
-            busy={busy}
-            onRetry={reload}
-            onPay={(todo) => router.push(toHref(`/portal/invoices/${todo.id}`))}
-            onUpload={() => router.push('/portal/documents')}
-            onApprove={(todo) => void approve(todo)}
-          />
-        )}
-      </PortalGate>
+      <JourneyOrHome
+        fallback={
+          <PortalGate load={state} name="home" onRetry={reload}>
+            {(home) => (
+              <HomeView
+                home={home}
+                busy={busy}
+                onRetry={reload}
+                onPay={(todo) => router.push(toHref(`/portal/invoices/${todo.id}`))}
+                onUpload={() => router.push('/portal/documents')}
+                onApprove={(todo) => void approve(todo)}
+              />
+            )}
+          </PortalGate>
+        }
+      />
       <QuestionnaireHomeCard />
       <BookingHomeCard />
       <FeedbackCard />

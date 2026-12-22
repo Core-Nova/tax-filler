@@ -1,16 +1,18 @@
 import type { PortalHome, PortalTodo } from './types';
 
 /** Where tapping a to-do leads. */
-export type TodoTarget = 'invoice' | 'documents' | 'approve' | 'later';
+export type TodoTarget = 'invoice' | 'documents' | 'approve' | 'questionnaire' | 'later';
 
 const TARGETS: Record<PortalTodo['kind'], TodoTarget> = {
   pay: 'invoice',
   request_item: 'documents',
   approve: 'approve',
+  questionnaire: 'questionnaire',
   sign: 'later',
   poa: 'later',
   meeting: 'later',
   invitation: 'later',
+  document_later: 'later',
 };
 
 export const targetOf = (todo: PortalTodo): TodoTarget => TARGETS[todo.kind];

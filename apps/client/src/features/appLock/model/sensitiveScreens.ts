@@ -35,6 +35,7 @@ export const OPEN_SEGMENTS = [
   'legal', // terms and privacy text
   'join-firm',
   'join-portal',
+  'firms', // a firm's public page and sign-up: public, no personal data
   'reset-password',
   'sign-up',
   'support',

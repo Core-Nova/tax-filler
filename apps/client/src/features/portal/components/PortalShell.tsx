@@ -44,6 +44,9 @@ const HIDDEN_TABS = [
   ['booking', 'portal.booking.title'],
   // AF57: the questionnaire and its review, opened from Home
   ['return', 'portal.q.title'],
+  // AF59: powers of attorney to sign; AF61: the notifications page
+  ['poas', 'portal.poa.title'],
+  ['notifications', 'portal.notices.title'],
 ] as const;
 
 function tabOptions(tab: { name: PortalTabName }, wide: boolean, unread: number, title: string) {
