@@ -131,6 +131,13 @@ export interface RequestExtra {
   language?: string;
   /** Replaces `application/json` as the body type (a merge patch is `application/merge-patch+json`). */
   contentType?: string;
+  /** The body is a `Blob` or text sent as it is, not as JSON (a CSV file, AF41); `contentType` says what it is. */
+  raw?: boolean;
+}
+
+/** The request body: JSON, or the `Blob` or text as it is for a raw upload (a CSV file). */
+function bodyOf(body: unknown, raw: boolean | undefined): BodyInit {
+  return raw ? (body as Blob) : JSON.stringify(body);
 }
 
 export class Api {
@@ -766,7 +773,7 @@ export class Api {
         headers,
         // the phone app sends its token, never a cookie
         credentials: this.options.bearer ? 'omit' : 'include',
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: bodyOf(body, extra?.raw) } : {}),
         ...(abort ? { signal: abort.signal } : {}),
       });
       if (res.status === 426) this.options.onUpdateRequired?.();

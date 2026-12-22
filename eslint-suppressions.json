@@ -2279,11 +2279,6 @@
       "count": 1
     }
   },
-  "apps/client/src/app/firm/clients/[id].tsx": {
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 1
-    }
-  },
   "apps/client/src/app/firm/documents.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
@@ -3732,15 +3727,7 @@
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
-      "count": 5
-    }
-  },
-  "apps/client/src/features/firm/components/ClientOverviewScreen.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
-    },
-    "sonarjs/prefer-read-only-props": {
-      "count": 3
+      "count": 4
     }
   },
   "apps/client/src/features/firm/components/ClientOverviewView.tsx": {
@@ -3838,7 +3825,7 @@
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/client/src/features/firm/components/EngagementForms.tsx": {

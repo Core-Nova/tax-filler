@@ -1404,6 +1404,19 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
   the answer shows the phase or the missing facts or the source candidates and, whenever a date is unconfirmed, the
   `[verify]` caveat text ("check nra.bg"), plus "engineering reference, not legal advice". Facts are typed per check and
   never stored. Text: `i18n/bookkeepingBridgeMessages.ts`; model: `model/bridges.ts`. Tests: `test/bookkeepingBridges.test.tsx`.
+- Journal import (AF41, client flag `firm.journal_import`, default off; document-service still decides per firm): on the
+  Documents tab of the client file, next to `BridgesCard`, `JournalImportCard` (absent while the flag is off) with a help
+  line naming the layout `taxfiller.journal.v1` and its columns. `JournalMapping` is the account mapping of the chosen
+  entity as an editable table (source account, target account, optional note; add and remove rows; saved with the version
+  read as `If-Match`; a 409 `record_changed` shows "changed by someone else" and reads the mapping again). The web file
+  picker takes a CSV (checked on the device: `.csv`, not empty, at most 5 MB) and `HttpFirmApi.previewJournalImport` sends
+  its bytes as `text/csv` (`Api.request` option `raw`, the one change in `api/client.ts`). `JournalPreview` shows counts,
+  totals per currency as the decimal strings the service sent (never parsed to a number), period and the unmapped accounts,
+  with "Add them to the table"; Confirm is disabled while accounts are unmapped and asks first (it cannot be undone);
+  Discard asks too. Each refusal code has one sentence (`journalNoticeKey`); a refused file lists its first issues (row,
+  column, code, never cell text). `JournalList` (earlier imports, newest first, status and date, paged) and `JournalLines`
+  (paged). Saving the mapping does not change an open preview: preview the file again. Text: `i18n/journalImportMessages.ts`;
+  model: `model/journal.ts`; calls: `hooks/useJournalCalls.ts`. Tests: `test/journalImport.test.tsx`, `test/journalImportApi.test.ts`.
 - Entity size class (AF41): the entity's record form (`model/recordFields.ts`) has "Size class" (an enum with an empty
   "Not set" choice, which clears it) and "Size class as of" (the balance-sheet date); practice-service refuses one without
   the other or a future date. `ClientFile` passes `BridgesCard` the stored class of the chosen entity, or of the only one

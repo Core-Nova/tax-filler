@@ -21,6 +21,7 @@ import { attachAmlEvidence } from '../services/amlEvidence.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { registerFirmBridgeRoutes } from './firmBridges.js';
+import { registerFirmJournalRoutes } from './firmJournal.js';
 import { registerFirmStatementMatchingRoutes } from './firmStatementMatching.js';
 import { registerFirmStoreRoutes } from './firmStore.js';
 import { invalid, problem } from './problem.js';
@@ -64,6 +65,7 @@ export function registerFirmPartRoutes(app: FastifyInstance, records: RecordProx
   registerFileAndTimeRoutes(app, records);
   registerFirmStoreRoutes(app, records);
   registerFirmBridgeRoutes(app, records);
+  registerFirmJournalRoutes(app, records);
   registerFirmStatementMatchingRoutes(app, records);
   registerAmlRoutes(app, records);
   registerInvoiceRoutes(app, records);

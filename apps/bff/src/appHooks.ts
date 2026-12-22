@@ -172,6 +172,10 @@ export function registerErrorHandlers(app: FastifyInstance, errorReporter: Error
     // a downstream call that was not caught by its route: the BFF is fine, the service did not answer
     if (isDownstreamFailure(err)) return upstreamFailure(req, reply, err);
     const status = (err as { statusCode?: number }).statusCode;
+    // AF41: a CSV body past the limit, or a body type no route reads
+    if (status === 413) return problem(req, reply, 413, 'file_too_large', 'The file is too large');
+    if (status === 415)
+      return problem(req, reply, 415, 'unsupported_content_type', 'The file type is not supported');
     if (status && status >= 400 && status < 500) {
       return problem(req, reply, status, 'malformed_request', 'The request could not be read');
     }

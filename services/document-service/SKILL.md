@@ -640,8 +640,8 @@ person's confirmation, booked records are never overwritten.
   only, the stored run and its answer are unchanged. Another entity, the client group's own (nil entity key) rows and other
   firms are untouched; there is no client-group or firm erasure in this service, so the nil-key rows have no erasure path yet.
   A run refused (`legal_hold`, `open_files`, `nothing_due`) deletes nothing, journal data included.
-- Not built: BFF routes and a client screen for the journal import (a later slice); named-program adapters (wait for sample
-  files); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
+- Not built: named-program adapters (wait for sample
+  files); the BFF routes and the client screen are built (apps/bff `routes/firmJournal.ts`, client `JournalImportCard`); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
   imports and mapping, which waits for a client-group erasure.
 
 ## Broker CSV (K19, parser only)

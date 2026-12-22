@@ -106,6 +106,13 @@ export const FLAG_DEFINITIONS = {
       "document-service exports bank statements and a client's documents index as neutral CSV for bookkeeping programs and checks which NRA SAF-T phase applies to an entity",
     removeBy: '2027-12-31',
   },
+  'firm.journal_import': {
+    default: false,
+    owner: 'firm',
+    description:
+      'document-service imports journal entries from a neutral CSV file with a per-client account mapping, after a member confirms a preview',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

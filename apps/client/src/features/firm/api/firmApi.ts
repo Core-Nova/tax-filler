@@ -43,6 +43,13 @@ import type {
 import type { FeeLetter } from '../../feeLetter';
 import type { AmlDocumentKind } from '../model/confidential';
 import type { FirmExport } from '../model/firmExport';
+import type {
+  AccountMapping,
+  AccountMappingRow,
+  JournalImport,
+  JournalImportPage,
+  JournalLinePage,
+} from '../model/journal';
 import type { FilingAuthority } from '../model/authorities';
 import type {
   CalendarMeeting,
@@ -234,6 +241,29 @@ export interface FirmApi {
   ): Promise<{ blob: Blob; fileName: string }>;
   /** The SAF-T readiness of an entity from facts the member enters (`POST /bookkeeping/saft-readiness`, AF41). */
   saftReadiness(body: SaftReadinessRequest): Promise<SaftReadiness>;
+  /** The account mapping of a client (and entity; AF41, flag `firm.journal_import`: 404 while off). `version` 0 while none. */
+  accountMapping(clientId: string, entityId?: string): Promise<AccountMapping>;
+  /** Replaces the mapping's rows; `version` is the one read (0 or none: a first mapping). 409 `record_changed` when stale. */
+  saveAccountMapping(
+    clientId: string,
+    entityId: string | undefined,
+    rows: AccountMappingRow[],
+    version: number,
+  ): Promise<AccountMapping>;
+  /** Sends a journal CSV as it is and stores a preview (`POST /bookkeeping/journal-imports`); nothing is booked yet. */
+  previewJournalImport(
+    clientId: string,
+    entityId: string | undefined,
+    file: Blob,
+  ): Promise<JournalImport>;
+  /** The imports of a client (and entity), newest first. */
+  journalImports(clientId: string, entityId?: string, cursor?: string): Promise<JournalImportPage>;
+  /** One page of an import's lines in file order. */
+  journalLines(importId: string, cursor?: string): Promise<JournalLinePage>;
+  /** Books a preview with the mapping; it never changes afterwards. */
+  confirmJournalImport(importId: string): Promise<JournalImport>;
+  /** Deletes a preview (a confirmed import is 409 `import_confirmed`). */
+  discardJournalImport(importId: string): Promise<undefined>;
   /** The client group of the firm's own bank statements (`GET /statement-matching/settings`, AF41d, flag `billing.statement_matching`). */
   statementMatchingSettings(): Promise<StatementMatchingSettings>;
   /** Names that client group, or none (`PUT /statement-matching/settings`, `firm.manage`). */
@@ -362,6 +392,13 @@ const BASE = '/api/firm/v1';
 const MERGE_PATCH = 'application/merge-patch+json';
 
 const seg = encodeURIComponent;
+
+/** The `client` and optional `entity` query of the journal routes. */
+function scopeOf(clientId: string, entityId: string | undefined): string {
+  const query = new URLSearchParams({ client: clientId });
+  if (entityId) query.set('entity', entityId);
+  return query.toString();
+}
 
 function queryOf(params: ListParams): string {
   const query = new URLSearchParams();
@@ -759,6 +796,70 @@ export class HttpFirmApi implements FirmApi {
     return this.api.request<SaftReadiness>('POST', `${BASE}/bookkeeping/saft-readiness`, body, {
       language: this.language(),
     });
+  }
+
+  accountMapping(clientId: string, entityId?: string) {
+    return this.read<AccountMapping>(`/bookkeeping/account-mapping?${scopeOf(clientId, entityId)}`);
+  }
+
+  saveAccountMapping(
+    clientId: string,
+    entityId: string | undefined,
+    rows: AccountMappingRow[],
+    version: number,
+  ) {
+    return this.api.request<AccountMapping>(
+      'PUT',
+      `${BASE}/bookkeeping/account-mapping?${scopeOf(clientId, entityId)}`,
+      { rows },
+      { language: this.language(), ...(version > 0 ? { ifMatch: `"${String(version)}"` } : {}) },
+    );
+  }
+
+  previewJournalImport(clientId: string, entityId: string | undefined, file: Blob) {
+    return this.api.request<JournalImport>(
+      'POST',
+      `${BASE}/bookkeeping/journal-imports?${scopeOf(clientId, entityId)}`,
+      file,
+      {
+        language: this.language(),
+        contentType: 'text/csv',
+        raw: true,
+        retries: 0,
+        timeoutMs: 40_000,
+      },
+    );
+  }
+
+  journalImports(clientId: string, entityId?: string, cursor?: string) {
+    const query = new URLSearchParams(scopeOf(clientId, entityId));
+    if (cursor) query.set('cursor', cursor);
+    return this.read<JournalImportPage>(`/bookkeeping/journal-imports?${query}`);
+  }
+
+  journalLines(importId: string, cursor?: string) {
+    const query = cursor ? `?cursor=${seg(cursor)}` : '';
+    return this.read<JournalLinePage>(
+      `/bookkeeping/journal-imports/${seg(importId)}/lines${query}`,
+    );
+  }
+
+  confirmJournalImport(importId: string) {
+    return this.api.request<JournalImport>(
+      'POST',
+      `${BASE}/bookkeeping/journal-imports/${seg(importId)}/confirm`,
+      undefined,
+      { language: this.language(), retries: 0 },
+    );
+  }
+
+  discardJournalImport(importId: string) {
+    return this.api.request<undefined>(
+      'DELETE',
+      `${BASE}/bookkeeping/journal-imports/${seg(importId)}`,
+      undefined,
+      { language: this.language() },
+    );
   }
 
   statementMatchingSettings() {

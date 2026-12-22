@@ -8,6 +8,8 @@ export interface JsonCall {
   /** Path with its query string, already encoded. */
   path: string;
   body?: unknown;
+  /** Bytes sent as they are instead of `body` (the `content-type` header says what they are). */
+  raw?: Buffer;
   /** Deadline of the whole call, retries included; the service's configured limit or the default without it. */
   timeoutMs?: number;
   /** Extra request headers such as `if-match`, `idempotency-key` or a `content-type` other than JSON. */
@@ -35,6 +37,7 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
     {
       method: call.method,
       headers,
+      ...(call.raw ? { body: call.raw } : {}),
       ...(call.body !== undefined ? { body: JSON.stringify(call.body) } : {}),
     },
     call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {},

@@ -985,6 +985,16 @@ Tests: `entityRetention.test.ts`.
   strings) and drops other query parameters. CSV answers are sent as attachments with `Cache-Control: private, no-store`;
   the `X-Export-Layout` header is not forwarded (the layout is in the file's header row). Nothing of a statement or of the
   facts is logged. Contract: `contracts/openapi/bff-firm.yaml`. Tests: `test/firmBridges.test.ts`.
+- Journal import (AF41, `routes/firmJournal.ts`, `services/firmJournal.ts`, flag `firm.journal_import` decided by
+  document-service: 404 while off): `GET`/`PUT /bookkeeping/account-mapping?client=&entity=` (the `ETag` goes back as it
+  came; `If-Match` is optional on a first save and passed on as read, a 409 `record_changed` with `currentVersion` or 428
+  comes back unchanged), `POST`/`GET /bookkeeping/journal-imports`, `GET`/`DELETE .../{importId}`, `GET .../lines`
+  (limit up to 500) and `POST .../confirm`. The upload is the raw `text/csv` body: a `text/csv` content-type parser reads
+  it as bytes (`RecordCall.raw`, sent as it came; the BFF never parses or logs it), at most 5 MiB (413 `file_too_large`
+  before any call, also set in `appHooks.ts`), another type is 415 `unsupported_content_type`. The preview call has a 30 s
+  deadline. 409 codes (`mapping_changed`, `mapping_incomplete` with `unmappedAccounts`, `already_confirmed`,
+  `already_imported`, `import_confirmed`), 422 `journal_invalid` with `issues` and every 404 are the service's, unchanged.
+  Tests: `test/firmJournal.test.ts`.
 - The entity's size class and its date (`sizeClass`, `sizeClassAsOf`, practice `EntityData`, AF41) need no BFF code: the
   record routes pass an entity's `data` to practice-service and back as it is, refusals included
   (`test/firmRecords.test.ts`, "an entity size class").

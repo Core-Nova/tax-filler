@@ -8,6 +8,7 @@ import { areaTabsMessages } from './areaTabsMessages';
 import { clientTabsMessages } from './clientTabsMessages';
 import { authorityMessages } from './authorityMessages';
 import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
+import { journalImportMessages } from './journalImportMessages';
 import { statementMatchingMessages } from './statementMatchingMessages';
 import { crmMessages } from './crmMessages';
 import { onboardingMessages } from './onboardingMessages';
@@ -44,6 +45,7 @@ export const firmTables = {
     ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
     ...bookkeepingBridgeMessages.bg,
+    ...journalImportMessages.bg,
     ...statementMatchingMessages.bg,
     ...firmTimerMessages.bg,
     ...workspaceFrameMessages.bg,
@@ -73,6 +75,7 @@ export const firmTables = {
     ...firmMailMessages.en,
     ...firmStoreMessages.en,
     ...bookkeepingBridgeMessages.en,
+    ...journalImportMessages.en,
     ...statementMatchingMessages.en,
     ...firmTimerMessages.en,
     ...workspaceFrameMessages.en,

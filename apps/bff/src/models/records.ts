@@ -94,6 +94,8 @@ export interface RecordCall {
   /** `/v1/<type>...` with its query string, already encoded. */
   path: string;
   body?: unknown;
+  /** A body sent as it came (a CSV file, AF41); the call's `content-type` header names it. Never parsed or logged. */
+  raw?: Buffer;
   headers: Record<string, string>;
   /** Deadline of the call (composed screens: 2 s); the default of `callJson` otherwise. */
   timeoutMs?: number;

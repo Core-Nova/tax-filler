@@ -446,3 +446,39 @@ export const SaftReadinessBody = z
     asOf: IsoDate.optional(),
   })
   .strict();
+
+const AccountCode = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$/);
+
+/** AF41: the client group and optional entity a mapping or a journal import belongs to. */
+export const JournalScopeQuery = z.object({ client: Uuid, entity: Uuid.optional() });
+
+/** AF41: one page of the imports of a client (keyset cursor, at most 100). */
+export const JournalListQuery = JournalScopeQuery.extend({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+/** AF41: one page of an import's lines (at most 500). */
+export const JournalLinesQuery = z.object({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+export const JournalImportParams = z.object({ importId: Uuid });
+
+/** AF41: the rows of an account mapping; document-service checks the codes and duplicates (400 with its codes). */
+export const AccountMappingBody = z
+  .object({
+    rows: z
+      .array(
+        z
+          .object({
+            sourceAccount: AccountCode,
+            targetAccount: AccountCode,
+            label: z.string().max(100).nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(2000),
+  })
+  .strict();

@@ -24,6 +24,7 @@ export class HttpRecordUpstream implements RecordUpstream {
       method: call.method,
       path: call.path,
       body: call.body,
+      ...(call.raw ? { raw: call.raw } : {}),
       headers: call.headers,
       ...(call.timeoutMs ? { timeoutMs: call.timeoutMs } : {}),
     });

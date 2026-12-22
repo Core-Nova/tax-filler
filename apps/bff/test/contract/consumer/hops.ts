@@ -50,6 +50,12 @@ function wireHeaders(call: RecordCall): Record<string, string> {
 const relayed = (issue: string) =>
   issue.startsWith('request body:') || issue.startsWith('required header');
 
+/** The request body as the wire carries it: a raw upload as text, JSON otherwise, none when there is none. */
+function bodyText(call: RecordCall): string | undefined {
+  if (call.raw) return call.raw.toString('utf8');
+  return call.body === undefined ? undefined : JSON.stringify(call.body);
+}
+
 /** The findings of one call and its explicit answer, as stable keys. */
 export function hopFindings(
   service: string,
@@ -58,7 +64,7 @@ export function hopFindings(
 ): string[] {
   const contract = contractFile(contractOf(service));
   const url = new URL(call.path, 'http://service.invalid');
-  const body = call.body === undefined ? undefined : JSON.stringify(call.body);
+  const body = bodyText(call);
   const { operation, issues } = contract.requestIssues({
     method: call.method,
     url,
