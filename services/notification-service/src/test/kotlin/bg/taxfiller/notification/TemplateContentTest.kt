@@ -32,6 +32,7 @@ class TemplateContentTest {
                 "break_glass_opened",
                 "firm_invitation",
                 "portal_invitation",
+                "firm_join_existing",
                 "email_change_confirm",
                 "email_changed_notice",
                 "new_sign_in",

@@ -216,6 +216,38 @@ class CatalogueTest {
     }
 
     @Test
+    fun `every key the journey's senders use renders in both languages with no name, amount or placeholder (AF61)`() {
+        // practice-service, work-service and filing-service senders, and the approval request of the return
+        val keys =
+            listOf(
+                "practice.lead.self_signup",
+                "practice.proposal.to_sign",
+                "work.request.item_rejected",
+                "work.request.missing",
+                "work.request.item_available",
+                "work.return.filed",
+                "case.tax_to_pay",
+                "case.refund_due",
+                "case.approval_requested",
+            )
+        val renderer = NoticeRenderer()
+        keys.forEach { key ->
+            val entry = catalogue.find(key)!!
+            TemplateLocale.entries.forEach { locale ->
+                val out = renderer.render(catalogue, entry, locale, emptyMap())
+                listOf(out.title, out.body).forEach { text ->
+                    text.isNotBlank() shouldBe true
+                    text shouldNotContain "{"
+                    text shouldNotContain "@"
+                }
+            }
+        }
+        catalogue.find("practice.not_a_key") shouldBe null
+        catalogue.find("case.tax_to_pay")!!.audience shouldBe Audience.ACCOUNT
+        catalogue.find("case.approval_requested")!!.audience shouldBe Audience.ACCOUNT
+    }
+
+    @Test
     fun `a member key is never offered to a portal audience, so a contact or an account never sees the compliance keys`() {
         val portal = catalogue.entries.values.filter { it.audience != Audience.MEMBER }
         portal.none { it.key.startsWith("compliance.") || it.restricted } shouldBe true

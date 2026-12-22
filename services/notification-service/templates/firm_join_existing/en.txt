@@ -1,0 +1,7 @@
+Hello,
+
+this address already has an account on Tax Filler. Someone, most likely you, signed up through an accountancy firm's page. Sign in to your existing account to join the firm. Nothing in your account was changed:
+
+{{link}}
+
+If this was not you, ignore this message.
