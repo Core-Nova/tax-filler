@@ -80,7 +80,7 @@ const partner = me({ permissions: ['firm.read', 'firm.manage', 'invoice.read'] }
 
 describe('tab addresses (AF49)', () => {
   it('each tab has an address, and only the listed names resolve', () => {
-    expect(AREA_TABS.settings).toHaveLength(7);
+    expect(AREA_TABS.settings).toHaveLength(8);
     expect(AREA_TABS.billing).toEqual(['invoices', 'unbilled', 'matches', 'rules']);
     expect(tabHref('settings', 'portal')).toBe('/firm/settings/portal');
     expect(parseTab('billing', 'rules')).toBe('rules');

@@ -858,6 +858,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm roles and what each allows, grouped (the roles screen)
+         * @description Built by the BFF from the permission catalogue (`firmRoles` of contracts/permissions/catalogue.yaml); no
+         *     service is called and nothing of the firm is read, so every member may see it. Labels follow
+         *     `Accept-Language`. A member's roles are changed with `PATCH /api/firm/v1/members/{id}` and `{"roles": [...]}`
+         *     (identity-service: `firm.members.manage`, at least one known role, 409 `last_partner` when the firm would be
+         *     left without an active partner).
+         */
+        get: operations["getFirmRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/jobs/{id}/checklist": {
         parameters: {
             query?: never;
@@ -4484,7 +4508,7 @@ export interface components {
             case: components["schemas"]["PortalReturnCase"];
             /** @description `InterviewStep` of tax-engine.yaml, unchanged */
             step: Record<string, unknown>;
-            /** @description The stored answer of the question shown */
+            /** @description The stored answer of the question shown, else null */
             currentValue?: unknown;
             /** @description Stored answers by question key */
             answers: Record<string, unknown>;
@@ -4708,7 +4732,7 @@ export interface components {
             where?: components["schemas"]["QuestionnaireLocalText"];
             /**
              * Format: date
-             * @description From when the document exists (the pack's day
+             * @description From when the document exists (the pack's day, or her `later` day)
              */
             availableFrom?: string;
             /** @description Her note with `dont_have` */
@@ -5099,6 +5123,40 @@ export interface components {
             /** @description The active firm from identity-service; absent when identity did not answer in time (then `partial` is `[firm]`) */
             firm?: components["schemas"]["Firm"];
             partial?: components["schemas"]["Partial"];
+        };
+        /**
+         * @description Rows are permission groups, columns roles. `coverage` per role and group: `all` when the role holds every
+         *     permission of the group, `some` for part of it, `none` for nothing. `canChange` is whether the caller's own
+         *     roles hold `firm.members.manage` (identity-service still decides).
+         */
+        FirmRoleMatrix: {
+            canChange: boolean;
+            roles: components["schemas"]["FirmRoleColumn"][];
+            groups: components["schemas"]["FirmPermissionGroup"][];
+        };
+        FirmRoleColumn: {
+            /** @example accountant */
+            key: string;
+            /** @example Accountant */
+            label: string;
+            description: string;
+            permissions: string[];
+            /** @description Group key to `all`, `some` or `none` */
+            coverage: {
+                [key: string]: "all" | "some" | "none";
+            };
+        };
+        FirmPermissionGroup: {
+            /** @example invoices */
+            key: string;
+            /** @example Invoices */
+            label: string;
+            permissions: {
+                /** @example invoice.issue */
+                key: string;
+                /** @example Issue invoices and reminders */
+                label: string;
+            }[];
         };
         /** @enum {string} */
         TodoKind: "sign" | "approve" | "poa" | "meeting" | "request_item" | "pay" | "invitation" | "questionnaire" | "document_later";
@@ -7473,6 +7531,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roles, permission groups and which role holds which */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmRoleMatrix"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
     getJobChecklist: {

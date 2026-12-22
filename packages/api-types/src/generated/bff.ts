@@ -6626,7 +6626,10 @@ export interface operations {
     };
     login: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The app's language, passed on to the authorize request as OIDC `ui_locales` so the sign-in page opens in it. A value other than `bg` or `en` is left out (the sign-in page then follows Accept-Language). */
+                ui_locales?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

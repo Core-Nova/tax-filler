@@ -21,6 +21,7 @@ import { FirstReplyCard } from './FirstReplySetting';
 import { SettingsCard } from './MoreView';
 import { StatementMatchingSetting } from './StatementMatchingSetting';
 import { PortalBrandingCard } from './PortalBrandingCard';
+import { RolesTab } from './RolesTab';
 import { PublicPageCard } from '../../publicPageSettings';
 import { TimeSettingsCard } from './TimeSettingsCard';
 
@@ -163,6 +164,7 @@ function Portal() {
 const BODIES: Record<SettingsTab, () => ReactNode> = {
   profile: () => <Profile />,
   team: () => <Team />,
+  roles: () => <RolesTab />,
   timesheets: () => <Timesheets />,
   inboxes: () => (
     <>
@@ -175,6 +177,9 @@ const BODIES: Record<SettingsTab, () => ReactNode> = {
   portal: () => <Portal />,
 };
 
+/** Tabs every member may open (read only for those who do not manage the firm): the roles matrix. */
+const OPEN_TO_EVERY_MEMBER: ReadonlySet<SettingsTab> = new Set<SettingsTab>(['roles']);
+
 /**
  * One tab of the firm settings, at `/firm/settings/<tab>` (AF49). Settings are for those who manage the firm; anyone
  * else is told so. Every tab shows the cards the client already has; where there is no setting yet (portal security)
@@ -185,7 +190,7 @@ export function SettingsTabScreen({ tab }: { tab: SettingsTab }) {
   const copyOf = useCopy();
   return (
     <AreaPage area="settings" tab={tab}>
-      {canSeeSettings(me) ? (
+      {canSeeSettings(me) || OPEN_TO_EVERY_MEMBER.has(tab) ? (
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}

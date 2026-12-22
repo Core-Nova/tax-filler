@@ -17,6 +17,7 @@ import {
   type ScreenOutcome,
 } from '../services/firmScreens.js';
 import type { RecordProxy } from '../services/records.js';
+import { roleMatrix } from '../services/firmRoles.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
 import { registerFirmChatRoutes } from './firmChat.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
@@ -138,6 +139,12 @@ function registerAccountRoutes(app: FastifyInstance, { account }: FirmDeps) {
     const caller = callerOf(req);
     const csrf = req.auth?.via === 'cookie' ? req.auth.session?.csrfToken : undefined;
     return sendScreen(req, reply, await account.me(caller.token, caller.claims, csrf));
+  });
+
+  // the roles screen: what each firm role allows, from the catalogue alone (no service call)
+  app.get('/api/firm/v1/roles', async (req, reply) => {
+    const caller = callerOf(req);
+    return reply.code(200).send(roleMatrix(caller.claims.roles, caller.language));
   });
 
   app.get('/api/firm/v1/firm', async (req, reply) =>

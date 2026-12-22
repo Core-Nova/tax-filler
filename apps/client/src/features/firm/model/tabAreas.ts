@@ -5,7 +5,16 @@ import { invoiceRow } from './billing';
 export type Area = 'settings' | 'billing';
 
 export const AREA_TABS = {
-  settings: ['profile', 'team', 'timesheets', 'inboxes', 'notifications', 'automations', 'portal'],
+  settings: [
+    'profile',
+    'team',
+    'roles',
+    'timesheets',
+    'inboxes',
+    'notifications',
+    'automations',
+    'portal',
+  ],
   billing: ['invoices', 'unbilled', 'matches', 'rules'],
 } as const satisfies Record<Area, readonly string[]>;
 

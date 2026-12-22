@@ -1,9 +1,12 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { toHref } from '../../../platform';
+import { tabHref } from '../model/tabAreas';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import {
@@ -361,6 +364,7 @@ export function TeamScreen({ onOpen }: { onOpen: (type: string, id: string) => v
   const colors = useColors();
   const { me } = useFirm();
   const manage = canManageMembers(me);
+  const router = useRouter();
   const members = useRecords('members', { limit: 100 });
   const invites = useRecords('invites', { limit: 100 });
   const absences = useRecords('absences', { limit: 100 });
@@ -416,6 +420,14 @@ export function TeamScreen({ onOpen }: { onOpen: (type: string, id: string) => v
             />
           ))}
           <CallNoticeLine notice={calls.notice} onReload={reload} />
+          <LinkButton
+            align="flex-start"
+            testID="team-roles-open"
+            label={copyOf('firm.team.rolesOpen')}
+            onPress={() => {
+              router.push(toHref(tabHref('settings', 'roles')));
+            }}
+          />
         </Section>
         {manage ? <InvitesSection load={invites} writes={inviteWrites} calls={calls} /> : null}
         <AbsencesSection

@@ -13,6 +13,7 @@ import type {
   FirmComment,
   FirmCommentPage,
   FirmMe,
+  FirmRoleMatrix,
   FirmScreen,
   FirmSearchResult,
   FirmSettings,
@@ -122,6 +123,8 @@ export interface SendProposalBody {
 export interface FirmApi {
   me(): Promise<FirmMe>;
   firm(): Promise<FirmSettings>;
+  /** The roles screen: every firm role and the permission groups it covers (from the catalogue, any member). */
+  roles(): Promise<FirmRoleMatrix>;
   today(): Promise<FirmScreen>;
   /** AF05: what the cover took of my tasks and inbox while I was away (`summary` null: nothing to hand back). */
   handBack(): Promise<FirmHandBack>;
@@ -412,6 +415,10 @@ export class HttpFirmApi implements FirmApi {
 
   firm() {
     return this.read<FirmSettings>('/firm');
+  }
+
+  roles() {
+    return this.read<FirmRoleMatrix>('/roles');
   }
 
   today() {

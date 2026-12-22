@@ -649,6 +649,11 @@ Flag `accountant.client_approval_link`. Code: `routes/approvalLinks.ts`, `servic
 `services/records.ts` (`RecordProxy`, labels), `clients/records.ts` (one HTTP client for every firm service, base URLs
 `PRACTICE_URL` ... `INSIGHTS_URL`, identity and document from their existing variables).
 
+- **Roles** (`GET /api/firm/v1/roles`, `services/firmRoles.ts`, `models/firmRoles.ts`; 2026-12-22): every firm role of
+  `@taxfiller/authz` `FIRM_ROLES` with its permissions and the coverage (`all`, `some`, `none`) of each permission group,
+  labels by `Accept-Language`, `canChange` from the token's roles. No service call. A firm permission no group names
+  lands in `other` (test/firmRoles.test.ts fails until it is placed). The change itself is the member record route
+  (`PATCH /api/firm/v1/members/{id}`), decided by identity-service.
 - **Gate.** After authentication and CSRF (the global hook: cookie sessions send `X-CSRF-Token` on changes, bearer
   tokens do not), `/api/firm/` needs a token with `ws` and a firm role in `ws_roles`; none, or only `contact`, is 404
   `not_found`; no session is 401. The claims are read from the access token on every request (`firmClaimsOf`), so a

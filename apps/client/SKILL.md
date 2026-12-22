@@ -1294,8 +1294,9 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
 ## Tabs with their own addresses (AF49)
 
 - Two areas of the firm are tabbed, each tab a route that can be linked and reloaded (`model/tabAreas.ts`: `AREA_TABS`,
-  `parseTab`, `tabHref`). **Settings** `/firm/settings/<profile|team|timesheets|inboxes|notifications|automations|portal>`
-  (sidebar item and `G S`, for `firm.manage`; others see one line saying settings are for those who manage the firm).
+  `parseTab`, `tabHref`). **Settings** `/firm/settings/<profile|team|roles|timesheets|inboxes|notifications|automations|portal>`
+  (sidebar item and `G S`, for `firm.manage`; others see one line saying settings are for those who manage the firm,
+  except **Roles**, which every member opens).
   **Billing** `/firm/billing/<invoices|unbilled|rules>`. Routes: `app/firm/settings/{index,[tab]}.tsx`,
   `app/firm/billing/{index,[tab]}.tsx` (the old `billing.tsx` is gone; `/firm/billing` still resolves). An unknown tab
   redirects to the area's own address. The nested routes are declared hidden in `FirmShell` (`billing/index`,
@@ -1316,6 +1317,11 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
   `/firm/clients/<id>` shows Overview. Phone: the client address is the rail summary and a list of pages
   (`client-row-<key>`); a tab page has its own title and `client-tab-back`. Components: `ClientOverviewScreen.tsx`
   (prop `tab`, `company`), `ClientTabs.tsx`, `ClientFile.tsx` (cards per tab). Tests: `test/clientTabs.test.tsx`.
+- **Roles** (`components/RolesTab.tsx`, `RoleEditor.tsx`, `model/roles.ts`; 2026-12-22): the matrix roles x permission
+  groups from `GET /api/firm/v1/roles` (✓ all, ◐ part, – none; a group opens to its permissions) and who holds which
+  role. A member with `firm.members.manage` changes a colleague's roles (members whose record lists `edit`): choose,
+  review (roles before and after, groups gained or lost), save as `PATCH members/<id>` `{roles}` with the version read.
+  `last_partner` (409) shows its own line and keeps the choice open. Team links to it (`team-roles-open`).
 - Invoices filters are All, Draft, Sent, Overdue and Paid, each chip with its count and total (`invoiceTotals`,
   `filterOf`; sent = issued or part paid and not past due; overdue = marked overdue or past due and open; totals per currency,
   never added across currencies; credit notes and credited invoices are in All only). One read of the first 100 invoices

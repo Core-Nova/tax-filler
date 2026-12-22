@@ -26,6 +26,7 @@ import { paletteMessages } from './paletteMessages';
 import { quickCreateMessages } from './quickCreateMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
+import { rolesMessages } from './rolesMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { workflowMessages } from './workflowMessages';
 
@@ -56,6 +57,7 @@ export const firmTables = {
     ...authorityMessages.bg,
     ...firmRecordsMessages.bg,
     ...quickCreateMessages.bg,
+    ...rolesMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -83,6 +85,7 @@ export const firmTables = {
     ...authorityMessages.en,
     ...firmRecordsMessages.en,
     ...quickCreateMessages.en,
+    ...rolesMessages.en,
   },
 } as const;
 
