@@ -141,7 +141,12 @@ describe('settings tabs (AF49)', () => {
     setWidth(400);
     renderFirm(createElement(FirmSettingsIndex), api(), partner);
     expect(dom.queryByTestId('redirect')).toBeNull();
-    for (const key of AREA_TABS.settings) expect(dom.getByTestId(`area-row-${key}`)).toBeTruthy();
+    for (const key of AREA_TABS.settings) {
+      const row = dom.getByTestId(`area-row-${key}`);
+      // no label of its own: the name comes from the visible title and note (WCAG 2.5.3)
+      expect(row.getAttribute('aria-label')).toBeNull();
+      expect(row.textContent.length).toBeGreaterThan(10);
+    }
     expect(dom.queryByTestId('area-tab-profile')).toBeNull();
     fireEvent.click(dom.getByTestId('area-row-inboxes'));
     expect(router.push).toHaveBeenCalledWith('/firm/settings/inboxes');

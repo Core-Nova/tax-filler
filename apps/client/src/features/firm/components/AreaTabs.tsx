@@ -62,7 +62,10 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
   );
 }
 
-/** The phone's list of pages of an area: a row each, with a one-line note, that opens the page. */
+/**
+ * The phone's list of pages of an area: a row each, with a one-line note, that opens the page. The row has no label of its
+ * own: its name is the visible title and note, so the name contains the visible text (WCAG 2.5.3).
+ */
 function PageList({ area, children }: { area: Area; children?: ReactNode }) {
   const colors = useColors();
   const copyOf = useCopy();
@@ -75,7 +78,6 @@ function PageList({ area, children }: { area: Area; children?: ReactNode }) {
           key={key}
           testID={`area-row-${key}`}
           accessibilityRole="link"
-          accessibilityLabel={copyOf(`firm.area.${area}.${key}`)}
           onPress={() => router.push(toHref(tabHref(area, key)))}
         >
           <Card>
