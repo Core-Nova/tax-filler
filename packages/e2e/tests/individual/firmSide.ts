@@ -73,12 +73,13 @@ export async function firmMovesLine(
 export async function caseOf(
   tokens: Tokens,
   clientId: string,
+  year: number = RETURN_YEAR,
 ): Promise<{ id: string; version: number }> {
   const view = await eventually('her case on the return view', async () => {
     const res = await bffCall(
       tokens,
       'GET',
-      `/api/portal/v1/return?client=${clientId}&year=${RETURN_YEAR}`,
+      `/api/portal/v1/return?client=${clientId}&year=${year}`,
     );
     return res.status === 200 && res.body.caseId ? res.body : undefined;
   });
@@ -93,7 +94,7 @@ export async function caseOf(
 export async function typeSalary(
   tokens: Tokens,
   caseId: string,
-  amounts: { income: string; withheld: string },
+  amounts: { income: string; withheld: string; year?: number },
 ): Promise<void> {
   const synthetic = new Synthetic(randomInt(1_000_000_007));
   const person = synthetic.person();
@@ -104,12 +105,59 @@ export async function typeSalary(
         employer_name: 'Test Employer',
         employer_eik: synthetic.eik(),
         employee_egn: person.egn,
-        tax_year: String(RETURN_YEAR),
+        tax_year: String(amounts.year ?? RETURN_YEAR),
         taxable_income: amounts.income,
         tax_total: amounts.withheld,
       },
     }),
     'type the employer certificate',
+  );
+}
+
+/**
+ * Her details as the firm fills them in for her (`PUT /v1/cases/{id}/details`, her own token, as `sendReturnToHer`): name,
+ * personal number, address and, for a refund, the IBAN, all from the project's synthetic generator, tax residence
+ * Bulgaria, and one child (Part II of the forms; the count follows the list) when `child` is set. The details are what
+ * the firm's "prepare" asks for, so a case without them is never complete.
+ */
+export async function typeDetails(
+  tokens: Tokens,
+  caseId: string,
+  options: { child: boolean },
+): Promise<void> {
+  const synthetic = new Synthetic(randomInt(1_000_000_007));
+  const person = synthetic.person();
+  const now = must(await api(FILING, tokens.accessToken, 'GET', `/v1/cases/${caseId}`), 'case');
+  const children = options.child
+    ? [
+        {
+          firstName: 'Мила',
+          lastName: 'Тестова',
+          personalId: synthetic.egn(new Date(Date.UTC(2018, 2, 9)), false),
+          residence: 'BG',
+          role: 'parent',
+          notInStateCare: true,
+        },
+      ]
+    : undefined;
+  must(
+    await api(
+      FILING,
+      tokens.accessToken,
+      'PUT',
+      `/v1/cases/${caseId}/details`,
+      {
+        firstName: 'Тест',
+        lastName: 'Клиентова',
+        egn: person.egn,
+        iban: person.iban,
+        address: 'гр. София, ул. Тест 1',
+        taxResidence: 'BG',
+        ...(children ? { children } : {}),
+      },
+      { 'if-match': `"${now.body.version}"` },
+    ),
+    'type her details',
   );
 }
 
@@ -119,7 +167,7 @@ async function missingOf(tokens: Tokens, caseId: string): Promise<string[]> {
     await api(FILING, tokens.accessToken, 'GET', `/v1/cases/${caseId}/missing`),
     'what is missing',
   );
-  const list: any[] = Array.isArray(res.body) ? res.body : (res.body?.items ?? []);
+  const list: any[] = res.body?.missing ?? [];
   return list.map((m) => `${m.kind ?? '?'}:${m.key ?? '?'}`);
 }
 
@@ -152,18 +200,30 @@ export async function sendReturnToHer(tokens: Tokens, caseId: string): Promise<v
  * The firm files her job once she approved: work-service moves the job to ready to file by itself (`case.approved`), then
  * the partner files it with the receipt number. Returns the number.
  */
-export async function fileHerJob(firm: Firm, clientId: string): Promise<string> {
+export async function fileHerJob(
+  firm: Firm,
+  clientId: string,
+  year: number = RETURN_YEAR,
+): Promise<string> {
   const boss = new Caller(SVC.work, firm.members.partner.tokens.accessToken);
+  let seen = 'no job of her client group';
   const job = await eventually(
     'her job ready to file',
     async () => {
       const res = await boss.get(`/v1/jobs?client=${clientId}&limit=50`);
       const jobs: any[] = res.body?.items ?? [];
-      return jobs.find((j) => j.data?.caseId && j.status === 'ready_to_file');
+      // codes only, for the failure message: status, whether the job carries the case, its service key
+      seen = jobs
+        .map((j) => `${j.status?.key}/${j.data?.caseId ? 'case' : 'no-case'}/${j.data?.serviceKey}`)
+        .join(', ');
+      return jobs.find((j) => j.data?.caseId && j.status?.key === 'ready_to_file');
     },
     60_000,
-  );
-  const nraNumber = `NRA-${RETURN_YEAR + 1}-${String(randomInt(100_000, 999_999))}`;
+  ).catch((e: unknown) => {
+    const reason = e instanceof Error ? e.message : String(e);
+    throw new Error(`${reason}; jobs seen (status/case/service): ${seen || 'none'}`);
+  });
+  const nraNumber = `NRA-${year + 1}-${String(randomInt(100_000, 999_999))}`;
   must(
     await boss.move('jobs', job, 'filed', {
       nraNumber,

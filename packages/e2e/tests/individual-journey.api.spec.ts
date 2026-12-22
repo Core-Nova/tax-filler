@@ -26,7 +26,7 @@ import {
  *
  * Needs the journey flags on in the stack (`pnpm dev:stack -- --e2e` sets them, packages/e2e/README.md, "Individual client
  * journey"); a flag that is off answers 404 and the test skips itself, saying which. Tag `@individual`. Runs once, in the
- * desktop project: nothing here depends on the screen size. Written without a running stack; it type-checks and lints.
+ * desktop project: nothing here depends on the screen size. First live run 2026-12-22: passes.
  * Synthetic data only: made-up names and `@example.test` addresses.
  */
 const INDIVIDUAL = { tag: '@individual' };
@@ -63,7 +63,7 @@ test.describe('individual client journey, API', () => {
       // she is a prospect of the firm with a lead of source "self sign-up", and has portal access
       const { lead, clientId } = await selfSignUpLead(firm, account.email);
       expect(lead.data.referralSource).toBe('self_signup');
-      const { tokens } = await portalSession(account);
+      const { tokens } = await portalSession(account, clientId);
 
       // the firm drafts and sends the individual proposal; she reads and signs it
       const proposalId = await draftAndSendIndividualProposal(firm, clientId);

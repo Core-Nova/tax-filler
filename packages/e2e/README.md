@@ -111,9 +111,33 @@ flag lists in `tests/individual/flags.ts`) walks the API half of a person's jour
 public page (`PUT /api/firm/v1/settings/public-page`), a new person signs up from the page and verifies her address from the mail in
 Mailpit, appears in the firm as a prospect with a lead of source `self_signup`, the firm drafts and sends the individual proposal,
 she signs it, starts and answers her questionnaire (`/api/portal/v1/return/*`) and reads `GET /api/portal/v1/journey`. A flag that is
-off answers 404 and the spec skips itself, naming the flag. The screens (axe in both themes on phone and desktop, a keyboard-only
-walk, a rejected file, the firm filing, her approval and payment, the second run with a salary and one child ending in a refund) are
-the rest of AF63 and come with the screens. **Written without a running stack, not run yet**; it type-checks and lints.
+off answers 404 and the spec skips itself, naming the flag.
+
+`tests/individual-journey.spec.ts` is the browser half, at desktop (1280 x 800) and phone (375 x 812) size: she signs up on the
+public page, signs the proposal, answers the questionnaire, uploads a file for every line of her document list, has one file
+sent back by the firm and uploads it again, the firm prepares, she approves in person, the firm files, she sees the receipt
+number and pays (a note of the day) or is told of her refund. Three runs: `pay` (no child, axe in both themes on every
+screen), `refund` (one child, more tax withheld than due; amounts checked against the pack, `tests/individual/amounts.ts`) and
+`keyboard` (the `pay` flow with Tab, Enter and the number keys only; desktop only). What goes through the API and why is in
+`tests/individual/firmSide.ts`. The figures per tax year are those of the rule pack (10 percent of the income less
+`relief.children.one`, less what the employer withheld; 2026: 1 400,00 EUR to pay, 906,77 EUR back).
+
+**Status (2026-12-22): first live run.** Against the running dev stack (`dev:stack -- --e2e`, today's pack year is 2026, EUR):
+the API spec passes (desktop). The browser spec runs the whole journey to the end at both sizes and in the keyboard walk, with
+every amount as the pack computes it; the three runs still **fail only on product findings**, which are asserted, not
+baselined: (1) axe `aria-required-children` on `/portal` (the journey stepper list, `JourneyHome.tsx`) and on the questionnaire
+and its review (`SectionProgress`, `QuestionnaireParts.tsx`): a `list` whose rows have role `text`, not `listitem`; (2) on
+the phone axe `target-size` on an answer tile of the questionnaire ("Доходи от чужбина, 6 от 7"); (3) the keyboard walk: Space
+does not tick `AckCheckbox` (sign-up terms and privacy, the proposal's consent; Enter does), asserted softly with Enter as the
+fallback so the later screens are still proved. Nothing is `fixme` and nothing is added to `tests/a11y-baseline.json`.
+Notes that are not failures: the return's document lines come about two minutes after her last answer (work-service's sync
+debounce, 60 s, and its sweep), so the spec waits up to 4 minutes; the employer certificate of the year still running is
+"not available yet" until 31 January of the next year, so the spec puts the line back on the list first (`rd-reopen-*`, her
+own move); the app opens the pack registry's default year (2026), which is also the year the firm side uses; the page's
+service must have the key `personal_return` or work-service makes no job. On the dev stack notification-service refuses every
+notice (`flag_off`: `firm.notifications` is not in `E2E_FLAGS.notification` of `scripts/lib/dev-stack-env.mjs`), so her notices
+page is the empty one (scanned, and the test is annotated `defect`). A run takes 7 to 8 minutes per test (the firm's
+partner signs in with a one-time code that ticks every 30 seconds).
 
 Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e` sets all of these (`JOURNEY` in
 `scripts/lib/dev-stack-env.mjs`, tests in `scripts/dev-stack-env.test.mjs`), and flags already in the shell stay:

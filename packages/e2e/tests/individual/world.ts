@@ -11,12 +11,22 @@ import { type Firm, SVC, eventually, eur, idem, must } from '../firm/world';
  * made up. Where a service answers 404 for a switched-off flag the helper returns `undefined` and the spec skips with
  * `flagOff(...)` (flags.ts) instead of failing.
  *
- * Written without a running stack: the paths and bodies follow contracts/openapi/bff.yaml, bff-firm.yaml and
- * practice.yaml; nothing here has run against a live stack yet.
+ * The paths and bodies follow contracts/openapi/bff.yaml, bff-firm.yaml and practice.yaml; run live 2026-12-22.
  */
 
 /** The tax year of the return in the journey (the year a person files in 2026). */
 export const RETURN_YEAR = Number(process.env['E2E_RETURN_YEAR'] ?? '2025');
+/**
+ * The tax year the app opens her questionnaire for: the pack registry's default (`GET /api/v1/jurisdictions`), which the
+ * screen cannot change. A browser run uses it for everything the firm does; the API run names its own year.
+ */
+export async function openingYear(tokens: Tokens): Promise<number> {
+  const res = must(await bffCall(tokens, 'GET', '/api/v1/jurisdictions'), 'the pack registry');
+  const year = res.body?.default?.taxYear;
+  if (typeof year !== 'number') throw new Error('the pack registry has no default year');
+  return year;
+}
+
 /** The made-up name she types on the sign-up form and as her signature. */
 export const PERSON_NAME = 'Тест Клиентова';
 
@@ -65,7 +75,8 @@ export async function openPublicPage(firm: Firm): Promise<PublicPage | undefined
       'POST',
       '/v1/services',
       {
-        key: `einzelne_${randomUUID().replaceAll('-', '').slice(0, 12)}`,
+        // work-service makes the return's job only for a signed engagement of its `returns.service-key` (personal_return)
+        key: 'personal_return',
         name: 'Годишна данъчна декларация за физическо лице',
         recurrence: 'yearly',
         defaultFee: eur('49.00'),
@@ -166,17 +177,19 @@ export async function selfSignUpLead(firm: Firm, email: string): Promise<Prospec
 }
 
 /**
- * Her token once it carries the firm: the portal access follows the verified sign-up within seconds, so each try signs in
- * again and asks which entities she may see (`GET /api/portal/v1/entities`).
+ * Her token once it carries the firm: the portal access follows the verified sign-up within seconds (identity logs "portal
+ * access followed"), so each try signs in again and reads her Home (`GET /api/portal/v1/home`): the portal gate answers
+ * 404 until the token has the firm and an active access. Not `/entities`: practice-service answers 404 to a prospect's
+ * contact there (recorded in the README, AF63).
  */
 export async function portalSession(
   account: Account,
+  clientId: string,
 ): Promise<{ tokens: Tokens; clientId: string }> {
   return eventually('her portal access', async () => {
     const tokens = await signInMobile(account);
-    const res = await bffCall(tokens, 'GET', '/api/portal/v1/entities');
-    const first = res.status === 200 ? res.body[0] : undefined;
-    return first?.clientId ? { tokens, clientId: first.clientId as string } : undefined;
+    const res = await bffCall(tokens, 'GET', '/api/portal/v1/home');
+    return res.status === 200 ? { tokens, clientId } : undefined;
   });
 }
 
@@ -187,11 +200,12 @@ export async function portalSession(
 export async function draftAndSendIndividualProposal(
   firm: Firm,
   clientId: string,
+  year: number = RETURN_YEAR,
 ): Promise<string> {
   const partner = firm.members.partner.tokens;
   const draft = must(
     await bffCall(partner, 'POST', `/api/firm/v1/clients/${clientId}/individual-proposal`, {
-      year: RETURN_YEAR,
+      year,
     }),
     'draft the individual proposal',
   );
