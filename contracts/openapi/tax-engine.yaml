@@ -139,6 +139,10 @@ paths:
       tags: [documents]
       operationId: requiredDocuments
       summary: Which documents the answers make necessary
+      description: |
+        A person's token, or (AF58) filing-service's own client-credentials token with the scope `documents:rules`
+        (service call `filing-document-rules`), used when work-service reads a firm's client's required documents from
+        filing-service. A machine token without that scope is 403 `service_scope_required`; one fetched for another service is 401.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
@@ -232,7 +236,8 @@ paths:
         day. Texts are plain words for people (no placeholders, no amounts). `verify: true` marks values not checked
         against the primary source; in the BG 2026 pack every value is, and the IBAN is a placeholder, not an account.
         No amount to pay: that is the case's computation. 404 `payment_not_defined` for a pack without the file (BG
-        2025, XT), `tax_year_not_supported` for a year without a pack.
+        2025, XT), `tax_year_not_supported` for a year without a pack. Behind flag `portal.return_summary` for the
+        token's `sub`: 404 `not_found` while it is off.
       x-permission: none
       x-permission-reason: 'rule pack data (questions, document fields); no user data'
       parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
@@ -244,7 +249,7 @@ paths:
               schema: { $ref: '#/components/schemas/Payment' }
         '401': { $ref: '#/components/responses/Problem' }
         '404':
-          description: "`jurisdiction_not_supported`, `tax_year_not_supported` or `payment_not_defined`"
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported`, `payment_not_defined`, or `not_found` while the flag `portal.return_summary` is off"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

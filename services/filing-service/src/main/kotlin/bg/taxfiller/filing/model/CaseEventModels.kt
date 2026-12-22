@@ -24,6 +24,12 @@ object CaseEventSubjects {
 
     /** AC08, V17: a case was deleted (today only by the draft purge); billing-service frees a workspace slot from it. */
     const val DELETED = "case.deleted"
+
+    /**
+     * AF58: an answer of a firm's client's case was saved (every write, flag `portal.questionnaire`); work-service syncs
+     * the return's document request from it. `case.answered` stays the first answer of a case (usage counters).
+     */
+    const val ANSWERS_CHANGED = "case.answers_changed"
 }
 
 /**
@@ -122,4 +128,16 @@ data class CaseDataAccessed(
     val taxpayerId: UUID,
     val actorId: UUID,
     val category: String,
+)
+
+/**
+ * Payload of `case.answers_changed` (AF58): an answer of a firm's client's case was saved. Ids and the year only, never
+ * which question or its answer.
+ */
+data class CaseAnswersChanged(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val firmId: UUID,
 )

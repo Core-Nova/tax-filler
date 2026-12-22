@@ -7,13 +7,13 @@ import bg.taxfiller.filing.dto.ManualRequest
 import bg.taxfiller.filing.dto.ProposalResponse
 import bg.taxfiller.filing.mapper.DocumentMapper
 import bg.taxfiller.filing.model.CaseResources
-import bg.taxfiller.filing.model.FilingServiceScopes
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.WriteContext
 import bg.taxfiller.filing.service.CaseDocumentsService
 import bg.taxfiller.filing.service.DocumentConfirmationService
 import bg.taxfiller.filing.service.RequiredDocumentsService
 import bg.taxfiller.security.Principal
+import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.authz.AuthorizedRecord
 import bg.taxfiller.security.authz.DecidedInService
 import bg.taxfiller.security.authz.Requires
@@ -41,11 +41,8 @@ class DocumentController(
      * for a firm's client's case only: decided in [RequiredDocumentsService].
      */
     @GetMapping("/cases/{id}/documents/required")
-    @DecidedInService(
-        "document.read",
-        reason = "a person on the case, or work-service's token on a firm's client's case: decided in the service",
-    )
-    @ServiceCall(scope = FilingServiceScopes.DOCUMENTS_REQUIRED, people = true)
+    @DecidedInService("document.read", reason = "a person on the case, or work-service's token on a firm client's case")
+    @ServiceCall(scope = Scopes.DOCUMENTS_REQUIRED, people = true)
     fun required(
         @PathVariable id: UUID,
         principal: Principal,

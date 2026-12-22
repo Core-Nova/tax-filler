@@ -1,5 +1,6 @@
 package bg.taxfiller.filing.event
 
+import bg.taxfiller.filing.model.CaseAnswersChanged
 import bg.taxfiller.filing.model.CaseApprovalStep
 import bg.taxfiller.filing.model.CaseDataAccessed
 import bg.taxfiller.filing.model.CaseDocumentsRequested
@@ -50,6 +51,9 @@ interface CaseEventRecorder {
         itemCount: Int,
         actor: UUID,
     )
+
+    /** AF58: an answer of a firm's client's case was saved; nothing for any other case. */
+    fun answersChanged(case: TaxCase)
 
     /** Only a delegate's read is recorded (token with `act`); the owner reading their own case records nothing. */
     fun delegateRead(
@@ -117,6 +121,12 @@ class OutboxCaseEventRecorder(
             CaseEventSubjects.DOCUMENTS_REQUESTED,
             CaseDocumentsRequested(id, clock.instant(), case.id, case.taxYear, case.taxpayerId, requestId, itemCount, actor),
         )
+    }
+
+    override fun answersChanged(case: TaxCase) {
+        val firm = case.firmId ?: return
+        val id = UUID.randomUUID()
+        add(id, CaseEventSubjects.ANSWERS_CHANGED, CaseAnswersChanged(id, clock.instant(), case.id, case.taxYear, firm))
     }
 
     override fun delegateRead(

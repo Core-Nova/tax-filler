@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController
 /**
  * How the tax of a year's return is paid (AF60): payee, account, payment code, due date, discount and refund text from
  * the pack's `payment.yaml`. Rule pack data only: no case, no user data, so no permission (PV06); a token is required.
+ * Behind flag `portal.return_summary` for the caller's `sub` (404 while off).
  */
 @RestController
 class PaymentController(
@@ -24,6 +25,6 @@ class PaymentController(
     fun payment(
         @PathVariable country: String,
         @PathVariable year: Int,
-        @Suppress("UNUSED_PARAMETER") principal: Principal,
-    ): PaymentResponse = service.payment(packs.key(country, year))
+        principal: Principal,
+    ): PaymentResponse = service.payment(packs.key(country, year), principal.subject)
 }

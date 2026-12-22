@@ -412,7 +412,9 @@ still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every a
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
 [contracts/events/audit.md](../../contracts/events/audit.md)), `case.awaiting_approval` and `case.approved` (PV11),
 `case.documents_requested` (N12). AF57: `case.created`, `case.status_changed`, `case.awaiting_approval` and
-`case.approved` of a firm's client's case carry `firmId` (`case.created` also `firmClientId` and `taxpayerId`). AF60:
+`case.approved` of a firm's client's case carry `firmId` (`case.created` also `firmClientId` and `taxpayerId`); AF58:
+`case.answers_changed` (`caseId`, `taxYear`, `firmId` only) for every saved answer of a firm's client's case, flag
+`portal.questionnaire` (`case.answered` stays the first answer of any case, for the usage counters). AF60:
 consumes `work.job.status_changed.v1` (durable `filing-work-job-status-changed`, stream WORK) and writes
 `notify.requested` to the outbox (see "Questionnaire of a firm's client").
 
@@ -473,7 +475,7 @@ firm by a firm grant (AX04); the firm reads it by token exchange as any delegate
   her own token in person (`case.manage` on her account). Needs `privacy.taxpayer_keys` on for her (else 503
   `keys_unavailable`). A live grant she gave to the firm for the year and country is asked of identity-service with her
   token (`GET /v1/delegations`, `given`, `granteeKind firm`, `firmId`, status `active`, not ended; `IdentityFirmGrants`,
-  setting `taxfiller.filing.questionnaire.identity-url` = `IDENTITY_URL`): else 409 `grant_required`, 503
+  setting `taxfiller.filing.questionnaire.identity-url` = `FILING_IDENTITY_URL`): else 409 `grant_required`, 503
   `grants_unavailable` when identity cannot say. An existing case of hers there is 409 `case_exists` with `caseId`.
   The grant event carries no `firmId`, so there is no local projection of grants.
 - **Sealed answers** (`repository/AnswerValues`): an answer of a case with `firm_id` is sealed with `FieldCipher` (her
@@ -488,7 +490,10 @@ firm by a firm grant (AX04); the firm reads it by token exchange as any delegate
   (a pure read), `submittedAt`, `locked`, `lockReason`. Firm cases only (404 otherwise).
 - **Submit** (`POST .../submit`, `case.manage` in person, 204): sets `submitted_at` once; 409 `case_not_complete` while
   the engine has an open question, 409 `answers_locked` once locked. No event of its own (the design names none): the
-  firm reads `submittedAt` from the progress and follows `case.answered` / `case.status_changed`.
+  firm reads `submittedAt` from the progress and follows `case.answers_changed` / `case.status_changed`.
+- **Answers changed** (AF58): every saved answer of a firm's client's case (hers or the firm's under its grant) writes
+  `case.answers_changed` to the outbox with ids and the year only; work-service syncs the return's document request
+  from it (debounced there). `case.answered` is still sent once per case, so the usage counter `first_answers` holds.
 - **Summary** (`GET .../summary`, `case.read`; `ReturnSummaryMapper`): from the latest stored computation (404
   `computation_not_found` before one): incomes by the engine's `category` (lower case) with the label of the engine's
   step `income.<id>` and the gross; `tax.withheld`; reliefs with an allowed amount and the label of step

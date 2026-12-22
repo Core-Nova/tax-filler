@@ -55,7 +55,7 @@ keys:
       default: 'http://localhost:8096',
     }
   # AF57: identity-service, for the taxpayer's grants to a firm (GET /v1/delegations with her own token)
-  IDENTITY_URL:
+  FILING_IDENTITY_URL:
     {
       property: taxfiller.filing.questionnaire.identity-url,
       type: url,

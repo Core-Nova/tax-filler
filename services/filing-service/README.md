@@ -55,7 +55,7 @@ service refuses to start when the issuer is https. New cases start in the jurisd
 supported years in the configuration any more. `FILING_COUNTRY` (default `BG`) is only the country of the deadline
 reminders.
 A firm's client's questionnaire and return summary (AF57, AF60, flags `portal.questionnaire` and
-`portal.return_summary`, off): `IDENTITY_URL` (identity-service, for her grants to the firm, default
+`portal.return_summary`, off): `FILING_IDENTITY_URL` (identity-service, for her grants to the firm, default
 `http://localhost:8081`) and `taxfiller.filing.questionnaire.token-url` / `client-secret` (defaults
 `FILING_ENGINE_TOKEN_URL`, `FILING_SERVICE_CLIENT_SECRET`; the same client's token for scope `documents:rules`, used when
 work-service reads a firm case's required documents); see SKILL.md, "Questionnaire of a firm's client".

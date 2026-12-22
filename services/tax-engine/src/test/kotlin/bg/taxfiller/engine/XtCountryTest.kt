@@ -36,7 +36,7 @@ import org.yaml.snakeyaml.Yaml
  * switch is configuration, `ENGINE_COUNTRIES=BG,XT`. The registry rows go to a schema of their own, so the other tests
  * never see XT registered.
  */
-@SpringBootTest(properties = ["taxfiller.engine.countries=BG,XT"])
+@SpringBootTest(properties = ["taxfiller.engine.countries=BG,XT", "taxfiller.engine.registry.flags.enabled=portal.return_summary"])
 @AutoConfigureMockMvc
 @Import(EngineTokenConfig::class)
 class XtCountryTest {

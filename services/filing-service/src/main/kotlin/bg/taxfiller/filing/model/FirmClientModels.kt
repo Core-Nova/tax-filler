@@ -94,8 +94,3 @@ object LocalTexts {
 fun interface RulesTokenSource {
     fun token(): String
 }
-
-/** The scope of the service call `work-filing-required-documents` (AF57): work-service reads a firm case's required documents. */
-object FilingServiceScopes {
-    const val DOCUMENTS_REQUIRED = "documents:required"
-}

@@ -12,8 +12,9 @@ import org.springframework.test.web.servlet.get
 /**
  * AF60: `GET /v1/{country}/{year}/payment`, the payment details of a year's return from the pack's `payment.yaml`. Rule
  * pack data: any person's token reads it (owner, delegate); a machine token is refused (no service hop declares it).
+ * Behind flag `portal.return_summary`, on here for everyone ([PaymentFlagOffTest]: off).
  */
-@SpringBootTest
+@SpringBootTest(properties = ["taxfiller.engine.registry.flags.enabled=portal.return_summary"])
 @AutoConfigureMockMvc
 @Import(EngineTokenConfig::class)
 class PaymentApiTest {
@@ -72,6 +73,25 @@ class PaymentApiTest {
         get("/v1/BG/2026/payment", tokens.service("taxfiller-filing-service", setOf("deadlines:read"), "tax-engine")).andExpect {
             status { isForbidden() }
             jsonPath("$.code") { value("service_route_required") }
+        }
+    }
+}
+
+/** AF60: with `portal.return_summary` off (the registry default) the payment details are 404 for everyone. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(EngineTokenConfig::class)
+class PaymentFlagOffTest {
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    @Test
+    fun `the payment details are not found while the flag is off`() {
+        mvc.get("/v1/BG/2026/payment") { header("Authorization", "Bearer ${tokens.user("user-1")}") }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("not_found") }
+            jsonPath("$.annualReturn") { doesNotExist() }
         }
     }
 }

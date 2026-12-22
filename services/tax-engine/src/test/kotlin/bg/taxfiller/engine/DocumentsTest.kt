@@ -358,6 +358,13 @@ class DocumentsApiTest {
 
     private fun bearer() = "Bearer ${tokens.user("user-1")}"
 
+    private fun postRequired(token: String) =
+        mvc.post("/v1/BG/2026/documents/required") {
+            header("Authorization", "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"answers":{"S1":["employed"],"E1":"2"}}"""
+        }
+
     @Test
     fun `required documents need a token`() {
         mvc
@@ -386,6 +393,23 @@ class DocumentsApiTest {
                 jsonPath("$.documents[0].availableFrom") { value("2027-01-31") }
                 jsonPath("$.documents[0].portalKind") { value("certificate") }
             }
+    }
+
+    @Test
+    fun `filing-service's own token with documents rules reads the required documents, other machine tokens are refused`() {
+        postRequired(tokens.service("taxfiller-filing-service", setOf("documents:rules"), "tax-engine")).andExpect {
+            status { isOk() }
+            jsonPath("$.documents[0].docType") { value("sb_45_1") }
+            jsonPath("$.documents[0].count") { value(2) }
+        }
+        postRequired(tokens.service("taxfiller-filing-service", setOf("deadlines:read"), "tax-engine")).andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("service_scope_required") }
+        }
+        // fetched for another service: refused by the token check before the route
+        postRequired(tokens.service("taxfiller-filing-service", setOf("documents:rules"), "filing-service")).andExpect {
+            status { isUnauthorized() }
+        }
     }
 
     @Test

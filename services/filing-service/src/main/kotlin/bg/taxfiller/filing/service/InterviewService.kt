@@ -87,7 +87,8 @@ class InterviewService(
      * Checks the answer with the engine (400 with the engine's code), refuses a health answer without the taxpayer's
      * `health_data` consent (403 `health_consent_required`, V13), stores it (409 `case_changed` when the expected version
      * is stale), announces the case's first answer once, and returns the next step. On a firm's client's case her own
-     * write is refused once the return went to her for approval (409 `answers_locked`, AF57, [AnswerLock]).
+     * write is refused once the return went to her for approval (409 `answers_locked`, AF57, [AnswerLock]), and every
+     * saved answer writes `case.answers_changed` (AF58, flag `portal.questionnaire`) for work-service's document sync.
      */
     @Transactional
     fun answer(
@@ -105,6 +106,7 @@ class InterviewService(
         cases.saveAnswer(case.id, input.key, input.value!!, actor, input.expectedVersion)
             ?: throw ConflictException("case_changed", "Someone else changed this return")
         if (cases.claimFirst(case.id, UsageMarker.FIRST_ANSWER)) usage.answered(case)
+        if (case.isFirmClient && flags.enabled(FeatureFlags.QUESTIONNAIRE, case.taxpayerId.toString())) events.answersChanged(case)
 
         return step(cases.find(case.id)!!, bearerToken, actor, view = input.view)
     }

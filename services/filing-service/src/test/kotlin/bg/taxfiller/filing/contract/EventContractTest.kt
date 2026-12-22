@@ -21,6 +21,7 @@ import bg.taxfiller.security.Principal
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -111,6 +112,8 @@ class EventContractTest {
         recorder.approvalStep(case, CaseStatus.APPROVED, 6, actor)
         recorder.documentsRequested(case, UUID.randomUUID(), 3, actor)
         DataCategory.entries.forEach { recorder.delegateRead(case, delegate(actor), it) }
+        recorder.answersChanged(case) // not a firm's client's case: nothing
+        sent.map { it.first } shouldNotContain "case.answers_changed"
         assertAllValid(
             "case.created",
             "case.status_changed",
@@ -129,7 +132,8 @@ class EventContractTest {
         recorder.statusChanged(case, CaseStatus.READY_FOR_REVIEW, CaseStatus.AWAITING_CLIENT_APPROVAL, 4, actor)
         recorder.approvalStep(case, CaseStatus.AWAITING_CLIENT_APPROVAL, 4, actor)
         recorder.approvalStep(case, CaseStatus.APPROVED, 5, actor)
-        assertAllValid("case.created", "case.status_changed", "case.awaiting_approval", "case.approved")
+        recorder.answersChanged(case)
+        assertAllValid("case.created", "case.status_changed", "case.awaiting_approval", "case.approved", "case.answers_changed")
         sent.forEach { (_, payload) -> json.readTree(payload)["firmId"].asText() shouldBe case.firmId.toString() }
         json.readTree(sent.first().second)["firmClientId"].asText() shouldBe case.firmClientId.toString()
     }

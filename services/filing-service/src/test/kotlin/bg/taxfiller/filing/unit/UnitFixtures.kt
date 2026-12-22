@@ -189,6 +189,8 @@ class RecordingEvents : CaseEventRecorder {
         actor: UUID,
     ) = Unit
 
+    override fun answersChanged(case: TaxCase) = Unit
+
     override fun delegateRead(
         case: TaxCase,
         principal: Principal,

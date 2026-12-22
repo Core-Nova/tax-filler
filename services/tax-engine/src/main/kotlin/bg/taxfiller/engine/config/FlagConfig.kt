@@ -1,5 +1,6 @@
 package bg.taxfiller.engine.config
 
+import bg.taxfiller.engine.model.FeatureFlags
 import bg.taxfiller.engine.model.JurisdictionFlags
 import bg.taxfiller.flags.client.SnapshotSource
 import bg.taxfiller.flags.model.FlagRule
@@ -54,7 +55,17 @@ class OpenFeatureJurisdictionFlags(
     }
 }
 
-/** The per-country flags `jurisdiction.<cc>_enabled` (CY07). */
+/** [FeatureFlags] through the shared OpenFeature provider: the token's `sub` is the targeting key. */
+class OpenFeatureFlags(
+    private val provider: TaxfillerFlagProvider,
+) : FeatureFlags {
+    override fun enabled(
+        key: String,
+        subject: String?,
+    ): Boolean = provider.getBooleanEvaluation(key, false, ImmutableContext(subject.orEmpty())).value
+}
+
+/** The per-country flags `jurisdiction.<cc>_enabled` (CY07) and the other flags tax-engine reads ([FeatureFlags]). */
 @Configuration
 class FlagConfig {
     @Bean
@@ -69,6 +80,9 @@ class FlagConfig {
 
     @Bean
     fun jurisdictionFlags(store: FlagSnapshotStore): JurisdictionFlags = OpenFeatureJurisdictionFlags(TaxfillerFlagProvider(store))
+
+    @Bean
+    fun featureFlags(store: FlagSnapshotStore): FeatureFlags = OpenFeatureFlags(TaxfillerFlagProvider(store))
 
     private fun clean(keys: List<String>): Set<String> = keys.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 }

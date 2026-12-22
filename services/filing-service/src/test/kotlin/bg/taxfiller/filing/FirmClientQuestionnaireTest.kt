@@ -366,6 +366,24 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
     }
 
     @Test
+    fun `every saved answer of her firm case tells work-service by id only, a personal case's do not`() {
+        val (owner, auth, case) = firmCase()
+        putAnswer(case.id, auth, "Q1", "a").andExpect { status { isOk() } }
+        putAnswer(case.id, delegated(owner, "case:read", "case:write"), "Q1", "b").andExpect { status { isOk() } }
+        val changed = outbox("case.answers_changed").map { json.readTree(it) }.filter { it["caseId"].asText() == case.id.toString() }
+        changed.size shouldBe 2
+        changed.forEach {
+            it["firmId"].asText() shouldBe firm.toString()
+            it.fieldNames().asSequence().toSet() - "schemaVersion" shouldBe setOf("eventId", "occurredAt", "caseId", "taxYear", "firmId")
+        }
+
+        val personalOwner = user()
+        val personal = newCase(personalOwner)
+        putAnswer(personal.id, bearer(personalOwner), "Q1", "a").andExpect { status { isOk() } }
+        outbox("case.answers_changed").none { it.contains(personal.id.toString()) } shouldBe true
+    }
+
+    @Test
     fun `no answer reaches a log line or an event`() {
         val logger = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
         val appender = ListAppender<ILoggingEvent>().also { it.start() }

@@ -264,7 +264,9 @@ tax year) and `portalKind` (`id`, `certificate`, `contract`, `statement`, `relie
 (the documents contract keeps `schemaVersion` 1). Checked at load: a known kind, a due shape that makes a real date in the
 pack's year (`DeadlinePack.checkDue`, `DeadlineCalendar.afterYearEnd`), texts in the pack's languages and plain
 (`rules/PlainText`: no placeholder such as `{name}` or `%s`, no amount such as a number with a currency or money with two
-decimals, as for notice texts). `POST .../documents/required` answers them resolved: `availableFrom` as a date (absent:
+decimals, as for notice texts). `POST .../documents/required` (also `@ServiceCall(scope = documents:rules, people =
+true)`, AF58: filing-service's own machine token when work-service reads a firm's client's required documents from
+filing; service call `filing-document-rules`) answers them resolved: `availableFrom` as a date (absent:
 available at once), `portalKind` always (absent in the pack: `other`), `why` and `where` when the pack has them. The
 missing-documents count of `/missing` and `/compute` does not resolve the date. Every place and date in BG/2026 is `[verify]`
 in the pack's comments. Tests: `DocumentsTest`, `unit/PortalPackUnitTest`, `XtCountryTest` (XT: `last` as the day).
@@ -279,9 +281,11 @@ start that they have values), `until` the due shape counted from the end of the 
 says so or a parameter is provisional. The file is checked at load (`rules/PaymentPack`): IBAN shape, payment code,
 a known yearly deadline, a real discount date, plain texts in the pack's languages; a pack with it needs `deadlines.yaml`.
 No amount to pay is computed here (that is the case's computation). A pack without the file answers 404
-`payment_not_defined` (BG/2025, XT); only BG/2026 has one, with a placeholder IBAN and every value `[verify]`. No
-feature flag: read-only pack data; the BFF's portal route that shows it is behind `portal.return_summary`. Test:
-`PaymentTest`, `unit/PortalPackUnitTest`.
+`payment_not_defined` (BG/2025, XT); only BG/2026 has one, with a placeholder IBAN and every value `[verify]`. Behind
+flag `portal.return_summary` (the design's flag table: tax-engine reads it), targeting key the token's `sub`, through
+`model/FeatureFlags` (`OpenFeatureFlags` in `FlagConfig`, the snapshot of `taxfiller.engine.registry.flags`): 404
+`not_found` while off, so the placeholder account is never served before the slice is switched on. Tests:
+`PaymentApiTest` (on), `PaymentFlagOffTest` (off), `unit/PortalPackUnitTest`.
 
 Documents rule pack (J08; DX10 to DX12: `parent_declaration` retired, new `home_repair_invoice`, `mortgage_bank_certificate`,
 `foreign_tax_proof`, `donation` gains `recipient_eik` and `donation_date`; a `foreign_tax_proof` item raises WARNING

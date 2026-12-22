@@ -20,6 +20,8 @@ data:
   FILING_ENGINE_TOKEN_URL: http://identity-service:8081/oauth2/token
   # AC06: client slots of a workspace for a custodian's new case (billing-service's facts route)
   BILLING_URL: http://billing-service.taxfiller.svc:8096
+  # AF57: identity-service, for the taxpayer's grants to a firm (GET /v1/delegations with her own token)
+  FILING_IDENTITY_URL: http://identity-service.taxfiller.svc:8081
   # document.extracted / document.failed events (taxfiller.filing.natsUrl; the default is localhost)
   TAXFILLER_FILING_NATSURL: nats://nats.taxfiller-data.svc:4222
 ---
