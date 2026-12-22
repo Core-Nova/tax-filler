@@ -93,6 +93,29 @@ class PublicPageTest : JourneyTestBase() {
     }
 
     @Test
+    fun `the read by firm id answers only the open page's address, and is 404 alike otherwise`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        bySlugOf(firm).status shouldBe 404
+        openPage(partner, emptyList(), mapOf("intro" to mapOf("en" to "Example intro")))
+
+        val found = bySlugOf(firm)
+        found.status shouldBe 200
+        found.body!!
+            .fieldNames()
+            .asSequence()
+            .toList() shouldContainExactly listOf("slug")
+        found.body!!["slug"].asText() shouldBe slugFor(firm)
+
+        bySlugOf(newFirm()).status shouldBe 404
+        bySlugOf("not-a-firm-id").status shouldBe 404
+        putPage(partner, mapOf("enabled" to false, "slug" to slugFor(firm)), "\"1\"").status shouldBe 200
+        bySlugOf(firm).status shouldBe 404
+    }
+
+    private fun bySlugOf(firm: String): Answer = read(mvc.get("/v1/public/firms/by-id/$firm").andReturn().response)
+
+    @Test
     fun `the public read carries the firm's branding when it has some`() {
         val firm = newFirm()
         val partner = partner(firm)

@@ -108,3 +108,8 @@ data class NewsConsentBody(
 data class NewsConsentRequest(
     @field:NotNull @field:Pattern(regexp = "given|withdrawn") val decision: String? = null,
 )
+
+/** `PublicFirmSlug` (AF56): the address of a firm's open public page, and nothing else. */
+data class PublicFirmSlugBody(
+    val slug: String,
+)

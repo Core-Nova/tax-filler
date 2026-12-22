@@ -77,6 +77,22 @@ class PublicPageService(
         }
     }
 
+    /**
+     * The address of [firmId]'s open page, for a link that names the firm (identity's "sign in and join" mail); 404 alike
+     * for an id that is none, an unknown firm, a closed page and a firm with a flag off, as [publicView].
+     */
+    fun slugOf(firm: String): String {
+        val firmId = runCatching { UUID.fromString(firm) }.getOrNull() ?: throw NotFoundException()
+        if (!parts.flags.enabled(FeatureFlags.PRACTICE, firmId.toString(), emptySet())) throw NotFoundException()
+        requireOn(firmId)
+        return transactions.inFirm(firmId) {
+            store
+                .find(firmId)
+                .takeIf { it.enabled }
+                ?.slug ?: throw NotFoundException()
+        }
+    }
+
     private fun checked(
         firmId: UUID,
         current: PublicPage,

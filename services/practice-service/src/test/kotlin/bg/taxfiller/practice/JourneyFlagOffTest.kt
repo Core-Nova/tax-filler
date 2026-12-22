@@ -43,6 +43,16 @@ class JourneyFlagOffTest : PracticeTestBase() {
                 .response,
         ).status shouldBe 404
         read(mvc.get("/v1/public/firms/any-firm-page").andReturn().response).status shouldBe 404
+        // an open page written before the flag went off is not shown, by address or by firm id
+        inFirm(firm) {
+            jdbc
+                .sql(
+                    "insert into firm_public_page (firm_id, enabled, slug, updated_at, updated_by) values (?, true, ?, now(), ?)",
+                ).params(UUID.fromString(firm), "off-" + firm.take(8), partner.sub)
+                .update()
+        }
+        read(mvc.get("/v1/public/firms/off-${firm.take(8)}").andReturn().response).status shouldBe 404
+        read(mvc.get("/v1/public/firms/by-id/$firm").andReturn().response).status shouldBe 404
         read(
             mvc
                 .post("/v1/clients/${client.id}/individual-proposal") {

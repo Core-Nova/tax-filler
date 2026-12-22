@@ -5,6 +5,7 @@ import bg.taxfiller.practice.dto.FirmPublicPageUpdateRequest
 import bg.taxfiller.practice.dto.IndividualProposalRequest
 import bg.taxfiller.practice.dto.ProposalData
 import bg.taxfiller.practice.dto.PublicFirmPageBody
+import bg.taxfiller.practice.dto.PublicFirmSlugBody
 import bg.taxfiller.practice.mapper.PublicPageMapper
 import bg.taxfiller.practice.service.IndividualProposalService
 import bg.taxfiller.practice.service.PublicPageService
@@ -60,6 +61,16 @@ class PublicPageController(
             .ok()
             .cacheControl(CacheControl.maxAge(Duration.ofSeconds(PUBLIC_CACHE_SECONDS)).cachePublic())
             .body(PublicPageMapper.publicBody(pages.publicView(slug)))
+
+    @GetMapping("/public/firms/by-id/{firmId}")
+    @NoPermission("the address (slug) of a firm's open public page, for identity's join link by firm id; nothing else")
+    fun publicSlug(
+        @PathVariable firmId: String,
+    ): ResponseEntity<PublicFirmSlugBody> =
+        ResponseEntity
+            .ok()
+            .cacheControl(CacheControl.maxAge(Duration.ofSeconds(PUBLIC_CACHE_SECONDS)).cachePublic())
+            .body(PublicFirmSlugBody(pages.slugOf(firmId)))
 
     @PostMapping("/clients/{id}/individual-proposal")
     @Requires("proposal.write", resource = "client")

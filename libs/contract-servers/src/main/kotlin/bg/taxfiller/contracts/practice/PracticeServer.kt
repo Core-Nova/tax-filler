@@ -458,6 +458,14 @@ interface GetPublicFirmPageEndpoint {
     ): PublicFirmPage
 }
 
+/** `GET /v1/public/firms/by-id/{firmId}` of practice-service (`getPublicFirmSlug`). */
+interface GetPublicFirmSlugEndpoint {
+    @GetMapping("/public/firms/by-id/{firmId}")
+    fun getPublicFirmSlug(
+        @PathVariable("firmId") firmId: UUID,
+    ): PublicFirmSlug
+}
+
 /** `GET /v1/public-page` of practice-service (`getPublicPage`). */
 interface GetPublicPageEndpoint {
     @GetMapping("/public-page")

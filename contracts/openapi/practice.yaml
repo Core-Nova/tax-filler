@@ -2956,6 +2956,30 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/public/firms/by-id/{firmId}:
+    get:
+      tags: [public-page]
+      operationId: getPublicFirmSlug
+      summary: "The address of a firm's open public page, by firm id, read without a token"
+      description: |
+        For links that name the firm rather than its page (identity's "sign in and join" mail, `/firms/by-id/{firmId}/join`):
+        answers only the page's `slug`. 404 alike for an id that is no firm, an unknown firm, a closed page and a firm with
+        `firm.practice` or `portal.public_page` off, as the read by address. `Cache-Control: public, max-age=60`.
+      security: []
+      x-permission: none
+      x-permission-reason: "the address (slug) of a firm's open public page, for identity's join link by firm id; nothing else"
+      parameters:
+        - name: firmId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The page's address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicFirmSlug' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/public/firms/{slug}:
     get:
       tags: [public-page]
@@ -3320,6 +3344,12 @@ components:
       properties:
         bg: { type: string, maxLength: 2000 }
         en: { type: string, maxLength: 2000 }
+    PublicFirmSlug:
+      type: object
+      description: "AF56: the address of a firm's open public page, and nothing else"
+      required: [slug]
+      properties:
+        slug: { type: string, maxLength: 48, example: example-firm }
     PublicFirmPage:
       type: object
       required: [firmId, intro, howItWorks, services, signUpOpen, pageVersion]

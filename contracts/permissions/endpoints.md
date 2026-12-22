@@ -1034,6 +1034,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/public/branding/{firmId}` | none (a firm's public face (name, colour, logo) for its portal and invitation landing; no client data) | @NoPermission |
 | GET | `/v1/public-page` | `firm.read` | @Requires |
 | PUT | `/v1/public-page` | `firm.manage` | @Requires |
+| GET | `/v1/public/firms/by-id/{firmId}` | none (the address (slug) of a firm's open public page, for identity's join link by firm id; nothing else) | @NoPermission |
 | GET | `/v1/public/firms/{slug}` | none (a firm's open public page (its texts, live services and default fees, branding); no client data) | @NoPermission |
 | POST | `/v1/clients/{id}/individual-proposal` | `proposal.write` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
