@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useFlag } from '../../flags/useFlag';
-import { useClearQuery } from '../../links/hooks/useClearQuery';
+import { useClearQuery } from '../../links/navigation';
 import { usePlanOffers } from '../hooks/usePlanOffers';
 import { usePlanPayment } from '../hooks/usePlanPayment';
 import { usePlanPurchases } from '../hooks/usePlanPurchases';

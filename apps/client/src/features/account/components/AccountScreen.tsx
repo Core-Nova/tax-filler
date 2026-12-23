@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
-import { useClearQuery } from '../../links/hooks/useClearQuery';
+import { useClearQuery } from '../../links/navigation';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
 import { isAccountantTier } from '../../accountantWorkspace';

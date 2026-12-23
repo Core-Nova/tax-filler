@@ -1,9 +1,7 @@
 {
   "dependencies|apps/client/package.json|@react-native-async-storage/async-storage": 1,
   "dependencies|apps/client/package.json|buffer": 1,
-  "dependencies|apps/client/package.json|expo-crypto": 1,
   "dependencies|apps/client/package.json|expo-font": 1,
-  "dependencies|apps/client/package.json|expo-web-browser": 1,
   "devDependencies|packages/e2e/package.json|@axe-core/playwright": 1,
   "devDependencies|packages/e2e/package.json|pdfjs-dist": 1,
   "unlisted|apps/client/app.json|expo-system-ui": 1,

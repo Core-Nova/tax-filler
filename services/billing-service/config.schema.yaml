@@ -73,7 +73,11 @@ keys:
   BILLING_PLAN_PAYMENT_PROVIDER:
     { property: taxfiller.billing.plans.payment-provider, type: string, default: '' }
   BILLING_PLAN_RETURN_URL:
-    { property: taxfiller.billing.plans.return-url, type: url, default: 'http://localhost:8082/account' }
+    {
+      property: taxfiller.billing.plans.return-url,
+      type: url,
+      default: 'http://localhost:8082/account',
+    }
   BILLING_SANDBOX_ACTION_URL:
     {
       property: taxfiller.billing.payments.sandbox-action-url,
