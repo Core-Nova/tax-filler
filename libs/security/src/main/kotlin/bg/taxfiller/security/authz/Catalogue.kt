@@ -861,4 +861,7 @@ enum class DenyReason(
 
     /** The token's workspace is not the workspace in custody of the taxpayer */
     WORKSPACE_MISMATCH("workspace_mismatch", false),
+
+    /** The member holds no valid filing power of attorney for the job's entity */
+    FILER_NOT_AUTHORISED("filer_not_authorised", true),
 }

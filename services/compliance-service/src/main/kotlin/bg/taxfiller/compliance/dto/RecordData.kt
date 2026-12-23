@@ -58,12 +58,16 @@ data class BeneficialOwner(
     @field:Pattern(regexp = "shares|voting|other") val control: String? = null,
 )
 
-/** `AmlDocumentRef`: a document in document-service and its kind; the file itself never comes here. */
+/**
+ * `AmlDocumentRef`: a document in document-service and its kind; the file itself never comes here. AF33: an `id_card`
+ * may carry the day the identity document expires ([expiresOn]), which the expiry alerts read; other kinds may not.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class AmlDocumentRef(
     @field:NotNull val documentId: UUID? = null,
     @field:NotNull @field:Pattern(regexp = "id_card|register_extract|ownership_declaration|funds_evidence|other") val kind: String? = null,
     val addedAt: Instant? = null,
+    val expiresOn: LocalDate? = null,
 )
 
 /** `AmlFileCreate`: the client group the file is for, and optionally its first answers and a note. */

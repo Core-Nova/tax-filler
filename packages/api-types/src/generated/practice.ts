@@ -235,6 +235,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/entities/{id}/filing-authority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may file for an entity (work-service only)
+         * @description AF33. The view of `getFilingAuthority` for work-service's filing check (flag `firm.filer_check` there): before a
+         *     job of the entity is marked filed, work-service asks which members may file and refuses a member who is not
+         *     listed. Only a client-credentials token with the scope `filers:read` (aud practice-service) is answered; a
+         *     person's token and any other service's token get 403. The firm is named in the query (there is no member token);
+         *     ids only. An entity the firm does not hold is 404. Answered whatever `firm.authorities` says: the switch is
+         *     work-service's.
+         */
+        get: operations["getFilingAuthorityForService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contacts": {
         parameters: {
             query?: never;
@@ -2011,7 +2036,7 @@ export interface components {
          *     403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch" | "filer_not_authorised";
         /** @description A 403 from the permission check or a guard */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
@@ -3464,6 +3489,37 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getFilingAuthorityForService: {
+        parameters: {
+            query: {
+                /** @description The firm the entity belongs to */
+                firmId: string;
+                /** @description The authority (default `nra`) */
+                authority?: "nra" | "nssi";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who may file today (a Sofia date) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingAuthority"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
     listContacts: {

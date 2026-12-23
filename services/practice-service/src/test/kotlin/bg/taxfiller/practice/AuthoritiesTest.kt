@@ -1,12 +1,14 @@
 package bg.taxfiller.practice
 
 import bg.taxfiller.practice.service.AuthoritySweepService
+import bg.taxfiller.security.Scopes
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.web.servlet.get
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -193,6 +195,40 @@ class AuthoritiesTest : PracticeTestBase() {
         move("poas/${memberPoa.id}", s.partner, get("poas/${memberPoa.id}", s.partner).ifMatch(), "revoked")
         filers(s.partner, s.entityId).body!!["filers"].map { it["memberId"].asText() } shouldContainExactly listOf(s.lead.sub)
         filers(s.partner, s.entityId, "customs").status shouldBe 400
+    }
+
+    private fun asWork(
+        entityId: String,
+        firm: String,
+        scope: String = Scopes.FILERS_READ,
+        target: String = "practice-service",
+    ): Answer =
+        read(
+            mvc
+                .get("/v1/internal/entities/$entityId/filing-authority?firmId=$firm") {
+                    header("Authorization", "Bearer ${tokens.service("taxfiller-work-service", setOf(scope), target)}")
+                }.andReturn()
+                .response,
+        )
+
+    @Test
+    fun `work-service's filers token reads the same view for the firm it names, and nothing else does`() {
+        val s = setup()
+        val holder = accountant(s.firm)
+        activePoa(s, mapOf("holderKind" to "member", "holderId" to holder.sub, "capabilities" to listOf("filing")))
+        val view = asWork(s.entityId, s.firm)
+        view.status shouldBe 200
+        view.body!!["filers"].map { it["memberId"].asText() } shouldContainExactly listOf(holder.sub)
+        asWork(s.entityId, newFirm()).status shouldBe 404
+        asWork(s.entityId, s.firm, Scopes.CONTACTS_MATCH).status shouldBe 403
+        asWork(s.entityId, s.firm, target = "filing-service").status shouldBe 401
+        read(
+            mvc
+                .get("/v1/internal/entities/${s.entityId}/filing-authority?firmId=${s.firm}") {
+                    header("Authorization", "Bearer ${s.partner.token}")
+                }.andReturn()
+                .response,
+        ).status shouldBe 403
     }
 
     @Test

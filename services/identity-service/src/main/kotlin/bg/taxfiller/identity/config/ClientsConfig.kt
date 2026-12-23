@@ -73,11 +73,12 @@ class ClientsConfig(
                     "PRACTICE_SERVICE_CLIENT_SECRET",
                 ),
                 // AF58: work-service reads a return's required documents from filing-service; AF59: tax-engine's deadlines for a job
-                // made from an event. Only once WORK_SERVICE_CLIENT_SECRET is set
+                // made from an event; AF33: practice-service's filers of an entity before a job is filed. Only once
+                // WORK_SERVICE_CLIENT_SECRET is set
                 optionalServiceClient(
                     "client-work-service",
                     props.clients.workService,
-                    listOf(Scopes.DOCUMENTS_REQUIRED, Scopes.DEADLINES_READ),
+                    listOf(Scopes.DOCUMENTS_REQUIRED, Scopes.DEADLINES_READ, Scopes.FILERS_READ),
                     encoder,
                     "WORK_SERVICE_CLIENT_SECRET",
                 ),

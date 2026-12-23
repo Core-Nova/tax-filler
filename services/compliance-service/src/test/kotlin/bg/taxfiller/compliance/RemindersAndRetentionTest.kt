@@ -1,5 +1,6 @@
 package bg.taxfiller.compliance
 
+import bg.taxfiller.compliance.service.IdExpiryService
 import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.compliance.service.ReviewReminderService
 import bg.taxfiller.messaging.ClientStatusChanged
@@ -26,6 +27,8 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
     @Autowired lateinit var reminders: ReviewReminderService
 
     @Autowired lateinit var retention: RetentionService
+
+    @Autowired lateinit var idExpiry: IdExpiryService
 
     private val low = mapOf("country" to "BG", "cash" to "no", "pep" to "no", "owners" to "simple")
     private val today: LocalDate get() = LocalDate.now(ZoneId.of("Europe/Sofia"))
@@ -116,6 +119,24 @@ class RemindersAndRetentionTest : ComplianceTestBase() {
         outboxWhere(ComplianceEvents.AML_REREVIEW_DUE, "amlFileId", file.id).size shouldBe 2
         runReminders()
         outboxWhere(ComplianceEvents.AML_REREVIEW_DUE, "amlFileId", file.id).size shouldBe 2
+    }
+
+    @Test
+    fun `with firm aml_id_expiry off an identity document near expiry is kept but not announced`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val file = newFile(preparer, low)
+        val expires = LocalDate.parse("2032-03-01")
+        addPart(
+            "aml-files/${file.id}/documents",
+            preparer,
+            file.ifMatch(),
+            mapOf("documentId" to someone(), "kind" to "id_card", "expiresOn" to expires.toString()),
+        ).status shouldBe 201
+        val checked = completeChecks(get("aml-files/${file.id}", preparer), preparer)
+        move("aml-files/${file.id}", preparer, checked.ifMatch(), "submitted").status shouldBe 200
+        idExpiry.runOn(expires, BATCH) shouldBe 0
+        notifications(file.id).size shouldBe 0
     }
 
     @Test

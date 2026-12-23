@@ -442,6 +442,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/WORK_PRACTICE_URL",
+          "value": "http://practice-service.taxfiller-dev.svc:8091"
+        },
+        {
+          "op": "replace",
           "path": "/data/WORK_TOKEN_URL",
           "value": "http://identity-service.taxfiller-dev.svc:8081/oauth2/token"
         }

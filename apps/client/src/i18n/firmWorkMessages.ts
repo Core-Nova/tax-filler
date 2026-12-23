@@ -59,6 +59,10 @@ export const firmWorkMessages = {
     'firm.guard.reviewer_must_differ':
       'Проверяващият не може да е същият, който е изготвил работата.',
     'firm.guard.forbidden': 'Нямаш право на този ход.',
+    'firm.guard.filer_not_authorised':
+      'Нямаш валидно пълномощно да подаваш за това лице. Провери регистъра на пълномощните.',
+    'firm.guard.filers_unavailable':
+      'Не можем да проверим пълномощните в момента. Опитай отново след малко.',
     'firm.guard.noMove': 'Тази работа не може да се премести там от сегашното си състояние.',
     'firm.guard.failed': 'Ходът не стана. Опитай отново.',
     'firm.review.title': 'Проверка',
@@ -291,6 +295,10 @@ export const firmWorkMessages = {
     'firm.pipeline.then': 'Then: {command}',
     'firm.guard.reviewer_must_differ': 'The reviewer cannot be the person who prepared the job.',
     'firm.guard.forbidden': 'You are not allowed to make this move.',
+    'firm.guard.filer_not_authorised':
+      'You have no valid power of attorney to file for this entity. Check the authorities register.',
+    'firm.guard.filers_unavailable':
+      'We cannot check the powers of attorney right now. Try again shortly.',
     'firm.guard.noMove': 'This job cannot be moved there from where it is now.',
     'firm.guard.failed': 'The move did not work. Try again.',
     'firm.review.title': 'Review',

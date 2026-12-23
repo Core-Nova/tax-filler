@@ -69,16 +69,18 @@ export function needsJobScreen(action: RecordAction): boolean {
   return (action.input ?? []).some((key) => !OPTIONAL_INPUT.includes(key));
 }
 
+/** The 403 codes of work-service's guards that have their own text (AF33 adds the authorities register's). */
+const GUARD_CODES = ['reviewer_must_differ', 'filer_not_authorised'] as const;
+
 /** The text key for a refused move: the guard of work-service, the record pattern's conflicts, or a generic line. */
 export function guardKey(problem: PanelProblem): { key: string; reload: boolean } {
   if (problem.status === 403) {
-    return {
-      key:
-        problem.code === 'reviewer_must_differ'
-          ? 'firm.guard.reviewer_must_differ'
-          : 'firm.guard.forbidden',
-      reload: false,
-    };
+    const own = GUARD_CODES.find((code) => code === problem.code);
+    return { key: own ? `firm.guard.${own}` : 'firm.guard.forbidden', reload: false };
+  }
+  // AF33: practice-service could not say who may file (`file` with firm.filer_check on)
+  if (problem.status === 503 && problem.code === 'filers_unavailable') {
+    return { key: 'firm.guard.filers_unavailable', reload: false };
   }
   if (problem.status === 409 || problem.status === 428) return conflictMessage(problem);
   return { key: 'firm.guard.failed', reload: false };

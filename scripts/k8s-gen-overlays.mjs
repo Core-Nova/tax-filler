@@ -390,6 +390,7 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
         ...common,
         replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
         replaceOp('/data/FILING_URL', firmUrl(app, 'filing', 8084)),
+        replaceOp('/data/WORK_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
         replaceOp('/data/WORK_TOKEN_URL', `${firmUrl(app, 'identity', 8081)}/oauth2/token`),
       ],
       pg,

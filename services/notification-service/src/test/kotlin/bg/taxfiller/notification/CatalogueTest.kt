@@ -271,7 +271,14 @@ class CatalogueTest {
     @Test
     fun `every compliance notice is for firm members only, so none can reach a client or a taxpayer (V25)`() {
         val keys = catalogue.entries.values.filter { it.key.startsWith("compliance.") }
-        keys.map { it.key } shouldBe listOf("compliance.aml.rereview_due")
+        keys.map { it.key } shouldBe
+            listOf(
+                "compliance.aml.rereview_due",
+                // AF33: identity documents in AML files near expiry
+                "compliance.aml.id_expiring_30",
+                "compliance.aml.id_expiring_7",
+                "compliance.aml.id_expiring_expired",
+            )
         val renderer = NoticeRenderer()
         keys.forEach { entry ->
             entry.audience shouldBe Audience.MEMBER

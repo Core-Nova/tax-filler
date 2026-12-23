@@ -4194,7 +4194,9 @@ paths:
         (`request-approval`, the reviewer's decision: `job.review` and never the preparer, 403 `reviewer_must_differ`; opens a
         client approval, `/v1/approvals`, unless one is waiting), `ready_to_file` (`approve` from review or
         client_approval), `filed` (`file`; `input` is {nraNumber, filedAt}, filedAt an ISO date-time with offset; locks
-        the job, `job_filed`), `invoiced` (set by the system when billing-service issues an invoice that bills the filed job, `billing.firm_invoice.issued.v1`; never by a member). A filed or invoiced job is 409
+        the job, `job_filed`; AF33, flag `firm.filer_check`: for a job of an entity the caller must be a member the
+        authorities register lets file for it at the NRA today, asked of practice-service, else 403 `filer_not_authorised`,
+        and 503 `filers_unavailable` when practice-service cannot answer), `invoiced` (set by the system when billing-service issues an invoice that bills the filed job, `billing.firm_invoice.issued.v1`; never by a member). A filed or invoiced job is 409
         `record_locked`. The firm's only active member may approve a job they prepared and ask the client about it; the
         history note is then `no_second_reviewer`. Each move publishes `work.job.status_changed.v1`."
       x-permission: job.write
@@ -4230,7 +4232,8 @@ paths:
         "503":
           $ref: "#/components/responses/AuditUnavailable"
       x-permission-note: "the service also checks per transition: approve and sendback need job.review (guard: a reviewer who
-        is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen
+        is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt} (and, with firm.filer_check on, a filing power for the job's entity:
+        403 filer_not_authorised); reopen
         needs job.file"
   /v1/templates:
     get:
@@ -5507,6 +5510,7 @@ components:
         - jurisdiction_not_open
         - tier_required
         - workspace_mismatch
+        - filer_not_authorised
     DenyProblem:
       description: A 403 from the permission check or a guard
       allOf:

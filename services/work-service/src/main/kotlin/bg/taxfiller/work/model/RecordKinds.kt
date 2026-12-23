@@ -106,6 +106,9 @@ object WorkDenyReasons {
 
     /** The caller's role holds the permission, but not for this record (submitting another member's week). */
     const val PERMISSION_MISSING = "permission_missing"
+
+    /** AF33 (flag `firm.filer_check`): the member holds no valid filing power of attorney for the job's entity. */
+    const val FILER_NOT_AUTHORISED = "filer_not_authorised"
 }
 
 /**

@@ -1,5 +1,5 @@
-// GENERATED from contracts/openapi/practice.yaml by scripts/contract-servers.mjs.
-// Do not edit: change the contract and run `pnpm contracts:servers`.
+// GENERATED from contracts/openapi/practice.yaml and contracts/service-calls.yaml by scripts/contract-clients.mjs.
+// Do not edit: change the contract or the call map and run `pnpm contracts:clients`.
 package bg.taxfiller.contracts.practice
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties

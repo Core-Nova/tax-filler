@@ -280,6 +280,11 @@ export const AmlDocumentBody = z
       'funds_evidence',
       'other',
     ]),
+    /** AF33: the day an identity document expires (`id_card` only; compliance-service refuses it on other kinds). */
+    expiresOn: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
   })
   .strict();
 

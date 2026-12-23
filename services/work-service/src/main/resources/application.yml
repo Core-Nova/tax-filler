@@ -42,8 +42,11 @@ taxfiller:
     country: ${WORK_COUNTRY:BG}
     # AF58: filing-service, for a firm client's required documents (service call work-filing-required-documents)
     filing-url: ${FILING_URL:http://localhost:8084}
+    # AF33: practice-service, who may file for a job's entity (service call work-practice-filers, flag firm.filer_check)
+    practice-url: ${WORK_PRACTICE_URL:http://localhost:8091}
     # AF58, AF59: work-service's own OAuth client in identity-service (client credentials, P06): scope documents:required
-    # for filing's document list, deadlines:read for a personal return job's due date. Empty secret: no machine token, so
+    # for filing's document list, deadlines:read for a personal return job's due date, filers:read for the filing check
+    # (AF33). Empty secret: no machine token, so
     # the return's sync waits and a job made from a signed proposal has no due date.
     service-client:
       token-url: ${WORK_TOKEN_URL:http://localhost:8081/oauth2/token}

@@ -17,6 +17,8 @@ data:
   TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
   # AF58: filing's required documents of a firm client's case, with work-service's own token from identity
   FILING_URL: http://filing-service.taxfiller.svc:8084
+  # AF33: who may file for a job's entity (flag firm.filer_check), with work-service's own token (scope filers:read)
+  WORK_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
   WORK_TOKEN_URL: http://identity-service.taxfiller.svc:8081/oauth2/token
 ---
 apiVersion: apps/v1

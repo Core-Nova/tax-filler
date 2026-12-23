@@ -200,6 +200,20 @@ describe('AML evidence is confidential before it is referenced (V23)', () => {
     });
   });
 
+  it("passes an identity document's expiry day on, and refuses one that is not a day (AF33)", async () => {
+    ctx = await firmApp();
+    const bad = await attach(ctx, { documentId: FILE, kind: 'id_card', expiresOn: '31.12.2031' });
+    expect(bad.statusCode).toBe(400);
+    expect(ctx.upstream.seen).toHaveLength(0);
+    const res = await attach(ctx, { documentId: FILE, kind: 'id_card', expiresOn: '2031-12-31' });
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen[1]?.call.body).toEqual({
+      documentId: FILE,
+      kind: 'id_card',
+      expiresOn: '2031-12-31',
+    });
+  });
+
   it('adds no reference when the file cannot be marked', async () => {
     ctx = await firmApp();
     ctx.upstream.answers[`document POST /v1/files/${FILE}/confidential`] = {

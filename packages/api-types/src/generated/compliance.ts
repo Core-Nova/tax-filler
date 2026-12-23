@@ -180,7 +180,8 @@ export interface paths {
         put?: never;
         /**
          * Attach a document reference (the file itself stays in document-service)
-         * @description Holds the document id and its kind only (`addedAt` is set by the service). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
+         * @description Holds the document id and its kind only (`addedAt` is set by the service), and for an `id_card` the day the
+         *     identity document expires (`expiresOn`, AF33; on another kind 400 `not_allowed`). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
          */
         post: operations["addAmlDocument"];
         delete?: never;
@@ -378,7 +379,7 @@ export interface components {
          *     403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
          * @enum {string}
          */
-        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch";
+        DenyReason: "not_found" | "permission_missing" | "owner_in_person_required" | "second_factor_required" | "grant_expired" | "grant_year_mismatch" | "staff_role_required" | "staff_client_required" | "break_glass_required" | "case_locked" | "member_inactive" | "partner_only" | "reviewer_must_differ" | "accountant_not_verified" | "grant_country_mismatch" | "slot_limit_reached" | "jurisdiction_not_open" | "tier_required" | "workspace_mismatch" | "filer_not_authorised";
         /** @description A 403 from the permission check or a guard */
         DenyProblem: components["schemas"]["Problem"] & {
             code?: components["schemas"]["DenyReason"];
@@ -576,6 +577,11 @@ export interface components {
             kind: "id_card" | "register_extract" | "ownership_declaration" | "funds_evidence" | "other";
             /** Format: date-time */
             addedAt?: string;
+            /**
+             * Format: date
+             * @description AF33, `id_card` only. The day the identity document expires; the expiry alerts read it
+             */
+            expiresOn?: string;
         };
         AmlFileCreate: {
             /**

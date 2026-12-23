@@ -30,6 +30,9 @@ const bg = {
   'error.member_inactive': 'Достъпът ти до тази фирма е спрян. Обърни се към партньор.',
   'error.partner_only': 'Само партньор може да направи това.',
   'error.reviewer_must_differ': 'Проверяващият трябва да е друг човек, не изготвилият.',
+  // AF33: no valid power of attorney to file for this entity
+  'error.filer_not_authorised':
+    'Нямаш валидно пълномощно да подаваш за този клиент. Провери регистъра на пълномощните.',
   // N01: the request to work as an accountant is not approved (yet)
   'error.accountant_not_verified':
     'Първо трябва да станеш проверен счетоводител. Изпрати заявка от „Профил и поверителност“.',
@@ -56,6 +59,8 @@ const en = {
   'error.member_inactive': 'Your access to this firm was turned off. Ask a partner.',
   'error.partner_only': 'Only a partner can do this.',
   'error.reviewer_must_differ': 'The reviewer must be someone other than the preparer.',
+  'error.filer_not_authorised':
+    'You have no valid power of attorney to file for this client. Check the authorities register.',
   'error.accountant_not_verified':
     'You need to be a verified accountant first. Send a request from "Account and privacy".',
   'error.csrf_token_invalid': 'Your session needs a refresh. Reload the page.',

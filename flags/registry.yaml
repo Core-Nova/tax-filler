@@ -192,6 +192,29 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (AF33): the daily expiry alerts of identity documents in AML files (compliance-service): an id_card
+  # reference with `expiresOn` warns the file's preparer and reviewer 30 days and 7 days before and on the day. Off, the
+  # sweep skips the firm (the date is still kept). Targeting key is the firm (token `ws`).
+  firm.aml_id_expiry:
+    description: expiry alerts of identity documents in AML files to the file's preparer and reviewer
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (AF33): a job of an entity is marked filed (`file`) only by a member the authorities register lets
+  # file for it at the NRA today (a valid filing power of their own, or the firm's power and an assignment to the client
+  # group); work-service asks practice-service (service call work-practice-filers) and refuses others with 403
+  # `filer_not_authorised`. Off, `file` needs `job.file` only. Targeting key is the firm (token `ws`).
+  firm.filer_check:
+    description: only members the authorities register lets file for a job's entity may mark the job filed
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF32): proposals and engagement letters beyond sending: the letter frozen with a content hash, the
   # client's online acceptance and decline in the portal, expiry at `validUntil`, reminders until signed (day 3, day 7,
   # then weekly, at most 6) and the yearly renewal draft with a fee change, in practice-service. Off, the portal routes

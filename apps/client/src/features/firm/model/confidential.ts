@@ -15,6 +15,31 @@ export const AML_DOCUMENT_KINDS = [
 ] as const;
 export type AmlDocumentKind = (typeof AML_DOCUMENT_KINDS)[number];
 
+/** What is sent to attach a file as evidence; `expiresOn` (AF33) only for an identity document. */
+export interface AmlDocumentBody {
+  documentId: string;
+  kind: AmlDocumentKind;
+  expiresOn?: string;
+}
+
+/** The evidence body to send, or why it cannot be sent yet (`invalid`: the expiry is not a `YYYY-MM-DD` day). */
+export type EvidenceBody = { ok: true; body: AmlDocumentBody } | { ok: false };
+
+/**
+ * The evidence body of a file. The expiry is optional and kept only for an `id_card` (compliance-service refuses it on
+ * other kinds); it drives the expiry alerts (AF33).
+ */
+export function evidenceBody(
+  documentId: string,
+  kind: AmlDocumentKind,
+  expiresOn: string,
+): EvidenceBody {
+  const day = expiresOn.trim();
+  if (kind !== 'id_card' || day === '') return { ok: true, body: { documentId, kind } };
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`));
+  return valid ? { ok: true, body: { documentId, kind, expiresOn: day } } : { ok: false };
+}
+
 type Marked = Partial<FileData> & { confidential?: boolean; confidentialReason?: string };
 
 /** Whether the file is confidential and why (`aml_evidence` cannot be taken away). */

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../api/query/useLoad';
 import { DangerAction } from '../../../components/ConfirmDialog';
-import { Text } from '../../../components/ui';
+import { Field, Text } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -13,6 +13,7 @@ import {
   type AmlDocumentKind,
   amlChoices,
   confidentialOf,
+  evidenceBody,
 } from '../model/confidential';
 import { can } from '../model/more';
 import { Caption, ChoiceRow } from './FileParts';
@@ -106,12 +107,15 @@ function EvidencePanel({
   const clientId = (record.data as { clientId?: string }).clientId ?? '';
   const [amlId, setAmlId] = useState('');
   const [kind, setKind] = useState<AmlDocumentKind>('other');
+  const [expiresOn, setExpiresOn] = useState('');
+  const [dayError, setDayError] = useState(false);
   const list = useLoad(
     () => api.list('aml-files', { client: clientId, limit: 100 }),
     `evidence:${clientId}`,
   );
   const choices = list.state.status === 'ready' ? amlChoices(list.state.data.items) : [];
   const chosen = choices.find((c) => c.id === amlId);
+  const expiryError = dayError ? { error: copyOf('firm.doc.conf.expiresInvalid') } : {};
   return (
     <View style={{ gap: space.sm }} testID={`evidence-${record.id}`}>
       <Caption text={copyOf('firm.doc.conf.amlFile')} />
@@ -144,6 +148,18 @@ function EvidencePanel({
           setKind(v as AmlDocumentKind);
         }}
       />
+      {kind === 'id_card' ? (
+        <Field
+          testID={`evidence-expires-${record.id}`}
+          label={copyOf('firm.doc.conf.expiresOn')}
+          value={expiresOn}
+          onChangeText={(v) => {
+            setExpiresOn(v);
+            setDayError(false);
+          }}
+          {...expiryError}
+        />
+      ) : null}
       <DangerAction
         compact
         testID={`evidence-attach-${record.id}`}
@@ -154,8 +170,14 @@ function EvidencePanel({
         disabled={ctx.busy || !chosen}
         onConfirm={() => {
           if (!chosen) return;
-          const body = { documentId: record.id, kind };
-          const run = ctx.calls.run(() => api.addAmlDocument(chosen.id, chosen.version, body));
+          const evidence = evidenceBody(record.id, kind, expiresOn);
+          if (!evidence.ok) {
+            setDayError(true);
+            return;
+          }
+          const run = ctx.calls.run(() =>
+            api.addAmlDocument(chosen.id, chosen.version, evidence.body),
+          );
           void run.then((ok) => {
             if (ok) onClose();
           });

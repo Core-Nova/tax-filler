@@ -170,7 +170,10 @@ Register fields added to `poa` (`holderKind` member or firm, `holderId` an activ
 flag on: `GET /v1/entities/{id}/filing-authority?authority=nra|nssi` (who may file; `FilingAuthorityService`) and the daily
 expiry sweep (`AuthoritySweepService`, 07:00 Europe/Sofia, `authority_alert`, `notify.requested` keys
 `practice.poa|kep.expiring_30|_7|_expired`, ids only). Rules and sources: [authorities skill](../../skills/tax-law/bg/authorities/SKILL.md).
-Tests: `AuthoritiesTest`, `AuthoritiesFlagOffTest`.
+For work-service only: `GET /v1/internal/entities/{id}/filing-authority?firmId=&authority=` (`FilerDirectoryController`,
+scope `filers:read`, call map `work-practice-filers`) answers the same view for the firm named, whatever `firm.authorities`
+says; work-service refuses `file` on a job to a member it does not list while `firm.filer_check` is on.
+Tests: `AuthoritiesTest` (incl. the service route), `AuthoritiesFlagOffTest`.
 
 ## Former clients lose the portal (AF28, flag `firm.data_protection`, default off)
 
@@ -210,8 +213,7 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
 - **Renewal.** An active engagement whose `to` is within `renewal-lead-days` (60) gets one draft `renewal` proposal per
   client group (`proposal_renewal` keeps one per engagement and term): lines from the day after `to` for a year,
   `previousFee` beside `fee`, `renewal-percent` (0) applied, decimal half up; the lead is told
-  (`practice.proposal.renewal_ready`). `POST /v1/proposals/{id}/fee-change` (`proposal.write`, `If-Match`, percent -50 to
-  100) re-prices a draft's lines from `previousFee`. An engagement whose currency differs from the new term's year (the
+  (`practice.proposal.renewal_ready`). `POST /v1/proposals/{id}/fee-change` (`proposal.write`, `If-Match`, percent -50 to 100) re-prices a draft's lines from `previousFee`. An engagement whose currency differs from the new term's year (the
   euro changeover) is skipped, never converted. Proposal lines take `to`, which `EngagementFactory` copies to
   the engagement, so a signed proposal with terms feeds the next renewal.
 - **Fee-change letter** (AF36, `FeeLetterRules`, `FeeLetterService`, table `proposal_fee_letter`, migration V9). The percent change

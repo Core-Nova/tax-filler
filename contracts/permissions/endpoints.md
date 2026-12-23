@@ -949,6 +949,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/entities/{id}/filing-authority` | `client.read` | @Requires |
 | GET | `/v1/entities/{id}/history` | `client.read` | @Requires |
 | POST | `/v1/internal/contact-matches` | none (services only: a client-credentials token with the scope contacts:match) | @NoPermission |
+| GET | `/v1/internal/entities/{id}/filing-authority` | none (services only: a client-credentials token with the scope filers:read) | @NoPermission |
 | GET | `/v1/contacts` | `client.read` | @Requires |
 | POST | `/v1/contacts` | `client.write` | @Requires |
 | GET | `/v1/contacts/{id}` | `client.read` | @Requires |
@@ -1230,7 +1231,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/job-templates/{id}/history` | `job.read` | @Requires |
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
-| POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt}; reopen needs job.file | @Requires |
+| POST | `/v1/jobs/{id}/transitions` | `job.write`; the service also checks per transition: approve and sendback need job.review (guard: a reviewer who is the preparer gets 403 reviewer_must_differ); file needs job.file with input {nraNumber, filedAt} (and, with firm.filer_check on, a filing power for the job's entity: 403 filer_not_authorised); reopen needs job.file | @Requires |
 | GET | `/v1/templates` | `firm.read` | @Requires |
 | POST | `/v1/templates` | `firm.manage` | @Requires |
 | GET | `/v1/templates/fields` | `firm.read` | @Requires |

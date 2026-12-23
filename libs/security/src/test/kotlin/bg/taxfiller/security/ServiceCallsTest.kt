@@ -73,10 +73,12 @@ class ServiceCallsTest {
                 Scopes.SIGNUPS_READ,
                 Scopes.DOCUMENTS_REQUIRED,
                 Scopes.DOCUMENTS_RULES,
+                Scopes.FILERS_READ,
             )
         Scopes.SERVICE_AUDIENCES.values.none { it == "taxfiller-api" } shouldBe true
         Scopes.SERVICE_AUDIENCES[Scopes.SIGNUPS_READ] shouldBe "identity-service"
         Scopes.SERVICE_AUDIENCES[Scopes.DOCUMENTS_REQUIRED] shouldBe "filing-service"
+        Scopes.SERVICE_AUDIENCES[Scopes.FILERS_READ] shouldBe "practice-service"
         Scopes.SERVICE_AUDIENCES[Scopes.DOCUMENTS_RULES] shouldBe "tax-engine"
     }
 }

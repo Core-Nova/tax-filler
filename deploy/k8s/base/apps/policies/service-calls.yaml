@@ -166,6 +166,7 @@ spec:
   ingress:
     - from:
         - podSelector: { matchLabels: { app: conversation-service } } # conversation-contact-matches, conversation-client-names
+        - podSelector: { matchLabels: { app: work-service } } # work-practice-filers
         - podSelector: { matchLabels: { app: billing-service } } # billing-engagement-fees, billing-client-names
         - podSelector: { matchLabels: { app: bff } } # bff-practice
         - podSelector: { matchLabels: { app: kong } } # edge-esign

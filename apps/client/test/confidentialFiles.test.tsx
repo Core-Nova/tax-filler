@@ -9,6 +9,7 @@ import {
   amlChoices,
   confidentialOf,
   confidentialProblemKey,
+  evidenceBody,
 } from '../src/features/firm/model/confidential';
 import { ApiError } from '../src/api/client';
 import { PlatformProvider } from '../src/platform';
@@ -194,6 +195,50 @@ describe('attaching a file as evidence (V26)', () => {
     click('confirm-evidence-attach-f1-yes');
     await waitFor(() => {
       expect(attach).toHaveBeenCalledWith('a1', 5, { documentId: 'f1', kind: 'id_card' });
+    });
+  });
+
+  it('takes the expiry day of an identity document and refuses one that is not a day (AF33)', async () => {
+    const attach = vi.fn(() => Promise.resolve(aml('a1')));
+    render(api([file('f1')], [aml('a1')], { addAmlDocument: attach }), ALL);
+    await ready('file-evidence-f1');
+    click('file-evidence-f1');
+    await waitFor(() => dom.getByTestId('evidence-aml-f1-a1'));
+    click('evidence-aml-f1-a1');
+    expect(has('evidence-expires-f1')).toBe(false);
+    click('evidence-kind-f1-id_card');
+    fireEvent.change(dom.getByTestId('evidence-expires-f1'), { target: { value: '31.12.2031' } });
+    click('evidence-attach-f1');
+    click('confirm-evidence-attach-f1-yes');
+    await waitFor(() => {
+      expect(dom.getByText('Въведи дата във вида ГГГГ-ММ-ДД.')).toBeTruthy();
+    });
+    expect(attach).not.toHaveBeenCalled();
+    fireEvent.change(dom.getByTestId('evidence-expires-f1'), { target: { value: '2031-12-31' } });
+    click('evidence-attach-f1');
+    click('confirm-evidence-attach-f1-yes');
+    await waitFor(() => {
+      expect(attach).toHaveBeenCalledWith('a1', 5, {
+        documentId: 'f1',
+        kind: 'id_card',
+        expiresOn: '2031-12-31',
+      });
+    });
+  });
+
+  it('keeps an expiry day for an identity document only', () => {
+    expect(evidenceBody('f1', 'other', '2031-01-01')).toEqual({
+      ok: true,
+      body: { documentId: 'f1', kind: 'other' },
+    });
+    expect(evidenceBody('f1', 'id_card', ' ')).toEqual({
+      ok: true,
+      body: { documentId: 'f1', kind: 'id_card' },
+    });
+    expect(evidenceBody('f1', 'id_card', '2031-02-30x')).toEqual({ ok: false });
+    expect(evidenceBody('f1', 'id_card', ' 2031-02-01 ')).toEqual({
+      ok: true,
+      body: { documentId: 'f1', kind: 'id_card', expiresOn: '2031-02-01' },
     });
   });
 

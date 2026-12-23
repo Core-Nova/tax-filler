@@ -21,7 +21,10 @@ info:
     request), which reopens it for new answers and checks (every check starts again), and it is submitted and approved
     again. A scheduled sweep sends one reminder per review date (`aml.rereview_due` and the command `notify.requested`,
     event key `compliance.aml.rereview_due`, to the preparer and reviewer) 30 days before it (config), and moves the file
-    to `rereview` on the date itself (history actor `system`). A rejected file is final: the group needs a new file. The preparer is who started or last submitted it. A `high` rating
+    to `rereview` on the date itself (history actor `system`). AF33 (flag `firm.aml_id_expiry`): an `id_card` reference
+    may carry `expiresOn`; a daily sweep warns the preparer and reviewer of a submitted, approved or re-review file 30
+    days and 7 days before and on the day, once each (`notify.requested`, keys `compliance.aml.id_expiring_30`, `_7`,
+    `_expired`, ids only). A rejected file is final: the group needs a new file. The preparer is who started or last submitted it. A `high` rating
     needs the partner: approving it takes `aml.approve`; a member who only has `aml.write` gets 403 `partner_only`.
     The reviewer of a file must differ from its preparer (403 `reviewer_must_differ`). Status keys are open enums in
     practice: a client shows an unknown key with a generic text.
@@ -392,7 +395,8 @@ paths:
       operationId: addAmlDocument
       summary: Attach a document reference (the file itself stays in document-service)
       description: |
-        Holds the document id and its kind only (`addedAt` is set by the service). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
+        Holds the document id and its kind only (`addedAt` is set by the service), and for an `id_card` the day the
+        identity document expires (`expiresOn`, AF33; on another kind 400 `not_allowed`). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
       x-permission: aml.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -741,7 +745,7 @@ components:
         Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
         (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
         403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
-      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch]
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch, filer_not_authorised]
     DenyProblem:
       description: A 403 from the permission check or a guard
       allOf:
@@ -930,6 +934,10 @@ components:
         documentId: { type: string, format: uuid }
         kind: { type: string, enum: [id_card, register_extract, ownership_declaration, funds_evidence, other] }
         addedAt: { type: string, format: date-time }
+        expiresOn:
+          type: string
+          format: date
+          description: AF33, `id_card` only. The day the identity document expires; the expiry alerts read it
     AmlFileCreate:
       type: object
       required: [clientId]

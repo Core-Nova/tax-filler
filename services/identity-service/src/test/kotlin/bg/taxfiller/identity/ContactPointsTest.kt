@@ -247,6 +247,8 @@ class ContactPointsTest : IdentityTestBase() {
         audience(props.clients.workService, "documents:required") shouldBe listOf("filing-service")
         // AF59: work-service's deadlines token names only tax-engine
         audience(props.clients.workService, "deadlines:read") shouldBe listOf("tax-engine")
+        // AF33: work-service's filers token names only practice-service
+        audience(props.clients.workService, "filers:read") shouldBe listOf("practice-service")
         // the same claims on a token for the people's audience are refused: no real machine token carries it
         val (id, _) = createUser()
         mvc
@@ -322,9 +324,11 @@ class ContactPointsTest : IdentityTestBase() {
     }
 
     @Test
-    fun `the client of work-service holds documents required and deadlines read, one per token, and nothing else`() {
+    fun `the client of work-service holds documents required, deadlines read and filers read, one per token, and nothing else`() {
         val client = props.clients.workService
-        mapOf("documents:required" to "filing-service", "deadlines:read" to "tax-engine").forEach { (scope, target) ->
+        val targets =
+            mapOf("documents:required" to "filing-service", "deadlines:read" to "tax-engine", "filers:read" to "practice-service")
+        targets.forEach { (scope, target) ->
             val claims =
                 com.nimbusds.jwt.SignedJWT
                     .parse(machineToken(client, scope))

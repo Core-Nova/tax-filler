@@ -4,6 +4,7 @@ package bg.taxfiller.contracts.compliance
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** `AmlDocumentRef` of contracts/openapi/compliance.yaml: a shape the service answers or accepts. */
@@ -12,4 +13,5 @@ data class AmlDocumentRef(
     val documentId: UUID,
     val kind: String,
     val addedAt: Instant? = null,
+    val expiresOn: LocalDate? = null,
 )

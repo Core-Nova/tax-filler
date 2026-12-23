@@ -6,6 +6,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
+import java.util.Optional
 import java.util.UUID
 
 /**
@@ -42,6 +43,24 @@ interface GetEntityApi {
 }
 
 /**
+ * `GET /v1/internal/entities/{id}/filing-authority` of practice-service (`getFilingAuthorityForService`).
+ * Call map: work-practice-filers.
+ */
+interface GetFilingAuthorityForServiceApi {
+    fun getFilingAuthorityForService(
+        id: UUID,
+        query: GetFilingAuthorityForServiceQuery,
+        bearer: String,
+    ): FilingAuthority
+}
+
+/** The query parameters of `getFilingAuthorityForService`. */
+data class GetFilingAuthorityForServiceQuery(
+    val firmId: UUID,
+    val authority: String? = null,
+)
+
+/**
  * `POST /v1/internal/contact-matches` of practice-service (`matchContactsByEmail`).
  * Call map: conversation-contact-matches.
  */
@@ -61,6 +80,7 @@ class PracticeRestClient(
 ) : GetClientGroupApi,
     GetEngagementApi,
     GetEntityApi,
+    GetFilingAuthorityForServiceApi,
     MatchContactsByEmailApi {
     override fun getClientGroup(
         id: UUID,
@@ -97,6 +117,24 @@ class PracticeRestClient(
             .retrieve()
             .body(Entity::class.java)
             ?: throw RestClientException("practice-service getEntity: empty answer")
+
+    override fun getFilingAuthorityForService(
+        id: UUID,
+        query: GetFilingAuthorityForServiceQuery,
+        bearer: String,
+    ): FilingAuthority =
+        http
+            .get()
+            .uri { builder ->
+                builder
+                    .path("/v1/internal/entities/{id}/filing-authority")
+                    .queryParamIfPresent("firmId", Optional.ofNullable(query.firmId))
+                    .queryParamIfPresent("authority", Optional.ofNullable(query.authority))
+                    .build(id)
+            }.header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(FilingAuthority::class.java)
+            ?: throw RestClientException("practice-service getFilingAuthorityForService: empty answer")
 
     override fun matchContactsByEmail(
         request: ContactMatchRequest,

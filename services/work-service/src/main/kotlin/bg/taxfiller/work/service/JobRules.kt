@@ -36,6 +36,8 @@ data class JobDependants(
     val holds: BillingHolds,
     /** AF60: the "return filed" notice to the client's contacts ([ReturnFiledNotice.NONE]: none). */
     val filed: ReturnFiledNotice = ReturnFiledNotice.NONE,
+    /** AF33: who may mark a job filed ([FilerCheck.NONE]: `job.file` alone). */
+    val filers: FilerCheck = FilerCheck.NONE,
 )
 
 /**
@@ -44,7 +46,8 @@ data class JobDependants(
  * cannot change from review on (400 `immutable`) until the job is sent back; a fee and a money budget (`budgetAmount`, above zero) are in the currency of the period's
  * year (`wrong_currency`); one job per engagement and period (409 `duplicate`).
  * `toreview` may name the reviewer and makes the sender the preparer when none is named, `sendback` keeps its comment
- * as the history line's note, `file` stores the NRA entry number and time. A new job gets an empty checklist. A move to
+ * as the history line's note, `file` stores the NRA entry number and time and, with `firm.filer_check` on, needs a member the authorities register
+ * lets file for the job's entity ([FilerCheck], 403 `filer_not_authorised`). A new job gets an empty checklist. A move to
  * client_approval opens a client approval unless one is already waiting. Every move announces `work.job.status_changed.v1`, every change of preparer or reviewer
  * `work.job.assigned.v1`, a new job and every change of its due date or budget `work.job.planned.v1` (AX12). A job with tasks, requests, approvals or time entries is not deleted (`has_tasks`,
  * `has_requests`, `has_approvals`, `has_time_entries`).
@@ -95,6 +98,7 @@ class JobRules(
                 if (context.record.status == JobKind.IN_PROGRESS) AuthorRules.nameSender(context, data, JobKind.PREPARER_ID)
             }
             JobKind.FILED -> {
+                dependants.filers.requireMayFile(context)
                 data.put(JobKind.NRA_NUMBER, nraNumber(context))
                 data.put(JobKind.FILED_AT, filedAt(context).toString())
             }

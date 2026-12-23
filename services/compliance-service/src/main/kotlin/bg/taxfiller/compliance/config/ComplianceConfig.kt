@@ -9,6 +9,7 @@ import bg.taxfiller.compliance.mapper.RecordDtoMapper
 import bg.taxfiller.compliance.mapper.RecordRowMapper
 import bg.taxfiller.compliance.mapper.TrainingDtoMapper
 import bg.taxfiller.compliance.model.ActiveFirmSource
+import bg.taxfiller.compliance.model.FeatureFlags
 import bg.taxfiller.compliance.model.FieldCipher
 import bg.taxfiller.compliance.model.RecordDataShape
 import bg.taxfiller.compliance.model.RecordKinds
@@ -19,6 +20,7 @@ import bg.taxfiller.compliance.model.RiskScoring
 import bg.taxfiller.compliance.model.ScreeningProvider
 import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.compliance.repository.JdbcClientStatusRepository
+import bg.taxfiller.compliance.repository.JdbcIdExpiryStore
 import bg.taxfiller.compliance.repository.JdbcRecordRepository
 import bg.taxfiller.compliance.repository.JdbcSweepRepository
 import bg.taxfiller.compliance.repository.JdbcTrainingLogRepository
@@ -28,6 +30,7 @@ import bg.taxfiller.compliance.service.AmlFileRules
 import bg.taxfiller.compliance.service.AmlPartsService
 import bg.taxfiller.compliance.service.ClientReferences
 import bg.taxfiller.compliance.service.FirmTransactions
+import bg.taxfiller.compliance.service.IdExpiryService
 import bg.taxfiller.compliance.service.ManualScreening
 import bg.taxfiller.compliance.service.PlaceholderRiskScoring
 import bg.taxfiller.compliance.service.RecordAccessService
@@ -216,6 +219,16 @@ class ComplianceConfig {
         events: ComplianceEventRecorder,
         policy: ReviewPolicy,
     ): ReviewReminderService = ReviewReminderService(core, transitions, ports, events, policy)
+
+    /** AF33: identity documents near expiry (flag `firm.aml_id_expiry`). */
+    @Bean
+    fun idExpiryService(
+        core: RecordCore,
+        jdbc: JdbcClient,
+        ports: SweepPorts,
+        events: ComplianceEventRecorder,
+        flags: FeatureFlags,
+    ): IdExpiryService = IdExpiryService(core, JdbcIdExpiryStore(jdbc), ports.inactive, events, flags)
 
     @Bean
     fun retentionService(

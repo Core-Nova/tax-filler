@@ -117,18 +117,25 @@ class AmlPartsService(
         ownerId: UUID,
     ): RecordView = removeFrom(target, AmlFileKind.OWNERS, ID, ownerId)
 
-    /** Adds a document reference; the same document twice is 409 `duplicate`. */
+    /**
+     * Adds a document reference; the same document twice is 409 `duplicate`. Only an `id_card` carries `expiresOn`
+     * (400 `not_allowed` on `expiresOn` otherwise, AF33).
+     */
     fun addDocument(
         target: ChangeTarget,
         added: AddedPart,
-    ): RecordView =
-        addPart(target, added) { opened ->
+    ): RecordView {
+        if (added.part.hasNonNull(EXPIRES_ON) && added.part.path(KIND).asText() != ID_CARD) {
+            throw ValidationFailedException(EXPIRES_ON, "not_allowed")
+        }
+        return addPart(target, added) { opened ->
             val documents = opened.data.path(AmlFileKind.DOCUMENTS).toList()
             val documentId = added.part.path(DOCUMENT_ID).asText()
             if (documents.any { it.path(DOCUMENT_ID).asText() == documentId }) throw DuplicateRecordException()
             val reference = added.part.deepCopy().put(ADDED_AT, core.clock.instant().toString())
             withList(opened, AmlFileKind.DOCUMENTS, documents + listOf(reference))
         }
+    }
 
     fun removeDocument(
         target: ChangeTarget,
@@ -173,6 +180,9 @@ class AmlPartsService(
         const val NOTE = "note"
         const val EVIDENCE_DATE = "evidenceDate"
         const val DOCUMENT_ID = "documentId"
+        private const val EXPIRES_ON = "expiresOn"
+        private const val KIND = "kind"
+        private const val ID_CARD = "id_card"
         const val ADDED_AT = "addedAt"
     }
 }

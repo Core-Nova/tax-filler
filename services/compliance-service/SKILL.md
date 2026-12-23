@@ -90,6 +90,14 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   `compliance.aml.rereview_due`, refs `amlFileId`, `clientId`) to the preparer and reviewer, those identity reported
   deactivated left out. On the date itself the system moves the file to `rereview` (`moveIn` with the system caller:
   checks start again, history actor `system`).
+- **Identity document expiry** (AF33, flag `firm.aml_id_expiry`, default off; `IdExpiryService`, one batch per
+  `SweepScheduler` tick; V5): an `id_card` document reference may carry `expiresOn` (any other kind: 400 `not_allowed`
+  on `expiresOn`). A submitted, approved or re-review file with one warns its preparer and reviewer (deactivated left
+  out) 30 days and 7 days before and on the day or later, once each (`aml_id_alert`, one row per file, document and
+  threshold; a pass past a threshold sends the sharpest only): `notify.requested`, keys
+  `compliance.aml.id_expiring_30|_7|_expired`, refs `amlFileId`, `clientId`, members only. No domain event. The sweep
+  reads across firms through its own read-only policies (`app.id_expiry_sweep`). Tests: `IdExpiryTest` (on), the
+  flag-off case in `RemindersAndRetentionTest`.
 - **Retention** (`RetentionService`): `practice.client.status_changed.v1` to `former` sets `keepUntil` = that day
   (Europe/Sofia) + `retention.period` (`P5Y` `[verify]`) on every file of the client, by the system with a history
   line; back from `former` removes it; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has

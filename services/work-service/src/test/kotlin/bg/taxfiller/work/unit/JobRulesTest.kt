@@ -16,6 +16,7 @@ import bg.taxfiller.work.repository.BillingHolds
 import bg.taxfiller.work.repository.ChecklistStore
 import bg.taxfiller.work.service.ApprovalLinks
 import bg.taxfiller.work.service.Draft
+import bg.taxfiller.work.service.FilerCheck
 import bg.taxfiller.work.service.JobDependants
 import bg.taxfiller.work.service.JobRules
 import io.kotest.assertions.throwables.shouldThrow
@@ -238,6 +239,20 @@ class JobRulesTest {
         val data = move(JobKind.READY, JobKind.FILED, input).first
         data.path("nraNumber").asText() shouldBe "2027-123456"
         data.path("filedAt").asText() shouldBe "2027-04-30T07:15:00Z"
+    }
+
+    @Test
+    fun `with the filer check on, filing a job of an entity needs a member the register lists`() {
+        val entity = UUID.randomUUID()
+        val filers = FilerCheck({ _, _, _ -> true }, { _, _ -> setOf(reviewer) })
+        val dependants = JobDependants(store.store, checklists, approvals, holds, filers = filers)
+        val checked = JobRules(allowingClients(), dependants, events, currencies)
+        val input = mapOf("nraNumber" to "2027-1", "filedAt" to "2027-04-30T10:15:00Z")
+        val record = aRecord(JobKind.READY, """{"preparerId":"$preparer","entityId":"$entity"}""")
+        val transition = JobKind.machine.move(JobKind.READY, JobKind.FILED, contextOf(caller, record, input))
+        shouldThrow<ForbiddenException> { checked.moving(contextOf(caller, record, input), transition) }.code shouldBe
+            "filer_not_authorised"
+        checked.moving(contextOf(member(reviewer, "accountant"), record, input), transition).path("nraNumber").asText() shouldBe "2027-1"
     }
 
     @Test

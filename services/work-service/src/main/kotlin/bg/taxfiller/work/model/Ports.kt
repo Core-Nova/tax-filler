@@ -85,6 +85,34 @@ fun interface FeatureFlags {
 
         /** practice-service's AML gate (AX09); read here to make a personal return job of a prospect held (AF59). */
         const val AML_REQUIRED = "firm.aml_required"
+
+        /**
+         * AF33: a job of an entity is marked filed only by a member the authorities register lets file for it
+         * (practice-service, service call `work-practice-filers`); off, `file` needs `job.file` only, as before.
+         */
+        const val FILER_CHECK = "firm.filer_check"
+    }
+}
+
+/**
+ * Who may file for an entity at the NRA today (practice-service's authorities register, AF33): the account ids (token
+ * `sub`) of the members it lists; empty when practice-service does not hold the entity. Throws
+ * [FilersUnavailableException] when practice-service (or identity, for the token) does not answer.
+ */
+fun interface FilerDirectory {
+    fun filers(
+        firmId: UUID,
+        entityId: UUID,
+    ): Set<String>
+}
+
+/** The filers could not be read now: 503 `filers_unavailable`, nothing changes and the move can be repeated. */
+class FilersUnavailableException(
+    val reason: String,
+    cause: Throwable? = null,
+) : ProblemException(HttpStatus.SERVICE_UNAVAILABLE, "filers_unavailable", "Who may file cannot be checked now") {
+    init {
+        if (cause != null) initCause(cause)
     }
 }
 

@@ -260,6 +260,68 @@ notices:
         body: 'A file is due for its periodic review. Open it to start.',
       }
 
+  # AF33: the daily expiry sweep of compliance-service (identity documents in AML files, flag firm.aml_id_expiry); to the
+  # file's preparer and reviewer. No names, numbers or dates.
+
+  compliance.aml.id_expiring_30:
+    audience: member
+    updates: team
+    label:
+      {
+        bg: 'Документ за самоличност изтича след 30 дни',
+        en: 'Identity document expires in 30 days',
+      }
+    channels: { in_app: true, push: false, email: true }
+    restricted: true
+    link: /firm/aml/{amlFileId}
+    bg:
+      {
+        title: 'Документ за самоличност изтича до 30 дни',
+        body: 'Документ за самоличност в досие по ЗМИП изтича скоро. Отворете досието, за да поискате нов.',
+      }
+    en:
+      {
+        title: 'An identity document expires within 30 days',
+        body: 'An identity document in an AML file expires soon. Open the file to ask for a new one.',
+      }
+
+  compliance.aml.id_expiring_7:
+    audience: member
+    updates: team
+    label:
+      { bg: 'Документ за самоличност изтича след 7 дни', en: 'Identity document expires in 7 days' }
+    channels: { in_app: true, push: false, email: true }
+    restricted: true
+    link: /firm/aml/{amlFileId}
+    bg:
+      {
+        title: 'Документ за самоличност изтича до 7 дни',
+        body: 'Документ за самоличност в досие по ЗМИП изтича до седмица. Отворете досието, за да поискате нов.',
+      }
+    en:
+      {
+        title: 'An identity document expires within 7 days',
+        body: 'An identity document in an AML file expires within a week. Open the file to ask for a new one.',
+      }
+
+  compliance.aml.id_expiring_expired:
+    audience: member
+    updates: team
+    label: { bg: 'Документ за самоличност е изтекъл', en: 'Identity document has expired' }
+    channels: { in_app: true, push: false, email: true }
+    restricted: true
+    link: /firm/aml/{amlFileId}
+    bg:
+      {
+        title: 'Документ за самоличност е изтекъл',
+        body: 'Документ за самоличност в досие по ЗМИП е изтекъл. Отворете досието, за да поискате нов.',
+      }
+    en:
+      {
+        title: 'An identity document has expired',
+        body: 'An identity document in an AML file has expired. Open the file to ask for a new one.',
+      }
+
   billing.invoice.reminder:
     audience: contact
     label: { bg: 'Напомняне за плащане', en: 'Payment reminder' }

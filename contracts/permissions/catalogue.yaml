@@ -574,3 +574,6 @@ denyReasons:
     description: The action needs the accountant tier and the account is personal
   workspace_mismatch:
     description: The token's workspace is not the workspace in custody of the taxpayer
+  filer_not_authorised:
+    description: The member holds no valid filing power of attorney for the job's entity
+    workflow: true

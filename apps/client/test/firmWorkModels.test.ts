@@ -97,6 +97,12 @@ describe('pipeline board', () => {
       'firm.guard.reviewer_must_differ',
     );
     expect(guardKey({ status: 403, code: 'permission_missing' }).key).toBe('firm.guard.forbidden');
+    expect(guardKey({ status: 403, code: 'filer_not_authorised' }).key).toBe(
+      'firm.guard.filer_not_authorised',
+    );
+    expect(guardKey({ status: 503, code: 'filers_unavailable' }).key).toBe(
+      'firm.guard.filers_unavailable',
+    );
     expect(guardKey({ status: 409, code: 'record_changed' })).toEqual({
       key: 'record.conflict.record_changed',
       reload: true,

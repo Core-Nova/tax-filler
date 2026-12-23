@@ -6,6 +6,8 @@ import { passCall, type RecordProxy } from './records.js';
 export interface AmlDocumentRef {
   documentId: string;
   kind: 'id_card' | 'register_extract' | 'ownership_declaration' | 'funds_evidence' | 'other';
+  /** AF33: the day an identity document expires (`id_card` only). */
+  expiresOn?: string | undefined;
 }
 
 const ok = (status: number) => status >= 200 && status < 300;

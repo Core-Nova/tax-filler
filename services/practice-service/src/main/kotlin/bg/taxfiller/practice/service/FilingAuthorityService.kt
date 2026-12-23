@@ -34,26 +34,44 @@ class FilingAuthorityService(
         caller: Caller,
         entityId: UUID,
         authority: String,
+    ): FilingAuthority = forFirm(caller.firmId, entityId, authority)
+
+    /**
+     * The same view for a firm named by a service (work-service's filing check, scope `filers:read`): there is no member
+     * token, the firm comes from the request and the caller has checked its own member's access to the job.
+     */
+    fun forFirm(
+        firmId: UUID,
+        entityId: UUID,
+        authority: String,
     ): FilingAuthority {
         if (authority !in Authorities.ALL) throw ValidationFailedException("authority", "unknown")
         val today = LocalDate.now(clock.withZone(SOFIA))
-        return transactions.inFirm(caller.firmId) {
-            val entity =
-                store.reader.find(RecordTables.ENTITY, caller.firmId, entityId)?.let(store.rows::toModel) ?: throw NotFoundException()
-            val valid = validPowers(caller.firmId, entity, authority, today)
-            val members = valid.filter { it.data.path(HOLDER_KIND).asText() == Authorities.HOLDER_MEMBER }
-            val firmPowers = valid.filter { it.data.path(HOLDER_KIND).asText(Authorities.HOLDER_FIRM) == Authorities.HOLDER_FIRM }
-            val direct = members.mapNotNull { filer(caller.firmId, it, "member_poa", it.data.path(HOLDER_ID).asText("")) }
-            val firm = firmPowers.firstOrNull()
-            val assigned = if (firm == null) emptyList() else assignedFilers(caller.firmId, entity.clientId, firm)
-            FilingAuthority(
-                entityId,
-                authority,
-                today,
-                (direct + assigned).distinctBy { it.memberId },
-                firm?.let { FirmPower(it.id, until(it)) },
-            )
+        return transactions.inFirm(firmId) {
+            val entity = store.reader.find(RecordTables.ENTITY, firmId, entityId)?.let(store.rows::toModel) ?: throw NotFoundException()
+            view(firmId, entity, authority, today)
         }
+    }
+
+    private fun view(
+        firmId: UUID,
+        entity: StoredRecord,
+        authority: String,
+        today: LocalDate,
+    ): FilingAuthority {
+        val valid = validPowers(firmId, entity, authority, today)
+        val members = valid.filter { it.data.path(HOLDER_KIND).asText() == Authorities.HOLDER_MEMBER }
+        val firmPowers = valid.filter { it.data.path(HOLDER_KIND).asText(Authorities.HOLDER_FIRM) == Authorities.HOLDER_FIRM }
+        val direct = members.mapNotNull { filer(firmId, it, "member_poa", it.data.path(HOLDER_ID).asText("")) }
+        val firm = firmPowers.firstOrNull()
+        val assigned = if (firm == null) emptyList() else assignedFilers(firmId, entity.clientId, firm)
+        return FilingAuthority(
+            entity.id,
+            authority,
+            today,
+            (direct + assigned).distinctBy { it.memberId },
+            firm?.let { FirmPower(it.id, until(it)) },
+        )
     }
 
     private fun validPowers(

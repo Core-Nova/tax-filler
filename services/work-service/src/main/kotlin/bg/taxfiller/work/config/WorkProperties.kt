@@ -28,6 +28,8 @@ data class WorkProperties(
     val requestReminders: RequestReminders = RequestReminders(),
     /** filing-service, for a firm client's required documents (AF58, service call `work-filing-required-documents`). */
     val filingUrl: String = "http://localhost:8084",
+    /** practice-service, for who may file for a job's entity (AF33, service call `work-practice-filers`). */
+    val practiceUrl: String = "http://localhost:8091",
     /** work-service's own OAuth client in identity-service (P06): machine tokens for filing and tax-engine. */
     val serviceClient: ServiceClient = ServiceClient(),
     val returns: Returns = Returns(),

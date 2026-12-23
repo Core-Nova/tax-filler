@@ -4,6 +4,7 @@ import bg.taxfiller.compliance.event.ComplianceEventRecorder
 import bg.taxfiller.compliance.event.OutboxComplianceEventRecorder
 import bg.taxfiller.compliance.event.OutboxScheduler
 import bg.taxfiller.compliance.event.SweepScheduler
+import bg.taxfiller.compliance.service.IdExpiryService
 import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.compliance.service.ReviewReminderService
 import bg.taxfiller.messaging.AuditEvents
@@ -116,6 +117,7 @@ class SweepSchedulingConfig {
     fun sweepScheduler(
         reminders: ReviewReminderService,
         retention: RetentionService,
+        idExpiry: IdExpiryService,
         props: ComplianceProperties,
-    ): SweepScheduler = SweepScheduler(reminders, retention, props.sweep.batchSize)
+    ): SweepScheduler = SweepScheduler(reminders, retention, idExpiry, props.sweep.batchSize)
 }

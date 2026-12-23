@@ -138,6 +138,19 @@ calls:
     config: services/conversation-service/src/main/kotlin/bg/taxfiller/conversation/config/FirmMailConfig.kt
     handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/ContactMatchController.kt
     mapping: '@PostMapping("/internal/contact-matches")'
+  # AF33: before a job is marked filed (flag firm.filer_check), work-service asks who may file for the job's entity;
+  # ids only, the firm in the query
+  - id: work-practice-filers
+    from: work-service
+    to: practice-service
+    auth: service
+    route: GET /v1/internal/entities/{id}/filing-authority
+    client: taxfiller-work-service
+    scope: filers:read
+    caller: services/work-service/src/main/kotlin/bg/taxfiller/work/client/HttpFilerDirectory.kt
+    config: services/work-service/src/main/kotlin/bg/taxfiller/work/config/FilerCheckConfig.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/FilerDirectoryController.kt
+    mapping: '@GetMapping("/internal/entities/{id}/filing-authority")'
   - id: conversation-file-ingest
     from: conversation-service
     to: document-service

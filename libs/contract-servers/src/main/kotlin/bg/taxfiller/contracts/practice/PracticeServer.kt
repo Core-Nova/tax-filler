@@ -380,6 +380,16 @@ interface GetFilingAuthorityEndpoint {
     ): FilingAuthority
 }
 
+/** `GET /v1/internal/entities/{id}/filing-authority` of practice-service (`getFilingAuthorityForService`). */
+interface GetFilingAuthorityForServiceEndpoint {
+    @GetMapping("/internal/entities/{id}/filing-authority")
+    fun getFilingAuthorityForService(
+        @PathVariable("id") id: UUID,
+        @RequestParam("firmId") firmId: UUID,
+        @RequestParam("authority", required = false) authority: String?,
+    ): FilingAuthority
+}
+
 /** `GET /v1/firm-branding` of practice-service (`getFirmBranding`). */
 interface GetFirmBrandingEndpoint {
     @GetMapping("/firm-branding")

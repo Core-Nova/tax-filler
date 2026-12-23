@@ -203,7 +203,7 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 - **The recipients' audience (V27)**: the command may declare `recipientAudience` (`member` or `contact`, one value for all
   its recipients). `AudienceGuard` (after the flag check, before anything is planned): declared and not the key's
   audience, or not a known code, is refused `audience_mismatch` on every key; a `restricted: true` key (today
-  `compliance.aml.rereview_due`; every `compliance.*` key must be, `CatalogueTest`; never an `account` key,
+  `compliance.aml.rereview_due` and `compliance.aml.id_expiring_30|_7|_expired`, AF33; every `compliance.*` key must be, `CatalogueTest`; never an `account` key,
   `CatalogueLinter`) without it is refused `audience_undeclared` while `notifications.audience_strict` is on for the firm,
   and sent and counted `notification.audience.would_refuse{reason}` (warning with event id, key and code) while it is off.
   No declaration on any other key: unchanged. A refusal is acknowledged, counted in `notification.refused`, never retried,

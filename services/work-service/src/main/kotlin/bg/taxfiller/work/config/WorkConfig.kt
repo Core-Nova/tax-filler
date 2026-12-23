@@ -28,6 +28,7 @@ import bg.taxfiller.work.service.AutomationEngine
 import bg.taxfiller.work.service.BulkService
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
+import bg.taxfiller.work.service.FilerCheck
 import bg.taxfiller.work.service.FirmTransactions
 import bg.taxfiller.work.service.HoldPorts
 import bg.taxfiller.work.service.JobClientWait
@@ -93,13 +94,15 @@ class WorkConfig {
 
     /** [approvals] is resolved on first use: the approval link is built on the record services, which hold these rules. */
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun jobDependants(
         store: RecordStore,
         checklists: ChecklistStore,
         @Lazy approvals: ApprovalLinks,
         holds: BillingHolds,
         filed: ReturnFiledNotice,
-    ): JobDependants = JobDependants(store, checklists, approvals, holds, filed)
+        filers: FilerCheck,
+    ): JobDependants = JobDependants(store, checklists, approvals, holds, filed, filers)
 
     /** The currency of each year's money (CY06), from `taxfiller.work.currency-since`. */
     @Bean

@@ -31,6 +31,9 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole service sits behind; off, every `/v1` route answers 404. */
         const val COMPLIANCE = "firm.compliance"
+
+        /** AF33: the expiry alerts of identity documents in AML files ([bg.taxfiller.compliance.service.IdExpiryService]). */
+        const val AML_ID_EXPIRY = "firm.aml_id_expiry"
     }
 }
 

@@ -37,7 +37,10 @@ keys:
   WORK_COUNTRY: { property: taxfiller.work.country, type: string, default: 'BG' }
   # AF58: filing-service's required documents of a firm client's case (service call work-filing-required-documents)
   FILING_URL: { property: taxfiller.work.filing-url, type: url, default: 'http://localhost:8084' }
-  # AF58, AF59: this service's OAuth client in identity-service (scopes documents:required, deadlines:read). Empty secret:
+  # AF33: practice-service, who may file for a job's entity (service call work-practice-filers, flag firm.filer_check)
+  WORK_PRACTICE_URL:
+    { property: taxfiller.work.practice-url, type: url, default: 'http://localhost:8091' }
+  # AF58, AF59, AF33: this service's OAuth client in identity-service (scopes documents:required, deadlines:read, filers:read). Empty secret:
   # no machine token (the return's sync waits, a job made from a signed proposal has no due date).
   WORK_TOKEN_URL:
     {

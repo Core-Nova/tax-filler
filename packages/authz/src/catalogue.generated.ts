@@ -119,7 +119,8 @@ export type DenyReason =
   | 'slot_limit_reached'
   | 'jurisdiction_not_open'
   | 'tier_required'
-  | 'workspace_mismatch';
+  | 'workspace_mismatch'
+  | 'filer_not_authorised';
 
 export interface PermissionInfo {
   readonly description: string;
@@ -862,10 +863,12 @@ export const DENY_REASONS: Readonly<Record<DenyReason, string>> = {
     'The country and year are not open (draft, retired, closed or switched off)',
   tier_required: 'The action needs the accountant tier and the account is personal',
   workspace_mismatch: "The token's workspace is not the workspace in custody of the taxpayer",
+  filer_not_authorised: "The member holds no valid filing power of attorney for the job's entity",
 };
 
 /** Deny reasons returned by a record's state machine guard, never by the decision function. */
 export const WORKFLOW_DENY_REASONS: readonly DenyReason[] = [
   'reviewer_must_differ',
   'accountant_not_verified',
+  'filer_not_authorised',
 ];

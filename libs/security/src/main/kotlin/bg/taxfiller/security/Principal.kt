@@ -126,6 +126,9 @@ object Scopes {
     /** Service-to-service only: filing-service reads the document rules of a year's rule pack from tax-engine (AF58). */
     const val DOCUMENTS_RULES = "documents:rules"
 
+    /** Service-to-service only: work-service asks practice-service who may file for an entity before a job is filed (AF33). */
+    const val FILERS_READ = "filers:read"
+
     /**
      * P06: the one service a service scope is for. identity-service sets a client-credentials token's `aud` to the targets of
      * its scopes, so a token fetched for one service is refused by every other one. Same pairs as the `service` calls of
@@ -142,6 +145,7 @@ object Scopes {
             SIGNUPS_READ to "identity-service",
             DOCUMENTS_REQUIRED to "filing-service",
             DOCUMENTS_RULES to "tax-engine",
+            FILERS_READ to "practice-service",
         )
 
     val ALL_DELEGABLE = setOf(CASE_READ, CASE_WRITE, DOCUMENTS_READ, DOCUMENTS_WRITE, FILING_PREPARE)

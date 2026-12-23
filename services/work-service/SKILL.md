@@ -469,6 +469,17 @@ return`, `caseId`, unique index), made when filing first requires a line. Lines 
 - Tests: `ReturnDocumentsTest`, `ReturnLinesTest`, `ReturnJobTest`, `ReturnFlagOffTest` (filing faked by
   `FakeRequiredDocuments`, tax-engine by `FakeDeadlineSource`).
 
+## Who may file (AF33, flag `firm.filer_check`, default off)
+
+`file` (ready_to_file → filed) on a job of an entity also needs the caller (token `sub`) to be listed by practice-service's
+authorities register for that entity at the NRA today (`FilerCheck`, called from `JobRules.moving`): a valid filing power
+of their own, or the firm's power and an assignment to the client group. Otherwise 403 `filer_not_authorised` (a workflow
+deny reason of the catalogue); practice-service unreachable or no machine token is 503 `filers_unavailable` and nothing
+changes. A system move, a job with no entity, or the flag off is not checked. practice-service is asked with
+work-service's own token (`HttpFilerDirectory` over the generated `GetFilingAuthorityForServiceApi`, scope `filers:read`,
+call map `work-practice-filers`, `taxfiller.work.practice-url` / `WORK_PRACTICE_URL`); a 404 there means no filer.
+Tests: `FilerCheckTest`, `JobRulesTest`.
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

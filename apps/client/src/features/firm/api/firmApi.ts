@@ -41,7 +41,7 @@ import type {
   TransitionRequest,
 } from '@taxfiller/api-types';
 import type { FeeLetter } from '../../feeLetter';
-import type { AmlDocumentKind } from '../model/confidential';
+import type { AmlDocumentBody } from '../model/confidential';
 import type { AccessLogFilters } from '../model/accessFilter';
 import type { FirmExport } from '../model/firmExport';
 import type {
@@ -216,11 +216,7 @@ export interface FirmApi {
   /** V23: takes the firm's own mark away; the file stays unshared, evidence stays confidential (409 `confidential_evidence`). */
   unmarkFileConfidential(id: string, version: number): Promise<RecordEnvelope>;
   /** V23: attaches a firm file to an AML file as evidence; the BFF marks it confidential first (`POST /aml-files/{id}/documents`). */
-  addAmlDocument(
-    amlId: string,
-    version: number,
-    body: { documentId: string; kind: AmlDocumentKind },
-  ): Promise<RecordEnvelope>;
+  addAmlDocument(amlId: string, version: number, body: AmlDocumentBody): Promise<RecordEnvelope>;
   /** The versions of a file, the current one first (`GET /files/{id}/versions`, AF11). */
   fileVersions(id: string): Promise<FileVersionList>;
   /** Registers the next version of a file; the answer carries the pre-signed `upload` address (AF11). */
@@ -724,11 +720,7 @@ export class HttpFirmApi implements FirmApi {
     );
   }
 
-  addAmlDocument(
-    amlId: string,
-    version: number,
-    body: { documentId: string; kind: AmlDocumentKind },
-  ) {
+  addAmlDocument(amlId: string, version: number, body: AmlDocumentBody) {
     return this.api.request<RecordEnvelope>(
       'POST',
       `${BASE}/aml-files/${seg(amlId)}/documents`,
