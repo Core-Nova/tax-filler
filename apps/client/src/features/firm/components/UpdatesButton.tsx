@@ -4,7 +4,10 @@ import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 
-/** The Updates opener in the wide frame's top bar, with the unread count; the count is spoken in its label. */
+/**
+ * The Updates opener in the wide frame's top bar, with the unread count. The button has no label of its own: its name is
+ * its content, the title and the badge spoken as "{n} new", so the name contains the visible text (WCAG 2.5.3).
+ */
 export function UpdatesButton({
   unread,
   open,
@@ -22,11 +25,6 @@ export function UpdatesButton({
     <Tap
       testID="updates-open"
       accessibilityRole="button"
-      accessibilityLabel={
-        count > 0
-          ? copyOf('firm.updates.openCount', { n: String(count) })
-          : copyOf('firm.updates.open')
-      }
       accessibilityState={{ expanded: open }}
       onPress={onPress}
       style={{
@@ -43,6 +41,7 @@ export function UpdatesButton({
       {count > 0 ? (
         <View
           testID="updates-unread"
+          accessibilityLabel={copyOf('firm.updates.newCount', { n: String(count) })}
           style={{
             minWidth: 24,
             paddingHorizontal: space.sm,
@@ -51,7 +50,7 @@ export function UpdatesButton({
             alignItems: 'center',
           }}
         >
-          <Text variant="caption" color={colors.brand} aria-hidden>
+          <Text variant="caption" color={colors.brand}>
             {String(count)}
           </Text>
         </View>

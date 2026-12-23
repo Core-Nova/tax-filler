@@ -105,12 +105,16 @@ beforeEach(() => {
 });
 
 describe('Updates side sheet (AF45)', () => {
-  it('shows the unread count on its opener, spoken in the label', async () => {
+  it('shows the unread count on its opener, named by its visible text and the count spoken as new', async () => {
     renderFirm(<Harness />, api());
     await waitFor(() => dom.getByTestId('updates-unread'));
     expect(dom.getByTestId('updates-unread').textContent).toBe('3');
-    expect(dom.getByTestId('updates-open').getAttribute('aria-label')).toBe(
-      copy('bg', 'firm.updates.openCount', { n: '3' }),
+    const opener = dom.getByTestId('updates-open');
+    // no label of its own: the name is the title and the count, so it contains the visible text (WCAG 2.5.3)
+    expect(opener.getAttribute('aria-label')).toBeNull();
+    expect(opener.textContent).toContain(copy('bg', 'firm.updates.open'));
+    expect(opener.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
+      copy('bg', 'firm.updates.newCount', { n: '3' }),
     );
   });
 
@@ -118,9 +122,7 @@ describe('Updates side sheet (AF45)', () => {
     renderFirm(<Harness />, api({ inbox: vi.fn(async () => Promise.reject(new Error('x'))) }));
     await waitFor(() => expect(dom.getByTestId('updates-open')).toBeTruthy());
     expect(dom.queryByTestId('updates-unread')).toBeNull();
-    expect(dom.getByTestId('updates-open').getAttribute('aria-label')).toBe(
-      copy('bg', 'firm.updates.open'),
-    );
+    expect(dom.getByTestId('updates-open').textContent).toBe(copy('bg', 'firm.updates.open'));
   });
 
   it('opens over the list, filters by Team and Clients, closes, and never remounts the list', async () => {

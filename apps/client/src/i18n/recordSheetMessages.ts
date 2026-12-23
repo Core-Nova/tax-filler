@@ -6,7 +6,6 @@ export const recordSheetMessages = {
   bg: {
     'firm.updates.title': 'Новини',
     'firm.updates.open': 'Новини',
-    'firm.updates.openCount': 'Новини, {n} нови',
     'firm.updates.tabs': 'Раздели на новините',
     'firm.updates.tab.all': 'Всички',
     'firm.updates.tab.team': 'Екип',
@@ -35,7 +34,6 @@ export const recordSheetMessages = {
   en: {
     'firm.updates.title': 'Updates',
     'firm.updates.open': 'Updates',
-    'firm.updates.openCount': 'Updates, {n} new',
     'firm.updates.tabs': 'Sections of the updates',
     'firm.updates.tab.all': 'All',
     'firm.updates.tab.team': 'Team',
