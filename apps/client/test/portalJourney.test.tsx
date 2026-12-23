@@ -10,6 +10,7 @@ import { canSignPoa, stepPath } from '../src/features/journey/model/journey';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { HomeScreen } from '../src/features/portal/components/HomeScreen';
 import { targetOf } from '../src/features/portal/model/todos';
+import type { PortalEntity } from '../src/features/portal/model/types';
 import { entity, fakePortalApi, homeOf, renderPortal, todo } from './portalFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
@@ -65,7 +66,13 @@ const journey = (over: Record<string, unknown> = {}) => ({
   firmDoing: null,
   ...over,
 });
-const withApi = (api: Mocks, ui: ReturnType<typeof createElement>, entities = [entity('Ana')]) =>
+/** Ana is one private person: the journey is her Home. */
+const person = (): PortalEntity => ({ ...entity('Ana'), kind: 'person' });
+const withApi = (
+  api: Mocks,
+  ui: ReturnType<typeof createElement>,
+  entities: PortalEntity[] = [person()],
+) =>
   renderPortal(
     createElement(JourneyApiContext.Provider, { value: api as unknown as JourneyApi }, ui),
     fakePortalApi({ home: vi.fn().mockResolvedValue(homeOf([todo({ kind: 'pay', id: 't1' })])) }),
@@ -328,5 +335,15 @@ describe('news consent on the account', () => {
     await waitFor(() => {
       expect(dom.queryByTestId('news-consent')).toBeNull();
     });
+  });
+});
+
+describe('the Home of a company client', () => {
+  it('keeps the to-do list with the journey flag on, without reading the journey', async () => {
+    const api = fakeJourney({ journey: vi.fn().mockResolvedValue(journey()) });
+    withApi(api, createElement(HomeScreen), [entity('Sample Trade EOOD')]);
+    await dom.findByTestId('home-list');
+    expect(dom.queryByTestId('journey-home')).toBeNull();
+    expect(api.journey).not.toHaveBeenCalled();
   });
 });

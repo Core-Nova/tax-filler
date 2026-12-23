@@ -132,7 +132,7 @@ function NoticesBody({ api }: Readonly<{ api: NoticesApi }>) {
     lang,
   );
   return (
-    <FirmFrame title={copyOf('portal.notices.title')}>
+    <FirmFrame scroll title={copyOf('portal.notices.title')}>
       {state.kind === 'error' ? (
         <View style={{ gap: space.md }} testID="notices-error" accessibilityRole="alert">
           <Text>{copyOf('portal.notices.failed')}</Text>

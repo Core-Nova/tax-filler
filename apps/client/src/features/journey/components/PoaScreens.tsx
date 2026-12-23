@@ -31,7 +31,7 @@ export function PoaListScreen() {
   const { state, reload } = useLoad(() => api.poas(client), client ?? '');
   if (!on) return <Redirect href={toHref('/portal')} />;
   return (
-    <FirmFrame title={copyOf('portal.poa.title')}>
+    <FirmFrame scroll title={copyOf('portal.poa.title')}>
       <LoadGate load={state} onRetry={reload}>
         {(page) =>
           page.items.length === 0 ? (
@@ -190,7 +190,7 @@ export function PoaScreen({ id }: Readonly<{ id: string }>) {
   }, [reload]);
   if (!on) return <Redirect href={toHref('/portal')} />;
   return (
-    <FirmFrame title={copyOf('portal.poa.title')}>
+    <FirmFrame scroll title={copyOf('portal.poa.title')}>
       <LoadGate load={state} onRetry={reload}>
         {(page) => {
           const poa = signed ?? page.items.find((p) => p.id === id);

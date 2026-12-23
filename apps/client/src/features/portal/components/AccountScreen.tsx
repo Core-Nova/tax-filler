@@ -37,7 +37,7 @@ export function AccountScreen() {
   const copyOf = useCopy();
   const { state, reload } = useLoad(() => api.account(), lang);
   return (
-    <FirmFrame title={copyOf('portal.tab.account')}>
+    <FirmFrame scroll title={copyOf('portal.tab.account')}>
       <PortalGate load={state} name="account" onRetry={reload}>
         {(account) => {
           const entityNames = entities.map((e) => e.name).join(', ');

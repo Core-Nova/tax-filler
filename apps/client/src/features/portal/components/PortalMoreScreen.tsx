@@ -15,7 +15,7 @@ export function PortalMoreScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   return (
-    <FirmFrame title={copyOf('portal.tab.more')}>
+    <FirmFrame scroll title={copyOf('portal.tab.more')}>
       <SecondaryButton
         testID="portal-more-proposals"
         label={copyOf('portal.tab.proposals')}

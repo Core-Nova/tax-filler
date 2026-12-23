@@ -83,7 +83,10 @@ export function ClientTabStrip({
   );
 }
 
-/** On a phone: the tabs as a list of pages, a row each with a one-line note, that opens the page. */
+/**
+ * On a phone: the tabs as a list of pages, a row each with a one-line note, that opens the page. Each row is a list item
+ * (axe `aria-required-children`) and its name is its visible title and note (WCAG 2.5.3).
+ */
 export function ClientPageList({ clientId, company, workCount }: Readonly<TabNavProps>) {
   const colors = useColors();
   const copyOf = useCopy();
@@ -91,22 +94,22 @@ export function ClientPageList({ clientId, company, workCount }: Readonly<TabNav
   return (
     <View style={{ gap: space.sm }} accessibilityRole="list" testID="client-page-list">
       {CLIENT_TABS.map((key) => (
-        <Tap
-          key={key}
-          testID={`client-row-${key}`}
-          accessibilityRole="link"
-          accessibilityLabel={copyOf(`firm.client.tab.${key}`)}
-          onPress={() => {
-            router.push(toHref(clientTabHref(clientId, key, company)));
-          }}
-        >
-          <Card>
-            <TabLabel tab={key} count={workCount} current={false} />
-            <Text variant="caption" color={colors.textSecondary}>
-              {copyOf(`firm.client.tab.${key}.note`)}
-            </Text>
-          </Card>
-        </Tap>
+        <View key={key} accessibilityRole="listitem">
+          <Tap
+            testID={`client-row-${key}`}
+            accessibilityRole="link"
+            onPress={() => {
+              router.push(toHref(clientTabHref(clientId, key, company)));
+            }}
+          >
+            <Card>
+              <TabLabel tab={key} count={workCount} current={false} />
+              <Text variant="caption" color={colors.textSecondary}>
+                {copyOf(`firm.client.tab.${key}.note`)}
+              </Text>
+            </Card>
+          </Tap>
+        </View>
       ))}
     </View>
   );

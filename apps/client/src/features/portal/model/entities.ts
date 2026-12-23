@@ -64,3 +64,12 @@ export function parseRecentEntities(raw: string | null): string[] {
     return [];
   }
 }
+
+/**
+ * The client group shown is one private person (every entity of it of kind `person`): the portal Home is then the
+ * individual journey (AF59); a company, a sole trader or a group with several entities keeps the to-do list.
+ */
+export function isPrivatePerson(entities: PortalEntity[], client?: string): boolean {
+  const shown = client ? entities.filter((e) => e.clientId === client) : entities;
+  return shown.length > 0 && shown.every((e) => e.kind === 'person');
+}

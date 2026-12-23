@@ -15,14 +15,20 @@ export function FirmFrame({
   title,
   children,
   header,
+  scroll,
 }: {
   title: string;
   children: ReactNode;
   /** Controls under the heading (search, week switch). */
   header?: ReactNode;
+  /**
+   * The page scrolls as a whole: for a screen with no list or scroll area of its own. Without it the frame clips what does
+   * not fit, and on a phone the foot of the page sits under the tab bar, out of reach.
+   */
+  scroll?: boolean;
 }) {
   return (
-    <Screen wide>
+    <Screen wide scroll={scroll}>
       <Text variant="title" accessibilityRole="header" aria-level={1} testID="firm-title">
         {title}
       </Text>

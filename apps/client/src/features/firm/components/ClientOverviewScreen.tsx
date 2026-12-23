@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { toHref } from '../../../platform';
 import { type ReactNode, type RefObject, useCallback, useRef, useState } from 'react';
-import { type FlatList, View } from 'react-native';
+import { type FlatList, ScrollView, View } from 'react-native';
 import type { FirmClientRail, FirmScreen, RecordType } from '@taxfiller/api-types';
 import { LinkButton, PrimaryButton, SecondaryButton } from '../../../components/ui';
 import { useI18n } from '../../../providers';
@@ -225,17 +225,20 @@ function WideBody({ page, tab }: Readonly<{ page: PageState; tab: ClientTab }>) 
   );
 }
 
-/** A phone at the client's own address: the summary card, then the tabs as a list of pages. */
+/**
+ * A phone at the client's own address: the summary card, then the tabs as a list of pages. It scrolls on its own: the
+ * frame clips what does not fit, so without it the foot of the card and the list sat under the tab bar, out of reach.
+ */
 function PhoneIndex({ page }: Readonly<{ page: PageState }>) {
   return (
-    <View style={{ gap: space.md }} testID="client-page">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.md }} testID="client-page">
       <Rail page={page} tab={undefined} />
       <ClientPageList
         clientId={page.id}
         company={page.entityId}
         workCount={workCount(page.screen, page.entityId || undefined)}
       />
-    </View>
+    </ScrollView>
   );
 }
 

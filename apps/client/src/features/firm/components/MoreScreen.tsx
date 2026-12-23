@@ -34,7 +34,7 @@ export function MoreScreen() {
   const copyOf = useCopy();
   const router = useRouter();
   return (
-    <FirmFrame title={copyOf('firm.more.title')}>
+    <FirmFrame scroll title={copyOf('firm.more.title')}>
       <MoreView
         me={me}
         settings={canSeeSettings(me) ? <FirmSettingsSection /> : null}

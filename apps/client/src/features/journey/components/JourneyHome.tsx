@@ -9,7 +9,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { PartialNote } from '../../firm/components/FirmParts';
-import { usePortal } from '../../portal';
+import { isPrivatePerson, usePortal } from '../../portal';
 import type { PortalJourney } from '../api/journeyApi';
 import { useJourneyApi } from '../api/journeyApi';
 import { hasSteps, stepPath, stepStateKey, stepTitleKey } from '../model/journey';
@@ -185,10 +185,15 @@ function JourneyLoaded({ fallback }: Readonly<{ fallback: ReactNode }>) {
 }
 
 /**
- * The Home of a private person (AF59, flag `portal.journey`): the journey from the BFF; off, or when the journey cannot
- * be read, the old to-do list (`fallback`) shows as before.
+ * The Home of a private person (AF59, flag `portal.journey`): the journey from the BFF; off, for a company client, or
+ * when the journey cannot be read, the old to-do list (`fallback`) shows as before.
  */
 export function JourneyOrHome({ fallback }: Readonly<{ fallback: ReactNode }>) {
   const on = useFlag('portal.journey');
-  return on ? <JourneyLoaded fallback={fallback} /> : <>{fallback}</>;
+  const { entities, client } = usePortal();
+  return on && isPrivatePerson(entities, client) ? (
+    <JourneyLoaded fallback={fallback} />
+  ) : (
+    <>{fallback}</>
+  );
 }

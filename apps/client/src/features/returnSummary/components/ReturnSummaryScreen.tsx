@@ -78,7 +78,7 @@ function ReturnBody({ api }: Readonly<{ api: ReturnApi }>) {
   usePortalRequestChanged(reload);
   const none = state.status === 'error' && state.code === NOT_FOUND;
   return (
-    <FirmFrame title={copyOf('portal.rs.title')}>
+    <FirmFrame scroll title={copyOf('portal.rs.title')}>
       {none ? (
         <Text testID="rs-none">{copyOf('portal.rs.none.text')}</Text>
       ) : (

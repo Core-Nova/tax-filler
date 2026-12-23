@@ -161,7 +161,7 @@ function ReviewBody({ api }: Readonly<{ api: QuestionnaireApi }>) {
     return <Redirect href={toHref(QUESTIONNAIRE_PATH)} />;
   }
   return (
-    <FirmFrame title={copyOf('portal.q.review.title')}>
+    <FirmFrame scroll title={copyOf('portal.q.review.title')}>
       <LoadGate load={state} onRetry={reload}>
         {(review) => (
           <ReviewContent
