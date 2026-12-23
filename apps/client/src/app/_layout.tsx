@@ -24,7 +24,7 @@ import { TaxpayerFrame } from '../features/taxpayerFrame';
 import { PlatformProvider } from '../platform';
 import { ShortcutsHost } from '../components/ShortcutsHost';
 import { ThemedStack, ThemedStatusBar } from '../components/ThemedChrome';
-import { Providers, useUpdateRequired } from '../providers';
+import { Providers, useAuth, useUpdateRequired } from '../providers';
 import { holdSplash, releaseSplash } from '../startup/splash';
 
 // OP01: unexpected errors go to GlitchTip only with a public DSN and consent (features/errorReporting)
@@ -42,9 +42,15 @@ function UpdateGate() {
   return null;
 }
 
-/** Links from notifications wait until the navigator exists. */
+/** Links from notifications wait until the navigator exists and the person is signed in. */
 function LinkGate() {
-  return <NotificationLinkHandler ready={Boolean(useRootNavigationState()?.key)} />;
+  const { state } = useAuth();
+  return (
+    <NotificationLinkHandler
+      ready={Boolean(useRootNavigationState()?.key)}
+      signedIn={state.status === 'signedIn'}
+    />
+  );
 }
 
 export default function RootLayout() {

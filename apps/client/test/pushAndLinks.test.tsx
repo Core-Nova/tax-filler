@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import * as dom from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFlagOverride } from '../src/features/flags/useFlag';
@@ -8,6 +8,7 @@ import { NotificationLinkHandler } from '../src/features/links/components/Notifi
 import { redirectSystemPath } from '../src/app/+native-intent';
 import { DEVICE_ID_KEY, disablePush, enablePush } from '../src/features/push/pushRegistration';
 import { PlatformProvider } from '../src/platform';
+import { Providers } from '../src/providers';
 import { createFakePlatform } from '../src/platform/testing';
 import { createWebPush } from '../src/platform/web/push';
 import { renderDom } from './dom';
@@ -49,6 +50,20 @@ const mount = (fake = createFakePlatform()) => {
   );
   return fake;
 };
+
+/** The handler inside the same providers on every render, so a rerender keeps it mounted with what it holds. */
+function handlerOn(
+  fake: ReturnType<typeof createFakePlatform>,
+  props: { ready: boolean; signedIn: boolean },
+) {
+  return (
+    <Providers>
+      <PlatformProvider adapters={fake}>
+        <NotificationLinkHandler {...props} />
+      </PlatformProvider>
+    </Providers>
+  );
+}
 
 describe('push registration', () => {
   it('asks for permission, registers the token and keeps the device id', async () => {
@@ -143,28 +158,63 @@ describe('notification links', () => {
     const fake = mount();
     await waitFor(() => expect(fake.pushListeners.length).toBe(1));
     fake.pushListeners[0]?.('taxfiller://portal/invoices/inv9');
-    expect(router.push).toHaveBeenCalledWith('/portal/invoices/inv9');
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/portal/invoices/inv9');
+    });
     router.push.mockReset();
     fake.pushListeners[0]?.('https://elsewhere.test/steal');
     fake.pushListeners[0]?.('javascript:alert(1)');
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('waits for the navigator and stops listening when unmounted', async () => {
+  it('holds a link until the navigator exists and stops listening when unmounted', async () => {
     const fake = createFakePlatform();
-    const view = renderDom(
-      <PlatformProvider adapters={fake}>
-        <NotificationLinkHandler ready={false} />
-      </PlatformProvider>,
-    );
-    expect(fake.pushListeners.length).toBe(0);
-    view.rerender(
-      <PlatformProvider adapters={fake}>
-        <NotificationLinkHandler ready={true} />
-      </PlatformProvider>,
-    );
+    fake.next.initialLink = '/firm/time';
+    const view = render(handlerOn(fake, { ready: false, signedIn: true }));
+    await waitFor(() => {
+      expect(fake.pushListeners).toHaveLength(1);
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    view.rerender(handlerOn(fake, { ready: true, signedIn: true }));
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/firm/time');
+    });
     view.unmount();
-    expect(fake.pushListeners.length).toBe(0);
+    expect(fake.pushListeners).toHaveLength(0);
+  });
+
+  it('opens the link of a cold start only once the person is signed in, and only once', async () => {
+    const fake = createFakePlatform();
+    const thread = '3f2b8c1e-9d4a-4c55-8a10-5b7e2d9c6f01';
+    fake.next.initialLink = `taxfiller://firm/threads/${thread}`;
+    const view = render(handlerOn(fake, { ready: true, signedIn: false }));
+    await waitFor(() => {
+      expect(fake.pushListeners).toHaveLength(1);
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    view.rerender(handlerOn(fake, { ready: true, signedIn: true }));
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith(`/firm/inbox?thread=${thread}`);
+    });
+    view.rerender(handlerOn(fake, { ready: true, signedIn: false }));
+    view.rerender(handlerOn(fake, { ready: true, signedIn: true }));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the newest link tapped while signed out', async () => {
+    const fake = createFakePlatform();
+    const view = render(handlerOn(fake, { ready: true, signedIn: false }));
+    await waitFor(() => {
+      expect(fake.pushListeners).toHaveLength(1);
+    });
+    fake.pushListeners[0]?.('/portal/invoices/i1');
+    fake.pushListeners[0]?.('/portal/proposals/p1');
+    fake.pushListeners[0]?.('https://elsewhere.test/steal');
+    view.rerender(handlerOn(fake, { ready: true, signedIn: true }));
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/portal/proposals/p1');
+    });
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -11,7 +11,8 @@ import {
 } from '../src/features/documents/model/uploadQueue';
 import { parseQueue, serializeQueue } from '../src/features/documents/model/uploadPersist';
 import { isRetryable, retryDelay } from '../src/features/documents/model/uploadRetry';
-import { createMemoryStore } from '../src/platform/keyValueStore';
+import { ChunkedText, byteLength } from '../src/features/questionnaire';
+import { type KeyValueStore, createMemoryStore } from '../src/platform/keyValueStore';
 import { html } from './render';
 
 const api = {} as Api;
@@ -240,7 +241,7 @@ describe('persistence', () => {
     await first.queue.add([file('a.pdf'), file('b.pdf'), file('c.pdf')], 'case-1');
     first.calls[0]!.ok();
     await settle();
-    const saved = (await store.get('documents.uploadQueue.v1')) ?? '';
+    const saved = (await new ChunkedText(store, 'documents.uploadQueue.v1').read()) ?? '';
     expect(saved).not.toContain('blob');
     expect(JSON.parse(saved)).toHaveLength(2); // the finished file is not kept
 
@@ -256,6 +257,68 @@ describe('persistence', () => {
     ]);
     await second.queue.add([file('d.pdf')], 'case-1');
     expect(second.queue.getSnapshot().map((i) => i.id)).toEqual([2, 3, 4]);
+  });
+
+  it('cuts a full queue into chunks a phone keystore takes, and restores it (MB06)', async () => {
+    const data = new Map<string, string>();
+    const store: KeyValueStore = {
+      get: (k) => Promise.resolve(data.get(k) ?? null),
+      set: (k, v) => {
+        data.set(k, v);
+        return Promise.resolve();
+      },
+      remove: (k) => {
+        data.delete(k);
+        return Promise.resolve();
+      },
+    };
+    const blobs = createBlobHolder();
+    const first = harness({ store, blobs });
+    // 20 waiting files with long Cyrillic names: about 6 KB of JSON, three times one keystore value
+    const names = Array.from(
+      { length: 20 },
+      (_, i) => `${'Документ за доход '.repeat(6)}${String(i)}.pdf`,
+    );
+    await first.queue.add(names.map(file), 'case-1');
+    await settle();
+    const values = [...data.values()];
+    expect(values.length).toBeGreaterThan(3);
+    for (const v of values) expect(byteLength(v)).toBeLessThanOrEqual(1400);
+    expect(data.has('documents.uploadQueue.v1')).toBe(false);
+
+    const second = harness({ store, blobs });
+    await second.queue.restore();
+    await settle();
+    expect(second.queue.getSnapshot().map((i) => i.name)).toEqual(names);
+  });
+
+  it('reads a queue saved in the old single-value form and replaces it with chunks', async () => {
+    const store = createMemoryStore();
+    const old = JSON.stringify([{ id: 7, name: 'old.pdf', state: 'failed', code: 'x' }]);
+    await store.set('documents.uploadQueue.v1', old);
+    const { queue } = harness({ store });
+    await queue.restore();
+    expect(queue.getSnapshot()).toMatchObject([{ name: 'old.pdf', state: 'failed' }]);
+    await queue.add([file('new.pdf')], 'case-1');
+    await settle();
+    expect(await store.get('documents.uploadQueue.v1')).toBeNull();
+    expect(await store.get('documents.uploadQueue.v1.manifest')).not.toBeNull();
+  });
+
+  it('forgets everything on sign-out: uploads stop, rows and saved metadata go', async () => {
+    const store = createMemoryStore();
+    const { queue, calls, blobs } = harness({ store });
+    await queue.add([file('a.pdf'), file('b.pdf'), file('c.pdf')], 'case-1');
+    await settle();
+    expect(calls).toHaveLength(2);
+    await queue.forget();
+    expect(calls.every((c) => c.signal.aborted)).toBe(true);
+    expect(queue.getSnapshot()).toEqual([]);
+    expect(blobs.get(3)).toBeUndefined();
+    await settle();
+    const again = harness({ store });
+    await again.queue.restore();
+    expect(again.queue.getSnapshot()).toEqual([]);
   });
 
   it('reads damaged data as an empty queue and keeps at most 20 rows', () => {

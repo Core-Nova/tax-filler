@@ -113,3 +113,37 @@ describe('deep link parser', () => {
     }
   });
 });
+
+describe('deep links to firm conversations, portal records and the own return', () => {
+  it('opens the firm areas, the inbox and a conversation in it', () => {
+    expect(resolveLink('taxfiller://firm/calendar')).toBe('/firm/calendar');
+    expect(resolveLink('/firm/registers')).toBe('/firm/registers');
+    expect(resolveLink('/firm/inbox')).toBe('/firm/inbox');
+    expect(resolveLink(`taxfiller://firm/threads/${ID}`)).toBe(`/firm/inbox?thread=${ID}`);
+    expect(resolveLink(`/firm/inbox?client=${ID}&thread=${ID}`)).toBe(
+      `/firm/inbox?client=${ID}&thread=${ID}`,
+    );
+    // ids that are not uuids are dropped from the inbox query, and a thread needs one
+    expect(resolveLink('/firm/inbox?thread=nope&client=<x>')).toBe('/firm/inbox');
+    expect(resolveLink('/firm/threads/not-a-uuid')).toBeNull();
+    expect(resolveLink(`/firm/threads/${ID}/x`)).toBeNull();
+    expect(resolveLink('/firm/calendar/x')).toBeNull();
+  });
+
+  it('opens portal records and areas', () => {
+    expect(resolveLink(`taxfiller://portal/proposals/${ID}`)).toBe(`/portal/proposals/${ID}`);
+    expect(resolveLink(`/portal/poas/${ID}`)).toBe(`/portal/poas/${ID}`);
+    expect(resolveLink('/portal/poas')).toBe('/portal/poas');
+    expect(resolveLink('/portal/return')).toBe('/portal/return');
+    expect(resolveLink('/portal/documents')).toBe('/portal/documents');
+    expect(resolveLink('/portal/notifications')).toBe('/portal/notifications');
+    expect(resolveLink(`taxfiller://portal/messages/${ID}`)).toBe('/portal/messages');
+    expect(resolveLink(`/portal/return/${ID}`)).toBeNull();
+    expect(resolveLink('/portal/proposals/-bad')).toBeNull();
+  });
+
+  it("sends the person's own return to the home screen", () => {
+    expect(resolveLink('taxfiller://return')).toBe('/');
+    expect(resolveLink('/return/x')).toBeNull();
+  });
+});

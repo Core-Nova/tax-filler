@@ -7650,10 +7650,10 @@
       "count": 4
     },
     "@typescript-eslint/require-await": {
-      "count": 9
+      "count": 8
     },
     "sonarjs/prefer-specific-assertions": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/client/test/questionScreen.test.tsx": {

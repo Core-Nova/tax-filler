@@ -340,6 +340,12 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   `Api` bearer path, the adapter with expo-auth-session replaced, redirect URI equal to app.json and identity's config;
   MB03: a second 401 after the renewal is not renewed again, and no token, code or verifier reaches the console on any
   path).
+- GS09 (identity pages in the system browser): `test/native/oauth.test.ts` checks that the app depends on no web view and
+  no Google sign-in SDK, that no source imports `react-native-webview` or `expo-auth-session/providers/*`, and that
+  `expo-web-browser` / `expo-auth-session` are imported only in `src/platform`. Google is a button on identity's page, in
+  the same system-browser session. Known gap: linking Google and the Google confirmation before deleting an account are
+  web-only (`useSignInMethods(Platform.OS === 'web')`); on a phone a Google-only account sees the password field when
+  deleting. Doing it on a phone needs identity to send the confirmation back to `taxfiller://` (an auth session), not built.
 - MB03 audit (2026-12-18): the item's scope was built under G10; what runs only on a device (the system browser, the
   redirect back into the app, expo-secure-store on Keychain / Keystore, a refresh after the app was killed) is covered by
   unit tests with the Expo modules replaced and stays an owner check on a development build (MB04, MB12).
@@ -368,7 +374,10 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   20 MB limit. Persistence (`uploadPersist.ts`) keeps metadata only (name, type, size, case, state, attempt; at most 20
   unfinished or failed rows) in `createPersistentStore`, never bytes; the bytes stay in memory (`BlobHolder`), so after
   a real reload a file without bytes is failed with `file_gone` ("choose it again"). On the web the store is memory
-  only, so uploads resume within a session. Native background tasks (app in background) are not built: device check.
+  only, so uploads resume within a session. The metadata is written through `ChunkedText` (MB06, below): 20 rows with
+  long file names are several KB, more than one keystore value; a queue in the old single-value form is still read.
+  Sign-out calls `UploadQueue.forget()` (uploads stop, rows, bytes and the stored metadata go). Tests
+  `test/uploadQueue.test.tsx` ("persistence"). Native background tasks (app in background) are not built: device check.
 
 - Document camera (L05, phones only, flag `documents.camera_scanner`, route `app/documents/camera.tsx`, code in
   `features/capture/`): the "Scan with the camera" button in the add-a-document sheet opens a full-screen camera
@@ -396,11 +405,18 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
 - Push: `platform/native/push.ts` loads `expo-notifications` (a dependency since O06, plugin in `app.json`) lazily, so a web bundle
   or a test without the native module reports unavailable. The permission prompt appears only from the "Turn on notifications" tap on
   the notification settings screens (never at start): `features/notifications` for any person (`/account/notifications`, linked from
-  the account screen while `notifications.account_events` is on) and the firm's own screen; the button is drawn only on a phone and
+  the account screen while `notifications.account_events` is on), the firm's own screen and the portal's More page (AF15, portal
+  clients: `PortalMoreScreen` draws `PushSwitch`, `PushSection` with the own notifications api; test `test/portalPush.test.tsx`); the button is drawn only on a phone and
   while the flag `notifications.push` is on. The token goes through the BFF (`/api/v1/notifications/devices`); sign-out removes the
   device first. A tapped notification's `data.url` (the service's deep link; `link` is the old name) goes through the link parser,
   which knows `/account`, `/account/notifications`, `/documents/{id}/check`, `/approval`, `/delegations` and `/accountant/clients`
-  for the notices to a person's own account.
+  for the notices to a person's own account. A tapped link (the one that started the app, a cold start, and each later tap) is
+  held in memory by `NotificationLinkHandler` until the navigator exists and the person is signed in (`LinkGate` passes
+  `signedIn`), so a tap while the session is still being renewed or after it ended opens its screen after sign-in; the newest
+  tap wins and a link opens once. The push itself carries no content: the catalogue's fixed title and body ("new message")
+  and `data {key, url}`. Live updates on a phone: no event stream is installed (`platform/native/liveEvents.ts`), the firm
+  lists poll every 30 s (`useLiveRefresh`). Only a device proves the system prompt, delivery through Expo and APNs/FCM, the
+  tap on a killed app and the badge: owner check on a development build (MB04, MB12).
 - Notification preferences (AF20): the grid (event x channel: in-app, push, e-mail, SMS, Viber, the last two only where the key allows them; each cell is a button named with its row), quiet hours, the daily digest (while `digest.available`), "urgent only" and the mutes (ids shown as kind and the start of the id; made from the client or conversation, ended there) live in `features/notifications` (`ControlsSection` is shared with the firm screen). The firm screen adds `FirmDefaults` (`features/firm/components/FirmDefaults.tsx`): what members get who have not chosen; a member without `firm.manage` gets the refusal line.
 - Deep links: `features/links/model/deepLink.ts` (`resolveLink`) is the only parser: `taxfiller://`, web paths and bare
   paths for firm records, portal areas, delegation invitations (`/accountant/invitations/accept?code=`), firm
@@ -414,7 +430,13 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   (`/documents/handoff?code=`, goes to `/documents?handoff=`; with flag `documents.qr_handoff` on, the documents screen
   trades the code once through `POST /api/v1/handoff/redeem` and continues the upload of that case; off, the code is
   ignored; the desktop side that shows the QR code is not built yet, `api.createHandoff` is ready) and notification links.
-  Phones: `app/+native-intent.ts`; web: `app/+not-found.tsx`. Unknown or malformed addresses resolve to null.
+  Phones: `app/+native-intent.ts`; web: `app/+not-found.tsx`. Unknown or malformed addresses resolve to null. Firm areas
+  `/firm/calendar`, `/firm/registers`, `/firm/inbox` (`?client=&thread=`, uuids only) and conversations
+  `/firm/threads/{id}` (opens `/firm/inbox?thread=`); portal records `/portal/proposals/{id}`, `/portal/poas/{id}`,
+  `/portal/invoices/{id}` and areas (`return`, `documents`, `notifications`; `/portal/messages/{id}` opens the one
+  conversation); `/return` (a person's own return) goes home. `test/catalogueLinks.test.ts` reads notification-service's
+  catalogue and checks that every `link` and `home` path, ids filled in, resolves (also through `redirectSystemPath` at a
+  cold start) to a route file under `src/app`, so a new catalogue path the app does not know fails the build.
 - Workspaces: `features/workspace` (`WorkspaceSwitcher`, in the firm More screen and the portal Account screen, shown only
   with more than one workspace from `GET /api/v1/me/firms`). A switch calls `POST /api/v1/me/active-firm`, reads the session
   again, bumps `useWorkspaceEpoch` (the `/firm` and `/portal` layouts use it as the `key` of their shell, so nothing loaded

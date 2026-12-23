@@ -8,13 +8,16 @@
  * retry registers the file again and sends it from zero (the half-registered document is removed
  * by the service after an hour). What survives a reload is the queue's metadata (`uploadPersist`);
  * the bytes stay in `BlobHolder`, in memory, so a file whose bytes are gone is failed with
- * `file_gone` and the person chooses it again.
+ * `file_gone` and the person chooses it again. The metadata (up to 20 rows with file names) is
+ * larger than one phone keystore value (about 2 KB), so it is written in chunks (`ChunkedText`,
+ * MB06); a queue saved in the older single-value form is still read.
  *
  * No React here: the hook in `hooks/useDropUpload.ts` reads it through `subscribe` / `getSnapshot`.
  */
 import type { Api } from '../../../api/client';
 import type { PickedFile } from '../../../documents/io';
 import type { KeyValueStore } from '../../../platform/keyValueStore';
+import { ChunkedText } from '../../questionnaire';
 import { type DropItem, dropReducer, itemsFor } from './dropQueue';
 import { codeOf } from './uploadErrors';
 import { isRetryable, retryDelay, retryReason, UPLOAD_RETRY } from './uploadRetry';
@@ -86,7 +89,11 @@ export class UploadQueue {
   private saving: Promise<void> = Promise.resolve();
   private ready: Promise<void> = Promise.resolve();
 
-  constructor(private readonly options: QueueOptions) {}
+  private readonly saved: ChunkedText;
+
+  constructor(private readonly options: QueueOptions) {
+    this.saved = new ChunkedText(options.store, QUEUE_KEY);
+  }
 
   // ---- reading -------------------------------------------------------------------------------
 
@@ -170,6 +177,22 @@ export class UploadQueue {
     this.apply({ type: 'clear' });
   }
 
+  /**
+   * Sign-out: stops every upload, drops the rows and their bytes and removes the saved metadata (file names stay
+   * on no shared device).
+   */
+  async forget(): Promise<void> {
+    await this.ready.catch(() => undefined);
+    for (const controller of this.running.values()) controller.abort();
+    this.running.clear();
+    for (const id of [...this.timers.keys()]) this.stopTimer(id);
+    for (const item of this.items) this.options.blobs.delete(item.id);
+    this.items = [];
+    for (const l of this.listeners) l();
+    this.saving = this.saving.then(() => this.saved.clear()).catch(() => undefined);
+    await this.saving;
+  }
+
   // ---- inside --------------------------------------------------------------------------------
 
   private find(id: number): DropItem | undefined {
@@ -184,13 +207,11 @@ export class UploadQueue {
 
   private save(): void {
     const text = serializeQueue(this.items);
-    this.saving = this.saving
-      .then(() => this.options.store.set(QUEUE_KEY, text))
-      .catch(() => undefined);
+    this.saving = this.saving.then(() => this.saved.write(text)).catch(() => undefined);
   }
 
   private async load(): Promise<void> {
-    const saved = parseQueue(await this.options.store.get(QUEUE_KEY).catch(() => null));
+    const saved = parseQueue(await this.saved.read());
     const restored = saved.map((item): DropItem => {
       const open = item.state === 'waiting' || item.state === 'uploading';
       if (!open) return item;

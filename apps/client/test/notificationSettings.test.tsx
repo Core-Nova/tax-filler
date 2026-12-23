@@ -278,7 +278,9 @@ describe("links of the notices to a person's own account", () => {
     );
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/documents/doc123/check'));
     fake.pushListeners[0]?.('taxfiller://approval');
-    expect(router.push).toHaveBeenCalledWith('/approval');
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/approval');
+    });
   });
 });
 

@@ -15,7 +15,7 @@ export const APP_SCHEME = 'taxfiller:';
 const MAX_LENGTH = 2048;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const CODE = /^[A-Za-z0-9][A-Za-z0-9_.~-]{5,199}$/;
-const FIRM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Parts {
   segments: string[];
@@ -56,6 +56,20 @@ function split(raw: string): Parts | null {
 const valid = (value: string | undefined, pattern: RegExp): value is string =>
   value !== undefined && pattern.test(value);
 
+/**
+ * The firm inbox and its conversations: `/firm/inbox` (optionally `?client=&thread=`) and `/firm/threads/{id}`, which
+ * opens the conversation in the inbox. Only ids that look like uuids are kept (the inbox ignores anything else).
+ */
+function inboxRoute(area: string, id: string | undefined, query: URLSearchParams): string | null {
+  if (area === 'threads') return valid(id, UUID) ? `/firm/inbox?thread=${id}` : null;
+  if (id !== undefined) return null;
+  const params = ['client', 'thread'].flatMap((name) => {
+    const value = query.get(name) ?? undefined;
+    return valid(value, UUID) ? [`${name}=${value}`] : [];
+  });
+  return params.length > 0 ? `/firm/inbox?${params.join('&')}` : '/firm/inbox';
+}
+
 function firmRoute(rest: string[], query: URLSearchParams): string | null {
   const [area, a, b, ...extra] = rest;
   if (extra.length > 0) return null;
@@ -80,7 +94,12 @@ function firmRoute(rest: string[], query: URLSearchParams): string | null {
     case 'clients':
       return valid(a, ID) && b === undefined ? `/firm/clients/${a}` : null;
     case 'time':
-      return a === undefined ? '/firm/time' : null;
+    case 'calendar':
+    case 'registers':
+      return a === undefined ? `/firm/${area}` : null;
+    case 'inbox':
+    case 'threads':
+      return b === undefined ? inboxRoute(area, a, query) : null;
     case 'aml':
       return b === undefined && (a === undefined || valid(a, ID)) ? '/firm/aml' : null;
     case 'invoices':
@@ -103,7 +122,7 @@ function portalRoute(rest: string[], query: URLSearchParams): string | null {
     // AF27: `firm` (a uuid) lets the landing show the firm's branding before the person signs in
     const code = query.get('code');
     const firm = query.get('firm');
-    const branded = firm && FIRM_ID.test(firm) ? `&firm=${firm}` : '';
+    const branded = firm && UUID.test(firm) ? `&firm=${firm}` : '';
     return rest.length === 2 && rest[1] === 'accept' && valid(code ?? undefined, CODE)
       ? `/join-portal?code=${encodeURIComponent(code as string)}${branded}`
       : null;
@@ -116,9 +135,16 @@ function portalRoute(rest: string[], query: URLSearchParams): string | null {
     case 'approvals':
       return '/portal';
     case 'messages':
+      // the portal has one conversation with the firm, so a thread id opens the messages screen
       return '/portal/messages';
     case 'invoices':
-      return id === undefined ? '/portal/invoices' : `/portal/invoices/${id}`;
+    case 'proposals':
+    case 'poas':
+      return id === undefined ? `/portal/${area}` : `/portal/${area}/${id}`;
+    case 'return':
+    case 'documents':
+    case 'notifications':
+      return id === undefined ? `/portal/${area}` : null;
     default:
       return null;
   }
@@ -158,6 +184,9 @@ export function resolveLink(raw: string): string | null {
           : null;
     case 'approval':
       return rest.length === 0 ? '/approval' : null;
+    case 'return':
+      // the person's own return (filed, tax to pay, refund due): its state is on the home screen
+      return rest.length === 0 ? '/' : null;
     case 'delegations':
       return rest.length === 0 ? '/delegations' : null;
     case 'handoff':

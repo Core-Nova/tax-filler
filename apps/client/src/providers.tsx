@@ -15,6 +15,7 @@ import { BOOTSTRAP_KEY, storeBootstrap } from './api/query/bootstrap';
 import { createQueryClient } from './api/query/queryClient';
 import { jurisdictionsQuery } from './features/home/api/homeQueries';
 import { getChatOutbox } from './features/chat/api/chatOutboxInstance';
+import { getUploadQueue } from './features/documents/hooks/uploadQueueInstance';
 import { getAnswerQueue } from './features/questionnaire/api/answerQueueInstance';
 import { unregisterThisDevice } from './features/push/unregisterOnSignOut';
 import { setOnline } from './features/connection/model/connectionStore';
@@ -163,6 +164,7 @@ async function endSession(
   else await api.signOut();
   await getAnswerQueue().clear(); // tax data must not stay on a shared device
   await getChatOutbox().clear(); // nor chat messages not yet sent (AF15)
+  await getUploadQueue().forget(); // nor the names of files waiting to upload (MB06)
   queries.clear(); // nor what the queries kept in memory
 }
 

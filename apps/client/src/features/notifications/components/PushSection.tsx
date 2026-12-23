@@ -13,6 +13,7 @@ import {
   registeredDeviceId,
 } from '../../push/pushRegistration';
 import type { NotificationsApi } from '../api/notificationsApi';
+import { useNotificationsApi } from '../hooks/useNotificationSettings';
 
 const RESULT_KEY = {
   enabled: 'notif.push.done',
@@ -78,4 +79,9 @@ export function PushSection({ api }: { api: NotificationsApi }) {
       ) : null}
     </View>
   );
+}
+
+/** The push switch with the person's own notifications api, for screens outside this feature (the portal's More page, AF15). */
+export function PushSwitch() {
+  return <PushSection api={useNotificationsApi()} />;
 }
