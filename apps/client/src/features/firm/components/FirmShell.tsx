@@ -23,6 +23,7 @@ import { SearchHost } from './SearchHost';
 import { hiddenTabOptions } from './hiddenTab';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { showsSidebar } from '../model/workspaceNav';
+import { coveredParam } from '../model/covering';
 
 export const TABS = [
   { name: 'index', title: 'firm.tab.today' },
@@ -63,6 +64,7 @@ export const HIDDEN_TABS = [
   ['workflows', 'firm.wf.title'],
   ['proposals', 'firm.prop.title'],
   ['planner', 'firm.plannerPage.title'],
+  ['covering', 'firm.covering.titlePlain'],
 ] as const;
 
 /** The tab that leads to the notices on the phone: More, which lists Notifications (the same notices as Updates on the web). */
@@ -155,7 +157,7 @@ function FirmBody() {
   const { width } = useWindowDimensions();
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
-  const params = useGlobalSearchParams<{ record?: string; updates?: string }>();
+  const params = useGlobalSearchParams<{ record?: string; updates?: string; for?: string }>();
   const tabs = framed ? <FirmTabs frame /> : <PhoneTabs />;
   if (framed) {
     return (
@@ -167,6 +169,7 @@ function FirmBody() {
           sheet={parseSheet(params.record)}
           updatesTab={parseUpdates(params.updates)}
           onCloseSheet={() => router.replace(toHref(pathname))}
+          coveringFor={coveredParam(params.for) ?? null}
         >
           {tabs}
         </WorkspaceFrame>

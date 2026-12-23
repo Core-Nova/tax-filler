@@ -129,7 +129,16 @@ width, one column on the phone. The client never sorts (`model/todos.ts` `homePa
 your message." in Bulgarian or English; `awayLine` takes first names when a screen has them
 (`portal.away.both` "Георги отсъства до 10.12. Даниела отговаря") but no service gives member names yet, so today only the
 generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
-`portal.away.*` (`portalMessages.ts`). A read-only member cannot be named as cover: identity-service answers 400 `cover_read_only`, and the Team screen's cover choices (`coverOptions` in `model/team.ts`) offer only active members with a role beyond read-only; the refusal has its own line `firm.team.absence.coverReadOnly`. Tests: `absenceCover.test.tsx`.
+`portal.away.*` (`portalMessages.ts`).
+**Covering** (demo Firm Workspace V2): while a colleague is away today and their absence names the signed-in member as
+cover, the sidebar of the wide frame (`WorkspaceSidebar`) ends with a "Covering" section (`CoveringNav`) and the phone's
+More tab shows the same as a card (`CoveringCard`): the colleague's name, until when, and a link to
+`/firm/covering?for=<account id>` (`CoveringScreen`, hidden tab `covering`): the tasks, jobs and inbox items the system
+routed to the member instead (`GET /api/firm/v1/tasks|jobs|triage-items?coveredFor=`, 50 each, a retry per list), each with a
+way into the record. Who covers whom comes from the Team data (`hooks/useCovering.ts`: members and absences, read again on
+`absence`/`member` events; `model/covering.ts` `coveringRows` maps the member's account id to their membership through
+`data.userId`). Nothing is shown when there is nothing to cover or the reads fail. Copy `firm.covering.*`
+(`firmWorkMessages.ts`). Test: `covering.test.tsx`. A read-only member cannot be named as cover: identity-service answers 400 `cover_read_only`, and the Team screen's cover choices (`coverOptions` in `model/team.ts`) offer only active members with a role beyond read-only; the refusal has its own line `firm.team.absence.coverReadOnly`. Tests: `absenceCover.test.tsx`.
 
 ## Inbox deep links (`?client=`, `?thread=`; AX12 follow-up)
 
@@ -457,7 +466,8 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   for the previous workspace stays) and opens `/firm` or `/portal` by kind. Portal access of a contact is the "Portal
   access" card of the client file (`features/firm/components/PortalAccessCard.tsx`): status, day invited, "Invite to the
   portal" / "Send again" from the record's `invite` action, prepare and remove for `client.write`.
-- **CRM (AF39, practice flag `firm.crm`).** The client file also shows where the client came from and related clients (`features/firm/components/CrmCards.tsx`; a 404 of the list means the flag is off and the card is not shown), contact roles manager and payroll, and a pinned-facts counter (10 at most). The Leads screen (`LeadsScreen.tsx`, route `/firm/leads`, More tab with `client.read`) lists prospects by stage; every move is a button the server offers (keyboard works), losing asks for a reason, winning makes the client group. Models in `model/crm.ts`, text in `i18n/crmMessages.ts`. The Onboarding board (`OnboardingScreen.tsx`, route `/firm/onboarding`, sidebar under Clients with `client.read`; one
+- **CRM (AF39, practice flag `firm.crm`).** The client file also shows where the client came from and related clients (`features/firm/components/CrmCards.tsx`; a 404 of the list means the flag is off and the card is not shown), contact roles manager and payroll, and a pinned-facts counter (10 at most). The Leads screen (`LeadsScreen.tsx`, route `/firm/leads`, More tab with `client.read`) lists prospects by stage; every move is a button the server offers (keyboard works), losing asks for a reason, winning makes the client group. Models in `model/crm.ts`, text in `i18n/crmMessages.ts`. The Onboarding board (`OnboardingScreen.tsx`, route `/firm/onboarding`, sidebar under Clients with `client.read`, and first among the record
+  screens of the phone's More tab with `client.read` while the flag is on: `hooks/useCrmOn.ts` reads one lead, 404 = off; one
   read `GET /api/firm/v1/onboarding`, same flag) puts every lead in a column, enquiry → meeting → AML checks → proposal →
   signed → active (lost on "All"), from its client group's meeting, AML file, proposal and prospect status
   (`model/onboarding.ts`: furthest step wins; nobody is taken for active unless the prospects list arrived whole). A card

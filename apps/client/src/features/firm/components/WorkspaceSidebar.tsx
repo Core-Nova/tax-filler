@@ -7,6 +7,8 @@ import { useCopy } from '../../../i18n/useCopy';
 import { type NavBadges, useNavBadges } from '../hooks/useNavBadges';
 import { type NavItem, hrefOf, isCurrent, navGroups } from '../model/workspaceNav';
 import { selectedProps } from '../../../components/selectedState';
+import { useCovering } from '../hooks/useCovering';
+import { CoveringNav } from './CoveringNav';
 
 const SIDEBAR_WIDTH = 232;
 
@@ -77,18 +79,25 @@ function SidebarItem({
   );
 }
 
-/** The grouped sidebar of the firm workspace on a wide web page: Work, Clients, Money and Firm. */
+/**
+ * The grouped sidebar of the firm workspace on a wide web page: Work, Clients, Money and Firm, then "Covering" while
+ * the member covers an absent colleague (AF05).
+ */
 export function WorkspaceSidebar({
   pathname,
   onNavigate,
+  coveringFor = null,
 }: {
   pathname: string;
   onNavigate: (href: string) => void;
+  /** The colleague (account id) whose routed work the main area shows (`/firm/covering?for=`), if any. */
+  coveringFor?: string | null;
 }) {
   const colors = useColors();
   const copyOf = useCopy();
   const { me } = useFirm();
   const badges = useNavBadges();
+  const covering = useCovering();
   return (
     <View
       testID="workspace-sidebar"
@@ -125,6 +134,11 @@ export function WorkspaceSidebar({
           ))}
         </View>
       ))}
+      <CoveringNav
+        rows={covering}
+        current={isCurrent(pathname, 'covering') ? coveringFor : null}
+        onNavigate={onNavigate}
+      />
     </View>
   );
 }

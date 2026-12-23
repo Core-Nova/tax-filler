@@ -92,6 +92,8 @@ export const ListQuery = z.object({
   docStatus: z.enum(['new', 'processed', 'archived']).optional(),
   source: z.enum(['upload', 'portal', 'email', 'scan', 'nra', 'bank']).optional(),
   new: z.enum(['true']).optional(),
+  /** Jobs, tasks and triage items (AF05): what the system gave to the cover of this away member (account id). */
+  coveredFor: Uuid.optional(),
 });
 
 /** `POST /files/{id}/versions`: what the next version is (AF11). */

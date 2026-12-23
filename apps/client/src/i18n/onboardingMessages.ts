@@ -7,6 +7,7 @@
 export const onboardingMessages = {
   bg: {
     'firm.onb.title': 'Приемане на клиенти',
+    'firm.more.onboarding': 'Приемане на клиенти',
     'firm.onb.note':
       'От първото запитване до активен клиент: среща, проверки по ЗМИП, оферта и подпис. Всяка карта предлага следващата стъпка.',
     'firm.onb.off': 'Приемането на клиенти не е включено за вашата фирма.',
@@ -50,6 +51,7 @@ export const onboardingMessages = {
   },
   en: {
     'firm.onb.title': 'Onboarding',
+    'firm.more.onboarding': 'Onboarding',
     'firm.onb.note':
       'From first enquiry to an active client: meeting, AML checks, proposal and signature. Each card offers the next step.',
     'firm.onb.off': 'Onboarding is not turned on for your firm.',

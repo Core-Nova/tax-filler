@@ -1943,6 +1943,7 @@ paths:
         - { name: docStatus, in: query, required: false, description: 'Files (AF11): new, processed or archived; without it the archive is left out', schema: { type: string, enum: [new, processed, archived] } }
         - { name: source, in: query, required: false, description: 'Files (AF11): where the file came from', schema: { type: string, enum: [upload, portal, email, scan, nra, bank] } }
         - { name: new, in: query, required: false, description: 'Files (AF11): only those new since the member''s last visit of the client (needs `client`)', schema: { type: string, enum: ['true'] } }
+        - { name: coveredFor, in: query, required: false, description: 'Jobs, tasks and triage items (AF05): what the system gave to the cover of this away member (account id, `data.coveredFor`)', schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':

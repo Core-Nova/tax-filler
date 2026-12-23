@@ -82,9 +82,12 @@ export function MoreView({
   onOpenEngagements,
   onOpenRegisters,
   onOpenAvailability,
+  covering,
   records,
 }: {
   me: FirmMe;
+  /** The "Covering" card (AF05): renders nothing when the member covers nobody. */
+  covering?: ReactNode;
   /** The firm settings card, for members who manage the firm; null for the rest. */
   settings: ReactNode;
   onToggleLang: () => void;
@@ -122,6 +125,7 @@ export function MoreView({
           ) : null}
         </View>
       </Card>
+      {covering}
       {onOpenPipelines ? (
         <SecondaryButton
           testID="more-pipelines"

@@ -725,7 +725,9 @@ tasksOpen, triageItemIds, threadIds, itemsDone, itemsOpen} | null, partial: ['wo
 flag off) is "nothing"; a failure or timeout is named in `partial` and counted as zero. `GET /api/portal/v1/away` is
 conversation-service's `GET /v1/away` for the contact's own client (`chooseClient`, 404 for a client without access;
 `{away: false}` while the flag is off). Ids and dates only: no name is looked up (no service has member names yet).
-Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away).
+The record lists pass `coveredFor` (an account id, validated as a uuid) to the owner of jobs, tasks and triage items: the
+work the system routed to the caller while covering for that colleague (the app's "Covering" page).
+Tests: `test/handBack.test.ts`, `test/portal.test.ts` (away), `test/firmStore.test.ts` (coveredFor).
 
 ## Firm inbox tools (AF37)
 

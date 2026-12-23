@@ -8748,6 +8748,8 @@ export interface operations {
                 source?: "upload" | "portal" | "email" | "scan" | "nra" | "bank";
                 /** @description Files (AF11): only those new since the member's last visit of the client (needs `client`) */
                 new?: "true";
+                /** @description Jobs, tasks and triage items (AF05): what the system gave to the cover of this away member (account id, `data.coveredFor`) */
+                coveredFor?: string;
             };
             header?: {
                 /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */

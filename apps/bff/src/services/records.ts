@@ -181,6 +181,7 @@ export interface ListFilters {
   docStatus?: string | undefined;
   source?: string | undefined;
   new?: string | undefined;
+  coveredFor?: string | undefined;
 }
 
 /**
@@ -209,6 +210,7 @@ export function listQuery(filters: ListFilters, memberId: string): string {
     'docStatus',
     'source',
     'new',
+    'coveredFor',
     'q',
     'sort',
     'limit',

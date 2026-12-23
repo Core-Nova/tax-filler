@@ -158,4 +158,19 @@ describe('the last visit and the new filters (AF11)', () => {
     expect((await inject('GET', '/api/firm/v1/files?period=2026')).statusCode).toBe(200);
     expect((await inject('GET', '/api/firm/v1/files?docStatus=zzz')).statusCode).toBe(400);
   });
+
+  it('passes the coveredFor filter of the task, job and inbox lists, and refuses one that is not an id', async () => {
+    ctx = await firmApp();
+    for (const type of ['tasks', 'jobs', 'triage-items']) {
+      expect(
+        (await inject('GET', `/api/firm/v1/${type}?coveredFor=${KEY}&status=open`)).statusCode,
+      ).toBe(200);
+    }
+    for (const seen of ctx.upstream.seen) {
+      const url = new URL(`http://x${seen.call.path}`);
+      expect(url.searchParams.get('coveredFor')).toBe(KEY);
+    }
+    expect(ctx.upstream.seen.map((s) => s.service)).toEqual(['work', 'work', 'conversation']);
+    expect((await inject('GET', '/api/firm/v1/tasks?coveredFor=me')).statusCode).toBe(400);
+  });
 });

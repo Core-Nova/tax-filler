@@ -1,3 +1,4 @@
+import type { FirmMe } from '@taxfiller/api-types';
 import { useRouter } from 'expo-router';
 import { toHref } from '../../../platform';
 import { useAuth, useI18n } from '../../../providers';
@@ -9,6 +10,9 @@ import { can, canSeeSettings, recordLinks } from '../model/more';
 import { BillingSettingsCard } from './BillingSettingsCard';
 import { FirmMailCard } from './FirmMailCard';
 import { FirmFrame } from './FirmParts';
+import { CoveringCard } from './CoveringNav';
+import { useCovering } from '../hooks/useCovering';
+import { useCrmOn } from '../hooks/useCrmOn';
 import { MoreView, SettingsCard } from './MoreView';
 import { PortalBrandingCard } from './PortalBrandingCard';
 
@@ -26,17 +30,35 @@ function FirmSettingsSection() {
   );
 }
 
-/** The More tab. Work, documents, time, approvals, billing and team are later items of the phone plan. */
+/** The record screens of More, with the onboarding board first while the CRM is on (`client.read`, as the sidebar). */
+function moreRecords(me: FirmMe, crmOn: boolean): string[] {
+  return [...(crmOn ? ['onboarding'] : []), ...recordLinks(me)];
+}
+
+/**
+ * The More tab. "Covering" (AF05) leads to the work routed to the member while a colleague is away; onboarding needs
+ * `client.read` (as in the sidebar) and the practice-service flag `firm.crm`.
+ */
 export function MoreScreen() {
   const { me } = useFirm();
   const { signOut } = useAuth();
   const { t, toggle } = useI18n();
   const copyOf = useCopy();
   const router = useRouter();
+  const covering = useCovering();
+  const crmOn = useCrmOn(can(me, 'client.read'));
   return (
     <FirmFrame scroll title={copyOf('firm.more.title')}>
       <MoreView
         me={me}
+        covering={
+          <CoveringCard
+            rows={covering}
+            onOpen={(href) => {
+              router.push(toHref(href));
+            }}
+          />
+        }
         settings={canSeeSettings(me) ? <FirmSettingsSection /> : null}
         onToggleLang={toggle}
         langLabel={t('lang.switch')}
@@ -50,7 +72,7 @@ export function MoreScreen() {
         onOpenAvailability={
           can(me, 'meeting.write') ? () => router.push('/firm/availability') : undefined
         }
-        records={recordLinks(me).map((key) => ({
+        records={moreRecords(me, crmOn).map((key) => ({
           key,
           onOpen: () => router.push(toHref(`/firm/${key}`)),
         }))}

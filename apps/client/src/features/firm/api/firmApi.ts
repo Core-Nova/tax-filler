@@ -98,6 +98,8 @@ export interface ListParams {
   week?: string;
   member?: string;
   period?: string;
+  /** Jobs, tasks and inbox items (AF05): what the system gave to the cover of this away member (account id). */
+  coveredFor?: string;
 }
 
 /** The filters of a report (`GET /api/firm/v1/reports/{name}`); all optional. */
@@ -426,6 +428,7 @@ function queryOf(params: ListParams): string {
   if (params.docStatus) query.set('docStatus', params.docStatus);
   if (params.source) query.set('source', params.source);
   if (params.new) query.set('new', 'true');
+  if (params.coveredFor) query.set('coveredFor', params.coveredFor);
   if (params.limit) query.set('limit', String(params.limit));
   const text = query.toString();
   return text ? `?${text}` : '';

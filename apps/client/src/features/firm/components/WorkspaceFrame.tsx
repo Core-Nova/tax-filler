@@ -57,6 +57,7 @@ export function WorkspaceFrame({
   sheet = null,
   updatesTab = null,
   onCloseSheet = () => undefined,
+  coveringFor = null,
   children,
 }: {
   pathname: string;
@@ -66,6 +67,8 @@ export function WorkspaceFrame({
   /** The tab of the Updates sheet the address names (`?updates=`), or null while it is closed (AF45). */
   updatesTab?: UpdateTab | null;
   onCloseSheet?: () => void;
+  /** The colleague of the covering page shown (`/firm/covering?for=`): its sidebar row is marked current. */
+  coveringFor?: string | null;
   children: ReactNode;
 }) {
   const updates = useUpdates();
@@ -75,7 +78,7 @@ export function WorkspaceFrame({
   return (
     <View style={{ flex: 1, flexDirection: 'row' }} testID="workspace-frame">
       <SkipToMain />
-      <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} />
+      <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} coveringFor={coveringFor} />
       <SheetFrameContext.Provider value>
         <View style={{ flex: 1 }}>
           <SearchHost
