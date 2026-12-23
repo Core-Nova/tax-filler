@@ -98,6 +98,11 @@ test('--e2e turns on the flags the specs need', () => {
   );
   assert.equal(serviceEnv('billing', false).BILLING_PLAN_PAYMENT_PROVIDER, undefined);
   assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
+  // AF41: bridges and journal import (tests/firm/bookkeeping-bridges.spec.ts); the import needs the other two
+  const documentFlags = flagsOf('document', 'DOCUMENT_FLAGS_ENABLED');
+  for (const flag of ['firm.files', 'firm.bookkeeping_bridges', 'firm.journal_import']) {
+    assert.ok(documentFlags.includes(flag), `document ${flag}`);
+  }
   assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
 });
 

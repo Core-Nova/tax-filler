@@ -91,7 +91,11 @@ const E2E_FLAGS = {
   compliance: ['COMPLIANCE_FLAGS_ENABLED', ['firm.compliance']],
   insights: ['INSIGHTS_FLAGS_ENABLED', ['firm.insights']],
   // document-service (Python): dev-stack asks for the name 'document' for both the API and the worker
-  document: ['DOCUMENT_FLAGS_ENABLED', ['firm.files', 'accountant.taxpayer_access']],
+  // AF41 (tests/firm/bookkeeping-bridges.spec.ts): the SAF-T readiness check and the journal import need all three firm.* flags
+  document: [
+    'DOCUMENT_FLAGS_ENABLED',
+    ['firm.files', 'firm.bookkeeping_bridges', 'firm.journal_import', 'accountant.taxpayer_access'],
+  ],
   // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer
   // them give it first (children.spec.ts), and health-consent.spec.ts's delegate test needs the refusal
   filing: [

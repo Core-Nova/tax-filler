@@ -99,10 +99,10 @@ pnpm --filter @taxfiller/e2e exec playwright test tests/phone-texts.spec.ts
 ```
 
 Flags already listed in `*_FLAGS_ENABLED` stay (comma-separated). identity limits codes to one a minute and five a day per account and per
-number; each test makes a new account and draws a number from 1 000. Status: **run 2026-12-22 against the running dev stack**: the add-confirm-Viber-stop test passes on both projects (about 40 s each);
-the STOP test skipped on both (no secret was set), so it has not run green yet. Since then `dev-stack --e2e` gives notification-service the
-development-only `NOTIFICATION_TEXT_EVENTS_SECRET` `e2e-text-events-secret` and the spec uses the same value on the local target, so a
-fresh `--e2e` start runs it (restart the stack to pick it up). `NOTIFICATION_TEXT_EVENTS_SECRET` in the shell wins for the stack, and
+number; each test makes a new account and draws a number from 1 000. Status: **green, run 2026-12-23 against a dev stack started with `--e2e`**: both tests pass on both projects
+(4 of 4, 23 s), the signed STOP test included. `dev-stack --e2e` gives notification-service the
+development-only `NOTIFICATION_TEXT_EVENTS_SECRET` `e2e-text-events-secret` and the spec uses the same value on the local target; without
+the secret the STOP test skips. `NOTIFICATION_TEXT_EVENTS_SECRET` in the shell wins for the stack, and
 `E2E_TEXT_EVENTS_SECRET` for the spec (set both when you change it); a cluster run has no default and skips.
 
 ## Individual client journey (AF63)
@@ -463,3 +463,41 @@ Written without a free stack, **not run yet**; the test ids come from the code a
 (`tests/env.ts`). Cluster mode starts a `kubectl port-forward` to Mailpit in `global-setup.ts` and runs
 with one worker because Kong limits `/login`. Details and caveats: [repository README](../../README.md),
 section End-to-end tests. The HTML report goes to `playwright-report/` (git-ignored).
+
+## Bookkeeping bridges of a client file (AF41)
+
+`tests/firm/bookkeeping-bridges.spec.ts` (desktop and phone projects; helpers of `tests/firm/world.ts` and `files-world.ts`) makes a firm,
+a client group and one company through the services' APIs (invented names, register number `100000041`) and signs the partner in. Three
+serial tests share that world:
+
+1. **Size class**: on the company's record (`/firm/record/entities/<id>`) the partner sets the size class and the balance-sheet date,
+   reviews the change and saves; the service (BFF `GET /api/firm/v1/entities/<id>`) is read back. The client file's Documents tab
+   (`?company=<id>`) then shows the bridges card with the stored class and its date, and the SAF-T form is switched to that class.
+2. **SAF-T readiness**: the check is run from that form; the test reads the request the screen sent (it carries the stored class and the
+   company), sees the answer, and asks the service the same question. Skips itself, naming `firm.bookkeeping_bridges`, when the service
+   answers 404.
+3. **Journal import** (our own CSV layout `taxfiller.journal.v1`, built in the test from invented figures): a file with an impossible date
+   and a same-account line lists its issues (row, column, code) and stores nothing; the account mapping is typed and saved; a good file
+   makes a preview that names the unmapped account and keeps Confirm off; the account is added to the table, saved, and the old preview
+   discarded after a question; a new preview is confirmed after a question; a confirmed import has no Confirm or Discard, the service
+   answers 409 `import_confirmed` to a delete and 409 `already_confirmed` to a second confirm, and the same file is refused again. Skips
+   itself, naming `firm.journal_import`, when the service answers 404. The service is read after each step.
+
+axe runs on the card in each state (`checkA11y`) besides the automatic scan; nothing is added to `tests/a11y-baseline.json`.
+
+Flags. The client flags `firm.bookkeeping_bridges` and `firm.journal_import` are pinned in the browser (`pinFlags`). document-service reads
+both itself (and `firm.files`) from `DOCUMENT_FLAGS_ENABLED`; `pnpm dev:stack -- --e2e` now sets them (`E2E_FLAGS.document` in
+`scripts/lib/dev-stack-env.mjs`, test in `scripts/dev-stack-env.test.mjs`). Document-service is Python and does not hot-reload, so a stack
+started before that change needs a restart. Run:
+
+```bash
+pnpm --filter @taxfiller/e2e exec playwright test tests/firm/bookkeeping-bridges.spec.ts --reporter=list
+```
+
+**Status (2026-12-24, against the dev stack started 2026-12-23 17:24 with `--e2e`, before `E2E_FLAGS.document` gained the two flags):**
+test 1 (size class) **passed on both projects** (about 3.9 min each, most of it making the firm: the partner's one-time code ticks every
+30 seconds); it proved the two record fields save and read back from the service, and that the bridges card names the stored class with
+its date and starts the SAF-T form from it. Tests 2 and 3 **skipped themselves on both projects** because document-service of that stack
+answers 404 (it has only `firm.files` and `accountant.taxpayer_access`), so the SAF-T check and the whole journal import (issue lines,
+mapping, preview, confirmation, no change afterwards) are **written but not yet seen in a browser**; their selectors come from the code of
+apps/client and the vitest tests. The first run on a stack restarted with the new flags will show whether they hold.
