@@ -9,7 +9,11 @@ import { setFlagOverride } from '../src/features/flags/useFlag';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
+vi.mock('expo-router', () => ({
+  useNavigation: () => router,
+  useRouter: () => router,
+  useLocalSearchParams: () => ({}),
+}));
 const saved = vi.hoisted(() => ({ calls: [] as { name: string; text: string }[] }));
 vi.mock('../src/features/account/api/saveFile', () => ({
   saveTextFile: async (name: string, text: string) => {

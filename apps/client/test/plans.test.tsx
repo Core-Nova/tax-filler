@@ -30,6 +30,7 @@ import type * as OpenCheckout from '../src/features/plans/api/openCheckout';
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
 const routeParams = vi.hoisted((): { value: Record<string, string> } => ({ value: {} }));
 vi.mock('expo-router', () => ({
+  useNavigation: () => router,
   useRouter: () => router,
   useLocalSearchParams: () => routeParams.value,
 }));

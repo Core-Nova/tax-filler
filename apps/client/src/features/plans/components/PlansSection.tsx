@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useFlag } from '../../flags/useFlag';
+import { useClearQuery } from '../../links/hooks/useClearQuery';
 import { usePlanOffers } from '../hooks/usePlanOffers';
 import { usePlanPayment } from '../hooks/usePlanPayment';
 import { usePlanPurchases } from '../hooks/usePlanPurchases';
@@ -13,15 +14,16 @@ import { PlansView } from './PlansView';
  * read again (the purchase may be paid now).
  */
 function usePaymentReturn(reload: () => void): PaymentReturn | undefined {
-  const router = useRouter();
   const { payment } = useLocalSearchParams<{ payment?: string | string[] }>();
   const [notice, setNotice] = useState<PaymentReturn | undefined>(() => paymentReturnOf(payment));
-  useEffect(() => {
-    if (payment === undefined) return;
-    setNotice(paymentReturnOf(payment));
-    reload();
-    router.setParams({ payment: undefined });
-  }, [payment, reload, router]);
+  const onPayment = useCallback(
+    (value: string | string[]) => {
+      setNotice(paymentReturnOf(value));
+      reload();
+    },
+    [reload],
+  );
+  useClearQuery('payment', payment, onPayment);
   return notice;
 }
 

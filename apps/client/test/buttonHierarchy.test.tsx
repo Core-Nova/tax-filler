@@ -18,6 +18,7 @@ import { entity, fakePortalApi, page, renderPortal } from './portalFixtures';
 import { dangerTriggers, dangerWithoutConfirm, hierarchyProblems } from './support/buttonHierarchy';
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ setParams: vi.fn() }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
   useFocusEffect: () => undefined,
   Redirect: ({ href }: { href: string }) => createElement('div', { 'data-href': href }),

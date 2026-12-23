@@ -6,6 +6,7 @@ import { SignOutAction } from '../src/components/SignOutAction';
 import { renderDom } from './dom';
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ setParams: vi.fn() }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useLocalSearchParams: () => ({}),
 }));

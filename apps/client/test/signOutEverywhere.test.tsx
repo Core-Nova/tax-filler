@@ -7,6 +7,7 @@ import { renderDom } from './dom';
 import { entity, fakePortalApi, renderPortal } from './portalFixtures';
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ setParams: vi.fn() }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useFocusEffect: () => undefined,
 }));

@@ -8,6 +8,7 @@ import { renderDom } from './dom';
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
 const search = vi.hoisted(() => ({ params: {} as Record<string, string | undefined> }));
 vi.mock('expo-router', () => ({
+  useNavigation: () => router,
   useRouter: () => router,
   useLocalSearchParams: () => search.params,
 }));

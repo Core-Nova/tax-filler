@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
+import { useClearQuery } from '../../links/hooks/useClearQuery';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
 import { isAccountantTier } from '../../accountantWorkspace';
@@ -70,43 +71,43 @@ export function AccountScreen() {
 
 /** Identity's way back after confirming with Google before a deletion (`?deletion=`): handed on once, the query cleared. */
 function useDeletionReturn(onReturn: (value: DeletionReturn) => void) {
-  const router = useRouter();
   const { deletion } = useLocalSearchParams<{ deletion?: string | string[] }>();
-  useEffect(() => {
-    if (deletion === undefined) return;
-    const value = deletionReturnOf(deletion);
-    if (value) onReturn(value);
-    router.setParams({ deletion: undefined });
-  }, [deletion, onReturn, router]);
+  const onDeletion = useCallback(
+    (raw: string | string[]) => {
+      const value = deletionReturnOf(raw);
+      if (value) onReturn(value);
+    },
+    [onReturn],
+  );
+  useClearQuery('deletion', deletion, onDeletion);
 }
 
 /** The token of `?emailChange=` (the link sent to the new address, G17a): confirmed once, the query cleared. */
 function useEmailChangeReturn(onToken: (token: string) => void) {
-  const router = useRouter();
   const { emailChange } = useLocalSearchParams<{ emailChange?: string | string[] }>();
   // the query is cleared asynchronously: a render before that must not confirm the same link again
   const handled = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (emailChange === undefined) return;
-    const token = emailChangeTokenOf(emailChange);
-    if (token && token !== handled.current) {
-      handled.current = token;
-      onToken(token);
-    }
-    router.setParams({ emailChange: undefined });
-  }, [emailChange, onToken, router]);
+  const onEmailChange = useCallback(
+    (raw: string | string[]) => {
+      const token = emailChangeTokenOf(raw);
+      if (token && token !== handled.current) {
+        handled.current = token;
+        onToken(token);
+      }
+    },
+    [onToken],
+  );
+  useClearQuery('emailChange', emailChange, onEmailChange);
 }
 
 /** The one-time notice from `?google=` (identity's return): kept in state, the query is cleared. */
 function useGoogleNotice() {
-  const router = useRouter();
   const { google } = useLocalSearchParams<{ google?: string | string[] }>();
   const [notice, setNotice] = useState<GoogleNotice | undefined>(() => noticeOf(google));
-  useEffect(() => {
-    if (google === undefined) return;
-    setNotice(noticeOf(google));
-    router.setParams({ google: undefined });
-  }, [google, router]);
+  const onGoogle = useCallback((raw: string | string[]) => {
+    setNotice(noticeOf(raw));
+  }, []);
+  useClearQuery('google', google, onGoogle);
   return {
     notice,
     dismiss: useCallback(() => setNotice(undefined), []),

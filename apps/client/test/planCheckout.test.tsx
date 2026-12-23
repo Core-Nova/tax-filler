@@ -13,7 +13,11 @@ import { renderDom } from './dom';
 import type * as OpenCheckout from '../src/features/plans/api/openCheckout';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
+vi.mock('expo-router', () => ({
+  useNavigation: () => router,
+  useRouter: () => router,
+  useLocalSearchParams: () => ({}),
+}));
 /** V31: the provider pages the app was sent to (jsdom cannot leave the page); the address check stays the real one. */
 const opened = vi.hoisted(() => [] as string[]);
 vi.mock('../src/features/plans/api/openCheckout', async (actual) => {

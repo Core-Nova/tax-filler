@@ -1,14 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { ifMatchOf, isOk, relay, up } from '../appShared.js';
-import type { BrokerImportClient } from '../clients/brokerImport.js';
-import type { FilingClient, UpstreamResponse } from '../upstream.js';
+import { ifMatchOf, relay } from '../appShared.js';
+import { type BrokerImportService, NO_TAX_YEAR } from '../services/brokerImport.js';
+import type { UpstreamResponse } from '../upstream.js';
 import { CaseParams } from './caseRoutes.js';
 import { invalid, problem } from './problem.js';
 
 const CSV = 'text/csv';
 /** document-service's limit for a trade list; a larger body is refused here before any call. */
-export const BROKER_CSV_BODY_LIMIT = 2 * 1024 * 1024;
+const BROKER_CSV_BODY_LIMIT = 2 * 1024 * 1024;
 const ConfirmManyBody = z.object({
   documentIds: z.array(z.string().uuid()).min(1).max(500),
 });
@@ -60,12 +60,7 @@ function relayImport(req: FastifyRequest, reply: FastifyReply, res: UpstreamResp
     });
 }
 
-async function importCsv(
-  filing: FilingClient,
-  client: BrokerImportClient,
-  req: FastifyRequest,
-  reply: FastifyReply,
-) {
+async function importCsv(service: BrokerImportService, req: FastifyRequest, reply: FastifyReply) {
   if (!req.auth) return unauthenticated(req, reply);
   const params = CaseParams.safeParse(req.params);
   if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
@@ -73,19 +68,15 @@ async function importCsv(
   if (!type.startsWith(CSV)) {
     return problem(req, reply, 415, 'unsupported_content_type', 'The file type is not supported');
   }
-  const found = await up(filing.getCase(req.auth.token, params.data.id));
-  if (!isOk(found)) return relay(req, reply, found);
-  const taxYear = (found.body as { taxYear?: unknown } | undefined)?.taxYear;
-  if (typeof taxYear !== 'number')
-    return problem(req, reply, 502, 'upstream_error', 'Please try again');
   const csv = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-  const res = await up(client.importCsv(req.auth.token, params.data.id, taxYear, csv));
+  const res = await service.importCsv(req.auth.token, params.data.id, csv);
+  if (res === NO_TAX_YEAR) return problem(req, reply, 502, 'upstream_error', 'Please try again');
   reply.header('cache-control', 'no-store');
   return relayImport(req, reply, res);
 }
 
-async function template(client: BrokerImportClient, req: FastifyRequest, reply: FastifyReply) {
-  const res = await up(client.template());
+async function template(service: BrokerImportService, req: FastifyRequest, reply: FastifyReply) {
+  const res = await service.template();
   if (!res.file)
     return relay(req, reply, res.status === 200 ? { status: 502, body: undefined } : res);
   return reply
@@ -97,14 +88,17 @@ async function template(client: BrokerImportClient, req: FastifyRequest, reply: 
     .send(res.file.bytes);
 }
 
-async function confirmMany(client: BrokerImportClient, req: FastifyRequest, reply: FastifyReply) {
+async function confirmMany(service: BrokerImportService, req: FastifyRequest, reply: FastifyReply) {
   if (!req.auth) return unauthenticated(req, reply);
   const params = CaseParams.safeParse(req.params);
   if (!params.success) return problem(req, reply, 404, 'case_not_found', 'Not found');
   const body = ConfirmManyBody.safeParse(req.body);
   if (!body.success) return invalid(req, reply);
-  const res = await up(
-    client.confirmMany(req.auth.token, params.data.id, body.data.documentIds, ifMatchOf(req)),
+  const res = await service.confirmMany(
+    req.auth.token,
+    params.data.id,
+    body.data.documentIds,
+    ifMatchOf(req),
   );
   return relay(req, reply, res);
 }
@@ -115,19 +109,18 @@ async function confirmMany(client: BrokerImportClient, req: FastifyRequest, repl
  */
 export function registerBrokerImportRoutes(
   app: FastifyInstance,
-  filing: FilingClient,
-  client: BrokerImportClient,
+  service: BrokerImportService,
 ): void {
   registerCsvParser(app);
   app.post(
     '/api/v1/cases/:id/documents/broker-csv',
     { bodyLimit: BROKER_CSV_BODY_LIMIT, config: { uploadRefusals: true } },
-    async (req, reply) => importCsv(filing, client, req, reply),
+    async (req, reply) => importCsv(service, req, reply),
   );
   app.get('/api/v1/documents/broker-csv/template', async (req, reply) =>
-    template(client, req, reply),
+    template(service, req, reply),
   );
   app.post('/api/v1/cases/:id/proposals/confirm-many', async (req, reply) =>
-    confirmMany(client, req, reply),
+    confirmMany(service, req, reply),
   );
 }

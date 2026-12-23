@@ -23,6 +23,7 @@ import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
 vi.mock('expo-router', () => ({
+  useNavigation: () => router,
   useRouter: () => router,
   useLocalSearchParams: () => ({}),
   useFocusEffect: () => undefined,

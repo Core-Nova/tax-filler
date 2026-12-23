@@ -18,6 +18,7 @@ import { fakePortalApi, renderPortal } from './portalFixtures';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock('expo-router', () => ({
+  useNavigation: () => router,
   useRouter: () => router,
   useFocusEffect: () => undefined,
   Redirect: ({ href }: { href: string }) =>

@@ -36,6 +36,7 @@ import {
 } from './portalFixtures';
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ setParams: vi.fn() }),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
   useFocusEffect: () => undefined,
 }));

@@ -30,6 +30,7 @@ import { registerDeepHealthRoute } from './routes/deepHealth.js';
 import { registerDelegationRoutes } from './routes/delegation.js';
 import { registerDocumentRequestRoutes } from './routes/documentRequests.js';
 import { registerBrokerImportRoutes } from './routes/brokerImport.js';
+import { BrokerImportService } from './services/brokerImport.js';
 import { registerEstimateRoutes } from './routes/estimate.js';
 import { registerFinishRoutes } from './routes/finish.js';
 import { registerFirmRoutes } from './routes/firm.js';
@@ -148,7 +149,8 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.admin) await registerAdminRoutes(app, config, deps.admin);
   if (deps.finish) registerFinishRoutes(app, deps.finish);
   if (deps.documentRequests) registerDocumentRequestRoutes(app, deps.documentRequests);
-  if (deps.brokerImport) registerBrokerImportRoutes(app, ctx.filing, deps.brokerImport);
+  if (deps.brokerImport)
+    registerBrokerImportRoutes(app, new BrokerImportService(ctx.filing, deps.brokerImport));
   if (deps.caseHistory) registerCaseHistoryRoutes(app, deps.caseHistory);
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);

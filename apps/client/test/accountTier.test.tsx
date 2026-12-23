@@ -17,7 +17,11 @@ import { accountantProfileMessages } from '../src/i18n/accountantProfileMessages
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
+vi.mock('expo-router', () => ({
+  useNavigation: () => router,
+  useRouter: () => router,
+  useLocalSearchParams: () => ({}),
+}));
 
 type Reply = { status: number; body?: unknown };
 interface Call {

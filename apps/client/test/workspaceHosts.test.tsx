@@ -8,6 +8,7 @@ import { fakeApi, me, renderFirm } from './firmFixtures';
 import { fakePortalApi, renderPortal } from './portalFixtures';
 
 vi.mock('expo-router', () => ({
+  useNavigation: () => ({ setParams: vi.fn() }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useFocusEffect: () => undefined,
   Redirect: ({ href }: { href: string }) => createElement('div', { 'data-href': href }),

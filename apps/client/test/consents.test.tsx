@@ -29,6 +29,7 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
   usePathname: () => nav.path,
   useRootNavigationState: () => ({ key: 'root' }),
+  useNavigation: () => router,
 }));
 
 type Reply = { status: number; body?: unknown };

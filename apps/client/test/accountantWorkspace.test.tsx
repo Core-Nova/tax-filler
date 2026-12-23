@@ -21,7 +21,11 @@ vi.useFakeTimers({ toFake: ['Date'] });
 vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router, useFocusEffect: () => undefined }));
+vi.mock('expo-router', () => ({
+  useNavigation: () => router,
+  useRouter: () => router,
+  useFocusEffect: () => undefined,
+}));
 
 const SOLO = '0a1b2c3d-1111-4111-8111-000000000001';
 const FIRM = '0a1b2c3d-2222-4222-8222-000000000002';

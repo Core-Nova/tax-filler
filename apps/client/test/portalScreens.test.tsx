@@ -34,6 +34,7 @@ vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
 vi.mock('expo-router', () => ({
+  useNavigation: () => router,
   useRouter: () => router,
   useFocusEffect: () => undefined,
   Redirect: ({ href }: { href: string }) =>
