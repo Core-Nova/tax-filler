@@ -82,6 +82,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "conversation.triage.item_created.v1": 1,
     "conversation.message.received.v1": 1,
     "conversation.message.sent.v1": 1,
+    "conversation.reply.sent.v1": 1,
     "conversation.chat.read.v1": 1,
     "conversation.mention.created.v1": 1,
     "compliance.aml.submitted.v1": 1,
