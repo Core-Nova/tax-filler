@@ -42,6 +42,13 @@ data class BillingProperties(
          */
         val catalogue: Map<String, Plan> = emptyMap(),
         val withdrawal: Withdrawal = Withdrawal(),
+        /**
+         * V31: the payment provider plan purchases are paid through (`sandbox`, `fake`, a real one once chosen). Empty
+         * (the default): no payment is taken here, purchases carry no payment and refunds are paid back by hand.
+         */
+        val paymentProvider: String = "",
+        /** V31: where the provider's checkout page sends the person back to (the account page of the app). */
+        val returnUrl: String = "http://localhost:8082/account",
     ) {
         data class Plan(
             val price: String = "",
@@ -70,6 +77,13 @@ data class BillingProperties(
         val provider: String = "fake",
         /** Where the sandbox's page for the customer's extra step (3-D Secure) would live (development only, OP14). */
         val sandboxActionUrl: String = "https://pay.taxfiller.localhost/action",
+        /** Where the sandbox's checkout pages live; empty: [fakeCheckoutUrl] (development only). */
+        val sandboxCheckoutUrl: String = "",
+        /**
+         * Whether the service serves the sandbox's checkout page itself (`/v1/sandbox/checkout/{id}`, a page with a test
+         * "pay" and "cancel"): development and browser tests only, with the sandbox provider; never in production.
+         */
+        val sandboxPages: Boolean = false,
         /** How often the sandbox's waiting notices are posted to the webhook. */
         val sandboxDeliveryMs: Long = 1000,
         /** Whether a timer posts the sandbox's notices; tests switch it off and deliver them themselves. */

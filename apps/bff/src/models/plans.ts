@@ -8,6 +8,8 @@ export type PlanWithdrawalInput = Billing['PlanWithdrawalInput'];
 export type PlanPurchase = Billing['PlanPurchase'];
 export type PlanPurchaseList = Billing['PlanPurchaseList'];
 export type PlanOfferList = Billing['PlanOfferList'];
+/** V31: the payment provider's page for a purchase's price (billing's `CheckoutLink`). */
+export type PlanCheckoutLink = Billing['CheckoutLink'];
 
 /** The caller of a plan route: the token is the person's own, never an acting one (in person only). */
 export interface PlanCaller {

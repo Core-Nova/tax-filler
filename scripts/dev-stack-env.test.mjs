@@ -80,6 +80,23 @@ test('--e2e turns on the flags the specs need', () => {
     serviceEnv('billing', false).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE,
     undefined,
   );
+  // V31: plan payments through the sandbox and its test page, only with --e2e; the shell wins
+  assert.equal(serviceEnv('billing', true).BILLING_PLAN_PAYMENT_PROVIDER, 'sandbox');
+  assert.equal(serviceEnv('billing', true).BILLING_SANDBOX_PAGES, 'true');
+  assert.equal(
+    serviceEnv('billing', true).BILLING_SANDBOX_CHECKOUT_URL,
+    'http://localhost:8096/v1/sandbox/checkout',
+  );
+  assert.equal(
+    serviceEnv('billing', true).BILLING_PLAN_RETURN_URL,
+    'http://localhost:8082/account',
+  );
+  assert.equal(
+    serviceEnv('billing', true, { BILLING_PLAN_PAYMENT_PROVIDER: '' })
+      .BILLING_PLAN_PAYMENT_PROVIDER,
+    '',
+  );
+  assert.equal(serviceEnv('billing', false).BILLING_PLAN_PAYMENT_PROVIDER, undefined);
   assert.match(serviceEnv('document', true).DOCUMENT_FLAGS_ENABLED, /^firm\.files,/);
   assert.equal(serviceEnv('audit', true).AUDIT_FLAGS_ENABLED, undefined);
 });

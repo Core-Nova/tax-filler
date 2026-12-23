@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { SecondaryButton, Text } from '../../../components/ui';
+import { PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { formatDate } from '../../../i18n/dates';
 import type { Language, MessageKey } from '../../../i18n/messages';
@@ -8,13 +8,17 @@ import { space } from '../../../theme/tokens';
 import { formatMoney } from '../../finish';
 import {
   type PlanPurchase,
+  isPaymentDue,
   isWithdrawn,
   lastWithdrawalDay,
+  payErrorKey,
+  paymentStatusKey,
   refundStatusKey,
   sofiaDay,
   whenText,
   withdrawalErrorKey,
 } from '../model/plans';
+import type { PlanPaymentFlow } from '../hooks/usePlanPayment';
 import type { WithdrawalFlow } from '../hooks/useWithdrawal';
 import { WithdrawalConfirm } from './WithdrawalConfirm';
 
@@ -110,11 +114,55 @@ function RefundStatus({
   );
 }
 
-/** One purchase: plan, dates, status and, while the period runs, "Withdraw from the contract here". */
+/** V31: where paying the price stands (due, paid on a date) and, while due, "Pay" with its failure. */
+function Payment({
+  purchase,
+  payment,
+  t,
+  lang,
+}: Readonly<{
+  purchase: PlanPurchase;
+  payment: PlanPaymentFlow | undefined;
+  t: T;
+  lang: Language;
+}>) {
+  const { errorText } = useI18n();
+  const colors = useColors();
+  const key = paymentStatusKey(purchase.payment?.status);
+  if (!key) return null;
+  const paidAt = purchase.payment?.paidAt;
+  const failure = payment?.error?.id === purchase.id ? payment.error.code : undefined;
+  const failureKey = failure ? payErrorKey(failure) : undefined;
+  return (
+    <>
+      <Text testID="plan-payment-status" color={colors.textSecondary}>
+        {fill(t(key), { date: paidAt ? formatDate(sofiaDay(paidAt), lang) : '' })}
+      </Text>
+      {payment && isPaymentDue(purchase) ? (
+        <PrimaryButton
+          testID={`plan-pay-${purchase.id}`}
+          label={t('plans.payment.pay')}
+          loading={payment.payingId === purchase.id}
+          onPress={() => {
+            payment.pay(purchase.id);
+          }}
+        />
+      ) : null}
+      {failure ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="plan-pay-error">
+          {failureKey ? t(failureKey) : errorText(failure)}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/** One purchase: plan, dates, status, the payment (V31) and, while the period runs, "Withdraw from the contract here". */
 export function PurchaseRow({
   purchase,
   flow,
-}: Readonly<{ purchase: PlanPurchase; flow: WithdrawalFlow }>) {
+  payment,
+}: Readonly<{ purchase: PlanPurchase; flow: WithdrawalFlow; payment?: PlanPaymentFlow }>) {
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
   const confirming = flow.confirmingId === purchase.id;
@@ -132,6 +180,7 @@ export function PurchaseRow({
       ) : (
         <ActiveDates purchase={purchase} t={t} lang={lang} />
       )}
+      <Payment purchase={purchase} payment={payment} t={t} lang={lang} />
       {purchase.earlyStart ? (
         <Text variant="caption" color={colors.textSecondary}>
           {t('plans.row.earlyStart')}

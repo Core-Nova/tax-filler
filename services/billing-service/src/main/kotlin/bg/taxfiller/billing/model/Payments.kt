@@ -86,13 +86,44 @@ data class CheckoutLinkView(
     val checkoutUrl: String,
 )
 
-/** What the service asks the provider to collect: [checkoutId] comes back in the webhook; [reference] is the invoice number. */
+/**
+ * What the service asks the provider to collect: [checkoutId] comes back in the webhook; [reference] is the invoice
+ * number (or the plan key of a person's plan, V31). [returnUrl] is where the provider's page sends the payer back to
+ * when it is done (null: the provider's own default).
+ */
 data class CheckoutRequest(
     val checkoutId: UUID,
     val amount: BigDecimal,
     val currency: String,
     val reference: String,
+    val returnUrl: String? = null,
 )
+
+/**
+ * A refund of (part of) a payment the provider took (AX10, V31): [paymentRef] is the provider's reference of that
+ * payment (a checkout's or a charge's), [amount] and [currency] what goes back, [idempotencyKey] makes a repeated ask
+ * answer the first refund.
+ */
+data class ProviderRefundRequest(
+    val idempotencyKey: UUID,
+    val paymentRef: String,
+    val amount: BigDecimal,
+    val currency: String,
+)
+
+/** The provider's answer to a refund: its reference and [outcome] (with the provider's [failureCode] when it failed). */
+data class ProviderRefundResult(
+    val providerRef: String,
+    val outcome: String,
+    val failureCode: String? = null,
+) {
+    val succeeded: Boolean get() = outcome == SUCCEEDED
+
+    companion object {
+        const val SUCCEEDED = "succeeded"
+        const val FAILED = "failed"
+    }
+}
 
 /** The provider's checkout: its own reference and the page the payer is sent to. */
 data class CheckoutStart(
@@ -171,6 +202,12 @@ interface PaymentProvider {
     /** Tells the provider a saved method is no longer used (the token is forgotten here either way). */
     fun detach(providerToken: String)
 
+    /**
+     * Pays (part of) a payment it took back to the payer (AX10, V31), by the means the payer used; the same
+     * idempotency key again answers the first refund. [ProviderUnavailableException] when it cannot be reached.
+     */
+    fun refund(request: ProviderRefundRequest): ProviderRefundResult
+
     /** Whether [signature] is the provider's over [timestamp] and the exact [body]. */
     fun signatureValid(
         timestamp: String,
@@ -213,6 +250,16 @@ interface InProcessNotices {
     fun requeue(notice: OutgoingNotice)
 }
 
+/**
+ * What a provider's hosted checkout page does, for a provider that runs in this process (the sandbox, V31): the
+ * checkout as it was asked for, and the payer paying on it (the provider's `payment.succeeded` notice follows).
+ */
+interface HostedCheckouts {
+    fun checkout(checkoutId: UUID): CheckoutRequest?
+
+    fun completeCheckout(checkoutId: UUID)
+}
+
 /** One delivery of an in-process notice: the signed [call], the notice [type] (for logs; never the body) and its [tries]. */
 class OutgoingNotice(
     val call: WebhookCall,
@@ -230,6 +277,9 @@ class PaymentProviders(
 
     /** The provider portal checkouts go to (the first configured). */
     fun default(): PaymentProvider = byName.values.first()
+
+    /** The names of the known providers (the webhook of any other answers 404). */
+    fun names(): Set<String> = byName.keys
 }
 
 /** One webhook call as received: nothing of the body is read before its size and signature pass. */

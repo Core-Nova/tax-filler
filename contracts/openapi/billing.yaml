@@ -322,6 +322,56 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ReminderRateLimitedProblem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/refunds:
+    get:
+      tags: [payments]
+      operationId: listInvoiceRefunds
+      summary: The refunds of an invoice's provider payments (AX10)
+      description: |
+        Every refund asked for on the invoice, newest first, with where it stands (`pending`, `succeeded`, `failed` with the provider's `failureCode`, or `provider_unavailable`). Amounts in the invoice's currency; the provider's reference only, never card data. Another firm's invoice, a restricted client's the caller is not assigned to, or an unknown one: 404.
+      x-permission: invoice.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The refunds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRefundList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [payments]
+      operationId: refundInvoicePayment
+      summary: Pay (part of) a provider payment back through the payment provider (AX10)
+      description: |
+        A partner pays back money the invoice no longer needs, through the payment provider that took it, by the means the payer used: every payment of a credited invoice (for example one that arrived after the credit), else what the invoice's payments add up to above its total (a checkout paid after the invoice was paid). Per payment at most what it was less its earlier refunds (pending and succeeded ones count, failed ones do not); above either limit is 422 `refund_too_high` with `refundable`, the most that may go back. Only a payment the provider took (`source` `provider`); a payment recorded by hand is 422 `not_provider_payment` (pay it back by hand). `amount` is above zero, in the invoice's currency (400 `wrong_currency`); a payment of another invoice is 400 `not_found` on `paymentId`. The invoice's `paid` and status never change.
+
+        The refund is recorded `pending`, the provider is asked with the `Idempotency-Key`, and the outcome is written (`succeeded`, or `failed` with the provider's code) with a `system` history line on the invoice (`refund`, or `refund_failed:<code>`). The provider unreachable fails it with `provider_unavailable` and answers 503. The same key again answers the first refund; another payment or amount under it is 409 `idempotency_key_reused`.
+      x-permission: invoice.credit
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentRefundInput' }
+      responses:
+        '201':
+          description: The refund and where it stands
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentRefund' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/payments:
     get:
       tags: [payments]
@@ -590,6 +640,57 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/NotFound' }
         '413': { $ref: '#/components/responses/Problem' }
+  /v1/sandbox/checkout/{id}:
+    get:
+      tags: [webhooks]
+      operationId: sandboxCheckoutPage
+      summary: The sandbox provider's test checkout page (development only, V31)
+      description: |
+        Served only with the sandbox provider and `taxfiller.billing.payments.sandbox-pages=true` (development and browser tests; never in production, and the gateway never routes it): what a provider's hosted checkout page is, for the sandbox's checkouts (`sandbox-checkout-url` points here). Shows the amount and reference of checkout `id` and offers a test "Pay" and "Cancel" (`data-testid` `sandbox-pay`, `sandbox-cancel`, `sandbox-amount`). No card data is asked for. A checkout the sandbox does not know (or forgot after a restart) is 404.
+      security: []
+      x-permission: none
+      x-permission-reason: "the sandbox provider's own test page (development only); the checkout id is the only key, no money moves"
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The page
+          content:
+            text/html:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/sandbox/checkout/{id}/pay:
+    post:
+      tags: [webhooks]
+      operationId: sandboxCheckoutPay
+      summary: Pay a sandbox checkout (development only, V31)
+      description: |
+        The test "Pay" of the sandbox's checkout page: the sandbox's signed `payment.succeeded` notice is delivered to the payment webhook at once (so the purchase or invoice is paid by the time the payer is back), then 303 to the checkout's return address with `payment=paid` (204 when it names none). Same conditions as `sandboxCheckoutPage`.
+      security: []
+      x-permission: none
+      x-permission-reason: "the sandbox provider's own test page (development only); the checkout id is the only key, no money moves"
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '204': { description: Paid; the checkout names no return address }
+        '303': { description: 'Paid; back to the return address with `payment=paid`' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/sandbox/checkout/{id}/cancel:
+    post:
+      tags: [webhooks]
+      operationId: sandboxCheckoutCancel
+      summary: Leave a sandbox checkout without paying (development only, V31)
+      description: |
+        The test "Cancel" of the sandbox's checkout page: nothing is recorded; 303 to the checkout's return address with `payment=cancelled` (204 when it names none). Same conditions as `sandboxCheckoutPage`.
+      security: []
+      x-permission: none
+      x-permission-reason: "the sandbox provider's own test page (development only); nothing is recorded"
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '204': { description: Left; the checkout names no return address }
+        '303': { description: 'Back to the return address with `payment=cancelled`' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/settings:
     get:
       tags: [settings]
@@ -780,8 +881,10 @@ paths:
         (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds the whole price. With both it starts at once.
         The period ends at the end of the 14th day `[verify]` (configured) after the day the contract was made,
         Europe/Sofia. Publishes `billing.plan.purchased.v1` (ids, versions and times; notification-service confirms the
-        contract and the early start on a durable medium). No money is taken here: the payment provider's checkout is
-        OP14. The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
+        contract and the early start on a durable medium). No money is taken by this call: while a payment provider takes
+        plan payments (V31) the purchase is `payment.status` `due` and is paid on the provider's page
+        (`checkoutPlanPurchase`); with none configured the purchase carries no `payment`. The same `Idempotency-Key`
+        again answers the first purchase. Flag `billing.withdrawal` (off: 404).
       x-permission: account.manage
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -802,6 +905,27 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/plan-purchases/{id}/checkout:
+    post:
+      tags: [plans]
+      operationId: checkoutPlanPurchase
+      summary: Start paying for a paid plan online (V31)
+      description: |
+        While a payment provider takes plan payments (`taxfiller.billing.plans.payment-provider`; the sandbox provider in development) a new purchase is `payment.status` `due`. This opens a checkout with that provider for the purchase's price (the catalogue's, as recorded with the purchase) and returns its hosted page; card data is typed only there and never reaches the service. An open checkout of the purchase from the last 30 minutes is returned again. The provider's signed webhook notice marks the purchase `paid` (`payment.paidAt`). Nothing due (paid already, withdrawn, or bought while no payment was taken) is 409 `payment_not_due`; no provider configured, another account's or an unknown purchase is 404; the provider unreachable is 503 `provider_unavailable`. A payment that arrives after the person withdrew is paid back in full at once through the same provider. Flag `billing.withdrawal` (off: 404).
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: Where to pay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckoutLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/plan-purchases/{id}/withdrawal:
     post:
       tags: [plans]
@@ -817,8 +941,10 @@ paths:
         ended (ЗЗП чл. 57, т. 1 `[verify]`): 409 `withdrawal_right_ended`; without an early start full performance does
         not end it. Sending it again answers the purchase as withdrawn the first time (nothing is recorded twice).
         Another account's purchase: 404. Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms
-        receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): today it is recorded as
-        `owed` and paid back by hand within 14 days (`refundStatus` becomes `paid` with `refundPaidAt`).
+        receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): a price paid through a
+        payment provider is paid back through it at once (`refundStatus` `paid` with `refundPaidAt`; refused: `failed`;
+        the provider unreachable: `owed`); anything else is recorded as `owed` and paid back by hand within 14 days. A
+        purchase withdrawn while its payment is still `due` refunds nothing (nothing was paid).
         Flag `billing.withdrawal` (off: 404).
       x-permission: account.manage
       parameters:
@@ -1760,6 +1886,34 @@ components:
         reference: { type: string, maxLength: 100, description: "The bank reference, or the provider's payment reference" }
         recordedBy: { type: string, description: 'Member id, or `system` for the provider' }
         createdAt: { type: string, format: date-time }
+    PaymentRefundInput:
+      type: object
+      required: [paymentId, amount]
+      properties:
+        paymentId: { type: string, format: uuid, description: A payment of the invoice that the provider took (`source` `provider`) }
+        amount: { $ref: '#/components/schemas/Money' }
+    PaymentRefund:
+      type: object
+      description: A refund of (part of) a provider payment and where it stands (AX10); the provider's reference only, never card data
+      required: [id, invoiceId, paymentId, amount, status, requestedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        paymentId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, description: '`pending`, `succeeded` or `failed` (an open enum)', example: succeeded }
+        failureCode: { type: string, description: "With `failed`: the provider's code (a plain code, else `other`) or `provider_unavailable`", example: provider_unavailable }
+        providerRef: { type: string, description: "The provider's reference of the refund" }
+        requestedBy: { type: string, description: The member who asked for it }
+        createdAt: { type: string, format: date-time }
+        settledAt: { type: string, format: date-time, description: When the provider's answer was written }
+    PaymentRefundList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentRefund' }
     PaymentPage:
       type: object
       required: [items, nextCursor]
@@ -1941,6 +2095,14 @@ components:
         withdrawal: { $ref: '#/components/schemas/PlanWithdrawal' }
         termsVersion: { type: string, description: "The version of the plan's terms the purchase was made under (absent on purchases before V31)" }
         performedAt: { type: string, format: date-time, description: 'When the service was performed in full (marked by a service call, or the term served), once that moment has come; with an early start the right of withdrawal ended then `[verify]`' }
+        payment: { $ref: '#/components/schemas/PlanPayment' }
+    PlanPayment:
+      type: object
+      description: Where paying for the purchase through the payment provider stands (V31); absent when no payment is taken here
+      required: [status]
+      properties:
+        status: { type: string, description: '`due` or `paid` (an open enum)', example: due }
+        paidAt: { type: string, format: date-time, description: When the provider reported it paid (with `status` `paid`) }
     PlanPurchaseList:
       type: object
       required: [items]
@@ -2017,6 +2179,7 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PlanOffer' }
+        takesPayment: { type: boolean, description: "V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded" }
     BillingSettings:
       type: object
       properties:

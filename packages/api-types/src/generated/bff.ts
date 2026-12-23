@@ -2408,6 +2408,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plan-purchases/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start paying for a paid plan on the payment provider's page (V31)
+         * @description billing-service `POST /v1/plan-purchases/{id}/checkout` with the caller's own token. While billing takes plan
+         *     payments through a provider, a purchase is `payment.status` `due`; this answers the provider's hosted page for its
+         *     price (`checkoutUrl`, `amount`) and the app sends the person there. Card data is typed only on the provider's page
+         *     and never passes the BFF. The provider sends the person back to the account page (`?payment=paid` or
+         *     `cancelled`); the purchase becomes `paid` through the provider's signed notice to billing, so the app reads
+         *     `GET /api/v1/plan-purchases` again. Billing's refusals keep their status and code: 409 `payment_not_due` (paid
+         *     already, withdrawn, or no payment taken for it), 404 `not_found` (no provider configured, another account's
+         *     purchase), 503 `provider_unavailable`. A malformed `id` is 404. Same flag and in-person rule as the list.
+         */
+        post: operations["checkoutPlanPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plan-purchases/{id}/withdrawal": {
         parameters: {
             query?: never;
@@ -2426,7 +2453,8 @@ export interface paths {
          *     `withdrawal_period_over`; after an early start, once the service was performed in full: 409
          *     `withdrawal_right_ended` (V31); another account's purchase: 404 `not_found`; sending it again answers the first
          *     withdrawal. `withdrawal.refundStatus` (V31) says where paying the refund back stands (`owed`, `paid` with
-         *     `refundPaidAt`, `failed`). A malformed `id` is 404. Same flag and in-person rule as the list.
+         *     `refundPaidAt`, `failed`): a price paid through the payment provider is paid back through it at once; a purchase
+         *     withdrawn while its payment is still `due` refunds nothing. A malformed `id` is 404. Same flag and in-person rule as the list.
          */
         post: operations["withdrawFromPlan"];
         delete?: never;
@@ -4469,6 +4497,29 @@ export interface components {
              * @description When the service was performed in full, once that moment has come; with an early start the right of withdrawal ended then `[verify]`
              */
             performedAt?: string;
+            payment?: components["schemas"]["PlanPayment"];
+        };
+        /** @description Where paying for the purchase through the payment provider stands (V31); absent when billing takes no payment */
+        PlanPayment: {
+            /**
+             * @description `due` or `paid` (an open enum)
+             * @example due
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When the provider reported it paid (with `status` `paid`)
+             */
+            paidAt?: string;
+        };
+        /** @description The payment provider's hosted page for a purchase's price (V31) */
+        PlanCheckoutLink: {
+            amount?: components["schemas"]["PlanMoney"];
+            /**
+             * Format: uri
+             * @description The provider's page; the purchase turns paid through the provider's notice to billing
+             */
+            checkoutUrl: string;
         };
         PlanPurchaseList: {
             items: components["schemas"]["PlanPurchase"][];
@@ -4491,6 +4542,8 @@ export interface components {
         };
         PlanOfferList: {
             items: components["schemas"]["PlanOffer"][];
+            /** @description V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded */
+            takesPayment?: boolean;
         };
         DataAccessPage: {
             items: components["schemas"]["DataAccessEntry"][];
@@ -10619,6 +10672,35 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    checkoutPlanPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to pay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCheckoutLink"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
             504: components["responses"]["Problem"];
         };
     };

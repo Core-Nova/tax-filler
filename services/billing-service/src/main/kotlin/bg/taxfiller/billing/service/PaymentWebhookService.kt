@@ -13,6 +13,7 @@ import bg.taxfiller.billing.model.PaymentMethods
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.model.PaymentSources
+import bg.taxfiller.billing.model.PlanCheckoutNotices
 import bg.taxfiller.billing.model.ProviderNotice
 import bg.taxfiller.billing.model.SetupNotice
 import bg.taxfiller.billing.model.ValidationFailedException
@@ -50,12 +51,15 @@ data class WebhookParts(
  * `firm.billing` off), and in that firm's transaction: an event id seen before changes nothing; `payment.succeeded`
  * records the payment (`provider`, `card`, the provider's reference), marks the checkout paid and settles the invoice
  * while it still takes payments (else the payment is only kept, for the firm to refund). Notices that name a method's
- * setup or a charge with a saved method go to [SavedMethodNotices] (AF40). Nothing of the body is logged.
+ * setup or a charge with a saved method go to [SavedMethodNotices] (AF40); a checkout that is a person's plan's goes to
+ * [PlanCheckoutNotices] (V31). Nothing of the body is logged.
  */
 class PaymentWebhookService(
     core: RecordCore,
     private val parts: WebhookParts,
     private val settings: WebhookSettings,
+    /** The checkouts of a person's plans (V31): a notice naming no firm checkout may name one of them. */
+    private val plans: PlanCheckoutNotices = PlanCheckoutNotices.NONE,
 ) {
     private val store = core.store
     private val transactions = core.transactions
@@ -76,7 +80,11 @@ class PaymentWebhookService(
         provider: PaymentProvider,
         notice: CheckoutNotice,
     ) {
-        val checkout = transactions.withoutFirm { parts.checkouts.forWebhook(notice.checkoutId) } ?: throw NotFoundException()
+        val checkout = transactions.withoutFirm { parts.checkouts.forWebhook(notice.checkoutId) }
+        if (checkout == null) {
+            if (plans.take(provider, notice)) return
+            throw NotFoundException()
+        }
         if (checkout.provider != provider.name) throw NotFoundException()
         if (!parts.flags.enabled(FeatureFlags.BILLING, checkout.firmId.toString(), emptySet())) throw NotFoundException()
         transactions.inFirm(checkout.firmId) { take(provider, checkout, notice) }

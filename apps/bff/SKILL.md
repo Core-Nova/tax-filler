@@ -50,7 +50,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 /api/admin/accountants[?status=] (SUPPORT, ADMIN) · POST /api/admin/accountants/{userId}/approve|reject|suspend (ADMIN) → identity (N01)
 /api/admin/break-glass: POST (SUPPORT), GET mine|active, POST {id}/open|end, GET {id}/cases[/{caseId}[/answers|/documents]] (SUPPORT) · GET pending, POST {id}/approve|reject (ADMIN) → identity, reads → filing with the break-glass token (PV13b)
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
-GET /api/v1/plans · GET|POST /api/v1/plan-purchases · POST /api/v1/plan-purchases/{id}/withdrawal → billing /v1/plans, /v1/plan-purchases[/{id}/withdrawal] (owner in person, V14, V31; flag `billing.withdrawal`, off: 404; `services/plans.ts`, test `test/plans.test.ts`)
+GET /api/v1/plans · GET|POST /api/v1/plan-purchases · POST /api/v1/plan-purchases/{id}/checkout · POST /api/v1/plan-purchases/{id}/withdrawal → billing /v1/plans, /v1/plan-purchases[/{id}/checkout|withdrawal] (owner in person, V14, V31; flag `billing.withdrawal`, off: 404; `services/plans.ts`, test `test/plans.test.ts`)
 GET /api/v1/me/tier · POST /api/v1/me/tier/upgrade|downgrade → identity /v1/users/me/tier[/upgrade|/downgrade] (owner in person, AC02)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../test-send (ADMIN) → notification-service /v1/admin/templates*, with the admin's own token (X18; the test goes to the admin's own address, no address field)
@@ -150,8 +150,11 @@ and `filedAt`; the home's case of the latest year skips an abandoned correction.
 
 Plans on offer, paid plans and withdrawal (V14, V31) live in `routes/plans.ts`, `services/plans.ts`, `clients/plans.ts`,
 `schemas/plans.ts` and `models/plans.ts` (types are billing's generated ones; dep `plans` in `buildApp`):
-`GET /api/v1/plans` (the catalogue: `key`, decimal `price`, `termDays`, `termsVersion`; empty while none is configured),
-`GET|POST /api/v1/plan-purchases` and `POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the
+`GET /api/v1/plans` (the catalogue: `key`, decimal `price`, `termDays`, `termsVersion`; empty while none is configured;
+`takesPayment`, V31), `GET|POST /api/v1/plan-purchases` (a purchase carries `payment: {status: due|paid, paidAt?}` while
+billing takes plan payments), `POST /api/v1/plan-purchases/{id}/checkout` (V31: the provider's hosted page `{amount,
+checkoutUrl}`; card data never passes the BFF; billing's 409 `payment_not_due`, 404 and 503 `provider_unavailable` are
+relayed) and `POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the
 person's own token. The flag
 `billing.withdrawal` is read per person at every call (off: 404 `not_found`, billing not asked); the routes are not case
 routes, so the token is never an acting one, and a session that is acting for a client is refused anyway (403

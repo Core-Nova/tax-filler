@@ -70,6 +70,14 @@ data class PlanPurchaseData(
     val withdrawal: PlanWithdrawalData? = null,
     val termsVersion: String? = null,
     val performedAt: Instant? = null,
+    val payment: PlanPaymentData? = null,
+)
+
+/** `PlanPayment` (V31): where paying for the purchase through the provider stands; absent when no payment is taken here. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PlanPaymentData(
+    val status: String,
+    val paidAt: Instant? = null,
 )
 
 /** `PlanPurchaseList`: the account's purchases, newest first. */
@@ -85,9 +93,13 @@ data class PlanOfferData(
     val termsVersion: String,
 )
 
-/** `PlanOfferList` (V31): the plans on offer now, by key; empty while no plan is configured. */
+/**
+ * `PlanOfferList` (V31): the plans on offer now, by key; empty while no plan is configured. [takesPayment]: a purchase
+ * is then paid on the provider's page (otherwise it is only recorded).
+ */
 data class PlanOfferList(
     val items: List<PlanOfferData>,
+    val takesPayment: Boolean = false,
 )
 
 /** `PlanRefundPaymentInput` (V37): the reference of the payment back; its shape is checked by `PlanRefundService`. */

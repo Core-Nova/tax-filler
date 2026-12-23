@@ -9,14 +9,21 @@ export type PlanOffersState =
   | { status: 'loading' }
   | { status: 'hidden' }
   | { status: 'error' }
-  | { status: 'ready'; items: PlanOffer[] };
+  /** `takesPayment` (V31): a purchase is then paid on the provider's page. */
+  | { status: 'ready'; items: PlanOffer[]; takesPayment: boolean };
 
 function stateOf(query: {
-  data: { items: PlanOffer[] } | undefined;
+  data: { items: PlanOffer[]; takesPayment?: boolean } | undefined;
   isError: boolean;
   error: unknown;
 }): PlanOffersState {
-  if (query.data) return { status: 'ready', items: query.data.items };
+  if (query.data) {
+    return {
+      status: 'ready',
+      items: query.data.items,
+      takesPayment: query.data.takesPayment === true,
+    };
+  }
   if (!query.isError) return { status: 'loading' };
   return { status: hasStatus(query.error, 403, 404) ? 'hidden' : 'error' };
 }

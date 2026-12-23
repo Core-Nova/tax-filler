@@ -119,6 +119,16 @@ const E2E_TEST_PLAN = {
   TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_TERMSVERSION: '2026-12',
 };
 
+// V31: plan purchases are paid through the in-process sandbox provider (no money moves, no card data anywhere), whose
+// test checkout page billing serves itself on :8096; the provider sends the person back to the web app's account page.
+// Firm checkouts stay on the `fake` provider (tests/firm/world.ts posts its notices to /webhooks/payments/fake).
+const E2E_PLAN_PAYMENTS = {
+  BILLING_PLAN_PAYMENT_PROVIDER: 'sandbox',
+  BILLING_SANDBOX_PAGES: 'true',
+  BILLING_SANDBOX_CHECKOUT_URL: 'http://localhost:8096/v1/sandbox/checkout',
+  BILLING_PLAN_RETURN_URL: 'http://localhost:8082/account',
+};
+
 // The machine clients of the individual journey (AF56, AF58, AF59). identity registers `taxfiller-practice-service`
 // and `taxfiller-work-service` only when their secrets are set, and the two services ask for a token only when theirs is
 // set. Fixed development values (never a real secret), the same on both sides, also without --e2e; the shell wins.
@@ -191,7 +201,9 @@ export function serviceEnv(name, e2e, base = {}) {
   }
   for (const [key, value] of Object.entries(E2E_SECRETS[name] ?? {})) env[key] = base[key] ?? value;
   if (name === 'billing') {
-    for (const [key, value] of Object.entries(E2E_TEST_PLAN)) env[key] = base[key] ?? value;
+    for (const [key, value] of Object.entries({ ...E2E_TEST_PLAN, ...E2E_PLAN_PAYMENTS })) {
+      env[key] = base[key] ?? value;
+    }
   }
   const entry = E2E_FLAGS[name];
   if (entry) env[entry[0]] = mergeFlags(base[entry[0]], entry[1]);

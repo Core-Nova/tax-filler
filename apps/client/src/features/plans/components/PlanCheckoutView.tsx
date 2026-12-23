@@ -4,6 +4,8 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { PlanCheckout } from '../hooks/usePlanCheckout';
+import type { PlanPaymentFlow } from '../hooks/usePlanPayment';
+import { payErrorKey } from '../model/plans';
 import type { PlanOffersState } from '../hooks/usePlanOffers';
 import { PlanCheckoutForm } from './PlanCheckoutForm';
 
@@ -14,24 +16,71 @@ interface PlanCheckoutViewProps {
   onRetry: () => void;
   onTerms: () => void;
   onBack: () => void;
+  /** V31: opens the provider's page for the purchase just made. */
+  payment: PlanPaymentFlow;
 }
 
-/** After the purchase: what was recorded, that no card was charged, and the way back to the account page. */
-function Done({ checkout, onBack }: Readonly<{ checkout: PlanCheckout; onBack: () => void }>) {
+/** V31: the purchase is recorded and its price is due: "Pay" opens the provider's page. */
+function PayNow({ id, payment }: Readonly<{ id: string; payment: PlanPaymentFlow }>) {
+  const { t, errorText } = useI18n();
+  const colors = useColors();
+  const failure = payment.error?.id === id ? payment.error.code : undefined;
+  const key = failure ? payErrorKey(failure) : undefined;
+  return (
+    <>
+      {failure ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="plan-checkout-pay-error">
+          {key ? t(key) : errorText(failure)}
+        </Text>
+      ) : null}
+      <PrimaryButton
+        testID="plan-checkout-pay"
+        label={t('plans.payment.pay')}
+        loading={payment.payingId === id}
+        onPress={() => {
+          payment.pay(id);
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * After the purchase: what was recorded and the way back to the account page; with a price due (V31) "Pay" first,
+ * otherwise that no card was charged.
+ */
+function Done({
+  checkout,
+  onBack,
+  payment,
+}: Readonly<{ checkout: PlanCheckout; onBack: () => void; payment: PlanPaymentFlow }>) {
   const { t } = useI18n();
   const colors = useColors();
-  const plan = checkout.done?.planKey ?? '';
+  const done = checkout.done;
+  const plan = done?.planKey ?? '';
+  const due = done?.payment?.status === 'due' ? done : undefined;
   return (
     <View style={{ gap: space.md }} role="status" aria-live="polite" testID="plan-checkout-done">
       <Text variant="answer" color={colors.success}>
         {t('plans.checkout.done.title')}
       </Text>
-      <Text>{fill(t('plans.checkout.done.text'), { plan })}</Text>
-      <PrimaryButton
-        testID="plan-checkout-done-back"
-        label={t('plans.checkout.done.back')}
-        onPress={onBack}
-      />
+      <Text testID="plan-checkout-done-text">
+        {fill(t(due ? 'plans.checkout.done.textDue' : 'plans.checkout.done.text'), { plan })}
+      </Text>
+      {due ? <PayNow id={due.id} payment={payment} /> : null}
+      {due ? (
+        <LinkButton
+          testID="plan-checkout-done-back"
+          label={t('plans.checkout.done.later')}
+          onPress={onBack}
+        />
+      ) : (
+        <PrimaryButton
+          testID="plan-checkout-done-back"
+          label={t('plans.checkout.done.back')}
+          onPress={onBack}
+        />
+      )}
     </View>
   );
 }
@@ -40,7 +89,9 @@ function Body(props: Readonly<PlanCheckoutViewProps>) {
   const { t } = useI18n();
   const colors = useColors();
   const { offers, checkout } = props;
-  if (checkout.done) return <Done checkout={checkout} onBack={props.onBack} />;
+  if (checkout.done) {
+    return <Done checkout={checkout} onBack={props.onBack} payment={props.payment} />;
+  }
   if (offers.status === 'loading') {
     return <ActivityIndicator color={colors.brand} accessibilityLabel={t('common.loading')} />;
   }
@@ -64,7 +115,14 @@ function Body(props: Readonly<PlanCheckoutViewProps>) {
   if (offers.items.length === 0) {
     return <Text testID="plan-checkout-empty">{t('plans.checkout.none')}</Text>;
   }
-  return <PlanCheckoutForm offers={offers.items} checkout={checkout} onTerms={props.onTerms} />;
+  return (
+    <PlanCheckoutForm
+      offers={offers.items}
+      checkout={checkout}
+      onTerms={props.onTerms}
+      takesPayment={offers.takesPayment}
+    />
+  );
 }
 
 /** The checkout screen of the paid plans (V31); separate from the route so a test can render it with any state. */

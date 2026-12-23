@@ -5,16 +5,20 @@ import bg.taxfiller.billing.model.ChargeResult
 import bg.taxfiller.billing.model.CheckoutRequest
 import bg.taxfiller.billing.model.CheckoutStart
 import bg.taxfiller.billing.model.FailureReasons
+import bg.taxfiller.billing.model.HostedCheckouts
 import bg.taxfiller.billing.model.InProcessNotices
 import bg.taxfiller.billing.model.MethodKinds
 import bg.taxfiller.billing.model.OutgoingNotice
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.ProviderNotice
+import bg.taxfiller.billing.model.ProviderRefundRequest
+import bg.taxfiller.billing.model.ProviderRefundResult
 import bg.taxfiller.billing.model.ProviderUnavailableException
 import bg.taxfiller.billing.model.SetupRequest
 import bg.taxfiller.billing.model.SetupStart
 import bg.taxfiller.billing.model.WebhookCall
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.math.BigDecimal
 import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -60,6 +64,10 @@ data class SandboxPages(
  * ([InProcessNotices]) until the delivery posts them to the webhook, so they pass the same size, signature, time and
  * once-per-event checks as a real provider's (lost on restart, as a test mode may). What a provider's hosted pages and
  * test dashboard do is here as methods: [completeSetup], [failSetup], [completeCheckout] and [completeAction].
+ *
+ * Refunds (AX10, V31) are taken at once for a payment the sandbox took (a reference it gave out), up to what that
+ * payment was: more than that, or another provider's reference, fails (`amount_too_high`, `unknown_payment`).
+ * Idempotent on the request's key. A payment it no longer remembers (after a restart) is refunded without the check.
  */
 class SandboxPaymentProvider(
     private val pages: SandboxPages,
@@ -67,7 +75,8 @@ class SandboxPaymentProvider(
     private val json: ObjectMapper,
     private val clock: Clock,
 ) : PaymentProvider,
-    InProcessNotices {
+    InProcessNotices,
+    HostedCheckouts {
     override val name = NAME
     private val shapes = FakePaymentProvider(FakePages(pages.checkout, pages.setup), signature, json)
     private val queue = ConcurrentLinkedQueue<Queued>()
@@ -76,9 +85,16 @@ class SandboxPaymentProvider(
     private val actions = ConcurrentHashMap<String, UUID>()
     private val charges = ConcurrentHashMap<String, ChargeResult>()
 
+    /** What each payment the sandbox took was (by its reference) and how much of it was refunded since. */
+    private val paid = ConcurrentHashMap<String, BigDecimal>()
+    private val refunded = ConcurrentHashMap<String, BigDecimal>()
+    private val refunds = ConcurrentHashMap<UUID, ProviderRefundResult>()
+
     override fun startCheckout(request: CheckoutRequest): CheckoutStart {
         checkouts[request.checkoutId] = request
-        return CheckoutStart("${NAME}_${request.checkoutId}", page(pages.checkout, request.checkoutId.toString()))
+        val ref = "${NAME}_${request.checkoutId}"
+        paid[ref] = request.amount
+        return CheckoutStart(ref, page(pages.checkout, request.checkoutId.toString()))
     }
 
     override fun startSetup(request: SetupRequest): SetupStart {
@@ -88,10 +104,18 @@ class SandboxPaymentProvider(
 
     override fun charge(request: ChargeRequest): ChargeResult {
         if (request.providerToken == SandboxTokens.UNAVAILABLE) throw ProviderUnavailableException()
-        return charges.computeIfAbsent(request.idempotencyKey) { decide(request) }
+        return charges.computeIfAbsent(request.idempotencyKey) {
+            decide(request).also { if (it.outcome != ChargeResult.DECLINED) paid[it.providerRef] = request.amount }
+        }
     }
 
     override fun detach(providerToken: String) = Unit
+
+    override fun refund(request: ProviderRefundRequest): ProviderRefundResult =
+        refunds.computeIfAbsent(request.idempotencyKey) { takeRefund(request) }
+
+    /** The checkout [checkoutId] as it was asked for (its amount and where the payer returns), or null if unknown. */
+    override fun checkout(checkoutId: UUID): CheckoutRequest? = checkouts[checkoutId]
 
     override fun signatureValid(
         timestamp: String,
@@ -127,7 +151,7 @@ class SandboxPaymentProvider(
     }
 
     /** The payer paid on the checkout page of [checkoutId]: `payment.succeeded` for the amount asked follows. */
-    fun completeCheckout(checkoutId: UUID) {
+    override fun completeCheckout(checkoutId: UUID) {
         val asked = checkouts[checkoutId] ?: throw IllegalArgumentException("no sandbox checkout was started")
         val amount = mapOf("amount" to asked.amount.toPlainString(), "currency" to asked.currency)
         enqueue(
@@ -154,6 +178,16 @@ class SandboxPaymentProvider(
 
     /** How many notices wait for delivery. */
     fun waiting(): Int = queue.size
+
+    private fun takeRefund(request: ProviderRefundRequest): ProviderRefundResult {
+        val ref = "${NAME}_refund_${request.idempotencyKey}"
+        if (!request.paymentRef.startsWith("${NAME}_")) return ProviderRefundResult(ref, ProviderRefundResult.FAILED, UNKNOWN_PAYMENT)
+        val limit = paid[request.paymentRef]
+        val already = refunded[request.paymentRef] ?: BigDecimal.ZERO
+        if (limit != null && already + request.amount > limit) return ProviderRefundResult(ref, ProviderRefundResult.FAILED, TOO_HIGH)
+        refunded.merge(request.paymentRef, request.amount, BigDecimal::add)
+        return ProviderRefundResult(ref, ProviderRefundResult.SUCCEEDED)
+    }
 
     private fun decide(request: ChargeRequest): ChargeResult {
         val ref = "${NAME}_charge_${request.attemptId}"
@@ -216,6 +250,12 @@ class SandboxPaymentProvider(
 
         /** A notice the webhook refused this often is dropped (a provider gives up after its retries too). */
         const val MAX_TRIES = 5
+
+        /** A refund of a reference the sandbox never gave out. */
+        const val UNKNOWN_PAYMENT = "unknown_payment"
+
+        /** A refund above what the payment was, counting the refunds before it. */
+        const val TOO_HIGH = "amount_too_high"
         private const val EXP_YEAR = 2034
     }
 }

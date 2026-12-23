@@ -11,8 +11,12 @@ import {
   PurchaseConsent,
   purchaseBody,
 } from '../src/features/plans';
+import { isCheckoutUrl } from '../src/features/plans/api/openCheckout';
+import type { PlanPurchase } from '../src/features/plans/model/plans';
 import {
   consentIsComplete,
+  isPaymentDue,
+  paymentReturnOf,
   lastWithdrawalDay,
   sofiaDay,
   withdrawalBody,
@@ -21,9 +25,26 @@ import {
 import { messages } from '../src/i18n/messages';
 import { planMessages } from '../src/i18n/planMessages';
 import { renderDom } from './dom';
+import type * as OpenCheckout from '../src/features/plans/api/openCheckout';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
+const routeParams = vi.hoisted((): { value: Record<string, string> } => ({ value: {} }));
+vi.mock('expo-router', () => ({
+  useRouter: () => router,
+  useLocalSearchParams: () => routeParams.value,
+}));
+const opened = vi.hoisted(() => [] as string[]);
+vi.mock('../src/features/plans/api/openCheckout', async (actual) => {
+  const real = await actual<typeof OpenCheckout>();
+  return {
+    ...real,
+    openCheckout: (url: string) => {
+      if (!real.isCheckoutUrl(url)) return Promise.resolve(false);
+      opened.push(url);
+      return Promise.resolve(true);
+    },
+  };
+});
 
 type Reply = { status: number; body?: unknown } | 'network';
 interface Call {
@@ -62,6 +83,8 @@ let replies: Record<string, Reply>;
 
 beforeEach(() => {
   calls = [];
+  opened.length = 0;
+  routeParams.value = {};
   setFlagOverride('billing.withdrawal', true);
   replies = {
     'GET /api/v1/me': {
@@ -93,6 +116,8 @@ afterEach(() => {
 });
 
 const bg = planMessages.bg;
+/** A fixture as the BFF type (the fixtures' currency is a plain string). */
+const as = (p: object) => p as PlanPurchase;
 const text = (id: string) => screen.getByTestId(id).textContent;
 const shown = (id: string) =>
   waitFor(() => {
@@ -332,5 +357,73 @@ describe('plan model and text', () => {
       for (const value of Object.values(planMessages[lang])) expect(value.trim()).not.toBe('');
     }
     expect(planMessages.en['plans.withdraw.open']).toBe('Withdraw from the contract here');
+  });
+});
+
+describe('paying for a plan (V31)', () => {
+  const PAY = `${LIST}/${ID}/checkout`;
+  const CHECKOUT_URL = 'https://pay.example.test/checkout/5b9f4c6e-0a1d-4f7b-9c1e-2d3a4b5c6d7e';
+
+  it('shows a due payment with "Pay", which opens the provider page', async () => {
+    replies[`GET ${LIST}`] = {
+      status: 200,
+      body: { items: [{ ...active, payment: { status: 'due' } }] },
+    };
+    replies[`POST ${PAY}`] = {
+      status: 200,
+      body: { amount: active.price, checkoutUrl: CHECKOUT_URL },
+    };
+    await open();
+    await shown('plan-payment-status');
+    expect(text('plan-payment-status')).toBe(bg['plans.payment.due']);
+    fireEvent.click(screen.getByTestId(`plan-pay-${ID}`));
+    await waitFor(() => {
+      expect(opened).toEqual([CHECKOUT_URL]);
+    });
+    expect(calls.find((c) => c.path === PAY)?.csrf).toBe('csrf-1');
+  });
+
+  it('shows the day a paid plan was paid and no "Pay"; a purchase with no payment taken shows neither', async () => {
+    replies[`GET ${LIST}`] = {
+      status: 200,
+      body: { items: [{ ...active, payment: { status: 'paid', paidAt: '2026-12-21T10:00:00Z' } }] },
+    };
+    await open();
+    await shown('plan-payment-status');
+    expect(text('plan-payment-status')).toBe('Платено на 21.12.2026');
+    expect(screen.queryByTestId(`plan-pay-${ID}`)).toBeNull();
+    screen.getByTestId('plans-section').ownerDocument.body.innerHTML = '';
+    replies[`GET ${LIST}`] = { status: 200, body: { items: [active] } };
+    await open();
+    await shown(`plan-${ID}`);
+    expect(screen.queryByTestId('plan-payment-status')).toBeNull();
+  });
+
+  it('names the way back from the provider once, reads the list again and clears the query', async () => {
+    routeParams.value = { payment: 'paid' };
+    await open();
+    await shown('plan-payment-return');
+    expect(text('plan-payment-return')).toBe(bg['plans.payment.returnPaid']);
+    expect(router.setParams).toHaveBeenCalledWith({ payment: undefined });
+    await waitFor(() => {
+      expect(
+        calls.filter((c) => c.method === 'GET' && c.path === LIST).length,
+      ).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it('reads the provider return and checks the address and the state it opens', () => {
+    expect(paymentReturnOf('paid')).toBe('paid');
+    expect(paymentReturnOf(['cancelled'])).toBe('cancelled');
+    expect(paymentReturnOf('maybe')).toBeUndefined();
+    expect(paymentReturnOf(undefined)).toBeUndefined();
+    expect(isCheckoutUrl(CHECKOUT_URL)).toBe(true);
+    expect(isCheckoutUrl('http://localhost:8096/v1/sandbox/checkout/x')).toBe(true);
+    expect(isCheckoutUrl('http://pay.example.test/x')).toBe(false);
+    expect(isCheckoutUrl('javascript:alert(1)')).toBe(false);
+    expect(isCheckoutUrl('not a url')).toBe(false);
+    expect(isPaymentDue(as({ ...active, payment: { status: 'due' } }))).toBe(true);
+    expect(isPaymentDue(as({ ...withdrawn, payment: { status: 'due' } }))).toBe(false);
+    expect(isPaymentDue(as(active))).toBe(false);
   });
 });

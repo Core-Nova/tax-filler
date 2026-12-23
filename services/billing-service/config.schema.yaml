@@ -63,6 +63,17 @@ keys:
   # `fake` or `sandbox` (OP14, a provider's test mode in the service); a real provider is an owner decision
   BILLING_PAYMENT_PROVIDER:
     { property: taxfiller.billing.payments.provider, type: string, default: 'fake' }
+  # V31: where the sandbox's checkout pages live (empty: the fake checkout address) and whether the service serves them
+  # itself (development and browser tests only, never in production)
+  BILLING_SANDBOX_CHECKOUT_URL:
+    { property: taxfiller.billing.payments.sandbox-checkout-url, type: string, default: '' }
+  BILLING_SANDBOX_PAGES:
+    { property: taxfiller.billing.payments.sandbox-pages, type: boolean, default: 'false' }
+  # V31: the provider a person's plans are paid through (empty: no payment is taken) and where its page sends them back
+  BILLING_PLAN_PAYMENT_PROVIDER:
+    { property: taxfiller.billing.plans.payment-provider, type: string, default: '' }
+  BILLING_PLAN_RETURN_URL:
+    { property: taxfiller.billing.plans.return-url, type: url, default: 'http://localhost:8082/account' }
   BILLING_SANDBOX_ACTION_URL:
     {
       property: taxfiller.billing.payments.sandbox-action-url,

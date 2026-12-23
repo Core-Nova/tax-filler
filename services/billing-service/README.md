@@ -44,6 +44,10 @@ the webhook is signed with a made-up key.
 | `BILLING_PAYMENT_PROVIDER`                                 | `fake`                                                                   | `fake` or `sandbox` (OP14, test mode in the service); no money moves with either                                                            |
 | `BILLING_SANDBOX_ACTION_URL`                               | `https://pay.taxfiller.localhost/action`                                 | Where the sandbox's page for the customer's extra step would live (OP14)                                                                    |
 | `BILLING_FAKE_CHECKOUT_URL`                                | `https://pay.taxfiller.localhost/checkout`                               | Where the fake provider's checkout pages live                                                                                               |
+| `BILLING_SANDBOX_CHECKOUT_URL`                             | empty (the fake checkout URL)                                            | V31: where the sandbox's checkout pages live; `dev-stack --e2e` points it at the page billing serves itself                                 |
+| `BILLING_SANDBOX_PAGES`                                    | `false`                                                                  | V31: serve the sandbox's test checkout page `/v1/sandbox/checkout/{id}` (development and browser tests only)                                |
+| `BILLING_PLAN_PAYMENT_PROVIDER`                            | empty                                                                    | V31: the provider plan purchases are paid through (`fake`, `sandbox`); empty: purchases are only recorded                                   |
+| `BILLING_PLAN_RETURN_URL`                                  | `http://localhost:8082/account`                                          | V31: where the provider sends the person back after paying for a plan (`?payment=paid                                                       | cancelled`) |
 | `BILLING_FAKE_SETUP_URL`                                   | `https://pay.taxfiller.localhost/setup`                                  | Where the fake provider's pages to save a card or mandate live (AF40)                                                                       |
 | `BILLING_PAYMENT_WEBHOOK_SECRET`                           | empty                                                                    | HMAC key of `/v1/webhooks/payments/{provider}`; empty refuses every call                                                                    |
 | `BILLING_SWEEP_ENABLED`                                    | `true`                                                                   | The hourly overdue sweep                                                                                                                    |
@@ -97,6 +101,10 @@ Behind `billing.withdrawal` (`BILLING_FLAGS_ENABLED=billing.withdrawal`); rules 
 - `withdrawal.request-versions`, `acknowledgement-versions`, `statement-versions` (`2026-12`): the versions of the texts
   the client shows (the express request to start early, the acknowledgement about the right of withdrawal, the
   withdrawal statement). Add a version here when a text changes; any other version is refused.
+- `payment-provider` (`BILLING_PLAN_PAYMENT_PROVIDER`, V31): empty by default, so a purchase is only recorded. Set to
+  `sandbox` (local and e2e) a purchase is `due` until the provider's signed notice says it was paid; the app sends the
+  person to the provider's page (`POST /v1/plan-purchases/{id}/checkout`), which sends them back to `return-url`. A
+  withdrawal of a paid purchase pays the refund back through the same provider at once; an unpaid one refunds 0.00.
 
 What the confirmations on a durable medium need (notification-service, not built): a consumer of
 `billing.plan.purchased.v1` and `billing.plan.withdrawn.v1` that looks up the account's address and language at send
@@ -167,7 +175,10 @@ The sandbox's notices wait in memory (lost on restart) and a timer posts them to
 second (`sandbox-delivery-ms`; off with `sandbox-auto-deliver: false`, as the tests do), so they pass the same size,
 signature, time window and once-per-event checks as a real provider's. What the provider's hosted pages and test
 dashboard would do are methods of `SandboxPaymentProvider` (`completeSetup`, `failSetup`, `completeCheckout`,
-`completeAction`); no route calls them yet, so a person trying it by hand needs the follow-up below.
+`completeAction`). With `BILLING_SANDBOX_PAGES=true` (V31) billing serves a test checkout page for the sandbox's
+checkouts at `/v1/sandbox/checkout/{id}` ("Pay (test)" and "Cancel", no card fields): paying there delivers the notice
+at once and sends the person back to the checkout's return address. Setups and extra steps still have no page.
+Refunds (`PaymentProvider.refund`, V31) are idempotent per key and refuse more than was paid (`amount_too_high`).
 
 ## A real payment provider (owner decision)
 

@@ -16,9 +16,17 @@ import java.util.Locale
 /**
  * AX03: the API billing-service serves (springdoc, on the test classpath only) matches contracts/openapi/billing.yaml.
  * List parameters are bound into one object per list, so springdoc is told to list its fields as query parameters.
- * Every operation of the contract is served (nothing is left pending).
+ * Every operation of the contract is served (nothing is left pending); the sandbox's development page (V31) is switched
+ * on for it.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, "springdoc.default-flat-param-object=true"])
+@SpringBootTest(
+    properties = [
+        CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, WEBHOOK_SECRET_ON, "springdoc.default-flat-param-object=true",
+        // V31: the sandbox's development checkout page is in the contract, so it is served here
+        "taxfiller.billing.plans.payment-provider=sandbox", "taxfiller.billing.payments.sandbox-pages=true",
+        "taxfiller.billing.payments.sandbox-auto-deliver=false",
+    ],
+)
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {

@@ -162,6 +162,15 @@ class PlanCheckoutTest : BillingTestBase() {
     }
 
     @Test
+    fun `with no payment provider for plans a purchase carries no payment and has no checkout`() {
+        val who = person()
+        val bought = buy(who, mapOf("planKey" to "test-plan"))
+        bought.body!!.has("payment") shouldBe false
+        post("plan-purchases/${bought.id}/checkout", who, emptyMap<String, Any>()).status shouldBe 404
+        get("plans", who).body!!["takesPayment"].asBoolean() shouldBe false
+    }
+
+    @Test
     fun `terms shown at another version than the plan's are refused and nothing is bought`() {
         val who = person()
         buy(who, mapOf("planKey" to "test-plan", "termsVersion" to "2026-11")).let {

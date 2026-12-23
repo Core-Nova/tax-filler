@@ -3,6 +3,7 @@ import { OWNER_IN_PERSON } from '../models/delegation.js';
 import type { Failure, Outcome } from '../models/finish.js';
 import type {
   PlanCaller,
+  PlanCheckoutLink,
   PlanOfferList,
   PlanPurchase,
   PlanPurchaseInput,
@@ -10,6 +11,9 @@ import type {
   PlanWithdrawalInput,
 } from '../models/plans.js';
 import { attempt, failureOf, isSuccess } from './upstreamOutcome.js';
+
+/** V31: billing's 503 when the payment provider cannot be reached (relayed, not turned into 502). */
+const PROVIDER_UNAVAILABLE = 'provider_unavailable';
 
 /** Flag off: the routes behave as if they did not exist (and billing is not asked). */
 const NOT_FOUND: Failure = { ok: false, status: 404, code: 'not_found' };
@@ -52,13 +56,29 @@ export class PlansService {
     return this.run(who, () => this.client.withdraw(who.token, id, body));
   }
 
+  /**
+   * V31: the payment provider's hosted page for the purchase's price; card data is typed only there. Billing decides
+   * whether anything is due (409 `payment_not_due`) and whether a provider takes plan payments (404).
+   */
+  checkout(who: PlanCaller, id: string): Promise<Outcome<PlanCheckoutLink>> {
+    // the provider being down is billing's own 503 `provider_unavailable`, relayed so the app can say "try again shortly"
+    return this.run(who, () => this.client.checkout(who.token, id), PROVIDER_UNAVAILABLE);
+  }
+
   private async run<T>(
     who: PlanCaller,
     call: () => ReturnType<PlansClient['list']>,
+    relayed503?: string,
   ): Promise<Outcome<T>> {
     if (!(await this.options.enabled(who.userId, who.roles))) return NOT_FOUND;
     if (who.acting) return OWNER_IN_PERSON;
     const res = await attempt(call);
+    if (
+      res.status === 503 &&
+      relayed503 &&
+      (res.body as { code?: unknown } | undefined)?.code === relayed503
+    )
+      return { ok: false, status: 503, code: relayed503 };
     if (!isSuccess(res)) return failureOf(res);
     return { ok: true, status: res.status, value: res.body as T };
   }

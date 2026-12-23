@@ -24,7 +24,7 @@ import { messages } from '../src/i18n/messages';
 import { renderDom } from './dom';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
 
 const NOW = new Date('2026-12-18T10:00:00.000Z');
 const clock = () => NOW;

@@ -48,12 +48,22 @@ function Notices({ checkout }: Readonly<{ checkout: PlanCheckout }>) {
   );
 }
 
-/** The form: plans, the right of withdrawal, the terms, the two early-start boxes and the one button. */
+/**
+ * The form: plans, the right of withdrawal, the terms, the two early-start boxes and the one button. With payments
+ * on (V31) it says that the price is paid next on the provider's page; otherwise that nothing is charged.
+ */
 export function PlanCheckoutForm({
   offers,
   checkout,
   onTerms,
-}: Readonly<{ offers: PlanOffer[]; checkout: PlanCheckout; onTerms: () => void }>) {
+  takesPayment,
+}: Readonly<{
+  offers: PlanOffer[];
+  checkout: PlanCheckout;
+  onTerms: () => void;
+  /** V31: the purchase is then paid on the provider's page (else it is only recorded). */
+  takesPayment: boolean;
+}>) {
   const { t } = useI18n();
   const colors = useColors();
   return (
@@ -69,13 +79,19 @@ export function PlanCheckoutForm({
         />
       ) : null}
       <PurchaseConsent value={checkout.consent} onChange={checkout.setConsent} />
-      <Text color={colors.textSecondary} testID="plan-checkout-no-payment">
-        {t('plans.checkout.noPayment')}
-      </Text>
+      {takesPayment ? (
+        <Text color={colors.textSecondary} testID="plan-checkout-pay-next">
+          {t('plans.checkout.payNext')}
+        </Text>
+      ) : (
+        <Text color={colors.textSecondary} testID="plan-checkout-no-payment">
+          {t('plans.checkout.noPayment')}
+        </Text>
+      )}
       <Notices checkout={checkout} />
       <PrimaryButton
         testID="plan-checkout-buy"
-        label={t('plans.checkout.buy')}
+        label={t(takesPayment ? 'plans.checkout.buyAndPay' : 'plans.checkout.buy')}
         disabled={!checkout.canBuy}
         loading={checkout.busy}
         onPress={checkout.buy}

@@ -28,18 +28,24 @@ data class PlanRefund(
     }
 }
 
-/** What to pay back: the purchase, its account, the amount (decimal, 2 places) and its currency. */
+/**
+ * What to pay back: the purchase, its account, the amount (decimal, 2 places) and its currency; and, when the price was
+ * paid through a provider (V31), that [provider] and its reference of the payment ([paymentRef]). Without them the
+ * refund is paid back by hand.
+ */
 data class RefundOrder(
     val purchaseId: UUID,
     val holderId: UUID,
     val amount: BigDecimal,
     val currency: String,
+    val provider: String? = null,
+    val paymentRef: String? = null,
 )
 
 /**
  * The payment provider's refund port (V31). Asked once per withdrawal with a refund above 0, inside the withdrawal's
- * transaction; it answers where the refund stands. Today's adapter records it as owed, to be paid by hand
- * (`ManualRefundProvider`); a real provider's adapter is OP14.
+ * transaction; it answers where the refund stands. A purchase paid through a provider is refunded through that provider
+ * (`ProviderRefundProvider`, V31); anything else is recorded as owed, to be paid by hand (`ManualRefundProvider`).
  */
 fun interface RefundProvider {
     fun refund(order: RefundOrder): PlanRefund

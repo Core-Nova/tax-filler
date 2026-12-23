@@ -110,8 +110,31 @@ collection with its idempotency key, the provider's reference, the collection da
   `sandbox-delivery-ms`); a refused one is retried up to 5 times. Only the configured provider is known, so with the
   sandbox the `fake` webhook is 404 and the other way round.
 - **Real provider**: not written; the seam and what the owner decides are in the README ("A real payment provider").
-- Not built: the BFF and client handling of `requires_action`, a development route to finish the sandbox's steps by
-  hand.
+- **Refunds** (V31, `PaymentProvider.refund`, idempotent per key): the fake provider always succeeds
+  (`fake_refund_<key>`); the sandbox refuses a payment it did not take (`unknown_payment`) and a running total above
+  the payment (`amount_too_high`), else succeeds (`sandbox_refund_<key>`).
+- **Sandbox checkout page** (V31, `SandboxCheckoutController`, only with `payments.sandbox-pages=true`, development and
+  browser tests): `GET /v1/sandbox/checkout/{id}` is the test page of a sandbox checkout (`sandbox-checkout-url` points
+  there), `POST …/pay` completes it, delivers its signed notice at once and answers 303 to the checkout's return address
+  with `payment=paid`; `POST …/cancel` records nothing (`payment=cancelled`). No token, no card fields; not routed by the
+  gateway; outside the `firm.billing` gate (the webhook checks each checkout's own flag).
+- **Two providers at once**: `payments.provider` (firm checkouts) and `plans.payment-provider` (plan purchases) may name
+  different adapters; both are registered (`PaymentConfig.paymentProviders`), so firm e2e stays on `fake` while plans
+  use `sandbox`.
+- Not built: the BFF and client handling of `requires_action`.
+
+## Refunds of firm invoice payments (AX10, `PaymentRefundService`)
+
+`POST /v1/invoices/{id}/refunds` (`invoice.credit` on the invoice, `Idempotency-Key`, `{paymentId, amount: Money,
+reason?}`) pays part or all of a provider payment back through the provider that took it; `GET` lists the invoice's
+refunds. The refundable amount is what was paid beyond what is owed (the whole total once credited) and never more than
+the payment less its earlier refunds; failed refunds do not count. Refusals: 422 `not_provider_payment` (a payment
+recorded by hand: refund it outside the app), 422 `refund_too_high` (extension `refundable`), 400 `not_positive`,
+`invalid` (more than 2 decimals), `wrong_currency`, `paymentId not_found`; the same key with another body is 409. The
+refund row (`payment_refund`, V11, forced RLS) is written `pending` first, the provider is called outside that
+transaction (unavailable: `failed` `provider_unavailable` and 503), then `succeeded` or `failed` with the provider's code
+(`other` when it is not a plain code) and a `system` history line `refund` / `refund_failed:<code>`. Ids, amounts and
+codes only; nothing about the payer. Tests: `PaymentRefundTest`.
 
 ## Invoice issued notice (AF61, flag `billing.invoice_notice`)
 
@@ -300,7 +323,7 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
 
 The first part of platform billing: a person's paid plan purchase with the consumer's withdrawal rights (ЗЗП чл. 50,
 52а, 55, 57 `[verify]`; terms of service 7.3, 7.4 and Annex 1; legal review TOS1). Built before the first paid plan; no
-money is taken here (the payment provider's checkout is OP14). Code: `PlanPurchaseController`, `PlanCatalogueController`,
+money is taken unless `plans.payment-provider` names a provider (V31, "Paying for a plan" below). Code: `PlanPurchaseController`, `PlanCatalogueController`,
 `PlanPerformanceController`, `PlanRefundController` (V37, V40) -> `PlanPurchaseService` (+ `PlanPurchaseRules`), `PlanRefundService`, `PlanRefundQueryService` (V40) -> `JdbcPlanPurchaseRepository`; `WithdrawalMath`
 (pure); `PlanCatalogue` (`ConfiguredPlanCatalogue`, checked at start-up by `PlanCatalogueLoader`); `RefundProvider`
 (`ManualRefundProvider`); `OutboxPlanEventRecorder`; `PlanPurchaseConfig` (terms, catalogue, beans,
@@ -379,13 +402,33 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   `planKey`, `statementVersion`, `receivedAt`, `refundDue`). They are the hook for the confirmations on a durable medium:
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
-- Not built: the client screen and BFF routes for `GET /v1/plans` and `termsVersion`, the notification consumer and
-  templates, taking the payment and paying refunds through a real provider (OP14), prices, plans that say which tax
-  years or countries they cover.
+- **Paying for a plan** (V31, `PlanPaymentService`, off while `plans.payment-provider` is empty, the default): a new
+  purchase carries `payment: {status: due}`; `GET /v1/plans` says `takesPayment`. `POST /v1/plan-purchases/{id}/checkout`
+  (same permission) answers the provider's hosted page (`CheckoutLink`; an open checkout is handed out again within
+  `checkout-reuse`; not active or not due: 409 `payment_not_due`; no provider: 404) with the return address
+  `plans.return-url` (`?payment=paid|cancelled` is added by the provider). Table `plan_checkout` (V11, holder RLS, the
+  webhook finds a checkout through the select-only policy on `app.checkout_id`). The provider's signed
+  `payment.succeeded` reaches `PaymentWebhookService`, which hands a checkout that is not a firm's to
+  `PlanCheckoutNotices`: in the holder's transaction the event is taken once, currency and amount must match (400
+  `wrong_currency` / `wrong_amount`), the purchase becomes `paid` with `paidAt` (`payment_status`, `payment_ref`,
+  `paid_at`; flag off for the holder: 404). A second payment of a purchase already paid is refunded through the provider
+  at once (key `plan-duplicate:<checkoutId>`); a payment that arrives after a withdrawal is refunded in full.
+- **Refund through the provider** (V31, `ProviderRefundProvider`, the `RefundProvider` now wired): a withdrawal of a
+  paid purchase refunds through the provider that took the payment (key `plan-refund:<purchaseId>`): `paid` with the
+  provider's reference and `settled_by` `provider:<name>`, `failed` when the provider refuses, `owed` when it is
+  unreachable or the purchase was not paid through a provider. A purchase withdrawn while its payment is `due` refunds
+  0.00. The call runs inside the withdrawal's transaction (fine for the in-process sandbox; an outbox is the follow-up
+  for a real provider). The right of withdrawal still ends on full performance after an early start (ЗЗП чл. 57, т. 1
+  `[verify]`).
+- Not built: the notification consumer and templates, a real provider (OP14), prices (none are shipped; the only
+  plan is the fictional `testplan` of `dev-stack --e2e`), plans that say which tax years or countries they cover.
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,
-  `EventContractTest` (both events against the catalogue); V31: `PlanCheckoutTest` (catalogue by currency, price from
+  `EventContractTest` (both events against the catalogue); V31 payments: `PlanPaymentTest` (due, checkout reused, paid
+  by the sandbox's signed notice, full and early-start refunds paid through the sandbox, unpaid withdrawal 0.00 then the
+  late payment refunded, wrong amount or provider, repeat, refused refund, the sandbox page paying and cancelling),
+  `SandboxPaymentProviderTest` (refunds); V31: `PlanCheckoutTest` (catalogue by currency, price from
   the catalogue, terms version, full performance by term and by mark with and without early start, refund port and
   manual payment, delegates refused), `PlanCatalogueEmptyTest`, `PlanCatalogueLoaderTest` (start-up checks, currency
   by Sofia year), `WithdrawalMathTest` (performance, right ended, half-up cents); V37: `PlanServiceRoutesTest` (the

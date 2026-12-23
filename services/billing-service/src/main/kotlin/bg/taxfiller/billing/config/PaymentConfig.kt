@@ -8,12 +8,15 @@ import bg.taxfiller.billing.event.BillingEventRecorder
 import bg.taxfiller.billing.event.DebitSweepScheduler
 import bg.taxfiller.billing.event.SweepScheduler
 import bg.taxfiller.billing.mapper.PaymentDtoMapper
+import bg.taxfiller.billing.mapper.RefundDtoMapper
 import bg.taxfiller.billing.model.FeatureFlags
 import bg.taxfiller.billing.model.InvoicePolicy
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.PaymentProviders
+import bg.taxfiller.billing.model.PlanCheckoutNotices
 import bg.taxfiller.billing.model.ReminderPolicy
 import bg.taxfiller.billing.repository.JdbcInvoiceNumberSeries
+import bg.taxfiller.billing.repository.JdbcPaymentRefundRepository
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
 import bg.taxfiller.billing.repository.JdbcPortalRepository
 import bg.taxfiller.billing.repository.JdbcRecordRepository
@@ -27,6 +30,7 @@ import bg.taxfiller.billing.service.InvoiceTotalsService
 import bg.taxfiller.billing.service.OverdueParts
 import bg.taxfiller.billing.service.OverdueSweepService
 import bg.taxfiller.billing.service.PaymentParts
+import bg.taxfiller.billing.service.PaymentRefundService
 import bg.taxfiller.billing.service.PaymentService
 import bg.taxfiller.billing.service.PaymentWebhookService
 import bg.taxfiller.billing.service.PortalInvoiceService
@@ -73,9 +77,10 @@ class PaymentConfig {
     ): BillingSettingsService = BillingSettingsService(settings, JdbcInvoiceNumberSeries(jdbc), transactions, policy, clock)
 
     /**
-     * The configured provider (`taxfiller.billing.payments.provider`): `fake` (no money moves) or `sandbox` (OP14, a
-     * provider's test mode in this process, wired in [SandboxConfig]). Only the configured one is known, so the webhook
-     * of any other answers 404.
+     * The configured providers: `taxfiller.billing.payments.provider` first (`fake`, no money moves, or `sandbox`, OP14,
+     * a provider's test mode in this process wired in [SandboxConfig]), then the provider of a person's plan payments
+     * (`taxfiller.billing.plans.payment-provider`, V31) when it is another one. Only these are known, so the webhook of
+     * any other answers 404.
      */
     @Bean
     fun paymentProviders(
@@ -83,20 +88,27 @@ class PaymentConfig {
         json: ObjectMapper,
         sandbox: ObjectProvider<SandboxPaymentProvider>,
     ): PaymentProviders {
-        val configured: PaymentProvider =
-            when (props.payments.provider) {
-                FakePaymentProvider.NAME -> {
-                    val pages = FakePages(props.payments.fakeCheckoutUrl, props.payments.fakeSetupUrl)
-                    FakePaymentProvider(pages, HmacWebhookSignature(props.payments.webhookSecret), json)
-                }
-                SandboxPaymentProvider.NAME -> sandbox.getObject()
-                // REAL PROVIDER SEAM (OP14): a real provider's adapter is another PaymentProvider in client/, wired
-                // here under its own name once the owner has chosen the provider (services/billing-service/README.md,
-                // "A real payment provider").
-                else -> throw IllegalStateException("unknown payment provider '${props.payments.provider}'")
-            }
-        return PaymentProviders(listOf(configured))
+        val names = listOf(props.payments.provider, props.plans.paymentProvider.trim()).filter { it.isNotEmpty() }.distinct()
+        return PaymentProviders(names.map { provider(it, props, json, sandbox) })
     }
+
+    private fun provider(
+        name: String,
+        props: BillingProperties,
+        json: ObjectMapper,
+        sandbox: ObjectProvider<SandboxPaymentProvider>,
+    ): PaymentProvider =
+        when (name) {
+            FakePaymentProvider.NAME -> {
+                val pages = FakePages(props.payments.fakeCheckoutUrl, props.payments.fakeSetupUrl)
+                FakePaymentProvider(pages, HmacWebhookSignature(props.payments.webhookSecret), json)
+            }
+            SandboxPaymentProvider.NAME -> sandbox.getObject()
+            // REAL PROVIDER SEAM (OP14): a real provider's adapter is another PaymentProvider in client/, wired
+            // here under its own name once the owner has chosen the provider (services/billing-service/README.md,
+            // "A real payment provider").
+            else -> throw IllegalStateException("unknown payment provider '$name'")
+        }
 
     @Bean
     fun invoiceSettlement(
@@ -159,13 +171,28 @@ class PaymentConfig {
         saved: SavedMethodNotices,
     ): WebhookParts = WebhookParts(providers, payments, payments, settlement, flags, saved)
 
+    /** AX10 leftover: refunds of provider payments of an invoice, through the provider port. */
+    @Bean
+    fun paymentRefundService(
+        core: RecordCore,
+        jdbc: JdbcClient,
+        providers: PaymentProviders,
+        settlement: InvoiceSettlement,
+    ): PaymentRefundService = PaymentRefundService(core, JdbcPaymentRefundRepository(jdbc), providers, settlement)
+
+    @Bean
+    fun refundDtoMapper(): RefundDtoMapper = RefundDtoMapper()
+
     @Bean
     fun paymentWebhookService(
         core: RecordCore,
         parts: WebhookParts,
         props: BillingProperties,
-    ): PaymentWebhookService =
-        PaymentWebhookService(core, parts, WebhookSettings(props.payments.maxBytes, Duration.ofSeconds(props.payments.maxSkewSeconds)))
+        plans: PlanCheckoutNotices,
+    ): PaymentWebhookService {
+        val settings = WebhookSettings(props.payments.maxBytes, Duration.ofSeconds(props.payments.maxSkewSeconds))
+        return PaymentWebhookService(core, parts, settings, plans)
+    }
 
     @Bean
     fun overdueSweepService(

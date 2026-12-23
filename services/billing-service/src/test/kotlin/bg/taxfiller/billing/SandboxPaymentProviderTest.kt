@@ -11,6 +11,8 @@ import bg.taxfiller.billing.model.CheckoutNotice
 import bg.taxfiller.billing.model.CheckoutRequest
 import bg.taxfiller.billing.model.OutgoingNotice
 import bg.taxfiller.billing.model.ProviderNotice
+import bg.taxfiller.billing.model.ProviderRefundRequest
+import bg.taxfiller.billing.model.ProviderRefundResult
 import bg.taxfiller.billing.model.ProviderUnavailableException
 import bg.taxfiller.billing.model.SetupNotice
 import bg.taxfiller.billing.model.SetupRequest
@@ -159,5 +161,31 @@ class SandboxPaymentProviderTest {
         notice.tries shouldBe SandboxPaymentProvider.MAX_TRIES - 1
         sandbox.requeue(notice)
         sandbox.drain(10).shouldBeEmpty()
+    }
+
+    @Test
+    fun `refunds of a payment it took go through up to what it was, once per key, and others are refused`() {
+        val checkoutId = UUID.randomUUID()
+        val started =
+            sandbox.startCheckout(
+                CheckoutRequest(checkoutId, BigDecimal("30.00"), "EUR", "test-plan", "https://app.example.test/back"),
+            )
+        sandbox.checkout(checkoutId)!!.returnUrl shouldBe "https://app.example.test/back"
+        val key = UUID.randomUUID()
+        val first = sandbox.refund(ProviderRefundRequest(key, started.providerRef, BigDecimal("20.00"), "EUR"))
+        first.outcome shouldBe ProviderRefundResult.SUCCEEDED
+        first.providerRef shouldBe "sandbox_refund_$key"
+        sandbox.refund(ProviderRefundRequest(key, started.providerRef, BigDecimal("20.00"), "EUR")) shouldBe first
+        val tooMuch = sandbox.refund(ProviderRefundRequest(UUID.randomUUID(), started.providerRef, BigDecimal("10.01"), "EUR"))
+        tooMuch.failureCode shouldBe "amount_too_high"
+        sandbox.refund(ProviderRefundRequest(UUID.randomUUID(), started.providerRef, BigDecimal("10.00"), "EUR")).succeeded shouldBe true
+        val foreign = sandbox.refund(ProviderRefundRequest(UUID.randomUUID(), "other_payment", BigDecimal("1.00"), "EUR"))
+        foreign.failureCode shouldBe "unknown_payment"
+        // a declined charge took nothing, so nothing of it can go back
+        val declined = sandbox.charge(request(SandboxTokens.DECLINED))
+        sandbox.refund(ProviderRefundRequest(UUID.randomUUID(), declined.providerRef, BigDecimal("1.00"), "EUR")).succeeded shouldBe true
+        val charged = sandbox.charge(request(SandboxTokens.SUCCEEDS))
+        sandbox.drain(10)
+        sandbox.refund(ProviderRefundRequest(UUID.randomUUID(), charged.providerRef, BigDecimal("120.01"), "EUR")).succeeded shouldBe false
     }
 }

@@ -442,12 +442,17 @@ Written without a free stack, **not run yet**; the test ids come from the code a
   Status: **run 2026-12-22 against the running dev stack, green**: 5 passed (interview, account page on both projects, delegate on
   desktop), 1 skipped by design (delegate on the mobile project); the delegate test takes about 4 minutes.
 - `tests/paid-plans.spec.ts` (V36, both projects): the checkout `/account/plans` and the "Paid plans" section of the account page
-  with billing-service's fictional `testplan` (1.23 EUR, 30 days): an order with both early-start boxes, the withdrawal with its
-  refund status, and the refused paths (one box alone, "Keep the contract"). `dev-stack --e2e` sets
+  with billing-service's fictional `testplan` (1.23 EUR, 30 days): an order with both early-start boxes left unpaid, the
+  withdrawal (refund 0.00, nothing was paid), and the refused paths (one box alone, "Keep the contract"). `dev-stack --e2e` sets
   `BILLING_FLAGS_ENABLED=billing.withdrawal` and `TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_{PRICE,CURRENCY,TERMDAYS,TERMSVERSION}`;
   the BFF reads the flag from admin-service, so the spec turns it on through the admin API (dev admin) and waits for the BFF snapshot
-  (up to two minutes). The checkout takes no payment yet, so the sandbox provider has no part. Needs billing, admin, identity, the
-  BFF and the web app. **Written without a running stack and not run yet.**
+  (up to two minutes). Shared helpers: `tests/plans.ts`. Needs billing, admin, identity, the BFF and the web app. **Written
+  without a running stack and not run yet.**
+- `tests/plan-checkout-sandbox.spec.ts` (V31, both projects: phone 375 x 812 and desktop): paying for `testplan` on the sandbox
+  provider's test page that billing serves on :8096 (`dev-stack --e2e` sets `BILLING_PLAN_PAYMENT_PROVIDER=sandbox`,
+  `BILLING_SANDBOX_PAGES=true`, `BILLING_SANDBOX_CHECKOUT_URL`, `BILLING_PLAN_RETURN_URL`): buy, "Pay", pay on the sandbox page,
+  back on the account page paid, withdraw and see the price paid back; and leaving the page unpaid, then paying from the row.
+  No card fields anywhere. **Written without a running stack and not run yet.**
 - `tests/accountant-mobile-walkthrough.spec.ts` (mobile project): the invitation screen, the client list and the workspaces
   of an accountant at 375 x 812 with the checks of `mobile-audit.ts` (`MB_SHOTS` photographs them). Shared set-up of the two
   accountant specs: `tests/accountant-world.ts`.

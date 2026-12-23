@@ -113,7 +113,8 @@ class InvoiceSettlement(
         return updated
     }
 
-    private fun totalOf(invoice: StoredRecord): BigDecimal = amountIn(invoice, InvoiceKind.TOTAL)
+    /** The total of [invoice] (decimal, its currency). */
+    fun totalOf(invoice: StoredRecord): BigDecimal = amountIn(invoice, InvoiceKind.TOTAL)
 
     private fun paidOf(invoice: StoredRecord): BigDecimal = amountIn(invoice, InvoiceKind.PAID_AMOUNT)
 

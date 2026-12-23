@@ -132,6 +132,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invoices/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The refunds of an invoice's provider payments (AX10)
+         * @description Every refund asked for on the invoice, newest first, with where it stands (`pending`, `succeeded`, `failed` with the provider's `failureCode`, or `provider_unavailable`). Amounts in the invoice's currency; the provider's reference only, never card data. Another firm's invoice, a restricted client's the caller is not assigned to, or an unknown one: 404.
+         */
+        get: operations["listInvoiceRefunds"];
+        put?: never;
+        /**
+         * Pay (part of) a provider payment back through the payment provider (AX10)
+         * @description A partner pays back money the invoice no longer needs, through the payment provider that took it, by the means the payer used: every payment of a credited invoice (for example one that arrived after the credit), else what the invoice's payments add up to above its total (a checkout paid after the invoice was paid). Per payment at most what it was less its earlier refunds (pending and succeeded ones count, failed ones do not); above either limit is 422 `refund_too_high` with `refundable`, the most that may go back. Only a payment the provider took (`source` `provider`); a payment recorded by hand is 422 `not_provider_payment` (pay it back by hand). `amount` is above zero, in the invoice's currency (400 `wrong_currency`); a payment of another invoice is 400 `not_found` on `paymentId`. The invoice's `paid` and status never change.
+         *
+         *     The refund is recorded `pending`, the provider is asked with the `Idempotency-Key`, and the outcome is written (`succeeded`, or `failed` with the provider's code) with a `system` history line on the invoice (`refund`, or `refund_failed:<code>`). The provider unreachable fails it with `provider_unavailable` and answers 503. The same key again answers the first refund; another payment or amount under it is 409 `idempotency_key_reused`.
+         */
+        post: operations["refundInvoicePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/payments": {
         parameters: {
             query?: never;
@@ -356,6 +382,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sandbox/checkout/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sandbox provider's test checkout page (development only, V31)
+         * @description Served only with the sandbox provider and `taxfiller.billing.payments.sandbox-pages=true` (development and browser tests; never in production, and the gateway never routes it): what a provider's hosted checkout page is, for the sandbox's checkouts (`sandbox-checkout-url` points here). Shows the amount and reference of checkout `id` and offers a test "Pay" and "Cancel" (`data-testid` `sandbox-pay`, `sandbox-cancel`, `sandbox-amount`). No card data is asked for. A checkout the sandbox does not know (or forgot after a restart) is 404.
+         */
+        get: operations["sandboxCheckoutPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandbox/checkout/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay a sandbox checkout (development only, V31)
+         * @description The test "Pay" of the sandbox's checkout page: the sandbox's signed `payment.succeeded` notice is delivered to the payment webhook at once (so the purchase or invoice is paid by the time the payer is back), then 303 to the checkout's return address with `payment=paid` (204 when it names none). Same conditions as `sandboxCheckoutPage`.
+         */
+        post: operations["sandboxCheckoutPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandbox/checkout/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a sandbox checkout without paying (development only, V31)
+         * @description The test "Cancel" of the sandbox's checkout page: nothing is recorded; 303 to the checkout's return address with `payment=cancelled` (204 when it names none). Same conditions as `sandboxCheckoutPage`.
+         */
+        post: operations["sandboxCheckoutCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/settings": {
         parameters: {
             query?: never;
@@ -512,10 +598,32 @@ export interface paths {
          *     (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds the whole price. With both it starts at once.
          *     The period ends at the end of the 14th day `[verify]` (configured) after the day the contract was made,
          *     Europe/Sofia. Publishes `billing.plan.purchased.v1` (ids, versions and times; notification-service confirms the
-         *     contract and the early start on a durable medium). No money is taken here: the payment provider's checkout is
-         *     OP14. The same `Idempotency-Key` again answers the first purchase. Flag `billing.withdrawal` (off: 404).
+         *     contract and the early start on a durable medium). No money is taken by this call: while a payment provider takes
+         *     plan payments (V31) the purchase is `payment.status` `due` and is paid on the provider's page
+         *     (`checkoutPlanPurchase`); with none configured the purchase carries no `payment`. The same `Idempotency-Key`
+         *     again answers the first purchase. Flag `billing.withdrawal` (off: 404).
          */
         post: operations["purchasePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan-purchases/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start paying for a paid plan online (V31)
+         * @description While a payment provider takes plan payments (`taxfiller.billing.plans.payment-provider`; the sandbox provider in development) a new purchase is `payment.status` `due`. This opens a checkout with that provider for the purchase's price (the catalogue's, as recorded with the purchase) and returns its hosted page; card data is typed only there and never reaches the service. An open checkout of the purchase from the last 30 minutes is returned again. The provider's signed webhook notice marks the purchase `paid` (`payment.paidAt`). Nothing due (paid already, withdrawn, or bought while no payment was taken) is 409 `payment_not_due`; no provider configured, another account's or an unknown purchase is 404; the provider unreachable is 503 `provider_unavailable`. A payment that arrives after the person withdrew is paid back in full at once through the same provider. Flag `billing.withdrawal` (off: 404).
+         */
+        post: operations["checkoutPlanPurchase"];
         delete?: never;
         options?: never;
         head?: never;
@@ -542,8 +650,10 @@ export interface paths {
          *     ended (ЗЗП чл. 57, т. 1 `[verify]`): 409 `withdrawal_right_ended`; without an early start full performance does
          *     not end it. Sending it again answers the purchase as withdrawn the first time (nothing is recorded twice).
          *     Another account's purchase: 404. Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms
-         *     receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): today it is recorded as
-         *     `owed` and paid back by hand within 14 days (`refundStatus` becomes `paid` with `refundPaidAt`).
+         *     receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): a price paid through a
+         *     payment provider is paid back through it at once (`refundStatus` `paid` with `refundPaidAt`; refused: `failed`;
+         *     the provider unreachable: `owed`); anything else is recorded as `owed` and paid back by hand within 14 days. A
+         *     purchase withdrawn while its payment is still `due` refunds nothing (nothing was paid).
          *     Flag `billing.withdrawal` (off: 404).
          */
         post: operations["withdrawFromPlan"];
@@ -1351,6 +1461,48 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        PaymentRefundInput: {
+            /**
+             * Format: uuid
+             * @description A payment of the invoice that the provider took (`source` `provider`)
+             */
+            paymentId: string;
+            amount: components["schemas"]["Money"];
+        };
+        /** @description A refund of (part of) a provider payment and where it stands (AX10); the provider's reference only, never card data */
+        PaymentRefund: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: uuid */
+            paymentId: string;
+            amount: components["schemas"]["Money"];
+            /**
+             * @description `pending`, `succeeded` or `failed` (an open enum)
+             * @example succeeded
+             */
+            status: string;
+            /**
+             * @description With `failed`: the provider's code (a plain code, else `other`) or `provider_unavailable`
+             * @example provider_unavailable
+             */
+            failureCode?: string;
+            /** @description The provider's reference of the refund */
+            providerRef?: string;
+            /** @description The member who asked for it */
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the provider's answer was written
+             */
+            settledAt?: string;
+        };
+        PaymentRefundList: {
+            items: components["schemas"]["PaymentRefund"][];
+        };
         PaymentPage: {
             items: components["schemas"]["Payment"][];
             nextCursor: string | null;
@@ -1561,6 +1713,20 @@ export interface components {
              * @description When the service was performed in full (marked by a service call, or the term served), once that moment has come; with an early start the right of withdrawal ended then `[verify]`
              */
             performedAt?: string;
+            payment?: components["schemas"]["PlanPayment"];
+        };
+        /** @description Where paying for the purchase through the payment provider stands (V31); absent when no payment is taken here */
+        PlanPayment: {
+            /**
+             * @description `due` or `paid` (an open enum)
+             * @example due
+             */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When the provider reported it paid (with `status` `paid`)
+             */
+            paidAt?: string;
         };
         PlanPurchaseList: {
             items: components["schemas"]["PlanPurchase"][];
@@ -1668,6 +1834,8 @@ export interface components {
         };
         PlanOfferList: {
             items: components["schemas"]["PlanOffer"][];
+            /** @description V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded */
+            takesPayment?: boolean;
         };
         BillingSettings: {
             /** @description Default days from issue to due */
@@ -2143,6 +2311,68 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listInvoiceRefunds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The refunds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRefundList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    refundInvoicePayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRefundInput"];
+            };
+        };
+        responses: {
+            /** @description The refund and where it stands */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentRefund"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listPayments: {
         parameters: {
             query?: {
@@ -2479,6 +2709,85 @@ export interface operations {
             413: components["responses"]["Problem"];
         };
     };
+    sandboxCheckoutPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sandboxCheckoutPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paid; the checkout names no return address */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Paid; back to the return address with `payment=paid` */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sandboxCheckoutCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left; the checkout names no return address */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Back to the return address with `payment=cancelled` */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getBillingSettings: {
         parameters: {
             query?: never;
@@ -2697,6 +3006,33 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    checkoutPlanPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to pay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutLink"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -26,8 +26,10 @@ taxfiller:
     jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
     issuer: ${IDENTITY_ISSUER:http://localhost:8081}
     audience: taxfiller-api
-    # the payment provider's webhook carries no token; its X-Signature is verified instead
-    public-paths: /actuator/health/**,/actuator/info,/v1/webhooks/payments/*
+    # the payment provider's webhook carries no token; its X-Signature is verified instead. /v1/sandbox/checkout/** is the
+    # sandbox provider's own test page (V31): served only with payments.sandbox-pages=true (development), else 404, and
+    # never routed by the gateway
+    public-paths: /actuator/health/**,/actuator/info,/v1/webhooks/payments/*,/v1/sandbox/checkout/**
   billing:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # the durable consumers: identity member events, practice client access and portal access events
@@ -60,6 +62,12 @@ taxfiller:
       #       term-days: 365
       #       terms-version: '2027-01'
       catalogue: {}
+      # V31: the payment provider plan purchases are paid through (its hosted checkout; card data never reaches the
+      # service): `sandbox` (a provider's test mode in the service), `fake`, or a real provider once the owner chooses
+      # one. Empty (the default): no payment is taken here, purchases carry no payment and refunds are paid by hand.
+      payment-provider: ${BILLING_PLAN_PAYMENT_PROVIDER:}
+      # where the provider's checkout page sends the person back to (the app's account page)
+      return-url: ${BILLING_PLAN_RETURN_URL:http://localhost:8082/account}
       withdrawal:
         # [verify] ЗЗП чл. 50: 14 days from the day the contract is made, counted in this zone's calendar
         period-days: 14
@@ -90,6 +98,10 @@ taxfiller:
       provider: ${BILLING_PAYMENT_PROVIDER:fake}
       # the sandbox's page for the customer's extra step (3-D Secure); development only
       sandbox-action-url: ${BILLING_SANDBOX_ACTION_URL:https://pay.taxfiller.localhost/action}
+      # V31: where the sandbox's checkout pages live (empty: fake-checkout-url), and whether the service serves that page
+      # itself at /v1/sandbox/checkout/{id} (a test "pay" and "cancel"; development and browser tests only)
+      sandbox-checkout-url: ${BILLING_SANDBOX_CHECKOUT_URL:}
+      sandbox-pages: ${BILLING_SANDBOX_PAGES:false}
       # how often the sandbox's waiting notices are posted to the webhook, and whether a timer does it at all
       sandbox-delivery-ms: 1000
       sandbox-auto-deliver: true

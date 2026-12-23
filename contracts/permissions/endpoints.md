@@ -405,6 +405,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/plans` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/plan-purchases/{id}/checkout` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases/{id}/withdrawal` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
 | PUT | `/api/v1/notifications/preferences` | `account.manage` (in person) | not compared |
@@ -504,6 +505,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/invoices/{id}/history` | `invoice.read` | @Requires |
 | POST | `/v1/invoices/{id}/payments` | `invoice.issue` | @Requires |
 | POST | `/v1/invoices/{id}/remind` | `invoice.issue` | @Requires |
+| GET | `/v1/invoices/{id}/refunds` | `invoice.read` | @Requires |
+| POST | `/v1/invoices/{id}/refunds` | `invoice.credit` | @Requires |
 | GET | `/v1/payments` | `invoice.read` | @Requires |
 | GET | `/v1/invoice-totals` | `invoice.read` | @Requires |
 | GET | `/v1/record-kinds` | `firm.read` | @Requires |
@@ -516,6 +519,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/portal/payment-methods` | `portal.pay` | @DecidedInService |
 | DELETE | `/v1/portal/payment-methods/{id}` | `portal.pay` | @DecidedInService |
 | POST | `/v1/webhooks/payments/{provider}` | none (signed by the payment provider (HMAC over the body), checked by the service; no user token) | @NoPermission |
+| GET | `/v1/sandbox/checkout/{id}` | none (the sandbox provider's own test page (development only); the checkout id is the only key, no money moves) | @NoPermission |
+| POST | `/v1/sandbox/checkout/{id}/pay` | none (the sandbox provider's own test page (development only); the checkout id is the only key, no money moves) | @NoPermission |
+| POST | `/v1/sandbox/checkout/{id}/cancel` | none (the sandbox provider's own test page (development only); nothing is recorded) | @NoPermission |
 | GET | `/v1/settings` | `invoice.read` | @Requires |
 | PUT | `/v1/settings` | `firm.manage` | @Requires |
 | GET | `/v1/workspaces/{id}/slots` | `slots.read` | @Requires |
@@ -524,6 +530,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/plans` | `account.manage` (in person) | @Requires |
 | GET | `/v1/plan-purchases` | `account.manage` (in person) | @Requires |
 | POST | `/v1/plan-purchases` | `account.manage` (in person) | @Requires |
+| POST | `/v1/plan-purchases/{id}/checkout` | `account.manage` (in person) | @Requires |
 | POST | `/v1/plan-purchases/{id}/withdrawal` | `account.manage` (in person) | @Requires |
 | POST | `/v1/internal/accounts/{accountId}/plan-purchases/{id}/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |
 | POST | `/v1/internal/accounts/{accountId}/plan-purchases/performance` | none (services only: a client-credentials token with the scope plan-performance:write) | @NoPermission |

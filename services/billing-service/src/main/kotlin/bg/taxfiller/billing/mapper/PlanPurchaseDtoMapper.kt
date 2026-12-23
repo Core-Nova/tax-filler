@@ -1,9 +1,11 @@
 package bg.taxfiller.billing.mapper
 
+import bg.taxfiller.billing.dto.CheckoutLink
 import bg.taxfiller.billing.dto.MoneyData
 import bg.taxfiller.billing.dto.PlanEarlyStartData
 import bg.taxfiller.billing.dto.PlanOfferData
 import bg.taxfiller.billing.dto.PlanOfferList
+import bg.taxfiller.billing.dto.PlanPaymentData
 import bg.taxfiller.billing.dto.PlanPerformanceData
 import bg.taxfiller.billing.dto.PlanPerformanceList
 import bg.taxfiller.billing.dto.PlanPurchaseData
@@ -13,6 +15,7 @@ import bg.taxfiller.billing.dto.PlanWithdrawalData
 import bg.taxfiller.billing.dto.PreparedReturnInput
 import bg.taxfiller.billing.dto.StaffPlanPurchaseData
 import bg.taxfiller.billing.dto.StaffPlanPurchasePage
+import bg.taxfiller.billing.model.CheckoutLinkView
 import bg.taxfiller.billing.model.PlanCaller
 import bg.taxfiller.billing.model.PlanOffer
 import bg.taxfiller.billing.model.PlanPurchase
@@ -67,6 +70,7 @@ class PlanPurchaseDtoMapper {
                 },
             termsVersion = p.termsVersion,
             performedAt = view.performedAt,
+            payment = p.payment?.let { PlanPaymentData(it.status, it.paidAt) },
         )
     }
 
@@ -109,10 +113,18 @@ class PlanPurchaseDtoMapper {
         )
     }
 
-    fun offers(offers: List<PlanOffer>): PlanOfferList =
+    /** V31: where to pay a purchase's price, as the contract's `CheckoutLink`. */
+    fun checkout(link: CheckoutLinkView): CheckoutLink =
+        CheckoutLink(MoneyData(link.amount.setScale(2).toPlainString(), link.currency), link.checkoutUrl)
+
+    fun offers(
+        offers: List<PlanOffer>,
+        takesPayment: Boolean,
+    ): PlanOfferList =
         PlanOfferList(
             offers.map {
                 PlanOfferData(it.key, MoneyData(it.price.setScale(2).toPlainString(), it.currency), it.termDays, it.termsVersion)
             },
+            takesPayment,
         )
 }

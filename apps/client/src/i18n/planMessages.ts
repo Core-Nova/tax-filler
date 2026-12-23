@@ -77,6 +77,20 @@ export const planMessages = {
     'plans.checkout.done.text':
       'Записахме поръчката ти за план „{plan}“. Нищо не е удържано от карта. Ще я видиш в „Платени планове“.',
     'plans.checkout.done.back': 'Към профила',
+    'plans.checkout.done.textDue':
+      'Записахме поръчката ти за план „{plan}“. Остава да платиш цената на страницата на доставчика на плащания; данните на картата се въвеждат само там.',
+    'plans.checkout.done.later': 'Ще платя по-късно',
+    'plans.checkout.payNext':
+      'След като потвърдиш, плащаш на страницата на доставчика на плащания. Данните на картата се въвеждат само там, не при нас.',
+    'plans.checkout.buyAndPay': 'Потвърди и продължи към плащане',
+    'plans.payment.due': 'Плащане: предстои',
+    'plans.payment.paid': 'Платено на {date}',
+    'plans.payment.pay': 'Плати',
+    'plans.payment.returnPaid': 'Плащането е прието. Благодарим ти.',
+    'plans.payment.returnCancelled': 'Плащането не е завършено. Можеш да платиш по-късно оттук.',
+    'plans.payment.error.notDue': 'Тази поръчка вече не чака плащане. Обновихме списъка.',
+    'plans.payment.error.unavailable':
+      'Страницата за плащане не е достъпна в момента. Опитай отново след малко.',
     'plans.consent.title': 'Кога да започне услугата',
     'plans.consent.intro':
       'Можеш да поискаш услугата да започне веднага. Ако не отбележиш нищо, започваме, когато срокът за отказ изтече.',
@@ -159,6 +173,21 @@ export const planMessages = {
     'plans.checkout.done.text':
       'We recorded your order for the plan “{plan}”. Nothing was charged to a card. You will see it under “Paid plans”.',
     'plans.checkout.done.back': 'To the account',
+    'plans.checkout.done.textDue':
+      'We recorded your order for the plan “{plan}”. What is left is to pay the price on the payment provider’s page; card details are entered only there.',
+    'plans.checkout.done.later': 'I will pay later',
+    'plans.checkout.payNext':
+      'After you confirm, you pay on the payment provider’s page. Card details are entered only there, never with us.',
+    'plans.checkout.buyAndPay': 'Confirm and go to payment',
+    'plans.payment.due': 'Payment: due',
+    'plans.payment.paid': 'Paid on {date}',
+    'plans.payment.pay': 'Pay',
+    'plans.payment.returnPaid': 'Payment received. Thank you.',
+    'plans.payment.returnCancelled': 'The payment was not completed. You can pay later from here.',
+    'plans.payment.error.notDue':
+      'This order is no longer waiting for payment. We refreshed the list.',
+    'plans.payment.error.unavailable':
+      'The payment page is not available right now. Try again shortly.',
     'plans.consent.title': 'When the service starts',
     'plans.consent.intro':
       'You can ask for the service to start at once. If you tick nothing, we start when the withdrawal period ends.',

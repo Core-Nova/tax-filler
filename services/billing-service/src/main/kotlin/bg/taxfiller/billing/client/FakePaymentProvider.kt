@@ -7,6 +7,8 @@ import bg.taxfiller.billing.model.CheckoutRequest
 import bg.taxfiller.billing.model.CheckoutStart
 import bg.taxfiller.billing.model.PaymentProvider
 import bg.taxfiller.billing.model.ProviderNotice
+import bg.taxfiller.billing.model.ProviderRefundRequest
+import bg.taxfiller.billing.model.ProviderRefundResult
 import bg.taxfiller.billing.model.SetupRequest
 import bg.taxfiller.billing.model.SetupStart
 import bg.taxfiller.billing.model.ValidationFailedException
@@ -86,6 +88,10 @@ class FakePaymentProvider(
     override fun charge(request: ChargeRequest): ChargeResult = ChargeResult.pending("fake_charge_${request.attemptId}")
 
     override fun detach(providerToken: String) = Unit
+
+    /** Every refund is taken at once (no money moves): `fake_refund_<idempotency key>`. */
+    override fun refund(request: ProviderRefundRequest): ProviderRefundResult =
+        ProviderRefundResult("fake_refund_${request.idempotencyKey}", ProviderRefundResult.SUCCEEDED)
 
     override fun signatureValid(
         timestamp: String,

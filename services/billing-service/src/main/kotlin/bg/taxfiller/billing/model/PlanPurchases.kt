@@ -70,6 +70,8 @@ data class PlanPurchase(
     /** When a service call marked the service performed in full (V31), and by whom (the calling client). */
     val performedAt: Instant? = null,
     val performedBy: String? = null,
+    /** V31: paying for it through the provider (null: no payment is taken here, as before V31 or with no provider). */
+    val payment: PlanPayment? = null,
 ) {
     companion object {
         const val ACTIVE = "active"
@@ -171,6 +173,23 @@ interface PlanPurchaseStore {
     /** Records where paying back the refund of withdrawn purchase [id] stands (V31). */
     fun settleRefund(
         id: UUID,
+        refund: PlanRefund,
+    )
+
+    /** Records that purchase [id] was paid at [at] through the provider under its reference [reference] (V31). */
+    fun markPaid(
+        id: UUID,
+        reference: String,
+        at: Instant,
+    )
+
+    /**
+     * A payment that arrived after the purchase was withdrawn while nothing was paid (V31): the refund becomes [amount]
+     * (all that was paid) and where paying it back stands.
+     */
+    fun refundLatePayment(
+        id: UUID,
+        amount: BigDecimal,
         refund: PlanRefund,
     )
 }

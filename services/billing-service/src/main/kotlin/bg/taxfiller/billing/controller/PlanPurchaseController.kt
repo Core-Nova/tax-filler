@@ -1,10 +1,12 @@
 package bg.taxfiller.billing.controller
 
+import bg.taxfiller.billing.dto.CheckoutLink
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalInput
 import bg.taxfiller.billing.mapper.PlanPurchaseDtoMapper
+import bg.taxfiller.billing.service.PlanPaymentService
 import bg.taxfiller.billing.service.PlanPurchaseService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
@@ -30,6 +32,7 @@ import java.util.UUID
 @RequestMapping("/plan-purchases")
 class PlanPurchaseController(
     private val purchases: PlanPurchaseService,
+    private val payments: PlanPaymentService,
     private val records: RecordEndpoints,
     private val mapper: PlanPurchaseDtoMapper,
 ) {
@@ -47,6 +50,14 @@ class PlanPurchaseController(
         val view = purchases.purchase(mapper.caller(principal), mapper.request(body), records.key(idempotencyKey))
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.purchase(view))
     }
+
+    /** V31: the payment provider's page to pay the purchase's price on (only while a provider takes plan payments). */
+    @PostMapping("/{id}/checkout")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun checkout(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): CheckoutLink = mapper.checkout(payments.checkout(mapper.caller(principal), id))
 
     /** The withdrawal statement, sent online ("Withdraw from the contract here"); sending it again answers the first one. */
     @PostMapping("/{id}/withdrawal")

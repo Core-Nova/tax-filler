@@ -31,3 +31,10 @@ export const purchasePlan = (api: Requester, body: PlanPurchaseBody, key: string
     body,
     extra: { idempotencyKey: key, retries: 0 },
   });
+
+/** `POST /api/v1/plan-purchases/{id}/checkout` (V31): the payment provider's page for a purchase's price. */
+export const checkoutPlanPurchase = (api: Requester, id: string) =>
+  apiRequest(api, 'post', '/api/v1/plan-purchases/{id}/checkout', {
+    params: { id },
+    extra: { retries: 0 },
+  });

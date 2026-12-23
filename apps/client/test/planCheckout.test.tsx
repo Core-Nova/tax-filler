@@ -10,9 +10,23 @@ import { checkoutErrorKey, refundStatusKey } from '../src/features/plans/model/p
 import { messages } from '../src/i18n/messages';
 import { planMessages } from '../src/i18n/planMessages';
 import { renderDom } from './dom';
+import type * as OpenCheckout from '../src/features/plans/api/openCheckout';
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), setParams: vi.fn() }));
 vi.mock('expo-router', () => ({ useRouter: () => router, useLocalSearchParams: () => ({}) }));
+/** V31: the provider pages the app was sent to (jsdom cannot leave the page); the address check stays the real one. */
+const opened = vi.hoisted(() => [] as string[]);
+vi.mock('../src/features/plans/api/openCheckout', async (actual) => {
+  const real = await actual<typeof OpenCheckout>();
+  return {
+    ...real,
+    openCheckout: (url: string) => {
+      if (!real.isCheckoutUrl(url)) return Promise.resolve(false);
+      opened.push(url);
+      return Promise.resolve(true);
+    },
+  };
+});
 
 type Reply = { status: number; body?: unknown } | 'network';
 interface Call {
@@ -54,6 +68,7 @@ let replies: Record<string, Reply>;
 
 beforeEach(() => {
   calls = [];
+  opened.length = 0;
   router.replace.mockReset();
   router.push.mockReset();
   setFlagOverride('billing.withdrawal', true);
@@ -381,5 +396,73 @@ describe('the purchases list: V31 facts', () => {
     await shown('plan-withdraw-error');
     expect(text('plan-withdraw-error')).toBe(bg['plans.error.rightEnded']);
     await shown('plan-right-ended');
+  });
+});
+
+describe('the checkout screen: paying on the provider page (V31)', () => {
+  const PAY = `${BUY}/${bought.id}/checkout`;
+  const due = { ...bought, payment: { status: 'due' } };
+  const link = {
+    amount: plus.price,
+    checkoutUrl: 'https://pay.example.test/checkout/5b9f4c6e-0a1d-4f7b-9c1e-2d3a4b5c6d7e',
+  };
+  beforeEach(() => {
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus], takesPayment: true } };
+    replies[`POST ${BUY}`] = { status: 201, body: due };
+    replies[`POST ${PAY}`] = { status: 200, body: link };
+  });
+
+  it('says the price is paid next on the provider page instead of "nothing is charged"', async () => {
+    await form();
+    expect(text('plan-checkout-pay-next')).toBe(bg['plans.checkout.payNext']);
+    expect(screen.queryByTestId('plan-checkout-no-payment')).toBeNull();
+    expect(text('plan-checkout-buy')).toContain(bg['plans.checkout.buyAndPay']);
+  });
+
+  it('after the purchase opens the provider page for it, once, with nothing about a card sent', async () => {
+    await form();
+    click('plan-checkout-buy');
+    await shown('plan-checkout-pay');
+    expect(text('plan-checkout-done-text')).toBe(
+      'Записахме поръчката ти за план „plus“. Остава да платиш цената на страницата на доставчика на плащания; данните на картата се въвеждат само там.',
+    );
+    click('plan-checkout-pay');
+    click('plan-checkout-pay');
+    await waitFor(() => {
+      expect(opened).toEqual([link.checkoutUrl]);
+    });
+    const pays = posts().filter((c) => c.path === PAY);
+    expect(pays).toHaveLength(1);
+    expect(pays[0]?.body ?? {}).toEqual({});
+    click('plan-checkout-done-back');
+    expect(router.replace).toHaveBeenCalledWith('/account');
+  });
+
+  it('names a provider outage and a purchase no longer due, and opens nothing', async () => {
+    await form();
+    click('plan-checkout-buy');
+    await shown('plan-checkout-pay');
+    for (const [code, key] of [
+      ['provider_unavailable', 'plans.payment.error.unavailable'],
+      ['payment_not_due', 'plans.payment.error.notDue'],
+    ] as const) {
+      replies[`POST ${PAY}`] = { status: code === 'payment_not_due' ? 409 : 503, body: { code } };
+      click('plan-checkout-pay');
+      await waitFor(() => {
+        expect(text('plan-checkout-pay-error')).toBe(bg[key]);
+      });
+    }
+    expect(opened).toEqual([]);
+  });
+
+  it('never opens an address that is not a provider page', async () => {
+    replies[`POST ${PAY}`] = { status: 200, body: { ...link, checkoutUrl: 'javascript:alert(1)' } };
+    await form();
+    click('plan-checkout-buy');
+    await shown('plan-checkout-pay');
+    click('plan-checkout-pay');
+    await shown('plan-checkout-pay-error');
+    expect(text('plan-checkout-pay-error')).toBe(bg['plans.payment.error.unavailable']);
+    expect(opened).toEqual([]);
   });
 });

@@ -123,7 +123,7 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(listOf(WEBHOOKS, SLOT_ROUTES) + PlanPurchaseConfig.ROUTES)
+                    .excludePathPatterns(listOf(WEBHOOKS, SLOT_ROUTES, SANDBOX_PAGES) + PlanPurchaseConfig.ROUTES)
                     .order(Ordered.HIGHEST_PRECEDENCE)
                 registry
                     .addInterceptor(SlotsFlagGate(flags))
@@ -135,6 +135,12 @@ class FlagConfig {
     private companion object {
         /** The provider webhook has no token: it checks the flag of the checkout's firm itself. */
         const val WEBHOOKS = "/v1/webhooks/**"
+
+        /**
+         * The sandbox provider's development checkout page (V31): no token, served only with `sandbox-pages=true`; it
+         * pays firm and plan checkouts alike, whose own checks run when its notice reaches the webhook.
+         */
+        const val SANDBOX_PAGES = "/v1/sandbox/**"
 
         /** The client slots routes sit behind their own flag, not `firm.billing`. */
         const val SLOT_ROUTES = "/v1/workspaces/**"

@@ -76,6 +76,9 @@ class FakePlans implements PlansClient {
   withdraw(token: string, id: string, body: PlanWithdrawalInput) {
     return this.reply('withdraw', token, id, body);
   }
+  checkout(token: string, id: string) {
+    return this.reply('checkout', token, id);
+  }
 }
 
 /** Delegation identity that must never be asked: the acting test writes the context to the store. */
@@ -141,6 +144,7 @@ const inject = async (method: 'GET' | 'POST', url: string, payload?: object, ext
     headers: { ...headers, ...extra },
     ...(payload ? { payload } : {}),
   });
+const checkout = async (id = ID) => await inject('POST', `/api/v1/plan-purchases/${id}/checkout`);
 const withdraw = async (payload: object = { statementVersion: '2026-12' }) =>
   await inject('POST', `/api/v1/plan-purchases/${ID}/withdrawal`, payload);
 
@@ -366,6 +370,72 @@ describe('the withdrawal', () => {
       expect((await withdraw(payload)).statusCode).toBe(400);
     }
     expect(billing.calls).toEqual([]);
+  });
+});
+
+describe('paying on the provider page (V31)', () => {
+  const LINK = {
+    amount: { amount: '19.90', currency: 'EUR' },
+    checkoutUrl: 'https://pay.example.test/checkout/0f8fad5b-d9cb-469f-a165-70867728950e',
+  };
+
+  it('passes the person own token and the id on and relays the page and the price as billing wrote them', async () => {
+    billing.answer = { status: 200, body: LINK };
+    const res = await checkout();
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json()).toEqual(LINK);
+    expect(res.body).toContain('"amount":"19.90"');
+    expect(billing.calls).toEqual([{ op: 'checkout', token: 'access-session', args: [ID] }]);
+    contract.check('post', '/api/v1/plan-purchases/{id}/checkout', res);
+  });
+
+  it('keeps the codes of billing: nothing due, no provider, provider unavailable', async () => {
+    for (const [status, code] of [
+      [409, 'payment_not_due'],
+      [404, 'not_found'],
+      [503, 'provider_unavailable'],
+    ] as const) {
+      billing.answer = { status, body: { code, message: 'internal detail marker' } };
+      const res = await checkout();
+      expect(res.statusCode).toBe(status);
+      expect(res.json<{ code: string }>().code).toBe(code);
+      expect(res.body).not.toContain('marker');
+      contract.check('post', '/api/v1/plan-purchases/{id}/checkout', res);
+    }
+  });
+
+  it('checks the id, the flag, the session, CSRF and acting before billing', async () => {
+    expect((await checkout('not-an-id')).statusCode).toBe(404);
+    flagOn = false;
+    expect((await checkout()).statusCode).toBe(404);
+    flagOn = true;
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: `/api/v1/plan-purchases/${ID}/checkout`,
+      headers: { cookie: headers.cookie },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    await store.setActing('sess-1', ACTING, 1800);
+    const acting = await checkout();
+    expect(acting.statusCode).toBe(403);
+    expect(acting.json<{ code: string }>().code).toBe('owner_in_person_required');
+    expect(billing.calls).toEqual([]);
+  });
+
+  it('relays where paying for a purchase stands, untouched', async () => {
+    const due = {
+      ...PURCHASE,
+      status: 'active',
+      withdrawal: undefined,
+      payment: { status: 'due' },
+    };
+    billing.answer = { status: 200, body: { items: [due] } };
+    const res = await inject('GET', '/api/v1/plan-purchases');
+    expect(res.json<{ items: { payment: unknown }[] }>().items[0]?.payment).toEqual({
+      status: 'due',
+    });
+    contract.check('get', '/api/v1/plan-purchases', res);
   });
 });
 

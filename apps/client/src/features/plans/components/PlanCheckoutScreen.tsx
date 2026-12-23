@@ -5,6 +5,7 @@ import { Screen } from '../../../components/ui';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
 import { usePlanCheckout } from '../hooks/usePlanCheckout';
+import { usePlanPayment } from '../hooks/usePlanPayment';
 import { type PlanOffersState, usePlanOffers } from '../hooks/usePlanOffers';
 import { PlanCheckoutView } from './PlanCheckoutView';
 
@@ -15,6 +16,7 @@ function SignedInCheckout({ enabled }: Readonly<{ enabled: boolean }>) {
   const offers = usePlanOffers(enabled);
   const items = offers.state.status === 'ready' ? offers.state.items : [];
   const checkout = usePlanCheckout(items);
+  const payment = usePlanPayment();
   const back = useCallback(() => {
     router.replace('/account');
   }, [router]);
@@ -28,6 +30,7 @@ function SignedInCheckout({ enabled }: Readonly<{ enabled: boolean }>) {
       onRetry={offers.reload}
       onTerms={terms}
       onBack={back}
+      payment={payment}
     />
   );
 }

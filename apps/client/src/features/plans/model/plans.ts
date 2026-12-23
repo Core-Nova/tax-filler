@@ -11,6 +11,8 @@ export type PlanPurchaseBody = Schemas['PlanPurchaseInput'];
 /** One plan on offer (`GET /api/v1/plans`, V31): key, price as a decimal string, term in days, version of its terms. */
 export type PlanOffer = Schemas['PlanOffer'];
 export type PlanWithdrawalBody = Schemas['PlanWithdrawalInput'];
+/** Where paying for a purchase through the payment provider stands (V31): `due` or `paid`; absent when none is taken. */
+export type PlanPayment = Schemas['PlanPayment'];
 
 /** The two boxes of the purchase consent: both ticked starts the service at once, neither starts it after the period. */
 export interface PurchaseConsentValue {
@@ -99,3 +101,30 @@ export function refundStatusKey(status: string | undefined) {
 /** "21.12.2026, 12:00": the day and time of a moment in Europe/Sofia, where the period is counted. */
 export const whenText = (iso: string, lang: Language): string =>
   `${formatDate(sofiaDay(iso), lang)}, ${formatTime(iso)}`;
+
+/** V31: an active purchase whose price is still to be paid on the provider's page. */
+export const isPaymentDue = (p: PlanPurchase): boolean =>
+  p.payment?.status === 'due' && p.status === 'active' && !isWithdrawn(p);
+
+/** `due` or `paid` (an open enum): the message key of where the payment stands, none for anything else. */
+export function paymentStatusKey(status: string | undefined) {
+  if (status === 'due') return 'plans.payment.due' as const;
+  if (status === 'paid') return 'plans.payment.paid' as const;
+  return undefined;
+}
+
+/** The provider's way back (`/account?payment=paid|cancelled`, V31); anything else is ignored. */
+export type PaymentReturn = 'paid' | 'cancelled';
+
+export function paymentReturnOf(value: string | string[] | undefined): PaymentReturn | undefined {
+  const v = Array.isArray(value) ? value[0] : value;
+  return v === 'paid' || v === 'cancelled' ? v : undefined;
+}
+
+/** The message key for a checkout that could not be opened, or `undefined` to let `errorText` say it. */
+export function payErrorKey(code: string) {
+  if (code === 'payment_not_due') return 'plans.payment.error.notDue' as const;
+  if (code === 'provider_unavailable') return 'plans.payment.error.unavailable' as const;
+  if (code === 'bad_checkout_url') return 'plans.payment.error.unavailable' as const;
+  return undefined;
+}

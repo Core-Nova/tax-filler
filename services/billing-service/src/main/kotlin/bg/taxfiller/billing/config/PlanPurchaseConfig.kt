@@ -1,18 +1,25 @@
 package bg.taxfiller.billing.config
 
-import bg.taxfiller.billing.client.ManualRefundProvider
+import bg.taxfiller.billing.client.ProviderRefundProvider
 import bg.taxfiller.billing.event.OutboxPlanEventRecorder
 import bg.taxfiller.billing.event.PlanEventRecorder
 import bg.taxfiller.billing.mapper.PlanPurchaseDtoMapper
 import bg.taxfiller.billing.model.FeatureFlags
+import bg.taxfiller.billing.model.PaymentProviders
 import bg.taxfiller.billing.model.PlanCatalogue
+import bg.taxfiller.billing.model.PlanCheckoutStore
+import bg.taxfiller.billing.model.PlanPaymentSettings
 import bg.taxfiller.billing.model.PlanPurchaseStore
 import bg.taxfiller.billing.model.PlanTerms
 import bg.taxfiller.billing.model.RefundProvider
 import bg.taxfiller.billing.model.WithdrawalTerms
+import bg.taxfiller.billing.repository.JdbcPaymentRepository
+import bg.taxfiller.billing.repository.JdbcPlanCheckoutRepository
 import bg.taxfiller.billing.repository.JdbcPlanPurchaseRepository
 import bg.taxfiller.billing.service.ConfiguredPlanCatalogue
 import bg.taxfiller.billing.service.FirmTransactions
+import bg.taxfiller.billing.service.PlanPaymentParts
+import bg.taxfiller.billing.service.PlanPaymentService
 import bg.taxfiller.billing.service.PlanPurchaseRules
 import bg.taxfiller.billing.service.PlanPurchaseService
 import bg.taxfiller.billing.service.PlanRefundQueryService
@@ -34,6 +41,7 @@ import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import java.time.Clock
+import java.time.Duration
 import java.time.ZoneId
 
 /**
@@ -94,9 +102,47 @@ class PlanPurchaseConfig {
         return ConfiguredPlanCatalogue(offers, currencies, terms.withdrawal.zone)
     }
 
-    /** Refunds are recorded as owed and paid back by hand until a real provider's adapter exists (OP14). */
+    /**
+     * V31: a purchase paid through a provider is refunded through it; anything else is recorded as owed and paid back
+     * by hand (the manual adapter inside).
+     */
     @Bean
-    fun refundProvider(): RefundProvider = ManualRefundProvider()
+    fun refundProvider(
+        providers: PaymentProviders,
+        clock: Clock,
+    ): RefundProvider = ProviderRefundProvider(providers, clock)
+
+    @Bean
+    fun planCheckoutStore(jdbc: JdbcClient): PlanCheckoutStore = JdbcPlanCheckoutRepository(jdbc)
+
+    /** V31: how plan payments are taken: the provider (none configured: no payment is taken), the return address, reuse. */
+    @Bean
+    fun planPaymentSettings(props: BillingProperties): PlanPaymentSettings =
+        PlanPaymentSettings(
+            props.plans.paymentProvider
+                .trim()
+                .ifEmpty { null },
+            props.plans.returnUrl,
+            Duration.ofMinutes(props.payments.checkoutReuseMinutes),
+        )
+
+    @Bean
+    fun planPaymentParts(
+        checkouts: PlanCheckoutStore,
+        providers: PaymentProviders,
+        payments: JdbcPaymentRepository,
+        refunds: RefundProvider,
+        flags: FeatureFlags,
+    ): PlanPaymentParts = PlanPaymentParts(checkouts, providers, payments, refunds, flags)
+
+    @Bean
+    fun planPaymentService(
+        store: PlanPurchaseStore,
+        transactions: FirmTransactions,
+        parts: PlanPaymentParts,
+        settings: PlanPaymentSettings,
+        clock: Clock,
+    ): PlanPaymentService = PlanPaymentService(store, transactions, parts, settings, clock)
 
     @Bean
     fun planPurchaseStore(jdbc: JdbcClient): PlanPurchaseStore = JdbcPlanPurchaseRepository(jdbc)
@@ -136,7 +182,8 @@ class PlanPurchaseConfig {
         terms: PlanTerms,
         catalogue: PlanCatalogue,
         clock: Clock,
-    ): PlanPurchaseRules = PlanPurchaseRules(terms, catalogue, clock)
+        payments: PlanPaymentSettings,
+    ): PlanPurchaseRules = PlanPurchaseRules(terms, catalogue, clock, payments.provider)
 
     @Bean
     fun planPurchaseDtoMapper(): PlanPurchaseDtoMapper = PlanPurchaseDtoMapper()

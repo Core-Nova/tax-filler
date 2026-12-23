@@ -6,6 +6,7 @@ import bg.taxfiller.billing.model.FieldProblem
 import bg.taxfiller.billing.model.PlanCaller
 import bg.taxfiller.billing.model.PlanCatalogue
 import bg.taxfiller.billing.model.PlanOffer
+import bg.taxfiller.billing.model.PlanPayment
 import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseStore
@@ -38,7 +39,9 @@ import java.util.UUID
  * start before the withdrawal period ends, and a withdrawal within the period refunds the whole price. With both (and
  * only both: one alone is 400) the service starts at once, a withdrawal refunds the price less what was served
  * ([WithdrawalMath]), and the right ends once the service is performed in full. The price, currency and term come from
- * the [PlanCatalogue], never from the caller. A refund above 0 goes to the [RefundProvider] (today: recorded as owed).
+ * the [PlanCatalogue], never from the caller. A refund above 0 goes to the [RefundProvider]: through the provider the
+ * price was paid with (V31), else recorded as owed. While a provider takes plan payments a purchase is `due` until paid
+ * ([PlanPaymentService]); a withdrawal before it is paid refunds nothing (nothing was paid).
  */
 class PlanPurchaseService(
     private val store: PlanPurchaseStore,
@@ -89,7 +92,8 @@ class PlanPurchaseService(
             val now = parts.now()
             if (!WithdrawalMath.withinPeriod(now, purchase.withdrawalEndsAt)) throw WithdrawalPeriodOverException()
             if (parts.rightEnded(purchase, now)) throw WithdrawalRightEndedException()
-            val refund = parts.refund(purchase, now)
+            // V31: nothing comes back of a price not paid yet (an open checkout paid later is refunded in full then)
+            val refund = if (purchase.payment?.isPaid == false) BigDecimal.ZERO.setScale(2) else parts.refund(purchase, now)
             val withdrawal = PlanWithdrawal(statementVersion, now, caller.actor, refund, payBack(purchase, refund))
             store.withdraw(purchase.id, withdrawal)
             val withdrawn = purchase.copy(status = PlanPurchase.WITHDRAWN, withdrawal = withdrawal)
@@ -151,7 +155,8 @@ class PlanPurchaseService(
         refund: BigDecimal,
     ): PlanRefund? {
         if (refund.signum() <= 0) return null
-        return refunds.refund(RefundOrder(purchase.id, purchase.holderId, refund, purchase.currency))
+        val paid = purchase.payment?.takeIf { it.isPaid }
+        return refunds.refund(RefundOrder(purchase.id, purchase.holderId, refund, purchase.currency, paid?.provider, paid?.reference))
     }
 
     private companion object {
@@ -164,6 +169,8 @@ class PlanPurchaseRules(
     val terms: PlanTerms,
     private val catalogue: PlanCatalogue,
     private val clock: Clock,
+    /** V31: the provider plan payments go through (null: none, no payment is taken and purchases carry no payment). */
+    private val paymentProvider: String? = null,
 ) {
     fun now(): Instant = clock.instant()
 
@@ -222,6 +229,7 @@ class PlanPurchaseRules(
             earlyStart = earlyStart,
             purchasedBy = caller.actor,
             termsVersion = offer.termsVersion,
+            payment = paymentProvider?.let { PlanPayment(PlanPayment.DUE, it) },
         )
     }
 

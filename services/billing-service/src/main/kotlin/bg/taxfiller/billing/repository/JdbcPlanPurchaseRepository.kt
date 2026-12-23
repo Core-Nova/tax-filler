@@ -1,11 +1,13 @@
 package bg.taxfiller.billing.repository
 
 import bg.taxfiller.billing.model.EarlyStart
+import bg.taxfiller.billing.model.PlanPayment
 import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseStore
 import bg.taxfiller.billing.model.PlanRefund
 import bg.taxfiller.billing.model.PlanWithdrawal
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.math.BigDecimal
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
@@ -25,8 +27,8 @@ class JdbcPlanPurchaseRepository(
                 """
                 insert into plan_purchase (id, holder_id, idempotency_key, plan_key, price, term_days, currency, status, concluded_at,
                     withdrawal_ends_at, service_starts_at, early_start_request_version, early_start_requested_at,
-                    acknowledgement_version, acknowledged_at, purchased_by, terms_version)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    acknowledgement_version, acknowledged_at, purchased_by, terms_version, payment_status, payment_provider)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).params(
                 purchase.id,
@@ -46,6 +48,8 @@ class JdbcPlanPurchaseRepository(
                 early?.acknowledgedAt?.let(Timestamp::from),
                 purchase.purchasedBy,
                 purchase.termsVersion,
+                purchase.payment?.status,
+                purchase.payment?.provider,
             ).update()
     }
 
@@ -120,7 +124,7 @@ class JdbcPlanPurchaseRepository(
             .sql(
                 """
                 update plan_purchase set status = ?, withdrawal_statement_version = ?, withdrawn_at = ?, withdrawn_by = ?,
-                    refund_amount = ?, refund_status = ?
+                    refund_amount = ?, refund_status = ?, refund_paid_at = ?, refund_reference = ?, refund_settled_by = ?
                 where id = ? and status = ?
                 """.trimIndent(),
             ).params(
@@ -130,6 +134,9 @@ class JdbcPlanPurchaseRepository(
                 withdrawal.by,
                 withdrawal.refund,
                 withdrawal.refundState?.status,
+                withdrawal.refundState?.paidAt?.let(Timestamp::from),
+                withdrawal.refundState?.reference,
+                withdrawal.refundState?.settledBy,
                 id,
                 PlanPurchase.ACTIVE,
             ).update()
@@ -160,6 +167,33 @@ class JdbcPlanPurchaseRepository(
             .update()
     }
 
+    override fun markPaid(
+        id: UUID,
+        reference: String,
+        at: Instant,
+    ) {
+        jdbc
+            .sql("update plan_purchase set payment_status = 'paid', payment_ref = ?, paid_at = ? where id = ? and payment_status = 'due'")
+            .params(reference, Timestamp.from(at), id)
+            .update()
+    }
+
+    override fun refundLatePayment(
+        id: UUID,
+        amount: BigDecimal,
+        refund: PlanRefund,
+    ) {
+        jdbc
+            .sql(
+                """
+                update plan_purchase set refund_amount = ?, refund_status = ?, refund_paid_at = ?, refund_reference = ?,
+                    refund_settled_by = ?
+                where id = ? and status = 'withdrawn'
+                """.trimIndent(),
+            ).params(amount, refund.status, refund.paidAt?.let(Timestamp::from), refund.reference, refund.settledBy, id)
+            .update()
+    }
+
     private fun row(rs: ResultSet): PlanPurchase =
         PlanPurchase(
             id = rs.getObject("id", UUID::class.java),
@@ -178,7 +212,13 @@ class JdbcPlanPurchaseRepository(
             termsVersion = rs.getString("terms_version"),
             performedAt = instant(rs, "performed_at"),
             performedBy = rs.getString("performed_by"),
+            payment = payment(rs),
         )
+
+    private fun payment(rs: ResultSet): PlanPayment? {
+        val status = rs.getString("payment_status") ?: return null
+        return PlanPayment(status, rs.getString("payment_provider"), instant(rs, "paid_at"), rs.getString("payment_ref"))
+    }
 
     private fun earlyStart(rs: ResultSet): EarlyStart? {
         val requestedAt = instant(rs, "early_start_requested_at") ?: return null

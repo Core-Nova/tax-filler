@@ -3655,6 +3655,42 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases/{id}/checkout:
+    post:
+      tags: [plans]
+      operationId: checkoutPlanPurchase
+      summary: Start paying for a paid plan on the payment provider's page (V31)
+      description: |
+        billing-service `POST /v1/plan-purchases/{id}/checkout` with the caller's own token. While billing takes plan
+        payments through a provider, a purchase is `payment.status` `due`; this answers the provider's hosted page for its
+        price (`checkoutUrl`, `amount`) and the app sends the person there. Card data is typed only on the provider's page
+        and never passes the BFF. The provider sends the person back to the account page (`?payment=paid` or
+        `cancelled`); the purchase becomes `paid` through the provider's signed notice to billing, so the app reads
+        `GET /api/v1/plan-purchases` again. Billing's refusals keep their status and code: 409 `payment_not_due` (paid
+        already, withdrawn, or no payment taken for it), 404 `not_found` (no provider configured, another account's
+        purchase), 503 `provider_unavailable`. A malformed `id` is 404. Same flag and in-person rule as the list.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Where to pay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanCheckoutLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /api/v1/plan-purchases/{id}/withdrawal:
     post:
       tags: [plans]
@@ -3668,7 +3704,8 @@ paths:
         `withdrawal_period_over`; after an early start, once the service was performed in full: 409
         `withdrawal_right_ended` (V31); another account's purchase: 404 `not_found`; sending it again answers the first
         withdrawal. `withdrawal.refundStatus` (V31) says where paying the refund back stands (`owed`, `paid` with
-        `refundPaidAt`, `failed`). A malformed `id` is 404. Same flag and in-person rule as the list.
+        `refundPaidAt`, `failed`): a price paid through the payment provider is paid back through it at once; a purchase
+        withdrawn while its payment is still `due` refunds nothing. A malformed `id` is 404. Same flag and in-person rule as the list.
       security:
         - sessionCookie: []
         - bearer: []
@@ -6596,6 +6633,21 @@ components:
         withdrawal: { $ref: '#/components/schemas/PlanWithdrawal' }
         termsVersion: { type: string, description: "The version of the plan's terms the purchase was made under (absent on purchases before V31)" }
         performedAt: { type: string, format: date-time, description: 'When the service was performed in full, once that moment has come; with an early start the right of withdrawal ended then `[verify]`' }
+        payment: { $ref: '#/components/schemas/PlanPayment' }
+    PlanPayment:
+      type: object
+      description: Where paying for the purchase through the payment provider stands (V31); absent when billing takes no payment
+      required: [status]
+      properties:
+        status: { type: string, description: '`due` or `paid` (an open enum)', example: due }
+        paidAt: { type: string, format: date-time, description: When the provider reported it paid (with `status` `paid`) }
+    PlanCheckoutLink:
+      type: object
+      description: The payment provider's hosted page for a purchase's price (V31)
+      required: [checkoutUrl]
+      properties:
+        amount: { $ref: '#/components/schemas/PlanMoney' }
+        checkoutUrl: { type: string, format: uri, description: "The provider's page; the purchase turns paid through the provider's notice to billing" }
     PlanPurchaseList:
       type: object
       required: [items]
@@ -6619,6 +6671,7 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PlanOffer' }
+        takesPayment: { type: boolean, description: "V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded" }
     DataAccessPage:
       type: object
       required: [items, nextCursor]

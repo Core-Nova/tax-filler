@@ -5,8 +5,9 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { formatMoney } from '../../finish';
 import type { PlanPurchasesState } from '../hooks/usePlanPurchases';
+import type { PlanPaymentFlow } from '../hooks/usePlanPayment';
 import type { WithdrawalFlow } from '../hooks/useWithdrawal';
-import { type PlanPurchase, whenText } from '../model/plans';
+import { type PaymentReturn, type PlanPurchase, whenText } from '../model/plans';
 import { PurchaseRow } from './PurchaseRow';
 
 interface PlansViewProps {
@@ -15,6 +16,24 @@ interface PlansViewProps {
   onRetry: () => void;
   /** Opens the checkout; absent while no plan is on offer (or the person may not buy). */
   onChoose?: () => void;
+  /** V31: "Pay" on a purchase whose price is due. */
+  payment?: PlanPaymentFlow;
+  /** V31: the provider just sent the person back (`?payment=`). */
+  paymentReturn?: PaymentReturn;
+}
+
+/** V31: the way back from the provider's page: paid (the list shows it once billing has the notice) or left unpaid. */
+function PaymentReturnNotice({ value }: Readonly<{ value: PaymentReturn }>) {
+  const { t } = useI18n();
+  const colors = useColors();
+  const paid = value === 'paid';
+  return (
+    <View role="status" aria-live="polite">
+      <Text testID="plan-payment-return" color={paid ? colors.success : colors.textSecondary}>
+        {t(paid ? 'plans.payment.returnPaid' : 'plans.payment.returnCancelled')}
+      </Text>
+    </View>
+  );
 }
 
 /** After a withdrawal: the statement was received, when, that the e-mail is on its way, and the refund. */
@@ -37,7 +56,7 @@ function Received({ purchase }: Readonly<{ purchase: PlanPurchase }>) {
   );
 }
 
-function Body({ state, flow, onRetry }: Readonly<PlansViewProps>) {
+function Body({ state, flow, onRetry, payment }: Readonly<PlansViewProps>) {
   const { t } = useI18n();
   const colors = useColors();
   if (state.status === 'loading') {
@@ -59,7 +78,7 @@ function Body({ state, flow, onRetry }: Readonly<PlansViewProps>) {
     <>
       {flow.received ? <Received purchase={flow.received} /> : null}
       {state.items.map((p) => (
-        <PurchaseRow key={p.id} purchase={p} flow={flow} />
+        <PurchaseRow key={p.id} purchase={p} flow={flow} {...(payment ? { payment } : {})} />
       ))}
     </>
   );
@@ -76,6 +95,7 @@ export function PlansView(props: Readonly<PlansViewProps>) {
         {t('plans.title')}
       </Text>
       <Text>{t('plans.intro')}</Text>
+      {props.paymentReturn ? <PaymentReturnNotice value={props.paymentReturn} /> : null}
       <Body {...props} />
       {props.onChoose && props.state.status !== 'loading' ? (
         <SecondaryButton testID="plans-choose" label={t('plans.choose')} onPress={props.onChoose} />
