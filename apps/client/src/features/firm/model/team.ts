@@ -117,6 +117,14 @@ export function handoverOptions(rows: MemberRow[], memberId: string): MemberRow[
   return rows.filter((m) => m.active && m.id !== memberId);
 }
 
+/**
+ * The colleagues who may cover an absence: active and holding a role other than read-only, since a read-only member
+ * cannot take over tasks or the inbox (identity-service answers 400 `cover_read_only`, AF05).
+ */
+export function coverOptions(rows: MemberRow[]): MemberRow[] {
+  return rows.filter((m) => m.active && m.roles.some((r) => r !== 'read-only'));
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** What is wrong with an invitation, or null. */
@@ -161,9 +169,10 @@ export function absenceBody(form: {
   };
 }
 
-/** The text key of a refused team call: the last partner, an unknown handover, or the generic lines. */
+/** The text key of a refused team call: the last partner, a read-only cover, an unknown handover, or the generic lines. */
 export function teamProblemKey(problem: { status: number; code?: string | undefined }): string {
   if (problem.code === 'last_partner') return 'firm.team.lastPartner';
+  if (problem.code === 'cover_read_only') return 'firm.team.absence.coverReadOnly';
   if (problem.status === 403) return 'firm.guard.forbidden';
   if (problem.status === 409) return 'firm.team.conflict';
   if (problem.status === 400 || problem.status === 422) return 'firm.team.invalid';

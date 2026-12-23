@@ -84,6 +84,7 @@ export const firmFileMessages = {
     'firm.team.absence.memberMissing': 'Избери колега.',
     'firm.team.absence.datesInvalid': 'Датите са във вид ГГГГ-ММ-ДД, а краят не е преди началото.',
     'firm.team.absence.coverSame': 'Колегата не може да замества себе си.',
+    'firm.team.absence.coverReadOnly': 'Колега само с право на преглед не може да замества.',
     'firm.team.lastPartner': 'В кантората трябва да остане поне един съдружник.',
     'firm.team.conflict': 'Записът се промени. Презареди и опитай пак.',
     'firm.team.invalid': 'Данните не са приети. Провери ги.',
@@ -293,6 +294,7 @@ export const firmFileMessages = {
     'firm.team.absence.datesInvalid':
       'Dates look like YYYY-MM-DD and the end is not before the start.',
     'firm.team.absence.coverSame': 'A colleague cannot cover themselves.',
+    'firm.team.absence.coverReadOnly': 'A colleague who can only view cannot cover.',
     'firm.team.lastPartner': 'The firm must keep at least one partner.',
     'firm.team.conflict': 'The record changed. Reload and try again.',
     'firm.team.invalid': 'The data was not accepted. Check it.',

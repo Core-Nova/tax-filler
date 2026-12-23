@@ -41,6 +41,7 @@ import {
   absenceRows,
   awayNow,
   canManageMembers,
+  coverOptions,
   handoverOptions,
   inviteBody,
   inviteProblem,
@@ -133,8 +134,27 @@ describe('team model (AF03, AF05)', () => {
     expect(absenceBody({ ...form, coverId: 'm2' })).toMatchObject({ coverMembershipId: 'm2' });
   });
 
-  it('names the last partner refusal', () => {
+  it('offers as cover only active members with a role beyond read-only', () => {
+    const rows = memberRows(
+      [
+        member('m1', { name: 'Ana', roles: ['partner'] }),
+        member('m2', { name: 'Boris', roles: ['read-only'] }),
+        member('m3', { name: 'Vera', roles: ['read-only', 'assistant'] }),
+        member('m4', { name: 'Dora', roles: ['accountant'] }, 'inactive'),
+        member('m5', { name: 'Ivo' }),
+      ],
+      [],
+      '2026-12-12',
+      (n) => `Colleague ${String(n)}`,
+    );
+    expect(coverOptions(rows).map((r) => r.id)).toEqual(['m1', 'm3']);
+  });
+
+  it('names the last partner and read-only cover refusals', () => {
     expect(teamProblemKey({ status: 409, code: 'last_partner' })).toBe('firm.team.lastPartner');
+    expect(teamProblemKey({ status: 400, code: 'cover_read_only' })).toBe(
+      'firm.team.absence.coverReadOnly',
+    );
     expect(teamProblemKey({ status: 403 })).toBe('firm.guard.forbidden');
     expect(teamProblemKey({ status: 422 })).toBe('firm.team.invalid');
   });

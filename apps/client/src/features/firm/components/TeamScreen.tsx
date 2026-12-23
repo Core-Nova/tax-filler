@@ -25,6 +25,7 @@ import {
   absenceProblem,
   absenceRows,
   canManageMembers,
+  coverOptions,
   handoverOptions,
   inviteBody,
   inviteProblem,
@@ -184,6 +185,7 @@ function AbsenceForm({
   const [shown, setShown] = useState(false);
   const problem = shown ? absenceProblem(form) : null;
   const people = rows.filter((m) => m.active).map((m) => ({ value: m.id, label: m.name }));
+  const covers = coverOptions(rows).map((m) => ({ value: m.id, label: m.name }));
   return (
     <View style={{ gap: space.sm }} testID="absence-form">
       <Caption text={copyOf('firm.team.absence.member')} />
@@ -211,7 +213,7 @@ function AbsenceForm({
       <Caption text={copyOf('firm.team.absence.cover')} />
       <ChoiceRow
         id="absence-cover"
-        choices={people}
+        choices={covers}
         value={form.coverId}
         onChange={(coverId) => setForm({ ...form, coverId })}
         none={copyOf('firm.team.absence.noCover')}

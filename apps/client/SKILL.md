@@ -129,7 +129,7 @@ width, one column on the phone. The client never sorts (`model/todos.ts` `homePa
 your message." in Bulgarian or English; `awayLine` takes first names when a screen has them
 (`portal.away.both` "Георги отсъства до 10.12. Даниела отговаря") but no service gives member names yet, so today only the
 generic lines show. The absence form itself is in the Team screen (AX04). Copy `firm.handBack.*` (`firmWorkMessages.ts`),
-`portal.away.*` (`portalMessages.ts`). A read-only member cannot be named as cover (identity-service, 400 `cover_read_only`). Tests: `absenceCover.test.tsx`.
+`portal.away.*` (`portalMessages.ts`). A read-only member cannot be named as cover: identity-service answers 400 `cover_read_only`, and the Team screen's cover choices (`coverOptions` in `model/team.ts`) offer only active members with a role beyond read-only; the refusal has its own line `firm.team.absence.coverReadOnly`. Tests: `absenceCover.test.tsx`.
 
 ## Inbox deep links (`?client=`, `?thread=`; AX12 follow-up)
 

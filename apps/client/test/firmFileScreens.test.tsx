@@ -179,6 +179,21 @@ describe('Team (AF03, AF05)', () => {
   });
 });
 
+describe('Team cover choices (AF05)', () => {
+  it('does not offer a read-only colleague as cover, but lets them be the one away', async () => {
+    const dora = record({
+      id: 'm4',
+      data: { userId: 'u4', displayName: 'Dora', roles: ['read-only'] },
+      status: status('active'),
+    });
+    renderFirm(<TeamScreen onOpen={vi.fn()} />, lists({ members: [ana, boris, dora] }), manager);
+    await waitFor(() => dom.getByTestId('absence-form'));
+    expect(dom.getByTestId('absence-member-m4')).toBeTruthy();
+    expect(dom.queryByTestId('absence-cover-m4')).toBeNull();
+    expect(dom.getByTestId('absence-cover-m2')).toBeTruthy();
+  });
+});
+
 describe('Powers of attorney and KEP (AF33)', () => {
   const poa = record({
     id: 'p1',
