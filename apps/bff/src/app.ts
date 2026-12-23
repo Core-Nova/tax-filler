@@ -21,6 +21,7 @@ import { registerAnalyticsRoutes } from './routes/analytics.js';
 import { registerApprovalLinkRoutes } from './routes/approvalLinks.js';
 import { registerBootstrapRoute } from './routes/bootstrap.js';
 import { registerCalendarLinkRoute } from './routes/calendar.js';
+import { registerEmailUnsubscribeRoutes } from './routes/emailUnsubscribe.js';
 import { registerCaseDocumentRoutes } from './routes/caseDocumentRoutes.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
 import { registerCaseRoutes } from './routes/caseRoutes.js';
@@ -117,6 +118,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.firm) registerFirmRoutes(app, deps.firm);
   if (deps.firm) registerCalendarLinkRoute(app, deps.firm.records);
   if (deps.notifications) registerAccountNotificationRoutes(app, deps.notifications);
+  if (deps.notifications) registerEmailUnsubscribeRoutes(app, deps.notifications);
   if (deps.firmInvite) registerFirmInviteRoutes(app, deps.firmInvite, renewSession);
   if (deps.portalInvite) registerPortalInviteRoutes(app, deps.portalInvite, renewSession);
   if (deps.workspaces) registerWorkspaceRoutes(app, deps.workspaces, renewSession);

@@ -2752,6 +2752,11 @@ components:
           required: [status, reason]
           properties:
             status: { type: string, enum: [failed, unknown, rejected] }
+            templateSetVersion:
+              type: string
+              description: >-
+                Template set the scan ran with (TP05, additive, schema version unchanged): set by the scan worker, as on
+                document.extracted; absent for a file refused at upload, which was never scanned
             reason:
               type: string
               description: >-

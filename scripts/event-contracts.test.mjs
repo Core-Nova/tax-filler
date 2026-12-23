@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 import {
   checkEventContracts,
   createEventValidator,
@@ -35,6 +37,20 @@ const good = {
 
 test('the real catalogue has a schema every sample payload satisfies', () => {
   assert.deepEqual(checkEventContracts(ROOT), []);
+});
+
+// TP05: services that publish nothing but access decisions (audit-service records its own without a bus;
+// insights-service and tax-engine write audit.decision.v1 through libs/messaging) build the record with the shared
+// builders, and each builder's own test checks it produces `expect.record` of every case below. Validating those
+// records against the catalogue is the producer test of audit.decision.v1 for every language at once.
+test('every shared decision record example satisfies audit.decision.v1', () => {
+  const file = join(ROOT, 'contracts/permissions/decision-records.yaml');
+  const { cases } = parse(readFileSync(file, 'utf8'));
+  const validator = createEventValidator(loadCatalogue(ROOT));
+  assert.ok(cases.length > 10);
+  for (const { name, expect } of cases) {
+    assert.deepEqual(validator.validate('audit.decision.v1', expect.record), [], name);
+  }
 });
 
 test('every channel of the real catalogue resolves to a payload schema', () => {

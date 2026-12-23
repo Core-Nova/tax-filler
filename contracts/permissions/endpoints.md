@@ -446,6 +446,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/cases/{id}/approval-link` | `client.invite`; decided by identity-service on the own token: a member of the solo workspace (`owner`, `preparer`) | not compared |
 | GET | `/api/v1/cases/{id}/approval-links` | `workspace.read`; decided by identity-service on the own token | not compared |
 | POST | `/api/v1/calendar/rsvp` | none (anonymous: relays to work-service, where the signed link token mailed to the invited person is the proof) | not compared |
+| POST | `/api/v1/email/unsubscribe/view` | none (anonymous: relays to notification-service, where the signed unsubscribe token naming account and category is the proof) | not compared |
+| POST | `/api/v1/email/unsubscribe` | none (anonymous: relays to notification-service, where the signed unsubscribe token naming account and category is the proof) | not compared |
 | POST | `/api/v1/approval-links/open` | none (anonymous: relays to identity-service, where the mailed link token is the proof) | not compared |
 | POST | `/api/v1/approval-links/code` | none (anonymous: the link token is the proof; the code goes only to the client's own address) | not compared |
 | POST | `/api/v1/approval-links/verify` | none (anonymous: the link token and the mailed code are the two proofs) | not compared |

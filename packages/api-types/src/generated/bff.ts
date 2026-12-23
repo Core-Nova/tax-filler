@@ -3233,6 +3233,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email/unsubscribe/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an e-mail unsubscribe link is for, changes nothing (U11, public)
+         * @description The web page `/email/unsubscribe?token=...` sends the signed token from the mailed link in this body (not in an
+         *     address, so it stays out of logs). No session, no CSRF token, rate limited per address (30 per 5 minutes, 429
+         *     `rate_limited` with `Retry-After`). Relayed to notification-service `GET /v1/email/unsubscribe/{token}`: 400
+         *     `invalid_token` (damaged, forged, expired, or a category that cannot be unsubscribed from), 404 while the flag
+         *     `notifications.email_unsubscribe` is off; no answer is 502.
+         */
+        post: operations["viewEmailUnsubscribeLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the e-mails of an unsubscribe link's category (U11, public)
+         * @description Sent when the person presses the button on `/email/unsubscribe?token=...`; relayed to notification-service
+         *     `POST /v1/email/unsubscribe/{token}` (idempotent: a repeat answers the same). Security and service mail is never
+         *     affected. No session, no CSRF token, same limit and errors as the view.
+         */
+        post: operations["confirmEmailUnsubscribeLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-links/open": {
         parameters: {
             query?: never;
@@ -4493,6 +4539,17 @@ export interface components {
                 category: string;
                 enabled: boolean;
             }[];
+        };
+        EmailUnsubscribeLink: {
+            /** @description The signed token of the unsubscribe link in the mail (base64url parts joined by a dot) */
+            token: string;
+        };
+        /** @description Names the category only, never the account or an address. */
+        EmailUnsubscribe: {
+            /** @enum {string} */
+            category: "reminders" | "digest";
+            /** @description Whether the account still gets this category */
+            subscribed: boolean;
         };
         AccountPhoneStatus: {
             /** @description E.164; null when the account has none */
@@ -11817,6 +11874,62 @@ export interface operations {
             409: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+        };
+    };
+    viewEmailUnsubscribeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailUnsubscribeLink"];
+            };
+        };
+        responses: {
+            /** @description The category of the link and whether the account still gets it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailUnsubscribe"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    confirmEmailUnsubscribeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailUnsubscribeLink"];
+            };
+        };
+        responses: {
+            /** @description Unsubscribed (also when it already was) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailUnsubscribe"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
         };
     };
     openApprovalLinkPage: {

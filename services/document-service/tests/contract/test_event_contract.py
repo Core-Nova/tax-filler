@@ -24,9 +24,9 @@ CATALOGUE = Path(__file__).resolve().parents[4] / "contracts" / "asyncapi" / "ev
 DOC_ID = "3f2b8c1e-5d4a-4b7e-9a10-0c1d2e3f4a5b"
 
 
-# Known gap, to be closed in contracts/asyncapi/events.yaml (DocumentFailed does not declare the
-# field the worker puts on every document event); listed here so the test does not hide new ones.
-KNOWN_UNDECLARED = {("document.failed", "templateSetVersion")}
+# Fields a source sends that its schema does not declare yet: none (keep it empty, close gaps in
+# contracts/asyncapi/events.yaml instead).
+KNOWN_UNDECLARED: set[tuple[str, str]] = set()
 
 
 def _catalogue() -> dict[str, Any]:

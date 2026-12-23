@@ -893,7 +893,11 @@ E-mail preferences (U11): the account screen has an "Имейл" / "E-mail" sect
 `GET|PUT /api/v1/notifications/email-preferences`: one button-switch per optional category (reminders, daily summary; state in the
 label), security and service mail shown as fixed with the reason; a change is saved at once and confirmed through `useAnnounce`
 (live region). The flag `notifications.email_unsubscribe` is server-side only (`client: false`), so the section hides itself when the
-BFF answers 404 (or 403). No landing page in the app: the one-click unsubscribe link is served by notification-service. Copy in
+BFF answers 404 (or 403). The one-click link of the `List-Unsubscribe` header is served by notification-service; the page for a link
+opened in a browser is `/email/unsubscribe?token=` (`features/emailLink/UnsubscribeScreen.tsx`, public, no account): it names the category
+on opening (changes nothing, so a mail scanner stops nothing), stops it on the button, says when it is already off, that security and
+service mail always comes, and why a link fails (`invalid_token`, 404 as "not switched on yet"); no referrer leaves the page. Copy in
+`i18n/emailUnsubscribeMessages.ts`; tests in `test/emailUnsubscribe.test.tsx`. Copy of the section in
 `i18n/notificationMessages.ts` (`emailPrefs.*`); tests in `test/account.test.tsx`.
 
 Phone and texts (AF21, flag `identity.phone_number`, off by default): route `/account/phone` (its own file `app/account/phone.tsx`, so it is its own chunk;

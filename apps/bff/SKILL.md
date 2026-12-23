@@ -919,8 +919,15 @@ added when the list does not answer or lacks the line: the file then goes to sor
 notification-service `/v1/email-preferences` with the caller's own token; the body is `{settings: [{category, enabled}]}` (1 to 8,
 strict zod in `schemas/emailPreferences.ts`, a malformed one is 400 before the service). The service's 404 (flag
 `notifications.email_unsubscribe` off, a server-side flag the client never sees) and its 400 `setting_locked`/`unknown_category` are relayed
-unchanged. The one-click unsubscribe link is served by notification-service itself (`/v1/email/unsubscribe/{token}`), not by the BFF.
+unchanged. The one-click unsubscribe link of the `List-Unsubscribe` header is served by notification-service itself (`/v1/email/unsubscribe/{token}`, Kong route `email-unsubscribe`).
 Tests: `test/notificationsAccount.test.ts`, `test/contract/emailPreferencesContract.test.ts`.
+
+**Unsubscribe page (U11, `routes/emailUnsubscribe.ts`).** The app's page `/email/unsubscribe?token=` calls `POST /api/v1/email/unsubscribe/view`
+(names the category, changes nothing; upstream `GET /v1/email/unsubscribe/{token}`) and `POST /api/v1/email/unsubscribe` (stops it; upstream
+`POST`). Anonymous like `/calendar/rsvp`: no session, no CSRF token (`ANONYMOUS_POSTS`), no token upstream; the token travels in the body
+(strict zod, `^[A-Za-z0-9_.-]{1,256}$`, so it is safe as a path segment), 30 tries per 5 minutes per address (429 with `Retry-After`). The
+service's 400 `invalid_token` and 404 (flag off) are relayed, no answer is 502. Tests: `test/emailUnsubscribe.test.ts` (answers checked
+against bff.yaml).
 
 **Text settings (AF21).** `GET|PUT /api/v1/notifications/preferences/texts` (person routes only) pass to notification-service
 `/v1/notifications/preferences/texts` with the caller's own token; the body is strict `{viberOptIn?, stopped?}` with at least one (zod in

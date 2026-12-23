@@ -30,6 +30,7 @@ export const SENSITIVE_SEGMENTS = [
 export const OPEN_SEGMENTS = [
   'account-deleted',
   'auth',
+  'email', // the unsubscribe link page (U11): a mail category only, no personal data
   'forgot-password',
   'help', // public guidance
   'legal', // terms and privacy text

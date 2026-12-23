@@ -4918,6 +4918,62 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
+  /api/v1/email/unsubscribe/view:
+    post:
+      tags: [notifications]
+      operationId: viewEmailUnsubscribeLink
+      summary: What an e-mail unsubscribe link is for, changes nothing (U11, public)
+      description: |
+        The web page `/email/unsubscribe?token=...` sends the signed token from the mailed link in this body (not in an
+        address, so it stays out of logs). No session, no CSRF token, rate limited per address (30 per 5 minutes, 429
+        `rate_limited` with `Retry-After`). Relayed to notification-service `GET /v1/email/unsubscribe/{token}`: 400
+        `invalid_token` (damaged, forged, expired, or a category that cannot be unsubscribed from), 404 while the flag
+        `notifications.email_unsubscribe` is off; no answer is 502.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays to notification-service, where the signed unsubscribe token naming account and category is the proof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailUnsubscribeLink' }
+      responses:
+        '200':
+          description: The category of the link and whether the account still gets it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailUnsubscribe' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/email/unsubscribe:
+    post:
+      tags: [notifications]
+      operationId: confirmEmailUnsubscribeLink
+      summary: Stop the e-mails of an unsubscribe link's category (U11, public)
+      description: |
+        Sent when the person presses the button on `/email/unsubscribe?token=...`; relayed to notification-service
+        `POST /v1/email/unsubscribe/{token}` (idempotent: a repeat answers the same). Security and service mail is never
+        affected. No session, no CSRF token, same limit and errors as the view.
+      security: []
+      x-permission: none
+      x-permission-reason: 'anonymous: relays to notification-service, where the signed unsubscribe token naming account and category is the proof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailUnsubscribeLink' }
+      responses:
+        '200':
+          description: Unsubscribed (also when it already was)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailUnsubscribe' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/approval-links/open:
     post:
       tags: [cases]
@@ -6594,6 +6650,22 @@ components:
             properties:
               category: { type: string }
               enabled: { type: boolean }
+    EmailUnsubscribeLink:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          pattern: '^[A-Za-z0-9_.-]{1,256}$'
+          description: The signed token of the unsubscribe link in the mail (base64url parts joined by a dot)
+    EmailUnsubscribe:
+      type: object
+      description: Names the category only, never the account or an address.
+      required: [category, subscribed]
+      properties:
+        category: { type: string, enum: [reminders, digest] }
+        subscribed: { type: boolean, description: Whether the account still gets this category }
     AccountPhoneStatus:
       type: object
       required: [number, verified, verifiedAt, codeExpiresAt]

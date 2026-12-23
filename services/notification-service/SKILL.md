@@ -481,7 +481,9 @@ enabled)`; an absent row is on. Security and transactional answer 400 `setting_l
   expired token, or one for a category that is not optional: 400 `invalid_token`.
 - A message of an unsubscribed category is recorded `unsubscribed` and not sent. The catalogue path has its own per-key preferences
   and carries no unsubscribe header yet.
-- No client screen and no link in the template footer yet.
+- The app's page for a link opened in a browser is `/email/unsubscribe?token=` (client `UnsubscribeScreen`, through the BFF's anonymous
+  `POST /api/v1/email/unsubscribe/view` and `/api/v1/email/unsubscribe`, which call the two routes above without a token). No link in the
+  template footer yet (it would point at that page).
 
 ## E-mail in production (U14)
 

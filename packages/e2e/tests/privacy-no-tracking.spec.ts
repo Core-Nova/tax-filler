@@ -57,7 +57,7 @@ const NOT_FOUND_PAGE = '/no-such-page-v10';
 /**
  * Signed-in taxpayer pages reached by navigation. Not covered, each needs a state this walk does not build:
  * /documents/[id] and /documents/camera (an upload, a device camera), /finish and /prepared (an approved return),
- * /approval, /approve/*, /claim, /join-firm, /join-portal, /calendar/respond (one-time links from a mail),
+ * /approval, /approve/*, /claim, /join-firm, /join-portal, /calendar/respond, /email/unsubscribe (links from a mail),
  * /account-deleted (after deleting an account), /update-app and /updated-terms (forced states), /auth/* (callbacks),
  * /accountant/* (the accountant's own mode).
  */

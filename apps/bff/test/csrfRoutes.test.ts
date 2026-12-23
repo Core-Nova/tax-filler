@@ -37,6 +37,10 @@ const NO_CSRF: Record<string, string> = {
   'POST /api/v1/estimate': 'anonymous estimate: no session, nothing stored',
   'POST /api/v1/calendar/rsvp':
     'anonymous: the signed link token of a meeting invitation is the proof',
+  'POST /api/v1/email/unsubscribe/view':
+    'U11: anonymous, changes nothing; the signed unsubscribe token is the proof',
+  'POST /api/v1/email/unsubscribe':
+    'U11: anonymous; the signed unsubscribe token naming account and category is the proof',
   'POST /api/analytics/view':
     'OP03: counts a screen by its template, signed in or out; changes nothing else',
   'POST /api/v1/firms/:slug/sign-up':

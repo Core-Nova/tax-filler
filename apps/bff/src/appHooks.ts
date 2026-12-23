@@ -38,6 +38,9 @@ const ANONYMOUS_POSTS = new Set([
   '/api/v1/estimate',
   // AF16: the answer link of a meeting invitation; the signed token in the body is the proof
   '/api/v1/calendar/rsvp',
+  // U11: the page of the unsubscribe link in e-mail; the signed token in the body is the proof
+  '/api/v1/email/unsubscribe/view',
+  '/api/v1/email/unsubscribe',
   // OP03: a page view by route template, signed in or out; it changes nothing but a counter
   '/api/analytics/view',
 ]);
