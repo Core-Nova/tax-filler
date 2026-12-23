@@ -6,6 +6,7 @@ import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -15,9 +16,15 @@ import java.util.UUID
 
 /** `GET /v1/audit/firm` of audit-service (`listFirmAccess`). */
 interface ListFirmAccessEndpoint {
+    @Suppress("LongParameterList") // the contract has this many parameters
     @GetMapping("/audit/firm")
     fun listFirmAccess(
         @RequestParam("clientId", required = false) clientId: UUID?,
+        @RequestParam("actorId", required = false) actorId: String?,
+        @RequestParam("permission", required = false) permission: String?,
+        @RequestParam("result", required = false) result: String?,
+        @RequestParam("from", required = false) from: Instant?,
+        @RequestParam("to", required = false) to: Instant?,
         @RequestParam("cursor", required = false) cursor: String?,
         @RequestParam("limit", required = false) limit: Int?,
     ): AccessPage
