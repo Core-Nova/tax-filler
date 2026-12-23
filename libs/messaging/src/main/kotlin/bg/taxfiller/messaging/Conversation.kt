@@ -22,6 +22,9 @@ object ConversationEvents {
     /** AF15: a member wrote in a client's chat (the portal's live chat refreshes; the firm's other screens too). */
     const val MESSAGE_SENT = "conversation.message.sent.v1"
 
+    /** AF26: a member answered a thread in chat or by e-mail (insights-service's reply-times report). */
+    const val REPLY_SENT = "conversation.reply.sent.v1"
+
     /** AF15: a member or a portal contact read a client's chat up to now (the other side's "seen" line). */
     const val CHAT_READ = "conversation.chat.read.v1"
 
@@ -102,6 +105,23 @@ data class MessageSent(
     val messageId: UUID,
     val threadId: UUID,
     val clientId: UUID,
+    val channel: String,
+)
+
+/**
+ * Payload of `conversation.reply.sent.v1` (AF26): member [authorId] answered thread [threadId] on [channel] (`chat` or
+ * `email`); [clientId] is left out while the thread is filed to no client group. Ids and codes only, never the text.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class ReplySent(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val messageId: UUID,
+    val threadId: UUID,
+    val clientId: UUID?,
+    val authorId: String,
     val channel: String,
 )
 

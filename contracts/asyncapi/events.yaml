@@ -588,6 +588,12 @@ channels:
       A member wrote in a client group's chat (AF15, flag `firm.live_chat`); ids and the channel only, never the text. Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMessageSent' }
+  conversationReplySent:
+    address: conversation.reply.sent.v1
+    description: |
+      A member answered a thread: a chat message to a client group or an e-mail sent from a thread (AF26), whatever the flags of live chat or the inbox tools. Ids, the channel and the author only, never the text or a recipient. Published by conversation-service through its outbox; consumed by insights-service (the reply-times report: from a client's message to the firm's first reply). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ConversationReplySent' }
   conversationChatRead:
     address: conversation.chat.read.v1
     description: |
@@ -1752,7 +1758,15 @@ operations:
   insights-service_receiveConversationMessageReceived:
     action: receive
     channel: { $ref: '#/channels/conversationMessageReceived' }
-    title: insights-service consumes conversation.message.received.v1 (design, AX01, not built; durable `insights-conversation-message-received`)
+    title: insights-service consumes conversation.message.received.v1 (AF26, reply-times report; durable `insights-conversation-message-received`)
+  conversation-service_publishConversationReplySent:
+    action: send
+    channel: { $ref: '#/channels/conversationReplySent' }
+    title: conversation-service publishes conversation.reply.sent.v1 (AF26, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveConversationReplySent:
+    action: receive
+    channel: { $ref: '#/channels/conversationReplySent' }
+    title: insights-service consumes conversation.reply.sent.v1 (AF26, reply-times report; durable `insights-conversation-reply-sent`)
   conversation-service_publishConversationMentionCreated:
     action: send
     channel: { $ref: '#/channels/conversationMentionCreated' }
@@ -2545,6 +2559,11 @@ components:
       name: conversation.message.sent.v1
       summary: "A member wrote in a client group's chat (AF15, flag `firm.live_chat`); ids and the channel only, never the text. Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams."
       payload: { $ref: '#/components/schemas/ConversationMessageSent' }
+    ConversationReplySent:
+      x-schema-version: 1
+      name: conversation.reply.sent.v1
+      summary: "A member answered a thread in chat or by e-mail (AF26); ids, the channel and the author only, never the text. Published by conversation-service through its outbox; insights-service pairs it with `conversation.message.received.v1` for the reply-times report."
+      payload: { $ref: '#/components/schemas/ConversationReplySent' }
     ConversationChatRead:
       x-schema-version: 1
       name: conversation.chat.read.v1
@@ -3674,6 +3693,21 @@ components:
         threadId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         channel: { type: string, enum: [chat], description: Channel code }
+    ConversationReplySent:
+      type: object
+      description: "A member answered a thread in chat or by e-mail (AF26); ids, the channel and the author only, never the text. Published by conversation-service through its outbox; insights-service pairs it with `conversation.message.received.v1` for the reply-times report."
+      required: [eventId, occurredAt, firmId, messageId, threadId, authorId, channel]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time, description: When the reply was sent }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler (a scheduled e-mail)' }
+        messageId: { type: string, format: uuid }
+        threadId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: The thread's client group; left out while the thread is filed to none }
+        authorId: { type: string, description: 'The member who wrote the reply (account id); for a scheduled e-mail, its author' }
+        channel: { type: string, enum: [chat, email], description: Channel code }
     ConversationChatRead:
       type: object
       description: "A member or a portal contact read a client group's chat up to `readAt` (AF15, flag `firm.live_chat`); `readerKind` is the side (`member` or `contact`). Published by conversation-service through its outbox; the BFF turns it into `chat.changed` on the firm and portal event streams (the other side's \"seen\")."

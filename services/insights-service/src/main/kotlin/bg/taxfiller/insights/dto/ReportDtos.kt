@@ -158,6 +158,15 @@ data class ResponseTimeRowDto(
     val waiting: Int,
 )
 
+/** Contract `ReplyTimeRow` (AF26): hours with two places. */
+data class ReplyTimeRowDto(
+    val memberId: String,
+    val weekStart: LocalDate,
+    val replies: Int,
+    val medianHours: String,
+    val p90Hours: String,
+)
+
 /** Contract `SatisfactionRow`: `memberId` in the by-member report, `clientId` in the by-client one; `average` is 1 to 5, two places. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class SatisfactionRowDto(

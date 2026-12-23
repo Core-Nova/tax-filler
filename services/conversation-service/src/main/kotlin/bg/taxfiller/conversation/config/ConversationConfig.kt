@@ -70,6 +70,7 @@ import bg.taxfiller.conversation.service.InboxToolsService
 import bg.taxfiller.conversation.service.LiveChatHooks
 import bg.taxfiller.conversation.service.MailDelivery
 import bg.taxfiller.conversation.service.MailRules
+import bg.taxfiller.conversation.service.MailSendHooks
 import bg.taxfiller.conversation.service.MailSendParts
 import bg.taxfiller.conversation.service.MailSendService
 import bg.taxfiller.conversation.service.MailSendStores
@@ -244,8 +245,14 @@ class ConversationConfig {
         counters: ThreadCounters,
         stores: MailSendStores,
         json: ObjectMapper,
+        hooks: MailSendHooks,
+    ): MailSendParts = MailSendParts(delivery, counters, stores, json, hooks)
+
+    @Bean
+    fun mailSendHooks(
         inbox: InboxHooks,
-    ): MailSendParts = MailSendParts(delivery, counters, stores, json, inbox)
+        events: ConversationEventRecorder,
+    ): MailSendHooks = MailSendHooks(inbox, events)
 
     @Bean
     fun mailSendStores(

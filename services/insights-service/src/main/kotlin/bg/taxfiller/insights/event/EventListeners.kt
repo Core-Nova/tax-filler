@@ -9,6 +9,7 @@ import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
 import bg.taxfiller.insights.model.MeetingSnapshot
+import bg.taxfiller.insights.model.MessageSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -37,8 +38,10 @@ import bg.taxfiller.messaging.MemberAbsenceRemoved
 import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
+import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.PoaExpiring
 import bg.taxfiller.messaging.PortalAccessChanged
+import bg.taxfiller.messaging.ReplySent
 import bg.taxfiller.messaging.RequestCompleted
 import bg.taxfiller.messaging.RequestSent
 import bg.taxfiller.messaging.SearchDocChanged
@@ -368,7 +371,8 @@ class BillingEventsListener(
 
 /**
  * conversation-service's triage events (AX12): a new item (unassigned, `new`) and every change of its status,
- * assignee or client group, into the day's items (kind `triage`, member = the assignee).
+ * assignee or client group, into the day's items (kind `triage`, member = the assignee). AF26: a client's message that
+ * arrived and a member's reply, for the reply-times report.
  */
 class ConversationEventsListener(
     private val facts: FactProjectionService,
@@ -385,6 +389,22 @@ class ConversationEventsListener(
         val rated = json.readValue(event.data, FeedbackRated::class.java)
         facts.feedback(
             FeedbackSnapshot(rated.firmId, rated.feedbackId, rated.clientId, rated.memberId, rated.kind, rated.score, rated.occurredAt),
+        )
+    }
+
+    /** `conversation.message.received.v1` (AF26): a client's message, by e-mail or in the chat. */
+    fun onMessageReceived(event: Event) {
+        val message = json.readValue(event.data, MessageReceived::class.java)
+        facts.message(
+            MessageSnapshot(message.firmId, message.messageId, message.threadId, message.clientId, false, null, message.occurredAt),
+        )
+    }
+
+    /** `conversation.reply.sent.v1` (AF26): a member answered the thread. */
+    fun onReplySent(event: Event) {
+        val reply = json.readValue(event.data, ReplySent::class.java)
+        facts.message(
+            MessageSnapshot(reply.firmId, reply.messageId, reply.threadId, reply.clientId, true, reply.authorId, reply.occurredAt),
         )
     }
 

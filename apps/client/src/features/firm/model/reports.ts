@@ -9,6 +9,7 @@ export const REPORTS = [
   'deadlines-upcoming',
   'documents-waiting',
   'response-times',
+  'reply-times',
   'satisfaction-by-member',
   'satisfaction-by-client',
   'deadlines',
@@ -58,6 +59,7 @@ const BY_MEMBER: ReportName[] = [
   'overdue-work',
   'deadlines-upcoming',
   'response-times',
+  'reply-times',
   'satisfaction-by-member',
   'satisfaction-by-client',
 ];
@@ -73,6 +75,7 @@ const MEMBER_ROWS: ReportName[] = [
   'deadlines',
   'overdue-work',
   'response-times',
+  'reply-times',
   'satisfaction-by-member',
   'satisfaction-by-client',
 ];
@@ -124,6 +127,14 @@ export const COLUMNS: Record<ReportName, Column[]> = {
     { key: 'averageHours', kind: 'hours' },
     { key: 'medianHours', kind: 'hours' },
     { key: 'waiting', kind: 'number' },
+  ],
+  /** AF26: per member and week, first replies after a client's message (behind `firm.reports`). */
+  'reply-times': [
+    { key: 'memberId', kind: 'member' },
+    { key: 'weekStart', kind: 'date' },
+    { key: 'replies', kind: 'number' },
+    { key: 'medianHours', kind: 'hours' },
+    { key: 'p90Hours', kind: 'hours' },
   ],
   'satisfaction-by-member': [
     { key: 'memberId', kind: 'member' },

@@ -14,7 +14,9 @@ import org.springframework.test.context.DynamicPropertySource
 import java.util.Locale
 
 /** AX03: the API audit-service serves (springdoc, on the test classpath only) matches contracts/openapi/audit.yaml. */
-@SpringBootTest(properties = ["taxfiller.audit.nats.enabled=false", "taxfiller.audit.jobs.enabled=false"])
+@SpringBootTest(
+    properties = ["taxfiller.audit.nats.enabled=false", "taxfiller.audit.jobs.enabled=false", "springdoc.default-flat-param-object=true"],
+)
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {

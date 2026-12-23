@@ -9,11 +9,22 @@ import bg.taxfiller.audit.model.TaxpayerView
 import bg.taxfiller.audit.repository.AccessExclusion
 import bg.taxfiller.audit.repository.AccessQuery
 import bg.taxfiller.audit.repository.DecisionAccessReader
+import bg.taxfiller.audit.repository.FirmAccessFilters
 import bg.taxfiller.audit.repository.FirmAccessQuery
 import bg.taxfiller.audit.repository.StaffActionQuery
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
+import java.time.Instant
 import java.util.UUID
+
+/** AF04: the firm log's filters as the caller typed them (all optional). */
+data class FirmFilterRequest(
+    val actorId: String? = null,
+    val permission: String? = null,
+    val result: String? = null,
+    val from: String? = null,
+    val to: String? = null,
+)
 
 /** The page asked for: the opaque cursor and the size, as the caller typed them. */
 data class PageRequest(
@@ -30,7 +41,7 @@ data class PageRequest(
  * A firm's access log (AX11): every record about the firm's records (`firmId` = the caller's active firm), by members,
  * portal contacts, staff and services, refusals included, newest first. The check (`audit.read.firm` on the active
  * firm, partners only) runs before this. AF28: optionally only the records of one client group (`clientId`), "who opened
- * which client".
+ * which client". AF04: and by who acted, the permission, the result and a time range.
  */
 class AccessHistoryService(
     private val reader: DecisionAccessReader,
@@ -51,12 +62,38 @@ class AccessHistoryService(
         firmId: String,
         page: PageRequest,
         clientId: String? = null,
+        filters: FirmFilterRequest = FirmFilterRequest(),
     ): AccessPage {
         val size = limitOf(page.limit)
         val after = cursorOf(page.cursor)
         val client = clientId?.let(::clientOf)
-        val query = FirmAccessQuery(firmId, after?.time, after?.decisionId?.let(UUID::fromString), size + 1, client)
+        val query = FirmAccessQuery(firmId, after?.time, after?.decisionId?.let(UUID::fromString), size + 1, client, filtersOf(filters))
         return pageOf(reader.inFirm(query), size)
+    }
+
+    /**
+     * AF04: the firm log's filters as typed: an actor id and a permission key are matched as typed (at most 100
+     * characters, else 400 `invalid_filter`), the result is `allow` or `deny` (`invalid_result`), and the times are
+     * ISO-8601 instants with `to` after `from` (`invalid_period`).
+     */
+    private fun filtersOf(request: FirmFilterRequest): FirmAccessFilters {
+        val result = request.result?.takeIf { it.isNotBlank() }
+        if (result != null && result !in RESULTS) throw bad("invalid_result")
+        val from = instantOf(request.from)
+        val to = instantOf(request.to)
+        if (from != null && to != null && !to.isAfter(from)) throw bad("invalid_period")
+        return FirmAccessFilters(textOf(request.actorId), textOf(request.permission), result, from, to)
+    }
+
+    private fun textOf(value: String?): String? {
+        val text = value?.takeIf { it.isNotBlank() } ?: return null
+        if (text.length > MAX_FILTER) throw bad("invalid_filter")
+        return text
+    }
+
+    private fun instantOf(value: String?): Instant? {
+        val text = value?.takeIf { it.isNotBlank() } ?: return null
+        return runCatching { Instant.parse(text) }.getOrNull() ?: throw bad("invalid_period")
     }
 
     /**
@@ -112,6 +149,7 @@ class AccessHistoryService(
         const val DEFAULT_LIMIT = 20
         const val MAX_LIMIT = 100
         private const val MAX_FILTER = 100
+        private val RESULTS = setOf("allow", "deny")
 
         /** V22: the firm's anti-money-laundering work never reaches the person's own view (ЗМИП чл. 80 `[verify]`). */
         val TAXPAYER_EXCLUSION =

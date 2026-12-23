@@ -9,6 +9,8 @@ import {
   filterAccessRows,
   isDay,
   memberIdsIn,
+  firmDayStart,
+  serverFilters,
 } from '../src/features/firm/model/accessFilter';
 import type { AccessRow } from '../src/features/firm/model/settings';
 import { canSeeSettings } from '../src/features/firm/model/more';
@@ -302,6 +304,9 @@ const logRows = [
 const idsOf = (f: Partial<typeof NO_ACCESS_FILTER>) =>
   filterAccessRows(logRows, { ...NO_ACCESS_FILTER, ...f }).map((r) => r.id);
 
+const filterFor = (f: Partial<typeof NO_ACCESS_FILTER>) =>
+  serverFilters({ ...NO_ACCESS_FILTER, ...f });
+
 describe('access log filter (AF04)', () => {
   it('narrows by each filter, and a half-typed date filters nothing', () => {
     expect(idsOf({})).toEqual(['a', 'b', 'c']);
@@ -315,5 +320,25 @@ describe('access log filter (AF04)', () => {
     expect(memberIdsIn(logRows)).toEqual(['m1', 'm2']);
     expect(actionsIn(logRows)).toEqual(['invoice.read', 'job.read']);
     expect(isDay('2026-02-30')).toBe(false);
+  });
+
+  it('AF04: the same filters for the service, days as instants of the firm day (Europe/Sofia)', () => {
+    expect(filterFor({})).toBeUndefined();
+    expect(filterFor({ member: 'm1', action: 'job.read', result: 'allowed' })).toEqual({
+      actorId: 'm1',
+      permission: 'job.read',
+      result: 'allow',
+    });
+    expect(filterFor({ result: 'denied' })).toEqual({ result: 'deny' });
+    // winter: UTC+2; the "to" day is included, so the range ends where the next day starts
+    expect(filterFor({ from: '2026-12-01', to: '2026-12-02' })).toEqual({
+      from: '2026-11-30T22:00:00.000Z',
+      to: '2026-12-02T22:00:00.000Z',
+    });
+    // summer: UTC+3
+    expect(firmDayStart('2026-07-01')).toBe('2026-06-30T21:00:00.000Z');
+    // a half-typed date or a range given backwards is not sent
+    expect(filterFor({ from: '2026-12' })).toBeUndefined();
+    expect(filterFor({ from: '2026-12-05', to: '2026-12-04' })).toBeUndefined();
   });
 });

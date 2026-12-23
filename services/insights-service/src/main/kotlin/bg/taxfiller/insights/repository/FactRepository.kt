@@ -8,6 +8,7 @@ import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
 import bg.taxfiller.insights.model.MeetingSnapshot
+import bg.taxfiller.insights.model.MessageSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -40,6 +41,9 @@ interface FactRepository {
 
     /** Keeps the newest rating of a feedback request (a change within its 7 days replaces the earlier score). */
     fun saveFeedback(feedback: FeedbackSnapshot)
+
+    /** AF26: keeps a client's message or a member's reply once (a redelivery changes nothing). */
+    fun saveMessage(message: MessageSnapshot)
 
     fun saveTimeEntry(entry: TimeEntrySnapshot)
 

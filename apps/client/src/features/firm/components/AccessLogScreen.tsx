@@ -1,4 +1,5 @@
-import type { AccessLogEntry } from '@taxfiller/api-types';
+import type { AccessLogEntry, AccessLogPage } from '@taxfiller/api-types';
+import type { FirmApi } from '../api/firmApi';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
@@ -10,11 +11,13 @@ import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import {
   type AccessFilter,
+  type AccessLogFilters,
   NO_ACCESS_FILTER,
   actionsIn,
   filterAccessRows,
   isFiltered,
   memberIdsIn,
+  serverFilters,
 } from '../model/accessFilter';
 import { type AccessRow, accessRows, momentText } from '../model/settings';
 import { Section } from './FileParts';
@@ -59,15 +62,41 @@ function ChipRow({
   );
 }
 
-/** Member, action, result and date range; they narrow the entries already loaded. */
+/** One page: with the service's filters (AF04) when any is set, else as before (with the client group when given). */
+function readPage(
+  api: FirmApi,
+  cursor: string | null,
+  clientId: string | undefined,
+  narrowed: AccessLogFilters | null,
+): Promise<AccessLogPage> {
+  if (narrowed) return api.accessLog(cursor, clientId, narrowed);
+  return clientId ? api.accessLog(cursor, clientId) : api.accessLog(cursor);
+}
+
+/** The colleagues and actions seen in any page loaded so far, so a filter keeps its other choices. */
+interface Seen {
+  members: string[];
+  actions: string[];
+}
+
+const NOTHING_SEEN: Seen = { members: [], actions: [] };
+
+function withSeen(seen: Seen, rows: AccessRow[]): Seen {
+  return {
+    members: [...new Set([...seen.members, ...memberIdsIn(rows)])],
+    actions: [...new Set([...seen.actions, ...actionsIn(rows)])].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+/** Member, action, result and date range (AF04): the service applies them to the whole log. */
 function Filters({
-  rows,
+  seen,
   filter,
   onChange,
   memberName,
   copyOf,
 }: {
-  rows: AccessRow[];
+  seen: Seen;
   filter: AccessFilter;
   onChange: (next: AccessFilter) => void;
   memberName: (id: string) => string;
@@ -80,17 +109,14 @@ function Filters({
         label={copyOf('firm.log.filter.member')}
         id="member"
         value={filter.member}
-        options={[any, ...memberIdsIn(rows).map((id) => ({ value: id, label: memberName(id) }))]}
+        options={[any, ...seen.members.map((id) => ({ value: id, label: memberName(id) }))]}
         onPick={(member) => onChange({ ...filter, member })}
       />
       <ChipRow
         label={copyOf('firm.log.filter.action')}
         id="action"
         value={filter.action}
-        options={[
-          any,
-          ...actionsIn(rows).map((a) => ({ value: a, label: actionLabel(copyOf, a) })),
-        ]}
+        options={[any, ...seen.actions.map((a) => ({ value: a, label: actionLabel(copyOf, a) }))]}
         onPick={(action) => onChange({ ...filter, action })}
       />
       <ChipRow
@@ -199,13 +225,14 @@ function LogRow({
 
 /**
  * Who reached the firm's records (partners): newest first; a member's id is shown as their name and the permission as
- * words. Filters (member, action, result, dates) narrow the loaded entries; the client filter (AF28, "who opened which
- * client") is the service's, from the route (`?client=`) or an entry's "Only this client".
+ * words. Filters (member, action, result, dates; AF04) and the client filter (AF28, "who opened which client", from the
+ * route `?client=` or an entry's "Only this client") are applied by the service, so they reach the whole log.
  */
 /** The filters, the count of what is shown, and the two empty cases. */
 function LogSummary({
   ready,
   all,
+  seen,
   shown,
   filter,
   onFilter,
@@ -214,6 +241,7 @@ function LogSummary({
 }: {
   ready: boolean;
   all: AccessRow[];
+  seen: Seen;
   shown: number;
   filter: AccessFilter;
   onFilter: (next: AccessFilter) => void;
@@ -222,7 +250,7 @@ function LogSummary({
 }) {
   const colors = useColors();
   if (!ready) return null;
-  if (all.length === 0) {
+  if (all.length === 0 && !isFiltered(filter)) {
     return (
       <Text testID="log-empty" color={colors.textSecondary}>
         {copyOf('firm.log.empty')}
@@ -232,7 +260,7 @@ function LogSummary({
   return (
     <>
       <Filters
-        rows={all}
+        seen={seen}
         filter={filter}
         onChange={onFilter}
         memberName={memberName}
@@ -265,12 +293,17 @@ export function AccessLogScreen({
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<AccessFilter>(NO_ACCESS_FILTER);
   const [clientId, setClientId] = useState<string | undefined>(initialClient);
+  const [seen, setSeen] = useState<Seen>(NOTHING_SEEN);
+  // AF04: a change of a filter the service applies reads the log again (a half-typed date changes nothing)
+  const serverKey = JSON.stringify(serverFilters(filter) ?? null);
 
   const read = useCallback(
     async (cursor: string | null, keep: AccessLogEntry[]) => {
       setBusy(true);
       try {
-        const page = clientId ? await api.accessLog(cursor, clientId) : await api.accessLog(cursor);
+        const narrowed = JSON.parse(serverKey) as AccessLogFilters | null;
+        const page = await readPage(api, cursor, clientId, narrowed);
+        setSeen((before) => withSeen(before, accessRows(page.items)));
         setState({ status: 'ready', items: [...keep, ...page.items], next: page.nextCursor });
       } catch (e) {
         setState(
@@ -282,10 +315,11 @@ export function AccessLogScreen({
         setBusy(false);
       }
     },
-    [api, clientId],
+    [api, clientId, serverKey],
   );
   useEffect(() => {
-    setState({ status: 'loading' });
+    // a filter change keeps the list on screen (narrowed here at once) until the service's answer replaces it
+    setState((before) => (before.status === 'ready' ? before : { status: 'loading' }));
     void read(null, []);
   }, [read]);
 
@@ -326,6 +360,7 @@ export function AccessLogScreen({
               <LogSummary
                 ready={state.status === 'ready'}
                 all={all}
+                seen={seen}
                 shown={rows.length}
                 filter={filter}
                 onFilter={setFilter}

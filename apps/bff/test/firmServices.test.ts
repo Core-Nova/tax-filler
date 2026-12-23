@@ -157,6 +157,24 @@ describe('the firm access log (AF28)', () => {
     });
   });
 
+  it('AF04: passes the member, action, result and time filters on, and refuses bad ones', async () => {
+    ctx = await firmApp();
+    const page = { items: [], nextCursor: null };
+    ctx.upstream.answers['audit GET /v1/audit/firm'] = { status: 200, body: page };
+    const member = '3f2b8c1e-5d4a-4b7e-9a10-0c1d2e3f4a5b';
+    const from = '2026-11-30T22:00:00.000Z';
+    const to = '2026-12-02T22:00:00.000Z';
+    const res = await get(
+      `/api/firm/v1/access-log?actorId=${member}&permission=job.read&result=deny&from=${from}&to=${to}&limit=50`,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(ctx.upstream.seen[0]?.call.path).toBe(
+      `/v1/audit/firm?actorId=${member}&permission=job.read&result=deny&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=50`,
+    );
+    expect((await get('/api/firm/v1/access-log?result=maybe')).statusCode).toBe(400);
+    expect((await get('/api/firm/v1/access-log?from=2026-12-01')).statusCode).toBe(400);
+  });
+
   it('relays the refusal of a member who is not a partner', async () => {
     ctx = await firmApp();
     const denied = { type: 'x', title: 'No', status: 403, code: 'permission_missing' };

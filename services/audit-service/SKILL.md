@@ -71,7 +71,10 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
 - `GET /v1/audit/firm?cursor=&limit=` (`audit.read.firm` on the active firm, `ResourceTypes.ACTIVE_FIRM`; only the
   `partner` firm role holds it; AX11): every record whose `firm_id` is the caller's active firm (`ws` with `ws_roles`; a solo `ws` is 404), by anyone
   (members, portal contacts, staff, services, the partners' own reads), allows and refusals, newest first. Same items
-  and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404.
+  and paging as `/v1/audit/me`. Another firm role is 403 `permission_missing`, no active firm 404. AF04: `actorId` (the
+  acting id, `actor` else `subject`, as typed), `permission`, `result` (`allow`/`deny`) and `from` (included) / `to` (not
+  included, ISO-8601 instants) narrow the whole log, not a page (`FirmFilterRequest` bound from the query, checked in
+  `AccessHistoryService`: 400 `invalid_filter`, `invalid_result`, `invalid_period`). Test `AuditTrailTest` (AF04).
 - `GET /v1/audit/admin?cursor=&limit=&staffId=&permission=` (`audit.read.all`, ADMIN; X18): records whose `relationship` is `staff` (an allow to a staff
   bundle) by anyone, newest first; `staffId` matches the acting id (`actor`, else `subject`), `permission` one catalogue key. Same items
   and paging as `/v1/audit/me`. Refusals have no relationship and are not listed. Index `decision_record_staff` (V5). The admin

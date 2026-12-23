@@ -151,6 +151,13 @@ class EventListenersConfig {
                 "insights-conversation-feedback-rated",
                 conversation::onFeedbackRated,
             ),
+            Subscription(
+                stream,
+                ConversationEvents.MESSAGE_RECEIVED,
+                "insights-conversation-message-received",
+                conversation::onMessageReceived,
+            ),
+            Subscription(stream, ConversationEvents.REPLY_SENT, "insights-conversation-reply-sent", conversation::onReplySent),
         )
     }
 

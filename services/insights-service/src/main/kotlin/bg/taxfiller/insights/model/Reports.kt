@@ -37,6 +37,7 @@ enum class ReportName(
     HOURS_BILLED("hours-billed"),
     REVENUE_BY_CLIENT("revenue-by-client"),
     PROFITABILITY("profitability"),
+    REPLY_TIMES("reply-times"),
     ;
 
     /** The reports whose rows name members: a role without `firm.manage` reads only its own rows (AF26). */
@@ -58,7 +59,7 @@ enum class ReportName(
         fun of(key: String): ReportName? = entries.firstOrNull { it.key == key }
 
         private val FEEDBACK_REPORTS = setOf(SATISFACTION_BY_MEMBER, SATISFACTION_BY_CLIENT)
-        private val FIRM_REPORTS = setOf(HOURS_BILLED, REVENUE_BY_CLIENT, PROFITABILITY)
+        private val FIRM_REPORTS = setOf(HOURS_BILLED, REVENUE_BY_CLIENT, PROFITABILITY, REPLY_TIMES)
         private val AMOUNT_REPORTS = setOf(AGING, REVENUE, REVENUE_BY_CLIENT, PROFITABILITY)
         private val MEMBER_REPORTS =
             setOf(
@@ -70,6 +71,7 @@ enum class ReportName(
                 SATISFACTION_BY_MEMBER,
                 SATISFACTION_BY_CLIENT,
                 HOURS_BILLED,
+                REPLY_TIMES,
             )
     }
 }
@@ -270,6 +272,30 @@ data class ResponseSeconds(
     val averageSeconds: Double,
     val medianSeconds: Double,
     val waiting: Int,
+)
+
+/**
+ * AF26: a member's first replies in one week (Monday [weekStart], the firm's days): how many, and the median and 90th
+ * percentile of the hours from the client's message to that reply.
+ */
+data class ReplyTimeLine(
+    val memberId: String,
+    val weekStart: LocalDate,
+    val replies: Int,
+    val medianHours: BigDecimal,
+    val p90Hours: BigDecimal,
+)
+
+/**
+ * First-reply times as the repository reads them, in seconds: one member's week, or (both null) all the rows together.
+ * The percentiles are null when there is no reply.
+ */
+data class ReplySeconds(
+    val memberId: String?,
+    val weekStart: LocalDate?,
+    val replies: Int,
+    val medianSeconds: Double?,
+    val p90Seconds: Double?,
 )
 
 /** Ratings (1 to 5) clients gave in the period: [memberId] for the by-member report, [clientId] for the by-client one. */

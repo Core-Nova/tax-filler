@@ -8,6 +8,7 @@ import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
 import bg.taxfiller.insights.model.MeetingSnapshot
+import bg.taxfiller.insights.model.MessageSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -130,6 +131,19 @@ class JdbcFactRepository(
             .param("kind", feedback.kind)
             .param("score", feedback.score)
             .param("at", Timestamp.from(feedback.at))
+            .update()
+    }
+
+    override fun saveMessage(message: MessageSnapshot) {
+        jdbc
+            .sql(SAVE_MESSAGE)
+            .param("firm", message.firmId)
+            .param("message", message.messageId)
+            .param("thread", message.threadId)
+            .param("client", message.clientId)
+            .param("direction", if (message.outgoing) "out" else "in")
+            .param("member", message.memberId)
+            .param("at", Timestamp.from(message.at))
             .update()
     }
 
@@ -412,6 +426,13 @@ class JdbcFactRepository(
             on conflict (firm_id, feedback_id) do update set
                 score = excluded.score, rated_at = excluded.rated_at
             where feedback_fact.rated_at <= excluded.rated_at
+            """.trimIndent()
+
+        val SAVE_MESSAGE =
+            """
+            insert into message_fact (firm_id, message_id, thread_id, client_id, direction, member_id, at)
+            values (:firm, :message, :thread, cast(:client as uuid), :direction, cast(:member as text), :at)
+            on conflict (firm_id, message_id) do nothing
             """.trimIndent()
 
         val SAVE_ITEM =

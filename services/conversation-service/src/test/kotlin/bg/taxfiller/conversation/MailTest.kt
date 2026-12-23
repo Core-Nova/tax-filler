@@ -1,6 +1,7 @@
 package bg.taxfiller.conversation
 
 import bg.taxfiller.conversation.service.MailSendService
+import bg.taxfiller.messaging.ConversationEvents
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -355,6 +356,13 @@ class MailTest : ConversationTestBase() {
         messages[1]["data"]["direction"].asText() shouldBe "out"
         messages[1]["data"]["channel"].asText() shouldBe "email"
         messages[1]["data"]["body"].asText() shouldBe "Example mail body"
+        val replies = outboxWhere(ConversationEvents.REPLY_SENT, "threadId", threadId)
+        replies.size shouldBe 1
+        replies[0]["messageId"].asText() shouldBe messages[1]["id"].asText()
+        replies[0]["channel"].asText() shouldBe "email"
+        replies[0]["authorId"].asText() shouldBe accountant.sub
+        replies[0]["clientId"].asText() shouldBe client
+        replies[0].toString() shouldNotContain "Example mail body"
     }
 
     @Test

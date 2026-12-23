@@ -59,10 +59,13 @@ class EventContractTest {
         recorder.triageItemChanged(null, TriageFacts(firm, id(), "snoozed", null, null))
         recorder.messageReceived(null, message)
         recorder.messageReceived(actor, message.copy(clientId = null))
+        recorder.replySent(actor, message, actor)
+        recorder.replySent(null, message.copy(clientId = null, channel = "chat"), actor)
         assertAllValid(
             ConversationEvents.TRIAGE_ITEM_CREATED,
             ConversationEvents.TRIAGE_ITEM_CHANGED,
             ConversationEvents.MESSAGE_RECEIVED,
+            ConversationEvents.REPLY_SENT,
         )
     }
 

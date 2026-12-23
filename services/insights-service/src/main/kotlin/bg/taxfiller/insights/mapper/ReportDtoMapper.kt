@@ -13,6 +13,7 @@ import bg.taxfiller.insights.dto.PlannerCapacityDto
 import bg.taxfiller.insights.dto.PlannerDto
 import bg.taxfiller.insights.dto.PlannerItemDto
 import bg.taxfiller.insights.dto.ProfitabilityRowDto
+import bg.taxfiller.insights.dto.ReplyTimeRowDto
 import bg.taxfiller.insights.dto.ReportDto
 import bg.taxfiller.insights.dto.ResponseTimeRowDto
 import bg.taxfiller.insights.dto.RevenueGroupRowDto
@@ -32,6 +33,7 @@ import bg.taxfiller.insights.model.HoursBilledLine
 import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.Planner
 import bg.taxfiller.insights.model.ProfitabilityLine
+import bg.taxfiller.insights.model.ReplyTimeLine
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ResponseTimeLine
 import bg.taxfiller.insights.model.RevenueGroupLine
@@ -150,6 +152,14 @@ class ReportDtoMapper {
                     line.averageHours.toPlainString(),
                     line.medianHours.toPlainString(),
                     line.waiting,
+                )
+            is ReplyTimeLine ->
+                ReplyTimeRowDto(
+                    line.memberId,
+                    line.weekStart,
+                    line.replies,
+                    line.medianHours.toPlainString(),
+                    line.p90Hours.toPlainString(),
                 )
             is SatisfactionLine ->
                 SatisfactionRowDto(line.memberId, line.clientId, line.ratings, line.average.toPlainString(), line.positive, line.negative)

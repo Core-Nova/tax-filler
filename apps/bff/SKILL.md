@@ -957,7 +957,9 @@ is the service's own decision record with the client's id, so the export itself 
 `GET /clients/{id}/exports`, `POST /client-exports/{id}/link` (a 15-minute signed link, recorded) and
 `GET /clients/{id}/offboarding` (the checklist: the client from practice, its exports, open jobs and tasks from work,
 portal access not removed from practice; a service that does not answer is in `partial`) complete it. The access-log
-route passes `clientId`. The BFF reads no flag and keeps nothing; logs carry ids and counts only. Tests:
+route passes `clientId` and (AF04) `actorId`, `permission`, `result` (`allow`/`deny`), `from` and `to` (ISO instants),
+checked by the schema (`AccessLogQuery`) and answered by audit-service over the whole log; nothing else is passed on
+(`firmServices.test.ts`). The BFF reads no flag and keeps nothing; logs carry ids and counts only. Tests:
 `dataProtection.test.ts`.
 
 Firm-wide export of every client's files (AF27, `routes/firmExports.ts`, flags `firm.files` and `firm.firm_export`, decided by document-service: off, 404): `POST /api/firm/v1/firm-exports` (start, 202; 409 `export_running` with the running one's `exportId`), `GET /firm-exports` (last 20), `GET /firm-exports/{id}` (progress: `clientsDone` of `clientsTotal`, `clientsLeftOut`, `failure`) and `POST /firm-exports/{id}/link` (15-minute signed link, recorded). Pure forwarding with the member's own token: document-service decides `client.offboard` (partners, else 403) and builds in the background; 403, 404 and 409 problem answers are relayed unchanged, no answer is 502 `upstream_unavailable`. The BFF reads no flag and keeps nothing. Tests: `firmExports.test.ts` (checked against document.yaml by the Q02 hop checks, no baseline entries).

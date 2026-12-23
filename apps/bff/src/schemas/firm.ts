@@ -404,6 +404,12 @@ export const AccessLogQuery = z.object({
   cursor: z.string().max(200).optional(),
   /** AF28: only the records about this client group ("who opened which client"). */
   clientId: z.string().uuid().optional(),
+  /** AF04: the log's own filters, answered by audit-service over the whole log. */
+  actorId: z.string().min(1).max(100).optional(),
+  permission: z.string().min(1).max(100).optional(),
+  result: z.enum(['allow', 'deny']).optional(),
+  from: z.string().datetime({ offset: true }).optional(),
+  to: z.string().datetime({ offset: true }).optional(),
 });
 
 export const PenaltyQuery = z.object({

@@ -964,7 +964,7 @@ describe('Firm access log (AF28)', () => {
     expect(dom.queryByTestId('log-more')).toBeNull();
   });
 
-  it('filters the loaded entries by colleague, action, result and dates, and says what it shows', async () => {
+  it('filters by colleague, action, result and dates, asks the service for the same, and says what it shows', async () => {
     const other = '00000000-0000-4000-8000-0000000000b2';
     const entries = [
       logEntry('d1', 'member', 'allow'),
@@ -991,17 +991,34 @@ describe('Firm access log (AF28)', () => {
     click('log-action-invoice.read');
     expect(dom.queryByTestId('log-d1')).toBeNull();
     expect(dom.getByTestId('log-d2')).toBeTruthy();
+    // AF04: the service is asked for the same, so the filter reaches past the loaded page
+    await waitFor(() => {
+      expect(accessLog).toHaveBeenLastCalledWith(null, undefined, { permission: 'invoice.read' });
+    });
     click('log-clear');
     click(`log-member-${other}`);
     expect(dom.queryByTestId('log-d1')).toBeNull();
     expect(dom.getByTestId('log-d3')).toBeTruthy();
+    await waitFor(() => {
+      expect(accessLog).toHaveBeenLastCalledWith(null, undefined, { actorId: other });
+    });
+    // the other colleagues stay on offer while one is picked
+    expect(dom.getByTestId(`log-member-${MEMBER}`)).toBeTruthy();
     click('log-clear');
     click('log-result-denied');
     expect(dom.queryByTestId('log-d3')).toBeNull();
+    await waitFor(() => {
+      expect(accessLog).toHaveBeenLastCalledWith(null, undefined, { result: 'deny' });
+    });
     click('log-result-any');
     fireEvent.change(dom.getByTestId('log-from'), { target: { value: '2026-12-05' } });
     expect(dom.queryByTestId('log-d1')).toBeNull();
     expect(dom.getByTestId('log-d3')).toBeTruthy();
+    await waitFor(() => {
+      expect(accessLog).toHaveBeenLastCalledWith(null, undefined, {
+        from: '2026-12-04T22:00:00.000Z',
+      });
+    });
     fireEvent.change(dom.getByTestId('log-to'), { target: { value: '2026-12-04' } });
     expect(dom.getByTestId('log-no-match')).toBeTruthy();
   });

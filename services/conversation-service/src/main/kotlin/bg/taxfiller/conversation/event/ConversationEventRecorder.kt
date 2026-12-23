@@ -8,6 +8,7 @@ import bg.taxfiller.messaging.MessageReceived
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
+import bg.taxfiller.messaging.ReplySent
 import bg.taxfiller.messaging.SearchDocChanged
 import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.messaging.TriageItemChanged
@@ -101,6 +102,13 @@ interface ConversationEventRecorder {
         message: MessageFacts,
     )
 
+    /** `conversation.reply.sent.v1` (AF26): member [authorId] answered the thread in chat or by e-mail (ids only). */
+    fun replySent(
+        actorId: String?,
+        message: MessageFacts,
+        authorId: String,
+    )
+
     /** The command `notify.requested` (a member was mentioned in a comment, a member wrote in a client's chat). */
     fun notifyRequested(
         actorId: String?,
@@ -176,6 +184,27 @@ class OutboxConversationEventRecorder(
                 message.channel,
             )
         add(id, ConversationEvents.MESSAGE_RECEIVED, payload)
+    }
+
+    override fun replySent(
+        actorId: String?,
+        message: MessageFacts,
+        authorId: String,
+    ) {
+        val id = UUID.randomUUID()
+        val payload =
+            ReplySent(
+                id,
+                clock.instant(),
+                message.firmId,
+                actorId,
+                message.messageId,
+                message.threadId,
+                message.clientId,
+                authorId,
+                message.channel,
+            )
+        add(id, ConversationEvents.REPLY_SENT, payload)
     }
 
     override fun notifyRequested(

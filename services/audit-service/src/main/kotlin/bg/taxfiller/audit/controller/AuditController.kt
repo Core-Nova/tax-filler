@@ -5,6 +5,7 @@ import bg.taxfiller.audit.dto.ChainReportDto
 import bg.taxfiller.audit.mapper.AuditDtoMapper
 import bg.taxfiller.audit.service.AccessHistoryService
 import bg.taxfiller.audit.service.ChainVerificationService
+import bg.taxfiller.audit.service.FirmFilterRequest
 import bg.taxfiller.audit.service.PageRequest
 import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
@@ -38,9 +39,10 @@ class AuditController(
         @RequestParam(required = false) cursor: String?,
         @RequestParam(required = false) limit: String?,
         @RequestParam(required = false) clientId: String?,
+        filters: FirmFilterRequest,
     ): AccessPageDto =
         mapper.toDto(
-            access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), PageRequest(cursor, limit), clientId),
+            access.forFirm(FirmClaims.firmClaim(principal) ?: throw NotFoundException(), PageRequest(cursor, limit), clientId, filters),
         )
 
     /** X18: what staff did, for the admin Audit screen. */

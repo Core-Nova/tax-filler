@@ -54,6 +54,20 @@ data class FirmAccessQuery(
     val limit: Int,
     /** Only the records of this client group (AF28, "who opened which client"); null for all. */
     val clientId: String? = null,
+    /** AF04: what else narrows the list; every part is optional. */
+    val filters: FirmAccessFilters = FirmAccessFilters(),
+)
+
+/**
+ * AF04: the firm log's own filters: the acting party ([actorId], token `act.sub` else `sub`), one catalogue [permission],
+ * the [result] (`allow` or `deny`) and decision time from [from] (included) to [to] (not included).
+ */
+data class FirmAccessFilters(
+    val actorId: String? = null,
+    val permission: String? = null,
+    val result: String? = null,
+    val from: Instant? = null,
+    val to: Instant? = null,
 )
 
 /** Position in the newest-first list of staff actions (X18), with optional filters. */

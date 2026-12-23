@@ -115,6 +115,11 @@ class JdbcDecisionRecordRepository(
                 select * from decision_record
                 where firm_id = ?
                   and (?::text is null or client_id = ?)
+                  and (?::text is null or coalesce(actor, subject) = ?)
+                  and (?::text is null or permission = ?)
+                  and (?::text is null or result = ?)
+                  and (?::timestamptz is null or decided_at >= ?::timestamptz)
+                  and (?::timestamptz is null or decided_at < ?::timestamptz)
                   and (?::timestamptz is null or (decided_at, decision_id) < (?::timestamptz, ?::uuid))
                 order by decided_at desc, decision_id desc
                 limit ?
@@ -123,6 +128,16 @@ class JdbcDecisionRecordRepository(
                 query.firmId,
                 query.clientId,
                 query.clientId,
+                query.filters.actorId,
+                query.filters.actorId,
+                query.filters.permission,
+                query.filters.permission,
+                query.filters.result,
+                query.filters.result,
+                query.filters.from?.let(Timestamp::from),
+                query.filters.from?.let(Timestamp::from),
+                query.filters.to?.let(Timestamp::from),
+                query.filters.to?.let(Timestamp::from),
                 query.beforeTime?.let(Timestamp::from),
                 query.beforeTime?.let(Timestamp::from),
                 query.beforeId,

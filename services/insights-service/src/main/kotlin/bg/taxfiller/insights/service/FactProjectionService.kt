@@ -8,6 +8,7 @@ import bg.taxfiller.insights.model.InvoiceSnapshot
 import bg.taxfiller.insights.model.ItemSnapshot
 import bg.taxfiller.insights.model.JobSnapshot
 import bg.taxfiller.insights.model.MeetingSnapshot
+import bg.taxfiller.insights.model.MessageSnapshot
 import bg.taxfiller.insights.model.RequestSnapshot
 import bg.taxfiller.insights.model.SearchDocSnapshot
 import bg.taxfiller.insights.model.TimeEntrySnapshot
@@ -41,6 +42,8 @@ class FactProjectionService(
     fun triage(triage: TriageSnapshot) = apply(triage.firmId, triage.at) { facts.saveTriage(triage) }
 
     fun feedback(feedback: FeedbackSnapshot) = apply(feedback.firmId, feedback.at) { facts.saveFeedback(feedback) }
+
+    fun message(message: MessageSnapshot) = apply(message.firmId, message.at) { facts.saveMessage(message) }
 
     fun capacity(capacity: CapacitySnapshot) = apply(capacity.firmId, capacity.at) { facts.saveCapacity(capacity) }
 

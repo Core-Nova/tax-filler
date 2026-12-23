@@ -176,6 +176,12 @@ every second, and every control is a button (Tab, Enter, Space). Manual entries,
 
 ## Report export and weekly hours (AF36)
 
+**Time to first reply (AF26).** `reply-times` (insights-service, behind `firm.reports`) is on the Reports picker: per
+colleague and week, the replies, the median and the 90th percentile of the hours from a client's message to the first
+reply; a period applies and only partners get the colleague filter (`model/reports.ts`). The older `response-times`
+(triage items from arrival to done) is now called "Inbox handling times". Tests `firmWorkModels.test.ts`,
+`firmWorkScreens.test.tsx`.
+
 The Reports screen has three more reports (`hours-billed`, `revenue-by-client`, `profitability`), a "Download CSV" button
 (`useReportExport`: same filters as the screen; `Api.downloadFile` keeps the byte order mark, `saveTextFile` takes the mime type) and,
 for `firm.manage`, the weekly hours section (`CapacitySettings`: the firm's hours and each member's, shown only when
@@ -960,7 +966,11 @@ The offboarding screen shows the checklist from `GET /api/firm/v1/clients/{id}/o
 access, former), makes the hand-over package or a plain export, downloads a ready one through a fresh 15-minute link
 (https only), lists open work and portal access with links to the records, and offers the handover (`to: former`) while
 the client is leaving. 404 says the feature is off, 403 that it is for partners. The access log reads the client filter
-from the service (`clientId`), from the route or an entry's "Only this client", and clears back to all. Copy:
+from the service (`clientId`), from the route or an entry's "Only this client", and clears back to all. AF04: the
+colleague, action, result and date filters are sent to the service too (`serverFilters` in `model/accessFilter.ts`: a
+picked colleague is `actorId`, the days are the start of the firm's day and of the day after the "to" day in
+Europe/Sofia, a half-typed date or a backwards range is not sent), so they reach past the loaded page; the list stays on
+screen, narrowed at once, until the answer replaces it, and the choices seen so far stay on offer. Copy:
 `i18n/dataProtectionMessages.ts`. Tests: `firmDataProtection.test.tsx`.
 
 Retention and deletion per entity (`EntityRetentionSection` on the offboarding screen, rules in

@@ -391,6 +391,56 @@ class AuditTrailTest {
         chains.verify(day.toString()).ok shouldBe true
     }
 
+    private fun firmLogIds(
+        bearer: String,
+        query: String,
+    ): List<String> {
+        val body =
+            mvc
+                .get("/v1/audit/firm?$query") { header("Authorization", bearer) }
+                .andReturn()
+                .response.contentAsString
+        return json.readTree(body)["items"].map { it["decisionId"].asText() }
+    }
+
+    @Test
+    fun `AF04 the firm log filters by who acted, the permission, the result and a time range, over the whole log`() {
+        val firm = someone()
+        val ana = someone()
+        val boris = someone()
+        on(freshDay())
+        val anaRead = record(ana, relationship = "member", time = "2026-11-29T08:00:00.000Z").copy(firmId = firm)
+        val anaInvoice =
+            record(ana, relationship = "member", time = "2026-11-29T09:00:00.000Z").copy(firmId = firm, permission = "invoice.read")
+        val borisDenied = record(boris, time = "2026-11-29T10:00:00.000Z", result = "deny").copy(firmId = firm)
+        val borisEarly = record(boris, relationship = "member", time = "2026-11-28T10:00:00.000Z").copy(firmId = firm)
+        val otherFirm = record(ana, relationship = "member", time = "2026-11-29T08:30:00.000Z").copy(firmId = someone())
+        listOf(anaRead, anaInvoice, borisDenied, borisEarly, otherFirm).forEach { records.append(it) }
+        val bearer = "Bearer ${tokens.member(someone(), firm, listOf("partner"))}"
+        val ids = { query: String -> firmLogIds(bearer, query) }
+
+        ids("actorId=$ana") shouldBe listOf(anaInvoice.decisionId, anaRead.decisionId)
+        ids("actorId=$ana&permission=invoice.read") shouldBe listOf(anaInvoice.decisionId)
+        ids("result=deny") shouldBe listOf(borisDenied.decisionId)
+        ids("actorId=$boris&from=2026-11-29T00:00:00Z") shouldBe listOf(borisDenied.decisionId)
+        ids("actorId=$boris&to=2026-11-29T00:00:00Z") shouldBe listOf(borisEarly.decisionId)
+        // paging keeps the filter
+        ids("actorId=$ana&limit=1") shouldBe listOf(anaInvoice.decisionId)
+        val refused =
+            listOf(
+                "result=maybe" to "invalid_result",
+                "from=2026-11-29" to "invalid_period",
+                "from=2026-11-29T10:00:00Z&to=2026-11-29T09:00:00Z" to "invalid_period",
+                "actorId=${"x".repeat(101)}" to "invalid_filter",
+            )
+        for ((query, code) in refused) {
+            mvc.get("/v1/audit/firm?$query") { header("Authorization", bearer) }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value(code) }
+            }
+        }
+    }
+
     @Test
     fun `AC04 a ws without ws_roles is a solo workspace, not a firm - the firm log is not found`() {
         val solo = "Bearer ${tokens.member(someone(), someone(), emptyList())}"

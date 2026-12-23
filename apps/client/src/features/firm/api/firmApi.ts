@@ -42,6 +42,7 @@ import type {
 } from '@taxfiller/api-types';
 import type { FeeLetter } from '../../feeLetter';
 import type { AmlDocumentKind } from '../model/confidential';
+import type { AccessLogFilters } from '../model/accessFilter';
 import type { FirmExport } from '../model/firmExport';
 import type {
   AccountMapping,
@@ -314,8 +315,15 @@ export interface FirmApi {
   removeDevice(id: string): Promise<void>;
   inbox(): Promise<NotificationInbox>;
   markNoticeRead(id: string): Promise<void>;
-  /** The firm access log (partners), newest first; `clientId` keeps the records about one client group (AF28). */
-  accessLog(cursor?: string | null, clientId?: string): Promise<AccessLogPage>;
+  /**
+   * The firm access log (partners), newest first; `clientId` keeps the records about one client group (AF28), `filters`
+   * the member, action, result and time range (AF04), all answered by the service over the whole log.
+   */
+  accessLog(
+    cursor?: string | null,
+    clientId?: string,
+    filters?: AccessLogFilters,
+  ): Promise<AccessLogPage>;
   /** AF28: the exports of a client group, newest first. */
   clientExports(clientId: string): Promise<{ items: ClientExport[] }>;
   /** AF28: collects the client group's data and starts the zip (partners); `handover` is the hand-over package. */
@@ -1039,10 +1047,14 @@ export class HttpFirmApi implements FirmApi {
     );
   }
 
-  accessLog(cursor?: string | null, clientId?: string) {
+  accessLog(cursor?: string | null, clientId?: string, filters?: AccessLogFilters) {
     const client = clientId ? `&clientId=${seg(clientId)}` : '';
+    const narrowed = Object.entries(filters ?? {})
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '')
+      .map(([key, value]) => `&${key}=${seg(value)}`)
+      .join('');
     return this.read<AccessLogPage>(
-      `/access-log?limit=50${client}${cursor ? `&cursor=${seg(cursor)}` : ''}`,
+      `/access-log?limit=50${client}${narrowed}${cursor ? `&cursor=${seg(cursor)}` : ''}`,
     );
   }
 

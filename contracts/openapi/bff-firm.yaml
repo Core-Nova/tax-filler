@@ -3473,6 +3473,11 @@ paths:
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 200 } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
         - { name: clientId, in: query, required: false, description: 'AF28: only the records about this client group (who opened which client)', schema: { type: string, format: uuid } }
+        - { name: actorId, in: query, required: false, description: 'AF04: only this acting party (a member''s account id)', schema: { type: string, maxLength: 100 } }
+        - { name: permission, in: query, required: false, description: 'AF04: only this permission (catalogue key)', schema: { type: string, maxLength: 100 } }
+        - { name: result, in: query, required: false, description: 'AF04: only allows or only refusals', schema: { type: string, enum: [allow, deny] } }
+        - { name: from, in: query, required: false, description: 'AF04: decided at or after this instant', schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, description: 'AF04: decided before this instant', schema: { type: string, format: date-time } }
       responses:
         '200':
           description: One page, newest first

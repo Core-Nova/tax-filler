@@ -47,7 +47,11 @@ export interface paths {
          *     listed. Codes and opaque ids only, never a name. Paging as in `GET /v1/audit/me` (400 `invalid_limit` or
          *     `invalid_cursor`). AF28: `clientId` keeps only the records about that client group (`clientId` of
          *     `audit.decision.v1`, "who opened which client"); not a UUID is 400 `invalid_client`. Records stored before
-         *     `clientId` existed have no client and are left out of a filtered list.
+         *     `clientId` existed have no client and are left out of a filtered list. AF04: `actorId` keeps one acting party's
+         *     records (token `act.sub`, else `sub`, matched as typed), `permission` one catalogue key, `result` `allow` or `deny`,
+         *     and `from` (included) and `to` (not included) a range of decision times; every filter reaches back through the
+         *     whole log, not only the loaded page. 400: `invalid_filter` (an id or key over 100 characters), `invalid_result`,
+         *     `invalid_period` (not an ISO-8601 instant, or `to` not after `from`).
          */
         get: operations["listFirmAccess"];
         put?: never;
@@ -320,6 +324,16 @@ export interface operations {
             query?: {
                 /** @description Only the records about this client group (AF28) */
                 clientId?: string;
+                /** @description AF04: only this acting party's records (opaque id, at most 100 characters) */
+                actorId?: string;
+                /** @description AF04: only this permission's records (catalogue key) */
+                permission?: string;
+                /** @description AF04: only allows or only refusals */
+                result?: "allow" | "deny";
+                /** @description AF04: decided at or after this instant */
+                from?: string;
+                /** @description AF04: decided before this instant */
+                to?: string;
                 /** @description The `nextCursor` of the previous page (opaque) */
                 cursor?: string;
                 limit?: number;

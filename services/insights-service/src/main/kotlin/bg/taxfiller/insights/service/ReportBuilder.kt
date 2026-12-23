@@ -7,6 +7,7 @@ import bg.taxfiller.insights.model.DocumentWaitLine
 import bg.taxfiller.insights.model.JobDueLine
 import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.PlannedJob
+import bg.taxfiller.insights.model.ReplyTimeLine
 import bg.taxfiller.insights.model.Report
 import bg.taxfiller.insights.model.ReportName
 import bg.taxfiller.insights.model.ReportQuery
@@ -56,6 +57,7 @@ class ReportBuilder(
             ReportName.SATISFACTION_BY_MEMBER -> satisfaction(ReportName.SATISFACTION_BY_MEMBER, query, byMember = true)
             ReportName.SATISFACTION_BY_CLIENT -> satisfaction(ReportName.SATISFACTION_BY_CLIENT, query, byMember = false)
             ReportName.HOURS_BILLED -> hoursBilled(query)
+            ReportName.REPLY_TIMES -> replyTimes(query)
             // the money reports, and (never reached from build) the names it answers itself
             else -> throw IllegalArgumentException("${name.key} is built by MoneyReports")
         }
@@ -219,6 +221,32 @@ class ReportBuilder(
     }
 
     /**
+     * AF26: per member and week, how many first replies they gave in the period and the median and 90th percentile of the
+     * hours from the client's message to the reply. The totals are over every reply the rows count. A client message more
+     * than [REPLY_LOOKBACK_DAYS] days before the period is not looked at.
+     */
+    private fun replyTimes(query: ReportQuery): Report {
+        val since =
+            query.from
+                .minusDays(REPLY_LOOKBACK_DAYS)
+                .atStartOfDay(query.zone)
+                .toInstant()
+        val read = reports.replyTimes(query, since)
+        val rows =
+            read.filter { it.memberId != null && it.weekStart != null }.map {
+                ReplyTimeLine(it.memberId!!, it.weekStart!!, it.replies, hoursOf(it.medianSeconds ?: 0.0), hoursOf(it.p90Seconds ?: 0.0))
+            }
+        val whole = read.firstOrNull { it.memberId == null && it.weekStart == null }
+        val totals =
+            mapOf(
+                "replies" to (whole?.replies ?: 0).toString(),
+                "medianHours" to hoursOf(whole?.medianSeconds ?: 0.0).toPlainString(),
+                "p90Hours" to hoursOf(whole?.p90Seconds ?: 0.0).toPlainString(),
+            )
+        return report(ReportName.REPLY_TIMES, query, rows, totals)
+    }
+
+    /**
      * AF43: what clients rated in the period (1 to 5): per member (the job's preparer or the reply's author) or per client
      * group, with the average to two places and how many ratings were good (4 or 5) and poor (1 or 2). The totals count
      * every rating the rows have; the average is over all of them.
@@ -281,5 +309,8 @@ class ReportBuilder(
         /** "Deadlines in the next 30 days" (a product default, not a tax rule). */
         const val UPCOMING_DAYS = 30L
         const val DAYS_IN_WEEK = 7
+
+        /** How far before the period a client message still counts as asked (a product default). */
+        const val REPLY_LOOKBACK_DAYS = 90L
     }
 }

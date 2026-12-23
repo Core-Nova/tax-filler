@@ -146,6 +146,20 @@ data class TriageSnapshot(
     val at: Instant,
 )
 
+/**
+ * AF26: a message of a thread: a client's that arrived ([outgoing] false, no member) or a member's reply ([outgoing] true,
+ * [memberId] its author), at [at]. [clientId] is null while the thread is filed to no client group.
+ */
+data class MessageSnapshot(
+    val firmId: UUID,
+    val messageId: UUID,
+    val threadId: UUID,
+    val clientId: UUID?,
+    val outgoing: Boolean,
+    val memberId: String?,
+    val at: Instant,
+)
+
 /** A client's rating (1 to 5) of a filed job or a firm reply, for [memberId] (the preparer or the author; null when none). */
 data class FeedbackSnapshot(
     val firmId: UUID,

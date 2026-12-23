@@ -462,6 +462,34 @@ describe('composed screens: triage, planner, reports, search, firm', () => {
   });
 });
 
+describe('reply times report (AF26)', () => {
+  it('reports (AF26): reply times pass through per member and week with their totals', async () => {
+    ctx = await firmApp();
+    const row = {
+      memberId: CLIENT,
+      weekStart: '2026-12-14',
+      replies: 3,
+      medianHours: '1.50',
+      p90Hours: '6.25',
+    };
+    const totals = { replies: '3', medianHours: '1.50', p90Hours: '6.25' };
+    ctx.upstream.answers['insights GET /v1/reports/reply-times'] = {
+      status: 200,
+      body: { name: 'reply-times', asOf: today.asOf, rows: [row], totals },
+    };
+    const ok = await get('/api/firm/v1/reports/reply-times?from=2026-12-01&to=2026-12-20');
+    expect(ok.json()).toMatchObject({
+      sections: [
+        { key: 'rows', count: 1, items: [row] },
+        { key: 'totals', items: [totals] },
+      ],
+    });
+    expect(ctx.upstream.pathOf('insights', '/v1/reports')).toBe(
+      '/v1/reports/reply-times?from=2026-12-01&to=2026-12-20',
+    );
+  });
+});
+
 describe('composed screens: search and firm settings', () => {
   it('search: hit types become record types; too short is 400; insights down is partial', async () => {
     ctx = await firmApp();

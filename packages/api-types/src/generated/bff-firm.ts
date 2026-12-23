@@ -10895,6 +10895,16 @@ export interface operations {
                 limit?: number;
                 /** @description AF28: only the records about this client group (who opened which client) */
                 clientId?: string;
+                /** @description AF04: only this acting party (a member's account id) */
+                actorId?: string;
+                /** @description AF04: only this permission (catalogue key) */
+                permission?: string;
+                /** @description AF04: only allows or only refusals */
+                result?: "allow" | "deny";
+                /** @description AF04: decided at or after this instant */
+                from?: string;
+                /** @description AF04: decided before this instant */
+                to?: string;
             };
             header?: never;
             path?: never;

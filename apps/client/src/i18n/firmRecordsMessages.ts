@@ -357,8 +357,7 @@ export const firmRecordsMessages = {
     'firm.log.filter.from': 'От дата (ГГГГ-ММ-ДД)',
     'firm.log.filter.to': 'До дата (ГГГГ-ММ-ДД)',
     'firm.log.filter.clear': 'Изчисти филтрите',
-    'firm.log.filter.scope':
-      'Филтрите важат за вече заредените записи; заредете още, за да търсите по-назад.',
+    'firm.log.filter.scope': 'Филтрите търсят в целия дневник, не само в заредените записи.',
     'firm.log.filter.none': 'Няма записи по тези филтри.',
     'firm.log.filter.noGroup':
       'Клиентската група се записва от 18.12.2026; по-старите записи не се показват при филтър по клиент.',
@@ -744,8 +743,7 @@ export const firmRecordsMessages = {
     'firm.log.filter.from': 'From date (YYYY-MM-DD)',
     'firm.log.filter.to': 'To date (YYYY-MM-DD)',
     'firm.log.filter.clear': 'Clear filters',
-    'firm.log.filter.scope':
-      'Filters apply to the entries already loaded; load more to search further back.',
+    'firm.log.filter.scope': 'Filters search the whole log, not only the entries loaded.',
     'firm.log.filter.none': 'No entries match these filters.',
     'firm.log.filter.noGroup':
       'The client group is recorded from 18 Dec 2026; older entries do not show under a client filter.',

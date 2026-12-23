@@ -30,14 +30,27 @@ function send(
   return upstreamOr502(req, reply, () => passCall(records, service, callerOf(req).token, call));
 }
 
+/** The keys of the access-log query passed to audit-service, in this order (nothing else is). */
+const ACCESS_LOG_KEYS = [
+  'clientId',
+  'actorId',
+  'permission',
+  'result',
+  'from',
+  'to',
+  'cursor',
+  'limit',
+] as const;
+
 function pagedPath(
   base: string,
-  query: { limit?: number | undefined; cursor?: string | undefined; clientId?: string | undefined },
+  query: Partial<Record<(typeof ACCESS_LOG_KEYS)[number], string | number | undefined>>,
 ) {
   const params = new URLSearchParams();
-  if (query.clientId) params.set('clientId', query.clientId);
-  if (query.cursor) params.set('cursor', query.cursor);
-  if (query.limit) params.set('limit', String(query.limit));
+  for (const key of ACCESS_LOG_KEYS) {
+    const value = query[key];
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
   const text = params.toString();
   return text ? `${base}?${text}` : base;
 }
@@ -45,7 +58,8 @@ function pagedPath(
 /**
  * Who reached the firm's records (AF28): audit-service answers only for a partner (`audit.read.firm`; another role is
  * 403, no active firm 404). Entries hold codes and opaque ids, never a name; the client resolves member names itself.
- * `clientId` keeps the records about one client group ("who opened which client", AF28).
+ * `clientId` keeps the records about one client group ("who opened which client", AF28); AF04 `actorId`, `permission`,
+ * `result`, `from` and `to` narrow the whole log, not only the loaded page.
  */
 function registerAccessLogRoute(app: FastifyInstance, records: RecordProxy) {
   app.get('/api/firm/v1/access-log', async (req, reply) => {

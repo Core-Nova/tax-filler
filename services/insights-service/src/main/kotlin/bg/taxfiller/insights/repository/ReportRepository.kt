@@ -11,6 +11,7 @@ import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.OpenRequestGroup
 import bg.taxfiller.insights.model.PlannedJob
+import bg.taxfiller.insights.model.ReplySeconds
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
@@ -94,6 +95,16 @@ interface ReportRepository {
 
     /** Per assignee: triage items done in the query's period with their handling time, and the items still waiting. */
     fun responseTimes(query: ReportQuery): List<ResponseSeconds>
+
+    /**
+     * AF26: the first replies given in the query's period, per member and week, and (member and week null) all of them:
+     * from the first client message after the thread's previous reply to the next reply; client messages older than
+     * [since] are not looked at.
+     */
+    fun replyTimes(
+        query: ReportQuery,
+        since: Instant,
+    ): List<ReplySeconds>
 
     /** Ratings given in the query's period, summed per member (clients: null) or per client group (member: null). */
     fun satisfaction(

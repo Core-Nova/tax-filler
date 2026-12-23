@@ -1,5 +1,7 @@
 package bg.taxfiller.conversation.service
 
+import bg.taxfiller.conversation.event.ConversationEventRecorder
+import bg.taxfiller.conversation.event.MessageFacts
 import bg.taxfiller.conversation.model.Caller
 import bg.taxfiller.conversation.model.MailKind
 import bg.taxfiller.conversation.model.MailUnavailableException
@@ -22,17 +24,28 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.util.UUID
 
-/** What sending needs besides the record core: the delivery, the claims, the thread counters, the schedule's read and JSON. */
+/**
+ * What sending needs besides the record core: the delivery, the claims, the thread counters, the schedule's read, JSON,
+ * and the hooks: the inbox and (AF26) the events, for `conversation.reply.sent.v1` when a reply lands in its thread.
+ */
 data class MailSendParts(
     val delivery: MailDelivery,
     val counters: ThreadCounters,
     val stores: MailSendStores,
     val json: ObjectMapper,
-    val inbox: InboxHooks,
+    val hooks: MailSendHooks,
 ) {
     val schedule: MailScheduleReader get() = stores.schedule
     val claims: MailSendClaims get() = stores.claims
+    val inbox: InboxHooks get() = hooks.inbox
+    val events: ConversationEventRecorder get() = hooks.events
 }
+
+/** Who hears that a reply landed in its thread: the inbox (first-reply clock) and the events (AF26). */
+data class MailSendHooks(
+    val inbox: InboxHooks,
+    val events: ConversationEventRecorder,
+)
 
 /** What sending reads and writes besides records: the schedule's due mail and the send claims. */
 data class MailSendStores(
@@ -319,7 +332,10 @@ class MailSendService(
         sealed.seal(MessageKind, mail.firmId, message.id, mapOf(MessageKind.BODY to body))
         store.activity.add(RecordRef(mail.firmId, MessageKind.type, message.id), HistoryLine(now, caller.actorId, HistoryKind.CREATED))
         parts.counters.messageAdded(caller, thread, now, unread = false)
-        parts.inbox.memberReplied(mail.firmId, threadId, mail.data.path(MailKind.AUTHOR_ID).asText(caller.sub), now)
+        val author = mail.data.path(MailKind.AUTHOR_ID).asText(caller.sub)
+        parts.inbox.memberReplied(mail.firmId, threadId, author, now)
+        val facts = MessageFacts(mail.firmId, message.id, threadId, thread.clientId, ThreadKind.EMAIL)
+        parts.events.replySent(caller.eventActorId, facts, author)
     }
 
     private fun history(

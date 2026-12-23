@@ -12,6 +12,7 @@ import bg.taxfiller.insights.model.MemberAbsence
 import bg.taxfiller.insights.model.OpenInvoice
 import bg.taxfiller.insights.model.OpenRequestGroup
 import bg.taxfiller.insights.model.PlannedJob
+import bg.taxfiller.insights.model.ReplySeconds
 import bg.taxfiller.insights.model.ReportQuery
 import bg.taxfiller.insights.model.ResponseSeconds
 import bg.taxfiller.insights.model.RevenueInvoice
@@ -386,6 +387,51 @@ class JdbcReportRepository(
                     rs.getDouble("average"),
                     rs.getDouble("median"),
                     rs.getInt("waiting"),
+                )
+            }.list()
+
+    /**
+     * AF26: each message gets the count of replies before it in its thread (`seg`); the replies of a thread with seg n
+     * answer the client messages with seg n, from the first of them. Only replies with a client message before them count.
+     */
+    override fun replyTimes(
+        query: ReportQuery,
+        since: Instant,
+    ): List<ReplySeconds> =
+        jdbc
+            .sql(
+                """
+                with msgs as (
+                    select f.thread_id, f.direction, f.member_id, f.at,
+                           count(*) filter (where f.direction = 'out') over (partition by f.thread_id order by f.at, f.message_id
+                               rows between unbounded preceding and 1 preceding) as seg
+                    from message_fact f
+                    where f.firm_id = :firm and f.at >= :since and $VISIBLE),
+                asks as (
+                    select thread_id, seg, min(at) as asked_at from msgs where direction = 'in' group by thread_id, seg),
+                replies as (
+                    select r.member_id, cast(date_trunc('week', r.at at time zone cast(:zone as text)) as date) as week,
+                           extract(epoch from (r.at - a.asked_at)) as seconds
+                    from msgs r join asks a on a.thread_id = r.thread_id and a.seg = r.seg
+                    where r.direction = 'out' and r.member_id is not null
+                        and cast(r.at at time zone cast(:zone as text) as date) between :from and :to
+                        and (cast(:member as text) is null or r.member_id = cast(:member as text)))
+                select member_id, week, count(*) as replies,
+                       percentile_cont(0.5) within group (order by seconds) as median,
+                       percentile_cont(0.9) within group (order by seconds) as p90,
+                       grouping(member_id, week) as whole
+                from replies group by grouping sets ((member_id, week), ())
+                order by whole, member_id, week
+                """.trimIndent(),
+            ).params(common(query))
+            .param("since", Timestamp.from(since))
+            .query { rs, _ ->
+                ReplySeconds(
+                    rs.getString("member_id"),
+                    rs.getObject("week", LocalDate::class.java),
+                    rs.getInt("replies"),
+                    rs.getObject("median")?.let { (it as Number).toDouble() },
+                    rs.getObject("p90")?.let { (it as Number).toDouble() },
                 )
             }.list()
 

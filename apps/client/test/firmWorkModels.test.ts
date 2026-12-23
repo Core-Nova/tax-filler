@@ -275,6 +275,32 @@ describe('report model', () => {
     ]);
   });
 
+  it('AF26 reply times: a period, the colleague filter for managers, and a row per member and week', () => {
+    expect(usesPeriod('reply-times')).toBe(true);
+    expect(usesMember('reply-times')).toBe(true);
+    expect(usesClient('reply-times')).toBe(false);
+    expect(rowsOfOthersHidden('reply-times', false)).toBe(true);
+    expect(rowsOfOthersHidden('reply-times', true)).toBe(false);
+    const cells = cellsOf(
+      'reply-times',
+      {
+        memberId: 'm1',
+        weekStart: '2026-12-14',
+        replies: 3,
+        medianHours: '1.50',
+        p90Hours: '6.25',
+      },
+      names,
+    );
+    expect(cells.map((c) => [c.key, c.text])).toEqual([
+      ['memberId', names.member('m1')],
+      ['weekStart', '2026-12-14'],
+      ['replies', '3'],
+      ['medianHours', '1.50'],
+      ['p90Hours', '6.25'],
+    ]);
+  });
+
   it('checks the period dates', () => {
     expect(validDay('')).toBe(true);
     expect(validDay('2026-12-01')).toBe(true);

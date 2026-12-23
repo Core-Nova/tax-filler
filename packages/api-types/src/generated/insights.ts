@@ -58,7 +58,11 @@ export interface paths {
          *     period, the billable part, and the billable part on jobs already invoiced; it names members' time, so it follows the member rule above),
          *     `revenue-by-client` (per client group and currency: invoices issued, credited ones left out, and paid in the period) and `profitability`
          *     (per client group: billable, billed and unbilled hours, that is work in progress, the revenue issued in the period per currency and the revenue per billable hour;
-         *     a client with several currencies has a row each with the same hours; there is no cost rate, so no margin). `revenue-by-client` and
+         *     a client with several currencies has a row each with the same hours; with time tracking on, AF24 adds fee values, cost and margin), and (AF26, same flag)
+         *     `reply-times` (per member and ISO week of the reply, the firm's days: first replies given in the period, that is a member's chat answer or
+         *     thread e-mail after a client's message, with the median and 90th percentile of the hours from the first client message after the thread's
+         *     previous reply to that reply; totals `replies`, `medianHours`, `p90Hours` over all the rows; client messages more than 90 days before the period
+         *     are not looked at; from `conversation.message.received.v1` and `conversation.reply.sent.v1`; it names members, so it follows the member rule above). `revenue-by-client` and
          *     `profitability` need `invoice.read` and read the totals from billing-service like `revenue`; `profitability` keeps its hours when billing does not answer.
          *     Rows hold ids and numbers; the BFF adds names. Money is summed per currency only, never BGN with EUR. If billing-service does not answer in time (or refuses), `aging` and `revenue` still answer 200 with no rows, the counts they can give and `partial: [amounts]`. An
          *     unknown name is 404. `aml` also needs `aml.read`, `aging` and `revenue` `invoice.read` (else 403
@@ -317,7 +321,7 @@ export interface components {
             status: string;
         };
         /** @enum {string} */
-        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client" | "hours-billed" | "revenue-by-client" | "profitability";
+        ReportName: "wip" | "workload" | "aging" | "utilisation" | "deadlines-at-risk" | "deadlines" | "revenue" | "aml" | "overdue-work" | "deadlines-upcoming" | "documents-waiting" | "response-times" | "satisfaction-by-member" | "satisfaction-by-client" | "hours-billed" | "revenue-by-client" | "profitability" | "reply-times";
         /** @description One report. `columns` names the keys of every row; the shape of `rows` follows `name`. */
         Report: {
             name: components["schemas"]["ReportName"];
@@ -327,7 +331,7 @@ export interface components {
             from?: string;
             /** Format: date */
             to?: string;
-            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"] | components["schemas"]["HoursBilledRow"] | components["schemas"]["RevenueGroupRow"] | components["schemas"]["ProfitabilityRow"])[];
+            rows: (components["schemas"]["WipRow"] | components["schemas"]["WorkloadRow"] | components["schemas"]["AgingRow"] | components["schemas"]["UtilisationRow"] | components["schemas"]["DeadlineRiskRow"] | components["schemas"]["DeadlineOutcomeRow"] | components["schemas"]["RevenueRow"] | components["schemas"]["AmlRow"] | components["schemas"]["JobDueRow"] | components["schemas"]["DocumentWaitRow"] | components["schemas"]["ResponseTimeRow"] | components["schemas"]["SatisfactionRow"] | components["schemas"]["HoursBilledRow"] | components["schemas"]["RevenueGroupRow"] | components["schemas"]["ProfitabilityRow"] | components["schemas"]["ReplyTimeRow"])[];
             /** @description Sections that could not be filled, as the BFF names them in `partial`. `amounts` (aging, revenue) means billing-service did not answer in time; the report then has no rows and no amounts. `values` (profitability, AF24) means work-service did not answer in time, so the rows keep their hours and revenue and have no fee values. Absent when the report is whole. */
             partial?: string[];
             /** @description Sums over the rows as decimal strings; amounts are keyed per currency (`amount.BGN`, `amount.EUR`), never added across currencies */
@@ -444,7 +448,7 @@ export interface components {
             waitingSince: string;
             waitingDays: number;
         };
-        /** @description AF26 (`response-times`): one assignee's triage items. Hours run from the item's arrival to its being done (the reply itself is not an event yet) */
+        /** @description AF26 (`response-times`): one assignee's triage items. Hours run from the item's arrival to its being done (the time to the first reply is `reply-times`) */
         ResponseTimeRow: {
             /** Format: uuid */
             memberId: string;
@@ -454,6 +458,24 @@ export interface components {
             /** @example 3.50 */
             medianHours: string;
             waiting: number;
+        };
+        /** @description AF26 (`reply-times`): one member's first replies in one week (Monday, the firm's days). Hours run from the first client message after the thread's previous reply to the reply */
+        ReplyTimeRow: {
+            /** Format: uuid */
+            memberId: string;
+            /**
+             * Format: date
+             * @description The Monday of the week the replies were given
+             */
+            weekStart: string;
+            replies: number;
+            /** @example 1.50 */
+            medianHours: string;
+            /**
+             * @description The 90th percentile (linear between the ranks)
+             * @example 6.25
+             */
+            p90Hours: string;
         };
         /** @description AF43 (`satisfaction-by-member`: `memberId`; `satisfaction-by-client`: `clientId`): the ratings clients gave in the period */
         SatisfactionRow: {

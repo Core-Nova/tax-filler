@@ -106,8 +106,11 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
   `conversation.triage.item_created.v1` (item, channel) per inbound message, `conversation.message.received.v1` with
   channel `chat` per contact chat message, `conversation.triage.item_changed.v1` (AX12: item,
   status, assignee, client group) whenever a command or the snooze sweep changes a triage item's status, assignee or
-  client group, and the command `notify.requested` (stream `NOTIFY`) per comment with new
-  mentions. Ids and codes only. Access decision records (`audit.decision.v1`) use the same outbox.
+  client group, the command `notify.requested` (stream `NOTIFY`) per comment with new
+  mentions, and (AF26) `conversation.reply.sent.v1` (message, thread, client when filed, author, channel `chat` or
+  `email`) whenever a member answers: a member's chat message (whatever `firm.live_chat`) or a sent e-mail that lands in
+  its thread (`MailSendService.replyInThread`, author = the mail's author); insights-service's reply-times report pairs
+  it with `message.received`. Ids and codes only. Access decision records (`audit.decision.v1`) use the same outbox.
 - **Search feed** (AX12, `ThreadSearchFeed`, flag `firm.conversation_search`, default off, read per firm through the flag
   client; `firm.conversation` must be on too, or no route or webhook writes anything). A thread tells the firm search
   (`search.doc.upserted.v1` / `.removed.v1`, stream `SEARCH`, same outbox and same `SearchDocChanged` as practice, work,
@@ -179,10 +182,10 @@ its own, with its own result code) and the webhook `POST /v1/inbound/{mailboxTok
 
 ## Built (slice C)
 
-| Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                           | Write permission |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Record (`type`, table) | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Write permission |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | mail (`mail`)          | draft → sent / scheduled by the command `send` (`POST /{id}/send`, optional `sendAt`; also from scheduled; sending passes `send_check`, the committed claim, see "Claim before hand-over"); `/transitions` while locked: `send_check` → sent `confirm_sent` or → draft `confirm_not_sent`, sent → opened `open`, sent/opened → replied `reply` and → bounced `bounce`, bounced → sent `resend` (sends again); the same moves made by provider events and replies (below). sent/opened/replied/bounced lock with `mail_sent` | `mail.send`      |
-| template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                                                                             | `firm.manage`    |
+| template (`template`)  | draft → live `publish`, live → archived `archive`, archived → live `restore`; only a draft is deleted (409 `delete_not_allowed`, `published`)                                                                                                                                                                                                                                                                                                                                                                               | `firm.manage`    |
 
 - **The firm's own correspondence** is sent here, not by notification-service (the approved exception, written in
   notification-service's SKILL too): `MailSender` (`SmtpMailSender` over `spring.mail.*`, Mailpit locally; a fake in

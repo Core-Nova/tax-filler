@@ -155,6 +155,11 @@ class MessageService(
         } else {
             parts.chat.hooks.inbox
                 .memberReplied(caller.firmId, thread.id, caller.actorId, now)
+            parts.chat.events.replySent(
+                caller.eventActorId,
+                MessageFacts(caller.firmId, message.id, thread.id, thread.clientId, ThreadKind.CHAT),
+                caller.sub,
+            )
             notifyContacts(caller, message, thread)
         }
         return message

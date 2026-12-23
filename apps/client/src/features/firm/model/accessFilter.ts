@@ -63,3 +63,69 @@ export function actionsIn(rows: AccessRow[]): string[] {
 export function isFiltered(filter: AccessFilter): boolean {
   return Object.values(filter).some((v) => v !== '');
 }
+
+/** AF04: the filters audit-service answers over the whole log (`GET /api/firm/v1/access-log`). */
+export interface AccessLogFilters {
+  actorId?: string;
+  permission?: string;
+  result?: 'allow' | 'deny';
+  /** Decided at or after this instant (the start of the firm's day). */
+  from?: string;
+  /** Decided before this instant (the start of the day after). */
+  to?: string;
+}
+
+const SOFIA = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Sofia',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function partOf(parts: Intl.DateTimeFormatPart[], type: string): number {
+  return Number(parts.find((p) => p.type === type)?.value ?? 0);
+}
+
+/** How far Europe/Sofia's clock is ahead of UTC at a moment, in milliseconds. */
+function sofiaOffset(at: number): number {
+  const parts = SOFIA.formatToParts(new Date(at));
+  const local = Date.UTC(
+    partOf(parts, 'year'),
+    partOf(parts, 'month') - 1,
+    partOf(parts, 'day'),
+    partOf(parts, 'hour'),
+    partOf(parts, 'minute'),
+  );
+  return local - Math.floor(at / 60_000) * 60_000;
+}
+
+/** The instant the firm's day `yyyy-mm-dd` (Europe/Sofia) starts, as ISO-8601 UTC. */
+export function firmDayStart(day: string): string {
+  const midnightUtc = Date.parse(`${day}T00:00:00Z`);
+  return new Date(midnightUtc - sofiaOffset(midnightUtc)).toISOString();
+}
+
+function nextDay(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * AF04: the filters the service applies, so they reach back past the loaded page; undefined when none is set. A
+ * half-typed date is left out, and a range given backwards is not sent (the screen then shows nothing).
+ */
+export function serverFilters(filter: AccessFilter): AccessLogFilters | undefined {
+  const out: AccessLogFilters = {};
+  if (filter.member) out.actorId = filter.member;
+  if (filter.action) out.permission = filter.action;
+  if (filter.result) out.result = filter.result === 'allowed' ? 'allow' : 'deny';
+  const from = isDay(filter.from) ? filter.from : '';
+  const to = isDay(filter.to) ? filter.to : '';
+  if (!(from && to && from > to)) {
+    if (from) out.from = firmDayStart(from);
+    if (to) out.to = firmDayStart(nextDay(to));
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}

@@ -562,6 +562,38 @@ describe('Reports (AF26)', () => {
     dom.getByTestId('report-from');
   });
 
+  it('AF26: time to first reply reads per member and week with its median and 90th percentile', async () => {
+    const report = vi.fn(() =>
+      Promise.resolve(
+        screen([
+          {
+            key: 'rows',
+            count: 1,
+            items: [
+              {
+                memberId: 'm1',
+                weekStart: '2026-12-14',
+                replies: 3,
+                medianHours: '1.50',
+                p90Hours: '6.25',
+              },
+            ],
+          },
+          { key: 'totals', items: [{ replies: '3', medianHours: '1.50', p90Hours: '6.25' }] },
+        ]),
+      ),
+    );
+    renderFirm(<ReportsScreen />, fakeApi({ report, list: ok(empty) }), reportMe);
+    await waitFor(() => dom.getByTestId('report-pick-reply-times'));
+    click('report-pick-reply-times');
+    await waitFor(() => dom.getByTestId('report-cell-0-p90Hours'));
+    expect(text('report-cell-0-weekStart')).toBe('14.12.2026');
+    expect(text('report-cell-0-medianHours')).toBe('1.50');
+    expect(text('report-total-p90Hours')).toBe('6.25');
+    expect(dom.queryByTestId('report-member-all')).toBeNull();
+    dom.getByTestId('report-from');
+  });
+
   it('a partner (firm.manage) may filter the member reports by colleague', async () => {
     const report = vi.fn(async () => screen([{ key: 'rows', count: 0, items: [] }]));
     const partner = me({ permissions: ['firm.read', 'report.read', 'firm.manage'] });
