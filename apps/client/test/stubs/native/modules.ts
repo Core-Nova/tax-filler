@@ -96,6 +96,19 @@ function createAuthSession() {
   };
 }
 
+/** expo-web-browser's auth session: what the system browser answers (the address it was sent back to, or a close). */
+function createWebBrowser() {
+  const session = {
+    result: { type: 'cancel' } as { type: string; url?: string },
+  };
+  return {
+    session,
+    openAuthSessionAsync: vi.fn((_url: string, _redirectUrl?: string | null, _options?: unknown) =>
+      Promise.resolve(session.result),
+    ),
+  };
+}
+
 export function createNativeModuleStubs() {
   return {
     secureStore: {
@@ -155,6 +168,13 @@ export function createNativeModuleStubs() {
     },
     camera: createCamera(),
     authSession: createAuthSession(),
+    webBrowser: createWebBrowser(),
+    crypto: {
+      // fixed bytes: the adapter's encoding is what is under test, not the randomness of the platform
+      getRandomBytes: vi.fn((count: number) =>
+        Uint8Array.from({ length: count }, (_, i) => (i * 37 + 11) % 256),
+      ),
+    },
     constants: {
       default: { expoConfig: { extra: { eas: { projectId: 'project-1' } } } } as unknown,
     },
@@ -177,6 +197,8 @@ export function moduleRegistry(stubs: NativeModuleStubs): Record<string, unknown
     'expo-notifications': stubs.notifications,
     'expo-camera': stubs.camera,
     'expo-auth-session': stubs.authSession,
+    'expo-web-browser': stubs.webBrowser,
+    'expo-crypto': stubs.crypto,
     'expo-constants': stubs.constants,
   };
 }

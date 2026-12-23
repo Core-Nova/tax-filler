@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.config
 
+import bg.taxfiller.identity.model.AppReturn
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.model.Reauthenticate
 import bg.taxfiller.identity.repository.UserRepository
@@ -34,6 +35,7 @@ class GoogleLoginSession(
     ) {
         val session = request.getSession(true)
         session.setAttribute(PENDING, pending)
+        session.removeAttribute(RETURN)
         if (pending !is PendingExternal.LinkFromAccount) session.removeAttribute(RESUME)
     }
 
@@ -63,18 +65,28 @@ class GoogleLoginSession(
         request.getSession(false)?.apply {
             removeAttribute(PENDING)
             removeAttribute(RESUME)
+            removeAttribute(RETURN)
         }
     }
 
-    /** Starts a link from the account page: remembers [current], the owner's sign-in, to restore after Google. */
+    /**
+     * Starts a link from the account page: remembers [current], the owner's sign-in, to restore after Google, and [back],
+     * the phone app's way back when the step was opened from the app (null: the web app's security page).
+     */
     fun holdAccountLink(
         request: HttpServletRequest,
         pending: PendingExternal.LinkFromAccount,
         current: Authentication,
+        back: AppReturn? = null,
     ) {
         hold(request, pending)
-        request.getSession(true).setAttribute(RESUME, current)
+        val session = request.getSession(true)
+        session.setAttribute(RESUME, current)
+        back?.let { session.setAttribute(RETURN, it) }
     }
+
+    /** Where the waiting link or re-authentication goes back to: the phone app's target, or null for the web app. */
+    fun appReturn(request: HttpServletRequest): AppReturn? = request.getSession(false)?.getAttribute(RETURN) as? AppReturn
 
     /**
      * Starts a re-authentication from the account page: remembers [current], whatever sign-in this browser had (maybe none,
@@ -84,10 +96,12 @@ class GoogleLoginSession(
         request: HttpServletRequest,
         pending: Reauthenticate,
         current: Authentication?,
+        back: AppReturn? = null,
     ) {
         hold(request, pending)
         val session = request.getSession(true)
         if (current == null) session.removeAttribute(RESUME) else session.setAttribute(RESUME, current)
+        back?.let { session.setAttribute(RETURN, it) }
     }
 
     /** The sign-in a re-authentication started from, whoever it belongs to (null when there was none). */
@@ -127,6 +141,7 @@ class GoogleLoginSession(
     companion object {
         const val PENDING = "taxfiller.external.pending"
         const val RESUME = "taxfiller.external.resume"
+        const val RETURN = "taxfiller.external.return"
     }
 }
 

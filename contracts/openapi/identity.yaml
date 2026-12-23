@@ -356,13 +356,27 @@ paths:
         or `?deletion=<reason>` (`google_other_account`: not the linked Google account; `google_unverified`, `google_cancelled`,
         `google_unavailable`, `google_failed`). The browser's own identity sign-in is left as it was. The proof then lets
         `DELETE /v1/users/me` without a password from the same session within 5 minutes, once.
+
+        The phone app sends an `AppReturn` body: the page address then carries `return_to` and `state`, and the system
+        browser comes back to `<returnTo>?deletion=<value>&state=<state>` instead of the web app (the page's "cancel" too,
+        with `google_cancelled`). Without a body the way back is the web app, as before.
       x-permission: account.delete
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppReturn' }
       responses:
         '200':
           description: Where to send the browser
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LinkStart' }
+        '400':
+          description: "`invalid_return_to`: the `AppReturn` is not a registered app address with a valid state; no ticket is made"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
@@ -1151,14 +1165,25 @@ paths:
         then a form post, then the round trip through Google; the browser comes back to
         `<web app>/account/security?google=linked` or `?google=<reason>` (`google_in_use`, `google_unverified`,
         `google_not_allowed`, `google_already_linked`, `google_cancelled`, `google_unavailable`, `google_failed`). A link sends
-        the `sign_in_method_changed` security e-mail.
+        the `sign_in_method_changed` security e-mail. The phone app sends an `AppReturn` body and comes back to
+        `<returnTo>?google=<value>&state=<state>` (see `POST /v1/users/me/reauthentication`).
       x-permission: account.manage
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppReturn' }
       responses:
         '200':
           description: Where to send the browser
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LinkStart' }
+        '400':
+          description: "`invalid_return_to`: the `AppReturn` is not a registered app address with a valid state"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: >-
@@ -3443,6 +3468,12 @@ paths:
       x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       parameters:
         - { name: ticket, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - name: return_to
+          in: query
+          required: false
+          description: The phone app's way back (`AppReturn.returnTo`); checked again, a changed value is a 400 page
+          schema: { type: string, maxLength: 200 }
+        - { name: state, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22,128}$' } }
       responses:
         '200':
           description: HTML form
@@ -3472,9 +3503,11 @@ paths:
               required: [ticket]
               properties:
                 ticket: { type: string, maxLength: 64 }
+                return_to: { type: string, maxLength: 200, description: 'The phone app''s way back, as on the page' }
+                state: { type: string, pattern: '^[A-Za-z0-9_-]{22,128}$' }
                 _csrf: { type: string }
       responses:
-        '302': { description: '`/oauth2/authorization/google?purpose=link`' }
+        '302': { description: '`/oauth2/authorization/google?purpose=link`; with `return_to` and `state` the way back is the app' }
         '400':
           description: Ticket not usable (HTML)
           content:
@@ -3492,6 +3525,12 @@ paths:
       x-permission-reason: 'sign-in page or step for the browser before any token; no stored data'
       parameters:
         - { name: ticket, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - name: return_to
+          in: query
+          required: false
+          description: The phone app's way back (`AppReturn.returnTo`); checked again, a changed value is a 400 page
+          schema: { type: string, maxLength: 200 }
+        - { name: state, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22,128}$' } }
       responses:
         '200':
           description: HTML form
@@ -3520,6 +3559,8 @@ paths:
               required: [ticket]
               properties:
                 ticket: { type: string, maxLength: 64 }
+                return_to: { type: string, maxLength: 200, description: 'The phone app''s way back, as on the page' }
+                state: { type: string, pattern: '^[A-Za-z0-9_-]{22,128}$' }
                 _csrf: { type: string }
       responses:
         '302': { description: '`/oauth2/authorization/google?purpose=confirm`' }
@@ -4321,8 +4362,22 @@ components:
         url:
           type: string
           format: uri
-          description: '`<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication)'
+          description: >-
+            `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a
+            re-authentication); with `&return_to=...&state=...` when the start named an `AppReturn`
         expiresAt: { type: string, format: date-time }
+    AppReturn:
+      type: object
+      description: >-
+        Where a Google step opened from the phone app sends its system browser back: exactly one of the redirect URIs
+        registered for the phone app's public client that uses an app scheme (`taxfiller://auth/callback`; never http or
+        https), and the app's own random state, returned unchanged so the app can match the answer to the step it opened.
+        The way back carries the result code and the state only, never a token.
+      required: [returnTo, state]
+      additionalProperties: false
+      properties:
+        returnTo: { type: string, maxLength: 200, example: 'taxfiller://auth/callback' }
+        state: { type: string, pattern: '^[A-Za-z0-9_-]{22,128}$' }
     ContactPoints:
       type: object
       required: [email, phone]

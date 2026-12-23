@@ -2224,7 +2224,9 @@ export interface paths {
          *     and the path `/login/google/link`; anything else is 502 `upstream_error`. Errors keep identity's code:
          *     403 `not_allowed_for_staff`, 403 `reauthentication_required` (no sign-in or `POST /api/v1/account/reauthentication`
          *     in the last 5 minutes, G17), 409 `already_linked`, 404 while Google sign-in is off.
-         *     Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`.
+         *     Identity sends the browser back to `/account/security?google=linked` or `?google=<reason>`. The phone app sends an
+         *     `AppReturn` body (passed on unchanged), opens the address in the system browser and is sent back to
+         *     `<returnTo>?google=<value>&state=<state>`; 400 `invalid_return_to` (identity) or `validation_failed` (shape).
          */
         post: operations["startAccountGoogleLink"];
         /**
@@ -2285,6 +2287,9 @@ export interface paths {
          *     `?deletion=<reason>` (`google_other_account`, `google_unverified`, `google_cancelled`, `google_unavailable`,
          *     `google_failed`); the app then offers the deletion without a password. Errors keep identity's code: 409
          *     `password_set`, `not_linked`, `session_required`, 403 `owner_in_person_required`, 404 while Google sign-in is off.
+         *     The phone app sends an `AppReturn` body (passed on unchanged), opens the address in the system browser
+         *     (expo-web-browser's auth session, never a web view) and is sent back to `<returnTo>?deletion=<value>&state=<state>`;
+         *     it checks the state before it believes the value. 400 `invalid_return_to` (identity) or `validation_failed` (shape).
          */
         post: operations["startAccountReauthentication"];
         delete?: never;
@@ -4401,11 +4406,17 @@ export interface components {
         LinkStart: {
             /**
              * Format: uri
-             * @description An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication before deletion)
+             * @description An address on the identity issuer's origin: `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication before deletion); with `&return_to=...&state=...` when the start named an `AppReturn`
              */
             url: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description The phone app's way back from a Google step: its registered redirect URI (`taxfiller://auth/callback`, checked by identity against the phone client's registration) and a random state of its own that comes back unchanged. */
+        AppReturn: {
+            /** @example taxfiller://auth/callback */
+            returnTo: string;
+            state: string;
         };
         /** @description The version of the text the person ticked; billing records the time it received it */
         PlanTextConsent: {
@@ -10398,7 +10409,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppReturn"];
+            };
+        };
         responses: {
             /** @description Where to send the browser */
             200: {
@@ -10409,6 +10424,7 @@ export interface operations {
                     "application/json": components["schemas"]["LinkStart"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
@@ -10510,7 +10526,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppReturn"];
+            };
+        };
         responses: {
             /** @description Where to send the browser */
             200: {
@@ -10521,6 +10541,7 @@ export interface operations {
                     "application/json": components["schemas"]["LinkStart"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];

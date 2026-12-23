@@ -231,6 +231,22 @@ export interface OAuthSettings {
   uiLocales?: string;
 }
 
+/**
+ * A step on identity's pages that is not a sign-in (confirming with Google before a deletion, linking Google), opened from the
+ * phone in the system browser (ASWebAuthenticationSession, Custom Tabs), never a web view. The web has none: it navigates its
+ * own window there (`available` false, every method refuses).
+ */
+export interface AuthBrowser {
+  readonly available: boolean;
+  /** A fresh random state (URL-safe, 32 characters) that identity sends back unchanged. */
+  newState(): string;
+  /**
+   * Opens [url] and waits until the browser is sent to an address starting with [returnUrl]; that address, or null when the
+   * person closed the browser.
+   */
+  open(url: string, returnUrl: string): Promise<string | null>;
+}
+
 /** identity refused the grant (`invalid_grant`: the refresh token is spent, revoked or replayed). */
 export class OAuthRejected extends Error {
   constructor(readonly code: string) {

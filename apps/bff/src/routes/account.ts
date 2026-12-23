@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
 import { consentChannel } from '../models/account.js';
 import {
+  AppReturnBody,
   ChangePasswordBody,
   ConsentBody,
   DataAccessQuery,
@@ -163,15 +164,25 @@ function registerPhoneRoutes(app: FastifyInstance, { account }: AccountDeps): vo
   });
 }
 
+/** No body (the web app) is no way back; a body must be a whole `AppReturn`. */
+function optionalAppReturn(raw: unknown) {
+  return raw === undefined || raw === null
+    ? { success: true as const, data: undefined }
+    : AppReturnBody.safeParse(raw);
+}
+
 function registerSignInMethodRoutes(app: FastifyInstance, { account }: AccountDeps): void {
   app.get('/api/v1/account/sign-in-methods', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     return send(req, reply, await account.signInMethods(req.auth.token));
   });
 
+  // the phone app names its way back (AppReturnBody); the web app sends no body and comes back to its security page
   app.post('/api/v1/account/sign-in-methods/google', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-    return send(req, reply, await account.startGoogleLink(req.auth.token));
+    const body = optionalAppReturn(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await account.startGoogleLink(req.auth.token, body.data));
   });
 
   app.delete('/api/v1/account/sign-in-methods/google', async (req, reply) => {
@@ -203,7 +214,9 @@ function registerDeletionRoute(
   // an account without a password confirms with Google first; identity binds the proof to this session's token
   app.post('/api/v1/account/deletion/reauthentication', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-    return send(req, reply, await account.startReauthentication(req.auth.token));
+    const body = optionalAppReturn(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await account.startReauthentication(req.auth.token, body.data));
   });
 
   // POST, not DELETE with a body: some proxies drop DELETE bodies, and the password must arrive

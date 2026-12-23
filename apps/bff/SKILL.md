@@ -510,7 +510,10 @@ Test `test/account.test.ts`. Flow: [contracts/events/export.md](../../contracts/
 token (CSRF on the two changing ones); identity's codes (`not_allowed_for_staff`, `already_linked`, `not_linked`,
 `last_sign_in_method`, 404 while Google is off) pass through. The `POST` answer is checked in `AccountService`: the
 `url` must be on the origin of `IDENTITY_ISSUER` with the path `/login/google/link` (no credentials in it), else 502
-`upstream_error` (no open redirect); only `url` and `expiresAt` are returned. Tests in `test/account.test.ts`.
+`upstream_error` (no open redirect); only `url` and `expiresAt` are returned. The phone app sends an optional `AppReturn`
+body (`{returnTo, state}`, `schemas/account.ts`) with this `POST` and with `POST /api/v1/account/deletion/reauthentication`;
+the BFF checks its shape (400 `validation_failed`) and passes it on; identity decides whether the address is a registered
+one of the app (400 `invalid_return_to`). Tests in `test/account.test.ts`.
 
 **Consents (D15).** `GET` and `POST /api/v1/account/consents` are passed on to identity's `/v1/users/me/consents` with the
 user's token (CSRF on the `POST`, body `{purpose, version, decision}` strict). The BFF adds `channel` from

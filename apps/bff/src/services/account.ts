@@ -1,6 +1,7 @@
 import type { IdentityAccountClient } from '../clients/account.js';
 import type { ConsentDecision } from '../models/account.js';
 import type { Outcome } from '../models/finish.js';
+import type { AppReturn } from '../schemas/account.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { asObject, attempt, passThrough } from './upstreamOutcome.js';
 
@@ -154,14 +155,17 @@ export class AccountService {
     return run(() => this.identity.decideConsent(token, decision));
   }
 
-  /** Starts linking Google; the address identity answers is checked before it reaches the browser. */
-  startGoogleLink(token: string): Promise<Outcome<unknown>> {
-    return this.ticketAddress(() => this.identity.startGoogleLink(token), LINK_PATH);
+  /**
+   * Starts linking Google; the address identity answers is checked before it reaches the browser. [back]: the phone app's
+   * way back, passed on for identity to check.
+   */
+  startGoogleLink(token: string, back?: AppReturn): Promise<Outcome<unknown>> {
+    return this.ticketAddress(() => this.identity.startGoogleLink(token, back), LINK_PATH);
   }
 
   /** Starts the Google confirmation before deleting an account without a password; the address is checked the same way. */
-  startReauthentication(token: string): Promise<Outcome<unknown>> {
-    return this.ticketAddress(() => this.identity.startReauthentication(token), CONFIRM_PATH);
+  startReauthentication(token: string, back?: AppReturn): Promise<Outcome<unknown>> {
+    return this.ticketAddress(() => this.identity.startReauthentication(token, back), CONFIRM_PATH);
   }
 
   private async ticketAddress(

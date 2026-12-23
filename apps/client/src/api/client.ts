@@ -18,6 +18,7 @@ import type {
   LegalDocument,
   PackUi,
   LinkStart,
+  AppReturn,
   Me as ApiMe,
   Problem,
   SignInMethods,
@@ -245,9 +246,12 @@ export class Api {
     return this.request('GET', '/api/v1/account/sign-in-methods');
   }
 
-  /** A one-use address on identity's pages; the browser window must navigate there. */
-  startGoogleLink(): Promise<LinkStart> {
-    return this.request('POST', '/api/v1/account/sign-in-methods/google');
+  /**
+   * A one-use address on identity's pages; the browser window must navigate there. The phone app names its way back
+   * ([back]: its redirect URI and a fresh state) and opens the address in the system browser.
+   */
+  startGoogleLink(back?: AppReturn): Promise<LinkStart> {
+    return this.request('POST', '/api/v1/account/sign-in-methods/google', back);
   }
 
   /** The consents of the account (D15): each purpose with the version in force, the newest decision and the history. */
@@ -302,9 +306,12 @@ export class Api {
     return this.request('POST', '/api/v1/account/deletion', password ? { password } : {});
   }
 
-  /** The identity page that confirms an account without a password with Google before deletion (web only). */
-  startDeletionReauthentication(): Promise<LinkStart> {
-    return this.request('POST', '/api/v1/account/deletion/reauthentication');
+  /**
+   * The identity page that confirms an account without a password with Google before deletion. The web navigates there;
+   * the phone names its way back ([back]) and opens the page in the system browser.
+   */
+  startDeletionReauthentication(back?: AppReturn): Promise<LinkStart> {
+    return this.request('POST', '/api/v1/account/deletion/reauthentication', back);
   }
 
   /**

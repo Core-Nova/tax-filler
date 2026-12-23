@@ -77,6 +77,7 @@ export type RestoreResponse = Schemas['RestoreResponse'];
 export type AccountSessions = Schemas['AccountSessions'];
 export type SignInMethods = Schemas['SignInMethods'];
 export type LinkStart = Schemas['LinkStart'];
+export type AppReturn = Schemas['AppReturn'];
 export type Consents = Schemas['Consents'];
 export type ConsentPurpose = Schemas['ConsentPurpose'];
 export type ConsentDecisionRequest = Schemas['ConsentDecisionRequest'];

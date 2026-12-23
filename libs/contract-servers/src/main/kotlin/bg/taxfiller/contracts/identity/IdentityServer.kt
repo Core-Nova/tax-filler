@@ -735,13 +735,17 @@ interface SignOutMySessionEndpoint {
 /** `POST /v1/users/me/sign-in-methods/google` of identity-service (`startGoogleLink`). */
 interface StartGoogleLinkEndpoint {
     @PostMapping("/users/me/sign-in-methods/google")
-    fun startGoogleLink(): LinkStart
+    fun startGoogleLink(
+        @RequestBody(required = false) request: AppReturn?,
+    ): LinkStart
 }
 
 /** `POST /v1/users/me/reauthentication` of identity-service (`startReauthentication`). */
 interface StartReauthenticationEndpoint {
     @PostMapping("/users/me/reauthentication")
-    fun startReauthentication(): LinkStart
+    fun startReauthentication(
+        @RequestBody(required = false) request: AppReturn?,
+    ): LinkStart
 }
 
 /** `POST /v1/users/me/accountant-profile` of identity-service (`submitMyAccountantProfile`). */

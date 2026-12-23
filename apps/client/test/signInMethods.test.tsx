@@ -152,6 +152,8 @@ describe('link and unlink', () => {
     fireEvent.click(screen.getByTestId('signin-link'));
     await waitFor(() => expect(nav.urls).toEqual([url]));
     expect(calls.find((c) => c.method === 'POST' && c.path === LINK)?.csrf).toBe('csrf-1');
+    // the web names no app way back: identity returns the window to /account/security
+    expect(calls.find((c) => c.method === 'POST' && c.path === LINK)?.body).toBeUndefined();
   });
 
   it.each([
@@ -296,6 +298,7 @@ describe('deleting an account without a password', () => {
     fireEvent.click(screen.getByTestId('delete-google'));
     await waitFor(() => expect(nav.urls).toEqual([CONFIRM_URL]));
     expect(calls.find((c) => c.path === REAUTH)?.csrf).toBe('csrf-1');
+    expect(calls.find((c) => c.path === REAUTH)?.body).toBeUndefined();
     expect(calls.some((c) => c.path === DELETION)).toBe(false);
   });
 

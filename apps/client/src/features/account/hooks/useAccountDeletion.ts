@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { useAuth } from '../../../providers';
-import { goTo } from '../api/navigate';
-import type { DeletionReturn } from '../model/signIn';
+import { createGoogleStep, type GoogleStep, type GoogleStepOutcome } from '../api/googleStep';
+import { type DeletionReturn, deletionReturnOf } from '../model/signIn';
 
 export type DeletionStep = 'closed' | 'asking' | 'deleting';
 
@@ -11,11 +11,24 @@ export type DeletionNotice = Exclude<DeletionReturn, 'reauthenticated'>;
 
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'generic');
 
+const defaultStep = createGoogleStep();
+
+/**
+ * What the phone's way back means for the deletion: identity's value, `google_failed` for an answer that does not count
+ * (another state, an unknown value), nothing for a closed browser (the person changed their mind).
+ */
+function deletionResult(outcome: GoogleStepOutcome): DeletionReturn | undefined {
+  if (outcome.kind === 'closed' || outcome.kind === 'left') return undefined;
+  if (outcome.kind === 'foreign') return 'google_failed';
+  return deletionReturnOf(outcome.value) ?? 'google_failed';
+}
+
 /**
  * Deleting the account: ask for the password (or, for an account without one, a fresh confirmation with Google that
- * identity records), send it, and when the account is gone sign out locally.
+ * identity records), send it, and when the account is gone sign out locally. The Google confirmation leaves the page on the
+ * web and comes back through `?deletion=`; on a phone it runs in the system browser and its answer arrives here directly.
  */
-export function useAccountDeletion(onDeleted: () => void) {
+export function useAccountDeletion(onDeleted: () => void, google: GoogleStep = defaultStep) {
   const { api, signOut } = useAuth();
   const [step, setStep] = useState<DeletionStep>('closed');
   const [password, setPassword] = useState('');
@@ -41,19 +54,26 @@ export function useAccountDeletion(onDeleted: () => void) {
     setNotice(value === 'reauthenticated' ? undefined : value);
   }, []);
 
-  /** Sends the browser window to identity's confirmation page (web only; the page is left). */
+  /** Identity's confirmation page: the web window goes there (and is left); a phone opens it in the system browser. */
   const confirmWithGoogle = useCallback(async () => {
     setRedirecting(true);
     setError(undefined);
     setNotice(undefined);
+    let outcome: GoogleStepOutcome;
     try {
-      const start = await api.startDeletionReauthentication();
-      goTo(start.url);
+      const target = google.target();
+      const start = await api.startDeletionReauthentication(target);
+      outcome = await google.open(start.url, target, 'deletion');
     } catch (e) {
       setError(codeOf(e));
       setRedirecting(false);
+      return;
     }
-  }, [api]);
+    if (outcome.kind === 'left') return; // the busy state stays until the page is gone
+    setRedirecting(false);
+    const value = deletionResult(outcome);
+    if (value) returned(value);
+  }, [api, google, returned]);
 
   const confirm = useCallback(async () => {
     if ((!password && !googleConfirmed) || step === 'deleting') return;

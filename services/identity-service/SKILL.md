@@ -808,6 +808,17 @@ admin-service's durable consumers keep working; only the delivery changed: the r
   proof, 202) and the link flow's ticket-plus-round-trip pattern; it proves the very sign-in method the account has; an e-mail
   link would make deletion asynchronous, needs a new notification-service template, and proves only the mailbox, which is
   already what the password reset (the other way for such an account) rests on. Tests: `AccountReauthenticationTest`.
+- **From the phone app** (this step and the Google link, `POST /v1/users/me/sign-in-methods/google`): the start takes an optional
+  `AppReturn` body `{returnTo, state}`. `AppReturnPolicy` (`RegisteredAppReturnPolicy`) accepts `returnTo` only when it is exactly
+  one of the redirect URIs registered for the public client `taxfiller-mobile` and not http/https (today
+  `taxfiller://auth/callback`), and a state of `[A-Za-z0-9_-]{22,128}`; anything else is 400 `invalid_return_to` before a ticket
+  is made. The page address then carries `return_to` and `state`; the page checks them again (a changed value is a 400 page and
+  uses nothing up), carries them in hidden form fields, and the form post keeps the target in the server-side session
+  (`GoogleLoginSession`, attribute `taxfiller.external.return`, dropped by every other start). Every way back of that step (the
+  callback, a failure at Google, a refusal at the start, the page's "cancel") then goes to `<returnTo>?deletion=<value>&state=<state>`
+  (`?google=` for a link) instead of the web app, which ends the app's system-browser session (expo-web-browser auth session).
+  The way back carries the result code and the state only, never a token or Google's subject; the state is never logged
+  (`AppReturn.toString`). Tests: `GoogleAppReturnTest`.
 - Refused with 409 `workspace_holds_clients` while the account's own workspace holds unclaimed managed clients (AC06,
   "Managed clients").
 - The erasure steps below live in `AccountErasureService`, shared with the inactivity purge (V17, section "Inactivity

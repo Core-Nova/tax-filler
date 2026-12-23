@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.config
 
+import bg.taxfiller.identity.model.AppReturn
 import bg.taxfiller.identity.model.ExternalIdentity
 import bg.taxfiller.identity.model.ExternalLinkOutcome
 import bg.taxfiller.identity.model.ExternalProvider
@@ -8,6 +9,7 @@ import bg.taxfiller.identity.model.ExternalSignInOutcome
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.model.Reauthenticate
 import bg.taxfiller.identity.service.AccountReauthenticationService
+import bg.taxfiller.identity.service.AppReturnPolicy
 import bg.taxfiller.identity.service.ExternalSignInAvailability
 import bg.taxfiller.identity.service.ExternalSignInService
 import jakarta.servlet.FilterChain
@@ -25,10 +27,14 @@ import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 import org.springframework.web.util.UriComponentsBuilder
 
-/** Where the Google flow sends the browser: the sign-in page with a reason, or the web app's security page after a link. */
+/**
+ * Where the Google flow sends the browser: the sign-in page with a reason, or after a link or re-authentication the web app's
+ * security page, or the phone app's registered redirect URI with its state when the step was opened from the app.
+ */
 @Component
 class GoogleRedirects(
     private val props: IdentityProperties,
+    private val appReturns: AppReturnPolicy,
 ) {
     fun toLogin(
         response: HttpServletResponse,
@@ -38,28 +44,35 @@ class GoogleRedirects(
     fun toAccount(
         response: HttpServletResponse,
         result: String,
-    ) = toSecurityPage(response, "google", result)
+        back: AppReturn? = null,
+    ) = response.sendRedirect(accountLocation(LINK_PARAM, result, back))
 
     /** The way back of a re-authentication for account deletion: `?deletion=reauthenticated` or a reason. */
     fun toAccountDeletion(
         response: HttpServletResponse,
         result: String,
-    ) = toSecurityPage(response, "deletion", result)
+        back: AppReturn? = null,
+    ) = response.sendRedirect(accountLocation(DELETION_PARAM, result, back))
 
-    private fun toSecurityPage(
-        response: HttpServletResponse,
+    /** `<web app>/account/security?<param>=<result>`, or the app's `<redirect URI>?<param>=<result>&state=...`. */
+    fun accountLocation(
         param: String,
         result: String,
-    ) = response.sendRedirect(
-        UriComponentsBuilder
-            .fromUriString("${props.publicBaseUrl.trimEnd('/')}$SECURITY_PATH")
+        back: AppReturn?,
+    ): String =
+        back?.let { appReturns.location(it, param, result) } ?: UriComponentsBuilder
+            .fromUriString(securityPage())
             .queryParam(param, result)
             .build()
-            .toUriString(),
-    )
+            .toUriString()
+
+    /** The web app's security page, without a result (the identity pages' "cancel" on the web). */
+    fun securityPage(): String = "${props.publicBaseUrl.trimEnd('/')}$SECURITY_PATH"
 
     companion object {
         const val SECURITY_PATH = "/account/security"
+        const val LINK_PARAM = "google"
+        const val DELETION_PARAM = "deletion"
         const val LINK_QUERY = "google=link"
         const val TERMS_PATH = "/login/google/terms"
     }
@@ -111,8 +124,9 @@ class GoogleSignInSuccessHandler(
         if (reauth != null) {
             // the browser's own sign-in goes back unchanged: a re-authentication proves the person, it signs nobody in
             authentications.store(request, response, session.previous(request))
+            val back = session.appReturn(request)
             session.clear(request)
-            redirects.toAccountDeletion(response, reauthentication.confirm(reauth, identity).param)
+            redirects.toAccountDeletion(response, reauthentication.confirm(reauth, identity).param, back)
             return
         }
         val accountLink = session.take(request, PendingExternal.LinkFromAccount::class.java)
@@ -144,15 +158,16 @@ class GoogleSignInSuccessHandler(
         identity: ExternalIdentity,
     ) {
         val resume = session.resumeOf(request, pending.userId)
+        val back = session.appReturn(request)
         authentications.store(request, response, resume)
         session.clear(request)
         if (resume == null) {
-            redirects.toAccount(response, FAILED)
+            redirects.toAccount(response, FAILED, back)
             return
         }
         when (val outcome = service.linkFromAccount(pending.userId, identity)) {
-            ExternalLinkOutcome.Linked -> redirects.toAccount(response, "linked")
-            is ExternalLinkOutcome.Refused -> redirects.toAccount(response, outcome.reason.param)
+            ExternalLinkOutcome.Linked -> redirects.toAccount(response, "linked", back)
+            is ExternalLinkOutcome.Refused -> redirects.toAccount(response, outcome.reason.param, back)
         }
     }
 
@@ -186,17 +201,18 @@ class GoogleSignInFailureHandler(
         val code = (exception as? OAuth2AuthenticationException)?.error?.errorCode ?: "unknown"
         val reason = reasonOf(code)
         log.info("google sign-in failed code={}", code)
+        val back = session.appReturn(request)
         if (session.take(request, Reauthenticate::class.java) != null) {
             authentications.store(request, response, session.previous(request))
             session.clear(request)
-            redirects.toAccountDeletion(response, reason)
+            redirects.toAccountDeletion(response, reason, back)
             return
         }
         val accountLink = session.take(request, PendingExternal.LinkFromAccount::class.java)
         if (accountLink != null) {
             session.resumeOf(request, accountLink.userId)?.let { authentications.store(request, response, it) }
             session.clear(request)
-            redirects.toAccount(response, reason)
+            redirects.toAccount(response, reason, back)
             return
         }
         session.clear(request)
@@ -271,8 +287,9 @@ class GoogleGateFilter(
         if (refusal == null) return true
         if (fromAccount) {
             val reauth = session.live(request) is Reauthenticate
+            val back = session.appReturn(request)
             session.clear(request)
-            if (reauth) redirects.toAccountDeletion(response, refusal) else redirects.toAccount(response, refusal)
+            if (reauth) redirects.toAccountDeletion(response, refusal, back) else redirects.toAccount(response, refusal, back)
         } else {
             redirects.toLogin(response, "error=$refusal")
         }

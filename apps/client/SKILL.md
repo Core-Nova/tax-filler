@@ -358,9 +358,13 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
 - GS09 (identity pages in the system browser): `test/native/oauth.test.ts` checks that the app depends on no web view and
   no Google sign-in SDK, that no source imports `react-native-webview` or `expo-auth-session/providers/*`, and that
   `expo-web-browser` / `expo-auth-session` are imported only in `src/platform`. Google is a button on identity's page, in
-  the same system-browser session. Known gap: linking Google and the Google confirmation before deleting an account are
-  web-only (`useSignInMethods(Platform.OS === 'web')`); on a phone a Google-only account sees the password field when
-  deleting. Doing it on a phone needs identity to send the confirmation back to `taxfiller://` (an auth session), not built.
+  the same system-browser session. Linking Google and the Google confirmation before deleting an account without a password
+  work on a phone too: `features/account/api/googleStep.ts` asks identity (through the BFF, `AppReturn` body) to send the
+  browser back to `taxfiller://auth/callback` with a fresh 32-character state (`platform/authBrowser` with expo-crypto), opens
+  the page with expo-web-browser's `openAuthSessionAsync` (`platform/native/authBrowser.ts`, shared cookies, never a web view)
+  and believes the answer only when the state matches (another state counts as `google_failed`, a closed browser as nothing).
+  Tests: `test/native/authBrowser.test.ts`, `test/native/googleStepsPhone.test.tsx`. Only a device proves the real browser
+  hand-back (ASWebAuthenticationSession, Custom Tabs) and that identity's session cookie from the app's sign-in is there.
 - MB03 audit (2026-12-18): the item's scope was built under G10; what runs only on a device (the system browser, the
   redirect back into the app, expo-secure-store on Keychain / Keystore, a refresh after the app was killed) is covered by
   unit tests with the Expo modules replaced and stays an owner check on a development build (MB04, MB12).
@@ -886,8 +890,8 @@ Copy in `i18n/accountMessages.ts`. Test `test/account.test.tsx`; end to end `pac
 `useSignInMethods`): password set or not (with "Задай парола", the forgot-password flow) and Google, linked since a
 date with "Развържи Google" (two steps, focus moves to the confirm button and back) or not linked with "Свържи
 Google". Link is `POST /api/v1/account/sign-in-methods/google`, then `window.location.assign(url)` (full
-navigation, `api/navigate.ts`). **Web only**: on a phone the section is not shown (the round trip ends on the web
-app, not in the phone app). Hidden when the list answers 404, or `googleAvailable` is false and Google is not linked
+navigation, `api/navigate.ts`). On a phone the link runs in the system browser (`api/googleStep.ts`, see GS09 above) and
+the notice comes from the browser's way back instead of the query. Hidden when the list answers 404, or `googleAvailable` is false and Google is not linked
 (a linked account keeps the section so it can still unlink). `409 last_sign_in_method` explains and links to the
 password reset. Identity returns the browser to `/account/security?google=...`: the route `app/account/security.tsx`
 redirects to `/account` with the query, and the account screen shows a one-time notice (`GoogleNoticeBanner`;

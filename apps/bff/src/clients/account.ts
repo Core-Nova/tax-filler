@@ -1,4 +1,5 @@
 import type { ConsentDecision, ExportPart, PartResult } from '../models/account.js';
+import type { AppReturn } from '../schemas/account.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
@@ -29,12 +30,12 @@ export interface IdentityAccountClient {
   removePhone(token: string): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me` with the password typed again, or without one after a re-authentication with Google. */
   deleteAccount(token: string, password: string | undefined): Promise<UpstreamResponse>;
-  /** `POST /v1/users/me/reauthentication`: the one-use address of identity's confirmation page. */
-  startReauthentication(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/reauthentication`: the one-use address of identity's confirmation page; [back]: the phone app's way back. */
+  startReauthentication(token: string, back?: AppReturn): Promise<UpstreamResponse>;
   /** `GET /v1/users/me/sign-in-methods`. */
   signInMethods(token: string): Promise<UpstreamResponse>;
-  /** `POST /v1/users/me/sign-in-methods/google`: the one-use address of identity's link page. */
-  startGoogleLink(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/sign-in-methods/google`: the one-use address of identity's link page; [back]: the phone app's way back. */
+  startGoogleLink(token: string, back?: AppReturn): Promise<UpstreamResponse>;
   /** `DELETE /v1/users/me/sign-in-methods/google`. */
   unlinkGoogle(token: string): Promise<UpstreamResponse>;
   /** `GET /v1/users/me/consents` (D15). */
@@ -91,14 +92,14 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   deleteAccount(token: string, password: string | undefined) {
     return this.call(token, 'DELETE', '/v1/users/me', password === undefined ? {} : { password });
   }
-  startReauthentication(token: string) {
-    return this.call(token, 'POST', '/v1/users/me/reauthentication');
+  startReauthentication(token: string, back?: AppReturn) {
+    return this.call(token, 'POST', '/v1/users/me/reauthentication', back);
   }
   signInMethods(token: string) {
     return this.call(token, 'GET', '/v1/users/me/sign-in-methods');
   }
-  startGoogleLink(token: string) {
-    return this.call(token, 'POST', '/v1/users/me/sign-in-methods/google');
+  startGoogleLink(token: string, back?: AppReturn) {
+    return this.call(token, 'POST', '/v1/users/me/sign-in-methods/google', back);
   }
   unlinkGoogle(token: string) {
     return this.call(token, 'DELETE', '/v1/users/me/sign-in-methods/google');

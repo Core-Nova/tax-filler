@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
 import { useAuth, useColors, useI18n } from '../../../providers';
@@ -107,7 +107,12 @@ function useGoogleNotice() {
     setNotice(noticeOf(google));
     router.setParams({ google: undefined });
   }, [google, router]);
-  return { notice, dismiss: useCallback(() => setNotice(undefined), []) };
+  return {
+    notice,
+    dismiss: useCallback(() => setNotice(undefined), []),
+    /** The result of a link a phone ran in the system browser (no return address to read it from). */
+    show: setNotice,
+  };
 }
 
 /** "Change password" and "Change e-mail" (G17a) as the view wants them; also confirms an e-mail link the screen was opened with. */
@@ -165,8 +170,9 @@ function SignedInAccount() {
   }, [signOut, goHome]);
   const afterDeletion = useCallback(() => router.replace('/account-deleted'), [router]);
   const sessions = useSessions(afterSignOutEverywhere);
-  const signIn = useSignInMethods(Platform.OS === 'web'); // the link flow is a browser round trip
-  const { notice, dismiss } = useGoogleNotice();
+  const { notice, dismiss, show } = useGoogleNotice();
+  // the Google steps are a round trip through identity: the web window navigates, a phone opens the system browser
+  const signIn = useSignInMethods(true, show);
   const data = useDataExport();
   const consents = useConsents();
   const emailPrefs = useEmailPreferences();

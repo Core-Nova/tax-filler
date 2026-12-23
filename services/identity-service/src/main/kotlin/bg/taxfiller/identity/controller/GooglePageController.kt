@@ -3,11 +3,15 @@ package bg.taxfiller.identity.controller
 import bg.taxfiller.identity.config.ExternalSignIn
 import bg.taxfiller.identity.config.GoogleGateFilter
 import bg.taxfiller.identity.config.GoogleLoginSession
+import bg.taxfiller.identity.config.GoogleRedirects
 import bg.taxfiller.identity.config.IdentityProperties
 import bg.taxfiller.identity.config.MfaLoginSession
+import bg.taxfiller.identity.model.AppReturn
+import bg.taxfiller.identity.model.AppReturnCheck
 import bg.taxfiller.identity.model.ExternalRefusal
 import bg.taxfiller.identity.model.PendingExternal
 import bg.taxfiller.identity.service.AccountReauthenticationService
+import bg.taxfiller.identity.service.AppReturnPolicy
 import bg.taxfiller.identity.service.ExternalLinkConflictException
 import bg.taxfiller.identity.service.ExternalSignInService
 import bg.taxfiller.identity.service.SignInMethodService
@@ -113,17 +117,20 @@ class GoogleSignUpController(
 /**
  * Linking Google from the account page (GS07). The page needs a signed-in identity session of the account the ticket was
  * made for, so a ticket opened in another person's browser links nothing (linking CSRF); the ticket is used up by the form
- * post, then the browser goes to Google and comes back to the web app's security page.
+ * post, then the browser goes to Google and comes back to the web app's security page, or to the phone app's registered
+ * redirect URI when the start named one (`return_to` and `state`, checked again on every step).
  */
 @RestController
 @Unversioned
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 class GoogleLinkController(
     private val languages: PageLanguages,
     private val session: GoogleLoginSession,
     private val mfa: MfaLoginSession,
     private val methods: SignInMethodService,
     private val service: ExternalSignInService,
-    private val props: IdentityProperties,
+    private val appReturns: AppReturnPolicy,
+    private val redirects: GoogleRedirects,
 ) {
     @GetMapping("/login/google/link")
     @NoPermission(GOOGLE_PAGE)
@@ -133,6 +140,8 @@ class GoogleLinkController(
         authentication: Authentication,
         csrf: CsrfToken,
         @RequestParam(required = false) ticket: String?,
+        @RequestParam(name = AppReturn.RETURN_TO, required = false) returnTo: String?,
+        @RequestParam(name = AppReturn.STATE, required = false) state: String?,
     ): ResponseEntity<String>? {
         mfa.step(request)?.let {
             mfa.redirectToStepPage(request, response, it)
@@ -140,10 +149,13 @@ class GoogleLinkController(
         }
         val lang = languages.of(request)
         val userId = userId(authentication)
-        if (ticket.isNullOrBlank() || userId == null || !methods.ticketIsOpen(userId, ticket)) {
-            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.linkExpired(lang, securityPage()))
+        val back = appReturns.check(returnTo, state)
+        val target = (back as? AppReturnCheck.Valid)?.target
+        val usable = usable(ticket, back)
+        if (usable == null || userId == null || !methods.ticketIsOpen(userId, usable)) {
+            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.linkExpired(lang, exit(target, FAILED)))
         }
-        return PageLayout.response(HttpStatus.OK, GooglePages.link(lang, csrf, ticket, securityPage()))
+        return PageLayout.response(HttpStatus.OK, GooglePages.link(lang, csrf, usable, exit(target, CANCELLED), target))
     }
 
     @PostMapping("/login/google/link")
@@ -153,40 +165,63 @@ class GoogleLinkController(
         response: HttpServletResponse,
         authentication: Authentication,
         @RequestParam(required = false) ticket: String?,
+        @RequestParam(name = AppReturn.RETURN_TO, required = false) returnTo: String?,
+        @RequestParam(name = AppReturn.STATE, required = false) state: String?,
     ): ResponseEntity<String>? {
         mfa.step(request)?.let {
             mfa.redirectToStepPage(request, response, it)
             return null
         }
         val userId = userId(authentication)
-        if (ticket.isNullOrBlank() || userId == null || !methods.redeemTicket(userId, ticket)) {
-            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.linkExpired(languages.of(request), securityPage()))
+        val back = appReturns.check(returnTo, state)
+        val target = (back as? AppReturnCheck.Valid)?.target
+        val usable = usable(ticket, back)
+        if (usable == null || userId == null || !methods.redeemTicket(userId, usable)) {
+            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.linkExpired(languages.of(request), exit(target, FAILED)))
         }
-        session.holdAccountLink(request, service.accountLink(userId), authentication)
+        session.holdAccountLink(request, service.accountLink(userId), authentication, target)
         response.sendRedirect("${GooglePages.START_PATH}?purpose=link")
         return null
     }
 
     private fun userId(authentication: Authentication): UUID? = runCatching { UUID.fromString(authentication.name) }.getOrNull()
 
-    private fun securityPage(): String = "${props.publicBaseUrl.trimEnd('/')}/account/security"
+    /** The ticket, unless it is missing or the return target was refused (then nothing is looked up or used up). */
+    private fun usable(
+        ticket: String?,
+        back: AppReturnCheck,
+    ): String? = ticket?.takeIf { it.isNotBlank() && back != AppReturnCheck.Invalid }
+
+    /** The page's way out: the web app's security page, or the phone app's way back with [result] (closes its browser). */
+    private fun exit(
+        target: AppReturn?,
+        result: String,
+    ): String = target?.let { redirects.accountLocation(GoogleRedirects.LINK_PARAM, result, it) } ?: redirects.securityPage()
+
+    private companion object {
+        const val FAILED = "google_failed"
+        const val CANCELLED = "google_cancelled"
+    }
 }
 
 /**
  * The proof of the person before deleting an account without a password (ADR 0002 follow-up). The ticket from
  * `POST /v1/users/me/reauthentication` is used up by the form post (CSRF token), then the browser goes to Google and comes back
- * to the web app's security page with `?deletion=reauthenticated` or a reason. No identity session is needed: the proof counts
- * only when Google signs in the very Google account linked to the ticket's account, and the browser's own sign-in, if any,
- * is put back unchanged.
+ * to the web app's security page with `?deletion=reauthenticated` or a reason, or to the phone app's registered redirect URI
+ * with the same value and the app's state when the start named one. No identity session is needed: the proof counts only
+ * when Google signs in the very Google account linked to the ticket's account, and the browser's own sign-in, if any, is put
+ * back unchanged.
  */
 @RestController
 @Unversioned
+@Suppress("LongParameterList") // constructor injection of the collaborators of one flow
 class GoogleReauthController(
     private val languages: PageLanguages,
     private val session: GoogleLoginSession,
     private val mfa: MfaLoginSession,
     private val reauthentication: AccountReauthenticationService,
-    private val props: IdentityProperties,
+    private val appReturns: AppReturnPolicy,
+    private val redirects: GoogleRedirects,
 ) {
     @GetMapping("/login/google/confirm")
     @NoPermission(GOOGLE_PAGE)
@@ -195,16 +230,20 @@ class GoogleReauthController(
         response: HttpServletResponse,
         csrf: CsrfToken,
         @RequestParam(required = false) ticket: String?,
+        @RequestParam(name = AppReturn.RETURN_TO, required = false) returnTo: String?,
+        @RequestParam(name = AppReturn.STATE, required = false) state: String?,
     ): ResponseEntity<String>? {
         mfa.step(request)?.let {
             mfa.redirectToStepPage(request, response, it)
             return null
         }
         val lang = languages.of(request)
-        if (ticket.isNullOrBlank() || !reauthentication.ticketIsOpen(ticket)) {
-            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.confirmExpired(lang, securityPage()))
+        val back = appReturns.check(returnTo, state)
+        val target = (back as? AppReturnCheck.Valid)?.target
+        if (back == AppReturnCheck.Invalid || ticket.isNullOrBlank() || !reauthentication.ticketIsOpen(ticket)) {
+            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.confirmExpired(lang, exit(target, FAILED)))
         }
-        return PageLayout.response(HttpStatus.OK, GooglePages.confirm(lang, csrf, ticket, securityPage()))
+        return PageLayout.response(HttpStatus.OK, GooglePages.confirm(lang, csrf, ticket, exit(target, CANCELLED), target))
     }
 
     @PostMapping("/login/google/confirm")
@@ -213,23 +252,37 @@ class GoogleReauthController(
         request: HttpServletRequest,
         response: HttpServletResponse,
         @RequestParam(required = false) ticket: String?,
+        @RequestParam(name = AppReturn.RETURN_TO, required = false) returnTo: String?,
+        @RequestParam(name = AppReturn.STATE, required = false) state: String?,
     ): ResponseEntity<String>? {
         mfa.step(request)?.let {
             mfa.redirectToStepPage(request, response, it)
             return null
         }
-        val pending = ticket?.takeIf { it.isNotBlank() }?.let { reauthentication.redeem(it) }
+        val back = appReturns.check(returnTo, state)
+        val target = (back as? AppReturnCheck.Valid)?.target
+        // a refused target uses nothing up: the ticket stays for a correct post
+        val pending = ticket?.takeIf { it.isNotBlank() && back != AppReturnCheck.Invalid }?.let { reauthentication.redeem(it) }
         if (pending == null) {
-            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.confirmExpired(languages.of(request), securityPage()))
+            return PageLayout.response(HttpStatus.BAD_REQUEST, GooglePages.confirmExpired(languages.of(request), exit(target, FAILED)))
         }
         val current =
             SecurityContextHolder.getContext().authentication?.takeIf {
                 it.isAuthenticated && it !is AnonymousAuthenticationToken
             }
-        session.holdReauthentication(request, pending, current)
+        session.holdReauthentication(request, pending, current, target)
         response.sendRedirect("${GooglePages.START_PATH}?purpose=${GoogleGateFilter.PURPOSE_CONFIRM}")
         return null
     }
 
-    private fun securityPage(): String = "${props.publicBaseUrl.trimEnd('/')}/account/security"
+    /** The page's way out: the web app's security page, or the phone app's way back with [result] (closes its browser). */
+    private fun exit(
+        target: AppReturn?,
+        result: String,
+    ): String = target?.let { redirects.accountLocation(GoogleRedirects.DELETION_PARAM, result, it) } ?: redirects.securityPage()
+
+    private companion object {
+        const val FAILED = "google_failed"
+        const val CANCELLED = "google_cancelled"
+    }
 }

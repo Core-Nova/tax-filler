@@ -173,6 +173,10 @@ export interface paths {
          *     or `?deletion=<reason>` (`google_other_account`: not the linked Google account; `google_unverified`, `google_cancelled`,
          *     `google_unavailable`, `google_failed`). The browser's own identity sign-in is left as it was. The proof then lets
          *     `DELETE /v1/users/me` without a password from the same session within 5 minutes, once.
+         *
+         *     The phone app sends an `AppReturn` body: the page address then carries `return_to` and `state`, and the system
+         *     browser comes back to `<returnTo>?deletion=<value>&state=<state>` instead of the web app (the page's "cancel" too,
+         *     with `google_cancelled`). Without a body the way back is the web app, as before.
          */
         post: operations["startReauthentication"];
         delete?: never;
@@ -666,7 +670,8 @@ export interface paths {
          *     then a form post, then the round trip through Google; the browser comes back to
          *     `<web app>/account/security?google=linked` or `?google=<reason>` (`google_in_use`, `google_unverified`,
          *     `google_not_allowed`, `google_already_linked`, `google_cancelled`, `google_unavailable`, `google_failed`). A link sends
-         *     the `sign_in_method_changed` security e-mail.
+         *     the `sign_in_method_changed` security e-mail. The phone app sends an `AppReturn` body and comes back to
+         *     `<returnTo>?google=<value>&state=<state>` (see `POST /v1/users/me/reauthentication`).
          */
         post: operations["startGoogleLink"];
         /**
@@ -3054,11 +3059,17 @@ export interface components {
         LinkStart: {
             /**
              * Format: uri
-             * @description `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication)
+             * @description `<issuer>/login/google/link?ticket=...` (a link) or `<issuer>/login/google/confirm?ticket=...` (a re-authentication); with `&return_to=...&state=...` when the start named an `AppReturn`
              */
             url: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        /** @description Where a Google step opened from the phone app sends its system browser back: exactly one of the redirect URIs registered for the phone app's public client that uses an app scheme (`taxfiller://auth/callback`; never http or https), and the app's own random state, returned unchanged so the app can match the answer to the step it opened. The way back carries the result code and the state only, never a token. */
+        AppReturn: {
+            /** @example taxfiller://auth/callback */
+            returnTo: string;
+            state: string;
         };
         ContactPoints: {
             /** @description The verified address; null when there is none to use */
@@ -3821,7 +3832,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppReturn"];
+            };
+        };
         responses: {
             /** @description Where to send the browser */
             200: {
@@ -3830,6 +3845,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            /** @description `invalid_return_to`: the `AppReturn` is not a registered app address with a valid state; no ticket is made */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -4851,7 +4875,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppReturn"];
+            };
+        };
         responses: {
             /** @description Where to send the browser */
             200: {
@@ -4860,6 +4888,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkStart"];
+                };
+            };
+            /** @description `invalid_return_to`: the `AppReturn` is not a registered app address with a valid state */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -7831,6 +7868,9 @@ export interface operations {
         parameters: {
             query: {
                 ticket: string;
+                /** @description The phone app's way back (`AppReturn.returnTo`); checked again, a changed value is a 400 page */
+                return_to?: string;
+                state?: string;
             };
             header?: never;
             path?: never;
@@ -7883,12 +7923,15 @@ export interface operations {
             content: {
                 "application/x-www-form-urlencoded": {
                     ticket: string;
+                    /** @description The phone app's way back, as on the page */
+                    return_to?: string;
+                    state?: string;
                     _csrf?: string;
                 };
             };
         };
         responses: {
-            /** @description `/oauth2/authorization/google?purpose=link` */
+            /** @description `/oauth2/authorization/google?purpose=link`; with `return_to` and `state` the way back is the app */
             302: {
                 headers: {
                     [name: string]: unknown;
@@ -7917,6 +7960,9 @@ export interface operations {
         parameters: {
             query: {
                 ticket: string;
+                /** @description The phone app's way back (`AppReturn.returnTo`); checked again, a changed value is a 400 page */
+                return_to?: string;
+                state?: string;
             };
             header?: never;
             path?: never;
@@ -7962,6 +8008,9 @@ export interface operations {
             content: {
                 "application/x-www-form-urlencoded": {
                     ticket: string;
+                    /** @description The phone app's way back, as on the page */
+                    return_to?: string;
+                    state?: string;
                     _csrf?: string;
                 };
             };

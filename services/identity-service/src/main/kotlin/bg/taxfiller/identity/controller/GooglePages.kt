@@ -3,6 +3,7 @@ package bg.taxfiller.identity.controller
 import bg.taxfiller.identity.controller.PageLayout.alert
 import bg.taxfiller.identity.controller.PageLayout.csrfField
 import bg.taxfiller.identity.controller.PageLayout.esc
+import bg.taxfiller.identity.model.AppReturn
 import org.springframework.security.web.csrf.CsrfToken
 
 /** The links of the sign-up page: the terms and the privacy notice of the web app. */
@@ -75,19 +76,23 @@ object GooglePages {
         return PageLayout.render(lang, Msg.TERMS_TITLE.text(lang), body)
     }
 
-    /** The confirmation before a link from the account page goes to Google; [ticket] travels in the form, never in a log. */
+    /**
+     * The confirmation before a link from the account page goes to Google; [ticket] travels in the form, never in a log, and so
+     * does [back], the phone app's way back (none from the web app).
+     */
     fun link(
         lang: PageLang,
         csrf: CsrfToken,
         ticket: String,
         cancelUrl: String,
+        back: AppReturn? = null,
     ): String {
         val body =
             """
             <p class="lead">${esc(Msg.LINK_LEAD.text(lang))}</p>
             <form method="post" action="$LINK_PATH">
               ${csrfField(csrf)}
-              <input type="hidden" name="ticket" value="${esc(ticket)}">
+              <input type="hidden" name="ticket" value="${esc(ticket)}">${returnFields(back)}
               <button class="btn-google" type="submit">$G_MARK<span>${esc(Msg.LINK_SUBMIT.text(lang))}</span></button>
             </form>
             <div class="divider"><a class="btn btn-secondary" href="${esc(cancelUrl)}">${esc(Msg.CANCEL.text(lang))}</a></div>
@@ -104,19 +109,27 @@ object GooglePages {
         csrf: CsrfToken,
         ticket: String,
         cancelUrl: String,
+        back: AppReturn? = null,
     ): String {
         val body =
             """
             <p class="lead">${esc(Msg.REAUTH_LEAD.text(lang))}</p>
             <form method="post" action="$CONFIRM_PATH">
               ${csrfField(csrf)}
-              <input type="hidden" name="ticket" value="${esc(ticket)}">
+              <input type="hidden" name="ticket" value="${esc(ticket)}">${returnFields(back)}
               <button class="btn-google" type="submit">$G_MARK<span>${esc(Msg.LINK_SUBMIT.text(lang))}</span></button>
             </form>
             <div class="divider"><a class="btn btn-secondary" href="${esc(cancelUrl)}">${esc(Msg.CANCEL.text(lang))}</a></div>
             """.trimIndent()
         return PageLayout.render(lang, Msg.REAUTH_TITLE.text(lang), body)
     }
+
+    /** The phone app's way back as two hidden fields of the form; nothing for the web app. */
+    private fun returnFields(back: AppReturn?): String =
+        back?.let {
+            """<input type="hidden" name="${AppReturn.RETURN_TO}" value="${esc(it.uri)}">""" +
+                """<input type="hidden" name="${AppReturn.STATE}" value="${esc(it.state)}">"""
+        } ?: ""
 
     /** A re-authentication ticket that is used, run out or replaced by a newer one. */
     fun confirmExpired(

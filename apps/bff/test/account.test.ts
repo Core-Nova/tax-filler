@@ -102,14 +102,16 @@ class FakeIdentity implements IdentityAccountClient {
   deleteAccount(_t: string, password: string | undefined) {
     return this.pick('deleteAccount', password);
   }
-  startReauthentication() {
-    return this.pick('startReauthentication');
+  startReauthentication(_t: string, back?: unknown) {
+    return back === undefined
+      ? this.pick('startReauthentication')
+      : this.pick('startReauthentication', back);
   }
   signInMethods() {
     return this.pick('signInMethods');
   }
-  startGoogleLink() {
-    return this.pick('startGoogleLink');
+  startGoogleLink(_t: string, back?: unknown) {
+    return back === undefined ? this.pick('startGoogleLink') : this.pick('startGoogleLink', back);
   }
   unlinkGoogle() {
     return this.pick('unlinkGoogle');
@@ -425,6 +427,14 @@ describe('sign-in methods', () => {
     expect(res.json().code).toBe(code);
   });
 
+  it('start link from the phone passes its way back on to identity', async () => {
+    identity.by.startGoogleLink = { status: 200, body: { url: TICKET_URL, expiresAt: EXPIRES } };
+    const back = { returnTo: 'taxfiller://auth/callback', state: 'Abcdefghijklmnopqrstuvwx_-12' };
+    const res = await app.inject({ method: 'POST', url: GOOGLE, headers, payload: back });
+    expect(res.statusCode).toBe(200);
+    expect(identity.calls).toEqual([{ op: 'startGoogleLink', args: [back] }]);
+  });
+
   it('unlink answers 204', async () => {
     const res = await app.inject({ method: 'DELETE', url: GOOGLE, headers });
     expect(res.statusCode).toBe(204);
@@ -557,6 +567,43 @@ describe('POST /api/v1/account/deletion/reauthentication', () => {
     const res = await app.inject({ method: 'POST', url: REAUTH, headers });
     expect(res.statusCode).toBe(status);
     expect(res.json().code).toBe(code);
+  });
+
+  it("passes the phone app's way back on to identity, which checks the address", async () => {
+    identity.by.startReauthentication = {
+      status: 200,
+      body: { url: `${CONFIRM_URL}&return_to=taxfiller://auth/callback&state=s`, expiresAt: 'x' },
+    };
+    const back = { returnTo: 'taxfiller://auth/callback', state: 'Abcdefghijklmnopqrstuvwx_-12' };
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers, payload: back });
+    expect(res.statusCode).toBe(200);
+    expect(identity.calls).toEqual([{ op: 'startReauthentication', args: [back] }]);
+  });
+
+  it("keeps identity's invalid_return_to", async () => {
+    identity.by.startReauthentication = { status: 400, body: { code: 'invalid_return_to' } };
+    const back = { returnTo: 'taxfiller://elsewhere', state: 'Abcdefghijklmnopqrstuvwx_-12' };
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers, payload: back });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ code: string }>().code).toBe('invalid_return_to');
+  });
+
+  it.each([
+    ['a short state', { returnTo: 'taxfiller://auth/callback', state: 'short' }],
+    ['no state', { returnTo: 'taxfiller://auth/callback' }],
+    [
+      'an extra field',
+      { returnTo: 'taxfiller://auth/callback', state: 'Abcdefghijklmnopqrstuvwx', x: 1 },
+    ],
+    [
+      'a token in the state',
+      { returnTo: 'taxfiller://auth/callback', state: 'a.b.c-looks-like-a-jwt-token' },
+    ],
+  ])('refuses %s before identity is asked', async (_n, payload) => {
+    const res = await app.inject({ method: 'POST', url: REAUTH, headers, payload });
+    expect(res.statusCode).toBe(400);
+    expect(res.json<{ code: string }>().code).toBe('validation_failed');
+    expect(identity.calls).toEqual([]);
   });
 
   it('needs a session and the CSRF header', async () => {

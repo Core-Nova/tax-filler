@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.controller
 
+import bg.taxfiller.identity.dto.AppReturnRequest
 import bg.taxfiller.identity.dto.DeleteAccountRequest
 import bg.taxfiller.identity.dto.DeleteAccountResponse
 import bg.taxfiller.identity.dto.ErasureStatusDto
@@ -10,6 +11,7 @@ import bg.taxfiller.identity.mapper.SignInMethodMapper
 import bg.taxfiller.identity.model.ReauthStartRefusal
 import bg.taxfiller.identity.service.AccountDeletionService
 import bg.taxfiller.identity.service.AccountReauthenticationService
+import bg.taxfiller.identity.service.AppReturnPolicy
 import bg.taxfiller.identity.service.ErasureStatusService
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -35,6 +37,7 @@ class AccountDeletionController(
     private val status: ErasureStatusService,
     private val mapper: ErasureMapper,
     private val admin: AdminMapper,
+    private val appReturns: AppReturnPolicy,
 ) {
     @DeleteMapping("/users/me")
     @Requires("account.delete", resource = ResourceTypes.SELF)
@@ -50,13 +53,17 @@ class AccountDeletionController(
      * Starts the proof of the person for deleting an account without a password: the identity page to open (one-time ticket,
      * bound to this token's session). 409 `password_set` when the account has a password (it confirms with that), 409
      * `not_linked` without a Google link, 409 `session_required` for a token without a session, 404 while Google is off.
+     * The phone app names where the page sends its system browser back (a registered app redirect URI and its state); 400
+     * `invalid_return_to` for anything else, before a ticket is made.
      */
     @PostMapping("/users/me/reauthentication")
     @Requires("account.delete", resource = ResourceTypes.SELF)
     fun startReauthentication(
         @AuthenticationPrincipal jwt: Jwt,
+        @Valid @RequestBody(required = false) body: AppReturnRequest?,
     ): ResponseEntity<LinkStartDto> {
         val requester = mapper.requester(jwt)
+        val target = appReturns.targetOf(body)
         val result = reauthentication.start(requester.userId, requester.sessionId)
         val start =
             result.start ?: throw when (result.refusal) {
@@ -66,7 +73,8 @@ class AccountDeletionController(
                 ReauthStartRefusal.NOT_FOUND -> NotFoundException("user_not_found")
                 else -> NotFoundException()
             }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SignInMethodMapper.toDto(start))
+        val url = appReturns.withTarget(start.url, target)
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SignInMethodMapper.toDto(start.copy(url = url)))
     }
 
     @GetMapping("/users/{id}/erasure")

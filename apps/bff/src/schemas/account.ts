@@ -21,6 +21,18 @@ export const DeleteAccountBody = z
 /** `POST /api/v1/account/reauthentication` (G17): the password typed again; identity checks it, the BFF only bounds its size. */
 export const ReauthenticateBody = z.object({ password: z.string().min(1).max(128) }).strict();
 
+/**
+ * Optional body of the two Google step starts: the phone app's way back (its registered redirect URI and its own random
+ * state). The BFF checks the shape only; identity decides whether the address is a registered one of the app.
+ */
+export const AppReturnBody = z
+  .object({
+    returnTo: z.string().min(1).max(200),
+    state: z.string().regex(/^[A-Za-z0-9_-]{22,128}$/),
+  })
+  .strict();
+export type AppReturn = z.infer<typeof AppReturnBody>;
+
 /** `POST /api/v1/account/password` (G17a): the new password; identity applies the password rules, the BFF only bounds its size. */
 export const ChangePasswordBody = z.object({ newPassword: z.string().min(1).max(128) }).strict();
 

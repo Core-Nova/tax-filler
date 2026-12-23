@@ -9,11 +9,11 @@ export interface DeleteSectionProps {
   step: DeletionStep;
   password: string;
   error: string | undefined;
-  /** The account has no password: the person confirms with Google instead (web). */
+  /** The account has no password: the person confirms with Google instead (web window or the phone's system browser). */
   withGoogle: boolean;
   /** Identity recorded a fresh Google confirmation; the deletion needs no password now. */
   googleConfirmed: boolean;
-  /** The window is on its way to Google. */
+  /** The window is on its way to Google, or the phone's system browser is open. */
   redirecting: boolean;
   notice: DeletionNotice | undefined;
   onPassword: (value: string) => void;
