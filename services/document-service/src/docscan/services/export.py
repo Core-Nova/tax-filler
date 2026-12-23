@@ -14,6 +14,7 @@ from docscan.clients.storage import Storage
 from docscan.logs import ctx
 from docscan.models.envelope import DATA_KEY_ID
 from docscan.models.principal import Principal
+from docscan.pipeline.brokercsv import CONTENT_TYPE as IMPORTED_CONTENT_TYPE
 from docscan.repositories.db import Database
 from docscan.schemas.problems import ProblemError
 from docscan.services.audit import DecisionAuditor
@@ -63,7 +64,10 @@ class ExportService:
         return {"documents": documents}
 
     def _view(self, doc: dict[str, Any]) -> dict[str, Any]:
-        has_object = doc["status"] not in NO_OBJECT_STATUSES
+        # a document from a CSV import (K19) never had an object: its values are in filing-service
+        has_object = (
+            doc["status"] not in NO_OBJECT_STATUSES and doc["content_type"] != IMPORTED_CONTENT_TYPE
+        )
         return {
             "documentId": str(doc["id"]),
             "caseId": doc["case_id"],

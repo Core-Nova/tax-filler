@@ -170,6 +170,14 @@ not converted), `regulated_market` (meaning unchanged: the trade was made on a r
 by an EU/EEA fund; it exempts only shares, fund units and government securities), `currency`, `tax_year`. Items confirmed
 before DX13 have no `asset_kind`: they are read as shares (code 508), as before.
 
+**From a CSV file (K19, flag `documents.broker_csv`).** Instead of typing each trade, the person may upload one CSV file in our
+own neutral layout `neutral_csv_v1` (header-only template at `GET /api/v1/documents/broker-csv/template`; columns
+`trade_date`, `instrument`, `asset_kind`, `currency`, `proceeds`, `cost`, optional `isin`, `venue`, `regulated_market`,
+`income_code`). It is not any broker's export format (none is confirmed from a primary source; broker layouts are `[verify]`).
+`POST /api/v1/cases/{id}/documents/broker-csv` makes one `broker_statement` document per row (document-service, events with
+`source: import`), filing-service keeps one proposal each, and `POST /api/v1/cases/{id}/proposals/confirm-many` confirms them
+as they are; a trade of another year or with a value the field list refuses stays a proposal to check by hand.
+
 ### Repeatable documents and names (J08)
 
 A type with `repeatable: true` (employer certificates, notary deeds, broker statements, donations) may get more documents

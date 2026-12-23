@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
+import type { BrokerImportClient } from '../src/clients/brokerImport.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
 import type { OidcClient } from '../src/oidc.js';
 import { MemorySessionStore } from '../src/session.js';
@@ -136,7 +137,7 @@ export class DocsHarness {
   filing!: FakeFiling;
   docs!: FakeDocuments;
 
-  async setup(proposalTimeoutMs?: number) {
+  async setup(proposalTimeoutMs?: number, brokerImport?: BrokerImportClient) {
     const config = loadConfig({ LOG_LEVEL: 'silent' });
     const clock = 1_800_000_000_000;
     const store = new MemorySessionStore(() => clock);
@@ -164,6 +165,7 @@ export class DocsHarness {
       documents: this.docs,
       now: () => clock,
       ...(proposalTimeoutMs === undefined ? {} : { proposalTimeoutMs }),
+      ...(brokerImport ? { brokerImport } : {}),
     });
   }
 }

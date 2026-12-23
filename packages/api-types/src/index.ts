@@ -119,6 +119,10 @@ export type DocumentsPage = Schemas['DocumentsPage'];
 export type CreateDocument = Schemas['CreateDocument'];
 export type UploadTicket = Schemas['UploadTicket'];
 export type Proposal = Schemas['Proposal'];
+/** K19: a broker CSV import (one document per row), a refused file's issues and the bulk confirm's answer. */
+export type BrokerImport = Schemas['BrokerImport'];
+export type BrokerCsvIssue = Schemas['BrokerCsvIssue'];
+export type ConfirmManyResult = Schemas['ConfirmManyResult'];
 export type EstimateRequest = Schemas['EstimateRequest'];
 export type EstimateResponse = Schemas['EstimateResponse'];
 

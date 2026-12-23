@@ -307,6 +307,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/proposals/confirm-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm many pending proposals with the values they hold (K19, flag `documents.broker_csv`)
+         * @description For the documents of a broker CSV import (one per trade, values the person wrote themselves): each listed
+         *     document's pending proposal is stored as if the person pressed Confirm without changing anything (the same
+         *     field check as `confirm`), all in one write with one case `version` bump (`If-Match` as for `confirm`).
+         *     Nothing fails for one document: one without a proposal yet (its `document.extracted` has not arrived) is in
+         *     `waiting`, one confirmed before in `alreadyConfirmed`, and one that is not ready stays pending and is in
+         *     `refused` with a `code` (`proposal_has_warnings`, such as a trade of another year; `proposal_not_confirmable`;
+         *     or the field check's code, with the field key in `field`, never the value). `case.proposal_confirmed` (counts
+         *     only) is published per confirmed document and `case.documents_started` the first time in the case. With the
+         *     flag off for the case's taxpayer the route answers 404 `not_found`.
+         */
+        post: operations["confirmManyProposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/{id}/documents/fields/{docType}": {
         parameters: {
             query?: never;
@@ -1937,6 +1965,21 @@ export interface components {
             /** @description Normalized value (money as decimal string, date as YYYY-MM-DD) */
             value?: unknown;
         };
+        ConfirmManyResult: {
+            case: components["schemas"]["Case"];
+            confirmed: string[];
+            alreadyConfirmed: string[];
+            /** @description No proposal yet; ask again shortly */
+            waiting: string[];
+            /** @description Left pending, to check one by one */
+            refused: {
+                /** Format: uuid */
+                documentId: string;
+                code: string;
+                /** @description The field key when one value was refused */
+                field?: string;
+            }[];
+        };
         Items: {
             case: components["schemas"]["Case"];
             /** Format: uuid */
@@ -2484,6 +2527,67 @@ export interface operations {
                 };
             };
             /** @description `proposal_already_confirmed`, `proposal_not_confirmable` (no document type, or not pending) or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmManyProposals: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    documentIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description What was confirmed and what was left, with the case after the write */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmManyResult"];
+                };
+            };
+            /** @description `validation_failed`: no document or more than 500 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `case_not_found`, or `not_found` while the flag is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `case_changed` */
             409: {
                 headers: {
                     [name: string]: unknown;

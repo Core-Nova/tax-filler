@@ -34,6 +34,7 @@ import type { JourneyDeps } from './routes/journey.js';
 import type { PublicPageDeps } from './routes/publicPage.js';
 import type { ReturnPortalDeps } from './routes/returnPortal.js';
 import type { DocumentClient, FilingClient } from './upstream.js';
+import type { BrokerImportClient } from './clients/brokerImport.js';
 import type { ErrorReporter } from './services/errorReporting.js';
 import type { DeepHealthDeps } from './routes/deepHealth.js';
 
@@ -69,6 +70,8 @@ export interface Deps {
   finish?: FinishDeps;
   /** Document requests of the accountant network (N12); when absent those routes do not exist. */
   documentRequests?: DocumentRequestService;
+  /** The broker CSV import and the bulk confirm (K19, flag `documents.broker_csv`); when absent those routes do not exist. */
+  brokerImport?: BrokerImportClient;
   /** History, compare and restore of a case (PV19); when absent those routes do not exist. */
   caseHistory?: CaseHistoryService;
   /** Corrective returns (PV20); when absent those routes do not exist. */

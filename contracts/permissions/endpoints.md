@@ -322,6 +322,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases/{id}/documents/{documentId}/pages/{file}` | `document.read` | not compared |
 | GET | `/api/v1/cases/{id}/proposals/{documentId}` | `document.read` | not compared |
 | POST | `/api/v1/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | not compared |
+| POST | `/api/v1/cases/{id}/documents/broker-csv` | `document.upload` | not compared |
+| GET | `/api/v1/documents/broker-csv/template` | none (Column names only, no data) | not compared |
+| POST | `/api/v1/cases/{id}/proposals/confirm-many` | `case.write` + `document.upload` | not compared |
 | GET | `/api/v1/cases/{id}/documents/fields/{docType}` | `document.read` | not compared |
 | GET | `/api/v1/cases/{id}/documents/{documentId}/values` | `document.read` | not compared |
 | POST | `/api/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | not compared |
@@ -649,6 +652,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/documents/{documentId}` | `document.read` | not compared |
 | DELETE | `/v1/documents/{documentId}` | `document.upload` | not compared |
 | GET | `/v1/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
+| POST | `/v1/imports/broker-csv` | `document.upload` | not compared |
+| GET | `/v1/imports/broker-csv/template` | none (Column names only, no data) | not compared |
 | GET | `/v1/files` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
 | POST | `/v1/files` | `job.write`; Portal contacts: portal.upload on the client (and entity). | not compared |
 | GET | `/v1/files/sort-queue` | `client.read` | not compared |
@@ -722,6 +727,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/documents` | `document.read` | @Requires |
 | GET | `/v1/cases/{id}/proposals/{documentId}` | `document.read` | @Requires |
 | POST | `/v1/cases/{id}/proposals/{documentId}/confirm` | `case.write` + `document.upload` | @Requires |
+| POST | `/v1/cases/{id}/proposals/confirm-many` | `case.write` + `document.upload` | @Requires |
 | GET | `/v1/cases/{id}/documents/fields/{docType}` | `document.read` | @Requires |
 | GET | `/v1/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
 | DELETE | `/v1/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |

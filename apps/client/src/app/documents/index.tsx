@@ -28,6 +28,7 @@ import { DocumentDropZone } from '../../features/documents/components/DocumentDr
 import { DropResults } from '../../features/documents/components/DropResults';
 import { useDropUpload } from '../../features/documents/hooks/useDropUpload';
 import { DocumentGroups } from '../../features/documents/components/DocumentGroups';
+import { BrokerCsvCard } from '../../features/documents/components/BrokerCsvCard';
 import { DocumentRequestsSection } from '../../features/documentRequests/components/DocumentRequestsSection';
 import {
   DocumentsLoadFailed,
@@ -300,6 +301,28 @@ function StatusLines({
   );
 }
 
+/** The other ways to add something: the broker CSV import (K19, behind its flag) and "Add something else". */
+function MoreWays(
+  props: Readonly<{
+    api: Api;
+    caseId: { current: string | undefined };
+    refresh: Refresh;
+    setTarget: (target: Target) => void;
+  }>,
+) {
+  const { t } = useI18n();
+  return (
+    <>
+      <BrokerCsvCard api={props.api} caseId={props.caseId} refresh={props.refresh} />
+      <SecondaryButton
+        testID="add-something-else"
+        label={t('documents.addElse')}
+        onPress={() => props.setTarget({ docType: undefined, title: '' })}
+      />
+    </>
+  );
+}
+
 function ContinueFooter({ api, caseId }: { api: Api; caseId: { current: string | undefined } }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -320,7 +343,6 @@ function ContinueFooter({ api, caseId }: { api: Api; caseId: { current: string |
 export default function DocumentsScreen() {
   const { api, state } = useAuth();
   const userId = state.status === 'signedIn' ? state.me.id : undefined;
-  const { t } = useI18n();
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
@@ -416,11 +438,7 @@ export default function DocumentsScreen() {
           onRemove={removeDocument}
           onAddAnother={(docType, title) => setTarget({ docType, title })}
         />
-        <SecondaryButton
-          testID="add-something-else"
-          label={t('documents.addElse')}
-          onPress={() => setTarget({ docType: undefined, title: '' })}
-        />
+        <MoreWays api={api} caseId={caseId} refresh={refresh} setTarget={setTarget} />
       </ScrollView>
       <CaptureSheet
         visible={target !== null}

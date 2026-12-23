@@ -385,6 +385,14 @@ The phone signs in directly at identity; the web is unchanged (BFF cookie, CSRF 
   Sign-out calls `UploadQueue.forget()` (uploads stop, rows, bytes and the stored metadata go). Tests
   `test/uploadQueue.test.tsx` ("persistence"). Native background tasks (app in background) are not built: device check.
 
+- Broker CSV (K19, flag `documents.broker_csv`, `features/documents/components/BrokerCsvCard.tsx`, `hooks/useBrokerCsv.ts`,
+  `model/brokerCsv.ts`, text in `i18n/brokerCsvMessages.ts`): a card on the documents screen explains our own CSV layout (columns,
+  amounts in euro at the BNB rate with a point, nothing converted), downloads the header-only template (web: `saveBlob`;
+  phone: share sheet with the text), picks a `.csv` (2 MiB, checked before sending), sends it raw and lists a refused file's
+  problems by row and column. "Confirm all" sends the imported ids to `confirm-many` in slices of 500 and says how many were
+  confirmed, are not ready yet (the button stays for them) or were left for a check by hand. Each trade is then an ordinary
+  `broker_statement` tile. Test `test/brokerCsv.test.tsx`.
+
 - Document camera (L05, phones only, flag `documents.camera_scanner`, route `app/documents/camera.tsx`, code in
   `features/capture/`): the "Scan with the camera" button in the add-a-document sheet opens a full-screen camera
   (permission gate with reason, then the live `expo-camera` view through the `scanner` platform adapter; the web keeps the

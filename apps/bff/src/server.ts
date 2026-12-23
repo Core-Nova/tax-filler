@@ -42,6 +42,7 @@ import { HttpPackUiClient } from './clients/packUi.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpCorrectionsClient } from './clients/corrections.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
+import { HttpBrokerImportClient } from './clients/brokerImport.js';
 import { HttpFinishFilingClient } from './clients/finishFiling.js';
 import { HttpRecordUpstream } from './clients/records.js';
 import { NatsFirmBus } from './clients/natsBus.js';
@@ -230,6 +231,7 @@ const app = await buildApp({
     approval: new ApprovalService(finishFiling),
   },
   documentRequests: new DocumentRequestService(new HttpDocumentRequestClient(config.FILING_URL)),
+  brokerImport: new HttpBrokerImportClient(config.DOCUMENT_URL, config.FILING_URL),
   caseHistory: new CaseHistoryService(new HttpCaseHistoryClient(config.FILING_URL)),
   corrections: new CorrectionService(new HttpCorrectionsClient(config.FILING_URL)),
   accountantProfile: new AccountantProfileService(

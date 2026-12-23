@@ -37,6 +37,8 @@ ASSET_KINDS = frozenset(
     {"shares", "government_bonds", "bonds", "derivatives", "other", "crypto", "forex"}
 )
 INCOME_CODES = frozenset({"508", "5082", "509"})
+DOC_TYPE = "broker_statement"
+CONTENT_TYPE = "text/csv"
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "|", "%")
 _AMOUNT = re.compile(r"[0-9]{1,15}(\.[0-9]{1,8})?")  # not \d: that takes any script's digits
 _DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
@@ -110,15 +112,35 @@ class BrokerImport:
     sales: tuple[Sale, ...]
 
     def to_extraction(self) -> dict[str, Any]:
-        """The result as a document of type ``broker_statement``, one item per trade. Not
-        published or stored yet: the upload path takes no CSV (see SKILL.md)."""
+        """The whole file as a document of type ``broker_statement``, one item per trade."""
         return {
-            "doc_type": "broker_statement",
+            "doc_type": DOC_TYPE,
             "layout": LAYOUT,
             "status": "ok",
             "source": "csv",
             "items": [{"row": s.row, "fields": s.fields()} for s in self.sales],
         }
+
+
+def sale_extraction(sale: Sale) -> dict[str, Any]:
+    """One trade as the extraction of its own ``broker_statement`` document (the import makes
+    one document per row, K19), in the shape a scan stores: ``fields``, ``missing_required``,
+    ``checks``."""
+    return {
+        "doc_type": DOC_TYPE,
+        "layout": LAYOUT,
+        "source": "csv",
+        "row": sale.row,
+        "fields": sale.fields(),
+        "missing_required": [],
+        "checks": [],
+    }
+
+
+def template() -> str:
+    """The header-only template file the client offers for download: every column, required ones
+    first, no data row."""
+    return ",".join((*REQUIRED, *OPTIONAL)) + "\r\n"
 
 
 def parse_broker_csv(data: bytes) -> BrokerImport:

@@ -500,6 +500,62 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/proposals/confirm-many:
+    post:
+      tags: [documents]
+      operationId: confirmManyProposals
+      summary: Confirm many pending proposals with the values they hold (K19, flag `documents.broker_csv`)
+      description: |
+        For the documents of a broker CSV import (one per trade, values the person wrote themselves): each listed
+        document's pending proposal is stored as if the person pressed Confirm without changing anything (the same
+        field check as `confirm`), all in one write with one case `version` bump (`If-Match` as for `confirm`).
+        Nothing fails for one document: one without a proposal yet (its `document.extracted` has not arrived) is in
+        `waiting`, one confirmed before in `alreadyConfirmed`, and one that is not ready stays pending and is in
+        `refused` with a `code` (`proposal_has_warnings`, such as a trade of another year; `proposal_not_confirmable`;
+        or the field check's code, with the field key in `field`, never the value). `case.proposal_confirmed` (counts
+        only) is published per confirmed document and `case.documents_started` the first time in the case. With the
+        flag off for the case's taxpayer the route answers 404 `not_found`.
+      x-permission: [document.upload, case.write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentIds]
+              properties:
+                documentIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What was confirmed and what was left, with the case after the write
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmManyResult' }
+        '400':
+          description: '`validation_failed`: no document or more than 500'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`case_not_found`, or `not_found` while the flag is off"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`case_changed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/cases/{id}/documents/fields/{docType}:
     get:
       tags: [documents]
@@ -2430,6 +2486,31 @@ components:
       properties:
         key: { type: string }
         value: { description: "Normalized value (money as decimal string, date as YYYY-MM-DD)" }
+    ConfirmManyResult:
+      type: object
+      required: [case, confirmed, alreadyConfirmed, waiting, refused]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        confirmed:
+          type: array
+          items: { type: string, format: uuid }
+        alreadyConfirmed:
+          type: array
+          items: { type: string, format: uuid }
+        waiting:
+          type: array
+          description: No proposal yet; ask again shortly
+          items: { type: string, format: uuid }
+        refused:
+          type: array
+          description: Left pending, to check one by one
+          items:
+            type: object
+            required: [documentId, code]
+            properties:
+              documentId: { type: string, format: uuid }
+              code: { type: string }
+              field: { type: string, description: 'The field key when one value was refused' }
     Items:
       type: object
       required: [case, documentId, docType, source, items]

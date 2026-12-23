@@ -37,6 +37,16 @@ interface CompareCaseVersionsEndpoint {
     ): VersionComparison
 }
 
+/** `POST /v1/cases/{id}/proposals/confirm-many` of filing-service (`confirmManyProposals`). */
+interface ConfirmManyProposalsEndpoint {
+    @PostMapping("/cases/{id}/proposals/confirm-many")
+    fun confirmManyProposals(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: ConfirmManyProposalsRequest,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ConfirmManyResult
+}
+
 /** `POST /v1/cases/{id}/proposals/{documentId}/confirm` of filing-service (`confirmProposal`). */
 interface ConfirmProposalEndpoint {
     @PostMapping("/cases/{id}/proposals/{documentId}/confirm")

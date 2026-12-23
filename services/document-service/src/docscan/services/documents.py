@@ -201,6 +201,16 @@ class DocumentService:
         if isinstance(decision, Deny):
             raise ProblemError(403, decision.reason, "Not allowed")
 
+    def require_case_write(self, principal: Principal, case_id: str, tax_year: int) -> None:
+        """May the caller add documents to this case (``documents:write``)? 403 with the deny
+        reason otherwise; the decision is recorded. Used by the broker CSV import (K19)."""
+        case = Resource("case", case_id, principal.subject, tax_year)
+        self._require_scope(principal, DOCUMENTS_WRITE, case)
+
+    def custodian_ws(self, principal: Principal) -> str | None:
+        """The workspace a new document of this caller is held by (AC01); None for anyone else."""
+        return self._custodian_ws(principal)
+
     # ---------------------------------------------------------------- create
     def create(
         self,

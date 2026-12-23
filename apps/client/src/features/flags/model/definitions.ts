@@ -51,6 +51,13 @@ export const FLAG_DEFINITIONS = {
       'In the camera screen, find the page edges live and take the picture by itself when steady; needs checking on a real phone',
     removeBy: '2027-06-30',
   },
+  'documents.broker_csv': {
+    default: false,
+    owner: 'documents',
+    description:
+      'Import trades from a broker statement as a CSV file in our own neutral layout (one broker_statement document per row) and confirm them all at once',
+    removeBy: '2027-09-30',
+  },
   'portal.entity_switcher': {
     default: false,
     owner: 'client',

@@ -740,6 +740,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/documents/broker-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a trade list (CSV, our own neutral layout) as one broker_statement document per row (K19)
+         * @description Flag `documents.broker_csv` (decided by document-service: 404 `not_found` while off for the taxpayer). The body
+         *     is the file as `text/csv`, at most 2 MiB (413 `file_too_large` before any call; another type 415
+         *     `unsupported_content_type`). The layout is our own (`neutral_csv_v1`), not a broker's: required columns
+         *     `trade_date`, `instrument`, `asset_kind`, `currency`, `proceeds`, `cost`; optional `isin`, `venue`,
+         *     `regulated_market`, `income_code` (rules in document-service `POST /v1/imports/broker-csv`). The BFF adds the
+         *     case's tax year and relays document-service's answer; a refused file is 422 `broker_csv_invalid` with `issues`
+         *     (row, column, code; never a cell). Each row becomes a document of type `broker_statement` with its proposal in
+         *     filing-service shortly after; the same file again makes nothing new (`created` 0).
+         */
+        post: operations["importBrokerCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/broker-csv/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The header-only template of the trade list (K19, public)
+         * @description One line with every column name of `neutral_csv_v1` (required ones first), no data row; no session needed.
+         */
+        get: operations["brokerCsvTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/proposals/confirm-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the proposals of many documents (an imported trade list) with the values they hold (K19)
+         * @description Flag `documents.broker_csv` (decided by filing-service: 404 while off). filing-service
+         *     `POST /v1/cases/{id}/proposals/confirm-many` relayed: one case version for the call; documents without a proposal
+         *     yet are in `waiting` (ask again shortly), ones that are not ready stay pending and are in `refused` with a code.
+         */
+        post: operations["confirmManyProposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/documents/fields/{docType}": {
         parameters: {
             query?: never;
@@ -5874,6 +5943,44 @@ export interface components {
             }[];
             warnings: components["schemas"]["Warnings"];
         };
+        BrokerImport: {
+            /** @constant */
+            layout: "neutral_csv_v1";
+            /** @constant */
+            docType: "broker_statement";
+            count: number;
+            /** @description Documents new with this import (0 for a file imported before) */
+            created: number;
+            documents: {
+                /** Format: uuid */
+                documentId: string;
+                row: number;
+            }[];
+        };
+        BrokerCsvIssue: {
+            /** @description The file line (1 is the header, 0 the whole file) */
+            row: number;
+            /** @description The column name, or empty */
+            column: string;
+            code: string;
+        };
+        BrokerCsvInvalidProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            code?: "broker_csv_invalid";
+            issues: components["schemas"]["BrokerCsvIssue"][];
+        };
+        ConfirmManyResult: {
+            case: components["schemas"]["Case"];
+            confirmed: string[];
+            alreadyConfirmed: string[];
+            waiting: string[];
+            refused: {
+                /** Format: uuid */
+                documentId: string;
+                code: string;
+                field?: string;
+            }[];
+        };
         Items: {
             case: components["schemas"]["Case"];
             /** Format: uuid */
@@ -7659,6 +7766,129 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `proposal_already_confirmed`, `proposal_not_confirmable` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    importBrokerCsv: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description One document per row (`Cache-Control no-store`) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerImport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+            /** @description `broker_csv_invalid`: the file is refused as a whole */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BrokerCsvInvalidProblem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    brokerCsvTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, `Content-Disposition attachment` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            502: components["responses"]["Problem"];
+        };
+    };
+    confirmManyProposals: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    documentIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description What was confirmed and what was left */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmManyResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed` */
             409: {
                 headers: {
                     [name: string]: unknown;

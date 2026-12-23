@@ -381,6 +381,12 @@ send-to-client, which has no paid plan of the person's), not approval, not `file
   for a break-glass read is returned without being stored (no history entry). Test `BreakGlassReadTest`.
 - `GET/POST/PUT/DELETE /v1/cases/{id}/items`
 - `POST /v1/cases/{id}/proposals/{documentId}/confirm` — accept/correct extracted fields
+- `POST /v1/cases/{id}/proposals/confirm-many` — K19, flag `documents.broker_csv` (404 while off for the case's taxpayer): confirms
+  the pending proposals of up to 500 documents (the trades of a broker CSV import, one document each) with the values they hold,
+  in one write and one version bump (`If-Match` as for confirm). Per document: no proposal yet → `waiting`, confirmed before →
+  `alreadyConfirmed`, a warning (`year_mismatch`), not pending, or a value the engine's field list refuses → `refused` with the
+  code and field key, left pending; keys the type does not have are left out, as the confirm screen leaves them out.
+  `BulkConfirmationController` → `BulkConfirmationService` (reuses `DocumentConfirmationService.validated`); `BulkConfirmationTest`.
 - `GET /v1/cases/{id}/documents` — documents with a proposal or stored values, by source
   (`SCANNED` / `TYPED`), status and warnings; no field values except the short `label` (contracts/documents/README.md)
 - `GET /v1/cases/{id}/documents/fields/{docType}` (the engine's field list, with `choice` options),

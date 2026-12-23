@@ -70,3 +70,22 @@ data class CaseDocument(
 data class CaseDocumentsResponse(
     val documents: List<CaseDocument>,
 )
+
+/** K19: the documents (one per imported trade) whose pending proposals are confirmed with the values they hold. */
+data class ConfirmManyRequest(
+    val documentIds: List<UUID>? = null,
+)
+
+data class RefusedDocument(
+    val documentId: UUID,
+    val code: String,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL) val field: String?,
+)
+
+data class ConfirmManyResponse(
+    val case: CaseResponse,
+    val confirmed: List<UUID>,
+    val alreadyConfirmed: List<UUID>,
+    val waiting: List<UUID>,
+    val refused: List<RefusedDocument>,
+)

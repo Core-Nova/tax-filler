@@ -82,3 +82,22 @@ data class WriteContext(
     val bearerToken: String,
     val ifMatch: String?,
 )
+
+/** A proposal a bulk confirmation left as it was: [code] says why, [field] names the field when one value was refused. */
+data class BulkRefusal(
+    val documentId: UUID,
+    val code: String,
+    val field: String?,
+)
+
+/**
+ * What a bulk confirmation (K19) did: [confirmed] now, [alreadyConfirmed] before, [waiting] has no proposal yet (its
+ * `document.extracted` has not arrived), [refused] stays pending for the person to check one by one.
+ */
+data class BulkConfirmation(
+    val case: TaxCase,
+    val confirmed: List<UUID>,
+    val alreadyConfirmed: List<UUID>,
+    val waiting: List<UUID>,
+    val refused: List<BulkRefusal>,
+)

@@ -28,8 +28,12 @@ class AccountEventMapper {
         return listOf(AccountNotice(event, AccountKeys.VERIFIED, user))
     }
 
-    /** The event has no id (it predates the outbox): one notice per document, whatever the number of scans. */
+    /**
+     * The event has no id (it predates the outbox): one notice per document, whatever the number of scans. A document
+     * from an import (`source: import`, K19: one per row of a broker CSV the person just sent) gets none.
+     */
     private fun documentRead(node: JsonNode): List<AccountNotice> {
+        if (node.path("source").asText() == IMPORTED) return emptyList()
         val owner = uuid(node, "ownerId") ?: return emptyList()
         val document = uuid(node, "documentId") ?: return emptyList()
         return listOf(
@@ -96,6 +100,7 @@ class AccountEventMapper {
 
     private companion object {
         const val FIRM = "firm"
+        const val IMPORTED = "import"
 
         fun uuid(
             node: JsonNode,

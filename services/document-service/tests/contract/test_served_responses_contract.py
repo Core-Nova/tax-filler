@@ -13,7 +13,7 @@ from docscan.flags import FIRM_FILES, FlagRule
 from tests.contract.openapi_check import check_response, operations, path_for
 from tests.service.test_firm_files import member_headers
 
-PUBLIC = {"/health/live", "/health/ready", "/version"}
+PUBLIC = {"/health/live", "/health/ready", "/version", "/v1/imports/broker-csv/template"}
 OPS = operations()
 IDS = [f"{m} {p}" for m, p in OPS]
 

@@ -2722,6 +2722,13 @@ components:
             templateVersion: { type: integer }
             templateSetVersion: { type: string }
             pageCount: { type: integer }
+            source:
+              type: string
+              enum: [scan, import]
+              description: >-
+                `import` (K19): the document is one row of a file the person imported (broker CSV, `pageCount` 0,
+                `templateSetVersion` the layout name); absent or `scan`: read by the scanner. A notice "your document
+                was read" is not sent for an import.
             missingRequired:
               type: array
               items: { type: string }

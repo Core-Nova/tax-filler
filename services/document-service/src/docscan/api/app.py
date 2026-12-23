@@ -16,6 +16,7 @@ from docscan.api.documents import API_PREFIX
 from docscan.api.documents import router as documents_router
 from docscan.api.export import router as export_router
 from docscan.api.health import router as health_router
+from docscan.api.imports import router as imports_router
 from docscan.api.metrics import MetricsMiddleware
 from docscan.api.metrics import router as metrics_router
 from docscan.api.problems import install_handlers
@@ -46,6 +47,7 @@ from docscan.repositories.db import Database
 from docscan.repositories.revoked_grants import RevokedGrantCache
 from docscan.schemas.problems import ProblemError
 from docscan.services.audit import DecisionAuditor
+from docscan.services.broker_import import BrokerImportService, ImportStores
 from docscan.services.documents import DocumentService
 
 from .version import router as version_router
@@ -68,6 +70,7 @@ class Components:
     files: Any = None  # docscan.firm.service.FileService (AX11)
     flags: FlagStore | None = None
     flag_refresher: FlagRefresher | None = None  # admin-service's flag snapshot (None: not set)
+    broker: BrokerImportService | None = None  # K19, flag documents.broker_csv
 
 
 def build_components(
@@ -90,8 +93,9 @@ def build_components(
     service.uploads.malware = files.uploads.malware = malware  # P08, flag document.malware_scan
     service.flags = flags  # AC01, flag accountant.taxpayer_access
     refresher = build_flag_refresher(s, flags)
+    broker = BrokerImportService(s, ImportStores(db, storage, bus), service, flags)
     return Components(
-        s, db, storage, bus, verifier, service, audit, revoked, files, flags, refresher
+        s, db, storage, bus, verifier, service, audit, revoked, files, flags, refresher, broker
     )
 
 
@@ -171,6 +175,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(entity_retention_router)  # AF28, flag firm.data_protection
     app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
     app.include_router(kinds_router)  # AF52: GET /v1/record-kinds
+    app.include_router(imports_router)  # K19, flag documents.broker_csv
     for router in _ROUTERS:
         app.include_router(router)
 

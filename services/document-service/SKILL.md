@@ -240,8 +240,9 @@ Adding a layout:
 - `GET /v1/documents/{id}` → status, `doc_type`, fields
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `DELETE /v1/documents/{id}`
-- `POST /imports/broker-csv` → structured import, no OCR. **Not built**: the parser exists (`docscan/pipeline/brokercsv.py`, below), the
-  route, its contract in `openapi/document.yaml`, storage and the client are open (list under "Broker CSV").
+- `POST /v1/imports/broker-csv?caseId=&taxYear=` (K19, flag `documents.broker_csv`) → a trade list (`text/csv`, our own neutral
+  layout) becomes one `broker_statement` document per row, no OCR; `GET /v1/imports/broker-csv/template` → the header-only
+  template (no token). Section "Broker CSV" below.
 
 ## Firm files (AX11, `/v1/files`, flag `firm.files`)
 
@@ -672,30 +673,43 @@ person's confirmation, booked records are never overwritten.
   files); the BFF routes and the client screen are built (apps/bff `routes/firmJournal.ts`, client `JournalImportCard`); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
   imports and mapping, which waits for a client-group erasure.
 
-## Broker CSV (K19, parser only)
+## Broker CSV (K19, flag `documents.broker_csv`)
 
-`docscan/pipeline/brokercsv.py` `parse_broker_csv(bytes) -> BrokerImport`; `.to_extraction()` gives a `broker_statement` document
-(`layout` `neutral_csv_v1`, `source` `csv`, one item per trade with the rule pack's fields `instrument`, `asset_kind`,
-`trade_date`, `proceeds`, `cost`, `currency`, `tax_year`, and `isin`, `venue`, `income_code`, `regulated_market` when
-given). **The layout is our own**, not a broker's: no broker export could be confirmed from a primary source, and
-`skills/tax-law/bg/source-documents` only says "prefer CSV". The person (or the client's help text) reshapes a broker export
-into it.
+`docscan/pipeline/brokercsv.py` `parse_broker_csv(bytes) -> BrokerImport`; `sale_extraction(sale)` gives the extraction of one
+trade's `broker_statement` document (`layout` `neutral_csv_v1`, `source` `csv`, the rule pack's fields `instrument`,
+`asset_kind`, `trade_date`, `proceeds`, `cost`, `currency`, `tax_year`, and `isin`, `venue`, `income_code`, `regulated_market`
+when given); `template()` the header-only file. **The layout is our own**, not a broker's: no broker export could be confirmed
+from a primary source, and `skills/tax-law/bg/source-documents` only says "prefer CSV". The person reshapes a broker export into
+it (the client's card says how). Broker-specific layouts (Trading 212, Revolut, IBKR, eToro…) are `[verify]` and not built: each
+needs a real sample file and the broker's column documentation first.
 
 - Header (case and space insensitive, any order, no other column): required `trade_date` (`YYYY-MM-DD`, 2000 to 2100),
   `instrument`, `asset_kind` (`shares`, `government_bonds`, `bonds`, `derivatives`, `other`, `crypto`, `forex`), `currency`
   (3 capital letters), `proceeds`, `cost`; optional `isin` (ISO 6166 checksum), `venue`, `regulated_market` (`yes`, `no`,
   empty), `income_code` (`508`, `5082`, `509`).
 - Amounts: `Decimal` from `[0-9]{1,15}(.[0-9]{1,8})?` only (no sign, exponent, separators, other scripts' digits); never
-  floats; nothing is converted to euro and no tax or gain is computed (rule pack and tax-engine).
+  floats; nothing is converted to euro and no tax or gain is computed (rule pack and tax-engine). filing-service's money
+  check takes at most 2 decimals: a trade with more stays a proposal for the person to fix.
 - Limits: 2 MiB, 5000 rows, 20 columns, 200 characters per cell. Encoding UTF-8 with or without BOM; UTF-16, cp1251 and NUL
   bytes are refused. Text cells starting with `= + - @ | %`, tab or CR, or holding a control character or line break, are
   refused (a spreadsheet would run them); nothing is echoed back.
-- Strict: any problem refuses the whole file with `BrokerCsvError.issues` (row, column, code; at most 50; never the cell text).
-- **Open (needs other services):** the upload route and `text/csv` in `ALLOWED_TYPES` and the pre-signed PUT; the contract in
-  `openapi/document.yaml` and the `document.extracted` shape for a list of items (events carry one `fields` list per
-  document today); filing-service creating one `broker_statement` document per item; the client's CSV picker and a
-  help text with the column list and a template file; a flag (`documents.broker_csv`) to switch it on; a worker path (no OCR,
-  parse in the API or the worker); a firm-files variant if wanted.
+- Strict: any problem refuses the whole file: 422 `broker_csv_invalid` with `issues` (row, column, code; at most 50; never the
+  cell text).
+- **The import** (`docscan/api/imports.py` → `docscan/services/broker_import.py` → `Database.insert_imported`): flag off for the
+  taxpayer (`sub`) is 404 `not_found` before the body is read; then `documents:write` on the case (`DocumentService.require_case_write`,
+  recorded), then the parse. Each row becomes a document (`doc_type` `broker_statement`, `content_type` `text/csv`, status `done`,
+  `page_count` 0, `template_set_version` = the layout name, the custodian workspace as for an upload) with its extraction, in
+  one transaction; **no bytes are stored** (no object under `storage_key`: delete, retention and erasure find nothing to
+  remove; the data export lists the document without a link; there is no page image). One `document.extracted` per document
+  (`source: import`, `Nats-Msg-Id` `extracted:<id>:neutral_csv_v1`), so filing-service keeps one proposal per trade as for a
+  scan; notification-service sends no "document read" notice for `source: import`. Ids are `uuid5` of taxpayer, case, the
+  file's sha256 and the row: the same file again into the same case makes no new document (`created` 0) and re-publishes the
+  same events (a failed publish, 503 `queue_unavailable`, is mended by importing the file again).
+- Confirming: filing-service `POST /v1/cases/{id}/proposals/confirm-many` (same flag) stores the proposals as they are; trades
+  of another year (`year_mismatch` warning) or with a value the field list refuses stay pending.
+- Tests: `tests/test_broker_csv.py` (parser), `tests/service/test_broker_import.py` (route, events, idempotency, delegate,
+  export, delete).
+- Not built: broker-specific layouts (`[verify]`), keeping the CSV file itself, a firm-files variant.
 
 ## Extraction versions (PV18)
 

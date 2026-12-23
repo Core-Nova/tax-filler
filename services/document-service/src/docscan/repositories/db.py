@@ -260,6 +260,46 @@ class Database:
                 (status, doc_type, template_set_version, failure_reason, doc_id),
             )
 
+    def insert_imported(self, docs: list[dict[str, Any]]) -> list[bool]:
+        """Documents that come from a structured import (K19): no object is stored, so each row is
+        final (``status``) from the start and gets its extraction in the same transaction. A row
+        whose id exists already (the same file imported again) is left as it is. Each dict holds
+        the ``document`` columns plus ``result``; returns, per dict, whether it was new."""
+        created: list[bool] = []
+        with self.pool.connection() as c, c.transaction():
+            for d in docs:
+                row = c.execute(
+                    """insert into document (id, owner_id, taxpayer_id, workspace_id, case_id,
+                       tax_year, status, doc_type, storage_key, size, content_type, page_count,
+                       template_set_version, actor_id)
+                       values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s)
+                       on conflict (id) do nothing returning id""",
+                    (
+                        d["id"],
+                        d["owner_id"],
+                        d["owner_id"],
+                        d["workspace_id"],
+                        d["case_id"],
+                        d["tax_year"],
+                        d["status"],
+                        d["doc_type"],
+                        d["storage_key"],
+                        d["size"],
+                        d["content_type"],
+                        d["template_set_version"],
+                        d["actor_id"],
+                    ),
+                ).fetchone()
+                created.append(row is not None)
+                if row is None:
+                    continue
+                c.execute(
+                    """insert into extraction (document_id, template_set_version, result_json)
+                       values (%s,%s,%s)""",
+                    (d["id"], d["template_set_version"], Jsonb(d["result"])),
+                )
+        return created
+
     def get_extraction(self, doc_id: uuid.UUID | str) -> dict[str, Any] | None:
         with self.pool.connection() as c:
             row = c.execute(

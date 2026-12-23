@@ -571,6 +571,14 @@ is read with the caller's token) makes a 256-bit code kept as a SHA-256 in Redis
 (300) and answers `{code, expiresAt, link}`; `POST /api/v1/handoff/redeem` (`{code}` in the body) takes it once (GETDEL) and
 answers `{caseId}`. Unknown, used, run out, or made by another person: 404 `handoff_not_found`. Rate limited per person.
 
+Broker CSV import (K19, flag `documents.broker_csv`, checked by document-service and filing-service for the taxpayer; off: 404):
+`POST /api/v1/cases/{id}/documents/broker-csv` takes the raw `text/csv` body (at most 2 MiB, 413 `file_too_large` before
+calling), reads the case's tax year from filing-service with the caller's token and relays to document-service
+`POST /v1/imports/broker-csv` (`routes/brokerImport.ts`, `clients/brokerImport.ts`, 30 s); a 422 `broker_csv_invalid` keeps its
+`issues` (row, column, code only). `GET /api/v1/documents/broker-csv/template` (public) relays the header-only CSV.
+`POST /api/v1/cases/{id}/proposals/confirm-many` (`{documentIds}` 1 to 500, `If-Match` passed on) relays to filing-service.
+Tests: `test/brokerImport.test.ts`.
+
 "Acting as": opening a client exchanges the accountant's access token at identity's token endpoint (RFC 8693, as the
 `CLIENT_ID` client, `delegation_id` = grant) for a 5-minute token with `sub` = client, `act.sub` = accountant. It is
 kept in Redis under its own key `bff:acting:<session id>` (idle TTL of the session; deleted with the session), never

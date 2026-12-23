@@ -1211,6 +1211,108 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/broker-csv:
+    post:
+      tags: [documents]
+      operationId: importBrokerCsv
+      summary: Import a trade list (CSV, our own neutral layout) as one broker_statement document per row (K19)
+      description: |
+        Flag `documents.broker_csv` (decided by document-service: 404 `not_found` while off for the taxpayer). The body
+        is the file as `text/csv`, at most 2 MiB (413 `file_too_large` before any call; another type 415
+        `unsupported_content_type`). The layout is our own (`neutral_csv_v1`), not a broker's: required columns
+        `trade_date`, `instrument`, `asset_kind`, `currency`, `proceeds`, `cost`; optional `isin`, `venue`,
+        `regulated_market`, `income_code` (rules in document-service `POST /v1/imports/broker-csv`). The BFF adds the
+        case's tax year and relays document-service's answer; a refused file is 422 `broker_csv_invalid` with `issues`
+        (row, column, code; never a cell). Each row becomes a document of type `broker_statement` with its proposal in
+        filing-service shortly after; the same file again makes nothing new (`created` 0).
+      x-permission: document.upload
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string }
+      responses:
+        '201':
+          description: One document per row (`Cache-Control no-store`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrokerImport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422':
+          description: '`broker_csv_invalid`: the file is refused as a whole'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/BrokerCsvInvalidProblem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/v1/documents/broker-csv/template:
+    get:
+      tags: [documents]
+      operationId: brokerCsvTemplate
+      summary: The header-only template of the trade list (K19, public)
+      description: One line with every column name of `neutral_csv_v1` (required ones first), no data row; no session needed.
+      security: []
+      x-permission: none
+      x-permission-reason: 'Column names only, no data'
+      responses:
+        '200':
+          description: The template, `Content-Disposition attachment`
+          content:
+            text/csv:
+              schema: { type: string }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/proposals/confirm-many:
+    post:
+      tags: [documents]
+      operationId: confirmManyProposals
+      summary: Confirm the proposals of many documents (an imported trade list) with the values they hold (K19)
+      description: |
+        Flag `documents.broker_csv` (decided by filing-service: 404 while off). filing-service
+        `POST /v1/cases/{id}/proposals/confirm-many` relayed: one case version for the call; documents without a proposal
+        yet are in `waiting` (ask again shortly), ones that are not ready stay pending and are in `refused` with a code.
+      x-permission: [document.upload, case.write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentIds]
+              properties:
+                documentIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What was confirmed and what was left
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmManyResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: '`case_changed`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/v1/cases/{id}/documents/fields/{docType}:
     get:
       tags: [documents]
@@ -8139,6 +8241,64 @@ components:
               bbox: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
               checks: { type: array, items: { $ref: '#/components/schemas/FieldCheck' } }
         warnings: { $ref: '#/components/schemas/Warnings' }
+    BrokerImport:
+      type: object
+      required: [layout, docType, count, created, documents]
+      properties:
+        layout: { type: string, const: neutral_csv_v1 }
+        docType: { type: string, const: broker_statement }
+        count: { type: integer, minimum: 1 }
+        created: { type: integer, minimum: 0, description: 'Documents new with this import (0 for a file imported before)' }
+        documents:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            required: [documentId, row]
+            properties:
+              documentId: { type: string, format: uuid }
+              row: { type: integer, minimum: 2 }
+    BrokerCsvIssue:
+      type: object
+      required: [row, column, code]
+      properties:
+        row: { type: integer, minimum: 0, description: 'The file line (1 is the header, 0 the whole file)' }
+        column: { type: string, description: 'The column name, or empty' }
+        code: { type: string }
+    BrokerCsvInvalidProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [issues]
+          properties:
+            code: { const: broker_csv_invalid }
+            issues:
+              type: array
+              maxItems: 50
+              items: { $ref: '#/components/schemas/BrokerCsvIssue' }
+    ConfirmManyResult:
+      type: object
+      required: [case, confirmed, alreadyConfirmed, waiting, refused]
+      properties:
+        case: { $ref: '#/components/schemas/Case' }
+        confirmed:
+          type: array
+          items: { type: string, format: uuid }
+        alreadyConfirmed:
+          type: array
+          items: { type: string, format: uuid }
+        waiting:
+          type: array
+          items: { type: string, format: uuid }
+        refused:
+          type: array
+          items:
+            type: object
+            required: [documentId, code]
+            properties:
+              documentId: { type: string, format: uuid }
+              code: { type: string }
+              field: { type: string }
     Items:
       type: object
       required: [case, documentId, docType, source, items]

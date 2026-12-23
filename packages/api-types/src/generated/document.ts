@@ -74,6 +74,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imports/broker-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a trade list (CSV, our own neutral layout) as one broker_statement document per row (K19, flag `documents.broker_csv`)
+         * @description The body is the file (`text/csv`, at most 2 MiB; another type is 415 `unsupported_content_type`, a larger one 413
+         *     `file_too_large`) in layout `neutral_csv_v1`. **The layout is our own**, not a broker's: no broker export format is
+         *     confirmed from a primary source, so the person reshapes the broker's export into it (broker-specific layouts are
+         *     `[verify]`, not built). UTF-8 with or without a byte order mark, comma separated, a header row (any order, case
+         *     and spaces ignored, no other column). Required columns: `trade_date` (YYYY-MM-DD, 2000 to 2100), `instrument`,
+         *     `asset_kind` (`shares`, `government_bonds`, `bonds`, `derivatives`, `other`, `crypto`, `forex`), `currency` (3
+         *     capital letters), `proceeds`, `cost` (unsigned decimals with a point, at most 8 decimals, no thousands
+         *     separator). Optional: `isin` (ISO 6166 checksum), `venue`, `regulated_market` (`yes`, `no` or empty),
+         *     `income_code` (`508`, `5082`, `509`). At most 5000 rows, 20 columns, 200 characters per cell; a cell a
+         *     spreadsheet would run as a formula (`= + - @ | %`, tab, CR) or one with a control character is refused. Nothing is
+         *     converted to euro and no gain is computed. Any problem refuses the whole file: 422 `broker_csv_invalid` with
+         *     `issues` (row, column, code; never the cell's text).
+         *
+         *     Each row becomes a document of type `broker_statement`, status `done` at once (`pageCount` 0, no page image, no
+         *     stored file) with the row's fields, and one `document.extracted` (`source: import`) is published per document,
+         *     so filing-service keeps one proposal per trade. Document ids are derived from the taxpayer, the case, the file's
+         *     sha256 and the row: the same file imported again into the same case makes no new document (`created` counts the
+         *     new ones) and publishes the same events again with the same de-duplication ids. Decided as `document.upload` on
+         *     the case (owner, or a delegate with `documents:write` and the year). With the flag off for the taxpayer (`sub`)
+         *     the route answers 404 `not_found`.
+         */
+        post: operations["importBrokerCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/imports/broker-csv/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The header-only template of the trade list (K19)
+         * @description One line with every column name (required ones first) and no data row; no token is needed.
+         */
+        get: operations["brokerCsvTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/files": {
         parameters: {
             query?: never;
@@ -1640,6 +1699,34 @@ export interface components {
             items: components["schemas"]["JournalLine"][];
             nextCursor: string | null;
         };
+        BrokerImport: {
+            /** @constant */
+            layout: "neutral_csv_v1";
+            /** @constant */
+            docType: "broker_statement";
+            /** @description Rows in the file, one document each */
+            count: number;
+            /** @description Documents new with this import (0 for a file imported before) */
+            created: number;
+            documents: {
+                /** Format: uuid */
+                documentId: string;
+                /** @description The file line of the trade (1 is the header) */
+                row: number;
+            }[];
+        };
+        BrokerCsvInvalidProblem: components["schemas"]["Problem"] & {
+            /** @constant */
+            code?: "broker_csv_invalid";
+            issues: {
+                /** @description The file line (1 is the header, 0 the whole file) */
+                row: number;
+                /** @description The column name, or empty */
+                column: string;
+                /** @description file_too_large, encoding_not_utf8, binary_content, empty_file, malformed_csv, no_rows, too_many_rows, too_many_columns, unknown_column, duplicate_column, missing_column, wrong_cell_count, required, too_long, formula_or_control_character, invalid_date, date_out_of_range, invalid_amount, invalid_currency, invalid_choice, invalid_isin */
+                code: string;
+            }[];
+        };
         JournalIssue: {
             /** @description The file line (1 is the header, 0 the whole file) */
             row: number;
@@ -2503,6 +2590,77 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    importBrokerCsv: {
+        parameters: {
+            query: {
+                caseId: string;
+                taxYear: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description The documents made (or found again), one per row, `Cache-Control private, no-store` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerImport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+            /** @description `broker_csv_invalid`: the file is refused as a whole */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BrokerCsvInvalidProblem"];
+                };
+            };
+            /** @description `queue_unavailable`: the documents are stored but not every event went out; import the same file again (nothing is doubled). Or `audit_unavailable` (see AuditUnavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    brokerCsvTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, `Content-Disposition attachment` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
         };
     };
     listFiles: {

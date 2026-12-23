@@ -495,4 +495,12 @@ class AccountEventsTest {
         first.accountId shouldBe owner
         first.refs shouldBe mapOf("documentId" to document.toString())
     }
+
+    @Test
+    fun `a document from an import (one row of a broker CSV) gets no read notice, a scanned one does`() {
+        val mapper = AccountEventMapper()
+        val ids = """"documentId":"${UUID.randomUUID()}","ownerId":"${UUID.randomUUID()}""""
+        mapper.notices(AccountEventKind.DOCUMENT_READ, json.readTree("""{$ids,"source":"import"}""")) shouldBe emptyList()
+        mapper.notices(AccountEventKind.DOCUMENT_READ, json.readTree("""{$ids,"source":"scan"}""")).size shouldBe 1
+    }
 }

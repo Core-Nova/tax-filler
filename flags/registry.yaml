@@ -57,6 +57,18 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  # Broker CSV import (K19): the documents screen offers a CSV file in our own neutral layout (one row per trade, a
+  # header-only template to download); document-service makes one `broker_statement` document per row and filing-service
+  # confirms a whole import in one step. Off, the picker is hidden, document-service answers 404 on the import route and
+  # filing-service on the bulk confirm. Targeting key is the taxpayer (token `sub`).
+  documents.broker_csv:
+    description: Import trades from a broker statement as a CSV file in our own neutral layout (one broker_statement document per row) and confirm them all at once
+    owner: documents
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-09-30'
+
   email.reminders:
     description: Deadline and unfinished-return reminder emails
     owner: notification

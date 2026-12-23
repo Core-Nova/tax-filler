@@ -94,12 +94,18 @@ class DocumentConfirmationService(
         items.replaceForDocument(case.id, document, UUID.fromString(principal.auditActor))
     }
 
-    /** Checks keys and values against the engine's field list for the document type; blank optional values are skipped. */
-    private fun validated(
+    /**
+     * Checks keys and values against the engine's field list for the document type; blank optional values are skipped.
+     * Throws a 400 [ProblemException] whose `detail` is the field key (never the value). Also used by [BulkConfirmationService],
+     * which passes [skipUnknown]: a proposal's key that the type's field list does not have is left out, as the confirm
+     * screen leaves it out.
+     */
+    fun validated(
         case: TaxCase,
         docType: String,
         submitted: Map<String, Any?>,
         token: String,
+        skipUnknown: Boolean = false,
     ): Map<String, Any> {
         val spec =
             engine.documentFields(case.jurisdiction, docType, token)
@@ -108,7 +114,7 @@ class DocumentConfirmationService(
         val identifiers = countryRules.identifiers(case.jurisdiction)
         val result = LinkedHashMap<String, Any>()
         submitted.forEach { (key, raw) ->
-            val def = defs[key] ?: throw problem("unknown_field", key)
+            val def = defs[key] ?: if (skipUnknown) return@forEach else throw problem("unknown_field", key)
             if (FieldValues.isBlank(raw)) return@forEach
             result[key] =
                 try {

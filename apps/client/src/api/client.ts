@@ -6,7 +6,9 @@
 import type {
   AccountSessions as SessionList,
   Bootstrap,
+  BrokerImport,
   ClientFlags,
+  ConfirmManyResult,
   DataAccessPage,
   HomeView as HomeData,
   ConsentDecisionRequest,
@@ -452,6 +454,40 @@ export class Api {
 
   getDocument(caseId: string, documentId: string): Promise<DocItem> {
     return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}`);
+  }
+
+  /**
+   * K19 (flag `documents.broker_csv`): a trade list in our own neutral CSV layout becomes one `broker_statement`
+   * document per row. Sent once (no repeat: the same file again would only find the same documents).
+   */
+  importBrokerCsv(caseId: string, file: Blob): Promise<BrokerImport> {
+    return this.request('POST', `${this.docBase(caseId)}/broker-csv`, file, {
+      contentType: 'text/csv',
+      raw: true,
+      retries: 0,
+      timeoutMs: 40_000,
+    });
+  }
+
+  /** K19: confirms the proposals of these documents with the values they hold (at most 500 per call). */
+  confirmManyProposals(
+    caseId: string,
+    documentIds: string[],
+    version?: number,
+  ): Promise<ConfirmManyResult> {
+    return this.request(
+      'POST',
+      `${this.caseBase(caseId)}/proposals/confirm-many`,
+      { documentIds },
+      version === undefined ? {} : { ifMatch: `"${String(version)}"` },
+    );
+  }
+
+  /** K19: the header-only template of the trade list (public, no data). */
+  async brokerCsvTemplate(): Promise<string> {
+    const res = await this.send('GET', '/api/v1/documents/broker-csv/template');
+    if (!res.ok) throw await this.problemOf(res);
+    return res.text();
   }
 
   /** Removes one document and what was stored for it; `version` is the case version the client last saw. */

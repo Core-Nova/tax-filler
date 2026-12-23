@@ -279,8 +279,11 @@ shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.
   (polyglots, active PDFs, names, the 413 without a download, scan before parse), `tests/service/test_hostile_uploads.py`
   (EICAR rejected and announced, clamd down fails closed and the upload waits, flag off scans nothing).
 - `src/docscan/pipeline/brokercsv.py`: reads sales of securities from our own neutral CSV (no broker layout is confirmed from a
-  primary source). Columns, limits and rules are in its docstring and in SKILL.md; `tests/test_broker_csv.py`. It is not
-  wired to an upload route yet.
+  primary source; broker-specific layouts are `[verify]`). Columns, limits and rules are in its docstring and in SKILL.md;
+  `tests/test_broker_csv.py`. Wired (K19, flag `documents.broker_csv`) to `POST /v1/imports/broker-csv`
+  (`src/docscan/api/imports.py`, `src/docscan/services/broker_import.py`): one `broker_statement` document per row, final at once,
+  each announced with `document.extracted` (`source: import`); no bytes stored; `GET /v1/imports/broker-csv/template` serves
+  the header-only file. `tests/service/test_broker_import.py`.
 
 ## Accuracy on the synthetic set (L15, Milestone 3 check)
 
