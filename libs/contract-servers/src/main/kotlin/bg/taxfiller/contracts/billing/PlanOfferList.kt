@@ -8,4 +8,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class PlanOfferList(
     val items: List<PlanOffer>,
+    val takesPayment: Boolean? = null,
 )

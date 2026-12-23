@@ -18,8 +18,17 @@ import java.time.Instant
 import java.util.UUID
 
 // Not generated (implement these by hand):
+//   GET /v1/sandbox/checkout/{id} (sandboxCheckoutPage): answer text/html
 //   GET /actuator/health/liveness (healthLive): outside /v1 (framework or @Unversioned)
 //   GET /version (version): outside /v1 (framework or @Unversioned)
+
+/** `POST /v1/plan-purchases/{id}/checkout` of billing-service (`checkoutPlanPurchase`). */
+interface CheckoutPlanPurchaseEndpoint {
+    @PostMapping("/plan-purchases/{id}/checkout")
+    fun checkoutPlanPurchase(
+        @PathVariable("id") id: UUID,
+    ): CheckoutLink
+}
 
 /** `POST /v1/statement-matches/{id}/confirm` of billing-service (`confirmStatementMatch`). */
 interface ConfirmStatementMatchEndpoint {
@@ -158,6 +167,14 @@ interface ListInvoiceHistoryEndpoint {
         @RequestParam("limit", required = false) limit: Int?,
         @RequestParam("cursor", required = false) cursor: String?,
     ): HistoryPage
+}
+
+/** `GET /v1/invoices/{id}/refunds` of billing-service (`listInvoiceRefunds`). */
+interface ListInvoiceRefundsEndpoint {
+    @GetMapping("/invoices/{id}/refunds")
+    fun listInvoiceRefunds(
+        @PathVariable("id") id: UUID,
+    ): PaymentRefundList
 }
 
 /** `GET /v1/invoices` of billing-service (`listInvoices`). */
@@ -376,6 +393,17 @@ interface RecordPlanRefundPaidEndpoint {
     ): PlanPurchase
 }
 
+/** `POST /v1/invoices/{id}/refunds` of billing-service (`refundInvoicePayment`). */
+interface RefundInvoicePaymentEndpoint {
+    @PostMapping("/invoices/{id}/refunds")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun refundInvoicePayment(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: PaymentRefundInput,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): PaymentRefund
+}
+
 /** `POST /v1/statement-matches/{id}/reject` of billing-service (`rejectStatementMatch`). */
 interface RejectStatementMatchEndpoint {
     @PostMapping("/statement-matches/{id}/reject")
@@ -389,6 +417,24 @@ interface RemindInvoiceEndpoint {
     @PostMapping("/invoices/{id}/remind")
     @ResponseStatus(HttpStatus.ACCEPTED)
     fun remindInvoice(
+        @PathVariable("id") id: UUID,
+    )
+}
+
+/** `POST /v1/sandbox/checkout/{id}/cancel` of billing-service (`sandboxCheckoutCancel`). */
+interface SandboxCheckoutCancelEndpoint {
+    @PostMapping("/sandbox/checkout/{id}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun sandboxCheckoutCancel(
+        @PathVariable("id") id: UUID,
+    )
+}
+
+/** `POST /v1/sandbox/checkout/{id}/pay` of billing-service (`sandboxCheckoutPay`). */
+interface SandboxCheckoutPayEndpoint {
+    @PostMapping("/sandbox/checkout/{id}/pay")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun sandboxCheckoutPay(
         @PathVariable("id") id: UUID,
     )
 }

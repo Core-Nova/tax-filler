@@ -21,4 +21,5 @@ data class PlanPurchase(
     val withdrawal: PlanWithdrawal? = null,
     val termsVersion: String? = null,
     val performedAt: Instant? = null,
+    val payment: PlanPayment? = null,
 )
