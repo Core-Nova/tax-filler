@@ -17,12 +17,6 @@ export interface PickedFile {
 
 export const canPickFiles = Platform.OS === 'web';
 
-/** A phone or tablet browser: the "Take a photo" option makes sense there. */
-export function isMobileWeb(): boolean {
-  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-}
-
 function asPicked(f: File): PickedFile {
   return { name: f.name, type: f.type, size: f.size, blob: f };
 }
@@ -37,14 +31,13 @@ function finishChoosing(
 }
 
 /** Opens a hidden file input and resolves with what was chosen (nothing when cancelled). */
-function chooseFiles(options: { capture?: boolean; multiple?: boolean }): Promise<PickedFile[]> {
+function chooseFiles(options: { multiple?: boolean }): Promise<PickedFile[]> {
   if (Platform.OS !== 'web') return Promise.resolve([]);
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/pdf,image/jpeg,image/png';
     input.multiple = options.multiple === true;
-    if (options.capture) input.setAttribute('capture', 'environment');
     input.style.display = 'none';
     input.addEventListener('change', () =>
       finishChoosing(input, resolve, Array.from(input.files ?? []).map(asPicked)),
@@ -59,8 +52,8 @@ function chooseFiles(options: { capture?: boolean; multiple?: boolean }): Promis
  * Opens the browser's file chooser. Resolves with null when the user cancels. Must be called
  * from a tap handler, or the browser blocks the chooser.
  */
-export async function pickFile(options: { capture?: boolean } = {}): Promise<PickedFile | null> {
-  return (await chooseFiles(options))[0] ?? null;
+export async function pickFile(): Promise<PickedFile | null> {
+  return (await chooseFiles({}))[0] ?? null;
 }
 
 /** The same chooser for several files at once (the drop area's "choose from your computer"). */

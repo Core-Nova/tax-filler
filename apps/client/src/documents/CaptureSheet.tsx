@@ -3,10 +3,11 @@ import { Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { modalAnimation } from '../components/modalAnimation';
 import { LinkButton, PrimaryButton, SecondaryButton, Text, Tap } from '../components/ui';
+import type { Camera } from '../platform';
 import { useAuth, useColors, useI18n } from '../providers';
 import { fixed, radius, size, space } from '../theme/tokens';
 import { fileProblem } from './logic';
-import { type PickedFile, canPickFiles, isMobileWeb, pickFile } from './io';
+import { type PickedFile, canPickFiles, pickFile } from './io';
 import { ManualForm } from './ManualForm';
 
 type Step = 'choose' | 'manual';
@@ -15,12 +16,14 @@ interface ChooseOptions {
   docType: string | undefined;
   onFile: (file: PickedFile, docType: string | undefined) => void;
   setProblem: (problem: string | undefined) => void;
+  camera: Camera | undefined;
 }
 
+/** "Take a photo" opens the phone's camera app; "Choose" opens the file chooser. */
 async function chooseFile(capture: boolean, options: ChooseOptions) {
-  const { docType, onFile, setProblem } = options;
+  const { docType, onFile, setProblem, camera } = options;
   setProblem(undefined);
-  const file = await pickFile({ capture });
+  const file = capture && camera ? await camera.capturePhoto() : await pickFile();
   if (!file) return;
   const bad = fileProblem(file);
   if (bad) {
@@ -38,7 +41,9 @@ function ChooseStep({
   onClose,
   onChoose,
   onNone,
+  canCamera,
 }: {
+  canCamera: boolean;
   docTitle: string;
   problem: string | undefined;
   onScan?: (() => void) | undefined;
@@ -61,7 +66,7 @@ function ChooseStep({
             label={t('capture.choose')}
             onPress={() => onChoose(false)}
           />
-          {isMobileWeb() ? (
+          {canCamera ? (
             <SecondaryButton
               testID="capture-photo"
               label={t('capture.photo')}
@@ -87,8 +92,8 @@ function ChooseStep({
 }
 
 /**
- * The "add a document" bottom sheet: choose a file, take a photo (phone browsers), or say
- * "I don't have it" and type the values. The camera with edge detection is a later item.
+ * The "add a document" bottom sheet: choose a file, take a photo with the phone's camera app
+ * (phone and tablet browsers), or say "I don't have it" and type the values.
  */
 export function CaptureSheet({
   visible,
@@ -101,6 +106,7 @@ export function CaptureSheet({
   onFile,
   onTyped,
   onScan,
+  camera,
 }: {
   visible: boolean;
   caseId: string;
@@ -116,6 +122,8 @@ export function CaptureSheet({
   onTyped: (docType: string) => void;
   /** Opens the document camera; given only where it can run (phone, flag on). */
   onScan?: (() => void) | undefined;
+  /** The phone's camera app ("Take a photo"); left out, or unavailable on a desktop, shows only "Choose". */
+  camera?: Camera;
 }) {
   const { api } = useAuth();
   const { t, lang } = useI18n();
@@ -170,7 +178,10 @@ export function CaptureSheet({
               problem={problem}
               onScan={onScan}
               onClose={onClose}
-              onChoose={(capture) => void chooseFile(capture, { docType, onFile, setProblem })}
+              canCamera={camera?.available === true}
+              onChoose={(capture) =>
+                void chooseFile(capture, { docType, onFile, setProblem, camera })
+              }
               onNone={() => setStep('manual')}
             />
           ) : (

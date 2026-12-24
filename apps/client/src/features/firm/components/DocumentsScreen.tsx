@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { DangerAction } from '../../../components/ConfirmDialog';
 import { Text } from '../../../components/ui';
 import { Announcement } from '../../../components/announcer';
-import { usePlatform } from '../../../platform';
+import { type Files, type PickedFile, usePlatform } from '../../../platform';
 import { useColors } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
 import { space } from '../../../theme/tokens';
@@ -79,6 +79,16 @@ function Folders({
   );
 }
 
+/** Shrinks a picked picture (PDFs stay as they are) and files it; a cancelled picker does nothing. */
+async function fileThePick(
+  pick: Promise<PickedFile | null>,
+  files: Files,
+  run: (file: PickedFile) => Promise<unknown>,
+): Promise<void> {
+  const file = await pick;
+  if (file) await run(await shrinkForUpload(file, files));
+}
+
 function UploadBox({
   clientId,
   entityId,
@@ -98,26 +108,31 @@ function UploadBox({
   const upload = useFileUpload(onDone);
   const importOn = useFlag('firm.bank_import');
   const { state } = upload;
+  const busy = !clientId || state.kind === 'working';
+  const target = { clientId, ...(entityId ? { entityId } : {}), year, ...(kind ? { kind } : {}) };
   return (
     <View style={{ gap: space.sm }} testID="upload-box">
       <Caption text={copyOf('firm.doc.upload')} />
       <ChipButton
         testID="upload-pick"
         label={copyOf('firm.doc.pick')}
-        disabled={!clientId || !platform.files.available || state.kind === 'working'}
+        disabled={busy || !platform.files.available}
         onPress={() => {
-          void platform.files
-            .pickFile({ accept: uploadTypesFor(kind, importOn) })
-            .then((file) => (file ? shrinkForUpload(file, platform.files) : null))
-            .then((file) => {
-              if (file)
-                void upload.run(
-                  { clientId, ...(entityId ? { entityId } : {}), year, ...(kind ? { kind } : {}) },
-                  file,
-                );
-            });
+          const pick = platform.files.pickFile({ accept: uploadTypesFor(kind, importOn) });
+          void fileThePick(pick, platform.files, (file) => upload.run(target, file));
         }}
       />
+      {platform.camera.available ? (
+        <ChipButton
+          testID="upload-photo"
+          label={copyOf('firm.doc.photo')}
+          disabled={busy}
+          onPress={() => {
+            const pick = platform.camera.capturePhoto();
+            void fileThePick(pick, platform.files, (file) => upload.run(target, file));
+          }}
+        />
+      ) : null}
       {takesStatements(kind, importOn) ? (
         <Text variant="caption" color={colors.textSecondary} testID="upload-bank-hint">
           {copyOf('firm.doc.pickBank')}

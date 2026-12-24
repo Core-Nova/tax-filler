@@ -346,7 +346,8 @@ export default function DocumentsScreen() {
   const router = useRouter();
   const { focus, handoff } = useLocalSearchParams<{ focus?: string; handoff?: string }>();
   const handoffOn = useFlag('documents.qr_handoff');
-  const scannerAvailable = usePlatform().scanner.available;
+  const { scanner, camera } = usePlatform();
+  const scannerAvailable = scanner.available;
   const scanFlag = useFlag('documents.camera_scanner');
   const scanOn = scanFlag && scannerAvailable;
   const width = useContentWidth();
@@ -451,6 +452,7 @@ export default function DocumentsScreen() {
         onFile={(file, type) => void uploadToTile(ctx, file, type)}
         onTyped={() => finishTyped(ctx)}
         onScan={scanOn ? () => openCamera(ctx) : undefined}
+        camera={camera}
       />
     </Screen>
   );

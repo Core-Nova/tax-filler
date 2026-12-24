@@ -57,7 +57,11 @@ function picked(name: string, type = 'application/pdf', size = 1000): PickedFile
   return { name, type, size, blob: new Blob(['x']) };
 }
 
-function mount(routes: Record<string, Reply | Reply[]> = {}, documents: unknown[] = []) {
+function mount(
+  routes: Record<string, Reply | Reply[]> = {},
+  documents: unknown[] = [],
+  options: { cameraAvailable?: boolean } = {},
+) {
   bff = fakeBff({
     'GET /api/v1/me': me,
     'POST /api/v1/cases': { status: 201, body: { id: CASE } },
@@ -66,6 +70,7 @@ function mount(routes: Record<string, Reply | Reply[]> = {}, documents: unknown[
   });
   vi.stubGlobal('fetch', bff.fetchImpl);
   platform = createFakePlatform();
+  if (options.cameraAvailable === false) platform.camera = { ...platform.camera, available: false };
   return renderDom(
     <PlatformProvider adapters={platform}>
       <DocumentsScreen />
@@ -125,6 +130,24 @@ describe('picking the file', () => {
     expect(screen.queryByTestId('capture-error')).toBeNull();
     expect(banner()).toBeUndefined();
     expect(bff.count(CREATE)).toBe(0);
+  });
+
+  it('"Take a photo" opens the camera app through the platform and sends the photo like a chosen file', async () => {
+    mount({ [CREATE]: ticket('photo-1'), [completeOf('photo-1')]: { status: 202, body: {} } });
+    await openSheet();
+    platform.next.photo = picked('IMG_0001.jpg', 'image/jpeg');
+    fireEvent.click(screen.getByTestId('capture-photo'));
+    await sendOk();
+    expect(platform.calls).toContain('camera.capturePhoto');
+    expect(pickFile).not.toHaveBeenCalled();
+    expect(bff.count(CREATE)).toBe(1);
+  });
+
+  it('shows no "Take a photo" where the platform has no camera (a desktop browser)', async () => {
+    mount({}, [], { cameraAvailable: false });
+    await openSheet();
+    expect(screen.getByTestId('capture-choose')).toBeTruthy();
+    expect(has('capture-photo')).toBe(false);
   });
 
   it('a file of the wrong type is refused in the sheet with the reason, the sheet stays for another choice', async () => {

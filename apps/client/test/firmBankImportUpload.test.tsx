@@ -118,7 +118,7 @@ describe('statement upload in the documents screen', () => {
         completeFile,
       } as Partial<FirmApi>),
     );
-    return { create };
+    return { create, platform };
   }
 
   async function openFolder() {
@@ -140,6 +140,19 @@ describe('statement upload in the documents screen', () => {
     expect(create).toHaveBeenCalledWith(
       'files',
       expect.objectContaining({ kind: 'bank_statements', contentType: 'application/xml' }),
+    );
+  });
+
+  it('takes a photo with the camera app on a phone and files it like a chosen picture', async () => {
+    const { create, platform } = mount(fakeFile('unused.pdf', 'x', 'application/pdf'));
+    platform.next.photo = fakeFile('IMG_0002.jpg', 'jpeg', 'image/jpeg');
+    await openFolder();
+    click('upload-photo');
+    await waitFor(() => dom.getByTestId('upload-done'));
+    expect(platform.calls).toContain('camera.capturePhoto');
+    expect(create).toHaveBeenCalledWith(
+      'files',
+      expect.objectContaining({ contentType: 'image/jpeg' }),
     );
   });
 
