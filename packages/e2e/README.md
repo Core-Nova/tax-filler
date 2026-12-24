@@ -501,3 +501,29 @@ its date and starts the SAF-T form from it. Tests 2 and 3 **skipped themselves o
 answers 404 (it has only `firm.files` and `accountant.taxpayer_access`), so the SAF-T check and the whole journal import (issue lines,
 mapping, preview, confirmation, no change afterwards) are **written but not yet seen in a browser**; their selectors come from the code of
 apps/client and the vitest tests. The first run on a stack restarted with the new flags will show whether they hold.
+
+## Cookie flags (V11)
+
+`tests/cookie-flags.spec.ts` (both projects; the admin test runs in the desktop project) walks the flows that set cookies (the landing page and
+its language switch, the identity sign-in page, sign-up and sign-in, the language switch signed in, sign-out, and the admin sign-in start
+`/api/admin/auth/login` plus a staff sign-in when the admin panel answers) and checks every cookie the browser context holds and every
+`Set-Cookie` header of every response, deletions included. Rules (`tests/cookie-flags.ts`, unit-tested in `tests/cookie-flags.test.ts` with
+`pnpm --filter @taxfiller/e2e test:unit`): the name is declared in `docs/legal/cookies.yaml` (the list the cookie notice and
+`privacy-no-tracking.spec.ts` use), HttpOnly (`HTTP_ONLY_EXEMPT` is empty), SameSite present and Lax or Strict; on https also Secure, the
+`__Host-` name instead of the plain one where the registry declares one, and for a `__Host-` cookie Secure, Path=/ and no Domain.
+
+On the plain http local stack the Secure and `__Host-` rules cannot hold, so the spec does not check them there and says so in the
+`not-exercised` annotation of each test (shown in the HTML report). A run against https is the full check:
+
+```bash
+# staging (or any https environment): the base address, the BFF and the admin host are derived from one origin
+E2E_TARGET=cluster E2E_ROLLOUT_URL=https://staging.taxfiller.localhost pnpm --filter @taxfiller/e2e exec playwright test tests/cookie-flags.spec.ts
+# the admin host, when it is not admin.<origin>:  E2E_ADMIN_URL=https://admin.staging.taxfiller.localhost
+```
+
+`E2E_TARGET=cluster` selects https (`tests/env.ts`); `E2E_ROLLOUT_URL` replaces the default `https://taxfiller.localhost`. The browser skips
+certificate verification in cluster mode (Chromium ignores `NODE_EXTRA_CA_CERTS`); the chain itself is proved against `deploy/k8s/local-ca.crt`
+(`LOCAL_CA_FILE`) by `tests/tls.spec.ts`, and that file is the only CA this suite trusts. Cluster mode also forwards Mailpit from the
+cluster (global setup; `E2E_MAILPIT_NS` names its namespace for another environment). The cluster limits sign-in to 5 a minute, so the run uses
+one worker. Not walked: the approval-link cookie `tf_apl` (needs a mailed link and code).
+Status: green on the local http stack 2026-12-24; the https rules are unit-tested only until a staging run.
