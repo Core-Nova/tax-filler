@@ -293,7 +293,7 @@ Never print a secret value into a ticket, chat or log. Read from the file or Sec
 | Secret                             | Where                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Environment secrets (cluster)      | git-ignored `deploy/k8s/overlays/<env>/secrets.env` (becomes Secret `data-credentials`: `POSTGRES_SUPERUSER`, `POSTGRES_SUPERPASS`, `SERVICE_DB_PASSWORD`, `REDIS_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) and `app-secrets.env` (Secret `app-credentials`: client secrets, `IDENTITY_MFA_KEY`, `IDENTITY_SIGNING_KEK`, `FILING_FIELD_KEYS`, `CONVERSATION_BODY_KEYS`, `COMPLIANCE_FIELD_KEYS` and their `..._ACTIVE`). Keys are listed in the `.example` files.                        |
-| How they are created               | `pnpm vm vm-k8s-env-secrets.sh <env>` (dev, staging, prod) and `pnpm vm vm-k8s-apps.sh` (local-vm): add missing keys with random values (`openssl rand -hex 16`; 32-byte AES keys with `openssl rand -base64 32`), re-apply the Secret. Existing values are kept. Argo CD does not manage Secrets. Sealed Secrets (S13) will replace this: not done.                                                                                                                                        |
+| How they are created               | `pnpm vm vm-k8s-env-secrets.sh <env>` (dev, staging, prod) and `pnpm vm vm-k8s-apps.sh` (local-vm): add missing keys with random values (`openssl rand -hex 16`; 32-byte AES keys with `openssl rand -base64 32`), re-apply the Secret. Existing values are kept. Argo CD does not manage Secrets. Sealed Secrets (S13): repository part built, not installed; switch-over in 5.6.                                                                                                          |
 | Webhook secrets (optional Secrets) | `billing-payments` key `WEBHOOK_SECRET` (billing), `conversation-inbound` key `SIGNING_SECRET` (conversation), `practice-esign` key `CALLBACK_SECRET` (practice). Declared `optional: true` in the Deployments; not created by the scripts above; while absent every call is refused (401). Notification-service's `NOTIFICATION_EMAIL_EVENTS_SECRET`, `NOTIFICATION_UNSUBSCRIBE_SECRET`, `NOTIFICATION_ADDRESS_HASH_KEY`, `NOTIFICATION_TOKEN_KEYS`: source in the cluster **unverified**. |
 | Argo CD admin                      | git-ignored `deploy/argocd/admin.env` (from Secret `argocd/argocd-initial-admin-secret`)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Gitea                              | admin `taxfiller-admin`: `deploy/platform/gitea/admin.env` and Secret `gitea/gitea-admin`; read-only user `argocd`: `deploy/platform/gitea/argocd-reader.env`                                                                                                                                                                                                                                                                                                                               |
@@ -524,6 +524,71 @@ durable). Step by step: `pnpm vm vm-nats-auth-check.sh test|start|logs|stop`, wi
 to the running compose NATS as every user and proves each is refused another service's subject, another service's inbox
 and a stream it does not use; skipped with the reason when no NATS answers (`NATS_COMPOSE_URL`, default
 `nats://localhost:4222`) or when it accepts any login.
+
+### 5.6 Sealed Secrets (S13)
+
+**State: repository part built and tested offline; not installed, every environment off.** Secrets are still applied by hand
+(5.1). What exists: the controller's values and namespace ([deploy/platform/sealed-secrets](../../deploy/platform/sealed-secrets/README.md)),
+the installer `scripts/vm-k8s-sealed-secrets.sh` (controller, `kubeseal`, certificate, key backup and restore), the sealing
+script `scripts/vm-k8s-seal-secrets.sh`, the read-only `scripts/vm-k8s-secrets-compare.sh`, and the generator setting
+`sealedSecrets` per environment in `scripts/k8s-gen-overlays.mjs` (false everywhere; `pnpm k8s:gen` output unchanged).
+Offline test: `node --test scripts/sealed-secrets.test.mjs`. The chart and `kubeseal` SHA-256 pins are still empty
+(README, "Pin the downloads"): the installer refuses until they are set.
+
+**Switch-over, in one sitting** (one environment at a time; prod last). Keep `wsl -d Ubuntu-24.04 -- sleep infinity` open.
+
+1. Pin the downloads, then `pnpm k8s:mem` (the controller asks for 32 Mi) and install:
+   `pnpm vm vm-k8s-sealed-secrets.sh` and `pnpm vm vm-k8s-sealed-secrets.sh --kubeseal`.
+2. Back up the key at once: `pnpm vm vm-k8s-sealed-secrets.sh --backup ~/sealed-secrets-keys-<date>.yaml`, store it in the
+   password manager, delete the file from the VM. Fetch the certificate: `pnpm vm vm-k8s-sealed-secrets.sh --cert`
+   (writes `deploy/platform/sealed-secrets/pub-cert.pem`; public, commit it).
+3. Prove the env files equal the live Secrets: `pnpm vm vm-k8s-secrets-compare.sh <env>` must end with "every Secret
+   matches". `data-credentials` was never replaced once created, so a difference there means the file is stale: copy the
+   live value into the file without printing it, in the VM in the overlay folder, for one key `<KEY>`:
+
+   ```bash
+   export V="$(kubectl -n <ns> get secret data-credentials -o jsonpath='{.data.<KEY>}' | base64 -d)"
+   awk -v k='<KEY>' 'index($0, k "=") == 1 { print k "=" ENVIRON["V"]; next } { print }' secrets.env >secrets.env.new
+   mv secrets.env.new secrets.env; unset V
+   ```
+
+   then compare again. Do not seal a file that differs: the controller would replace the Secret and the services would no
+   longer match the passwords inside PostgreSQL.
+
+4. Seal: `pnpm vm vm-k8s-seal-secrets.sh <env> --cert deploy/platform/sealed-secrets/pub-cert.pem` (a relative `--cert` is
+   taken from the repository root). The files hold only `encryptedData`; the script refuses anything else.
+5. Let the controller take over the hand-made Secrets: for each Secret of the environment
+   (`kubectl -n <ns> annotate secret <name> sealedsecrets.bitnami.com/managed=true`), because the controller does not
+   overwrite a Secret it did not create without it. Data namespace: `data-credentials`, `nats-credentials`; app namespace:
+   `data-credentials`, `app-credentials`, `nats-credentials`.
+6. dev, staging, prod: set `sealedSecrets: true` for the environment in `ENVS` of `scripts/k8s-gen-overlays.mjs`, run
+   `pnpm k8s:gen` and `pnpm k8s:render`, commit the generator change, the two `sealed-secrets.yaml` files and
+   `pub-cert.pem` together. Argo CD then syncs the SealedSecrets (wave -1) with the rest when git:sync is on (2.1); by hand
+   meanwhile: `kubectl apply -f deploy/k8s/overlays/<env>/data/sealed-secrets.yaml` and the `apps/` one.
+   local-vm (hand-kept overlay): replace its `secretGenerator` block in `deploy/k8s/overlays/local-vm/kustomization.yaml`
+   with `resources: [../../base, sealed-secrets.yaml]` (keep `generatorOptions` only if another generator remains), then
+   `pnpm vm vm-k8s-apps.sh`.
+7. Verify: `kubectl -n <ns> get sealedsecrets` shows every one `Synced: True`; the Secrets keep their values (run step 3
+   again: everything matches); pods do not restart by themselves (a Secret update with the same values changes nothing).
+8. From then on `vm-k8s-env-secrets.sh` is no longer run for that environment (it would re-apply the Secret by hand and the
+   controller would put the sealed values back at its next sync). A changed value: edit the env file, re-run step 4, commit,
+   sync, restart what reads it (5.1).
+
+**Roll back** (per environment): set `sealedSecrets: false` again, `pnpm k8s:gen`, commit; Argo CD prunes the SealedSecrets (or
+delete them by hand where pruning is off), and the Secrets stay because they carry no owner reference (`skip-set-owner-references`). Then remove the
+`sealedsecrets.bitnami.com/managed` annotation if wanted and go back to `vm-k8s-env-secrets.sh` (5.1). For local-vm put the
+`secretGenerator` block back. Uninstalling the controller (`helm uninstall sealed-secrets -n sealed-secrets`) leaves every
+Secret in place; keep the key backup in case of a later return.
+
+**Key renewal and rotation.** The controller makes a new sealing key every 30 days and keeps the old ones, so files sealed
+earlier still decrypt; after a renewal fetch the certificate again (`--cert`), commit it and back the keys up again. A
+renewal does not re-encrypt anything: to move existing files to the newest key re-run step 4 (or `kubeseal --re-encrypt`).
+If a key may have leaked, renewal is not enough (the old key still decrypts what is in git): rotate the values themselves
+(5.1 to 5.5), re-seal, then delete the old key Secrets in namespace `sealed-secrets` and restart the controller.
+
+**Restore of the keys** (new cluster, lost key Secret): `pnpm vm vm-k8s-sealed-secrets.sh --restore <backup file>`; details
+in the README ("Back up the keys"). Without a backup: install fresh, fetch the new certificate, re-seal every environment
+from its env files (step 4) and commit.
 
 ## 6. Read alerts
 

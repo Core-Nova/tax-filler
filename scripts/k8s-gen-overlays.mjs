@@ -149,6 +149,7 @@ export const ENVS = {
     policyMode: 'Audit',
     quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
     healthDataConsent: true, // V34: consent.health_data on in filing-service (HEALTH_DATA_CONSENT_FLAGS)
+    sealedSecrets: false, // S13: true lists apps/ and data/sealed-secrets.yaml (sealedSecretsParts; runbook 5.6)
   },
   staging: {
     host: 'staging.taxfiller.localhost',
@@ -159,6 +160,7 @@ export const ENVS = {
     quota: { cpu: '2', memory: '4Gi', limitMemory: '12Gi', pods: 24 },
     mailCheck: true, // U14: suspended weekly CronJob, staging only
     healthDataConsent: false, // V34: set true to switch consent.health_data on here (owner's decision; plus the client flag)
+    sealedSecrets: false, // S13: true lists apps/ and data/sealed-secrets.yaml (sealedSecretsParts; runbook 5.6)
   },
   prod: {
     // taxfiller.localhost is still served by overlays/local-vm; prod takes it over when that is retired.
@@ -193,6 +195,9 @@ export const ENVS = {
     // 2026-12-21 that prod keeps the plain PostgreSQL until CloudNativePG and its backup plugin are installed in the VM
     // (Argo CD refused the whole data Application while their CRDs were missing).
     cnpg: null,
+    // S13: true lists apps/ and data/sealed-secrets.yaml (made by scripts/vm-k8s-seal-secrets.sh) instead of relying on the
+    // hand-applied Secrets; only after the controller runs and the files are committed (runbook 5.6, sealedSecretsParts).
+    sealedSecrets: false,
     // the cluster adds two instances (384 Mi requested, 768 Mi limit each), their volumes and a backup-bucket Job
     dataQuota: {
       cpu: '2',
@@ -958,11 +963,26 @@ export function analyticsPatch(env, deployed = DEPLOYMENTS) {
   return reader + analyticsSenderPatch(env);
 }
 
+// S13: an environment with `sealedSecrets: true` (none today; false or absent = off) lists the SealedSecrets that
+// scripts/vm-k8s-seal-secrets.sh writes into apps/ and data/ (deploy/platform/sealed-secrets/README.md). The files must
+// exist before the switch (kustomize fails without them), and the controller must run before Argo CD syncs them.
+export const SEALED_FILE = 'sealed-secrets.yaml';
+
+/** The resource line and the wave patch (-1: before every Deployment) for the SealedSecrets, or empty strings when off. */
+export function sealedSecretsParts(env) {
+  if (!env.sealedSecrets) return { resource: '', patch: '' };
+  const patch = smPatch('SealedSecret', {
+    metadata: { name: 'x', annotations: { 'argocd.argoproj.io/sync-wave': '-1' } },
+  }).replace('"apiVersion":"v1"', '"apiVersion":"bitnami.com/v1alpha1"');
+  return { resource: `  - ${SEALED_FILE}\n`, patch };
+}
+
 function appsKustomization(env, app, data) {
   const extra = [
     ...(env.ha ? ['pdb.yaml', 'hpa.yaml'] : []),
     ...(canaryServices(env, names).length ? [CANARY_FILE] : []),
     ...(env.mailCheck ? [MAIL_CHECK_FILE] : []),
+    ...(env.sealedSecrets ? [SEALED_FILE] : []),
   ];
   const files = ['namespace.yaml', 'certificate.yaml', 'quota.yaml', 'limitrange.yaml', ...extra];
   const waves = names.map((n) => annotate('Deployment', n, DEPLOYMENTS[n])).join('');
@@ -984,7 +1004,7 @@ configMapGenerator:
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${envFlagPatch(env)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${envFlagPatch(env)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${sealedSecretsParts(env).patch}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 /** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */
@@ -1040,6 +1060,7 @@ function dataKustomization(env, app, data) {
   const s3Waves =
     annotate('Certificate', 'taxfiller-s3-tls', -1) + annotate('Ingress', 'seaweedfs-s3', 4);
   const cnpg = cnpgDataParts(env);
+  const sealed = sealedSecretsParts(env);
   return `${header(env.name)}apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ${data}
@@ -1049,10 +1070,10 @@ ${cnpg.resources}  - postgres-roles.yaml
   - namespace.yaml
   - quota.yaml
   - limitrange.yaml
-labels:
+${sealed.resource}labels:
   - pairs: { taxfiller.io/env: ${env.name} }
 patches:
-${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-document-service-to-clamav' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}${cnpg.patches}`;
+${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-document-service-to-clamav' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}${cnpg.patches}${sealed.patch}`;
 }
 
 export function files(name, env, digests = null) {

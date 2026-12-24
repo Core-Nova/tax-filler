@@ -1,0 +1,63 @@
+# Sealed Secrets controller 0.41.2 (Helm chart sealed-secrets 2.22.0), values for scripts/vm-k8s-sealed-secrets.sh (S13).
+# Chart and version are pinned in that script (SHA-256 checked); nothing here is applied by Argo CD (platform pieces are
+# installed by a script the owner runs, like Gitea, Kyverno and Argo Rollouts).
+#   helm upgrade --install sealed-secrets <chart 2.22.0> -n sealed-secrets -f deploy/platform/sealed-secrets/values.yaml
+# One node, 15 GB for everything: one small replica. The controller only decrypts SealedSecrets into Secrets; a Secret it
+# made stays when the controller is down, so pods keep starting; only new or changed SealedSecrets wait for it.
+
+# kubeseal looks for --controller-name sealed-secrets-controller in --controller-namespace sealed-secrets
+fullnameOverride: sealed-secrets-controller
+
+image:
+  registry: docker.io
+  repository: bitnami/sealed-secrets-controller
+  tag: 0.41.2
+
+# The private keys live in Secrets labelled sealedsecrets.bitnami.com/sealed-secrets-key in this namespace, named
+# sealed-secrets-key<suffix>. Back them up after the install and after every renewal (README, "Back up the keys").
+secretName: sealed-secrets-key
+# A new key every 30 days (the controller default, written out so it is a decision): old keys are kept and still decrypt;
+# new seals should use the newest certificate (`--cert` re-fetched). "0" would turn renewal off.
+keyrenewperiod: '720h'
+
+revisionHistoryLimit: 2
+priorityClassName: taxfiller-platform
+
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 128Mi }
+
+# Pod Security "restricted" (namespace label): non-root, read-only root file system, no capabilities, RuntimeDefault seccomp
+podSecurityContext:
+  enabled: true
+  fsGroup: 65534
+  seccompProfile: { type: RuntimeDefault }
+containerSecurityContext:
+  enabled: true
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 1001
+  allowPrivilegeEscalation: false
+  capabilities: { drop: [ALL] }
+
+# Cluster-wide: the environments' namespaces (taxfiller, taxfiller-<env>, taxfiller-<env>-data) are watched from here.
+rbac:
+  create: true
+  clusterRole: true
+  # kubeseal --fetch-cert and --validate call the controller through the API server's service proxy. Only the owner's
+  # kubeconfig needs it, so the binding is not given to every authenticated user (chart default: system:authenticated).
+  serviceProxier:
+    create: true
+    bind: false
+
+# Metrics stay off until the monitoring stack is installed (Y12); then set metrics.serviceMonitor.enabled and re-run the
+# installer. No Ingress: the certificate is fetched through kubectl, never from outside the cluster.
+metrics:
+  serviceMonitor:
+    enabled: false
+  dashboards:
+    create: false
+ingress:
+  enabled: false
+networkPolicy:
+  enabled: false

@@ -147,6 +147,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [Umami: self-hosted cookieless product analytics for the Usage screen (OP03)](../deploy/platform/umami/README.md)
 - [ingress-nginx controller settings: response compression (GQ06)](../deploy/platform/ingress-nginx/README.md)
 - [CloudNativePG: prod database cluster, WAL archive, nightly backups (Y09)](../deploy/platform/cnpg/README.md)
+- [Sealed Secrets: environment Secrets sealed into git, key backup (S13)](../deploy/platform/sealed-secrets/README.md)
 - [Milestone 2 check: employee journey on phone and desktop (J19)](testing/milestone-2-check.md)
 - [Mobile web walkthrough: taxpayer, firm and portal at phone size, fixes and gaps (MB04, MB12, R12)](testing/mobile-web-walkthrough-2026-12.md)
 - [Zero-downtime deploy test: the app keeps answering while every Deployment restarts (Y15)](testing/zero-downtime.md)

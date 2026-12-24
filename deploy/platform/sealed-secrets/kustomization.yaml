@@ -1,0 +1,8 @@
+# Our own manifests for Sealed Secrets (S13): the namespace. The controller and its CRD come from the pinned Helm chart
+# (scripts/vm-k8s-sealed-secrets.sh). The SealedSecrets of the environments are made by scripts/vm-k8s-seal-secrets.sh into
+# deploy/k8s/overlays/<env>/{data,apps}/sealed-secrets.yaml and included only where an environment has `sealedSecrets: true`
+# in scripts/k8s-gen-overlays.mjs (none today).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
