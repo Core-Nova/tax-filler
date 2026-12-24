@@ -108,16 +108,27 @@ stores answer. Data Applications never prune.
   (cluster-admin); both inside the VM (`wsl -d Ubuntu-24.04 -- kubectl ...`).
 - `k9s` and `kubeconform` are in the VM (`scripts/vm-k8s-tools.sh`): `wsl -d Ubuntu-24.04 -- k9s`.
 
-## Memory: park, unpark, measure
+## Memory: park, unpark, measure, budget
 
 ```bash
-pnpm k8s:park staging      # Deployments and StatefulSets of the env to 0; old counts kept in an annotation
-pnpm k8s:unpark staging    # data first, then apps (staging has no Secrets yet: run vm-k8s-env-secrets.sh staging first)
-pnpm k8s:mem               # memory and CPU per namespace (metrics-server), plus VM totals; -- -v lists pods
+pnpm k8s:budget            # static budget from the rendered manifests; which environments fit the VM (no cluster needed)
+pnpm k8s:park staging      # Deployments and StatefulSets of the env to 0; old counts kept in an annotation; prints the freed budget
+pnpm k8s:unpark staging    # budget check, then data first, then apps (staging has no Secrets yet: run vm-k8s-env-secrets.sh staging first)
+pnpm k8s:unpark staging -- --check   # only the budget verdict, changes nothing
+pnpm k8s:unpark prod -- --force      # start although the budget says it does not fit
+pnpm k8s:mem               # measured memory and CPU per namespace (metrics-server), plus VM totals; -- -v lists pods
 ```
 
 Env is `dev`, `staging`, `prod` or `local-vm`. An HPA stops acting while its target is at 0 replicas.
-The VM has 15 GB; check `pnpm k8s:mem` before unparking several environments. A parked staging whose
+The VM has 15 GB (`TAXFILLER_VM_GB` or `--vm-gb` for another size, such as 22). `k8s:unpark` reads which environments
+run (read-only `kubectl get`), adds the static request budget of the environment to unpark and the platform and
+system share, and refuses with the figures when the sum is above the VM memory; `--force` overrides, and so does a
+cluster that cannot be read only with `--force`. A partly parked environment counts at its full size.
+`k8s:up` prints the state of the four environments (running, parked, stopped, absent) and warns when local-vm does not
+fit next to what runs; it never stops for the warning. `k8s:down` touches local-vm only, so the parked state of dev,
+staging and prod stays; local-vm's own parked marks go with its deleted workloads and `k8s:up` starts it at full size.
+The tables of what fits at 15 and 22 GB are in [README.md](../README.md#resource-budget); the calculation is
+`scripts/lib/k8s-budget.mjs` (tests: `node --test scripts/k8s-budget.test.mjs`). A parked staging whose
 Applications re-sync after a new commit may create fresh resources at 1 replica: park again.
 
 ## Hosts and ports

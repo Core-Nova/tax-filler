@@ -4,13 +4,27 @@
 //   pnpm k8s:down -- --data             also deletes the data namespace WITH ALL ITS VOLUMES
 //                                       (databases, stored files); asks for no confirmation
 //   pnpm k8s:down -- --uninstall        removes k3s and the registry (vm-k8s-uninstall.sh)
+// Only local-vm (namespaces taxfiller, taxfiller-data) is touched: dev, staging and prod, and their parked state
+// (annotation taxfiller.io/parked-replicas), stay as they are. Deleting local-vm workloads that are parked also
+// deletes their annotations, so pnpm k8s:up starts them at full size (it prints the budget first).
 // pnpm k8s:up brings everything back; after --data the databases start empty.
 import { linuxBash, repoPath } from './lib/linux-host.mjs';
+import { vmMibFrom } from './lib/k8s-budget.mjs';
+import { describeCluster } from './lib/k8s-budget-render.mjs';
 
 const REPO = repoPath();
 const args = process.argv.slice(2);
 const uninstall = args.includes('--uninstall');
 const withData = args.includes('--data');
+
+if (!uninstall) {
+  const state = describeCluster(vmMibFrom(undefined, process.env.TAXFILLER_VM_GB));
+  if (state?.states['local-vm'] === 'parked') {
+    console.log(
+      'note: local-vm is parked; deleting its workloads drops the parked marks, k8s:up starts it at full size.',
+    );
+  }
+}
 
 let cmd;
 if (uninstall) {

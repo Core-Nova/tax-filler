@@ -2,10 +2,20 @@
 // back, remembering the previous replica counts in the annotation taxfiller.io/parked-replicas, so a
 // memory-starved VM can run only what is needed. Volumes and data are untouched.
 //   pnpm k8s:park <env>      env: dev | staging | prod | local-vm
-//   pnpm k8s:unpark <env>
+//   pnpm k8s:unpark <env>    refuses when the environments that run plus <env> do not fit the VM memory
+//                            (static budget, pnpm k8s:budget); --force overrides; --check only prints the verdict.
+//                            VM memory: TAXFILLER_VM_GB, default 15.
 // Argo CD ignores /spec/replicas (see deploy/argocd/apps/applicationset.yaml), so selfHeal does not
 // undo a park. Parking apps comes before data; unparking starts data first.
 import { linuxScript } from './lib/linux-host.mjs';
+import {
+  parkMessage,
+  parseParkArgs,
+  runningEnvs,
+  unparkDecision,
+  vmMibFrom,
+} from './lib/k8s-budget.mjs';
+import { ENV_NAMESPACES, clusterLines, staticBudget } from './lib/k8s-budget-render.mjs';
 
 const NAMESPACES = {
   dev: { apps: 'taxfiller-dev', data: 'taxfiller-dev-data' },
@@ -13,10 +23,12 @@ const NAMESPACES = {
   prod: { apps: 'taxfiller-prod', data: 'taxfiller-prod-data' },
   'local-vm': { apps: 'taxfiller', data: 'taxfiller-data' },
 };
-const [mode, env] = process.argv.slice(2);
+const { mode, env, force, check } = parseParkArgs(process.argv.slice(2));
 const ns = NAMESPACES[env];
 if (!['park', 'unpark'].includes(mode) || !ns) {
-  console.error(`usage: k8s-park.mjs park|unpark ${Object.keys(NAMESPACES).join('|')}`);
+  console.error(
+    `usage: k8s-park.mjs park|unpark ${Object.keys(NAMESPACES).join('|')} [--force|--check]`,
+  );
   process.exit(2);
 }
 
@@ -49,5 +61,29 @@ unpark() { # namespace
 if [ "${mode}" = park ]; then park "${ns.apps}"; park "${ns.data}"; else unpark "${ns.data}"; unpark "${ns.apps}"; fi
 `;
 
+/** Before an unpark: true when the static budget fits (or --force). */
+function checkBudget() {
+  const b = staticBudget();
+  const lines = clusterLines();
+  if (!lines) {
+    console.error(
+      'budget: the cluster cannot be read, so what runs is unknown (--force skips the check).',
+    );
+    return force;
+  }
+  const decision = unparkDecision({
+    env,
+    running: runningEnvs(lines, ENV_NAMESPACES),
+    envs: b.envs,
+    base: b.base,
+    vmMib: vmMibFrom(undefined, process.env.TAXFILLER_VM_GB),
+  });
+  (decision.ok ? console.log : console.error)(decision.message);
+  return decision.ok || force;
+}
+
+if (mode === 'unpark' && !checkBudget()) process.exit(1);
+if (check) process.exit(0);
 const r = linuxScript(script, { stdio: ['pipe', 'inherit', 'inherit'] });
+if (mode === 'park' && r.status === 0) console.log(parkMessage(env, staticBudget().envs));
 process.exit(r.status ?? 1);

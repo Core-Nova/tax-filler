@@ -40,6 +40,7 @@
     "k8s:park": "node scripts/k8s-park.mjs park",
     "k8s:unpark": "node scripts/k8s-park.mjs unpark",
     "k8s:mem": "node scripts/k8s-mem.mjs",
+    "k8s:budget": "node scripts/k8s-budget.mjs",
     "k8s:policy:test": "node scripts/lib/linux-host.mjs vm-kyverno-test.sh",
     "k8s:policy:check": "node scripts/lib/linux-host.mjs vm-kyverno-check.sh",
     "monitoring:dashboards": "node scripts/monitoring-dashboards.mjs",

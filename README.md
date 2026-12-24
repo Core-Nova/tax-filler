@@ -359,6 +359,44 @@ Whole stack (cluster node + Compose + registry) is about 5550 MiB, roughly 35% o
 under the 60% target and the VM has room. The node figure and `free` use different counters, so they do
 not add up exactly.
 
+#### Budget for several environments (S20)
+
+`pnpm k8s:budget` adds up memory requests and limits times replicas (HPA `minReplicas` where there is an HPA) of every
+Deployment and StatefulSet in the rendered manifests of local-vm, dev, staging and prod, plus the platform, and
+prints which combinations of environments fit in the VM. It needs no cluster: it renders with `kubectl kustomize`
+(here or, if kubectl is missing, on the Linux host); local-vm is rendered from `deploy/k8s/base`, because its
+overlay only adds Secrets from git-ignored files and flag patches. VM memory: `--vm-gb 22` or `TAXFILLER_VM_GB`
+(default 15). "Fits" means the requests, which match the measurement above (local-vm about 4.6 GiB used against
+4.9 GiB requested); limits are the worst case and are shown beside them.
+
+```bash
+pnpm k8s:budget                  # 15 GiB
+pnpm k8s:budget -- --vm-gb 22    # after raising the VM
+pnpm k8s:budget -- -v            # every workload
+```
+
+Platform = Gitea and Headlamp (rendered, about 0.2 GiB) and Argo CD (0.7 GiB estimate: the upstream manifest sets no
+requests); system = k3s, ingress-nginx, cert-manager, the registry and the operating system (2 GiB estimate from the
+table above). Change the estimates with `TAXFILLER_ARGOCD_MIB` and `TAXFILLER_SYSTEM_MIB` once measured.
+
+| Environment                   | Requests (GiB) | Limits (GiB) |
+| ----------------------------- | -------------: | -----------: |
+| local-vm, dev or staging each |            4.9 |         13.9 |
+| prod (2 replicas)             |            8.3 |         23.5 |
+| platform + system             |            2.9 |          3.4 |
+
+| Running together (with platform and system) | 15 GiB (now) | 22 GiB |
+| ------------------------------------------- | :----------: | :----: |
+| any one environment                         |     fits     |  fits  |
+| two of local-vm, dev, staging               |     fits     |  fits  |
+| prod + any one other (16.1 GiB)             |    **no**    |  fits  |
+| local-vm + dev + staging (17.7 GiB)         |    **no**    |  fits  |
+| three with prod (21.0 GiB)                  |    **no**    |  fits  |
+| all four (25.9 GiB)                         |    **no**    | **no** |
+
+This is why prod plus local-vm at once restarted pods and dropped the Kubernetes API on 21 December. `pnpm k8s:unpark`
+checks the budget before it starts anything (see [deploy/README.md](deploy/README.md#memory-park-unpark-measure-budget)).
+
 ## End-to-end tests
 
 Playwright journeys (sign-up and sign-in, employee, freelancer, back-and-change, validation) run

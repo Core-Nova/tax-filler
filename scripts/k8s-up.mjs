@@ -2,11 +2,15 @@
 // scripts/lib/linux-host.mjs) and checks it end to end.
 //   pnpm k8s:up                   install, build and push images, data, apps, checks, smoke test
 //   pnpm k8s:up -- --skip-build   same, without rebuilding the images
+// Before the steps it prints which environments run or are parked and whether local-vm fits next to them (static
+// budget, pnpm k8s:budget; VM memory TAXFILLER_VM_GB, default 15); a warning never stops the run.
 // Stops at the first failing step. On WSL a background `sleep` keeps the VM from stopping during the run.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keepAlive, runRepoScript } from './lib/linux-host.mjs';
+import { vmMibFrom } from './lib/k8s-budget.mjs';
+import { describeCluster } from './lib/k8s-budget-render.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skipBuild = process.argv.slice(2).includes('--skip-build');
@@ -48,6 +52,21 @@ const steps = [
         .status ?? 1,
   },
 ];
+
+const state = describeCluster(vmMibFrom(undefined, process.env.TAXFILLER_VM_GB));
+if (state?.states['local-vm'] === 'parked') {
+  console.log(
+    'note: local-vm is parked; the applications step applies the manifests and starts it at full size.',
+  );
+}
+if (state && !state.decision.ok) {
+  console.log(
+    `WARNING: ${state.decision.message.replace(/^refusing to unpark local-vm/, 'starting local-vm')}`,
+  );
+  console.log(
+    'Pods may restart and the Kubernetes API may drop out. Park an environment first (pnpm k8s:park <env>).',
+  );
+}
 
 const results = steps.map((s) => ({ name: s.name, status: 'SKIP', secs: '-' }));
 const stopKeepAlive = keepAlive();
