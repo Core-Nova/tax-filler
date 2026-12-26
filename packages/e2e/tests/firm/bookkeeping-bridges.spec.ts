@@ -253,6 +253,9 @@ async function confirmsAfterAQuestion(page: Page, w: World): Promise<string> {
   await page.getByTestId('journal-confirm').click();
   await expect(page.getByTestId('confirm-journal-confirm')).toBeVisible();
   await page.getByTestId('confirm-journal-confirm-yes').click();
+  // The lines are already on screen during the preview; only a confirmed import loses its Confirm button.
+  await expect(page.getByTestId('journal-confirm')).toHaveCount(0, LOADED);
+  await expect(page.getByTestId('journal-preview')).toBeVisible();
   await expect(page.getByTestId('journal-lines')).toBeVisible(LOADED);
   const [booked] = await importsOf(w);
   expect(booked?.status).toBe('confirmed');
