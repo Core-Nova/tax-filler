@@ -40,6 +40,11 @@ describe('document-service', () => {
         call: (c) => c.remove(TOKEN, DOC),
       },
       {
+        method: 'text',
+        hits: 'GET /v1/documents/{documentId}/text',
+        call: (c) => c.text(TOKEN, DOC),
+      },
+      {
         method: 'pageImage',
         hits: 'GET /v1/documents/{documentId}/pages/{page}.png',
         raw: { raw: new Uint8Array([137, 80, 78, 71]), contentType: 'image/png' },

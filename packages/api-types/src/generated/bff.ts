@@ -849,6 +849,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{id}/documents/{documentId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The text and values the scan read, whatever the document type (K27, flag `documents.recognized_text`)
+         * @description document-service `GET /v1/documents/{documentId}/text` relayed unchanged; `Cache-Control: no-store`. 404 `text_not_found` when no text is kept for it.
+         */
+        get: operations["getDocumentText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}/documents/{documentId}/manual": {
         parameters: {
             query?: never;
@@ -5889,6 +5909,37 @@ export interface components {
             advancePaid?: string | null;
             result?: string | null;
         };
+        DocumentText: {
+            /** Format: uuid */
+            documentId: string;
+            /** @description Version of this shape */
+            version: number;
+            /** @enum {string} */
+            source: "ocr" | "text_layer";
+            /** @description Every line read, page by page, top to bottom */
+            lines: components["schemas"]["TextLine"][];
+            /** @description The values recognised in the lines, in reading order */
+            found: components["schemas"]["FoundValue"][];
+        };
+        TextLine: {
+            /** @description Zero-based */
+            page: number;
+            text: string;
+            confidence: number;
+            /** @description x0, y0, x1, y1 relative to the page image (0 to 1) */
+            bbox: number[];
+        };
+        FoundValue: {
+            /** @description `amount`, `date`, `iban`, or an identifier type of the country (`egn`, `eik`, `personal_id`) */
+            kind: string;
+            /** @description Normalised: an amount as decimal text, a date as YYYY-MM-DD */
+            value: string;
+            /** @description The words left of the value or right above it; empty when there are none */
+            label: string;
+            confidence: number;
+            page: number;
+            bbox: number[] | null;
+        };
         DocumentValues: {
             /** Format: uuid */
             documentId: string;
@@ -8022,6 +8073,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentValues"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    getDocumentText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recognised text (document.yaml `DocumentText`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentText"];
                 };
             };
             401: components["responses"]["Problem"];

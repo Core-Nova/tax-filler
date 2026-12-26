@@ -5,12 +5,38 @@ import type { Api } from '../api/client';
 import { AnswerTile } from '../components/AnswerTile';
 import { Field, LinkButton, PrimaryButton, Text } from '../components/ui';
 import { localText } from '../interview/logic';
-import { useColors, useI18n } from '../providers';
+import { useAuth, useColors, useI18n } from '../providers';
 import { space } from '../theme/tokens';
 import { NOTE_FIELD, buildManualPayload, inputsFromValues, isChoice, newDocumentId } from './logic';
+import { FoundText } from './FoundText';
 import type { ProposalField } from './types';
+import { useDocumentText } from './useDocumentText';
 
 type FormApi = Pick<Api, 'documentFields' | 'proposal' | 'documentValues' | 'submitManual'>;
+
+/** The recognised text of the document being typed, offered above the inputs. */
+function TextToCopy(
+  props: Readonly<{
+    caseId: string;
+    documentId: string;
+    fields: readonly ProposalField[];
+    inputs: Readonly<Record<string, string>>;
+    focused: string | undefined;
+    onFill: (key: string, value: string) => void;
+  }>,
+) {
+  const { api } = useAuth();
+  const text = useDocumentText(api, props.caseId, props.documentId);
+  return (
+    <FoundText
+      text={text}
+      fields={props.fields}
+      inputs={props.inputs}
+      focused={props.focused}
+      onFill={props.onFill}
+    />
+  );
+}
 
 /** The field list of a document type: from the server's definition, else from a proposal, else a note. */
 async function loadFields(
@@ -107,11 +133,13 @@ function ManualField({
   value,
   error,
   onChange,
+  onFocus,
 }: {
   field: ProposalField;
   value: string;
   error: string | undefined;
   onChange: (key: string, value: string) => void;
+  onFocus: (key: string) => void;
 }) {
   const { t, lang, errorText } = useI18n();
   if (isChoice(field)) {
@@ -131,6 +159,9 @@ function ManualField({
       label={isNote ? t('manual.note') : localText(field.label, lang) || field.key}
       value={value}
       onChangeText={(v) => onChange(field.key, v)}
+      onFocus={() => {
+        onFocus(field.key);
+      }}
       multiline={field.key === NOTE_FIELD.key}
       {...(error ? { error: errorText(error) } : {})}
     />
@@ -145,6 +176,8 @@ export interface ManualFormProps {
   existingDocumentId: string | undefined;
   /** Open an existing typed document: its stored values fill the form. */
   editing?: boolean;
+  /** Offer the text the scan read in this document (one whose kind was not recognised). */
+  offerText?: boolean;
   /** Back to the previous step of the sheet; absent when the form is the first step. */
   onBack?: (() => void) | undefined;
   onSaved: (docType: string) => void;
@@ -165,6 +198,7 @@ export function ManualForm(props: ManualFormProps) {
     docTitle,
     existingDocumentId,
     editing = false,
+    offerText = false,
     lang,
     onSaved,
   } = props;
@@ -176,6 +210,7 @@ export function ManualForm(props: ManualFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
@@ -222,6 +257,16 @@ export function ManualForm(props: ManualFormProps) {
         <Text testID="manual-loading">{t('manual.loading')}</Text>
       ) : (
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg }}>
+          {offerText ? (
+            <TextToCopy
+              caseId={caseId}
+              documentId={documentId}
+              fields={fields}
+              inputs={inputs}
+              focused={focused}
+              onFill={change}
+            />
+          ) : null}
           {fields.map((f) => (
             <ManualField
               key={f.key}
@@ -229,6 +274,7 @@ export function ManualForm(props: ManualFormProps) {
               value={inputs[f.key] ?? ''}
               error={errors[f.key] || undefined}
               onChange={change}
+              onFocus={setFocused}
             />
           ))}
         </ScrollView>

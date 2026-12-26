@@ -121,6 +121,9 @@ class Storage:
     def page_key(self, original_key: str, n: int) -> str:
         return original_key.rsplit("/", 1)[0] + f"/pages/{n}.png"
 
+    def text_key(self, original_key: str) -> str:
+        return original_key.rsplit("/", 1)[0] + "/text.json"
+
     # operations --------------------------------------------------------------------
     def presign_put(self, key: str, content_type: str, size: int) -> str:
         return self._signer.generate_presigned_url(

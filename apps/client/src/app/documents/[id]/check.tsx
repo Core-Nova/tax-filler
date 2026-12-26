@@ -7,6 +7,8 @@ import { chosenCase } from '../../../features/questionnaire/model/stepMemory';
 import { ValueRow } from '../../../components/ValueRow';
 import { AnswerTile } from '../../../components/AnswerTile';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
+import { FoundText } from '../../../documents/FoundText';
+import { useDocumentText } from '../../../documents/useDocumentText';
 import {
   bboxToPixels,
   buildConfirmPayload,
@@ -149,7 +151,9 @@ export default function CheckValuesScreen() {
   );
 
   const rows = (
-    <ValueRows
+    <CheckRows
+      caseId={caseRef.current?.id}
+      documentId={id}
       fields={fields}
       inputs={inputs}
       errors={errors}
@@ -237,6 +241,38 @@ interface ValueRowsProps {
   setInputs: (update: (s: Record<string, string>) => Record<string, string>) => void;
   setSelected: (key: string) => void;
   setOverridden: (overridden: boolean) => void;
+}
+
+/** The proposed values, and below them the rest of what the scan read (K27), to correct a value or fill a gap. */
+function CheckRows(
+  props: Readonly<ValueRowsProps & { caseId: string | undefined; documentId: string }>,
+) {
+  const { caseId, documentId, ...rows } = props;
+  const { api } = useAuth();
+  const text = useDocumentText(api, caseId, documentId);
+  // the input the person was last in; `selected` also starts on the first value, without them
+  const [focused, setFocused] = useState<string | undefined>(undefined);
+  return (
+    <View style={{ gap: space.lg }}>
+      <ValueRows
+        {...rows}
+        setSelected={(key) => {
+          rows.setSelected(key);
+          setFocused(key);
+        }}
+      />
+      <FoundText
+        text={text}
+        fields={rows.fields}
+        inputs={rows.inputs}
+        focused={focused}
+        onFill={(key, value) => {
+          rows.setInputs((s) => ({ ...s, [key]: value }));
+          rows.setSelected(key);
+        }}
+      />
+    </View>
+  );
 }
 
 /** The banner, the year warning and one row per proposed value. */

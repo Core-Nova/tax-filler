@@ -61,6 +61,17 @@ flags:
   # header-only template to download); document-service makes one `broker_statement` document per row and filing-service
   # confirms a whole import in one step. Off, the picker is hidden, document-service answers 404 on the import route and
   # filing-service on the bulk confirm. Targeting key is the taxpayer (token `sub`).
+  # K27: document-service keeps the recognised text of every scan (sealed beside the page images) and serves it to
+  # the document's owner; the client offers the values it found while a document is checked or typed. Off, no text is
+  # stored and the route is 404 `text_not_found`. On by default: this is a kill switch. Targeting key is the taxpayer.
+  documents.recognized_text:
+    description: Text and values read from any scanned page or photo are kept and offered while a document is checked or typed by hand
+    owner: documents
+    type: boolean
+    default: true
+    client: true
+    removeBy: '2027-12-31'
+
   documents.broker_csv:
     description: Import trades from a broker statement as a CSV file in our own neutral layout (one broker_statement document per row) and confirm them all at once
     owner: documents

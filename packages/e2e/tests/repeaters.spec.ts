@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { Synthetic } from '../../test-data/src/index';
-import { bff, interview, pick, proceed, startInterview, tick } from './helpers';
+import { bff, interview } from './helpers';
+import { answerAsEmployeeWithDonations } from './journey';
 
 // J08: several employers and several donations on the documents page. Needs tax-engine, filing-service
 // and the BFF started from the code of J08 (documents rule pack with `repeatable`, `donation`, `choice`).
@@ -9,21 +10,6 @@ import { bff, interview, pick, proceed, startInterview, tick } from './helpers';
 const EMPLOYER = 'Служебна бележка от работодател';
 const EIK = '123456786'; // synthetic company number with a valid check digit
 const EGN = new Synthetic(8).egn(new Date(Date.UTC(1985, 4, 17)), true); // synthetic, valid check digit
-
-/** Answers the questionnaire as an employee with two employers who made donations, up to the done screen. */
-async function answerAsEmployeeWithDonations(page: Page): Promise<void> {
-  await startInterview(page);
-  await tick(page, 'На трудов договор');
-  await proceed(page);
-  for (let i = 0; i < 30; i += 1) {
-    const heading = await page.getByRole('heading', { level: 1 }).innerText();
-    if (heading === 'Готово с този раздел') return;
-    if (/колко работодатели/i.test(heading)) await pick(page, '2');
-    else if (/дарения/i.test(heading)) await pick(page, 'Да');
-    else await pick(page, i === 0 ? 'Да' : 'Не');
-  }
-  throw new Error('the questionnaire did not end');
-}
 
 /** Opens the typing form of the tile named `tile` ("I don't have it") and fills the fields given by label. */
 async function typeDocument(

@@ -141,6 +141,32 @@ async def test_unknown_document_is_reported_not_guessed(client, comps, worker, t
     assert failed[0]["reason"] == "unknown_document"
 
 
+async def test_recognised_text_is_served_to_the_owner_only(client, comps, worker, token):
+    """K27: a document of no known type still gives its text; it stays out of rows and events."""
+    from docscan_bg.samples import make_unknown
+
+    tok = token("alice")
+    doc_id = await upload(client, tok, make_unknown("prose", 5, 0).pdf)
+    url = f"/v1/documents/{doc_id}/text"
+    assert (await client.get(url, headers=auth(tok))).json()["code"] == "text_not_found"
+    await client.post(f"/v1/documents/{doc_id}/complete", headers=auth(tok))
+    await run_worker(worker)
+    answer = await client.get(url, headers=auth(tok))
+    assert answer.status_code == 200
+    assert answer.headers["cache-control"] == "private, no-store"
+    body = answer.json()
+    assert body["documentId"] == doc_id
+    assert body["lines"]
+    line = max((x["text"] for x in body["lines"]), key=len)
+    assert (await client.get(url, headers=auth(token("mallory")))).status_code == 404
+    assert line not in str(comps.db.get_extraction(doc_id))
+    assert line not in str(await events(comps, "failed"))
+    key = comps.storage.text_key(comps.db.get_document(doc_id)["storage_key"])
+    assert comps.storage.exists(key)
+    await client.delete(f"/v1/documents/{doc_id}", headers=auth(tok))
+    assert not comps.storage.exists(key)
+
+
 # ------------------------------------------------------------------------- validation
 async def test_create_rejects_bad_type_and_oversize(client, token):
     tok = token("alice")

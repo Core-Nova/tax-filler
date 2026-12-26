@@ -82,6 +82,9 @@ export class FakeFiling extends Fake implements FilingClient {
 }
 
 export class FakeDocuments extends Fake implements DocumentClient {
+  text(token: string, documentId: string) {
+    return this.pick('text', token, documentId);
+  }
   image: BinaryResponse = { status: 200, contentType: 'image/png', body: Buffer.from([1, 2, 3]) };
   list(token: string, caseId: string) {
     return this.pick('list', token, caseId);

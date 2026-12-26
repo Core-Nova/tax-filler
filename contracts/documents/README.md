@@ -197,6 +197,7 @@ Client → BFF (cookie + CSRF as everywhere) → document-service with the user'
 | `POST /api/v1/cases/{caseId}/documents/{documentId}/complete` | `POST /v1/documents/{id}/complete` |
 | `GET /api/v1/cases/{caseId}/documents/{documentId}` → status, docType, fields | `GET /v1/documents/{id}` |
 | `GET /api/v1/cases/{caseId}/documents/{documentId}/pages/{n}.png` | `GET /v1/documents/{id}/pages/{n}.png` (streamed) |
+| `GET /api/v1/cases/{caseId}/documents/{documentId}/text` | `GET /v1/documents/{id}/text` (K27, the recognised text) |
 | `DELETE /api/v1/cases/{caseId}/documents/{documentId}` | `DELETE /v1/documents/{id}` |
 
 The pre-signed upload URL points at the S3 store. In development that is `http://localhost:8333`;

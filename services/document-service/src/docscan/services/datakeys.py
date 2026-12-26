@@ -132,9 +132,13 @@ def taxpayer_of(doc: dict[str, Any]) -> str:
     return taxpayer
 
 
+TEXT_PART = "text"
+
+
 class SealedObjects:
-    """A document's objects through its taxpayer's data key. ``part`` is ``original`` or
-    ``page/<n>``; it is bound into the associated data with the taxpayer and the document."""
+    """A document's objects through its taxpayer's data key. ``part`` is ``original``,
+    ``page/<n>`` or ``text`` (the recognised text); it is bound into the associated data with the
+    taxpayer and the document."""
 
     def __init__(self, storage: Storage, keys: TaxpayerKeys):
         self.storage, self.keys = storage, keys
@@ -143,6 +147,8 @@ class SealedObjects:
         if part == "original":
             original: str = doc["storage_key"]
             return original
+        if part == TEXT_PART:
+            return self.storage.text_key(doc["storage_key"])
         return self.storage.page_key(doc["storage_key"], int(part.split("/", 1)[1]))
 
     def read(self, doc: dict[str, Any], part: str = "original") -> bytes:

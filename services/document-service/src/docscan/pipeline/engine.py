@@ -19,6 +19,7 @@ from docscan.pipeline.checks import CheckOutcome, corroborated_fields, run_check
 from docscan.pipeline.classify import UNKNOWN, Classification, classify
 from docscan.pipeline.extract import ExtractResult, FieldResult, cap_unverified, extract
 from docscan.pipeline.packs import templates_for
+from docscan.pipeline.readtext import read_text
 from docscan.pipeline.templates import OcrHints, Template
 from docscan.pipeline.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
 from docscan.pipeline.words import PageWords, Word
@@ -72,6 +73,9 @@ class ScanResult:
     page_pngs: list[bytes] = field(default_factory=list, repr=False, compare=False)
     # barcodes read before OCR (K09, flag document.barcodes); empty when the step is off
     barcodes: list[barcodes.BarcodeResult] = field(default_factory=list)
+    # every line read and the values in them (readtext.py). Kept sealed beside the page images; not
+    # part of to_dict(), so it never reaches the extraction row, an event or a log
+    text: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         cls = self.classification
@@ -276,6 +280,7 @@ def scan(
             fields=barcode_fields,
             prepared_pages=prepared,
             barcodes=found,
+            text=read_text(pages, source),
         )
 
     tpl, res, outcomes = _best_layout(tpls, cls, pages, prepared, source)
@@ -293,6 +298,7 @@ def scan(
         checks=outcomes,
         prepared_pages=prepared,
         barcodes=found,
+        text=read_text(pages, source),
     )
 
 

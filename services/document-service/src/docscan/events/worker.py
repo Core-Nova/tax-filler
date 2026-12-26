@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import json
 import logging
 import signal
 import uuid
@@ -60,7 +61,13 @@ from docscan.firm.config import (
     build_journal_sweep,
 )
 from docscan.firm.consumer import AccessConsumer
-from docscan.flags import BARCODES, ERROR_REPORTING, FlagClient, FlagStore
+from docscan.flags import (
+    BARCODES,
+    ERROR_REPORTING,
+    RECOGNIZED_TEXT,
+    FlagClient,
+    FlagStore,
+)
 from docscan.logs import configure as configure_logging
 from docscan.logs import ctx
 from docscan.pipeline import ocr
@@ -69,8 +76,17 @@ from docscan.pipeline.pagepng import array_to_png
 from docscan.pipeline.sandbox import ScanKilled, ScanSandbox
 from docscan.repositories.db import FINAL_STATUSES, Database, one
 from docscan.schemas.events import decode
-from docscan.services.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
-from docscan.services.documents import requeue_if_stuck, template_set_version
+from docscan.services.datakeys import (
+    TEXT_PART,
+    DataKeyError,
+    SealedObjects,
+    build_taxpayer_keys,
+)
+from docscan.services.documents import (
+    requeue_if_stuck,
+    taxpayer_of,
+    template_set_version,
+)
 from docscan.services.retention import (
     cleanup_export_copies,
     cleanup_stale_uploads,
@@ -413,6 +429,7 @@ class Worker:
         elapsed = asyncio.get_running_loop().time() - t0
         if result.source == "ocr":
             await to_thread.run_sync(self._store_pages, doc, result)
+        await to_thread.run_sync(self._store_text, doc, result)
         status = STATUS_FROM_SCAN[result.status]
         payload = result.to_dict()
         await to_thread.run_sync(
@@ -446,6 +463,12 @@ class Worker:
         pngs = result.page_pngs or [array_to_png(p) for p in result.prepared_pages]
         for i, png in enumerate(pngs):
             self.objects.write(doc, f"page/{i}", png, "image/png")
+
+    def _store_text(self, doc: dict[str, Any], result: ScanResult) -> None:
+        """Sealed with the taxpayer's key like the pages, and deleted with them."""
+        if result.text is not None and self.flags.enabled(RECOGNIZED_TEXT, taxpayer_of(doc)):
+            body = json.dumps(result.text, ensure_ascii=False, separators=(",", ":")).encode()
+            self.objects.write(doc, TEXT_PART, body, "application/json")
 
     # ------------------------------------------------------------------ outcomes
     async def _fail(self, doc: dict[str, Any], reason: str, tsv: str) -> None:

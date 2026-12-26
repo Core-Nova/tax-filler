@@ -74,6 +74,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/documents/{documentId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The text and values the scan read, whatever the document type (K27, flag `documents.recognized_text`)
+         * @description Also for a document of no known type (status `unknown`), so that a person can copy values from it. Boxes are
+         *     relative to the page image. Nothing here says what a value means. The text never travels in an event.
+         */
+        get: operations["getDocumentText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/imports/broker-csv": {
         parameters: {
             query?: never;
@@ -1312,6 +1333,37 @@ export interface components {
             };
             /** @constant */
             expiresInSeconds: 600;
+        };
+        DocumentText: {
+            /** Format: uuid */
+            documentId: string;
+            /** @description Version of this shape */
+            version: number;
+            /** @enum {string} */
+            source: "ocr" | "text_layer";
+            /** @description Every line read, page by page, top to bottom */
+            lines: components["schemas"]["TextLine"][];
+            /** @description The values recognised in the lines, in reading order */
+            found: components["schemas"]["FoundValue"][];
+        };
+        TextLine: {
+            /** @description Zero-based */
+            page: number;
+            text: string;
+            confidence: number;
+            /** @description x0, y0, x1, y1 relative to the page image (0 to 1) */
+            bbox: number[];
+        };
+        FoundValue: {
+            /** @description `amount`, `date`, `iban`, or an identifier type of the country (`egn`, `eik`, `personal_id`) */
+            kind: string;
+            /** @description Normalised: an amount as decimal text, a date as YYYY-MM-DD */
+            value: string;
+            /** @description The words left of the value or right above it; empty when there are none */
+            label: string;
+            confidence: number;
+            page: number;
+            bbox: number[] | null;
         };
         Document: {
             /** Format: uuid */
@@ -2581,6 +2633,39 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             /** @description `document_not_found` or `page_not_found` (page out of range, not a number, or document not readable) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getDocumentText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recognised text, `Cache-Control private, no-store` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentText"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `document_not_found`, or `text_not_found` (not scanned yet, scanned before the text was kept, not readable, or the flag is off) */
             404: {
                 headers: {
                     [name: string]: unknown;

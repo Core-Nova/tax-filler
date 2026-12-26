@@ -1359,6 +1359,27 @@ paths:
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/cases/{id}/documents/{documentId}/text:
+    get:
+      tags: [documents]
+      operationId: getDocumentText
+      summary: The text and values the scan read, whatever the document type (K27, flag `documents.recognized_text`)
+      description: "document-service `GET /v1/documents/{documentId}/text` relayed unchanged; `Cache-Control: no-store`. 404 `text_not_found` when no text is kept for it."
+      x-permission: document.read
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      responses:
+        '200':
+          description: The recognised text (document.yaml `DocumentText`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentText' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/documents/{documentId}/manual:
     post:
       tags: [documents]
@@ -8201,6 +8222,40 @@ components:
         credits: { type: [string, 'null'] }
         advancePaid: { type: [string, 'null'] }
         result: { type: [string, 'null'] }
+    DocumentText:
+      type: object
+      required: [documentId, version, source, lines, found]
+      properties:
+        documentId: { type: string, format: uuid }
+        version: { type: integer, description: Version of this shape }
+        source: { type: string, enum: [ocr, text_layer] }
+        lines:
+          type: array
+          description: Every line read, page by page, top to bottom
+          items: { $ref: '#/components/schemas/TextLine' }
+        found:
+          type: array
+          maxItems: 300
+          description: The values recognised in the lines, in reading order
+          items: { $ref: '#/components/schemas/FoundValue' }
+    TextLine:
+      type: object
+      required: [page, text, confidence, bbox]
+      properties:
+        page: { type: integer, minimum: 0, description: Zero-based }
+        text: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        bbox: { type: array, items: { type: number }, description: 'x0, y0, x1, y1 relative to the page image (0 to 1)' }
+    FoundValue:
+      type: object
+      required: [kind, value, label, confidence, page, bbox]
+      properties:
+        kind: { type: string, description: '`amount`, `date`, `iban`, or an identifier type of the country (`egn`, `eik`, `personal_id`)' }
+        value: { type: string, description: 'Normalised: an amount as decimal text, a date as YYYY-MM-DD' }
+        label: { type: string, maxLength: 80, description: The words left of the value or right above it; empty when there are none }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        page: { type: integer, minimum: 0 }
+        bbox: { type: [array, 'null'], items: { type: number } }
     DocumentValues:
       type: object
       required: [documentId, docType, source, values]

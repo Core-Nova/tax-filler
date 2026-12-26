@@ -327,6 +327,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/cases/{id}/proposals/confirm-many` | `case.write` + `document.upload` | not compared |
 | GET | `/api/v1/cases/{id}/documents/fields/{docType}` | `document.read` | not compared |
 | GET | `/api/v1/cases/{id}/documents/{documentId}/values` | `document.read` | not compared |
+| GET | `/api/v1/cases/{id}/documents/{documentId}/text` | `document.read` | not compared |
 | POST | `/api/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | not compared |
 | GET | `/api/v1/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | not compared |
 | PUT | `/api/v1/cases/{id}/details` | `case.write` | not compared |
@@ -659,6 +660,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/documents/{documentId}` | `document.read` | not compared |
 | DELETE | `/v1/documents/{documentId}` | `document.upload` | not compared |
 | GET | `/v1/documents/{documentId}/pages/{page}.png` | `document.read` | not compared |
+| GET | `/v1/documents/{documentId}/text` | `document.read` | not compared |
 | POST | `/v1/imports/broker-csv` | `document.upload` | not compared |
 | GET | `/v1/imports/broker-csv/template` | none (Column names only, no data) | not compared |
 | GET | `/v1/files` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |

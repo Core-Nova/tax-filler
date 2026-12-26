@@ -37,6 +37,13 @@ export const FLAG_DEFINITIONS = {
     description: 'Continue a document upload on the phone by scanning a QR code',
     removeBy: '2027-06-30',
   },
+  'documents.recognized_text': {
+    default: true,
+    owner: 'documents',
+    description:
+      'Text and values read from any scanned page or photo are kept and offered while a document is checked or typed by hand',
+    removeBy: '2027-12-31',
+  },
   'documents.camera_scanner': {
     default: false,
     owner: 'documents',

@@ -74,6 +74,10 @@ function withFilingState(stored: unknown[], entries: CaseDocEntry[]): unknown[] 
       source: e.source,
       proposalStatus: e.status,
       ...(e.source === 'TYPED' ? { typed: true } : {}),
+      // typed over a scan whose kind was not recognised: the kind is the one the person chose
+      ...(e.docType && (d as { docType?: unknown }).docType === 'unknown'
+        ? { docType: e.docType }
+        : {}),
       ...(e.source === 'SCANNED' && e.status === 'confirmed' ? { confirmed: true } : {}),
       ...(e.warnings && e.warnings.length > 0 ? { warnings: e.warnings } : {}),
       ...(e.label ? { label: e.label } : {}),
@@ -242,6 +246,14 @@ async function pageImage(ctx: AppContext, req: FastifyRequest, reply: FastifyRep
     .send(res.body);
 }
 
+async function documentText(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
+  if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+  const params = DocParams.safeParse(req.params);
+  if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+  reply.header('cache-control', 'no-store');
+  return relay(req, reply, await up(ctx.documents.text(req.auth.token, params.data.documentId)));
+}
+
 async function getProposal(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
   if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
   const params = DocParams.safeParse(req.params);
@@ -309,6 +321,9 @@ export function registerCaseDocumentRoutes(ctx: AppContext): void {
   );
   app.get(`${base}/documents/:documentId/pages/:file`, async (req, reply) =>
     pageImage(ctx, req, reply),
+  );
+  app.get(`${base}/documents/:documentId/text`, async (req, reply) =>
+    documentText(ctx, req, reply),
   );
   app.get(`${base}/proposals/:documentId`, async (req, reply) => getProposal(ctx, req, reply));
   app.post(`${base}/proposals/:documentId/confirm`, async (req, reply) =>

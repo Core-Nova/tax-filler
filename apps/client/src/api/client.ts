@@ -23,6 +23,7 @@ import type {
   Problem,
   SignInMethods,
   Workspace,
+  DocumentText,
 } from '@taxfiller/api-types';
 import type {
   DocumentFieldsResponse,
@@ -515,6 +516,11 @@ export class Api {
   /** The values stored for one document, to edit them. */
   documentValues(caseId: string, documentId: string): Promise<DocumentValues> {
     return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}/values`);
+  }
+
+  /** Every line and value the scan read, also for a document of no known type (404 when none is kept). */
+  documentText(caseId: string, documentId: string): Promise<DocumentText> {
+    return this.request('GET', `${this.docBase(caseId)}/${encodeURIComponent(documentId)}/text`);
   }
 
   /** The values read from the document, awaiting the user's check. */

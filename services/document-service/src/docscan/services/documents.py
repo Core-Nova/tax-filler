@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import logging
 import uuid
 from datetime import date
@@ -21,7 +22,7 @@ from docscan.clients.bus import Bus
 from docscan.clients.malware import MalwareScanUnavailable
 from docscan.clients.storage import ObjectMissingError, Storage
 from docscan.config import Settings
-from docscan.flags import TAXPAYER_ACCESS, TAXPAYER_KEYS, FlagClient
+from docscan.flags import RECOGNIZED_TEXT, TAXPAYER_ACCESS, TAXPAYER_KEYS, FlagClient
 from docscan.logs import ctx
 from docscan.models.envelope import DATA_KEY_ID
 from docscan.models.principal import DOCUMENTS_READ, DOCUMENTS_WRITE, Principal
@@ -34,13 +35,19 @@ from docscan.repositories.db import FINAL_STATUSES, Database, one
 from docscan.repositories.revoked_grants import RevokedGrantCache
 from docscan.schemas.problems import ProblemError, conflict, invalid, not_found
 from docscan.services.audit import DecisionAuditor
-from docscan.services.datakeys import DataKeyError, SealedObjects, build_taxpayer_keys
+from docscan.services.datakeys import (
+    TEXT_PART,
+    DataKeyError,
+    SealedObjects,
+    build_taxpayer_keys,
+)
 from docscan.services.uploads import ALLOWED_TYPES, StoredUpload, UploadInspector, name_refused
 
 log = logging.getLogger("docscan.service")
 
 MALWARE_DETECTED = "malware_detected"
 PAGE_DPI = 150
+TEXT_STATUSES = frozenset({"done", "needs_review", "unknown"})
 DOC_TYPE_HINT_MAX = 64
 
 
@@ -411,6 +418,19 @@ class DocumentService:
         except (ObjectMissingError, DataKeyError):
             raise not_found("page_not_found") from None
         return render_page_png(data, n)
+
+    # ---------------------------------------------------------------- recognised text
+    def text(self, principal: Principal, doc_id: str) -> dict[str, Any]:
+        """The lines and values the scan read (K27), under the same decision as the page images."""
+        doc = self._load(principal, doc_id, DOCUMENTS_READ)
+        on = self.flags is None or self.flags.enabled(RECOGNIZED_TEXT, taxpayer_of(doc))
+        if not on or doc["status"] not in TEXT_STATUSES:
+            raise not_found("text_not_found")
+        try:
+            stored: dict[str, Any] = json.loads(self.objects.read(doc, TEXT_PART))
+        except (ObjectMissingError, DataKeyError):  # scanned before K27, or its key is gone
+            raise not_found("text_not_found") from None
+        return {"documentId": str(doc["id"]), **stored}
 
     # ---------------------------------------------------------------- delete
     async def delete(self, principal: Principal, doc_id: str) -> None:

@@ -13,7 +13,15 @@ import {
   tokenFromMail,
 } from './fixtures';
 import { goInApp } from './i18n';
-import { answerEmployerQuestions, bff, pick, proceed, tick, typeAnswer } from './helpers';
+import {
+  answerEmployerQuestions,
+  bff,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+  typeAnswer,
+} from './helpers';
 import { pdfPagesText } from './pdfText';
 
 // M15: full journeys (sign-up to prepared return), shared by journey-employee, journey-freelancer and
@@ -452,4 +460,19 @@ export async function checkEmployeeReviewScreen(
   expect(flat(shown), `no ${other} amount on the ${currency} review`).not.toContain(
     flat(printed(EMPLOYEE_RESULT[other].relief, other)),
   );
+}
+
+/** Answers the questionnaire as an employee with two employers who made donations, up to the done screen. */
+export async function answerAsEmployeeWithDonations(page: Page): Promise<void> {
+  await startInterview(page);
+  await tick(page, 'На трудов договор');
+  await proceed(page);
+  for (let i = 0; i < 30; i += 1) {
+    const heading = await page.getByRole('heading', { level: 1 }).innerText();
+    if (heading === 'Готово с този раздел') return;
+    if (/колко работодатели/i.test(heading)) await pick(page, '2');
+    else if (/дарения/i.test(heading)) await pick(page, 'Да');
+    else await pick(page, i === 0 ? 'Да' : 'Не');
+  }
+  throw new Error('the questionnaire did not end');
 }

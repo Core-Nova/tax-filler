@@ -181,6 +181,18 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 8. **Publish:** `document.extracted` with `doc_type`, `template_version`,
    `fields[{key, value, raw, confidence, page, bbox, checks[]}]`.
 
+### Recognised text (K27, flag `documents.recognized_text`, default on)
+
+Every scan, also one that ends `unknown`, gives its text: `pipeline/readtext.py` turns the words into lines with boxes and
+picks out the values a person may want to copy: amounts, dates, IBANs (checksum) and the adapter's identifiers (checksum),
+each with the words left of it or right above it as a label. A wide gap separates columns, so a row number is never read
+into an amount ("5 600,00" is 600.00). It never says what a value means; the person picks it in the app.
+
+The worker keeps it as the object part `text` (`text.json` beside the page images, sealed with the taxpayer's data key like
+them and deleted with them). It is never in the extraction row, an event or a log. `GET /v1/documents/{id}/text` serves it
+under the same decision as the page images; 404 `text_not_found` when none is kept. Tests: `tests/test_readtext.py`,
+`tests/service/test_flow.py`.
+
 ## Template format (data, not code)
 
 Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepacks/<CC>/<YYYY>/templates/<doc_type>/<layout>.yaml`
@@ -239,6 +251,7 @@ Adding a layout:
 - `GET /metrics` → Prometheus text (`http_server_requests_seconds{method,uri,status}`: route template, guarded labels, SLO buckets), no token, not routed by the ingress or Kong, scraped by Prometheus only (`docscan/api/metrics.py`, OP01). The worker's own endpoint is on 9102.
 - `GET /v1/documents/{id}` → status, `doc_type`, fields
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
+- `GET /v1/documents/{id}/text` → the lines and values read, for any document type (K27)
 - `DELETE /v1/documents/{id}`
 - `POST /v1/imports/broker-csv?caseId=&taxYear=` (K19, flag `documents.broker_csv`) → a trade list (`text/csv`, our own neutral
   layout) becomes one `broker_statement` document per row, no OCR; `GET /v1/imports/broker-csv/template` → the header-only

@@ -129,6 +129,7 @@ export const noDocuments: DocumentClient = {
   complete: async () => ({ status: 202, body: {} }),
   get: async () => ({ status: 200, body: {} }),
   remove: async () => ({ status: 204, body: undefined }),
+  text: () => Promise.resolve({ status: 404, body: undefined }),
   pageImage: async () => ({ status: 404, body: undefined }),
 };
 

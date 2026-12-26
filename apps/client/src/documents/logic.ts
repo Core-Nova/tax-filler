@@ -104,7 +104,9 @@ export interface Tile {
 }
 
 function docKind(d: DocItem): string | undefined {
-  return d.docType || d.typeHint || undefined;
+  // the scanner's "unknown" is no type: the document stays on the tile it was added to
+  const read = d.docType === 'unknown' ? undefined : d.docType;
+  return read || d.typeHint || undefined;
 }
 
 function byCreated(a: DocItem, b: DocItem): number {

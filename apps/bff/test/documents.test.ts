@@ -12,6 +12,7 @@ function defineAccessAndListTests(h: DocsHarness) {
       ['GET', `${base}/documents/${DOC}`],
       ['DELETE', `${base}/documents/${DOC}`],
       ['GET', `${base}/documents/${DOC}/pages/0.png`],
+      ['GET', `${base}/documents/${DOC}/text`],
       ['GET', `${base}/proposals/${DOC}`],
       ['POST', `${base}/proposals/${DOC}/confirm`],
       ['POST', `${base}/documents/${DOC}/manual`],
@@ -435,6 +436,45 @@ function defineProposalAndRemoveTests(h: DocsHarness) {
   });
 }
 
+function defineRecognisedTextTests(h: DocsHarness) {
+  it('relays the recognised text without caching it, and its 404 (K27)', async () => {
+    const url = `${base}/documents/${DOC}/text`;
+    const text = { documentId: DOC, version: 1, source: 'ocr', lines: [], found: [] };
+    h.docs.by.text = { status: 200, body: text };
+    const ok = await h.app.inject({ method: 'GET', url, headers });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    expect(ok.json()).toEqual(text);
+    h.docs.by.text = { status: 404, body: { code: 'text_not_found' } };
+    const none = await h.app.inject({ method: 'GET', url, headers });
+    expect(none.statusCode).toBe(404);
+    expect(none.json()).toMatchObject({ code: 'text_not_found' });
+  });
+
+  it('a scan of no known kind that was typed has the kind the person chose', async () => {
+    h.docs.by.list = {
+      status: 200,
+      body: { documents: [{ documentId: DOC, status: 'unknown', docType: 'unknown' }] },
+    };
+    h.filing.by.caseDocuments = {
+      status: 200,
+      body: {
+        documents: [
+          {
+            documentId: DOC,
+            docType: 'donation',
+            source: 'TYPED',
+            status: 'confirmed',
+            warnings: [],
+          },
+        ],
+      },
+    };
+    const r = await h.app.inject({ method: 'GET', url: `${base}/documents`, headers });
+    expect(r.json()).toMatchObject({ documents: [{ docType: 'donation', typed: true }] });
+  });
+}
+
 describe('documents routes', () => {
   const h = new DocsHarness();
 
@@ -446,4 +486,5 @@ describe('documents routes', () => {
   defineUploadTests(h);
   defineRelayAndPageTests(h);
   defineProposalAndRemoveTests(h);
+  defineRecognisedTextTests(h);
 });

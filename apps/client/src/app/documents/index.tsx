@@ -49,6 +49,8 @@ interface Target {
   failedId?: string | undefined;
   /** A document typed by hand that is being edited (its id is in `failedId`). */
   edit?: boolean;
+  /** The scan read its text but did not know its kind. */
+  unknownKind?: boolean;
 }
 
 type Api = ReturnType<typeof useAuth>['api'];
@@ -205,6 +207,7 @@ function pressTile(ctx: TileContext, tile: Tile, title: string) {
       docType: tile.docType === 'other' && !tile.title ? undefined : tile.docType,
       title: tile.title ? title : '',
       failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
+      unknownKind: tile.doc?.status === 'unknown',
     });
   } else if (action === 'check' && tile.doc) {
     ctx.router.push(toHref(`/documents/${tile.doc.documentId}/check`));
@@ -448,6 +451,9 @@ export default function DocumentsScreen() {
         docTitle={target?.title ?? ''}
         existingDocumentId={target?.failedId}
         editing={target?.edit === true}
+        {...(target?.unknownKind
+          ? { textTypes: data.required.filter((r) => r.docType !== 'other') }
+          : {})}
         onClose={() => setTarget(null)}
         onFile={(file, type) => void uploadToTile(ctx, file, type)}
         onTyped={() => finishTyped(ctx)}

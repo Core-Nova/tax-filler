@@ -67,6 +67,13 @@ def get_page(document_id: str, page: str, p: Auth, request: Request) -> Response
     )
 
 
+@router.get("/documents/{document_id}/text")
+def get_text(document_id: str, p: Auth, request: Request, response: Response) -> dict[str, Any]:
+    text: dict[str, Any] = request.app.state.c.service.text(p, document_id)
+    response.headers["Cache-Control"] = "private, no-store"
+    return text
+
+
 @router.delete("/documents/{document_id}", status_code=204)
 async def delete_document(document_id: str, p: Auth, request: Request) -> Response:
     await request.app.state.c.service.delete(p, document_id)

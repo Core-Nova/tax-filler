@@ -91,6 +91,8 @@ export interface DocumentClient {
   complete(token: string, documentId: string): Promise<UpstreamResponse>;
   get(token: string, documentId: string): Promise<UpstreamResponse>;
   remove(token: string, documentId: string): Promise<UpstreamResponse>;
+  /** The text and values the scan read (K27). */
+  text(token: string, documentId: string): Promise<UpstreamResponse>;
   pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse>;
 }
 
@@ -164,6 +166,9 @@ export class HttpDocumentClient implements DocumentClient {
   }
   remove(token: string, documentId: string) {
     return this.json(token, 'DELETE', `/v1/documents/${encodeURIComponent(documentId)}`);
+  }
+  text(token: string, documentId: string) {
+    return this.json(token, 'GET', `/v1/documents/${encodeURIComponent(documentId)}/text`);
   }
   async pageImage(token: string, documentId: string, page: number): Promise<BinaryResponse> {
     const res = await send(

@@ -34,6 +34,7 @@ TAXPAYER_ACCESS = "accountant.taxpayer_access"  # AC01; targeting key is the tax
 TAXPAYER_KEYS = "privacy.taxpayer_keys"  # AC09; targeting key is the taxpayer
 ERROR_REPORTING = "ops.error_reporting"  # OP01; no subject (process-wide), needs ERROR_TRACKING_DSN
 BROKER_CSV = "documents.broker_csv"  # K19; targeting key is the taxpayer (sub)
+RECOGNIZED_TEXT = "documents.recognized_text"  # K27; targeting key is the taxpayer (sub)
 CODE_DEFAULTS: dict[str, bool] = {
     FIRM_FILES: False,
     FIRM_DOCUMENT_SORTING: False,
@@ -49,6 +50,7 @@ CODE_DEFAULTS: dict[str, bool] = {
     TAXPAYER_KEYS: False,
     ERROR_REPORTING: False,
     BROKER_CSV: False,
+    RECOGNIZED_TEXT: True,
 }
 
 
