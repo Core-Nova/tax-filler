@@ -254,6 +254,8 @@ mail. For a local identity started for e2e runs, raise it with the environment v
 The journeys walk one question per screen, so `fixtures.ts` pins the client flag
 `questionnaire.desktop_block_page` off by rewriting `GET /api/v1/flags` in the browser (`PINNED_FLAGS`);
 `block-page.spec.ts` turns it on with `test.use({ flags: … })` and runs in the desktop project only.
+`PINNED_FLAGS` also pins `consent.health_data` off, whatever the stack has switched on: its consent screen comes before the
+disability question and has no question heading. `health-consent.spec.ts` and the disabled child of `children.spec.ts` turn it on.
 `pick` and `proceed` pass the section-break screen between blocks ("Готово с „…“", J12) on their own;
 after a reload call `passSectionBreak`, because which breaks were seen is kept in memory only.
 

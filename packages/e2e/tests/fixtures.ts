@@ -123,9 +123,14 @@ export async function signIn(
 
 /**
  * Client flags the journeys pin, whatever the server says. The journeys walk one question per
- * screen, so the desktop block page (QX05) is off here; block-page.spec.ts turns it on.
+ * screen, so the desktop block page (QX05) is off here; block-page.spec.ts turns it on. The health-data consent (V13)
+ * puts a screen without a question before the disability question, so it is off too; health-consent.spec.ts and the
+ * disabled child of children.spec.ts turn it on.
  */
-export const PINNED_FLAGS: Record<string, boolean> = { 'questionnaire.desktop_block_page': false };
+export const PINNED_FLAGS: Record<string, boolean> = {
+  'questionnaire.desktop_block_page': false,
+  'consent.health_data': false,
+};
 
 /**
  * Rewrites the flags the app receives with the given values on top: the flags snapshot (`GET /api/v1/flags`) and the
