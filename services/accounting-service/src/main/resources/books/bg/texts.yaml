@@ -13,6 +13,11 @@ reasons:
       bg: 'Използвани са сметките, избрани за тази фирма.',
       en: "The company's own accounts were used.",
     }
+  partial_credit:
+    {
+      bg: 'Данъкът е с частичен кредит: коефициентът за годината дава кредита, остатъкът е разход.',
+      en: "The tax gives partial credit: the year's coefficient gives the credit, the rest is a cost.",
+    }
   self_charged:
     {
       bg: 'Данъкът е начислен от самата фирма с протокол; доставчикът не го получава.',
@@ -37,15 +42,20 @@ skipped:
   already_posted: { bg: 'Вече има запис за това.', en: 'There is an entry for this already.' }
   not_ready: { bg: 'Записът в дневника не е готов.', en: 'The ledger entry is not ready.' }
   not_closed: { bg: 'Месецът по заплати не е приключен.', en: 'The payroll month is not closed.' }
+  coefficient_missing:
+    {
+      bg: 'Данъкът е с частичен кредит, а в счетоводния профил няма коефициент за годината. Въведи го и опитай пак.',
+      en: 'The tax gives partial credit and the accounting profile has no coefficient for the year. Enter it and try again.',
+    }
   column_not_covered:
     {
-      bg: 'Има сума в колона, за която няма правило; осчетоводете ръчно.',
+      bg: 'Има сума в колона, за която няма правило; осчетоводи ръчно.',
       en: 'There is an amount in a column no rule covers; post it by hand.',
     }
   no_amount: { bg: 'Няма сума за осчетоводяване.', en: 'There is no amount to post.' }
   unbalanced:
     {
-      bg: 'Сумите не се равняват; осчетоводете ръчно.',
+      bg: 'Сумите не се равняват; осчетоводи ръчно.',
       en: 'The sums do not agree; post it by hand.',
     }
   rule_off:
@@ -57,7 +67,7 @@ skipped:
     }
   depreciation_due:
     {
-      bg: 'Първо осчетоводете амортизацията до месеца на отписване.',
+      bg: 'Първо осчетоводи амортизацията до месеца на отписване.',
       en: 'Post the depreciation up to the month of the disposal first.',
     }
 matching:

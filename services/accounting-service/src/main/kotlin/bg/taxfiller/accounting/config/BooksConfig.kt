@@ -17,6 +17,7 @@ import bg.taxfiller.accounting.model.books.EntryHeader
 import bg.taxfiller.accounting.model.books.EntryInput
 import bg.taxfiller.accounting.model.books.FixedAsset
 import bg.taxfiller.accounting.model.payroll.PayrollRun
+import bg.taxfiller.accounting.model.profile.ProfileData
 import bg.taxfiller.accounting.model.vat.VatPeriod
 import bg.taxfiller.accounting.repository.EntityRecordStore
 import bg.taxfiller.accounting.repository.JdbcMonthRepository
@@ -159,8 +160,9 @@ class BooksRecordsConfig(
     @Bean
     fun bookHomes(
         profiles: ProfileStore,
+        rows: RecordRowMapper<ProfileData>,
         currencies: CurrencyCalendar,
-    ): BookHomes = BookHomes(profiles, support, currencies)
+    ): BookHomes = BookHomes(profiles, rows, support, currencies)
 
     @Bean
     fun bookPeriodStores(): BookPeriodStores = BookPeriodStores(tables.months, tables.years)

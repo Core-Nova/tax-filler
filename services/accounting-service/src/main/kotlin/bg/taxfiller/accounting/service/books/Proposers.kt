@@ -17,6 +17,7 @@ import bg.taxfiller.accounting.model.books.ProposalRequest
 import bg.taxfiller.accounting.model.month.MonthStatus
 import bg.taxfiller.accounting.model.payroll.PayrollRun
 import bg.taxfiller.accounting.model.payroll.RunTotals
+import bg.taxfiller.accounting.model.vat.EntryFields
 import bg.taxfiller.accounting.model.vat.EntryStatus
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.VatEntry
@@ -98,6 +99,13 @@ class DraftWriter(
     ): Set<String> = journal.made(task.home.firmId, task.home.entityId, task.request.source, refs)
 }
 
+/** What a ledger entry gives the rules: [amounts] by role, or the [problem] (a code of `texts.yaml`). */
+private data class Booked(
+    val amounts: Map<String, BigDecimal> = emptyMap(),
+    val problem: String? = null,
+    val partial: Boolean = false,
+)
+
 /** Drafts from the entries of the VAT ledgers: one each, dated as the document. */
 class VatProposer(
     private val entries: EntryStore,
@@ -148,22 +156,19 @@ class VatProposer(
     ): Proposed {
         val ref = entry.id.toString()
         val fields = entry.data.fields
-        val roles = rules.rules.rolesIn(period.month.year)?.let { if (fields.ledger == Ledger.SALES) it.sales else it.purchases }
-        val amounts = roles?.let { sums(it, fields.amounts) }
+        val booked = booked(task.home, fields, period.month.year)
         val rule = rules.choose(task.home, source, fields.ledger.key, task.request.rule)
         val problem =
             when {
                 made -> "already_posted"
                 entry.status != EntryStatus.READY -> "not_ready"
                 !rule.enabled -> "rule_off"
-                amounts == null -> "column_not_covered"
-                amounts.values.all { it.signum() == 0 } -> "no_amount"
-                else -> null
+                else -> booked.problem
             }
         if (problem != null) return Proposed.skip(ref, problem)
         val use = RuleUse(rule, task.chart, task.request.accounts, EntryPartner(fields.partnerId, fields.partnerName))
-        val lines = RuleWriter.lines(use, amounts.orEmpty())
-        val reasons = RuleWriter.reasons(use, task.request.accounts) + own(amounts.orEmpty())
+        val lines = RuleWriter.lines(use, booked.amounts)
+        val reasons = RuleWriter.reasons(use, task.request.accounts) + own(booked)
         val facts =
             DraftFacts(
                 day = dayOf(entry, period),
@@ -178,6 +183,20 @@ class VatProposer(
         return Proposed(ref, drafts.entry(task, facts, lines))
     }
 
+    /** The amounts of an entry by role, with partial credit split, or why there are none. */
+    private fun booked(
+        home: BookHome,
+        fields: EntryFields,
+        year: Int,
+    ): Booked {
+        val roles = rules.rules.rolesIn(year)?.let { if (fields.ledger == Ledger.SALES) it.sales else it.purchases }
+        val sums = roles?.let { sums(it, fields.amounts) } ?: return Booked(problem = "column_not_covered")
+        if (sums.values.all { it.signum() == 0 }) return Booked(problem = "no_amount")
+        if ((sums[PartialCredit.ROLE] ?: BigDecimal.ZERO).signum() == 0) return Booked(sums)
+        val coefficient = homes.coefficientOf(home, year) ?: return Booked(problem = "coefficient_missing")
+        return Booked(PartialCredit.split(sums, coefficient), partial = true)
+    }
+
     /** What each role holds, or null when a column with an amount has no role. */
     private fun sums(
         roles: Map<String, List<String>>,
@@ -188,10 +207,11 @@ class VatProposer(
         return (roles - LedgerRoles.SILENT).mapValues { (_, columns) -> columns.sumOf { amounts[it] ?: BigDecimal.ZERO } }
     }
 
-    private fun own(amounts: Map<String, BigDecimal>) =
+    private fun own(booked: Booked) =
         listOfNotNull(
-            "self_charged".takeIf { (amounts["self_vat"]?.signum() ?: 0) != 0 },
-            "credit_note".takeIf { amounts.values.any { it.signum() < 0 } },
+            "partial_credit".takeIf { booked.partial },
+            "self_charged".takeIf { (booked.amounts["self_vat"]?.signum() ?: 0) != 0 },
+            "credit_note".takeIf { booked.amounts.values.any { it.signum() < 0 } },
         )
 
     /**

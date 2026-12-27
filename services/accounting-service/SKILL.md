@@ -162,7 +162,8 @@ company with one employee that sum is their pay, so the proposal itself needs `a
   names no compulsory one, so every account comes with `verify` until a person clears it. `role` and `taxTag` drive the reads.
 - **Proposals are drafts.** A rule is lines with a side, an account number and the amounts it takes; a company may put its own
   numbers in or switch it off. Nothing is posted by itself. What no rule covers is skipped with a reason, never guessed (for
-  example VAT with partial credit: its column has no role). A credit note gets the sides exchanged. Every rule is common practice, `verify` in the data.
+  example the yearly adjustment of partial credit). VAT with partial credit is split by the profile's coefficient of the year
+  (`PartialCredit`): the credit to 4531, the rest into the cost; without one the entry is skipped (`coefficient_missing`). A credit note gets the sides exchanged. Every rule is common practice, `verify` in the data.
 - **VAT columns** get a meaning in `posting-rules.yaml` (`ledgers`, by the first year they hold for) until tax-engine's `vat/layout`
   serves one. That file is the only place with column numbers.
 - **Payroll** is posted from the kept result of a closed month; the tax is that of the month of payment, as declaration 6 has it.

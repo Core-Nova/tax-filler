@@ -61,14 +61,37 @@ class ProposalTest : BooksTestBase() {
         val who = accountant(newFirm())
         val company = company(who)
         val note = mapOf("documentType" to "03", "amounts" to mapOf("11" to "-100.00", "12" to "-20.00"))
-        val partial = purchase + ("amounts" to mapOf("12" to "50.00", "13" to "10.00"))
-        val (_, entries) = ready(who, company, note, partial)
+        val yearly = purchase + ("amounts" to mapOf("14" to "10.00"))
+        val (_, entries) = ready(who, company, note, yearly)
         val draftOnly = newEntry(who, entries[0].body!!["data"]["periodId"].asText())
         val answer = proposed(propose(who, company, "vat_entry", mapOf("refs" to entries.map { it.id } + draftOnly.id)))
         lines(answer.body!!["entries"].single()) shouldContainExactly listOf("411 0.00 120.00", "703 100.00 0.00", "4532 20.00 0.00")
         answer.skipped() shouldContainExactly listOf("column_not_covered", "not_ready")
         val stranger = company(who)
         propose(who, stranger, "vat_entry", mapOf("refs" to listOf(entries[0].id))).errors() shouldBe mapOf("refs" to "not_found")
+    }
+
+    @Test
+    fun `tax with partial credit is split by the coefficient of the year, and waits for one when there is none`() {
+        val who = accountant(newFirm())
+        val partial = purchase + ("amounts" to mapOf("12" to "50.00", "13" to "10.01"))
+        val credited = mapOf("documentType" to "03", "amounts" to mapOf("12" to "-50.00", "13" to "-10.01"))
+        val entity = entity()
+        val coefficients = listOf(mapOf("year" to 2025, "value" to "0.10"), mapOf("year" to 2026, "value" to "0.55"))
+        newProfile(who, entity, mapOf("creditCoefficients" to coefficients))
+        post("books/accounts/start", who, mapOf("entityId" to entity)).status shouldBe 200
+        val company = Company(entity, "", emptyMap())
+        val (_, entries) = ready(who, company, partial, purchase + credited)
+        val drafts = proposed(propose(who, company, "vat_entry", mapOf("refs" to entries.map { it.id }))).body!!["entries"].toList()
+        // 10.01 x 0.55 = 5.5055: a credit of 5.51, and 4.50 goes into the cost
+        lines(drafts[0]) shouldContainExactly listOf("602 54.50 0.00", "4531 5.51 0.00", "401 0.00 60.01")
+        lines(drafts[1]) shouldContainExactly listOf("602 0.00 54.50", "4531 0.00 5.51", "401 60.01 0.00")
+        drafts[0]["data"]["origin"]["reasons"].map { it["key"].asText() } shouldContain "partial_credit"
+
+        val without = company(who)
+        val (_, waiting) = ready(who, without, partial)
+        val answer = proposed(propose(who, without, "vat_entry", mapOf("refs" to listOf(waiting[0].id))))
+        answer.skipped() shouldContainExactly listOf("coefficient_missing")
     }
 
     @Test

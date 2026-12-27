@@ -6,6 +6,7 @@ import bg.taxfiller.accounting.model.books.EntrySources
 import bg.taxfiller.accounting.model.books.LedgerRoles
 import bg.taxfiller.accounting.service.books.BookChecks
 import bg.taxfiller.accounting.service.books.BookRules
+import bg.taxfiller.accounting.service.books.PartialCredit
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.kotest.assertions.withClue
@@ -64,7 +65,9 @@ class BookDataTest {
                     .lines
                     .flatMap { it.amounts }
                     .toSet()
-            posted shouldBe columns.keys - LedgerRoles.SILENT
+            // partial credit reaches the rule as its two parts
+            val parts = if (PartialCredit.ROLE in columns) PartialCredit.PARTS else emptySet()
+            posted shouldBe columns.keys - LedgerRoles.SILENT - PartialCredit.ROLE + parts
         }
     }
 
@@ -79,6 +82,9 @@ class BookDataTest {
                 "src/main/kotlin/bg/taxfiller/accounting/service/books",
             ).listFiles().orEmpty().joinToString("\n") { it.readText() }
         texts.skipped.keys shouldContainAll codes(source, "Proposed.skip\\([^\"\n]*\"(\\w+)\"")
+        texts.skipped.keys shouldContainAll codes(source, "problem = \"(\\w+)\"")
+        // `in_use` is the code of a refusal, not of an explanation
+        (texts.reasons.keys + texts.notChecked.keys) shouldContainAll codes(source, "\"(\\w+)\".takeIf") - "in_use"
         texts.checklist.keys shouldContainAll codes(source, "ChecklistItem\\(\"(\\w+)\"")
         texts.matching.keys shouldContainAll codes(source, "(?:EQUAL|PART) to \"(\\w+)\"") + codes(source, "Triple\\(.*\"(\\w+)\"\\)")
         texts.skipped.keys shouldContainAll codes(source, "-> \"(\\w+)\"").filter { it !in BANDS }

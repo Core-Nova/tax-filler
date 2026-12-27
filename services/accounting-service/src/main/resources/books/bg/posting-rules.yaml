@@ -5,8 +5,9 @@
 #
 # `ledgers` says what the printed columns of the VAT ledgers mean in the books, by the first year it holds for. The columns are
 # the rule pack's (tax-engine `vat/layout`, ППЗДДС приложения № 10 and 11); once the pack serves this meaning itself, this
-# part goes. Tax with partial credit (purchases column 13) has no meaning here on purpose: how much of it is a credit follows
-# from the year's coefficient, so such an entry is posted by hand. `totals` repeat other columns, `noted` are bases of a tax the company charges itself.
+# part goes. `partial_vat` is split by the year's coefficient of the accounting profile (ЗДДС чл. 73): its credit goes to
+# `credit_vat`, the rest to `uncredited_vat`; without a coefficient nothing is proposed. The yearly adjustment (purchases column
+# 14) has no meaning here on purpose: a person posts it. `totals` repeat other columns, `noted` are bases of a tax the company charges itself.
 ledgers:
   - from: 2026
     sales:
@@ -19,6 +20,7 @@ ledgers:
     purchases:
       base: ['9', '10', '12', '15']
       credit_vat: ['11']
+      partial_vat: ['13']
 
 # `amounts` are added up; a line whose sum is under zero (a credit note) goes on the other side. `account` is the number in the
 # starting chart; without one the caller or the record names the account. `partner`: the line carries the document's partner.
@@ -48,13 +50,19 @@ rules:
     name: { bg: 'Покупка по дневника за ДДС', en: 'Purchase from the VAT ledger' }
     description:
       {
-        bg: 'Разходът е основата (и данъкът без право на кредит); кредитът се отделя.',
-        en: 'The cost is the base (and tax without credit); the credit stands apart.',
+        bg: 'Разходът е основата и данъкът без право на кредит; кредитът се отделя, частичният по коефициента за годината.',
+        en: "The cost is the base and the tax without credit; the credit stands apart, a partial one by the year's coefficient.",
       }
     lines:
-      - { key: cost, side: debit, amounts: [base], account: '602' }
+      - { key: cost, side: debit, amounts: [base, uncredited_vat], account: '602' }
       - { key: credit_vat, side: debit, amounts: [credit_vat], account: '4531' }
-      - { key: supplier, side: credit, amounts: [base, credit_vat], account: '401', partner: true }
+      - {
+          key: supplier,
+          side: credit,
+          amounts: [base, credit_vat, uncredited_vat],
+          account: '401',
+          partner: true,
+        }
   - key: payroll_month
     source: payroll_run
     verify: true
