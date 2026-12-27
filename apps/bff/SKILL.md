@@ -1013,8 +1013,8 @@ added when the list does not answer or lacks the line: the file then goes to sor
   `waiting` come from `portalHomeRank` (`questionnaire` ranks after `sign`); `firmDoing` from her case's submit and lock.
   `GET /poas` and `POST /poas/{id}/sign` (her tick, typed name and the `contentHash` she read, plus the BFF's address
   hash) and `GET|PUT /news-consent` pass to practice-service (`portal.self_signup` is practice's own for the consent).
-  `GET /notifications` joins notification-service's sent list with the contact catalogue texts in her language
-  (`partial: [catalogue]` without them); `GET /notifications/catalogue` passes on. Tests: `test/journey.test.ts`.
+  `GET /notifications` joins notification-service's sent list with the catalogue texts of the `contact` and the `account` audience in
+  her language (`partial: [catalogue]` without them); `GET /notifications/catalogue` gives both in one list. Tests: `test/journey.test.ts`.
 - **The return (AF58, flag `portal.return_documents`; AF60, flag `portal.return_summary`).** `routes/returnPortal.ts`,
   `services/returnPortal.ts`, `models/returnDocs.ts` (dep `returns`, after the portal gate), her own token throughout.
   `GET /return/documents` is work-service's portal requests narrowed to the return's (`kind: return`) of the client

@@ -40,11 +40,16 @@ type Row = Record<string, unknown>;
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null;
 const ok = (res: UpstreamResponse) => res.status >= 200 && res.status < 300;
 
+/** Who a notice to her can be for: her as a firm's contact, and her own account (a refund due, a delegation). */
+const AUDIENCES = ['contact', 'account'] as const;
+
+const keysOf = (body: unknown): Row[] =>
+  isRow(body) && Array.isArray(body.keys) ? body.keys.filter(isRow) : [];
+
 /** The catalogue texts by key (`NoticeCatalogue.keys`). */
 function textsByKey(body: unknown): Map<string, { title: string; body: string }> {
   const texts = new Map<string, { title: string; body: string }>();
-  const keys = isRow(body) && Array.isArray(body.keys) ? body.keys.filter(isRow) : [];
-  for (const k of keys) {
+  for (const k of keysOf(body)) {
     if (typeof k.key === 'string' && typeof k.title === 'string' && typeof k.body === 'string')
       texts.set(k.key, { title: k.title, body: k.body });
   }
@@ -104,11 +109,26 @@ export class PortalNoticeService {
     });
   }
 
-  /** The catalogue of the contact audience in her language (`GET /v1/notifications/catalogue`). */
-  catalogue(caller: PortalCaller, language: Language = caller.language): Promise<UpstreamResponse> {
+  /** The keys of both audiences she gets notices as, in her language; the first refusal when one could not be read. */
+  async catalogue(
+    caller: PortalCaller,
+    language: Language = caller.language,
+  ): Promise<UpstreamResponse> {
+    const parts = await Promise.all(AUDIENCES.map((a) => this.keysFor(caller, language, a)));
+    const failed = parts.find((part) => !ok(part));
+    if (failed) return failed;
+    return { status: 200, body: { keys: parts.flatMap((part) => keysOf(part.body)) } };
+  }
+
+  /** The catalogue of one audience (`GET /v1/notifications/catalogue`). */
+  private keysFor(
+    caller: PortalCaller,
+    language: Language,
+    audience: (typeof AUDIENCES)[number],
+  ): Promise<UpstreamResponse> {
     return this.call(caller.token, {
       method: 'GET',
-      path: `/v1/notifications/catalogue?audience=contact&locale=${language}`,
+      path: `/v1/notifications/catalogue?audience=${audience}&locale=${language}`,
       headers: {},
     });
   }

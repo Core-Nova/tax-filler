@@ -66,7 +66,7 @@ export interface Seen {
 }
 
 /**
- * The firm services: answers by `"<service> <METHOD> <path without query>"`; unknown is 200 `{}`. `hang` waits for the
+ * The firm services: answers by `"<service> <METHOD> <path>"`, first with its query, then without; unknown is 200 `{}`. `hang` waits for the
  * call's deadline and then fails as the real client's abort does.
  */
 export class FakeFirmUpstream implements RecordUpstream {
@@ -75,7 +75,8 @@ export class FakeFirmUpstream implements RecordUpstream {
 
   async call(service: FirmService, token: string, call: RecordCall): Promise<UpstreamResponse> {
     this.seen.push({ service, token, call });
-    const answer = this.answers[`${service} ${call.method} ${call.path.split('?')[0]}`];
+    const key = `${service} ${call.method} ${call.path}`;
+    const answer = this.answers[key] ?? this.answers[key.split('?')[0] ?? key];
     observeHop(service, call, answer === 'throw' || answer === 'hang' ? undefined : answer);
     if (answer === 'throw') throw new Error('connection refused');
     if (answer === 'hang') {

@@ -344,40 +344,65 @@ describe('portal powers of attorney and news consent (AF56, AF59)', () => {
   });
 });
 
-describe('portal Notifications page (AF61)', () => {
-  const CATALOGUE = {
-    keys: [
-      {
-        key: 'practice.proposal.to_sign',
-        label: 'Proposals',
-        title: 'A proposal to sign',
-        body: 'Open the portal to read it.',
-        smsText: null,
-        channels: { defaults: { email: true, in_app: true } },
-      },
-    ],
-  };
-  const SENT = {
-    items: [
-      {
-        eventId: EVENT,
-        eventKey: 'practice.proposal.to_sign',
-        at: '2026-12-09T09:00:00Z',
-        readAt: null,
-        inboxItemId: INBOX,
-        link: '/portal',
-        channels: [{ channel: 'email', status: 'sent', at: '2026-12-09T09:00:05Z' }],
-      },
-    ],
-  };
+const CONTACT_CATALOGUE = {
+  keys: [
+    {
+      key: 'practice.proposal.to_sign',
+      label: 'Proposals',
+      title: 'A proposal to sign',
+      body: 'Open the portal to read it.',
+      smsText: null,
+      channels: { defaults: { email: true, in_app: true } },
+    },
+  ],
+};
+const ACCOUNT_CATALOGUE = {
+  keys: [
+    {
+      key: 'case.refund_due',
+      label: 'Refund',
+      title: 'A refund is due',
+      body: 'Sign in to see it.',
+      smsText: null,
+      channels: { defaults: { email: true, in_app: true } },
+    },
+  ],
+};
+const SENT = {
+  items: [
+    {
+      eventId: EVENT,
+      eventKey: 'practice.proposal.to_sign',
+      at: '2026-12-09T09:00:00Z',
+      readAt: null,
+      inboxItemId: INBOX,
+      link: '/portal',
+      channels: [{ channel: 'email', status: 'sent', at: '2026-12-09T09:00:05Z' }],
+    },
+    {
+      eventId: INBOX,
+      eventKey: 'case.refund_due',
+      at: '2026-12-08T09:00:00Z',
+      readAt: null,
+      inboxItemId: null,
+      link: '/',
+      channels: [],
+    },
+  ],
+};
 
+/** Notification-service's texts of both audiences, in English. */
+function answerCatalogues() {
+  const path = 'notification GET /v1/notifications/catalogue?audience=';
+  ctx.upstream.answers[`${path}contact&locale=en`] = { status: 200, body: CONTACT_CATALOGUE };
+  ctx.upstream.answers[`${path}account&locale=en`] = { status: 200, body: ACCOUNT_CATALOGUE };
+}
+
+describe('portal Notifications page (AF61)', () => {
   it('lists what was sent with its channels, read state and catalogue text in her language', async () => {
     await build();
     ctx.upstream.answers['notification GET /v1/notifications/sent'] = { status: 200, body: SENT };
-    ctx.upstream.answers['notification GET /v1/notifications/catalogue'] = {
-      status: 200,
-      body: CATALOGUE,
-    };
+    answerCatalogues();
     const res = await get('/api/portal/v1/notifications?limit=20', {
       cookie,
       'accept-language': 'en',
@@ -390,9 +415,8 @@ describe('portal Notifications page (AF61)', () => {
       title: 'A proposal to sign',
       channels: [{ channel: 'email', status: 'sent' }],
     });
-    expect(ctx.upstream.pathOf('notification', '/v1/notifications/catalogue')).toBe(
-      '/v1/notifications/catalogue?audience=contact&locale=en',
-    );
+    // the notice to her own account, not to her as the firm's contact, has its text too
+    expect(res.json<PortalSentNotices>().items[1]?.title).toBe('A refund is due');
     expect(ctx.upstream.pathOf('notification', '/v1/notifications/sent')).toBe(
       '/v1/notifications/sent?limit=20',
     );
@@ -435,12 +459,14 @@ describe('portal Notifications page (AF61)', () => {
     expect(res.json<PortalSentNotices>()).toMatchObject({ partial: ['catalogue'] });
     expect(res.json<PortalSentNotices>().items[0]?.title).toBeNull();
     bffFirm.check('get', '/api/portal/v1/notifications', res);
-    ctx.upstream.answers['notification GET /v1/notifications/catalogue'] = {
-      status: 200,
-      body: CATALOGUE,
-    };
-    const catalogue = await get('/api/portal/v1/notifications/catalogue');
-    expect(catalogue.json()).toEqual(CATALOGUE);
+    answerCatalogues();
+    const catalogue = await get('/api/portal/v1/notifications/catalogue', {
+      cookie,
+      'accept-language': 'en',
+    });
+    expect(catalogue.json()).toEqual({
+      keys: [...CONTACT_CATALOGUE.keys, ...ACCOUNT_CATALOGUE.keys],
+    });
     bffFirm.check('get', '/api/portal/v1/notifications/catalogue', catalogue);
     expect((await get('/api/portal/v1/notifications?before=yesterday')).statusCode).toBe(400);
   });

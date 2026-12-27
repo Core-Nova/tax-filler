@@ -3071,8 +3071,9 @@ export interface paths {
         };
         /**
          * The notice keys a portal contact may get, with their texts and channel defaults (AF61)
-         * @description Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue?audience=contact`
-         *     in her language (`Accept-Language`, `bg` or `en`), unchanged. Fixed texts: no names, no amounts.
+         * @description Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue` for both audiences she gets
+         *     notices as (`contact` of a firm and her own `account`), one list, in her language (`Accept-Language`, `bg` or `en`).
+         *     Fixed texts: no names, no amounts.
          */
         get: operations["portalNoticeCatalogue"];
         put?: never;
@@ -7683,7 +7684,7 @@ export interface components {
             items: components["schemas"]["PortalSentNotice"][];
             partial?: "catalogue"[];
         };
-        /** @description AF61: notification-service's `NoticeCatalogue` of the contact audience, unchanged */
+        /** @description AF61: notification-service's `NoticeCatalogue` of the contact and the account audience in one list */
         PortalNoticeCatalogue: {
             keys: {
                 key: string;

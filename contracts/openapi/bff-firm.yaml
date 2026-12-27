@@ -4758,8 +4758,9 @@ paths:
       operationId: portalNoticeCatalogue
       summary: The notice keys a portal contact may get, with their texts and channel defaults (AF61)
       description: |
-        Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue?audience=contact`
-        in her language (`Accept-Language`, `bg` or `en`), unchanged. Fixed texts: no names, no amounts.
+        Flag `portal.notices_page` (off: 404). notification-service `GET /v1/notifications/catalogue` for both audiences she gets
+        notices as (`contact` of a firm and her own `account`), one list, in her language (`Accept-Language`, `bg` or `en`).
+        Fixed texts: no names, no amounts.
       x-permission: account.manage
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
@@ -11741,7 +11742,7 @@ components:
         partial: { type: array, items: { type: string, enum: [catalogue] } }
     PortalNoticeCatalogue:
       type: object
-      description: "AF61: notification-service's `NoticeCatalogue` of the contact audience, unchanged"
+      description: "AF61: notification-service's `NoticeCatalogue` of the contact and the account audience in one list"
       required: [keys]
       properties:
         keys:
