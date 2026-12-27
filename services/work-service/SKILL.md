@@ -531,7 +531,8 @@ return`, `caseId`, unique index), made when filing first requires a line. Lines 
   `firm.aml_required` is on and the client group is not a `client` in `client_status`; `to: client` clears the hold.
 - **Approval** (`ReturnApprovals`): `case.awaiting_approval` moves the case's job to client_approval (system move
   `await-client` from waiting or in progress, `request-approval` from review), which opens the approval with `caseId`;
-  `case.approved` answers it `approved` for the case's actor and moves the job to ready_to_file. Filing the job
+  `case.approved` answers it `approved` for the case's actor and moves the job to ready_to_file. The two have a consumer
+  each, so either may be read first: an approval read first takes the job through both steps. Filing the job
   (`file`, NRA number on the job) sends `work.return.filed` to the contacts with `approve` (`PortalReturnFiledNotice`).
   `caseId` rides on `work.request.sent.v1`, `work.approval.*.v1` and `work.job.status_changed.v1`.
 - **Portal** `GET /v1/portal/returns?client=` (`portal.read`, any portal access to the group): one item per job with a

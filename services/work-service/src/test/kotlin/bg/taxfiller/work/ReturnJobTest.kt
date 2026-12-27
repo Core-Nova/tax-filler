@@ -192,6 +192,26 @@ class ReturnJobTest : ReturnTestBase() {
     }
 
     @Test
+    fun `an approval read before the event that asks for it still makes the job ready to file`() {
+        val firm = newFirm()
+        val client = someone()
+        clientStatus(firm, client, "prospect", "client")
+        val caseId = caseCreated(firm, client)
+        signed(firm, client)
+        val owner = someone()
+        val asked = caseEvent(caseId, firm, mapOf("taxpayerId" to owner, "version" to 4))
+        val given = caseEvent(caseId, firm, mapOf("taxpayerId" to owner, "version" to 5, "actorId" to owner))
+        returns.onCaseApproved(event("case.approved", given))
+        returns.onCaseAwaitingApproval(event("case.awaiting_approval", asked))
+        val job = jobsOf(firm, client).single()
+        job["status"]["key"].asText() shouldBe "ready_to_file"
+        outboxWhere("work.approval.requested.v1", "jobId", job["id"].asText()) shouldHaveSize 1
+        val answered = outboxWhere("work.approval.answered.v1", "firmId", firm).single()
+        answered["actorId"].asText() shouldBe owner
+        answered["caseId"].asText() shouldBe caseId
+    }
+
+    @Test
     fun `an approval the firm opened by hand is reused, not doubled`() {
         val firm = newFirm()
         val client = someone()

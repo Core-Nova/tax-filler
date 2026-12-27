@@ -29,8 +29,9 @@ data class ReturnApprovalPorts(
  * which opens the client approval with the case unless one is already waiting (an approval the firm opened by hand is
  * reused and gets the case) (`work.approval.requested.v1` with `caseId`, the existing notice);
  * `case.approved` answers that approval `approved` on behalf of the case's actor (the client, in person in filing) and
- * moves the job to ready_to_file. Each event once per firm; a case without a job, or a job already past that step,
- * changes nothing.
+ * moves the job to ready_to_file. The two events come through two consumers, so `case.approved` can be read first: the job
+ * then takes both steps at once, and the late `case.awaiting_approval` finds it past that step. Each event once per firm;
+ * a case without a job, or a job already past the step, changes nothing.
  */
 class ReturnApprovals(
     core: RecordCore,
@@ -41,17 +42,23 @@ class ReturnApprovals(
     private val clock = core.clock
 
     fun awaitingApproval(event: FilingCaseEvent) {
-        handle(event, CaseEvents.AWAITING_APPROVAL) { firmId, job ->
-            val waiting = waitingApproval(firmId, job)
-            if (waiting != null) stampCase(waiting, event.caseId)
-            if (job.status in BEFORE_APPROVAL) {
-                ports.transitions.moveIn(JobKind, Caller.system(firmId), job, MoveCommand(JobKind.CLIENT_APPROVAL, emptyMap(), null))
-            }
-        }
+        handle(event, CaseEvents.AWAITING_APPROVAL) { firmId, job -> askClient(firmId, job, event.caseId) }
+    }
+
+    /** The job waits for the client from here on, which opens the approval; a job past that step stays as it is. */
+    private fun askClient(
+        firmId: UUID,
+        job: StoredRecord,
+        caseId: UUID,
+    ): StoredRecord {
+        waitingApproval(firmId, job)?.let { stampCase(it, caseId) }
+        if (job.status !in BEFORE_APPROVAL) return job
+        return ports.transitions.moveIn(JobKind, Caller.system(firmId), job, MoveCommand(JobKind.CLIENT_APPROVAL, emptyMap(), null))
     }
 
     fun approved(event: FilingCaseEvent) {
-        handle(event, CaseEvents.APPROVED) { firmId, job ->
+        handle(event, CaseEvents.APPROVED) { firmId, found ->
+            val job = askClient(firmId, found, event.caseId)
             val caller = event.actorId?.let { Caller.systemFor(firmId, it) } ?: Caller.system(firmId)
             val waiting = waitingApproval(firmId, job)
             if (waiting != null) {
