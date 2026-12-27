@@ -1,0 +1,106 @@
+# Quarterly advance tax of a person, form 4001 (TX23). Source: skills/tax-law/bg/filing-obligations-by-person/SKILL.md, section 2.2
+# (row Q2), and skills/tax-law/bg/income-types-and-rates/SKILL.md. Each quarter is computed on its own (ЗДДФЛ чл. 43, ал. 1 and 3;
+# чл. 44, ал. 1 and 3): the income received in the quarter less statutory expenses, less the person's own compulsory contributions
+# for its months. Not for sole traders and farmers under чл. 29а: their instalments follow ЗКПО (corporate-advances.yaml).
+schemaVersion: 1
+taxYear: 2026 # must be the year of the pack: a pack that extends this one has to bring its own file
+currency: EUR
+taxPercent: '10' # ЗДДФЛ чл. 43, ал. 3 and чл. 44, ал. 3
+# deadline   the rule of deadlines.yaml that says which quarters have advance tax (1 to 3) and until when
+deadline: advance_tax_quarterly
+# form       what form 4001 asks of the one who received the income. `row`: its number on the form is in no source we could read, so it
+#            is left out; `part` and `column` come from an article of 2017 (trudipravo.bg/?p=11238): verify.
+form:
+  code: '4001'
+  name: { bg: 'Декларация по чл. 55, ал. 1 от ЗДДФЛ и чл. 201, ал. 1 от ЗКПО за дължими данъци (образец 4001)', en: 'Declaration of taxes due under Art. 55(1) of the personal income tax act and Art. 201(1) of the corporate income tax act (form 4001)' }
+  legalRef: 'ЗДДФЛ чл. 55 и 56; Заповед ЗМФ-309 от 26.03.2026 г., ДВ бр. 35 от 14.04.2026 г.'
+  filer: { key: filer, part: I, row: '2', name: { bg: 'Декларацията се подава от получателя на дохода', en: 'The declaration is filed by the one who received the income' } }
+  filerValue: X
+  fileNote: { bg: 'Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Данните са за проверка и за въвеждане в портала на НАП.', en: 'No file for the tax authority is made: the specification of its format is not available to the product. The data is for checking and for entry in the portal of the tax authority.' }
+  filingNote: { bg: 'Самоосигуряващите се лица подават декларацията само по електронен път.', en: 'Self-insured people file the declaration electronically only.' }
+# groups     the incomes one article taxes together, in the order the contributions of the quarter reduce them (our order, verify)
+groups:
+  - key: business
+    name: { bg: 'Доходи от друга стопанска дейност', en: 'Income from other economic activity' }
+    explanation: { bg: 'Облагаемият доход за тримесечието, намален с личните задължителни осигурителни вноски за същите месеци, по 10 на сто.', en: 'The taxable income of the quarter less the own compulsory contributions for the same months, times 10 percent.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 1, 3 и 6'
+    cell: { key: tax_art_43, part: IV, column: '4', name: { bg: 'Дължим авансов данък по чл. 43 от ЗДДФЛ (получател на дохода)', en: 'Advance tax due under Art. 43 (recipient of the income)' } }
+  - key: rent
+    name: { bg: 'Доходи от наем и друго предоставяне на права или имущество', en: 'Income from rent and other use of rights or property' }
+    explanation: { bg: 'Облагаемият доход от наем за тримесечието, намален с неизползваните лични осигурителни вноски, по 10 на сто.', en: 'The taxable rent of the quarter less the own contributions not used yet, times 10 percent.' }
+    legalRef: 'ЗДДФЛ чл. 44, ал. 1 и 3'
+    cell: { key: tax_art_44, part: IV, column: '4', name: { bg: 'Дължим авансов данък по чл. 44 от ЗДДФЛ (получател на дохода)', en: 'Advance tax due under Art. 44 (recipient of the income)' } }
+# kinds      income codes of the yearly return with their statutory expenses (the same as `expense.code.*` of parameters.yaml, a test
+#            compares them)
+kinds:
+  - { code: '301', group: business, name: { bg: 'Регистриран земеделски стопанин, непреработена продукция', en: 'Registered farmer, unprocessed produce' }, expensePercent: '60', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 1' }
+  - { code: '3011', group: business, name: { bg: 'Субсидия на регистриран земеделски стопанин', en: 'Subsidy of a registered farmer' }, expensePercent: '60', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 1' }
+  - { code: '302', group: business, name: { bg: 'Друга селскостопанска продукция', en: 'Other farming' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '303', group: business, name: { bg: 'Горско стопанство, лов и риболов', en: 'Forestry, hunting and fishing' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '304', group: business, name: { bg: 'Авторско или лицензионно възнаграждение', en: 'Royalties and licence fees' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '305', group: business, name: { bg: 'Занаят без патентен данък', en: 'Craft without patent tax' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '3061', group: business, name: { bg: 'Адвокат или нотариус', en: 'Lawyer or notary' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '306', group: business, name: { bg: 'Свободна професия', en: 'Liberal profession' }, expensePercent: '25', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 3' }
+  - { code: '307', group: business, name: { bg: 'Възнаграждение по извънтрудово правоотношение', en: 'Pay under a civil contract' }, expensePercent: '25', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 3' }
+  - { code: '401', group: rent, name: { bg: 'Наем на недвижимо имущество', en: 'Rent of immovable property' }, expensePercent: '10', legalRef: 'ЗДДФЛ чл. 31' }
+  - { code: '402', group: rent, name: { bg: 'Наем на движимо имущество', en: 'Rent of movable property' }, expensePercent: '10', legalRef: 'ЗДДФЛ чл. 31' }
+  - { code: '403', group: rent, name: { bg: 'Франчайз, факторинг и други права', en: 'Franchise, factoring and other rights' }, expensePercent: '10', legalRef: 'ЗДДФЛ чл. 31' }
+lineExplanation: { bg: 'Полученият доход, намален с нормативно признатите разходи.', en: 'The income received less the statutory expenses.' }
+withheldExplanation: { bg: 'Платецът удържа и декларира данъка, затова доходът не влиза в Вашия авансов данък.', en: 'The payer withholds and declares the tax, so the income is not part of your own advance tax.' }
+statuses:
+  OWED: { bg: 'За тримесечието се дължи авансов данък. Декларира се и се внася в един и същ срок.', en: 'Advance tax is owed for the quarter. It is declared and paid by the same day.' }
+  NOTHING_OWED: { bg: 'За тримесечието не се дължи авансов данък и декларация не се подава.', en: 'No advance tax is owed for the quarter and no declaration is filed.' }
+  NO_ADVANCE_BY_LAW: { bg: 'За четвъртото тримесечие не се внася авансов данък. Доходът се облага с годишната декларация.', en: 'No advance tax is paid for the fourth quarter. The income is taxed with the yearly return.' }
+rules:
+  - code: advance_tax.quarter_missing
+    severity: WARNING
+    text: { bg: 'Липсват данни за по-ранно тримесечие, затова сборът от началото на годината не е пълен.', en: 'An earlier quarter is missing, so the sums of the year are not complete.' }
+  - code: advance_tax.contributions_missing
+    severity: WARNING
+    text: { bg: 'Не са посочени лични осигурителни вноски за тримесечието. Изчислено е без тях; ако сте внасяли, данъкът е по-малък.', en: 'No own contributions were given for the quarter. It is computed without them; if you owe any, the tax is lower.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 1 и чл. 44, ал. 1'
+  - code: advance_tax.contributions_unused
+    severity: WARNING
+    text: { bg: 'Вноските са повече от облагаемия доход за тримесечието. Остатъкът не се пренася в следващото, а се отчита в годишната декларация.', en: 'The contributions are above the taxable income of the quarter. The rest is not carried to the next one; the yearly return counts it.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 1'
+  - code: advance_tax.earlier_unpaid
+    severity: WARNING
+    text: { bg: 'За по-ранно тримесечие има невнесен авансов данък. Лихва се дължи най-много до 31 декември на годината.', en: 'Advance tax of an earlier quarter is not paid. Interest runs at most until 31 December of the year.' }
+    legalRef: 'ДОПК чл. 175, ал. 2, т. 2'
+  - code: advance_tax.overpaid
+    severity: WARNING
+    text: { bg: 'За тримесечието е внесено повече от дължимото. Проверете данните; надвнесеното се отчита в годишната декларация.', en: 'More was paid for the quarter than is owed. Check the data; the yearly return counts what was paid too much.' }
+  - code: advance_tax.paid_without_duty
+    severity: WARNING
+    text: { bg: 'Внесен е авансов данък за тримесечие, за което не се дължи.', en: 'Advance tax was paid for a quarter that has none.' }
+    legalRef: 'ЗДДФЛ чл. 67, ал. 2'
+  - code: advance_tax.withheld_contradiction
+    severity: BLOCKS_FILING
+    text: { bg: 'Посочен е удържан данък, а доходът е отбелязан като изплатен без удържане.', en: 'Tax withheld was given for an income marked as paid without withholding.' }
+  - code: advance_tax.withheld_missing
+    severity: WARNING
+    text: { bg: 'Платецът удържа данък, но сумата му не е посочена. Вземете я от сметката за изплатени суми.', en: 'The payer withholds the tax but its amount is missing. Take it from the payment slip.' }
+    legalRef: 'ЗДДФЛ чл. 45, ал. 4'
+  - code: advance_tax.withheld_too_high
+    severity: WARNING
+    text: { bg: 'Удържаният данък е повече от 10 на сто от дохода след разходите. Проверете сумата или вида на дохода.', en: 'The tax withheld is above 10 percent of the income after expenses. Check the amount or the kind of income.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 4 и чл. 44, ал. 4'
+# verify     what is not confirmed; `topic` says when it matters (left out: always)
+verify:
+  - key: rounding
+    text: { bg: 'Не е намерено правило за закръгляне на авансовия данък; приема се закръгляне до цент.', en: 'No rounding rule was found for the advance tax; rounding to the cent is assumed.' }
+  - key: shared_contributions
+    topic: SHARED_CONTRIBUTIONS
+    text: { bg: 'При доходи и от дейност, и от наем вноските намаляват първо доходите от дейност. Законът не казва реда.', en: 'With income from both work and rent, the contributions reduce the income from work first. The act does not state the order.' }
+  - key: form_cells
+    topic: FORM
+    text: { bg: 'Мястото на сумите във формуляра е по описание от 2017 г. и номерата на редовете не са известни. Проверете ги в действащия образец 4001.', en: 'The place of the amounts on the form follows a description of 2017 and the row numbers are not known. Check them against the form 4001 in force.' }
+notChecked:
+  - key: reduced_capacity
+    text: { bg: 'За хора с намалена работоспособност 50 и над 50 на сто авансът започва от по-висок годишен доход. Не питаме за здравни данни и не го изчисляваме.', en: 'For people with 50 percent or more reduced working capacity the advance tax starts above a yearly income. We do not ask for health data and do not compute it.' }
+  - key: child_relief
+    text: { bg: 'Данъчните облекчения за деца не са приложени към авансовия данък; ползват се с годишната декларация.', en: 'The reliefs for children are not applied to the advance tax; they are used with the yearly return.' }
+  - key: contributions_amount
+    text: { bg: 'Размерът на вноските е въведен и не се проверява спрямо минималния и максималния осигурителен доход.', en: 'The contributions are taken as entered and not compared with the minimum and maximum insurable income.' }
+  - key: late_interest
+    text: { bg: 'Лихвата при късно внасяне не се изчислява.', en: 'Interest on late payment is not computed.' }

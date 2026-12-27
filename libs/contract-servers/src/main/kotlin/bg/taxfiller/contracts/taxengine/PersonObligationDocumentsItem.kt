@@ -10,4 +10,5 @@ data class PersonObligationDocumentsItem(
     val docType: String,
     val title: Map<String, String>,
     val known: Boolean,
+    val certain: Boolean? = null,
 )

@@ -8,10 +8,17 @@ data class ProfileAnswers(
     val dates: Map<String, LocalDate>,
 )
 
-/** An obligation that applies, with the reasons that hold; [optional]: a choice, not a duty. */
+/** A document of an obligation that applies; not [certain] while an open question decides whether it is needed. */
+data class AppliedDocument(
+    val type: String,
+    val certain: Boolean,
+)
+
+/** An obligation that applies, with the reasons that hold and its documents; [optional]: a choice, not a duty. */
 data class AppliedObligation(
     val obligation: PersonObligation,
     val reasons: List<ObligationReason>,
+    val documents: List<AppliedDocument>,
     val optional: Boolean,
 )
 
@@ -48,7 +55,7 @@ class ObligationEvaluator(
             states[o.key] = state
             if (state == true) {
                 val optional = o.optional || (o.optionalWhen.isNotEmpty() && all(o.optionalWhen) == true)
-                applies += AppliedObligation(o, o.because.filter { all(it.`when`) == true }, optional)
+                applies += AppliedObligation(o, o.because.filter { all(it.`when`) == true }, documentsOf(o), optional)
             }
             if (state == null) undecided += UndecidedObligation(o, missingOf(o))
         }
@@ -57,6 +64,13 @@ class ObligationEvaluator(
 
     /** Whether all of [conditions] hold; null when that is not known. */
     fun all(conditions: List<AnswerCondition>): Boolean? = and(conditions.map(::holds))
+
+    /** Without the documents the answers rule out. */
+    private fun documentsOf(o: PersonObligation): List<AppliedDocument> =
+        o.documents.mapNotNull { d ->
+            val needed = if (d.`when`.isEmpty()) true else all(d.`when`)
+            if (needed == false) null else AppliedDocument(d.type, needed == true)
+        }
 
     private fun stateOf(
         o: PersonObligation,

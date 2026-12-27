@@ -1,5 +1,7 @@
 package bg.taxfiller.engine.rules
 
+import bg.taxfiller.engine.rules.advancetax.AdvanceTaxPack
+import bg.taxfiller.engine.rules.corporate.CorporatePack
 import bg.taxfiller.engine.rules.payroll.PayrollPack
 import bg.taxfiller.engine.rules.vat.VatPack
 import bg.taxfiller.jurisdiction.CountryCode
@@ -36,6 +38,8 @@ class RulePacks {
     private val paymentPacks = ConcurrentHashMap<JurisdictionKey, PaymentPack>()
     private val vatPacks = ConcurrentHashMap<JurisdictionKey, VatPack>()
     private val payrollPacks = ConcurrentHashMap<JurisdictionKey, PayrollPack>()
+    private val corporatePacks = ConcurrentHashMap<JurisdictionKey, CorporatePack>()
+    private val advanceTaxPacks = ConcurrentHashMap<JurisdictionKey, AdvanceTaxPack>()
 
     /** The countries that have at least one pack on the classpath, read once. */
     private val countries: Set<CountryCode> by lazy { keys().map { it.country }.toSet() }
@@ -190,6 +194,46 @@ class RulePacks {
     }
 
     /**
+     * The company tax rules of a year (`corporate*.yaml`, TX13), whose dates are rules of `deadlines.yaml`. A year without a pack
+     * is 404 `tax_year_not_supported`; a pack without the files is 404 `corporate_not_defined`.
+     */
+    fun corporate(key: JurisdictionKey): CorporatePack {
+        pack(key)
+        if (!CorporatePack.exists(key)) throw NotFoundException("corporate_not_defined")
+        return corporatePacks.computeIfAbsent(key) {
+            CorporatePack.load(it).also { c ->
+                require(c.main.currency == pack(it).currency) { "corporate.yaml of $it says currency ${c.main.currency}" }
+                requireDeadlines(CorporatePack.FILE, it, c.deadlineRules)
+            }
+        }
+    }
+
+    /**
+     * The quarterly advance tax of a person (`advance-tax.yaml`, TX23), whose dates are a rule of `deadlines.yaml`. A year without a
+     * pack is 404 `tax_year_not_supported`; a pack without the file is 404 `advance_tax_not_defined`.
+     */
+    fun advanceTax(key: JurisdictionKey): AdvanceTaxPack {
+        pack(key)
+        if (!AdvanceTaxPack.exists(key)) throw NotFoundException("advance_tax_not_defined")
+        return advanceTaxPacks.computeIfAbsent(key) {
+            AdvanceTaxPack.load(it).also { a ->
+                require(a.main.currency == pack(it).currency) { "${AdvanceTaxPack.FILE} of $it says currency ${a.main.currency}" }
+                requireDeadlines(AdvanceTaxPack.FILE, it, setOf(a.main.deadline))
+            }
+        }
+    }
+
+    private fun requireDeadlines(
+        file: String,
+        key: JurisdictionKey,
+        rules: Set<String>,
+    ) {
+        require(DeadlinePack.exists(key)) { "$file of $key needs the pack's deadlines.yaml" }
+        val unknown = rules - deadlines(key).deadlines.map { it.key }.toSet()
+        require(unknown.isEmpty()) { "$file of $key names unknown deadlines $unknown" }
+    }
+
+    /**
      * The carry-over map of a year (`carryover.yaml`, CY08): which answers of the year before may prefill this year's.
      * A year without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `carryover_not_defined`.
      */
@@ -240,6 +284,8 @@ class RulePacks {
         if (ObligationPack.exists(key)) PackLanguages.require("${ObligationPack.FILE} of $key", languages, obligations(key).texts())
         if (VatPack.exists(key)) PackLanguages.require("${VatPack.FILE} of $key", languages, vat(key).texts())
         if (PayrollPack.exists(key)) PackLanguages.require("${PayrollPack.FILE} of $key", languages, payroll(key).texts())
+        if (CorporatePack.exists(key)) PackLanguages.require("${CorporatePack.FILE} of $key", languages, corporate(key).texts())
+        if (AdvanceTaxPack.exists(key)) PackLanguages.require("${AdvanceTaxPack.FILE} of $key", languages, advanceTax(key).texts())
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }

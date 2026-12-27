@@ -56,6 +56,16 @@ interface ComputeEndpoint {
     ): Computation
 }
 
+/** `POST /v1/{country}/{year}/advance-tax/compute` of tax-engine (`computeAdvanceTax`). */
+interface ComputeAdvanceTaxEndpoint {
+    @PostMapping("/{country}/{year}/advance-tax/compute")
+    fun computeAdvanceTax(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: AdvanceTaxInput,
+    ): AdvanceTaxResult
+}
+
 /** `POST /v1/{country}/{year}/payroll/civil-contracts/compute` of tax-engine (`computeCivilContract`). */
 interface ComputeCivilContractEndpoint {
     @PostMapping("/{country}/{year}/payroll/civil-contracts/compute")
@@ -64,6 +74,46 @@ interface ComputeCivilContractEndpoint {
         @PathVariable("year") year: Int,
         @RequestBody request: CivilContractInput,
     ): CivilContractResult
+}
+
+/** `POST /v1/{country}/{year}/corporate/advances/compute` of tax-engine (`computeCorporateAdvances`). */
+interface ComputeCorporateAdvancesEndpoint {
+    @PostMapping("/{country}/{year}/corporate/advances/compute")
+    fun computeCorporateAdvances(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CorporateAdvancesInput,
+    ): CorporateAdvancesResult
+}
+
+/** `POST /v1/{country}/{year}/corporate/return/compute` of tax-engine (`computeCorporateReturn`). */
+interface ComputeCorporateReturnEndpoint {
+    @PostMapping("/{country}/{year}/corporate/return/compute")
+    fun computeCorporateReturn(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CorporateReturnInput,
+    ): CorporateReturnResult
+}
+
+/** `POST /v1/{country}/{year}/corporate/size/compute` of tax-engine (`computeCorporateSize`). */
+interface ComputeCorporateSizeEndpoint {
+    @PostMapping("/{country}/{year}/corporate/size/compute")
+    fun computeCorporateSize(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CorporateSizeInput,
+    ): CorporateSizeResult
+}
+
+/** `POST /v1/{country}/{year}/corporate/withholding/compute` of tax-engine (`computeCorporateWithholding`). */
+interface ComputeCorporateWithholdingEndpoint {
+    @PostMapping("/{country}/{year}/corporate/withholding/compute")
+    fun computeCorporateWithholding(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CorporateWithholdingInput,
+    ): CorporateWithholdingResult
 }
 
 /** `POST /v1/{country}/{year}/payroll/compute` of tax-engine (`computePayroll`). */
@@ -102,6 +152,15 @@ interface EstimateEndpoint {
     fun estimate(
         @RequestBody request: EstimateInput,
     ): EstimateResponse
+}
+
+/** `GET /v1/{country}/{year}/corporate/layout` of tax-engine (`getCorporateLayout`). */
+interface GetCorporateLayoutEndpoint {
+    @GetMapping("/{country}/{year}/corporate/layout")
+    fun getCorporateLayout(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): CorporateLayout
 }
 
 /** `GET /v1/{country}/{year}/deadlines` of tax-engine (`getDeadlines`). */

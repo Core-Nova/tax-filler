@@ -1,0 +1,18 @@
+# Size categories (TX13), ЗСч чл. 19 and 20 as amended by ДВ бр. 113/2026 (applied to 2026 by its § 33), and the audit test of чл. 37.
+# limits: a year end is above a category when `passes` of the limits are passed (two of three kept means the category is kept).
+schemaVersion: 1
+legalRef: 'ЗСч чл. 19 и 20; ДВ бр. 113/2026, § 33'
+sizes:
+  - { category: micro, name: { bg: 'Микропредприятие', en: 'Micro enterprise' }, limits: { assets: '450000', netSales: '900000', staff: 10, passes: 2 }, prepares: { bg: 'Съкратен баланс по раздели и съкратен отчет за приходите и разходите', en: 'Short balance sheet by sections and short profit and loss account' }, publishes: { bg: 'Това, което съставя', en: 'What it prepares' } }
+  - { category: small, name: { bg: 'Малко предприятие', en: 'Small enterprise' }, limits: { assets: '5000000', netSales: '10000000', staff: 50, passes: 2 }, prepares: { bg: 'Съкратен баланс, съкратен отчет за приходите и разходите и приложение', en: 'Short balance sheet, short profit and loss account and notes' }, publishes: { bg: 'Без задължителен одит: баланс и приложение. С одит: целия отчет', en: 'Without a compulsory audit: balance sheet and notes. With an audit: the full statements' } }
+  - { category: medium, name: { bg: 'Средно предприятие', en: 'Medium enterprise' }, limits: { assets: '25000000', netSales: '50000000', staff: 250, passes: 2 }, auditAlways: true, prepares: { bg: 'Пълен отчет с паричен поток, собствен капитал, приложение и доклад за дейността', en: 'Full set with cash flow, equity, notes and activity report' }, publishes: { bg: 'Всичко, с одиторския доклад и данните за разпределение на печалбата', en: 'Everything, with the audit report and the distribution of the profit' } }
+  - { category: large, name: { bg: 'Голямо предприятие', en: 'Large enterprise' }, auditAlways: true, prepares: { bg: 'Пълен отчет с паричен поток, собствен капитал, приложение и доклад за дейността', en: 'Full set with cash flow, equity, notes and activity report' }, publishes: { bg: 'Всичко, с одиторския доклад и данните за разпределение на печалбата', en: 'Everything, with the audit report and the distribution of the profit' } }
+simplified: { entityKind: sole_trader, netSales: '130000', prepares: { bg: 'Само отчет за приходите и разходите', en: 'Profit and loss account only' }, publishes: { bg: 'Нищо', en: 'Nothing' } }
+audit:
+  category: small
+  small: { assets: '2050000', netSales: '4100000', staff: 50, passes: 2 }
+  publicBenefitKind: association
+  publicBenefit: { assets: '510000', netSales: '1020000', financing: '510000', passes: 1 } # netSales: all income of the year
+  requiredText: { bg: 'Отчетът подлежи на задължителен одит. Изберете одитор до края на годината.', en: 'The statements need a compulsory audit. Choose the auditor before the end of the year.' }
+  notRequiredText: { bg: 'По въведените данни отчетът не подлежи на задължителен одит.', en: 'By the data entered, the statements need no compulsory audit.' }
+  legalRef: 'ЗСч чл. 37'

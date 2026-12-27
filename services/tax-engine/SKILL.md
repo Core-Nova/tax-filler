@@ -52,7 +52,8 @@ rules/        domain module, used by services: RulePacks (loading, caches, start
               (the calculator of a jurisdiction), the interview engine (Questions: RulePack and Conditions;
               Interview; Documents), LocalTextJson, DeadlinePack (DeadlineModel, DeadlineChecks), DeadlineCalendar, HolidayCalendar,
               ObligationPack (ObligationModel, ObligationChecks, ObligationEvaluator, ObligationDates), CarryOverMap, PaymentPack, PackYaml,
-              PlainText; rules/vat (TX10), rules/payroll (TX11)
+              PlainText; rules/vat (TX10), rules/payroll (TX11), rules/corporate (TX13), rules/advancetax (TX23), and what the
+              last two share: RuleBook (checks and notes of a pack file) and DueDates (dates of a deadline rule)
 ```
 
 `ArchitectureTest` enforces the layer rules (libs/testing), that the root package holds only the application class and
@@ -81,6 +82,9 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
                        # vat-postings.yaml beside it; see "VAT of a month"
   payroll.yaml         # optional (TX11): payroll of a month, with payroll-tables, payroll-codes, payroll-calendar,
                        # payroll-declarations and payroll-findings.yaml beside it; see "Payroll of a month"
+  corporate.yaml       # optional (TX13): company tax, with corporate-adjustments, -assets, -advances, -expense-tax, -withholding,
+                       # -size and -findings.yaml beside it; see "Company tax of a year"
+  advance-tax.yaml     # optional (TX23): a person's quarterly advance tax; see "Advance tax of a person"
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # texts (LocalText, the pack's languages) of issues, missing details and steps
@@ -265,6 +269,7 @@ legalRef, penalty, verify }`; `serviceKeys` and `entityKinds` come from the `obl
 multi_choice, date), text, help, options, askWhen, optional, amounts }`. `POST /v1/{country}/{year}/obligations` body
   `{ asOf, answers }` -> `{ annualReturn { status: required | undecided | not_found, text }, obligations, undecided, hints }`;
   each obligation has what to do, `reasons`, `dates` and `next` (statutory and effective), `needsDate`, documents, amounts,
+  (`certain: false` while an open question decides one; those the answers rule out are left out),
   the fine for missing the next date (`PenaltyRange.amountOn`: the day after it, for a sole trader or a person) and
   `support`. All rules are in `obligations.yaml`; `ObligationEvaluator` applies them in three values, so an answer that is
   missing makes an obligation `undecided` and never absent. **No answer says that no return is needed**: `not_found` says
@@ -369,6 +374,45 @@ them, and `PayrollPackCheck` compares the files at start. **2026 has two halves*
   `payroll_entry_invalid`; 404 `payroll_not_defined`; 413 `payroll_input_too_large` (5 000 entries).
 - Tests: `engine/payroll/*`; the NRA's own example (fiche IV.I.5) is in `DeclarationsTest`, the hand-computed months in
   `src/test/resources/golden-payroll/BG/2026/month.yaml`.
+
+## Company tax of a year (TX13)
+
+Law: `skills/tax-law/bg/corporate-tax-and-accounts/SKILL.md`. Stateless: the caller stores the client's figures and registers, sends one
+year and holds the feature flag. `corporate*.yaml` hold every rate, limit, code, form row and text; `rules/corporate` only applies them
+and `CorporatePackCheck` compares the files at start.
+
+| Endpoint (`/v1/{country}/{year}/corporate/...`) | Gives                                                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET layout`                                    | entity kinds, adjustments, asset categories, donations, expense and payment kinds, sizes |
+| `POST return/compute`                           | the working paper from the accounting result to what is owed, with registers and terms   |
+| `POST advances/compute`                         | who makes instalments, how much, until when, and whether the forecast still holds        |
+| `POST withholding/compute`                      | tax on dividends and foreign income by payment and quarter                               |
+| `POST size/compute`                             | size category by the rule of two years, what is prepared and published, the audit test   |
+
+- **No file for the NRA**: `fileAvailable` is always false and `fileNote` says so, as for payroll.
+- **Computed, never entered**: depreciation, donations above the limits, the increase for thin capitalisation, deducted losses. Every
+  other adjustment is entered with a code and a direction of `corporate-adjustments.yaml`.
+- **Key a line by `key`, not by its row.** Rows and codes are those of the form for 2024; the form for 2026 is not published.
+- **What the pack lacks comes from the caller or is a finding**: the legal interest rate (`yearlyInterestPercent`), treaty rates
+  (`treatyPercent`, only with `residenceProof`), net sales of two years ago, enforceable debts, the choice of part IX.
+- The files are for one tax year (`taxYear` in `corporate.yaml` and `advance-tax.yaml`, checked at start): a pack that extends this one
+  brings its own. From 2027 the loss limit, the rate for personal use, the voucher limit and the asset threshold differ.
+- 400 `corporate_code_unknown`, `corporate_value_invalid`, `corporate_adjustment_direction`, `corporate_use_method`,
+  `corporate_years_invalid`; 404 `corporate_not_defined`; 413 `corporate_input_too_large` (5 000 entries in one list).
+- Tests: `engine/corporate/*`; returns computed by hand in `src/test/resources/golden-corporate/BG/2026/returns.yaml`.
+
+## Advance tax of a person (TX23)
+
+Law: `skills/tax-law/bg/filing-obligations-by-person/SKILL.md`, section 2.2 (row Q2). `POST /v1/{country}/{year}/advance-tax/compute`,
+flag `portal.advance_tax` for the caller's `sub` (off: 404 `not_found`), stateless. Quarters of the year so far -> per quarter the income
+by kind with statutory expenses, contributions, tax, what is left to pay, the date (rule `advance_tax_quarterly`), the cells of form
+4001 as data and the sums of the year.
+
+- **Each quarter is computed on its own** (ЗДДФЛ чл. 43, ал. 1 and 3); `yearToDate` only adds the quarters up. The fourth has none.
+- Income a payer withheld from is listed and not taxed again. Sole traders and farmers taxed like them follow `corporate/advances`.
+- Not asked and not applied: the higher limit for people with reduced working capacity (health data) and the reliefs for children.
+- 400 `advance_tax_input_invalid`, `advance_tax_kind_unknown`; 404 `advance_tax_not_defined`. Tests: `engine/advancetax/*`,
+  `src/test/resources/golden-advance-tax/BG/2026/quarters.yaml`.
 
 ## Computation code
 

@@ -46,6 +46,52 @@ class ObligationEvaluatorTest {
         assertThat(result.applies.first { it.obligation.key == "annual_return" }.reasons).hasSize(1)
     }
 
+    private fun documents(
+        answers: Map<String, Any?>,
+        key: String = "annual_return",
+    ) = ObligationFixtures
+        .evaluate(ObligationFixtures.filled(answers))
+        .applies
+        .first { it.obligation.key == key }
+        .documents
+        .also { all -> assertThat(all).allMatch { it.certain } }
+        .map { it.type }
+
+    @Test
+    fun `the documents are those of the answers`() {
+        assertThat(documents(mapOf("rent" to listOf("to_people")))).containsExactly("rental_contract")
+        assertThat(documents(mapOf("rent" to listOf("to_companies"))))
+            .containsExactly("sb_45_5", "smetka_izplateni_sumi", "rental_contract")
+        assertThat(documents(mapOf("sold" to listOf("other_investments")))).containsExactly("broker_statement")
+        assertThat(documents(mapOf("sold" to listOf("property", "new_vehicle"), "property_exempt" to "yes"))).isEmpty()
+        assertThat(documents(mapOf("work" to listOf("sole_trader")), "annual_return_trader")).containsExactly("financial_statements")
+        assertThat(
+            documents(mapOf("resident" to "no", "bg_income" to listOf("work"), "work" to listOf("employed")), "annual_return_nonresident"),
+        ).containsExactly("sb_45_1", "tax_residence_certificate")
+    }
+
+    @Test
+    fun `a document an open question decides is kept as not certain`() {
+        val applied =
+            ObligationFixtures.evaluate(
+                mapOf(
+                    "resident" to "yes",
+                    "work" to listOf("employed"),
+                    "relief_missed" to "yes",
+                    "rent" to emptyList<String>(),
+                ),
+            )
+        val documents =
+            applied.applies
+                .first { it.obligation.key == "annual_return" }
+                .documents
+                .associate { it.type to it.certain }
+        assertThat(
+            documents,
+        ).containsEntry("sb_45_1", true).containsEntry("broker_statement", false).containsEntry("foreign_tax_proof", false)
+        assertThat(documents).doesNotContainKeys("rental_contract", "smetka_izplateni_sumi")
+    }
+
     @Test
     fun `an optional date left out means no, a required one keeps the question open`() {
         val answers = ObligationFixtures.filled(mapOf("work" to listOf("freelance")))
@@ -58,6 +104,13 @@ class ObligationEvaluatorTest {
         broken("question: loans, any: ['yes']", "question: loans, any: [maybe]", "loans has no answer")
         broken("deadlines: [income_report_art73]", "deadlines: [no_such_rule]", "unknown deadline")
         broken("documents: [bulstat_card]", "documents: [no_such_document]", "unknown document")
+        broken(
+            "type: rental_contract, when: [{ question: rent, any: [to_people,",
+            "type: rental_contract, when: [{ question: rent, any: [cats,",
+            "rent has no answer",
+        )
+        broken("type: loan_agreement, when: [{ question: loans,", "type: loan_agreement, when: [{ question: no_such,", "unknown question")
+        broken("      - tax_residence_certificate\n", "      - no_such_document\n", "unknown document")
         broken("alongside: annual_return\n", "alongside: no_such\n", "alongside names an earlier")
         broken("en: 'You own a vehicle.'", "en: 'You own a vehicle of 5000 EUR.'", "obligations.yaml")
     }

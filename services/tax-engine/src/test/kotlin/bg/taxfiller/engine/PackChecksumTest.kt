@@ -47,6 +47,16 @@ class PackChecksumTest {
     fun `the checksum of the shipped 2026 pack is stable and covers every pack file`() {
         val expected =
             listOf(
+                // TX23: advance tax of a person; TX13: company tax of a year
+                "advance-tax.yaml",
+                "corporate-adjustments.yaml",
+                "corporate-advances.yaml",
+                "corporate-assets.yaml",
+                "corporate-expense-tax.yaml",
+                "corporate-findings.yaml",
+                "corporate-size.yaml",
+                "corporate-withholding.yaml",
+                "corporate.yaml",
                 "deadlines.yaml",
                 // CY10: the details schema
                 "details.yaml",

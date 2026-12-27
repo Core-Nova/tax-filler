@@ -1,0 +1,79 @@
+# Cash payment order (разходен касов ордер): money paid out of the cash desk. Often filled in by hand, which the
+# scanner does not read. Anchors are the labels such papers usually print; the geometry is the synthetic layout of
+# docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: cash_payment_order
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "РАЗХОДЕН КАСОВ ОРДЕР"
+    - "Да се брои на"
+  negative_phrases:
+    - "ПРИХОДЕН КАСОВ ОРДЕР"
+    - "ПЛАТЕЖНО НАРЕЖДАНЕ"
+    - "ФИСКАЛЕН БОН"
+  anchors:
+    - { text: "Фирма", zone: top }
+    - { text: "Сума с цифри", zone: middle }
+    - { text: "Касиер", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "РАЗХОДЕН КАСОВ ОРДЕР"
+    region: right_of
+    pattern: '\d{1,8}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "РАЗХОДЕН КАСОВ ОРДЕР"
+    region: right_of
+    type: date
+    required: true
+  issuer_name:
+    anchor: "Фирма"
+    region: right_of
+    type: text
+    required: true
+  issuer_eik:
+    anchor: "ЕИК на фирмата"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  paid_to:
+    anchor: "Да се брои на"
+    region: right_of
+    type: text
+    required: true
+  amount:
+    anchor: "Сума с цифри"
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: ["Валута", "Banyta"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  reason:
+    anchor: "Основание"
+    region: right_of
+    type: text
+
+checks:
+  - name: amount_is_positive
+    expr: "amount > 0"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

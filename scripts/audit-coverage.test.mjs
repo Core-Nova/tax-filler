@@ -110,6 +110,12 @@ export const NO_PERMISSION = {
   'tax-engine POST /v1/{}/{}/payroll/compute': STATELESS,
   'tax-engine POST /v1/{}/{}/payroll/civil-contracts/compute': STATELESS,
   'tax-engine POST /v1/{}/{}/payroll/declarations': STATELESS,
+  'tax-engine GET /v1/{}/{}/corporate/layout': RULE_PACK,
+  'tax-engine POST /v1/{}/{}/corporate/return/compute': STATELESS,
+  'tax-engine POST /v1/{}/{}/corporate/advances/compute': STATELESS,
+  'tax-engine POST /v1/{}/{}/corporate/withholding/compute': STATELESS,
+  'tax-engine POST /v1/{}/{}/corporate/size/compute': STATELESS,
+  'tax-engine POST /v1/{}/{}/advance-tax/compute': STATELESS,
   // AF58: also a person's route (@DecidedInService document.read, decided and recorded in RequiredDocumentsService)
   'filing-service GET /v1/cases/{}/documents/required':
     "work-service (scope documents:required) reads which documents a firm's client's return needs (document types, counts and the pack's texts; no answers, no amounts), only for a case she opened for that firm under her grant; any other case is 403",

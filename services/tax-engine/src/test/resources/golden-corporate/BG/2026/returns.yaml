@@ -1,0 +1,221 @@
+# Yearly company tax computed by hand (TX13). `lines`: working paper lines by key (a key that repeats is summed), `summary`: the result.
+- name: a company with adjustments, a tax plan, donations, losses, instalments and tax on expenses
+  input:
+    entityKind: company
+    statements: { income: '500000.00', expenses: '380000.00', netSales: '490000.00' }
+    adjustments:
+      - { code: FINES, direction: INCREASE, amount: '1000.00' }
+      - { code: UNPAID_INCOME, direction: INCREASE, amount: '4000.00' }
+      - { code: UNPAID_INCOME, direction: DECREASE, amount: '1500.00' }
+    openDifferences: [{ code: UNPAID_INCOME, amount: '2000.00' }]
+    depreciation:
+      accounting: '10000.00'
+      assets:
+        - { ref: a, category: II, taxValue: '20000.00', accumulated: '6000.00' } # 30% = 6000
+        - { ref: b, category: IV, taxValue: '3000.00', months: 6 } # 50% x 6/12 = 750
+        - {
+            ref: c,
+            category: V,
+            option: electric,
+            acquiredOn: '2026-03-10',
+            taxValue: '40000.00',
+            months: 9,
+          } # 50% x 9/12 = 15000
+    donations: [{ kind: listed, amount: '15000.00' }] # at most 10% of 120000
+    losses:
+      - { year: 2023, amount: '20000.00', used: '5000.00' }
+      - { year: 2021, amount: '3000.00' }
+      - { year: 2020, amount: '8000.00' } # the sixth year
+    expenseTax:
+      representative: '2000.00'
+      social:
+        - { kind: insurance, amount: '1000.00', personMonths: 20 } # 1000 - 613.60 = 386.40
+        - { kind: food_vouchers, amount: '2454.24', personMonths: 24 } # exactly the free limit
+      personalUse: [
+          { kind: vehicle, cost: '5000.00', method: UNITS, privateUnits: 3000, totalUnits: 12000 },
+        ] # 1250 x 3%
+      publicDebts: false
+      taxedByCompany: true
+    advances: { kind: QUARTERLY, declared: '6000.00', paid: '6000.00' }
+  summary:
+    {
+      accountingResult: '120000.00',
+      increases: '18000.00',
+      decreases: '41250.00',
+      taxResult: '96750.00',
+      taxProfit: '96750.00',
+      taxLoss: '0.00',
+      lossUsed: '18000.00',
+      tax: '9675.00',
+      annualTax: '9675.00',
+      advancesPaid: '6000.00',
+      toPay: '3675.00',
+      overpaid: '0.00',
+      expenseTax: '276.14',
+      interest: '0.00',
+      totalDue: '3951.14',
+    }
+  lines:
+    {
+      INCOME: '500000.00',
+      NET_SALES: '490000.00',
+      EXPENSES: '380000.00',
+      ACCOUNTING_PROFIT: '120000.00',
+      BASE_PROFIT: '120000.00',
+      FINES: '1000.00',
+      UNPAID_INCOME: '5500.00',
+      DEPRECIATION: '31750.00',
+      DONATIONS: '3000.00',
+      LOSS: '18000.00',
+      INCREASES: '18000.00',
+      DECREASES: '41250.00',
+      TAX_PROFIT: '96750.00',
+      TAX: '9675.00',
+      ANNUAL_TAX: '9675.00',
+      ADVANCES_PAID: '6000.00',
+      TO_PAY: '3675.00',
+      REPRESENTATIVE: '200.00',
+      insurance: '38.64',
+      food_vouchers: '0.00',
+      vehicle: '37.50',
+      EXPENSE_TAX: '276.14',
+      TOTAL_DUE: '3951.14',
+    }
+  findings: [corporate.donation_not_recognised, corporate.loss_expired]
+- name: tax on expenses is owed with a loss too
+  input:
+    entityKind: company
+    statements: { income: '10000.00', expenses: '15000.00' }
+    expenseTax: { representative: '500.00' }
+    losses: [{ year: 2025, amount: '100.00' }]
+  summary:
+    {
+      accountingResult: '-5000.00',
+      increases: '0.00',
+      decreases: '0.00',
+      taxResult: '-5000.00',
+      taxProfit: '0.00',
+      taxLoss: '5000.00',
+      lossUsed: '0.00',
+      tax: '0.00',
+      annualTax: '0.00',
+      advancesPaid: '0.00',
+      toPay: '0.00',
+      overpaid: '0.00',
+      expenseTax: '50.00',
+      interest: '0.00',
+      totalDue: '50.00',
+    }
+  lines:
+    {
+      INCOME: '10000.00',
+      EXPENSES: '15000.00',
+      ACCOUNTING_LOSS: '5000.00',
+      BASE_LOSS: '5000.00',
+      INCREASES: '0.00',
+      DECREASES: '0.00',
+      TAX_LOSS: '5000.00',
+      TAX: '0.00',
+      ANNUAL_TAX: '0.00',
+      ADVANCES_PAID: '0.00',
+      TO_PAY: '0.00',
+      REPRESENTATIVE: '50.00',
+      EXPENSE_TAX: '50.00',
+      TOTAL_DUE: '50.00',
+    }
+  findings: []
+- name: a sole trader pays 15 percent, and exempt income and its expenses are left out
+  input:
+    entityKind: sole_trader
+    statements:
+      {
+        income: '50000.00',
+        expenses: '30000.00',
+        separateIncome: '3000.00',
+        separateExpenses: '1000.00',
+      }
+  summary:
+    {
+      accountingResult: '20000.00',
+      increases: '0.00',
+      decreases: '0.00',
+      taxResult: '18000.00',
+      taxProfit: '18000.00',
+      taxLoss: '0.00',
+      lossUsed: '0.00',
+      tax: '2700.00',
+      annualTax: '2700.00',
+      advancesPaid: '0.00',
+      toPay: '2700.00',
+      overpaid: '0.00',
+      expenseTax: '0.00',
+      interest: '0.00',
+      totalDue: '2700.00',
+    }
+  lines:
+    {
+      INCOME: '50000.00',
+      EXPENSES: '30000.00',
+      ACCOUNTING_PROFIT: '20000.00',
+      SEPARATE_INCOME: '3000.00',
+      SEPARATE_EXPENSES: '1000.00',
+      BASE_PROFIT: '18000.00',
+      INCREASES: '0.00',
+      DECREASES: '0.00',
+      TAX_PROFIT: '18000.00',
+      TAX: '2700.00',
+      ANNUAL_TAX: '2700.00',
+      ADVANCES_PAID: '0.00',
+      TO_PAY: '2700.00',
+      TOTAL_DUE: '2700.00',
+    }
+  findings: [corporate.advances_missing]
+- name: interest above 75 percent of the result before interest, with a low forecast of monthly instalments
+  input:
+    entityKind: company
+    statements: { income: '1300000.00', expenses: '1330000.00' }
+    interest: { expense: '45000.00', income: '5000.00' } # 40000 - 0.75 x 10000 = 32500
+    adjustments: [{ code: NOT_RELATED, direction: INCREASE, amount: '1617500.00' }] # tax profit 1620000
+    advances: {
+        kind: MONTHLY,
+        declared: '120000.00',
+        paid: '165000.00',
+        yearlyInterestPercent: '10',
+      } # base 162000 - 150000, 260 days
+  summary:
+    {
+      accountingResult: '-30000.00',
+      increases: '1650000.00',
+      decreases: '0.00',
+      taxResult: '1620000.00',
+      taxProfit: '1620000.00',
+      taxLoss: '0.00',
+      lossUsed: '0.00',
+      tax: '162000.00',
+      annualTax: '162000.00',
+      advancesPaid: '165000.00',
+      toPay: '0.00',
+      overpaid: '3000.00',
+      expenseTax: '0.00',
+      interest: '866.67',
+      totalDue: '866.67',
+    }
+  lines:
+    {
+      INCOME: '1300000.00',
+      EXPENSES: '1330000.00',
+      ACCOUNTING_LOSS: '30000.00',
+      BASE_LOSS: '30000.00',
+      NOT_RELATED: '1617500.00',
+      THIN_CAPITALISATION: '32500.00',
+      INCREASES: '1650000.00',
+      DECREASES: '0.00',
+      TAX_PROFIT: '1620000.00',
+      TAX: '162000.00',
+      ANNUAL_TAX: '162000.00',
+      ADVANCES_PAID: '165000.00',
+      OVERPAID: '3000.00',
+      INTEREST: '866.67',
+      TOTAL_DUE: '866.67',
+    }
+  findings: [corporate.thin_cap_unproven]

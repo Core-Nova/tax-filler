@@ -1,0 +1,25 @@
+# Working calendar of 2026 (TX11): the days off besides Saturdays and Sundays. A working day is any other day.
+# `substitute`: the day off that КТ чл. 154, ал. 2 gives for a holiday on a weekend (not for Easter).
+# `verify`: declared by the Council of Ministers (ал. 3); its final text in the gazette was not read.
+# 1 November is a day off for schools only and is not here.
+schemaVersion: 1
+legalRef: КТ чл. 154
+daysOff:
+  - { date: '2026-01-01', name: { bg: 'Нова година', en: 'New Year' } }
+  - { date: '2026-01-02', name: { bg: 'Неприсъствен ден, обявен от Министерския съвет', en: 'Day off declared by the Council of Ministers' }, verify: true }
+  - { date: '2026-03-03', name: { bg: 'Ден на Освобождението', en: 'Liberation Day' } }
+  - { date: '2026-04-10', name: { bg: 'Велики петък', en: 'Good Friday' } }
+  - { date: '2026-04-11', name: { bg: 'Велика събота', en: 'Holy Saturday' } }
+  - { date: '2026-04-12', name: { bg: 'Великден', en: 'Easter Sunday' } }
+  - { date: '2026-04-13', name: { bg: 'Великден, понеделник', en: 'Easter Monday' } }
+  - { date: '2026-05-01', name: { bg: 'Ден на труда', en: 'Labour Day' } }
+  - { date: '2026-05-06', name: { bg: 'Гергьовден', en: 'Saint George Day' } }
+  - { date: '2026-05-24', name: { bg: 'Ден на светите братя Кирил и Методий', en: 'Saints Cyril and Methodius Day' } }
+  - { date: '2026-05-25', name: { bg: 'Почивен ден за 24 май', en: 'Day off for 24 May' }, substitute: true }
+  - { date: '2026-09-06', name: { bg: 'Ден на Съединението', en: 'Unification Day' } }
+  - { date: '2026-09-07', name: { bg: 'Почивен ден за 6 септември', en: 'Day off for 6 September' }, substitute: true }
+  - { date: '2026-09-22', name: { bg: 'Ден на Независимостта', en: 'Independence Day' } }
+  - { date: '2026-12-24', name: { bg: 'Бъдни вечер', en: 'Christmas Eve' } }
+  - { date: '2026-12-25', name: { bg: 'Рождество Христово', en: 'Christmas Day' } }
+  - { date: '2026-12-26', name: { bg: 'Рождество Христово, втори ден', en: 'Second day of Christmas' } }
+  - { date: '2026-12-28', name: { bg: 'Почивен ден за 26 декември', en: 'Day off for 26 December' }, substitute: true }

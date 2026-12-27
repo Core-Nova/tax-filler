@@ -1,0 +1,94 @@
+# Civil contract with an individual (граждански договор): parties, subject, fee and term. There is no official form.
+# Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: civil_contract
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ГРАЖДАНСКИ ДОГОВОР"
+    - "ВЪЗЛОЖИТЕЛ"
+  negative_phrases:
+    - "ТРУДОВ ДОГОВОР"
+    - "ДОПЪЛНИТЕЛНО СПОРАЗУМЕНИЕ"
+    - "ПРЕКРАТЯВАМ"
+    - "ДОГОВОР ЗА НАЕМ"
+  anchors:
+    - { text: "ИЗПЪЛНИТЕЛ", zone: top }
+    - { text: "Предмет на договора", zone: top }
+    - { text: "Възнаграждение", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "ГРАЖДАНСКИ ДОГОВОР"
+    region: right_of
+    pattern: '\d{1,6}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  doc_date:
+    anchor: "ГРАЖДАНСКИ ДОГОВОР"
+    region: right_of
+    type: date
+  issuer_name:
+    anchor: "ВЪЗЛОЖИТЕЛ"
+    region: right_of
+    type: text
+    required: true
+  issuer_eik:
+    anchor: "ЕИК на възложителя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  person_name:
+    anchor: "ИЗПЪЛНИТЕЛ"
+    region: right_of
+    type: text
+    required: true
+  person_id:
+    anchor: "ЕГН на изпълнителя"
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  subject:
+    anchor: "Предмет на договора"
+    region: right_of
+    type: text
+    required: true
+  fee:
+    anchor: "Възнаграждение"
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: "Възнаграждение"
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  term_to:
+    anchor: "Срок за изпълнение до"
+    region: right_of
+    type: date
+
+checks:
+  - name: fee_is_positive
+    expr: "fee > 0"
+    tolerance: 0
+    on_fail: flag
+  - name: term_after_signing
+    expr: "term_to >= doc_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

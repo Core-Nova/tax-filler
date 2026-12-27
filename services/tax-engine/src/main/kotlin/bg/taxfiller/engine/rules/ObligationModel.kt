@@ -1,6 +1,7 @@
 package bg.taxfiller.engine.rules
 
 import bg.taxfiller.jurisdiction.LocalText
+import com.fasterxml.jackson.annotation.JsonCreator
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -68,6 +69,24 @@ data class ObligationSupport(
 )
 
 /**
+ * A document to have at hand, by its type: for everyone when [when] is empty, else when all of it holds. Written as the plain type or
+ * as `{ type, when }`; a condition an open question decides keeps the document, marked as not certain.
+ */
+data class ObligationDocument
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    constructor(
+        val type: String,
+        val `when`: List<AnswerCondition> = emptyList(),
+    ) {
+        /** The short form. */
+        companion object {
+            @JvmStatic
+            @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+            fun always(type: String): ObligationDocument = ObligationDocument(type)
+        }
+    }
+
+/**
  * Something a person may owe (`obligations`): reasons in [because] (one is enough), unless all of [unless] hold; a choice
  * and not a duty when [optional] or all of [optionalWhen] hold; only together with [alongside]. Dates come from the
  * [deadlines] of `deadlines.yaml` cut by the date questions [from] and [until], from an [event] or from the correction
@@ -93,7 +112,7 @@ data class PersonObligation(
     val correctionOf: String? = null,
     val legalRef: String,
     val note: LocalText? = null,
-    val documents: List<String> = emptyList(),
+    val documents: List<ObligationDocument> = emptyList(),
     val amounts: List<String> = emptyList(),
     val penalty: String? = null,
     val support: ObligationSupport? = null,

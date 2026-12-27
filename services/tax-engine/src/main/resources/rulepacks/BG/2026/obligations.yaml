@@ -28,7 +28,9 @@
 #   event       a term of `events` in deadlines.yaml from the date question `date`
 #   correctionOf  the last day of the correction window of that return
 #   note        what a person must know besides
-#   documents   document types (documents.yaml, or `documents` below for those the product has no type for yet)
+#   documents   document types (documents.yaml, or `documents` below for those the product has no type for yet): a plain type is for
+#               everyone, `{ type, when: [conditions] }` only when all of the conditions hold; while an open question decides it,
+#               the document stays in the answer with `certain: false`
 #   amounts     keys of `amounts`; penalty: only when it is not the one of its deadline
 #   support     what the product does today (skill, section 5): yes, partly or no; left out: `unsupported`
 #   verify      true = not checked against the primary source; the mark of a deadline adds to it
@@ -351,6 +353,16 @@ groups:
     any:
       - [{ question: work, any: [sole_trader] }]
       - [{ question: farmer_type, any: [as_trader] }]
+  # paid by a company or a self-insured payer, who gives a slip or a certificate (ЗДДФЛ чл. 45, ал. 4 and 5)
+  - key: paid_by_company
+    any:
+      - [{ question: work, any: [civil_contract, freelance] }]
+      - [{ question: farmer_type, any: [registered, not_registered] }]
+      - [{ question: rent, any: [to_companies] }]
+  - key: income_from_abroad
+    any:
+      - [{ question: work, any: [abroad] }]
+      - [{ question: foreign, any: [dividends] }]
   - key: patent_activity
     any:
       - [{ question: work, any: [patent] }]
@@ -418,7 +430,16 @@ obligations:
     deadlines: [annual_personal_return]
     legalRef: 'ЗДДФЛ чл. 50, 52 и чл. 53, ал. 1'
     note: { bg: 'Ако се осигурявате сами, подавате само електронно.', en: 'If you are self-insured, you file only electronically.' }
-    documents: [sb_45_1, sb_45_5, smetka_izplateni_sumi, sb_45_7, rental_contract, notary_deed, broker_statement, foreign_tax_proof, loan_agreement]
+    # not here: the certificate for other sources (sb_45_7), because no question of the profile asks about such income
+    documents:
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
+      - { type: smetka_izplateni_sumi, when: [{ group: paid_by_company }] }
+      - { type: rental_contract, when: [{ question: rent, any: [to_people, to_companies] }] }
+      - { type: notary_deed, when: [{ question: sold, any: [property] }, { question: property_exempt, any: ['no'] }] }
+      - { type: broker_statement, when: [{ question: sold, any: [listed, other_investments] }] }
+      - { type: foreign_tax_proof, when: [{ group: income_from_abroad }] }
+      - { type: loan_agreement, when: [{ question: loans, any: ['yes'] }] }
     support: { level: partly, note: { bg: 'Още не попълваме частите за заеми и за доход с патентен данък.', en: 'We do not yet fill in the parts for loans and for income on patent tax.' } }
     verify: false
   - key: annual_return_trader
@@ -435,7 +456,10 @@ obligations:
     deadlines: [annual_return_sole_trader]
     legalRef: 'ЗДДФЛ чл. 28, 29а, 51 и чл. 53, ал. 1'
     note: { bg: 'Подава се от 1 март, само електронно.', en: 'It is filed from 1 March, only electronically.' }
-    documents: [financial_statements, sb_45_1, sb_45_5]
+    documents:
+      - financial_statements
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
     verify: false
   - key: annual_return_nonresident
     code: A1
@@ -448,7 +472,10 @@ obligations:
         text: { bg: 'Живеете в чужбина, но сте имали доход от работа в България.', en: 'You live abroad but had income from work in Bulgaria.' }
     deadlines: [annual_personal_return]
     legalRef: 'ЗДДФЛ чл. 50, ал. 2 и чл. 53, ал. 1'
-    documents: [sb_45_1, sb_45_5, tax_residence_certificate]
+    documents:
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
+      - tax_residence_certificate
     verify: false
   - key: early_filing_discount
     code: A1

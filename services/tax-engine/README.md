@@ -12,7 +12,9 @@ Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed
 and pays, from a short profile, BG/2026 only, behind flag `portal.obligations`), the optional `payment.yaml` (AF60: how the year's tax is paid, served by `GET /v1/{country}/{year}/payment`, BG/2026 only,
 every value `[verify]`), the optional `vat*.yaml` (TX10: the VAT return, ledgers and files of a month, BG/2026, see
 [SKILL.md](SKILL.md#vat-of-a-month-tx10)), the optional `payroll*.yaml` (TX11: pay, civil contracts and declarations 1 and 6
-of a month, BG/2026, see [SKILL.md](SKILL.md#payroll-of-a-month-tx11)), and `templates/`, document-service's scanner templates, CY13:
+of a month, BG/2026, see [SKILL.md](SKILL.md#payroll-of-a-month-tx11)), the optional `corporate*.yaml` (TX13: company tax of the year,
+BG/2026, see [SKILL.md](SKILL.md#company-tax-of-a-year-tx13)), the optional `advance-tax.yaml` (TX23: a person's quarterly advance tax,
+BG/2026, flag `portal.advance_tax`, see [SKILL.md](SKILL.md#advance-tax-of-a-person-tx23)), and `templates/`, document-service's scanner templates, CY13:
 pack files tax-engine does not read, see [document-service](../document-service/README.md#templates-from-the-rule-packs));
 formats are
 in the [questions contract](../../contracts/questions/README.md) and the

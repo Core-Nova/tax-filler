@@ -96,6 +96,6 @@ class PayrollRates(
 
     /** How a percentage is written: no zeros at the end. */
     companion object {
-        fun percentText(percent: BigDecimal): String = if (percent.signum() == 0) "0" else percent.stripTrailingZeros().toPlainString()
+        fun percentText(percent: BigDecimal): String = Amounts.percentText(percent)
     }
 }

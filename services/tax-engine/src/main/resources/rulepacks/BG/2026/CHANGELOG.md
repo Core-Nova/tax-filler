@@ -8,6 +8,22 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2026.5.0
+
+- TX13 (company tax of the year), a minor version: new optional files only. `corporate.yaml` (entity kinds and rates, losses,
+  donations, interest, lines of the working paper), `corporate-adjustments.yaml` (20 tax adjustments by code),
+  `corporate-assets.yaml` (tax depreciation, categories I to VII), `corporate-advances.yaml` (who makes instalments and the
+  interest for a low forecast), `corporate-expense-tax.yaml`, `corporate-withholding.yaml` (dividends and foreign income),
+  `corporate-size.yaml` (size categories and the audit test) and `corporate-findings.yaml`. Source:
+  skills/tax-law/bg/corporate-tax-and-accounts/SKILL.md. `verify`: rows and codes (of the form for 2024), the 357.90 asset
+  threshold, the audit limits for 2026, four adjustments or lines marked in the files.
+- TX23 (quarterly advance tax of a person, form 4001 as data): `advance-tax.yaml` (new, optional). `verify`: rounding, the order in
+  which contributions reduce income from work and from rent, the place of the amounts on the form.
+- `obligations.yaml`: a document of an obligation may have a condition (`{ type, when }`). The three yearly returns list a document only
+  when the answers call for it; an open question keeps it with `certain: false`. The certificate for income from other sources
+  (`sb_45_7`) is no longer listed there: no question of the profile asks about such income. New groups `paid_by_company` and
+  `income_from_abroad`. No number, date, form row or golden result of form 2001 changed.
+
 ## 2026.4.0
 
 - TX06 to TX08 (more documents are read), a minor version: new optional data only. `templates/`: 39 new layouts for 36

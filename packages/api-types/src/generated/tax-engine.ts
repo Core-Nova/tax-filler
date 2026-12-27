@@ -419,6 +419,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/corporate/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entity kinds, adjustments, asset categories and the other lists of company tax (TX13)
+         * @description The content of the pack's `corporate*.yaml` a screen offers: what may be entered, with its rate, limit, explanation and article.
+         *     An adjustment with an empty `enter` is computed. 404 `corporate_not_defined` for a pack without company tax.
+         */
+        get: operations["getCorporateLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/corporate/return/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The yearly company tax as a working paper, from the accounting result to what is owed (TX13)
+         * @description Stateless; the request needs no name or identifier. `workingPaper` has every line with its source figure, rule, article and
+         *     `verify`. Depreciation, donations, thin capitalisation and losses are computed; other adjustments are entered by code. A return
+         *     with blocking findings is still computed (200, `result.blocked: true`). **No file for the tax authority is made**: the
+         *     specification of its format is not in the product, so `fileAvailable` is always false and `fileNote` says so.
+         *     400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`,
+         *     400 `corporate_adjustment_direction` (computed, or not in this direction), `corporate_use_method`; 413 `corporate_input_too_large`.
+         */
+        post: operations["computeCorporateReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/corporate/advances/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Who makes advance instalments, how much and until when, and whether the forecast still holds (TX13)
+         * @description `result.kind` is null when the net sales of two years ago are missing. With `expectedProfit` the answer says whether interest for a
+         *     low forecast would be owed and until when a change is filed.
+         *     400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`.
+         */
+        post: operations["computeCorporateAdvances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/corporate/withholding/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tax on dividends and on income of foreign persons, by quarter (TX13)
+         * @description `date` is that of the decision for a dividend and of the accrual for other income; both must be in the year of the path. The pack
+         *     holds no treaty rates: `treatyPercent` comes from the caller and works only with `residenceProof` and below the usual rate.
+         *     400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`,
+         *     413 `corporate_input_too_large`.
+         */
+        post: operations["computeCorporateWithholding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/corporate/size/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Size category of an entity, what it prepares and publishes, and the audit test (TX13)
+         * @description A category changes after two years in a row, from the third: give the tax year and the two before it, or the known `category` of
+         *     the first year. 400 `corporate_years_invalid` when the years are not the tax year and those right before it;
+         *     400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`.
+         */
+        post: operations["computeCorporateSize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/advance-tax/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The advance tax a person owes for the quarters of a year, form 4001 as data (TX23)
+         * @description Behind flag `portal.advance_tax` for the caller (404 `not_found` while off). Each quarter is computed on its own: income less
+         *     statutory expenses less the own contributions of the quarter, by 10 percent; `yearToDate` adds the quarters up. The fourth
+         *     quarter has no advance tax (`NO_ADVANCE_BY_LAW`). Income a payer withheld from is listed and not taxed again. **No file is made**:
+         *     `form.fileAvailable` is always false. 400 `advance_tax_input_invalid`, `advance_tax_kind_unknown`; 404 `advance_tax_not_defined`.
+         */
+        post: operations["computeAdvanceTax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{country}/{year}/payment": {
         parameters: {
             query?: never;
@@ -1237,7 +1373,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large. */
+            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large; TX13 corporate_not_defined, corporate_code_unknown, corporate_value_invalid, corporate_adjustment_direction, corporate_use_method, corporate_years_invalid, corporate_input_too_large; TX23 advance_tax_not_defined, advance_tax_input_invalid, advance_tax_kind_unknown, not_found. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -2040,6 +2176,8 @@ export interface components {
                 title: components["schemas"]["LocalText"];
                 /** @description The product has this document type (`documents.yaml`) */
                 known: boolean;
+                /** @description False: an open question decides whether it is needed. Documents the answers rule out are not listed */
+                certain?: boolean;
             }[];
             amounts: components["schemas"]["ObligationAmountHint"][];
             penalty?: components["schemas"]["PersonObligationPenalty"] | null;
@@ -3316,6 +3454,565 @@ export interface components {
             verify: components["schemas"]["PayrollNote"][];
             notChecked: components["schemas"]["PayrollNote"][];
         };
+        /** @description An unconfirmed rule that was used, or a check that was not made */
+        RuleNote: {
+            key: string;
+            text: components["schemas"]["LocalText"];
+        };
+        /** @description One broken rule of the company tax or the advance tax (TX13, TX23). Says where, never what: `ref` is the caller's id of an entry (or a period), `field` a field of the request. No amount and no name */
+        RuleFinding: {
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            ref: string | null;
+            field: string | null;
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description A date of the deadline engine: `due` by the act, `effectiveDue` the working day it ends on (null without a holiday calendar) */
+        RuleDueDate: {
+            ruleKey: string;
+            title: components["schemas"]["LocalText"];
+            period: string;
+            /** Format: date */
+            due: string;
+            /** Format: date */
+            effectiveDue: string | null;
+            legalRef: string;
+        };
+        /** @description Income of one kind received in a quarter (TX23). `kind` is one of the pack's kinds. `payerWithholds`: the payer is an enterprise or self-insured and kept the tax, so it is no part of the person's own advance; `withheld` is what was kept */
+        AdvanceTaxIncome: {
+            kind: string;
+            amount: components["schemas"]["Money"];
+            payerWithholds?: boolean;
+            withheld?: components["schemas"]["Money"] | null;
+            ref?: string | null;
+        };
+        /** @description One quarter: its incomes, the person's own compulsory `contributions` for its months, the advance tax already `paid` for it */
+        AdvanceTaxQuarterInput: {
+            quarter: number;
+            incomes?: components["schemas"]["AdvanceTaxIncome"][];
+            contributions?: components["schemas"]["Money"] | null;
+            paid?: components["schemas"]["Money"];
+        };
+        /** @description The quarters of the year so far, each once. No name or identifier: the calculation needs none */
+        AdvanceTaxInput: {
+            quarters: components["schemas"]["AdvanceTaxQuarterInput"][];
+        };
+        /** @description One income less its statutory expenses */
+        AdvanceTaxLine: {
+            kind: string;
+            name: components["schemas"]["LocalText"];
+            group: string;
+            ref: string | null;
+            amount: components["schemas"]["Money"];
+            expensePercent: string;
+            expenses: components["schemas"]["Money"];
+            taxable: components["schemas"]["Money"];
+            payerWithholds: boolean;
+            withheld: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description The tax under one article: `taxable` less `contributions` is `base` */
+        AdvanceTaxGroup: {
+            group: string;
+            name: components["schemas"]["LocalText"];
+            taxable: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            percent: string;
+            tax: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description Sums of a quarter, or of the year up to it. `base` and `tax` are the person's own; `withheld` is what payers kept */
+        AdvanceTaxSums: {
+            income: components["schemas"]["Money"];
+            expenses: components["schemas"]["Money"];
+            taxable: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            tax: components["schemas"]["Money"];
+            withheld: components["schemas"]["Money"];
+            paid: components["schemas"]["Money"];
+        };
+        /** @description A cell of the form: `part` and `column` of the paper form; `row` is null while the pack does not know its number */
+        AdvanceTaxCell: {
+            key: string;
+            part: string;
+            row: string | null;
+            column: string | null;
+            name: components["schemas"]["LocalText"];
+            value: string;
+            verify: boolean;
+        };
+        /** @description A computed quarter. `toPay` and `overpaid` compare the tax with what was paid for the quarter */
+        AdvanceTaxQuarter: {
+            quarter: number;
+            period: string;
+            /** @enum {string} */
+            status: "OWED" | "NOTHING_OWED" | "NO_ADVANCE_BY_LAW";
+            explanation: components["schemas"]["LocalText"];
+            lines: components["schemas"]["AdvanceTaxLine"][];
+            groups: components["schemas"]["AdvanceTaxGroup"][];
+            sums: components["schemas"]["AdvanceTaxSums"];
+            yearToDate: components["schemas"]["AdvanceTaxSums"];
+            toPay: components["schemas"]["Money"];
+            overpaid: components["schemas"]["Money"];
+            due: components["schemas"]["RuleDueDate"] | null;
+            cells: components["schemas"]["AdvanceTaxCell"][];
+        };
+        /** @description The form the quarters are declared on. `fileAvailable` is always false and `fileNote` says why, for the person to read */
+        AdvanceTaxForm: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            legalRef: string;
+            fileAvailable: boolean;
+            fileNote: components["schemas"]["LocalText"];
+            filingNote: components["schemas"]["LocalText"];
+        };
+        /** @description A person's advance tax by quarter (`POST .../advance-tax/compute`, TX23) */
+        AdvanceTaxResult: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            blocked: boolean;
+            form: components["schemas"]["AdvanceTaxForm"];
+            quarters: components["schemas"]["AdvanceTaxQuarter"][];
+            findings: components["schemas"]["RuleFinding"][];
+            verify: components["schemas"]["RuleNote"][];
+            notChecked: components["schemas"]["RuleNote"][];
+        };
+        /** @description The yearly figures of the statements. `separateIncome` and `separateExpenses`: taxed in another way or exempt (rows 4 and 5) */
+        CorporateStatements: {
+            income: components["schemas"]["Money"];
+            expenses: components["schemas"]["Money"];
+            netSales?: components["schemas"]["Money"] | null;
+            separateIncome?: components["schemas"]["Money"];
+            separateExpenses?: components["schemas"]["Money"];
+        };
+        /** @description One tax adjustment a person entered; `code` is one of the pack's, `ref` the caller's id */
+        CorporateAdjustment: {
+            code: string;
+            /** @enum {string} */
+            direction: "INCREASE" | "DECREASE";
+            amount: components["schemas"]["Money"];
+            ref?: string | null;
+        };
+        /** @description An asset of the tax plan. `accumulated`: tax depreciation of earlier years. `months` in use in the year. `percent`: a chosen rate, the highest one when left out. `option`: one of the category's higher rates; `limitedYears`: for assets with a limited period of use */
+        CorporateAsset: {
+            ref: string;
+            category: string;
+            taxValue: components["schemas"]["Money"];
+            accumulated?: components["schemas"]["Money"];
+            months?: number;
+            /** @description Percent as decimal text */
+            percent?: string | null;
+            option?: string | null;
+            /** Format: date */
+            acquiredOn?: string | null;
+            limitedYears?: number | null;
+        };
+        /** @description Depreciation: the accounting expense goes out, the tax amount of `assets` goes in */
+        CorporateDepreciation: {
+            accounting: components["schemas"]["Money"];
+            assets?: components["schemas"]["CorporateAsset"][];
+        };
+        /** @description A tax loss of `year`; `used` in the years since */
+        CorporateLossInput: {
+            year: number;
+            amount: components["schemas"]["Money"];
+            used?: components["schemas"]["Money"];
+            foreign?: boolean;
+        };
+        /** @description Donations booked as an expense, by kind of recipient */
+        CorporateDonation: {
+            kind: string;
+            amount: components["schemas"]["Money"];
+            ref?: string | null;
+        };
+        /** @description Interest that counts for thin capitalisation, with the average debt and equity of the year */
+        CorporateInterest: {
+            expense: components["schemas"]["Money"];
+            income?: components["schemas"]["Money"];
+            averageDebt?: components["schemas"]["Money"] | null;
+            averageEquity?: components["schemas"]["Money"] | null;
+        };
+        /** @description Untaxed temporary differences of earlier years that are still open, by adjustment code */
+        CorporateOpenDifference: {
+            code: string;
+            amount: components["schemas"]["Money"];
+        };
+        /** @description Social expenses in kind: `personMonths` is the number of people times the months they had them */
+        CorporateSocialExpense: {
+            kind: string;
+            amount: components["schemas"]["Money"];
+            personMonths?: number;
+            ref?: string | null;
+        };
+        /** @description The yearly `cost` of an asset used privately as well */
+        CorporatePersonalUse: {
+            kind: string;
+            cost: components["schemas"]["Money"];
+            /** @enum {string} */
+            method?: "FLAT" | "UNITS";
+            privateUnits?: number | null;
+            totalUnits?: number | null;
+            ref?: string | null;
+        };
+        /** @description The expenses under the expense tax. `publicDebts`: enforceable public debts existed (they end an exemption). `taxedByCompany`: the choice for this year, made in the return of the year before, to tax benefits in kind here and not as income of the person */
+        CorporateExpenseTaxInput: {
+            representative?: components["schemas"]["Money"];
+            social?: components["schemas"]["CorporateSocialExpense"][];
+            personalUse?: components["schemas"]["CorporatePersonalUse"][];
+            publicDebts?: boolean | null;
+            taxedByCompany?: boolean | null;
+        };
+        /** @description The advance instalments of the year: `declared` in the declaration, `paid` by the tax account. `voluntary`: a new company chose them. `yearlyInterestPercent`: the legal interest rate of the year; the pack does not hold it */
+        CorporateAdvancesMade: {
+            /** @enum {string} */
+            kind: "NONE" | "QUARTERLY" | "MONTHLY";
+            declared: components["schemas"]["Money"];
+            paid: components["schemas"]["Money"];
+            voluntary?: boolean;
+            /** @description Percent as decimal text */
+            yearlyInterestPercent?: string | null;
+        };
+        /** @description Everything the yearly return is computed from (TX13). No name or identifier: the calculation needs none */
+        CorporateReturnInput: {
+            entityKind: string;
+            statements: components["schemas"]["CorporateStatements"];
+            adjustments?: components["schemas"]["CorporateAdjustment"][];
+            depreciation?: components["schemas"]["CorporateDepreciation"] | null;
+            donations?: components["schemas"]["CorporateDonation"][];
+            interest?: components["schemas"]["CorporateInterest"] | null;
+            losses?: components["schemas"]["CorporateLossInput"][];
+            openDifferences?: components["schemas"]["CorporateOpenDifference"][];
+            expenseTax?: components["schemas"]["CorporateExpenseTaxInput"] | null;
+            advances?: components["schemas"]["CorporateAdvancesMade"] | null;
+            relief?: components["schemas"]["Money"];
+        };
+        /** @description What decides the advance instalments. `netSalesTwoYearsBefore`: of the year before the previous one. `foundedYear` and `reorganised`: a new company makes none unless it chose to (`voluntary`) or came from a reorganisation. `expectedProfit`: what the year now looks like, compared with `forecastProfit` */
+        CorporateAdvancesInput: {
+            entityKind: string;
+            forecastProfit: components["schemas"]["Money"];
+            netSalesTwoYearsBefore?: components["schemas"]["Money"] | null;
+            foundedYear?: number | null;
+            reorganised?: boolean;
+            voluntary?: boolean;
+            expectedProfit?: components["schemas"]["Money"] | null;
+        };
+        /** @description One payment under the withholding tax. `date`: of the decision for a dividend, of the accrual for other income. `treatyPercent`: the rate of a tax treaty as the caller read it; `residenceProof`: the certificate is there. `yearTotal`: all income of the person from this payer in the year */
+        CorporatePayment: {
+            ref: string;
+            kind: string;
+            /** Format: date */
+            date: string;
+            amount: components["schemas"]["Money"];
+            /** @description Percent as decimal text */
+            treatyPercent?: string | null;
+            residenceProof?: boolean;
+            yearTotal?: components["schemas"]["Money"] | null;
+        };
+        /** @description The facts a dividend depends on */
+        CorporateDistribution: {
+            distributableProfit: components["schemas"]["Money"];
+            statementsAdopted: boolean;
+            decisionMinuted: boolean;
+        };
+        /** @description Dividends and income of foreign persons (TX13) */
+        CorporateWithholdingInput: {
+            payments: components["schemas"]["CorporatePayment"][];
+            distribution?: components["schemas"]["CorporateDistribution"] | null;
+        };
+        /** @description The three figures of a year end */
+        CorporateYearEnd: {
+            year: number;
+            assets: components["schemas"]["Money"];
+            netSales: components["schemas"]["Money"];
+            staff: number;
+        };
+        /** @description Year ends for the size category and the audit test. `category`: the one of the first year when it is known */
+        CorporateSizeInput: {
+            entityKind: string;
+            years: components["schemas"]["CorporateYearEnd"][];
+            category?: string | null;
+            publicInterest?: boolean;
+            publicBenefit?: boolean;
+            financingReceived?: components["schemas"]["Money"] | null;
+        };
+        /** @description One line of the working paper: `source` is the figure it starts from, `percent` what was applied, `amount` the result. `formCode` and `formRow` point into the return. `entered`: a person gave the amount. `verify`: the rule or its row is not confirmed */
+        CorporateLine: {
+            /** @enum {string} */
+            section: "ACCOUNTS" | "INCREASES" | "DECREASES" | "RESULT" | "TAX" | "EXPENSE_TAX";
+            key: string;
+            ref: string | null;
+            formCode: string | null;
+            formRow: string | null;
+            name: components["schemas"]["LocalText"];
+            source: components["schemas"]["Money"] | null;
+            percent: string | null;
+            amount: components["schemas"]["Money"];
+            entered: boolean;
+            difference: ("PERMANENT" | "TEMPORARY" | "RECALCULATED" | "LOSS") | null;
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string | null;
+            verify: boolean;
+        };
+        /** @description An asset after the year */
+        CorporateAssetYear: {
+            ref: string;
+            category: string;
+            taxValue: components["schemas"]["Money"];
+            highestPercent: string;
+            percent: string;
+            months: number;
+            depreciation: components["schemas"]["Money"];
+            accumulated: components["schemas"]["Money"];
+            left: components["schemas"]["Money"];
+        };
+        /** @description A loss after the year: `usableUntil` is the last tax year for what is `left`; null when nothing is left or it may not be used */
+        CorporateLossYear: {
+            year: number;
+            foreign: boolean;
+            open: components["schemas"]["Money"];
+            used: components["schemas"]["Money"];
+            left: components["schemas"]["Money"];
+            expired: boolean;
+            usableUntil: number | null;
+        };
+        /** @description The register of temporary differences: opening + added - reversed = closing */
+        CorporateDifference: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            opening: components["schemas"]["Money"];
+            added: components["schemas"]["Money"];
+            reversed: components["schemas"]["Money"];
+            closing: components["schemas"]["Money"];
+        };
+        /** @description Interest for a forecast that was too low; `percent` and `amount` are null while the rate is not given */
+        CorporateForecastInterest: {
+            base: components["schemas"]["Money"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: number;
+            percent: string | null;
+            amount: components["schemas"]["Money"] | null;
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description The result of the year in one place */
+        CorporateSummary: {
+            accountingResult: components["schemas"]["Money"];
+            increases: components["schemas"]["Money"];
+            decreases: components["schemas"]["Money"];
+            taxResult: components["schemas"]["Money"];
+            taxProfit: components["schemas"]["Money"];
+            taxLoss: components["schemas"]["Money"];
+            lossUsed: components["schemas"]["Money"];
+            taxPercent: string;
+            tax: components["schemas"]["Money"];
+            relief: components["schemas"]["Money"];
+            annualTax: components["schemas"]["Money"];
+            advancesPaid: components["schemas"]["Money"];
+            toPay: components["schemas"]["Money"];
+            overpaid: components["schemas"]["Money"];
+            expenseTax: components["schemas"]["Money"];
+            interest: components["schemas"]["Money"];
+            totalDue: components["schemas"]["Money"];
+        };
+        /** @description A computed yearly return. `topics` picks the unconfirmed rules that were used */
+        CorporateReturnComputed: {
+            summary: components["schemas"]["CorporateSummary"];
+            workingPaper: components["schemas"]["CorporateLine"][];
+            assets: components["schemas"]["CorporateAssetYear"][];
+            losses: components["schemas"]["CorporateLossYear"][];
+            differences: components["schemas"]["CorporateDifference"][];
+            interest: components["schemas"]["CorporateForecastInterest"] | null;
+            due: components["schemas"]["RuleDueDate"][];
+            findings: components["schemas"]["RuleFinding"][];
+            blocked: boolean;
+        };
+        /** @description One instalment */
+        CorporateInstalment: {
+            period: string;
+            amount: components["schemas"]["Money"];
+            due: components["schemas"]["RuleDueDate"];
+        };
+        /** @description The forecast against the year as it now looks; `changeAdvised`: interest would be owed, so file the change until `changeBy` */
+        CorporateForecastReview: {
+            expectedProfit: components["schemas"]["Money"];
+            expectedTax: components["schemas"]["Money"];
+            declared: components["schemas"]["Money"];
+            interestBase: components["schemas"]["Money"];
+            changeAdvised: boolean;
+            changeBy: components["schemas"]["RuleDueDate"] | null;
+        };
+        /** @description The advance instalments of a year; `kind` is null when a fact is missing */
+        CorporateAdvancesComputed: {
+            kind: ("NONE" | "QUARTERLY" | "MONTHLY") | null;
+            reason: components["schemas"]["LocalText"] | null;
+            legalRef: string | null;
+            taxPercent: string;
+            forecastTax: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+            declaration: components["schemas"]["RuleDueDate"] | null;
+            instalments: components["schemas"]["CorporateInstalment"][];
+            review: components["schemas"]["CorporateForecastReview"] | null;
+            findings: components["schemas"]["RuleFinding"][];
+        };
+        /** @description One payment with its tax */
+        CorporatePaymentTax: {
+            ref: string;
+            kind: string;
+            name: components["schemas"]["LocalText"];
+            period: string;
+            amount: components["schemas"]["Money"];
+            percent: string;
+            treatyApplied: boolean;
+            tax: components["schemas"]["Money"];
+            net: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description What one quarter brings to declare and pay */
+        CorporateWithholdingPeriod: {
+            period: string;
+            tax: components["schemas"]["Money"];
+            due: components["schemas"]["RuleDueDate"][];
+        };
+        /** @description The withholding tax of the payments */
+        CorporateWithholdingComputed: {
+            payments: components["schemas"]["CorporatePaymentTax"][];
+            periods: components["schemas"]["CorporateWithholdingPeriod"][];
+            amount: components["schemas"]["Money"];
+            tax: components["schemas"]["Money"];
+            net: components["schemas"]["Money"];
+            findings: components["schemas"]["RuleFinding"][];
+            blocked: boolean;
+        };
+        /** @description A year end against the limits: `ownCategory` by its own figures, `category` after the rule of two years in a row */
+        CorporateSizeYear: {
+            year: number;
+            ownCategory: string;
+            category: string;
+        };
+        /** @description Whether an audit is due for the tax year and which limits were passed */
+        CorporateAudit: {
+            required: boolean;
+            passed: string[];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description The size category and the audit test of an entity */
+        CorporateSizeComputed: {
+            category: string;
+            name: components["schemas"]["LocalText"];
+            nextYearCategory: string;
+            prepares: components["schemas"]["LocalText"];
+            publishes: components["schemas"]["LocalText"];
+            years: components["schemas"]["CorporateSizeYear"][];
+            audit: components["schemas"]["CorporateAudit"];
+            legalRef: string;
+            findings: components["schemas"]["RuleFinding"][];
+        };
+        /** @description The rule pack an answer about company tax was made with, and what a person still has to check */
+        CorporateBasis: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            verify: components["schemas"]["RuleNote"][];
+            notChecked: components["schemas"]["RuleNote"][];
+        };
+        /** @description The yearly return (`POST .../corporate/return/compute`). `fileAvailable` is always false and `fileNote` says why */
+        CorporateReturnResult: {
+            basis: components["schemas"]["CorporateBasis"];
+            entityKind: string;
+            returnForm: string;
+            fileAvailable: boolean;
+            fileNote: components["schemas"]["LocalText"];
+            result: components["schemas"]["CorporateReturnComputed"];
+        };
+        /** @description Something a person picks in a form; `percent` is its rate, limit or flat share */
+        CorporateOption: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            percent: string | null;
+            explanation: components["schemas"]["LocalText"] | null;
+            legalRef: string | null;
+        };
+        /** @description An adjustment; `enter` is empty when the engine computes it */
+        CorporateAdjustmentOption: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            /** @enum {string} */
+            kind: "PERMANENT" | "TEMPORARY" | "RECALCULATED" | "LOSS";
+            enter: ("INCREASE" | "DECREASE")[];
+            rowIncrease: string | null;
+            rowDecrease: string | null;
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+            verify: boolean;
+        };
+        /** @description A higher rate of an asset category; `acquiredFrom` when only later assets have it */
+        CorporateAssetOptionView: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            percent: string;
+            /** Format: date */
+            acquiredFrom: string | null;
+        };
+        /** @description An asset category: `percent`, or `minYears` when the rate follows the years of use */
+        CorporateAssetCategoryView: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            percent: string | null;
+            minYears: number | null;
+            options: components["schemas"]["CorporateAssetOptionView"][];
+        };
+        /** @description When a kind of instalments is owed: net sales of two years ago above `netSalesAbove` */
+        CorporateInstalmentView: {
+            /** @enum {string} */
+            kind: "NONE" | "QUARTERLY" | "MONTHLY";
+            name: components["schemas"]["LocalText"];
+            netSalesAbove: string;
+            legalRef: string;
+        };
+        /** @description The lists the forms of company tax are drawn from (`GET .../corporate/layout`) */
+        CorporateLayout: {
+            basis: components["schemas"]["CorporateBasis"];
+            fileAvailable: boolean;
+            fileNote: components["schemas"]["LocalText"];
+            entityKinds: components["schemas"]["CorporateOption"][];
+            adjustments: components["schemas"]["CorporateAdjustmentOption"][];
+            assetCategories: components["schemas"]["CorporateAssetCategoryView"][];
+            donationKinds: components["schemas"]["CorporateOption"][];
+            socialKinds: components["schemas"]["CorporateOption"][];
+            useKinds: components["schemas"]["CorporateOption"][];
+            paymentKinds: components["schemas"]["CorporateOption"][];
+            sizes: components["schemas"]["CorporateOption"][];
+            instalments: components["schemas"]["CorporateInstalmentView"][];
+        };
+        /** @description Advance instalments with their basis */
+        CorporateAdvancesResult: {
+            basis: components["schemas"]["CorporateBasis"];
+            result: components["schemas"]["CorporateAdvancesComputed"];
+        };
+        /** @description Withholding tax with its basis */
+        CorporateWithholdingResult: {
+            basis: components["schemas"]["CorporateBasis"];
+            result: components["schemas"]["CorporateWithholdingComputed"];
+        };
+        /** @description Size category and audit test with their basis */
+        CorporateSizeResult: {
+            basis: components["schemas"]["CorporateBasis"];
+            result: components["schemas"]["CorporateSizeComputed"];
+        };
     };
     responses: {
         /** @description Error (problem details with a stable `code`) */
@@ -3365,6 +4062,24 @@ export interface components {
         };
         /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, or `payroll_not_defined` (the pack has no payroll rules) */
         PayrollNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, or `corporate_not_defined` (the pack has no company tax rules) */
+        CorporateNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, or `advance_tax_not_defined` (the pack has no advance tax rules; `not_found` while the flag is off) */
+        AdvanceTaxNotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4042,6 +4757,201 @@ export interface operations {
             404: components["responses"]["PayrollNotFound"];
             409: components["responses"]["NotOpen"];
             413: components["responses"]["Problem"];
+        };
+    };
+    getCorporateLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateLayout"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computeCorporateReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateReturnInput"];
+            };
+        };
+        responses: {
+            /** @description The computed return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateReturnResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
+        };
+    };
+    computeCorporateAdvances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateAdvancesInput"];
+            };
+        };
+        responses: {
+            /** @description The instalments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateAdvancesResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computeCorporateWithholding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateWithholdingInput"];
+            };
+        };
+        responses: {
+            /** @description The tax of each payment and quarter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateWithholdingResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
+        };
+    };
+    computeCorporateSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateSizeInput"];
+            };
+        };
+        responses: {
+            /** @description The category */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateSizeResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computeAdvanceTax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceTaxInput"];
+            };
+        };
+        responses: {
+            /** @description The quarters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceTaxResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["AdvanceTaxNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     getPayment: {

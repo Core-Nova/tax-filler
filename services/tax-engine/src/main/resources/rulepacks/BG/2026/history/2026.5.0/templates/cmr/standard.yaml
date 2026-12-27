@@ -1,0 +1,92 @@
+# Consignment note of an international road transport (ЧМР, CMR): the proof that goods left the country. Box 24 is the
+# signature of the consignee. Anchors are the labels such papers usually print; the geometry is the synthetic layout
+# of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: cmr
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "МЕЖДУНАРОДНА ТОВАРИТЕЛНИЦА"
+    - "INTERNATIONAL CONSIGNMENT NOTE"
+  negative_phrases:
+    - "МИТНИЧЕСКА ДЕКЛАРАЦИЯ"
+    - "ФАКТУРА"
+  anchors:
+    - { text: "Изпращач", zone: top }
+    - { text: "Място на доставка", zone: top }
+    - { text: "Стоката е получена", zone: middle }
+
+fields:
+  cmr_number:
+    anchor: "Номер на товарителницата"
+    region: right_of
+    pattern: '\d{4,12}'
+    type: text
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  sender_name:
+    anchor: ["Изпращач"]
+    region: right_of
+    pattern: '[^():\s][^():]+$'
+    type: text
+    max_gap: 0.3
+    required: true
+  consignee_name:
+    anchor: ["Получател"]
+    region: right_of
+    pattern: '[^():\s][^():]+$'
+    type: text
+    max_gap: 0.3
+    required: true
+  delivered_at:
+    anchor: "Място на доставка"
+    region: right_of
+    type: text
+    required: true
+  loaded_at:
+    anchor: "Място на натоварване"
+    region: right_of
+    type: text
+  loaded_on:
+    anchor: "Дата на натоварване"
+    region: right_of
+    type: date
+  goods:
+    anchor: "Вид на стоката"
+    region: right_of
+    type: text
+  weight:
+    anchor: "Бруто тегло в кг"
+    region: right_of
+    pattern: '\d{1,6}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  vehicle:
+    anchor: "Рег. № на превозното средство"
+    region: right_of
+    pattern: '[A-ZА-Я]{1,2} ?\d{4} ?[A-ZА-Я]{1,2}'
+    type: text
+  signed_box_24:
+    anchor: "Стоката е получена"
+    region: same_line
+    type: checkbox
+  delivered_on:
+    anchor: "Дата на получаване"
+    region: right_of
+    type: date
+
+checks:
+  - name: delivered_after_loading
+    expr: "delivered_on >= loaded_on"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

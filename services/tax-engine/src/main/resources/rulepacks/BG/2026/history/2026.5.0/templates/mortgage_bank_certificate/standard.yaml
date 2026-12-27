@@ -1,0 +1,79 @@
+# Certificate of a bank about the mortgage interest a person paid in a year (the young-family relief, ЗДДФЛ чл. 22а).
+# The keys are those of the document in documents.yaml. Anchors are the labels such papers usually print; the geometry
+# is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: mortgage_bank_certificate
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "УДОСТОВЕРЕНИЕ"
+    - "за платени лихви"
+  negative_phrases:
+    - "ПОГАСИТЕЛЕН ПЛАН"
+    - "ДАНЪЧНА ОЦЕНКА"
+    - "за актуално състояние"
+  anchors:
+    - { text: "Договор за кредит", zone: top }
+    - { text: "Размер на главницата", zone: middle }
+    - { text: "Всички платени лихви за годината", zone: middle }
+
+fields:
+  bank_name:
+    anchor: "ЕИК на банката"
+    region: above
+    row: 1
+    type: text
+  bank_eik:
+    anchor: "ЕИК на банката"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  contract_number:
+    anchor: "Договор за кредит"
+    region: right_of
+    pattern: '(?:[A-ZА-Я]{1,4}-?)?\d{3,12}'
+    type: text
+    max_gap: 0.6
+  contract_date:
+    anchor: "Дата на сключване"
+    region: right_of
+    type: date
+    required: true
+  tax_year:
+    anchor: "За данъчна година"
+    region: right_of
+    type: year
+    ocr: { psm: 7, whitelist: "0123456789" }
+  principal:
+    anchor: "Размер на главницата"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  interest_on_limit:
+    anchor: ["Платени лихви върху първата част от главницата"]
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  interest_total:
+    anchor: "Всички платени лихви за годината"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+
+checks:
+  - name: relief_interest_within_all_interest
+    expr: "interest_on_limit <= interest_total"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

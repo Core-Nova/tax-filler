@@ -27,6 +27,9 @@ object Amounts {
         base: BigDecimal,
         percent: BigDecimal,
     ): BigDecimal = base.multiply(percent).divide(HUNDRED)
+
+    /** How a percentage is written: no zeros at the end. */
+    fun percentText(percent: BigDecimal): String = if (percent.signum() == 0) "0" else percent.stripTrailingZeros().toPlainString()
 }
 
 /** Money travels as a string with 2 decimals, never as a JSON number. */

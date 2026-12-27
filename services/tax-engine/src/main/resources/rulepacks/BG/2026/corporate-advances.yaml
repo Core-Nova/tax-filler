@@ -1,0 +1,31 @@
+# Advance instalments (TX13), ЗКПО чл. 83 to 90. The limits are 300 000 and 3 000 000 лв at 1.95583, on the net sales of the year before the
+# previous one (the same limits stand in deadlines.yaml; a test compares them). Dates are rules of deadlines.yaml.
+schemaVersion: 1
+instalments:
+  - { kind: NONE, name: { bg: 'Нетните продажби отпреди две години са до 153 387,56 евро: не се правят авансови вноски.', en: 'The net sales of two years ago are at most 153 387.56 euro: no advance instalments.' }, netSalesAbove: '0', parts: 0, legalRef: 'ЗКПО чл. 83, ал. 2, т. 1' }
+  - kind: QUARTERLY
+    name: { bg: 'Нетните продажби отпреди две години са над 153 387,56 и до 1 533 875,64 евро: тримесечни вноски, без четвъртото тримесечие.', en: 'The net sales of two years ago are above 153 387.56 and at most 1 533 875.64 euro: quarterly instalments, none for the fourth quarter.' }
+    netSalesAbove: '153387.56'
+    parts: 4
+    deadlines: [corporate_advance_quarterly, corporate_advance_quarterly_q3]
+    underForecast: { taxPercent: '75', declaredPercent: '125' }
+    legalRef: 'ЗКПО чл. 85 и 87'
+  - kind: MONTHLY
+    name: { bg: 'Нетните продажби отпреди две години са над 1 533 875,64 евро: месечни вноски.', en: 'The net sales of two years ago are above 1 533 875.64 euro: monthly instalments.' }
+    netSalesAbove: '1533875.64'
+    parts: 12
+    deadlines: [corporate_advance_monthly_q1, corporate_advance_monthly, corporate_advance_monthly_december]
+    underForecast: { taxPercent: '100', declaredPercent: '125' }
+    legalRef: 'ЗКПО чл. 84 и 86'
+newCompanyYears: 2 # the year of founding and the next one
+newCompany: { bg: 'Новоучредено дружество не прави авансови вноски в годината на учредяване и в следващата.', en: 'A new company makes no advance instalments in the year it was founded and in the next one.' }
+voluntary: { bg: 'Новоучредено дружество е избрало тримесечни вноски; лихва за занижена прогноза не се дължи.', en: 'A new company chose quarterly instalments; no interest is owed for a low forecast.' }
+newCompanyLegalRef: 'ЗКПО чл. 83, ал. 2, т. 2 и ал. 3'
+declaration: corporate_advance_declaration
+change: corporate_advance_change
+interest:
+  from: '04-16'
+  to: '12-31'
+  daysInYear: 360
+  explanation: { bg: 'Декларираните вноски са по-малки от дължимото с повече от допустимото. Лихва се дължи върху разликата от 16 април до 31 декември.', en: 'The declared instalments are lower than what is owed by more than is allowed. Interest is owed on the difference from 16 April to 31 December.' }
+  legalRef: 'ЗКПО чл. 89'

@@ -10,6 +10,7 @@ import bg.taxfiller.engine.dto.ObligationSupportItem
 import bg.taxfiller.engine.dto.PersonObligationItem
 import bg.taxfiller.engine.dto.QuestionOption
 import bg.taxfiller.engine.rules.AnswerCondition
+import bg.taxfiller.engine.rules.AppliedDocument
 import bg.taxfiller.engine.rules.AppliedObligation
 import bg.taxfiller.engine.rules.DeadlinePack
 import bg.taxfiller.engine.rules.DocumentRules
@@ -65,7 +66,7 @@ class ObligationMapper(
             needsDate = view.needsDate,
             legalRef = o.legalRef,
             note = o.note,
-            documents = o.documents.map(::document),
+            documents = view.applied.documents.map(::document),
             amounts = amounts.of(o.amounts),
             penalty = penalty(o, next ?: view.dates.lastOrNull(), view.kind),
             support = (o.support ?: pack.unsupported).let { ObligationSupportItem(it.level, it.note) },
@@ -91,9 +92,14 @@ class ObligationMapper(
                         .mapNotNull { it.question }
             }.distinct()
 
-    private fun document(docType: String): ObligationDocumentItem {
-        val known = documents.documents.firstOrNull { it.docType == docType }
-        return ObligationDocumentItem(docType, known?.title ?: pack.documents.getValue(docType), known != null)
+    private fun document(document: AppliedDocument): ObligationDocumentItem {
+        val known = documents.documents.firstOrNull { it.docType == document.type }
+        return ObligationDocumentItem(
+            document.type,
+            known?.title ?: pack.documents.getValue(document.type),
+            known != null,
+            document.certain,
+        )
     }
 
     /** The fine for missing [date], by the amounts in force the day after it; no date: today's. */

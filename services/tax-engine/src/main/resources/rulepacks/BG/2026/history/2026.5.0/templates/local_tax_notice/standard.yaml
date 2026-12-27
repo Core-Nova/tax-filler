@@ -1,0 +1,89 @@
+# Notice of a municipality about local taxes and the waste fee of a year. Anchors are the labels such papers usually
+# print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: local_tax_notice
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "СЪОБЩЕНИЕ"
+    - "Такса битови отпадъци"
+  negative_phrases:
+    - "НАЦИОНАЛНА АГЕНЦИЯ ЗА ПРИХОДИТЕ"
+    - "НАКАЗАТЕЛНО ПОСТАНОВЛЕНИЕ"
+    - "УДОСТОВЕРЕНИЕ ЗА ДАНЪЧНА ОЦЕНКА"
+  anchors:
+    - { text: "Партиден номер", zone: top }
+    - { text: "Данък върху недвижимите имоти", zone: middle }
+    - { text: "Общо за годината", zone: middle }
+
+fields:
+  party_number:
+    anchor: ["Партиден номер", "Партида №"]
+    region: right_of
+    pattern: '[0-9A-ZА-Я]{5,16}'
+    type: text
+    required: true
+  addressee_name:
+    anchor: "Задължено лице"
+    region: right_of
+    type: text
+    required: true
+  year:
+    anchor: ["За година"]
+    region: right_of
+    type: year
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  property_tax:
+    anchor: "Данък върху недвижимите имоти"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  waste_fee:
+    anchor: "Такса битови отпадъци"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  vehicle_tax:
+    anchor: "Данък върху превозните средства"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  total:
+    anchor: "Общо за годината"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  iban:
+    anchor: ["IBAN на общината"]
+    region: right_of
+    type: iban
+  payment_code:
+    anchor: "Код за вид плащане"
+    region: right_of
+    pattern: '\d{6}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+
+checks:
+  - name: parts_sum_to_total
+    any_of:
+      - "total == property_tax + waste_fee + vehicle_tax"
+      - "total == property_tax + waste_fee"
+      - "total == vehicle_tax"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

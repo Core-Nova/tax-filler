@@ -417,12 +417,13 @@ existing `quarters`, and conditions on the entity (net sales of Y−2, audit, fi
 
 ## What the product has today
 
-| Has                                                                                                                                      | Where                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Deadline rows `annual_corporate_return`, `financial_statements_publication`, `no_activity_declaration` (all `verify: true`, fines empty) | tax-engine `rulepacks/BG/2026/deadlines.yaml`               |
-| Deadline records, jobs, checklists, templates, recurring work, penalty-risk sort                                                         | work-service (generation behind `firm.deadline_generation`) |
-| `sizeClass` with its date, entered by a person; entity kind; VAT flag; year end                                                          | practice-service entity                                     |
-| Powers of attorney and КЕП registers                                                                                                     | practice-service                                            |
+| Has                                                                                                                                      | Where                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Deadline rows `annual_corporate_return`, `financial_statements_publication`, `no_activity_declaration` (all `verify: true`, fines empty) | tax-engine `rulepacks/BG/2026/deadlines.yaml`                     |
+| Company tax as a working paper, instalments, expense tax, withholding tax, size category and audit test (TX13); nothing stored           | tax-engine `rulepacks/BG/2026/corporate*.yaml`, `rules/corporate` |
+| Deadline records, jobs, checklists, templates, recurring work, penalty-risk sort                                                         | work-service (generation behind `firm.deadline_generation`)       |
+| `sizeClass` with its date, entered by a person; entity kind; VAT flag; year end                                                          | practice-service entity                                           |
+| Powers of attorney and КЕП registers                                                                                                     | practice-service                                                  |
 
 ## What is missing
 
@@ -430,9 +431,9 @@ existing `quarters`, and conditions on the entity (net sales of Y−2, audit, fi
 2. Pack errors: `no_activity_declaration` is one-time and must not cover `sole_trader`; the obligation `advance_tax` gives sole
    traders the чл. 55 quarterly dates, but their business income follows ЗКПО dates (ЗДДФЛ чл. 43, ал. 8).
 3. Entity facts for conditions: net sales, assets and staff per year, date of founding, first inactive year, audit duty.
-4. Size-category and audit test as a rule-pack calculation from those facts.
+4. Screens for the calculations of TX13, and the facts of item 3 fed into them.
 5. Registers per client: tax assets, temporary differences, losses by year, related-party loans, dividend decisions.
-6. Trial-balance import with tax tags, then a proposal for Part V and Part VIII with an explanation per row.
+6. Trial-balance import with tax tags that fills the input of `corporate/return/compute`.
 7. Files or forms for 1010, 1020 and 4001, the ГОД and the publication package; today the firm files outside the product.
 8. Seeded checklists for monthly closing, year end, dividend and publication.
 

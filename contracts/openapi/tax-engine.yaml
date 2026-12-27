@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tax-engine
-  version: 1.4.0
+  version: 1.5.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -63,6 +63,10 @@ tags:
     description: The monthly VAT return, its ledgers and files (TX10); stateless, called by accounting-service
   - name: payroll
     description: Payroll of a month, civil contracts and declarations 1 and 6 as data (TX11); stateless
+  - name: corporate
+    description: Company tax of a year as a working paper, instalments, withholding tax and size category (TX13); stateless
+  - name: advance-tax
+    description: The quarterly advance tax of a person, form 4001 as data (TX23); stateless
   - name: registry
     description: The pack registry (CY07) - which jurisdictions are open, publication with a second admin's approval
 security:
@@ -578,6 +582,168 @@ paths:
         '404': { $ref: '#/components/responses/PayrollNotFound' }
         '409': { $ref: '#/components/responses/NotOpen' }
         '413': { $ref: '#/components/responses/Problem' }
+  /v1/{country}/{year}/corporate/layout:
+    get:
+      tags: [corporate]
+      operationId: getCorporateLayout
+      summary: Entity kinds, adjustments, asset categories and the other lists of company tax (TX13)
+      description: |
+        The content of the pack's `corporate*.yaml` a screen offers: what may be entered, with its rate, limit, explanation and article.
+        An adjustment with an empty `enter` is computed. 404 `corporate_not_defined` for a pack without company tax.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The lists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorporateLayout' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/CorporateNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/corporate/return/compute:
+    post:
+      tags: [corporate]
+      operationId: computeCorporateReturn
+      summary: The yearly company tax as a working paper, from the accounting result to what is owed (TX13)
+      description: |
+        Stateless; the request needs no name or identifier. `workingPaper` has every line with its source figure, rule, article and
+        `verify`. Depreciation, donations, thin capitalisation and losses are computed; other adjustments are entered by code. A return
+        with blocking findings is still computed (200, `result.blocked: true`). **No file for the tax authority is made**: the
+        specification of its format is not in the product, so `fileAvailable` is always false and `fileNote` says so.
+        400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`,
+        400 `corporate_adjustment_direction` (computed, or not in this direction), `corporate_use_method`; 413 `corporate_input_too_large`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporateReturnInput' }
+      responses:
+        '200':
+          description: The computed return
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorporateReturnResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/CorporateNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /v1/{country}/{year}/corporate/advances/compute:
+    post:
+      tags: [corporate]
+      operationId: computeCorporateAdvances
+      summary: Who makes advance instalments, how much and until when, and whether the forecast still holds (TX13)
+      description: |
+        `result.kind` is null when the net sales of two years ago are missing. With `expectedProfit` the answer says whether interest for a
+        low forecast would be owed and until when a change is filed.
+        400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporateAdvancesInput' }
+      responses:
+        '200':
+          description: The instalments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorporateAdvancesResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/CorporateNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/corporate/withholding/compute:
+    post:
+      tags: [corporate]
+      operationId: computeCorporateWithholding
+      summary: Tax on dividends and on income of foreign persons, by quarter (TX13)
+      description: |
+        `date` is that of the decision for a dividend and of the accrual for other income; both must be in the year of the path. The pack
+        holds no treaty rates: `treatyPercent` comes from the caller and works only with `residenceProof` and below the usual rate.
+        400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`,
+        413 `corporate_input_too_large`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporateWithholdingInput' }
+      responses:
+        '200':
+          description: The tax of each payment and quarter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorporateWithholdingResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/CorporateNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /v1/{country}/{year}/corporate/size/compute:
+    post:
+      tags: [corporate]
+      operationId: computeCorporateSize
+      summary: Size category of an entity, what it prepares and publishes, and the audit test (TX13)
+      description: |
+        A category changes after two years in a row, from the third: give the tax year and the two before it, or the known `category` of
+        the first year. 400 `corporate_years_invalid` when the years are not the tax year and those right before it;
+        400 `corporate_code_unknown` (names the field) and `corporate_value_invalid`; 404 `corporate_not_defined`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporateSizeInput' }
+      responses:
+        '200':
+          description: The category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorporateSizeResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/CorporateNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/advance-tax/compute:
+    post:
+      tags: [advance-tax]
+      operationId: computeAdvanceTax
+      summary: The advance tax a person owes for the quarters of a year, form 4001 as data (TX23)
+      description: |
+        Behind flag `portal.advance_tax` for the caller (404 `not_found` while off). Each quarter is computed on its own: income less
+        statutory expenses less the own contributions of the quarter, by 10 percent; `yearToDate` adds the quarters up. The fourth
+        quarter has no advance tax (`NO_ADVANCE_BY_LAW`). Income a payer withheld from is listed and not taxed again. **No file is made**:
+        `form.fileAvailable` is always false. 400 `advance_tax_input_invalid`, `advance_tax_kind_unknown`; 404 `advance_tax_not_defined`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdvanceTaxInput' }
+      responses:
+        '200':
+          description: The quarters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvanceTaxResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/AdvanceTaxNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/payment:
     get:
       tags: [payment]
@@ -1385,6 +1551,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    CorporateNotFound:
+      description: "`jurisdiction_not_supported`, `tax_year_not_supported`, or `corporate_not_defined` (the pack has no company tax rules)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    AdvanceTaxNotFound:
+      description: "`jurisdiction_not_supported`, `tax_year_not_supported`, or `advance_tax_not_defined` (the pack has no advance tax rules; `not_found` while the flag is off)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     NotOpen:
       description: "`jurisdiction_not_open`: the pack's version is draft, retired or not open yet in the registry (CY07)"
       content:
@@ -1607,7 +1783,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large.
+          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large; TX13 corporate_not_defined, corporate_code_unknown, corporate_value_invalid, corporate_adjustment_direction, corporate_use_method, corporate_years_invalid, corporate_input_too_large; TX23 advance_tax_not_defined, advance_tax_input_invalid, advance_tax_kind_unknown, not_found.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -2506,6 +2682,7 @@ components:
               docType: { type: string }
               title: { $ref: '#/components/schemas/LocalText' }
               known: { type: boolean, description: 'The product has this document type (`documents.yaml`)' }
+              certain: { type: boolean, description: 'False: an open question decides whether it is needed. Documents the answers rule out are not listed' }
         amounts: { type: array, items: { $ref: '#/components/schemas/ObligationAmountHint' } }
         penalty:
           oneOf:
@@ -3838,3 +4015,778 @@ components:
         notChecked:
           type: array
           items: { $ref: '#/components/schemas/PayrollNote' }
+    RuleNote:
+      type: object
+      description: 'An unconfirmed rule that was used, or a check that was not made'
+      required: [key, text]
+      properties:
+        key: { type: string }
+        text: { $ref: '#/components/schemas/LocalText' }
+    RuleFinding:
+      type: object
+      description: 'One broken rule of the company tax or the advance tax (TX13, TX23). Says where, never what: `ref` is the caller''s id of an entry (or a period), `field` a field of the request. No amount and no name'
+      required: [code, severity, ref, field, text, legalRef]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [BLOCKS_FILING, WARNING] }
+        ref: { type: [string, 'null'] }
+        field: { type: [string, 'null'] }
+        text: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    RuleDueDate:
+      type: object
+      description: 'A date of the deadline engine: `due` by the act, `effectiveDue` the working day it ends on (null without a holiday calendar)'
+      required: [ruleKey, title, period, due, effectiveDue, legalRef]
+      properties:
+        ruleKey: { type: string }
+        title: { $ref: '#/components/schemas/LocalText' }
+        period: { type: string }
+        due: { type: string, format: date }
+        effectiveDue: { type: [string, 'null'], format: date }
+        legalRef: { type: string }
+    AdvanceTaxIncome:
+      type: object
+      description: 'Income of one kind received in a quarter (TX23). `kind` is one of the pack''s kinds. `payerWithholds`: the payer is an enterprise or self-insured and kept the tax, so it is no part of the person''s own advance; `withheld` is what was kept'
+      required: [kind, amount]
+      properties:
+        kind: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        payerWithholds: { type: boolean }
+        withheld:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        ref: { type: [string, 'null'] }
+    AdvanceTaxQuarterInput:
+      type: object
+      description: 'One quarter: its incomes, the person''s own compulsory `contributions` for its months, the advance tax already `paid` for it'
+      required: [quarter]
+      properties:
+        quarter: { type: integer }
+        incomes:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxIncome' }
+        contributions:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        paid: { $ref: '#/components/schemas/Money' }
+    AdvanceTaxInput:
+      type: object
+      description: 'The quarters of the year so far, each once. No name or identifier: the calculation needs none'
+      required: [quarters]
+      properties:
+        quarters:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxQuarterInput' }
+    AdvanceTaxLine:
+      type: object
+      description: 'One income less its statutory expenses'
+      required: [kind, name, group, ref, amount, expensePercent, expenses, taxable, payerWithholds, withheld, explanation, legalRef]
+      properties:
+        kind: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        group: { type: string }
+        ref: { type: [string, 'null'] }
+        amount: { $ref: '#/components/schemas/Money' }
+        expensePercent: { type: string }
+        expenses: { $ref: '#/components/schemas/Money' }
+        taxable: { $ref: '#/components/schemas/Money' }
+        payerWithholds: { type: boolean }
+        withheld: { $ref: '#/components/schemas/Money' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    AdvanceTaxGroup:
+      type: object
+      description: 'The tax under one article: `taxable` less `contributions` is `base`'
+      required: [group, name, taxable, contributions, base, percent, tax, explanation, legalRef]
+      properties:
+        group: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        taxable: { $ref: '#/components/schemas/Money' }
+        contributions: { $ref: '#/components/schemas/Money' }
+        base: { $ref: '#/components/schemas/Money' }
+        percent: { type: string }
+        tax: { $ref: '#/components/schemas/Money' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    AdvanceTaxSums:
+      type: object
+      description: 'Sums of a quarter, or of the year up to it. `base` and `tax` are the person''s own; `withheld` is what payers kept'
+      required: [income, expenses, taxable, contributions, base, tax, withheld, paid]
+      properties:
+        income: { $ref: '#/components/schemas/Money' }
+        expenses: { $ref: '#/components/schemas/Money' }
+        taxable: { $ref: '#/components/schemas/Money' }
+        contributions: { $ref: '#/components/schemas/Money' }
+        base: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/Money' }
+        withheld: { $ref: '#/components/schemas/Money' }
+        paid: { $ref: '#/components/schemas/Money' }
+    AdvanceTaxCell:
+      type: object
+      description: 'A cell of the form: `part` and `column` of the paper form; `row` is null while the pack does not know its number'
+      required: [key, part, row, column, name, value, verify]
+      properties:
+        key: { type: string }
+        part: { type: string }
+        row: { type: [string, 'null'] }
+        column: { type: [string, 'null'] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        value: { type: string }
+        verify: { type: boolean }
+    AdvanceTaxQuarter:
+      type: object
+      description: 'A computed quarter. `toPay` and `overpaid` compare the tax with what was paid for the quarter'
+      required: [quarter, period, status, explanation, lines, groups, sums, yearToDate, toPay, overpaid, due, cells]
+      properties:
+        quarter: { type: integer }
+        period: { type: string }
+        status: { type: string, enum: [OWED, NOTHING_OWED, NO_ADVANCE_BY_LAW] }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxLine' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxGroup' }
+        sums: { $ref: '#/components/schemas/AdvanceTaxSums' }
+        yearToDate: { $ref: '#/components/schemas/AdvanceTaxSums' }
+        toPay: { $ref: '#/components/schemas/Money' }
+        overpaid: { $ref: '#/components/schemas/Money' }
+        due:
+          oneOf: [{ $ref: '#/components/schemas/RuleDueDate' }, { type: 'null' }]
+        cells:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxCell' }
+    AdvanceTaxForm:
+      type: object
+      description: 'The form the quarters are declared on. `fileAvailable` is always false and `fileNote` says why, for the person to read'
+      required: [code, name, legalRef, fileAvailable, fileNote, filingNote]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+        fileAvailable: { type: boolean }
+        fileNote: { $ref: '#/components/schemas/LocalText' }
+        filingNote: { $ref: '#/components/schemas/LocalText' }
+    AdvanceTaxResult:
+      type: object
+      description: 'A person''s advance tax by quarter (`POST .../advance-tax/compute`, TX23)'
+      required: [taxYear, currency, packVersion, packChecksum, blocked, form, quarters, findings, verify, notChecked]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        blocked: { type: boolean }
+        form: { $ref: '#/components/schemas/AdvanceTaxForm' }
+        quarters:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxQuarter' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/RuleFinding' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/RuleNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/RuleNote' }
+    CorporateStatements:
+      type: object
+      description: 'The yearly figures of the statements. `separateIncome` and `separateExpenses`: taxed in another way or exempt (rows 4 and 5)'
+      required: [income, expenses]
+      properties:
+        income: { $ref: '#/components/schemas/Money' }
+        expenses: { $ref: '#/components/schemas/Money' }
+        netSales:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        separateIncome: { $ref: '#/components/schemas/Money' }
+        separateExpenses: { $ref: '#/components/schemas/Money' }
+    CorporateAdjustment:
+      type: object
+      description: 'One tax adjustment a person entered; `code` is one of the pack''s, `ref` the caller''s id'
+      required: [code, direction, amount]
+      properties:
+        code: { type: string }
+        direction: { type: string, enum: [INCREASE, DECREASE] }
+        amount: { $ref: '#/components/schemas/Money' }
+        ref: { type: [string, 'null'] }
+    CorporateAsset:
+      type: object
+      description: 'An asset of the tax plan. `accumulated`: tax depreciation of earlier years. `months` in use in the year. `percent`: a chosen rate, the highest one when left out. `option`: one of the category''s higher rates; `limitedYears`: for assets with a limited period of use'
+      required: [ref, category, taxValue]
+      properties:
+        ref: { type: string }
+        category: { type: string }
+        taxValue: { $ref: '#/components/schemas/Money' }
+        accumulated: { $ref: '#/components/schemas/Money' }
+        months: { type: integer }
+        percent: { type: [string, 'null'], description: 'Percent as decimal text' }
+        option: { type: [string, 'null'] }
+        acquiredOn: { type: [string, 'null'], format: date }
+        limitedYears: { type: [integer, 'null'] }
+    CorporateDepreciation:
+      type: object
+      description: 'Depreciation: the accounting expense goes out, the tax amount of `assets` goes in'
+      required: [accounting]
+      properties:
+        accounting: { $ref: '#/components/schemas/Money' }
+        assets:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAsset' }
+    CorporateLossInput:
+      type: object
+      description: 'A tax loss of `year`; `used` in the years since'
+      required: [year, amount]
+      properties:
+        year: { type: integer }
+        amount: { $ref: '#/components/schemas/Money' }
+        used: { $ref: '#/components/schemas/Money' }
+        foreign: { type: boolean }
+    CorporateDonation:
+      type: object
+      description: 'Donations booked as an expense, by kind of recipient'
+      required: [kind, amount]
+      properties:
+        kind: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        ref: { type: [string, 'null'] }
+    CorporateInterest:
+      type: object
+      description: 'Interest that counts for thin capitalisation, with the average debt and equity of the year'
+      required: [expense]
+      properties:
+        expense: { $ref: '#/components/schemas/Money' }
+        income: { $ref: '#/components/schemas/Money' }
+        averageDebt:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        averageEquity:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+    CorporateOpenDifference:
+      type: object
+      description: 'Untaxed temporary differences of earlier years that are still open, by adjustment code'
+      required: [code, amount]
+      properties:
+        code: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+    CorporateSocialExpense:
+      type: object
+      description: 'Social expenses in kind: `personMonths` is the number of people times the months they had them'
+      required: [kind, amount]
+      properties:
+        kind: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        personMonths: { type: integer }
+        ref: { type: [string, 'null'] }
+    CorporatePersonalUse:
+      type: object
+      description: 'The yearly `cost` of an asset used privately as well'
+      required: [kind, cost]
+      properties:
+        kind: { type: string }
+        cost: { $ref: '#/components/schemas/Money' }
+        method: { type: string, enum: [FLAT, UNITS] }
+        privateUnits: { type: [integer, 'null'] }
+        totalUnits: { type: [integer, 'null'] }
+        ref: { type: [string, 'null'] }
+    CorporateExpenseTaxInput:
+      type: object
+      description: 'The expenses under the expense tax. `publicDebts`: enforceable public debts existed (they end an exemption). `taxedByCompany`: the choice for this year, made in the return of the year before, to tax benefits in kind here and not as income of the person'
+      properties:
+        representative: { $ref: '#/components/schemas/Money' }
+        social:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateSocialExpense' }
+        personalUse:
+          type: array
+          items: { $ref: '#/components/schemas/CorporatePersonalUse' }
+        publicDebts: { type: [boolean, 'null'] }
+        taxedByCompany: { type: [boolean, 'null'] }
+    CorporateAdvancesMade:
+      type: object
+      description: 'The advance instalments of the year: `declared` in the declaration, `paid` by the tax account. `voluntary`: a new company chose them. `yearlyInterestPercent`: the legal interest rate of the year; the pack does not hold it'
+      required: [kind, declared, paid]
+      properties:
+        kind: { type: string, enum: [NONE, QUARTERLY, MONTHLY] }
+        declared: { $ref: '#/components/schemas/Money' }
+        paid: { $ref: '#/components/schemas/Money' }
+        voluntary: { type: boolean }
+        yearlyInterestPercent: { type: [string, 'null'], description: 'Percent as decimal text' }
+    CorporateReturnInput:
+      type: object
+      description: 'Everything the yearly return is computed from (TX13). No name or identifier: the calculation needs none'
+      required: [entityKind, statements]
+      properties:
+        entityKind: { type: string }
+        statements: { $ref: '#/components/schemas/CorporateStatements' }
+        adjustments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAdjustment' }
+        depreciation:
+          oneOf: [{ $ref: '#/components/schemas/CorporateDepreciation' }, { type: 'null' }]
+        donations:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateDonation' }
+        interest:
+          oneOf: [{ $ref: '#/components/schemas/CorporateInterest' }, { type: 'null' }]
+        losses:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateLossInput' }
+        openDifferences:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOpenDifference' }
+        expenseTax:
+          oneOf: [{ $ref: '#/components/schemas/CorporateExpenseTaxInput' }, { type: 'null' }]
+        advances:
+          oneOf: [{ $ref: '#/components/schemas/CorporateAdvancesMade' }, { type: 'null' }]
+        relief: { $ref: '#/components/schemas/Money' }
+    CorporateAdvancesInput:
+      type: object
+      description: 'What decides the advance instalments. `netSalesTwoYearsBefore`: of the year before the previous one. `foundedYear` and `reorganised`: a new company makes none unless it chose to (`voluntary`) or came from a reorganisation. `expectedProfit`: what the year now looks like, compared with `forecastProfit`'
+      required: [entityKind, forecastProfit]
+      properties:
+        entityKind: { type: string }
+        forecastProfit: { $ref: '#/components/schemas/Money' }
+        netSalesTwoYearsBefore:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        foundedYear: { type: [integer, 'null'] }
+        reorganised: { type: boolean }
+        voluntary: { type: boolean }
+        expectedProfit:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+    CorporatePayment:
+      type: object
+      description: 'One payment under the withholding tax. `date`: of the decision for a dividend, of the accrual for other income. `treatyPercent`: the rate of a tax treaty as the caller read it; `residenceProof`: the certificate is there. `yearTotal`: all income of the person from this payer in the year'
+      required: [ref, kind, date, amount]
+      properties:
+        ref: { type: string }
+        kind: { type: string }
+        date: { type: string, format: date }
+        amount: { $ref: '#/components/schemas/Money' }
+        treatyPercent: { type: [string, 'null'], description: 'Percent as decimal text' }
+        residenceProof: { type: boolean }
+        yearTotal:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+    CorporateDistribution:
+      type: object
+      description: 'The facts a dividend depends on'
+      required: [distributableProfit, statementsAdopted, decisionMinuted]
+      properties:
+        distributableProfit: { $ref: '#/components/schemas/Money' }
+        statementsAdopted: { type: boolean }
+        decisionMinuted: { type: boolean }
+    CorporateWithholdingInput:
+      type: object
+      description: 'Dividends and income of foreign persons (TX13)'
+      required: [payments]
+      properties:
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporatePayment' }
+        distribution:
+          oneOf: [{ $ref: '#/components/schemas/CorporateDistribution' }, { type: 'null' }]
+    CorporateYearEnd:
+      type: object
+      description: 'The three figures of a year end'
+      required: [year, assets, netSales, staff]
+      properties:
+        year: { type: integer }
+        assets: { $ref: '#/components/schemas/Money' }
+        netSales: { $ref: '#/components/schemas/Money' }
+        staff: { type: integer }
+    CorporateSizeInput:
+      type: object
+      description: 'Year ends for the size category and the audit test. `category`: the one of the first year when it is known'
+      required: [entityKind, years]
+      properties:
+        entityKind: { type: string }
+        years:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateYearEnd' }
+        category: { type: [string, 'null'] }
+        publicInterest: { type: boolean }
+        publicBenefit: { type: boolean }
+        financingReceived:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+    CorporateLine:
+      type: object
+      description: 'One line of the working paper: `source` is the figure it starts from, `percent` what was applied, `amount` the result. `formCode` and `formRow` point into the return. `entered`: a person gave the amount. `verify`: the rule or its row is not confirmed'
+      required: [section, key, ref, formCode, formRow, name, source, percent, amount, entered, difference, explanation, legalRef, verify]
+      properties:
+        section: { type: string, enum: [ACCOUNTS, INCREASES, DECREASES, RESULT, TAX, EXPENSE_TAX] }
+        key: { type: string }
+        ref: { type: [string, 'null'] }
+        formCode: { type: [string, 'null'] }
+        formRow: { type: [string, 'null'] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        source:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        percent: { type: [string, 'null'] }
+        amount: { $ref: '#/components/schemas/Money' }
+        entered: { type: boolean }
+        difference:
+          oneOf: [{ type: string, enum: [PERMANENT, TEMPORARY, RECALCULATED, LOSS] }, { type: 'null' }]
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+        verify: { type: boolean }
+    CorporateAssetYear:
+      type: object
+      description: 'An asset after the year'
+      required: [ref, category, taxValue, highestPercent, percent, months, depreciation, accumulated, left]
+      properties:
+        ref: { type: string }
+        category: { type: string }
+        taxValue: { $ref: '#/components/schemas/Money' }
+        highestPercent: { type: string }
+        percent: { type: string }
+        months: { type: integer }
+        depreciation: { $ref: '#/components/schemas/Money' }
+        accumulated: { $ref: '#/components/schemas/Money' }
+        left: { $ref: '#/components/schemas/Money' }
+    CorporateLossYear:
+      type: object
+      description: 'A loss after the year: `usableUntil` is the last tax year for what is `left`; null when nothing is left or it may not be used'
+      required: [year, foreign, open, used, left, expired, usableUntil]
+      properties:
+        year: { type: integer }
+        foreign: { type: boolean }
+        open: { $ref: '#/components/schemas/Money' }
+        used: { $ref: '#/components/schemas/Money' }
+        left: { $ref: '#/components/schemas/Money' }
+        expired: { type: boolean }
+        usableUntil: { type: [integer, 'null'] }
+    CorporateDifference:
+      type: object
+      description: 'The register of temporary differences: opening + added - reversed = closing'
+      required: [code, name, opening, added, reversed, closing]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        opening: { $ref: '#/components/schemas/Money' }
+        added: { $ref: '#/components/schemas/Money' }
+        reversed: { $ref: '#/components/schemas/Money' }
+        closing: { $ref: '#/components/schemas/Money' }
+    CorporateForecastInterest:
+      type: object
+      description: 'Interest for a forecast that was too low; `percent` and `amount` are null while the rate is not given'
+      required: [base, from, to, days, percent, amount, explanation, legalRef]
+      properties:
+        base: { $ref: '#/components/schemas/Money' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        days: { type: integer }
+        percent: { type: [string, 'null'] }
+        amount:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    CorporateSummary:
+      type: object
+      description: 'The result of the year in one place'
+      required: [accountingResult, increases, decreases, taxResult, taxProfit, taxLoss, lossUsed, taxPercent, tax, relief, annualTax, advancesPaid, toPay, overpaid, expenseTax, interest, totalDue]
+      properties:
+        accountingResult: { $ref: '#/components/schemas/Money' }
+        increases: { $ref: '#/components/schemas/Money' }
+        decreases: { $ref: '#/components/schemas/Money' }
+        taxResult: { $ref: '#/components/schemas/Money' }
+        taxProfit: { $ref: '#/components/schemas/Money' }
+        taxLoss: { $ref: '#/components/schemas/Money' }
+        lossUsed: { $ref: '#/components/schemas/Money' }
+        taxPercent: { type: string }
+        tax: { $ref: '#/components/schemas/Money' }
+        relief: { $ref: '#/components/schemas/Money' }
+        annualTax: { $ref: '#/components/schemas/Money' }
+        advancesPaid: { $ref: '#/components/schemas/Money' }
+        toPay: { $ref: '#/components/schemas/Money' }
+        overpaid: { $ref: '#/components/schemas/Money' }
+        expenseTax: { $ref: '#/components/schemas/Money' }
+        interest: { $ref: '#/components/schemas/Money' }
+        totalDue: { $ref: '#/components/schemas/Money' }
+    CorporateReturnComputed:
+      type: object
+      description: 'A computed yearly return. `topics` picks the unconfirmed rules that were used'
+      required: [summary, workingPaper, assets, losses, differences, interest, due, findings, blocked]
+      properties:
+        summary: { $ref: '#/components/schemas/CorporateSummary' }
+        workingPaper:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateLine' }
+        assets:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAssetYear' }
+        losses:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateLossYear' }
+        differences:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateDifference' }
+        interest:
+          oneOf: [{ $ref: '#/components/schemas/CorporateForecastInterest' }, { type: 'null' }]
+        due:
+          type: array
+          items: { $ref: '#/components/schemas/RuleDueDate' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/RuleFinding' }
+        blocked: { type: boolean }
+    CorporateInstalment:
+      type: object
+      description: 'One instalment'
+      required: [period, amount, due]
+      properties:
+        period: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        due: { $ref: '#/components/schemas/RuleDueDate' }
+    CorporateForecastReview:
+      type: object
+      description: 'The forecast against the year as it now looks; `changeAdvised`: interest would be owed, so file the change until `changeBy`'
+      required: [expectedProfit, expectedTax, declared, interestBase, changeAdvised, changeBy]
+      properties:
+        expectedProfit: { $ref: '#/components/schemas/Money' }
+        expectedTax: { $ref: '#/components/schemas/Money' }
+        declared: { $ref: '#/components/schemas/Money' }
+        interestBase: { $ref: '#/components/schemas/Money' }
+        changeAdvised: { type: boolean }
+        changeBy:
+          oneOf: [{ $ref: '#/components/schemas/RuleDueDate' }, { type: 'null' }]
+    CorporateAdvancesComputed:
+      type: object
+      description: 'The advance instalments of a year; `kind` is null when a fact is missing'
+      required: [kind, reason, legalRef, taxPercent, forecastTax, total, declaration, instalments, review, findings]
+      properties:
+        kind:
+          oneOf: [{ type: string, enum: [NONE, QUARTERLY, MONTHLY] }, { type: 'null' }]
+        reason:
+          oneOf: [{ $ref: '#/components/schemas/LocalText' }, { type: 'null' }]
+        legalRef: { type: [string, 'null'] }
+        taxPercent: { type: string }
+        forecastTax: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        declaration:
+          oneOf: [{ $ref: '#/components/schemas/RuleDueDate' }, { type: 'null' }]
+        instalments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateInstalment' }
+        review:
+          oneOf: [{ $ref: '#/components/schemas/CorporateForecastReview' }, { type: 'null' }]
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/RuleFinding' }
+    CorporatePaymentTax:
+      type: object
+      description: 'One payment with its tax'
+      required: [ref, kind, name, period, amount, percent, treatyApplied, tax, net, explanation, legalRef]
+      properties:
+        ref: { type: string }
+        kind: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        period: { type: string }
+        amount: { $ref: '#/components/schemas/Money' }
+        percent: { type: string }
+        treatyApplied: { type: boolean }
+        tax: { $ref: '#/components/schemas/Money' }
+        net: { $ref: '#/components/schemas/Money' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    CorporateWithholdingPeriod:
+      type: object
+      description: 'What one quarter brings to declare and pay'
+      required: [period, tax, due]
+      properties:
+        period: { type: string }
+        tax: { $ref: '#/components/schemas/Money' }
+        due:
+          type: array
+          items: { $ref: '#/components/schemas/RuleDueDate' }
+    CorporateWithholdingComputed:
+      type: object
+      description: 'The withholding tax of the payments'
+      required: [payments, periods, amount, tax, net, findings, blocked]
+      properties:
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporatePaymentTax' }
+        periods:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateWithholdingPeriod' }
+        amount: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/Money' }
+        net: { $ref: '#/components/schemas/Money' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/RuleFinding' }
+        blocked: { type: boolean }
+    CorporateSizeYear:
+      type: object
+      description: 'A year end against the limits: `ownCategory` by its own figures, `category` after the rule of two years in a row'
+      required: [year, ownCategory, category]
+      properties:
+        year: { type: integer }
+        ownCategory: { type: string }
+        category: { type: string }
+    CorporateAudit:
+      type: object
+      description: 'Whether an audit is due for the tax year and which limits were passed'
+      required: [required, passed, explanation, legalRef]
+      properties:
+        required: { type: boolean }
+        passed:
+          type: array
+          items: { type: string }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    CorporateSizeComputed:
+      type: object
+      description: 'The size category and the audit test of an entity'
+      required: [category, name, nextYearCategory, prepares, publishes, years, audit, legalRef, findings]
+      properties:
+        category: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        nextYearCategory: { type: string }
+        prepares: { $ref: '#/components/schemas/LocalText' }
+        publishes: { $ref: '#/components/schemas/LocalText' }
+        years:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateSizeYear' }
+        audit: { $ref: '#/components/schemas/CorporateAudit' }
+        legalRef: { type: string }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/RuleFinding' }
+    CorporateBasis:
+      type: object
+      description: 'The rule pack an answer about company tax was made with, and what a person still has to check'
+      required: [taxYear, currency, packVersion, packChecksum, verify, notChecked]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/RuleNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/RuleNote' }
+    CorporateReturnResult:
+      type: object
+      description: 'The yearly return (`POST .../corporate/return/compute`). `fileAvailable` is always false and `fileNote` says why'
+      required: [basis, entityKind, returnForm, fileAvailable, fileNote, result]
+      properties:
+        basis: { $ref: '#/components/schemas/CorporateBasis' }
+        entityKind: { type: string }
+        returnForm: { type: string }
+        fileAvailable: { type: boolean }
+        fileNote: { $ref: '#/components/schemas/LocalText' }
+        result: { $ref: '#/components/schemas/CorporateReturnComputed' }
+    CorporateOption:
+      type: object
+      description: 'Something a person picks in a form; `percent` is its rate, limit or flat share'
+      required: [code, name, percent, explanation, legalRef]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        percent: { type: [string, 'null'] }
+        explanation:
+          oneOf: [{ $ref: '#/components/schemas/LocalText' }, { type: 'null' }]
+        legalRef: { type: [string, 'null'] }
+    CorporateAdjustmentOption:
+      type: object
+      description: 'An adjustment; `enter` is empty when the engine computes it'
+      required: [code, name, kind, enter, rowIncrease, rowDecrease, explanation, legalRef, verify]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        kind: { type: string, enum: [PERMANENT, TEMPORARY, RECALCULATED, LOSS] }
+        enter:
+          type: array
+          items: { type: string, enum: [INCREASE, DECREASE] }
+        rowIncrease: { type: [string, 'null'] }
+        rowDecrease: { type: [string, 'null'] }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+        verify: { type: boolean }
+    CorporateAssetOptionView:
+      type: object
+      description: 'A higher rate of an asset category; `acquiredFrom` when only later assets have it'
+      required: [code, name, percent, acquiredFrom]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        percent: { type: string }
+        acquiredFrom: { type: [string, 'null'], format: date }
+    CorporateAssetCategoryView:
+      type: object
+      description: 'An asset category: `percent`, or `minYears` when the rate follows the years of use'
+      required: [code, name, percent, minYears, options]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        percent: { type: [string, 'null'] }
+        minYears: { type: [integer, 'null'] }
+        options:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAssetOptionView' }
+    CorporateInstalmentView:
+      type: object
+      description: 'When a kind of instalments is owed: net sales of two years ago above `netSalesAbove`'
+      required: [kind, name, netSalesAbove, legalRef]
+      properties:
+        kind: { type: string, enum: [NONE, QUARTERLY, MONTHLY] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        netSalesAbove: { type: string }
+        legalRef: { type: string }
+    CorporateLayout:
+      type: object
+      description: 'The lists the forms of company tax are drawn from (`GET .../corporate/layout`)'
+      required: [basis, fileAvailable, fileNote, entityKinds, adjustments, assetCategories, donationKinds, socialKinds, useKinds, paymentKinds, sizes, instalments]
+      properties:
+        basis: { $ref: '#/components/schemas/CorporateBasis' }
+        fileAvailable: { type: boolean }
+        fileNote: { $ref: '#/components/schemas/LocalText' }
+        entityKinds:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        adjustments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAdjustmentOption' }
+        assetCategories:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateAssetCategoryView' }
+        donationKinds:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        socialKinds:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        useKinds:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        paymentKinds:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        sizes:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateOption' }
+        instalments:
+          type: array
+          items: { $ref: '#/components/schemas/CorporateInstalmentView' }
+    CorporateAdvancesResult:
+      type: object
+      description: 'Advance instalments with their basis'
+      required: [basis, result]
+      properties:
+        basis: { $ref: '#/components/schemas/CorporateBasis' }
+        result: { $ref: '#/components/schemas/CorporateAdvancesComputed' }
+    CorporateWithholdingResult:
+      type: object
+      description: 'Withholding tax with its basis'
+      required: [basis, result]
+      properties:
+        basis: { $ref: '#/components/schemas/CorporateBasis' }
+        result: { $ref: '#/components/schemas/CorporateWithholdingComputed' }
+    CorporateSizeResult:
+      type: object
+      description: 'Size category and audit test with their basis'
+      required: [basis, result]
+      properties:
+        basis: { $ref: '#/components/schemas/CorporateBasis' }
+        result: { $ref: '#/components/schemas/CorporateSizeComputed' }

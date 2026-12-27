@@ -430,6 +430,17 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # Individual client journey (TX23): a person's quarterly advance tax. tax-engine computes the quarters and the cells of form
+  # 4001 from the amounts in the request (POST advance-tax/compute); nothing is stored and no file is made. Off: 404.
+  # Targeting key is the caller (ENGINE_FLAGS_ENABLED).
+  portal.advance_tax:
+    description: A person's advance tax by quarter - what is owed, until when, and the amounts for form 4001
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # Individual client journey (AF56, AF62): a firm's public page. practice-service serves the page settings
   # (GET|PUT /v1/public-page), the tokenless read at its address (/v1/public/firms/{slug}) and the individual proposal
   # drafted from its services; the BFF and the client show the page and its settings. Off: those routes are 404.

@@ -20,5 +20,8 @@ fun interface FeatureFlags {
          * (default): both routes are 404 `not_found`.
          */
         const val OBLIGATIONS = "portal.obligations"
+
+        /** TX23: a person's quarterly advance tax (`advance-tax/compute`). Targeting key: the caller. Off (default): 404 `not_found`. */
+        const val ADVANCE_TAX = "portal.advance_tax"
     }
 }

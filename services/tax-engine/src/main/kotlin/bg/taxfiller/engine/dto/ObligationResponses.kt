@@ -75,11 +75,12 @@ data class ObligationDateItem(
     val optional: Boolean,
 )
 
-/** A document to have at hand; [known]: the product has a type for it. */
+/** A document to have at hand; [known]: the product has a type for it. Not [certain]: an open question decides whether it is needed. */
 data class ObligationDocumentItem(
     val docType: String,
     val title: LocalText,
     val known: Boolean,
+    val certain: Boolean,
 )
 
 /** The fine for missing the next date; amounts are null when none is known for that day, never invented. */

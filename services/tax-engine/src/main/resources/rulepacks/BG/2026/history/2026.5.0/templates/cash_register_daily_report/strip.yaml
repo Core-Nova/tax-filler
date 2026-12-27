@@ -1,0 +1,129 @@
+# Daily financial report with reset (Z отчет, Наредба № Н-18): the turnover of the day per VAT group, how it was paid
+# and the refunds. The geometry is the synthetic 80 mm strip of docscan_bg.samples `[verify]` against real strips.
+doc_type: cash_register_daily_report
+layout: strip
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ДНЕВЕН ФИНАНСОВ ОТЧЕТ"
+    - "С НУЛИРАНЕ"
+  negative_phrases:
+    - "ФИСКАЛЕН БОН"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "ИН по ЗДДС", zone: top }
+    - { text: "ОБОРОТ ГРУПА Б", zone: middle }
+    - { text: "ОБЩ ОБОРОТ", zone: middle }
+
+fields:
+  issuer_name:
+    anchor: "ИН по ЗДДС"
+    region: above
+    row: 3
+    type: text
+  issuer_eik:
+    anchor: "ЕИК"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  site:
+    anchor: "Обект"
+    region: right_of
+    type: text
+  report_number:
+    anchor: ["Отчет Z", "Отчет 2", "Отчет 7", "Z отчет"]
+    region: right_of
+    pattern: '\d{3,6}'
+    type: text
+    max_gap: 0.8
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  report_date:
+    anchor: "Дата"
+    region: right_of
+    type: date
+    required: true
+  turnover_a:
+    anchor: "ОБОРОТ ГРУПА А"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  turnover_b:
+    anchor: "ОБОРОТ ГРУПА Б"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  turnover_v:
+    anchor: "ОБОРОТ ГРУПА В"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  turnover_g:
+    anchor: "ОБОРОТ ГРУПА Г"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  total_amount:
+    anchor: "ОБЩ ОБОРОТ"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  cash_amount:
+    anchor: "ПЛАЩАНЕ В БРОЙ"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  card_amount:
+    anchor: "ПЛАЩАНЕ С КАРТА"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  storno_amount:
+    anchor: "СТОРНО ОПЕРАЦИИ"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  device_number:
+    anchor: "ФУ №"
+    region: right_of
+    pattern: '\b[A-Z]{2}\d{6}\b'
+    type: text
+    max_gap: 0.8
+    ocr: { psm: 7, confusions: { "2K": ZK, "OT": DT, "0T": DT, "0У": DY, "OУ": DY, "PУ": DY, "0Y": DY, "OY": DY } }
+
+checks:
+  - name: groups_sum_to_total
+    expr: "total_amount == turnover_a + turnover_b + turnover_v + turnover_g"
+    tolerance: 0.01
+    on_fail: flag
+  - name: payments_sum_to_total
+    expr: "total_amount == cash_amount + card_amount"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

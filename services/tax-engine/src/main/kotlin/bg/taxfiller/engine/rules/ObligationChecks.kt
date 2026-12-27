@@ -93,9 +93,20 @@ internal class ObligationChecks(
             "$what: alongside names an earlier obligation, not '${o.alongside}'"
         }
         o.amounts.forEach { require(it in amountKeys) { "$what: unknown amount '$it'" } }
-        o.documents.forEach { require(it in docTypes || it in pack.documents) { "$what: unknown document '$it'" } }
+        checkDocuments(what, o.documents)
         require(o.penalty == null || deadlines.penalty(o.penalty) != null) { "$what: unknown penalty '${o.penalty}'" }
         checkDates(what, o)
+    }
+
+    private fun checkDocuments(
+        what: String,
+        documents: List<ObligationDocument>,
+    ) {
+        require(documents.distinctBy { it.type }.size == documents.size) { "$what: a document is there twice" }
+        documents.forEach { d ->
+            require(d.type in docTypes || d.type in pack.documents) { "$what: unknown document '${d.type}'" }
+            d.`when`.forEach { checkCondition("$what document ${d.type}", it) }
+        }
     }
 
     private fun checkDates(
@@ -126,7 +137,10 @@ internal class ObligationChecks(
     private fun checkEveryQuestionUsed() {
         val conditions =
             pack.questions.flatMap { it.askWhen } + pack.groups.flatMap { it.any.flatten() } + pack.hints.flatMap { it.`when` } +
-                pack.obligations.flatMap { o -> o.because.flatMap { it.`when` } + o.unless + o.optionalWhen }
+                pack.obligations.flatMap { o ->
+                    o.because.flatMap { it.`when` } + o.unless + o.optionalWhen +
+                        o.documents.flatMap { it.`when` }
+                }
         val dates = pack.obligations.flatMap { listOfNotNull(it.from, it.until, it.event?.date) }
         val used = conditions.mapNotNull { it.question }.toSet() + dates
         pack.questions.forEach { require(it.key in used) { "question ${it.key} decides nothing" } }

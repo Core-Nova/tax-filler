@@ -1,0 +1,79 @@
+# Advance tax of a person computed by hand (TX23), ЗДДФЛ чл. 43 and 44. `quarters`: status, tax, to pay, due date, cells of form 4001.
+- name: a liberal profession with rent, one civil contract with tax withheld, and a quarter eaten by the contributions
+  input:
+    quarters:
+      - quarter: 1 # 3000 - 25% = 2250 - 600 = 1650 x 10%; rent 900 - 10% = 810 x 10%
+        contributions: '600.00'
+        paid: '246.00'
+        incomes: [{ kind: '306', amount: '3000.00' }, { kind: '401', amount: '900.00' }]
+      - quarter: 2 # only the rent is taxed here: 810 - 700 = 110 x 10%
+        contributions: '700.00'
+        paid: '11.00'
+        incomes:
+          [
+            { kind: '307', amount: '1000.00', payerWithholds: true, withheld: '75.00' },
+            { kind: '401', amount: '900.00' },
+          ]
+      - quarter: 3 # 500 - 40% = 300, less than the contributions
+        contributions: '700.00'
+        incomes: [{ kind: '304', amount: '500.00' }]
+      - quarter: 4
+        contributions: '700.00'
+        incomes: [{ kind: '306', amount: '3000.00' }]
+  quarters:
+    '1': [OWED, '246.00', '0.00', '2026-04-30', 'filer=X tax_art_43=165.00 tax_art_44=81.00']
+    '2': [OWED, '11.00', '0.00', '2026-07-31', 'filer=X tax_art_44=11.00']
+    '3': [NOTHING_OWED, '0.00', '0.00', '2026-10-31', '']
+    '4': [NO_ADVANCE_BY_LAW, '0.00', '0.00', '', '']
+  yearToDate:
+    {
+      income: '9300.00',
+      expenses: '2130.00',
+      taxable: '7170.00',
+      contributions: '2700.00',
+      base: '2570.00',
+      tax: '257.00',
+      withheld: '75.00',
+      paid: '257.00',
+    }
+  findings: [advance_tax.contributions_unused]
+- name: a missing first quarter, no contributions entered, an earlier quarter not paid and a withheld sum that contradicts itself
+  input:
+    quarters:
+      - {
+          quarter: 3,
+          contributions: '0.00',
+          paid: '20.00',
+          incomes: [{ kind: '402', amount: '100.00' }],
+        }
+      - {
+          quarter: 2,
+          incomes:
+            [
+              { kind: '3061', amount: '1000.00', withheld: '60.00' },
+              { kind: '307', amount: '100.00', payerWithholds: true },
+            ],
+        }
+  quarters:
+    '2': [OWED, '60.00', '60.00', '2026-07-31', 'filer=X tax_art_43=60.00']
+    '3': [OWED, '9.00', '0.00', '2026-10-31', 'filer=X tax_art_44=9.00']
+  yearToDate:
+    {
+      income: '1200.00',
+      expenses: '435.00',
+      taxable: '765.00',
+      contributions: '0.00',
+      base: '690.00',
+      tax: '69.00',
+      withheld: '60.00',
+      paid: '20.00',
+    }
+  findings:
+    [
+      advance_tax.quarter_missing,
+      advance_tax.contributions_missing,
+      advance_tax.earlier_unpaid,
+      advance_tax.withheld_contradiction,
+      advance_tax.withheld_missing,
+      advance_tax.overpaid,
+    ]

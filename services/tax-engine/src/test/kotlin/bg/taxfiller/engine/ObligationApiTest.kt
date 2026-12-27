@@ -63,8 +63,19 @@ class ObligationApiTest {
             jsonPath("$.obligations[?(@.key == 'annual_return')].reasons[0].questions[1]") { value("work") }
             jsonPath("$.obligations[?(@.key == 'annual_return')].support.level") { value("partly") }
             jsonPath("$.obligations[?(@.key == 'early_filing_discount')].amounts[0].unit") { value("percent") }
-            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'rental_contract')].known") { value(true) }
-            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'loan_agreement')].known") { value(false) }
+            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'smetka_izplateni_sumi')].known") { value(true) }
+            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'rental_contract')]") { isEmpty() }
+        }
+    }
+
+    @Test
+    fun `a document an open question decides is kept and marked`() {
+        val documents = "$.obligations[?(@.key == 'annual_return')].documents"
+        post(mapOf("resident" to "yes", "work" to listOf("employed"), "loans" to "yes", "sold" to emptyList<String>())).andExpect {
+            jsonPath("$documents[?(@.docType == 'loan_agreement')].certain") { value(true) }
+            jsonPath("$documents[?(@.docType == 'loan_agreement')].known") { value(false) }
+            jsonPath("$documents[?(@.docType == 'rental_contract')].certain") { value(false) }
+            jsonPath("$documents[?(@.docType == 'broker_statement')]") { isEmpty() }
         }
     }
 
