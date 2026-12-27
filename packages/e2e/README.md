@@ -485,6 +485,16 @@ then shows the company. The service is read after each step and axe runs on each
 the browser; accounting-service reads its own from `ACCOUNTING_FLAGS_ENABLED` (set by `pnpm dev:stack -- --e2e`), and the spec skips itself
 when it is off.
 
+## The payroll month of a company (TX18)
+
+`tests/firm/payroll-month.spec.ts` (desktop and phone projects) makes the same kind of firm, client and company with the second person's
+approval off, and signs the partner in. On the client's Accounting tab the partner says that the company is an employer, adds a person
+with a contract in three steps and opens November 2026; in the month they enter a bonus (in the table on the desktop, in the form on the
+phone), compute it, read a payslip, the declarations as data and the payments, give the month for review and close it; the firm's list
+`/firm/payroll` then shows the company. The service is read after each step, axe runs on each screen, and the page must not scroll
+sideways. Pinned flags: `firm.accounting` and `firm.payroll`; the spec skips itself when accounting-service answers 404. The contract
+uses codes of the 2026 rule pack (kind of insured, row of the minimum income table, activity).
+
 **Status (2026-12-27): written, not run yet.** The stack that was up served an older version without these screens.
 
 ## Bookkeeping bridges of a client file (AF41)

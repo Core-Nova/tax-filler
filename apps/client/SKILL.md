@@ -1452,8 +1452,8 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
   tab redirects to `/firm/clients/<id>`). Overview: group, companies, people, facts, assignment, pinned facts, contacts,
   portal access, referral, related people. Work: jobs (the tab shows their count), requests, questionnaire. Documents:
   bookkeeping bridges and a link to `/firm/documents?client=&entity=` (the screen now opens on them). Messages: the client
-  conversation (`mail.read`, otherwise one line). Accounting (only with `firm.accounting` and `accounting.read`, `tabsFor`):
-  the section "VAT workspace". Compliance: authorities (powers of attorney), links to AML files and NRA
+  conversation (`mail.read`, otherwise one line). Accounting (only for a member who may read VAT or payroll, `tabsFor`):
+  the sections "VAT workspace" and "Payroll workspace". Compliance: authorities (powers of attorney), links to AML files and NRA
   letters. Engagement and billing: invoices, the individual proposal, links to billing and engagements (`tabLinks` keeps
   only the links the member may open). Wide: header, strip `client-tab-<key>`, rail beside (desktop) or above (tablet);
   `/firm/clients/<id>` shows Overview. Phone: the client address is the rail summary and a list of pages
@@ -1592,6 +1592,37 @@ with the flag and `accounting.read` (`model/access.ts`); a page opened by its ad
 
 Tests: `test/vatModels.test.ts`, `test/vatMonth.test.tsx`, `test/vatClient.test.tsx` (fixtures `test/vatFixtures.tsx`); browser:
 `packages/e2e/tests/firm/vat-month.spec.ts`.
+
+What is not about VAT is in `features/firm/accounting/` and used by payroll as well: the month's states and moves
+(`model/monthMoves.ts`, `MonthMovesCard`), its head, history and the list across the firm (`FirmMonth`), the gate
+(`WorkspaceGate`), amounts, days and months as text, refusals (`model/notices.ts`), table cells and `SimpleTable`. A part takes a
+`scope` (`vat` or `payroll`): its texts are `firm.<scope>.*` and its test ids `<scope>-*`.
+
+## Payroll workspace (TX18, flag `firm.payroll` with `firm.accounting`, `client: true`)
+
+`features/firm/payroll/` (`api`, `hooks`, `model`, `components`), text `i18n/payrollMessages.ts`. Permissions
+`accounting.payroll.read|write|close` (`model/access.ts`): links hide without the right to read, forms without the right to write.
+
+- **Client page, tab Accounting** (`ClientPayroll`): `EmployerCard` (kept in the accounting profile, so it needs `accounting.read`;
+  VAT and payroll share one read of it), `RunsCard` (months with totals and blockers), `PeopleCard` (a person, then the contract in
+  three steps; an agreement starts from the terms of the day before it and sends only what differs), `MonthRecords` (absences as a
+  calendar on a wide screen and a list, civil payments). The personal number is typed once and only its mask comes back. There is no
+  field for a diagnosis; a sick note is entered in two parts, and the form says why.
+- **`/firm/payroll?month=YYYY-MM`** (`PayrollFirmScreen`): the month across the employers, state only.
+- **`/firm/payroll/<id>?section=`** (`PayrollRunScreen`): Overview (totals, accounts, computation, blockers, moves, when it was
+  paid), Numbers, Payslips, Checks, Declarations, Payments, Comparison, History.
+- **Numbers of the month**: `InputTable` on a wide screen (Enter saves the row and goes to the same column of the next person),
+  cards and `InputForm` on a phone or in a locked month. Saves go one after the other with the version the last one answered
+  (`useInputSaver`); the month is read again when none is waiting.
+- **Payslip** (`PayslipView`): the engine's explanation stands under each line, so it is printed too (`web/print.ts`).
+- **Nothing of the law is here**: names of codes and fields come from `payroll/layout`, amounts, findings and explanations from
+  tax-engine, dates from `payroll/due`. `verify` and `notChecked` are always shown. One code is known by name: `P11` (a large change
+  of the gross) marks a row of the comparison.
+- The product files nothing and moves no money, and no file for declarations 1 and 6 is made; the pages say so. A month is "given
+  for review" and "marked as filed", never "sent" (a test reads the copy for it).
+
+Tests: `test/payrollModels.test.ts`, `test/payrollMonth.test.tsx`, `test/payrollClient.test.tsx` (fixtures
+`test/payrollFixtures.ts`); browser: `packages/e2e/tests/firm/payroll-month.spec.ts`.
 
 ## Bank matches (AF41d, flag `billing.statement_matching`, `client: true`)
 

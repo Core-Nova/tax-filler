@@ -2,7 +2,7 @@ import type { RecordCall } from '../models/records.js';
 
 /**
  * The calls behind the firm's accounting routes (TX15): accounting-service for the records, tax-engine for the columns,
- * the due dates and the reading of files. The rules of the VAT month are the Bulgarian pack's.
+ * the due dates and the reading of files. The rules of the VAT and the payroll month are the Bulgarian pack's.
  */
 const COUNTRY = 'BG';
 
@@ -39,6 +39,10 @@ export const monthViewCall = (id: string): RecordCall =>
 /** Columns, document types, operation kinds and cells of a year, so no screen holds a code. */
 export const layoutCall = (year: number): RecordCall =>
   getCall(`/v1/${COUNTRY}/${String(year)}/vat/layout`);
+
+/** Kinds of insured, professions, pay items, absences and declaration fields of a year (TX18). */
+export const payrollLayoutCall = (year: number): RecordCall =>
+  getCall(`/v1/${COUNTRY}/${String(year)}/payroll/layout`);
 
 export const deadlinesCall = (year: number): RecordCall =>
   getCall(`/v1/${COUNTRY}/${String(year)}/deadlines`);

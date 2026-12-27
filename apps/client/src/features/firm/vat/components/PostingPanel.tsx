@@ -11,8 +11,9 @@ import { LoadGate } from '../../components/FirmParts';
 import { useFirm } from '../../hooks/FirmProvider';
 import { fileRow } from '../../model/documents';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
-import { plainAmount } from '../model/amounts';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
+import { plainAmount } from '../../accounting/model/amounts';
 import {
   CREDITS,
   POSTING_KINDS,
@@ -26,7 +27,8 @@ import {
   rateChoices,
 } from '../model/postingDraft';
 import type { Ledger, VatLayout, VatPeriod, VatPostedDocument } from '../model/types';
-import { Remark, VatNoticeLine } from './VatParts';
+import { Remark } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 interface PostingProps {
   period: VatPeriod;

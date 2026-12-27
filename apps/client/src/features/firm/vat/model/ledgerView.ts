@@ -1,4 +1,4 @@
-import { isZero } from './amounts';
+import { isZero } from '../../accounting/model/amounts';
 import type {
   Amounts,
   EntryFilter,

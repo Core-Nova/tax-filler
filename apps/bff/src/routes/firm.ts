@@ -23,6 +23,7 @@ import { registerFirmAccountingRoutes } from './firmAccounting.js';
 import { registerFirmVatRoutes, type VatImportLimit } from './firmVat.js';
 import { registerFirmChatRoutes } from './firmChat.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
+import { registerFirmPayrollRoutes } from './firmPayroll.js';
 import { registerFirmPartRoutes } from './firmParts.js';
 import { registerFirmFeeLetterRoutes } from './firmFeeLetter.js';
 import { registerFirmPublicPageRoutes } from './firmPublicPage.js';
@@ -194,5 +195,6 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmRegistrationRoutes(app, deps.records);
   registerFirmAccountingRoutes(app, deps.records);
   registerFirmVatRoutes(app, deps.records, deps.vatImports);
+  registerFirmPayrollRoutes(app, deps.records);
   registerFirmRecordRoutes(app, deps.records);
 }

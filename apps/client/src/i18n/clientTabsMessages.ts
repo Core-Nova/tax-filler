@@ -19,7 +19,7 @@ export const clientTabsMessages = {
     'firm.client.tab.work.note': 'Работи, заявки за документи и въпросници.',
     'firm.client.tab.documents.note': 'Файловете на клиента по фирма, година и вид.',
     'firm.client.tab.messages.note': 'Един разговор с клиента: портал, имейл и Viber.',
-    'firm.client.tab.accounting.note': 'Счетоводен профил и месеци по ДДС за всяка фирма.',
+    'firm.client.tab.accounting.note': 'Счетоводен профил, месеци по ДДС и заплати за всяка фирма.',
     'firm.client.tab.compliance.note': 'Пълномощни, ЗМИП и писма от НАП.',
     'firm.client.tab.billing.note': 'Фактури, оферти и договори.',
     'firm.client.messages.none': 'Нямаш достъп до съобщенията на клиента.',
@@ -47,7 +47,8 @@ export const clientTabsMessages = {
     'firm.client.tab.work.note': 'Jobs, document requests and questionnaires.',
     'firm.client.tab.documents.note': 'The client’s files by company, year and kind.',
     'firm.client.tab.messages.note': 'One conversation with the client: portal, e-mail and Viber.',
-    'firm.client.tab.accounting.note': 'The accounting profile and VAT months of each company.',
+    'firm.client.tab.accounting.note':
+      'The accounting profile, VAT months and payroll of each company.',
     'firm.client.tab.compliance.note': 'Powers of attorney, AML checks and NRA letters.',
     'firm.client.tab.billing.note': 'Invoices, proposals and engagements.',
     'firm.client.messages.none': 'You have no access to this client’s messages.',

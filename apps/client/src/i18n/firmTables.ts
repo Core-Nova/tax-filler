@@ -25,6 +25,7 @@ import { firmStoreMessages } from './firmStoreMessages';
 import { firmTimerMessages } from './firmTimerMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { paletteMessages } from './paletteMessages';
+import { payrollMessages } from './payrollMessages';
 import { quickCreateMessages } from './quickCreateMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
@@ -70,6 +71,7 @@ export const firmTables = {
     ...conditionalDeadlineMessages.bg,
     ...registrationMessages.bg,
     ...vatMessages.bg,
+    ...payrollMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -104,6 +106,7 @@ export const firmTables = {
     ...conditionalDeadlineMessages.en,
     ...registrationMessages.en,
     ...vatMessages.en,
+    ...payrollMessages.en,
   },
 } as const;
 

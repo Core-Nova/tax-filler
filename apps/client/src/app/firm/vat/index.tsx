@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { VatFirmScreen } from '../../../features/firm/vat/components/VatFirmScreen';
-import { isMonth, monthToFile } from '../../../features/firm/vat/model/months';
+import { isMonth, monthToFile } from '../../../features/firm/accounting/model/months';
 import { isoDay } from '../../../i18n/dates';
 
 /** `/firm/vat`: the VAT month due next across the clients (TX17); `?month=2026-11` names another. */

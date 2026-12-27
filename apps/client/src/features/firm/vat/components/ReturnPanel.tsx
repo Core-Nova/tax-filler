@@ -7,8 +7,9 @@ import { space, stroke } from '../../../../theme/tokens';
 import { formatMoney } from '../../../finish';
 import { Section } from '../../components/FileParts';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
-import { filledAmounts, parseAmount, plainAmount } from '../model/amounts';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
+import { filledAmounts, parseAmount, plainAmount } from '../../accounting/model/amounts';
 import { outcomeLine } from '../model/months';
 import { groupedCells } from '../model/returnCells';
 import type {
@@ -19,7 +20,8 @@ import type {
   VatPeriod,
   VatReturnCell,
 } from '../model/types';
-import { Remark, VatNoticeLine } from './VatParts';
+import { Remark } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 /** The result in one sentence with its amount, as the first thing to read. */
 export function OutcomeLine({

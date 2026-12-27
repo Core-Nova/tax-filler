@@ -8,7 +8,8 @@ import { useIsPhone } from '../../components/AreaTabs';
 import { ChipButton, PartialNote } from '../../components/FirmParts';
 import { useAccountingApi } from '../hooks/useAccountingApi';
 import { type EntryList, useEntries } from '../hooks/useEntries';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
 import { amountColumns } from '../model/entryDraft';
 import { BULK_MAX, entryCount, isFiltered, shownColumns, toggled } from '../model/ledgerView';
 import type {

@@ -1,4 +1,5 @@
 import type { FirmMe, FirmScreen } from '@taxfiller/api-types';
+import { seesPayroll } from '../payroll/model/access';
 import { seesAccounting } from '../vat/model/access';
 import { can } from './more';
 import { type OverviewSection, overviewSections } from './overview';
@@ -32,7 +33,7 @@ export const TAB_SECTIONS: Readonly<Record<ClientTab, readonly string[]>> = {
 
 /** The tabs offered to a member: Accounting only where the firm uses it and the member may read it. */
 export const tabsFor = (me: FirmMe): ClientTab[] =>
-  CLIENT_TABS.filter((tab) => tab !== 'accounting' || seesAccounting(me));
+  CLIENT_TABS.filter((tab) => tab !== 'accounting' || seesAccounting(me) || seesPayroll(me));
 
 /** The tab an address names, or null when it is none of the client tabs. */
 export function parseClientTab(value: unknown): ClientTab | null {

@@ -1,5 +1,5 @@
 import { formatDecimal } from '../../../../interview/logic';
-import type { Amounts } from './types';
+type Amounts = Record<string, string>;
 
 /** Amounts are decimal text everywhere; nothing here turns one into a floating-point number. */
 

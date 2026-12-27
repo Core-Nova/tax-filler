@@ -1,5 +1,6 @@
-import { parseAmount } from './amounts';
-import { parseDay } from './entryDraft';
+import { parseAmount } from '../../accounting/model/amounts';
+import { parseDay, typedDay } from '../../accounting/model/days';
+import { latest } from '../../accounting/model/periods';
 import type { AccountingProfile, ProfileData, ProfilePatch } from './types';
 
 type Registration = ProfileData['vatRegistrations'][number];
@@ -28,14 +29,6 @@ export interface ProfileDraft {
 }
 
 export type ProfileProblem = 'vatNumber' | 'ground' | 'from' | 'to' | 'coefficient';
-
-/** The latest period of a list: the open one, else the one that began last. */
-export function latest<T extends { from: string }>(periods: T[]): T | undefined {
-  return [...periods].sort((a, b) => b.from.localeCompare(a.from))[0];
-}
-
-const typedDay = (day: string | null | undefined) =>
-  day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '';
 
 export function profileDraft(profile: AccountingProfile | null, year: string): ProfileDraft {
   const data = profile?.data;

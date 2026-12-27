@@ -1,5 +1,5 @@
-import { parseAmount } from './amounts';
-import { parseDay } from './entryDraft';
+import { parseAmount } from '../../accounting/model/amounts';
+import { parseDay } from '../../accounting/model/days';
 import type { Ledger, VatLayout, VatPostingRequest } from './types';
 
 /** The kinds of document tax-engine's `VatPostingRequest` takes that a person meets as a file. */

@@ -13,19 +13,21 @@ import { useFirm } from '../../hooks/FirmProvider';
 import { toggledId } from '../../model/clientFile';
 import { can } from '../../model/more';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
-import { plainAmount } from '../model/amounts';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
+import { plainAmount } from '../../accounting/model/amounts';
 import {
   type ProfileDraft,
   type ProfileProblem,
   SCHEMES,
-  latest,
   profileBody,
   profileDraft,
   profileProblem,
 } from '../model/profileDraft';
+import { latest } from '../../accounting/model/periods';
 import type { AccountingProfile, VatLayout } from '../model/types';
-import { Fact, VatNoticeLine } from './VatParts';
+import { Fact } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 /** The name of a registration ground from the rule pack; without the pack, that it is not known. */
 function useGroundName(layout: VatLayout | null): (code: string) => string {

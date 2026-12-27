@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { useLoad } from '../../../../api/query/useLoad';
-import { Field, PrimaryButton, Tap, Text } from '../../../../components/ui';
+import { Tap, Text } from '../../../../components/ui';
 import { isoDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { toHref } from '../../../../platform';
@@ -15,11 +15,15 @@ import { ChipButton, LoadGate } from '../../components/FirmParts';
 import { useFirm } from '../../hooks/FirmProvider';
 import { can } from '../../model/more';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
-import { blockersOf, isLate, isMonth, missingKey, monthLabel, monthToFile } from '../model/months';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
+import { isLate, monthLabel } from '../../accounting/model/months';
+import { blockersOf, missingKey } from '../model/months';
 import type { VatMonthItem, VatMonthList } from '../model/types';
 import { OutcomeLine } from './ReturnPanel';
-import { DueText, VatNoticeLine } from './VatParts';
+import { OpenMonthForm } from '../../accounting/components/OpenMonthForm';
+import { DueText } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 export const monthHref = (id: string) => `/firm/vat/${encodeURIComponent(id)}`;
 
@@ -80,46 +84,29 @@ function MonthRow({ item, onOpen }: Readonly<{ item: VatMonthItem; onOpen: () =>
   );
 }
 
-/** Opens a month: the one due next is filled in; a month before the registration is refused by the service. */
+/** Opens a month; one before the registration is refused by the service. */
 function OpenMonth({ entityId }: Readonly<{ entityId: string }>) {
   const api = useAccountingApi();
-  const copyOf = useCopy();
   const router = useRouter();
   const calls = useVatCalls();
   const { run } = calls;
-  const [typed, setTyped] = useState(() => monthLabel(monthToFile(isoDay(new Date()))));
-  const [wrong, setWrong] = useState(false);
-  const open = useCallback(async () => {
-    const [number = '', year = ''] = typed.trim().split(/[./-]/);
-    const month = `${year}-${number.padStart(2, '0')}`;
-    setWrong(!isMonth(month));
-    if (!isMonth(month)) return;
-    const done = await run(() => api.openPeriod(entityId, month, newIdempotencyKey()));
-    if (done) router.push(toHref(monthHref(done.value.id)));
-  }, [typed, run, api, entityId, router]);
+  const open = useCallback(
+    async (month: string) => {
+      const done = await run(() => api.openPeriod(entityId, month, newIdempotencyKey()));
+      if (done) router.push(toHref(monthHref(done.value.id)));
+    },
+    [run, api, entityId, router],
+  );
   return (
-    <View style={{ gap: space.sm }} testID="vat-open-month">
-      <Field
-        testID="vat-open-month-field"
-        label={copyOf('firm.vat.months.open.field')}
-        hint={copyOf('firm.vat.months.open.hint')}
-        value={typed}
-        onChangeText={setTyped}
-        onSubmitEditing={() => {
-          fire(open());
-        }}
-        {...(wrong ? { error: copyOf('firm.vat.months.open.wrong') } : {})}
-      />
-      <PrimaryButton
-        testID="vat-open-month-go"
-        label={copyOf('firm.vat.months.open')}
-        loading={calls.busy}
-        onPress={() => {
-          fire(open());
-        }}
-      />
+    <OpenMonthForm
+      scope="vat"
+      busy={calls.busy}
+      onOpen={(month) => {
+        fire(open(month));
+      }}
+    >
       <VatNoticeLine notice={calls.notice} testID="vat-open-month-notice" />
-    </View>
+    </OpenMonthForm>
   );
 }
 

@@ -6,6 +6,7 @@ export const PAGE_FLAGS = {
   'start-work': 'firm.service_catalogue',
   registrations: 'firm.registrations',
   vat: 'firm.accounting',
+  payroll: 'firm.payroll',
 } as const satisfies Record<string, FlagKey>;
 
 export type PageFlag = (typeof PAGE_FLAGS)[keyof typeof PAGE_FLAGS];

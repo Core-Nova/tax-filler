@@ -1,11 +1,7 @@
 import type { BffFirmApi } from '@taxfiller/api-types';
+import type { RecordOf } from '../../accounting/model/recordOf';
 
 type Schemas = BffFirmApi.components['schemas'];
-/** The contract writes a record as the envelope plus its data; here the data is always there. */
-type RecordOf<Data, Key extends string> = Omit<Schemas['RecordEnvelope'], 'data' | 'status'> & {
-  data: Data;
-  status: Schemas['Status'] & { key: Key };
-};
 
 export type Ledger = Schemas['VatLedgerKey'];
 export type Amounts = Schemas['VatDecimalMap'];

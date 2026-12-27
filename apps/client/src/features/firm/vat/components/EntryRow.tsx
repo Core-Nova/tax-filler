@@ -1,14 +1,16 @@
-import { type ComponentRef, type RefObject, useCallback, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { type TextInput, View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { useAnnounce } from '../../../../components/announcer';
 import { SecondaryButton, Text } from '../../../../components/ui';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../../providers';
-import { radius, size, space, stroke, type as fonts } from '../../../../theme/tokens';
+import { space, stroke } from '../../../../theme/tokens';
 import { ChipButton } from '../../components/FirmParts';
+import { Cell, RowInput } from '../../accounting/components/TableParts';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
 import {
   amountsWith,
   type DraftProblems,
@@ -19,63 +21,12 @@ import {
   emptyDraft,
   nextDraft,
 } from '../model/entryDraft';
-import type { VatNotice } from '../model/notices';
+import type { CallNotice } from '../../accounting/model/notices';
 import type { Ledger, VatColumn, VatLayout } from '../model/types';
-import { Cell, TEXT_COLUMNS, WIDTH } from './LedgerTable';
+import { TEXT_COLUMNS, WIDTH } from './LedgerTable';
 import { VatNoticeLine } from './VatParts';
 
 type InputRef = ComponentRef<typeof TextInput>;
-
-/** One field of the row for typing; Enter saves the row from any of them. */
-function RowInput({
-  label,
-  value,
-  wrong,
-  right,
-  onChange,
-  onEnter,
-  inputRef,
-  testID,
-}: Readonly<{
-  label: string;
-  value: string;
-  wrong: boolean;
-  right?: boolean;
-  onChange: (value: string) => void;
-  onEnter: () => void;
-  inputRef?: RefObject<InputRef | null>;
-  testID: string;
-}>) {
-  const colors = useColors();
-  return (
-    <TextInput
-      ref={inputRef}
-      testID={testID}
-      accessibilityLabel={label}
-      aria-invalid={wrong}
-      value={value}
-      onChangeText={onChange}
-      onSubmitEditing={onEnter}
-      submitBehavior="submit"
-      autoCapitalize="none"
-      autoCorrect={false}
-      style={[
-        fonts.caption,
-        {
-          width: '100%',
-          minHeight: size.minTapTarget,
-          paddingHorizontal: space.xs,
-          borderWidth: wrong ? stroke.strong : stroke.hairline,
-          borderRadius: radius.xs,
-          borderColor: wrong ? colors.error : colors.outline,
-          color: colors.text,
-          backgroundColor: colors.surface,
-          textAlign: right ? 'right' : 'left',
-        },
-      ]}
-    />
-  );
-}
 
 /** What is wrong with the typed row, a line for each field with its name. */
 function ProblemLines({
@@ -108,7 +59,7 @@ export function TwinButton({
   notice,
   busy,
   onPress,
-}: Readonly<{ notice: VatNotice | null; busy: boolean; onPress: () => void }>) {
+}: Readonly<{ notice: CallNotice | null; busy: boolean; onPress: () => void }>) {
   const copyOf = useCopy();
   if (notice?.key !== 'firm.vat.problem.duplicate_entry') return null;
   return (

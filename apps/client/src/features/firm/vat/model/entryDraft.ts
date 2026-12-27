@@ -1,4 +1,5 @@
-import { filledAmounts, parseAmount, sumAmounts } from './amounts';
+import { filledAmounts, parseAmount, sumAmounts } from '../../accounting/model/amounts';
+import { parseDay, typedDay } from '../../accounting/model/days';
 import type { Amounts, Ledger, VatColumn, VatEntry, VatEntryPatch, VatLayout } from './types';
 
 /** One ledger row while a person types it: every field is text, as typed. */
@@ -55,21 +56,6 @@ export const documentTypesOf = (layout: VatLayout, ledger: Ledger) =>
 
 export const operationKindsOf = (layout: VatLayout, ledger: Ledger) =>
   layout.operationKinds.filter(inLedger(ledger));
-
-/** A date typed as `5.11.2026`, `05/11/2026` or `2026-11-05` as `YYYY-MM-DD`; null when it is no calendar day. */
-export function parseDay(typed: string): string | null {
-  const text = typed.trim();
-  const local = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text);
-  const day = local
-    ? `${local[3] ?? ''}-${(local[2] ?? '').padStart(2, '0')}-${(local[1] ?? '').padStart(2, '0')}`
-    : text;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const at = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day ? day : null;
-}
-
-const typedDay = (day: string | null | undefined) =>
-  day ? `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}` : '';
 
 function typedAmounts(amounts: Amounts, lang: 'bg' | 'en'): Amounts {
   if (lang === 'en') return { ...amounts };

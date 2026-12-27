@@ -6,11 +6,12 @@ import { useColors, useI18n } from '../../../../providers';
 import { space, stroke } from '../../../../theme/tokens';
 import { Section } from '../../components/FileParts';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
 import { usePickVatFiles } from '../hooks/useVatFiles';
-import { isZero, plainAmount } from '../model/amounts';
+import { isZero, plainAmount } from '../../accounting/model/amounts';
 import { amountColumns } from '../model/entryDraft';
-import { monthLabel } from '../model/months';
+import { monthLabel } from '../../accounting/model/months';
 import type {
   Ledger,
   VatImport,
@@ -20,7 +21,8 @@ import type {
   VatSourceFile,
 } from '../model/types';
 import { FindingList } from './ChecksPanel';
-import { Remark, VatNoticeLine } from './VatParts';
+import { Remark } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 const LEDGERS: Ledger[] = ['sales', 'purchases'];
 /** Rows of the file shown in the preview; the sums are of all of them. */

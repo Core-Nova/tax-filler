@@ -8,7 +8,8 @@ import {
   isZero,
   parseAmount,
   sumAmounts,
-} from '../src/features/firm/vat/model/amounts';
+} from '../src/features/firm/accounting/model/amounts';
+import { parseDay } from '../src/features/firm/accounting/model/days';
 import {
   amountsWith,
   draftBody,
@@ -17,19 +18,17 @@ import {
   draftProblems,
   emptyDraft,
   nextDraft,
-  parseDay,
 } from '../src/features/firm/vat/model/entryDraft';
 import { NO_FILTER, isFiltered, shownColumns } from '../src/features/firm/vat/model/ledgerView';
 import {
-  blockersOf,
   isLate,
   isMonth,
-  missingKey,
   monthToFile,
-  outcomeLine,
   shiftMonth,
-} from '../src/features/firm/vat/model/months';
-import { moveInputProblem, offeredMoves } from '../src/features/firm/vat/model/moves';
+} from '../src/features/firm/accounting/model/months';
+import { blockersOf, missingKey, outcomeLine } from '../src/features/firm/vat/model/months';
+import { moveInputProblem } from '../src/features/firm/accounting/model/monthMoves';
+import { offeredMoves } from '../src/features/firm/vat/model/moves';
 import { vatNotice } from '../src/features/firm/vat/model/notices';
 import {
   emptyPosting,

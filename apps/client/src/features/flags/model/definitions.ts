@@ -153,6 +153,13 @@ export const FLAG_DEFINITIONS = {
       'accounting-service (accounting profiles of client entities, VAT ledgers, months, returns and files) for firm members',
     removeBy: '2027-12-31',
   },
+  'firm.payroll': {
+    default: false,
+    owner: 'firm',
+    description:
+      'payroll records of client employers in accounting-service (people, contracts, absences, payroll months, payslips, declarations 1 and 6 as data) for firm members',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

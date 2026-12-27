@@ -1,5 +1,5 @@
 import type { RecordUpstream } from '../clients/records.js';
-import { deadlinesCall, yearOf } from './vatCalls.js';
+import { deadlineDays } from './deadlineDays.js';
 
 /** The rule of the pack that says when a month's VAT return is due. */
 const RETURN_RULE = 'vat_return_monthly';
@@ -12,39 +12,14 @@ export interface VatDue {
   verify: boolean;
 }
 
-type Row = Record<string, unknown>;
-const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null;
-
-function dueOf(row: Row): VatDue | null {
-  if (typeof row.due !== 'string') return null;
-  return {
-    date: typeof row.effectiveDue === 'string' ? row.effectiveDue : row.due,
-    statutory: row.due,
-    verify: row.verify !== false,
-  };
-}
-
 /** The due date of each month of [periods]; a month whose rules did not answer or do not exist is absent, never guessed. */
 export async function vatDueDates(
   upstream: RecordUpstream,
   token: string,
   periods: readonly string[],
 ): Promise<Map<string, VatDue>> {
-  const wanted = new Set(periods);
-  const found = new Map<string, VatDue>();
-  const years = [...new Set(periods.map(yearOf))];
-  await Promise.all(
-    years.map(async (year) => {
-      const res = await upstream
-        .call('taxengine', token, deadlinesCall(year))
-        .catch(() => undefined);
-      const rows = isRow(res?.body) && Array.isArray(res.body.deadlines) ? res.body.deadlines : [];
-      for (const row of rows) {
-        if (!isRow(row) || row.ruleKey !== RETURN_RULE || !wanted.has(String(row.period))) continue;
-        const due = dueOf(row);
-        if (due) found.set(String(row.period), due);
-      }
-    }),
+  const days = await deadlineDays(upstream, token, [RETURN_RULE], periods);
+  return new Map(
+    days.map(({ period, date, statutory, verify }) => [period, { date, statutory, verify }]),
   );
-  return found;
 }

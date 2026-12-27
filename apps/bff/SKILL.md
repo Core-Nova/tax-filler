@@ -64,6 +64,7 @@ POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 alwa
 /api/firm/v1/today|triage|planner|reports/{name}|search|onboarding|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
 /api/firm/v1/accounting-profiles|accounting-settings|vat/... → accounting-service, tax-engine for names and dates (section "Accounting and VAT months")
+/api/firm/v1/payroll/...     → accounting-service, tax-engine for names and dates (section "Payroll")
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
@@ -841,6 +842,22 @@ hide its links.
 - **Limits**: 1 to 4 files, 12 MiB as sent (413), `VAT_IMPORT_RATE_LIMIT` per member (429), 30 s for calls that compute.
 - File contents, partner names, numbers and amounts are never logged. Tests: `firmAccounting.test.ts`, `firmVatScreens.test.ts`
   (answers checked against bff-firm.yaml).
+
+## Payroll (TX18, flag `firm.payroll`, needs `firm.accounting`)
+
+`routes/firmPayroll.ts`, bodies in `schemas/firmPayroll.ts`. accounting-service decides every call with the member's own token
+(`accounting.payroll.read|write|close`) and answers 404 while a flag is off; `client: true` only hides links.
+
+- **Passed on** under `/api/firm/v1/payroll`: `people` (with `transitions`), `contracts` (with `amendments`), `absences`,
+  `civil-payments`, each with `history`; `runs` with `transitions`, `history`, `view`, `inputs`, `compute`, `payslips`, `declarations`,
+  `comparison` and `snapshots`. `If-Match` and `Idempotency-Key` go along. The erasure of a person is not served.
+- **From the rule pack** (tax-engine): `payroll/layout?year=` (names of pay items, absences, kinds of insured, fields of the
+  declarations, days off) and `payroll/due/{YYYY-MM}` (last days of the declarations and payments; empty, never a guess).
+- **`payroll/months?entity=`** (`services/payrollMonths.ts`): one employer's months with the totals and what blocks each; the view
+  of each month on the page is read, at most 12. A month whose view fails keeps its state with `state: null`.
+- **`payroll/months/{YYYY-MM}`**: the month across the firm, state only; an employer without a month is `runId: null`.
+- **Privacy**: every answer is `no-store`; payslips, declarations, names and numbers are never logged or kept.
+- Tests: `firmPayroll.test.ts` (answers checked against bff-firm.yaml). `deadlineDays.ts` and `entityNames.ts` are shared with VAT.
 
 ## Firm event stream (AX13 slice B)
 

@@ -10,27 +10,57 @@ import {
   RecordIdParams,
   TransitionBody,
 } from '../schemas/firm.js';
+import type { ScreenOutcome } from '../services/firmScreens.js';
 import { passCall, withLabels, type RecordCall, type RecordProxy } from '../services/records.js';
 import { getCall, slowCall, type QueryValues } from '../services/vatCalls.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
-import { invalid, problem } from './problem.js';
+import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 const MERGE_PATCH = 'application/merge-patch+json';
 
-/** The three record lists of accounting-service: the path under `/v1` and the prefix of their labels. */
+/** The record lists of accounting-service that get labels: the prefix in the copy catalogue. */
+export type AccountingCopy =
+  | 'accounting-profiles'
+  | 'vat-periods'
+  | 'vat-entries'
+  | 'payroll-people'
+  | 'payroll-contracts'
+  | 'payroll-absences'
+  | 'payroll-civil-payments'
+  | 'payroll-runs';
+
+/** One record list of accounting-service: the path under `/v1`, its labels and what the service lets a member do. */
 export interface AccountingRecords {
   /** `/v1/vat/entries`; the browser asks the same path under `/api/firm`. */
   path: string;
-  copy: 'accounting-profiles' | 'vat-periods' | 'vat-entries';
+  copy: AccountingCopy;
   listQuery: z.ZodType<QueryValues, z.ZodTypeDef, unknown>;
+  /** False: the records of this list have no moves, the service has no such route. */
+  moves?: boolean;
   /** A move of this record asks tax-engine for the whole month first. */
   slowMoves?: boolean;
   /** Whether the service lets a record of this list be deleted. */
   deletable?: boolean;
 }
 
-const notFound = (req: FastifyRequest, reply: FastifyReply) =>
+export const notFound = (req: FastifyRequest, reply: FastifyReply) =>
   problem(req, reply, 404, 'not_found', 'Not found');
+
+/** Sends a composed answer, the refusal of a read it needs, or 502/504 when a service did not answer. */
+export async function sendComposed<T>(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  work: () => Promise<ScreenOutcome<T>>,
+) {
+  try {
+    const outcome = await work();
+    if (!outcome.ok) return await passThrough(req, reply, outcome.response);
+    return await reply.code(200).send(outcome.value);
+  } catch (e) {
+    req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
+    return upstreamFailure(req, reply, e);
+  }
+}
 
 /** One call to accounting-service with the member's token; records come back with labels, problems unchanged. */
 export function sendAccounting(
@@ -38,7 +68,7 @@ export function sendAccounting(
   reply: FastifyReply,
   records: RecordProxy,
   call: RecordCall,
-  copy?: AccountingRecords['copy'],
+  copy?: AccountingCopy,
 ) {
   return upstreamOr502(req, reply, async (): Promise<UpstreamResponse> => {
     const caller = callerOf(req);
@@ -49,7 +79,7 @@ export function sendAccounting(
 }
 
 /** The `If-Match` to pass on: absent goes through (the service answers 428), an unreadable one is `null` (400). */
-function versionOf(req: FastifyRequest): Record<string, string> | null {
+export function versionOf(req: FastifyRequest): Record<string, string> | null {
   const header = req.headers['if-match'];
   if (header === undefined) return {};
   const parsed = IfMatch.safeParse(header);
@@ -97,9 +127,8 @@ function registerCreate(app: FastifyInstance, records: RecordProxy, kind: Accoun
   });
 }
 
-function registerChanges(app: FastifyInstance, records: RecordProxy, kind: AccountingRecords) {
-  const one = `/api/firm${kind.path}/:id`;
-  app.patch(one, async (req, reply) => {
+function registerEdit(app: FastifyInstance, records: RecordProxy, kind: AccountingRecords) {
+  app.patch(`/api/firm${kind.path}/:id`, async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
     const body = RecordBody.safeParse(req.body);
@@ -110,8 +139,10 @@ function registerChanges(app: FastifyInstance, records: RecordProxy, kind: Accou
     const call: RecordCall = { method: 'PATCH', path, body: body.data, headers };
     return sendAccounting(req, reply, records, call, kind.copy);
   });
+}
 
-  app.post(`${one}/transitions`, async (req, reply) => {
+function registerMoves(app: FastifyInstance, records: RecordProxy, kind: AccountingRecords) {
+  app.post(`/api/firm${kind.path}/:id/transitions`, async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
     const body = TransitionBody.safeParse(req.body);
@@ -121,9 +152,10 @@ function registerChanges(app: FastifyInstance, records: RecordProxy, kind: Accou
     const call: RecordCall = { method: 'POST', path, body: body.data, headers };
     return sendAccounting(req, reply, records, kind.slowMoves ? slowCall(call) : call, kind.copy);
   });
+}
 
-  if (!kind.deletable) return;
-  app.delete(one, async (req, reply) => {
+function registerDelete(app: FastifyInstance, records: RecordProxy, kind: AccountingRecords) {
+  app.delete(`/api/firm${kind.path}/:id`, async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
     const headers = versionOf(req);
@@ -133,7 +165,7 @@ function registerChanges(app: FastifyInstance, records: RecordProxy, kind: Accou
   });
 }
 
-/** The record routes of one list of accounting-service: list, read, history, create, edit, move and, where allowed, delete. */
+/** The record routes of one list of accounting-service: list, read, history, create, edit and, where it has them, move and delete. */
 export function registerAccountingRecords(
   app: FastifyInstance,
   records: RecordProxy,
@@ -141,7 +173,9 @@ export function registerAccountingRecords(
 ) {
   registerReads(app, records, kind);
   registerCreate(app, records, kind);
-  registerChanges(app, records, kind);
+  registerEdit(app, records, kind);
+  if (kind.moves !== false) registerMoves(app, records, kind);
+  if (kind.deletable) registerDelete(app, records, kind);
 }
 
 function registerSettingsRoutes(app: FastifyInstance, records: RecordProxy) {

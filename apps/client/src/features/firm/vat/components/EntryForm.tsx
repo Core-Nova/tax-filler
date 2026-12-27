@@ -7,13 +7,14 @@ import { space } from '../../../../theme/tokens';
 import { ChipButton } from '../../components/FirmParts';
 import { useOpenRecord } from '../../hooks/useOpenRecord';
 import { type EntryFormState, useEntryForm } from '../hooks/useEntryForm';
-import { fire } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
 import { amountColumns, amountsWith, documentTypesOf, operationKindsOf } from '../model/entryDraft';
 import { reasonKey } from '../model/reasons';
 import type { Ledger, VatEntry, VatLayout } from '../model/types';
-import { CodeField } from './CodeField';
+import { CodeField } from '../../accounting/components/CodeField';
 import { TwinButton } from './EntryRow';
-import { Remark, VatNoticeLine } from './VatParts';
+import { Remark } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 interface EntryFormProps {
   periodId: string;

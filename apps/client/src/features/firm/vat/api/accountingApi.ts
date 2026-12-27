@@ -1,5 +1,15 @@
 import type { HistoryPage } from '@taxfiller/api-types';
-import type { Api, RequestExtra } from '../../../../api/client';
+import {
+  BASE,
+  type Caller,
+  MERGE_PATCH,
+  read,
+  type Requester,
+  seg,
+  SLOW_MS,
+  tag,
+  write,
+} from '../../accounting/api/requests';
 import type {
   AccountingProfile,
   AccountingSettings,
@@ -26,17 +36,8 @@ import type {
   VatSourceFile,
 } from '../model/types';
 
-type Requester = Pick<Api, 'request' | 'downloadBlob'>;
-
-const BASE = '/api/firm/v1';
-const MERGE_PATCH = 'application/merge-patch+json';
-/** The BFF waits up to 30 seconds for a computation; the client waits a little longer than that. */
-const SLOW_MS = 40_000;
 /** Entries read at a time; the table asks for more as the person scrolls. */
 const ENTRY_PAGE = 200;
-
-const seg = encodeURIComponent;
-const tag = (version: number) => ({ ifMatch: `"${String(version)}"`, retries: 0 }) as const;
 
 function entryQuery(period: string, ledger: Ledger, filter: EntryFilter, cursor?: string): string {
   const query = new URLSearchParams({ period, ledger, limit: String(ENTRY_PAGE) });
@@ -46,34 +47,6 @@ function entryQuery(period: string, ledger: Ledger, filter: EntryFilter, cursor?
   if (filter.duplicates) query.set('duplicates', 'true');
   if (cursor) query.set('cursor', cursor);
   return query.toString();
-}
-
-/** The request layer and the language of the texts, as every call needs them. */
-interface Caller {
-  api: Requester;
-  language: () => 'bg' | 'en';
-}
-
-function read<T>({ api, language }: Caller, path: string, slow = false): Promise<T> {
-  return api.request<T>('GET', `${BASE}${path}`, undefined, {
-    retries: 0,
-    language: language(),
-    ...(slow ? { timeoutMs: SLOW_MS } : {}),
-  });
-}
-
-type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-type Extra = Pick<RequestExtra, 'ifMatch' | 'idempotencyKey' | 'contentType' | 'timeoutMs'>;
-
-/** A write is never repeated by the client; `body` and `extra` are as the route needs them. */
-function write<T>(
-  { api, language }: Caller,
-  [method, path]: [Method, string],
-  body: unknown,
-  extra: Extra = {},
-): Promise<T> {
-  const options = { retries: 0, language: language(), ...extra };
-  return api.request<T>(method, `${BASE}${path}`, body, options);
 }
 
 const periodPath = (id: string) => `/vat/periods/${seg(id)}`;

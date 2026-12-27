@@ -1,4 +1,5 @@
 import type { FirmMe } from '@taxfiller/api-types';
+import { seesPayroll } from '../payroll/model/access';
 import { seesAccounting } from '../vat/model/access';
 import { can, recordLinks } from './more';
 import { type PageOn, pageOn } from './pageFlags';
@@ -39,6 +40,7 @@ const GROUPS: NavGroup[] = [
       { key: 'pipelines', label: 'firm.pipeline.title' },
       { key: 'calendar', label: 'firm.tab.calendar' },
       { key: 'vat', label: 'firm.vat.title' },
+      { key: 'payroll', label: 'firm.payroll.title' },
     ],
   },
   {
@@ -90,6 +92,7 @@ const RECORD_KEYS = new Set([
 /** A screen of the records pack needs its permission (`recordLinks`); the others are open or named in PERMISSION. */
 function allowed(me: FirmMe, key: string, on: PageOn): boolean {
   if (key === 'vat') return seesAccounting(me, on);
+  if (key === 'payroll') return seesPayroll(me, on);
   if (key in PERMISSION) return can(me, PERMISSION[key]!);
   return !RECORD_KEYS.has(key) || recordLinks(me, on).includes(key);
 }

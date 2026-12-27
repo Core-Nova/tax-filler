@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, memo, useCallback, useMemo } from 'react';
+import { type ReactElement, memo, useCallback, useMemo } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 import { Tap, Text } from '../../../../components/ui';
 import { formatDate } from '../../../../i18n/dates';
@@ -6,7 +6,8 @@ import { useCopy } from '../../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../../providers';
 import { size, space, stroke } from '../../../../theme/tokens';
 import { StatusChip } from '../../../records/components/PanelParts';
-import { plainAmount } from '../model/amounts';
+import { Cell } from '../../accounting/components/TableParts';
+import { plainAmount } from '../../accounting/model/amounts';
 import type { Amounts, VatColumn, VatEntry } from '../model/types';
 
 /** The text columns after the check box; the amounts and the state follow. */
@@ -44,37 +45,6 @@ const tableWidth = (amounts: number): number =>
 /** A row has one height, so a long name is cut; the whole of it is in the panel of the row. */
 const cut = (text: string, most: number): string =>
   text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text;
-
-export function Cell({
-  width,
-  role = 'cell',
-  right,
-  label,
-  children,
-}: Readonly<{
-  width: number;
-  role?: 'cell' | 'columnheader';
-  right?: boolean;
-  /** The whole text for a screen reader when the cell shows only its start. */
-  label?: string;
-  children?: ReactNode;
-}>) {
-  return (
-    <View
-      role={role}
-      {...(label ? { 'aria-label': label } : {})}
-      style={{
-        width,
-        overflow: 'hidden',
-        paddingHorizontal: space.sm,
-        justifyContent: 'center',
-        alignItems: right ? 'flex-end' : 'flex-start',
-      }}
-    >
-      {children}
-    </View>
-  );
-}
 
 /** A check box of a table: a square that is filled, with its state for a screen reader. */
 function CheckBox({

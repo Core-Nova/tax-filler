@@ -4,10 +4,10 @@ import { useCopy } from '../../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
 import { Section } from '../../components/FileParts';
+import { NoteList, Remark } from '../../accounting/components/Parts';
 import { missingKey } from '../model/months';
 import { orderedFindings } from '../model/returnCells';
-import type { Ledger, VatFinding, VatMissing, VatMonthView, VatNote } from '../model/types';
-import { Remark } from './VatParts';
+import type { Ledger, VatFinding, VatMissing, VatMonthView } from '../model/types';
 
 /** A place in the workspace a finding or a missing thing leads to. */
 export interface VatPlace {
@@ -137,19 +137,6 @@ function MissingRow({
         />
       ) : null}
     </Remark>
-  );
-}
-
-function NoteList({ notes, testID }: Readonly<{ notes: VatNote[]; testID: string }>) {
-  const { lang } = useI18n();
-  return (
-    <View style={{ gap: space.xs }} accessibilityRole="list" testID={testID}>
-      {notes.map((note) => (
-        <View key={note.key} accessibilityRole="listitem">
-          <Text variant="label">{`• ${note.text[lang]}`}</Text>
-        </View>
-      ))}
-    </View>
   );
 }
 

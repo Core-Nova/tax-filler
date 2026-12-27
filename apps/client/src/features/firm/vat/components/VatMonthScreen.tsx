@@ -1,28 +1,26 @@
-import { useRouter } from 'expo-router';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { LinkButton, Text } from '../../../../components/ui';
 import { formatDate, isoDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
-import { toHref } from '../../../../platform';
-import { useColors, useI18n } from '../../../../providers';
+import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
-import { StatusChip } from '../../../records/components/PanelParts';
 import { useIsPhone } from '../../components/AreaTabs';
 import { Section } from '../../components/FileParts';
 import { FirmFrame, LoadGate } from '../../components/FirmParts';
 import { SheetTabBar, SideSheet } from '../../components/SideSheet';
 import { useFirm } from '../../hooks/FirmProvider';
 import { useDirectory } from '../../hooks/useDirectory';
-import { clientTabHref } from '../../model/clientTabs';
-import { titleOf } from '../../model/rows';
 import type { AccountingCalls } from '../api/accountingApi';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
 import { NO_FILTER } from '../model/ledgerView';
-import { checksCount, isLate, monthLabel, yearOfMonth } from '../model/months';
-import { type MoveInput, type OfferedMove, isEditable } from '../model/moves';
+import { isLate, monthLabel, yearOfMonth } from '../../accounting/model/months';
+import { checksCount } from '../model/months';
+import { type MoveInput, type OfferedMove } from '../../accounting/model/monthMoves';
+import { isEditable } from '../model/moves';
 import type {
   EntryFilter,
   Ledger,
@@ -41,7 +39,8 @@ import { LedgerPanel } from './LedgerPanel';
 import { MovesCard } from './MovesCard';
 import { PostingPanel } from './PostingPanel';
 import { OutcomeLine, ReturnPanel, ViesPanel } from './ReturnPanel';
-import { DueText, Fact, Remark } from './VatParts';
+import { MonthHead } from '../../accounting/components/MonthHead';
+import { DueText, Fact, Remark } from '../../accounting/components/Parts';
 
 const SECTIONS = [
   'overview',
@@ -382,44 +381,6 @@ function SectionBody({
   }
 }
 
-/** Whose month it is, its state and its last day; the same above every section. */
-function MonthHead({ work }: Readonly<{ work: Workspace }>) {
-  const { api } = useFirm();
-  const copyOf = useCopy();
-  const colors = useColors();
-  const router = useRouter();
-  const { period } = work.view;
-  const { entityId, clientId } = period.data;
-  const entity = useLoad(() => api.get('entities', entityId), entityId);
-  const back = clientTabHref(clientId, 'accounting', entityId);
-  return (
-    <View style={{ gap: space.sm }} testID="vat-month-head">
-      <LinkButton
-        align="flex-start"
-        testID="vat-month-back"
-        label={copyOf('firm.vat.back')}
-        onPress={() => {
-          router.push(toHref(back));
-        }}
-      />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md }}>
-        {entity.state.status === 'ready' ? (
-          <Text variant="answer" testID="vat-month-entity">
-            {titleOf(entity.state.data)}
-          </Text>
-        ) : null}
-        <StatusChip status={period.status} />
-        <DueText due={work.due} late={isLate(work.due, period.status.key, isoDay(new Date()))} />
-      </View>
-      {period.data.filedBefore && period.status.key !== 'filed' ? (
-        <Text variant="caption" color={colors.warning}>
-          {copyOf('firm.vat.filedBefore')}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
 function MonthWorkspace({ work }: Readonly<{ work: Workspace }>) {
   const copyOf = useCopy();
   const { view, section } = work;
@@ -428,7 +389,12 @@ function MonthWorkspace({ work }: Readonly<{ work: Workspace }>) {
   const { notice } = place.calls;
   return (
     <View style={{ flex: 1, gap: space.md }}>
-      <MonthHead work={work} />
+      <MonthHead scope="vat" month={view.period}>
+        <DueText
+          due={work.due}
+          late={isLate(work.due, view.period.status.key, isoDay(new Date()))}
+        />
+      </MonthHead>
       <SheetTabBar
         label={copyOf('firm.vat.sections')}
         selected={section}

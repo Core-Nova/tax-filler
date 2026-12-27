@@ -10,9 +10,11 @@ import { space } from '../../../../theme/tokens';
 import { Section } from '../../components/FileParts';
 import { ChipButton, LoadGate } from '../../components/FirmParts';
 import { useAccountingApi } from '../hooks/useAccountingApi';
-import { fire, useVatCalls } from '../hooks/useVatCalls';
+import { fire } from '../../accounting/hooks/useCalls';
+import { useVatCalls } from '../hooks/useVatCalls';
 import type { VatSnapshot } from '../model/types';
-import { Remark, VatNoticeLine } from './VatParts';
+import { Remark } from '../../accounting/components/Parts';
+import { VatNoticeLine } from './VatParts';
 
 interface SnapshotProps {
   periodId: string;

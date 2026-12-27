@@ -1,6 +1,7 @@
 import type { AccountingApi } from '@taxfiller/api-types';
 import type { RecordUpstream } from '../clients/records.js';
 import type { Language } from '../models/records.js';
+import { entityNames } from './entityNames.js';
 import type { ScreenOutcome } from './firmScreens.js';
 import { withLabels } from './records.js';
 import { mapLimited, readPages } from './upstreamPages.js';
@@ -131,7 +132,7 @@ export class VatMonthService {
         caller.token,
         list('/v1/accounting-profiles', { status: 'active' }),
       ),
-      this.entityNames(caller.token),
+      entityNames(this.upstream, caller.token),
       vatDueDates(this.upstream, caller.token, [period]),
     ]);
     if (!months.ok) return months;
@@ -149,18 +150,6 @@ export class VatMonthService {
       .call('accounting', token, monthViewCall(id))
       .catch(() => undefined);
     return res?.status === 200 ? resultOf(res.body as MonthView) : null;
-  }
-
-  /** Names of the entities by id; an empty map when practice-service does not answer (the screen shows a stand-in). */
-  private async entityNames(token: string): Promise<Map<string, string>> {
-    const read = { ...list('/v1/entities'), service: 'practice' as const };
-    const pages = await readPages<{ id: string; data: { name?: unknown } }>(
-      this.upstream,
-      token,
-      read,
-    ).catch(() => undefined);
-    const items = pages?.ok ? pages.items : [];
-    return new Map(items.map((e) => [e.id, typeof e.data.name === 'string' ? e.data.name : '']));
   }
 }
 

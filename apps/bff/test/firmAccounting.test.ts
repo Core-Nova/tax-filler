@@ -252,6 +252,8 @@ describe('the files of a close (TX15)', () => {
     };
     const res = await get(url);
     expect(res.rawPayload).toEqual(bytes);
+    // the service offers the file as bytes only and refuses a call that takes nothing but JSON
+    expect(ctx.upstream.seen[0]?.call.headers.accept).toContain('application/octet-stream');
     expect(res.headers).toMatchObject({
       'content-type': 'application/octet-stream',
       'content-disposition': 'attachment; filename="PRODAGBI.TXT"',

@@ -11,16 +11,22 @@ import {
   VatSnapshotFileParams,
 } from '../schemas/firmAccounting.js';
 import { IdempotencyKey, RecordBody, RecordIdParams } from '../schemas/firm.js';
-import type { ScreenOutcome } from '../services/firmScreens.js';
 import { passCall, withLabels, type RecordCall, type RecordProxy } from '../services/records.js';
 import { getCall, layoutCall, monthViewCall, periodPath, slowCall } from '../services/vatCalls.js';
 import { vatDueDates } from '../services/vatDue.js';
 import { VatImportPreviewService } from '../services/vatImportPreview.js';
 import { VatMonthService } from '../services/vatMonths.js';
-import { registerAccountingRecords, sendAccounting } from './firmAccounting.js';
+import {
+  notFound,
+  registerAccountingRecords,
+  sendAccounting,
+  sendComposed,
+} from './firmAccounting.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
+/** accounting-service gives a stored file as bytes only: asked for JSON alone, as every other call asks, it refuses. */
+const FILE_OR_PROBLEM = { accept: 'application/octet-stream, application/problem+json' };
 /** A package is at most 8 MiB of files (tax-engine's limit), a third more as base64, and the JSON around it. */
 const VAT_IMPORT_BODY_LIMIT = 12 * 1024 * 1024;
 
@@ -37,25 +43,6 @@ const defaultLimit = (): VatImportLimit => ({
   limit: 30,
   windowSeconds: 600,
 });
-
-const notFound = (req: FastifyRequest, reply: FastifyReply) =>
-  problem(req, reply, 404, 'not_found', 'Not found');
-
-/** Sends a composed answer, the refusal of a read it needs, or 502/504 when a service did not answer. */
-async function sendComposed<T>(
-  req: FastifyRequest,
-  reply: FastifyReply,
-  work: () => Promise<ScreenOutcome<T>>,
-) {
-  try {
-    const outcome = await work();
-    if (!outcome.ok) return await passThrough(req, reply, outcome.response);
-    return await reply.code(200).send(outcome.value);
-  } catch (e) {
-    req.log.warn({ err: (e as Error).name }, 'firm upstream call failed');
-    return upstreamFailure(req, reply, e);
-  }
-}
 
 function registerMonthLists(app: FastifyInstance, records: RecordProxy) {
   const months = new VatMonthService(records.upstream);
@@ -185,7 +172,8 @@ function registerSnapshotRoutes(app: FastifyInstance, records: RecordProxy) {
     const { id, revision, name } = params.data;
     const path = `${periodPath(id)}/snapshots/${String(revision)}/files/${name}`;
     try {
-      const res = await passCall(records, 'accounting', callerOf(req).token, getCall(path));
+      const call = { ...getCall(path), headers: FILE_OR_PROBLEM };
+      const res = await passCall(records, 'accounting', callerOf(req).token, call);
       if (!res.file) return await passThrough(req, reply, res);
       return await reply
         .code(200)

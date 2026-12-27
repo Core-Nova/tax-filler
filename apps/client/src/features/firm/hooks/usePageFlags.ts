@@ -7,12 +7,14 @@ export function usePageFlags(): PageOn {
   const catalogue = useFlag('firm.service_catalogue');
   const registrations = useFlag('firm.registrations');
   const accounting = useFlag('firm.accounting');
+  const payroll = useFlag('firm.payroll');
   return useMemo(() => {
     const values: Record<PageFlag, boolean> = {
       'firm.service_catalogue': catalogue,
       'firm.registrations': registrations,
       'firm.accounting': accounting,
+      'firm.payroll': payroll,
     };
     return pageOnWith((flag) => values[flag]);
-  }, [catalogue, registrations, accounting]);
+  }, [catalogue, registrations, accounting, payroll]);
 }

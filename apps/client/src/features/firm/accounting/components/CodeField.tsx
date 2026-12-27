@@ -5,7 +5,7 @@ import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
 import { ChoiceRow } from '../../components/FileParts';
-import type { BgEn } from '../model/types';
+import type { BgEn } from '../model/scope';
 
 interface Code {
   code: string;

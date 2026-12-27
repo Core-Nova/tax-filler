@@ -6,15 +6,23 @@ import { Text } from '../../../../components/ui';
 import { useCopy } from '../../../../i18n/useCopy';
 import { space } from '../../../../theme/tokens';
 import { ChoiceRow, Section } from '../../components/FileParts';
+import { useFirm } from '../../hooks/FirmProvider';
+import { usePageFlags } from '../../hooks/usePageFlags';
 import { titleOf } from '../../model/rows';
 import { envelopesOf } from '../../model/screens';
+import { ClientPayroll } from '../../payroll/components/ClientPayroll';
+import { seesPayroll } from '../../payroll/model/access';
 import { useAccountingApi } from '../hooks/useAccountingApi';
+import { seesAccounting } from '../model/access';
 import { AccountingCardGate } from './AccountingGate';
 import { ProfileCard } from './ProfileCard';
 import { VatMonthsCard } from './VatMonthsCard';
 
-/** The accounting of one company: its profile, and its VAT months once it has one. */
-function EntityAccounting({ entityId }: Readonly<{ entityId: string }>) {
+/**
+ * The books of one company: its accounting profile, its VAT months once it is registered, and its payroll. The profile is
+ * read once for both, so a change in one part is never a surprise to the other.
+ */
+function EntityAccounting({ entityId, payroll }: Readonly<{ entityId: string; payroll: boolean }>) {
   const api = useAccountingApi();
   const profile = useLoad(() => api.profileOf(entityId), entityId);
   const known = profile.state.status === 'ready' ? profile.state.data : null;
@@ -23,8 +31,20 @@ function EntityAccounting({ entityId }: Readonly<{ entityId: string }>) {
     <>
       <ProfileCard entityId={entityId} load={profile.state} onReload={profile.reload} />
       {registered ? <VatMonthsCard key={known.version} entityId={entityId} /> : null}
+      {payroll ? <ClientPayroll entityId={entityId} profile={profile} /> : null}
     </>
   );
+}
+
+/** A member who may read only VAT or only payroll sees that one. */
+function EntityBooks({ entityId }: Readonly<{ entityId: string }>) {
+  const { me } = useFirm();
+  const pages = usePageFlags();
+  const payroll = seesPayroll(me, pages);
+  if (payroll && !seesAccounting(me, pages)) {
+    return <ClientPayroll entityId={entityId} profile={null} />;
+  }
+  return <EntityAccounting entityId={entityId} payroll={payroll} />;
 }
 
 function ChosenCompany({
@@ -51,18 +71,19 @@ function ChosenCompany({
       </Section>
     );
   }
-  return <EntityAccounting key={shown} entityId={shown} />;
+  return <EntityBooks key={shown} entityId={shown} />;
 }
 
 /** The Accounting tab of a client's page. Books are kept per company, so one is chosen when the client has several. */
 export function ClientAccounting(
   props: Readonly<{ screen: FirmScreen; entityId: string | undefined }>,
 ) {
+  const { me } = useFirm();
+  const payroll = seesPayroll(me, usePageFlags());
+  const chosen = <ChosenCompany {...props} />;
   return (
     <View style={{ gap: space.md }} testID="client-accounting">
-      <AccountingCardGate>
-        <ChosenCompany {...props} />
-      </AccountingCardGate>
+      {payroll ? chosen : <AccountingCardGate>{chosen}</AccountingCardGate>}
     </View>
   );
 }
