@@ -1,14 +1,12 @@
 import type { DocumentTypeInfo } from '@taxfiller/api-types';
 import { useCallback, useState } from 'react';
-import { type Tile, fill } from '../../../documents/logic';
+import { fill } from '../../../documents/logic';
 import { localText } from '../../../interview/logic';
 import { useI18n } from '../../../providers';
 import { ReturnUseNote, TypeSheet, type TypesState } from '../../documentTypes';
+import type { TypeRequest } from '../model/typeRequest';
 import { codeOf } from '../model/uploadErrors';
 import type { Place } from '../hooks/usePlacement';
-
-/** Why the picker is open: to add a document, or to file one under another type. */
-export type TypeRequest = { mode: 'add' } | { mode: 'change'; tile: Tile };
 
 interface ChosenType {
   docType: string | undefined;

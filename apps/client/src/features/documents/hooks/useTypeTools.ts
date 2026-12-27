@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DocumentsResponse } from '../../../documents/types';
 import { bookOf, useDocumentTypes, useOnlyKept } from '../../documentTypes';
-import type { TypeRequest } from '../components/TypeFlow';
+import type { TypeRequest } from '../model/typeRequest';
 import { usePlacement } from './usePlacement';
 import { useTypeNames } from './useTypeNames';
 

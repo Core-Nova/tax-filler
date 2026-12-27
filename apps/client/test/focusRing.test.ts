@@ -4,7 +4,7 @@ import { applyFocusRing } from '../src/web/focusRing';
 
 const rules = () => {
   const sheet = (document.getElementById('tf-focus-ring') as HTMLStyleElement | null)?.sheet;
-  return [...(sheet?.cssRules ?? [])] as CSSStyleRule[];
+  return Array.from(sheet?.cssRules ?? []) as CSSStyleRule[];
 };
 
 describe('the keyboard focus ring', () => {

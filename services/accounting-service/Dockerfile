@@ -22,7 +22,8 @@ COPY services/accounting-service ./services/accounting-service
 
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew :services:accounting-service:bootJar -x test --no-daemon \
- && cp "$(ls services/accounting-service/build/libs/*.jar | grep -v -- -plain.jar)" /tmp/app.jar
+ && find services/accounting-service/build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /tmp/app.jar \; \
+ && test -s /tmp/app.jar
 
 FROM eclipse-temurin:21-jre AS runtime
 RUN groupadd --gid 10001 app \
