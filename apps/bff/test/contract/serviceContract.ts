@@ -301,6 +301,41 @@ export class ServiceContract extends OpenApiContract {
     return state;
   }
 
+  /** Every schema `node` stands for at once: itself, its `allOf` parts and each `oneOf`/`anyOf` alternative. */
+  private parts(node: unknown): Json[] {
+    const schema = (this.deref(node) ?? {}) as Json;
+    const more = [schema.allOf, schema.oneOf, schema.anyOf].flatMap((list) =>
+      ((list as unknown[] | undefined) ?? []).flatMap((part) => this.parts(part)),
+    );
+    return [schema, ...more];
+  }
+
+  /** The fields of `value` that no schema of `nodes` names, as dotted paths; an open object (a map, `{}`) names all. */
+  private strangers(nodes: unknown[], value: unknown, at: string): string[] {
+    const schemas = nodes.flatMap((node) => this.parts(node));
+    if (Array.isArray(value)) {
+      const items = schemas.flatMap((s) => (s.items ? [s.items] : []));
+      return items.length === 0 ? [] : value.flatMap((v) => this.strangers(items, v, `${at}[]`));
+    }
+    if (typeof value !== 'object' || value === null) return [];
+    const maps = schemas.flatMap((s) => (s.additionalProperties ? [s.additionalProperties] : []));
+    const named = schemas.flatMap((s) => (s.properties ? [s.properties as Json] : []));
+    if (named.length === 0 && maps.length === 0) return [];
+    return Object.entries(value).flatMap(([name, inner]) => {
+      const path = at ? `${at}.${name}` : name;
+      const own = named.flatMap((p) => (name in p ? [p[name]] : []));
+      if (own.length === 0 && maps.length === 0) return [path];
+      const next = own.length > 0 ? own : maps.filter((m) => m !== true);
+      return this.strangers(next, inner, path);
+    });
+  }
+
+  /** The fields of an answer the contract does not name (`items[].data.kind`): the service never sends them. */
+  undeclaredFields(op: Declared, status: number, body: unknown): string[] {
+    const nodes = (this.schemaPointers(op, status) ?? []).map((p) => ({ $ref: `#${p}` }));
+    return nodes.length === 0 ? [] : [...new Set(this.strangers(nodes, body, ''))];
+  }
+
   /** Statuses an operation declares, `default` included. */
   declaredStatuses(op: Declared): string[] {
     const node = this.at(`${this.operationPointer(op)}/responses`).node as Json | undefined;

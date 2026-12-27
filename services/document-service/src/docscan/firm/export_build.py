@@ -7,7 +7,7 @@ The zip (``export.zip``) holds:
 - ``manifest.json``: the client's id, the purpose, when it was made, the record counts per part and
   type and one line per file (path, id, entity, year, kind, period, size);
 - ``records/<part>.json``: what each service answered, as the BFF sent it;
-- ``records/<part>/<type>.csv``: one row per record (id, status, times and the ``data`` fields;
+- ``records/<part>/<type>.csv``: one row per record (id, status, times, then every other field;
   nested values as JSON; a cell that a spreadsheet would read as a formula starts with ``'``);
 - ``files/<entity or group>/<year>/<id8>-<name>``: the current version of each firm file of the
   client (not the bin, not the replaced versions, never a confidential file: V23).
@@ -38,6 +38,7 @@ from .export_store import ExportStore
 
 log = logging.getLogger("docscan.firm.export_build")
 SPOOL_BYTES = 32 * 1024 * 1024
+HEAD = ("id", "status", "version", "createdAt", "updatedAt")
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 UNSAFE_NAME = re.compile(r"[^\w.\- ]+", re.UNICODE)
 README = """Taxfiller: client export / Износ на данни за клиент
@@ -71,24 +72,25 @@ def csv_cell(value: Any) -> str:
     return "'" + text if text.startswith(FORMULA_START) else text
 
 
+def _fields(item: dict[str, Any]) -> dict[str, Any]:
+    """What a record says beside the head columns: its ``data``, and the fields next to it. A
+    payment has no ``data``: its amount and date stand in the record itself."""
+    beside = {k: v for k, v in item.items() if k not in HEAD and k != "data"}
+    return {**beside, **(item.get("data") or {})}
+
+
 def records_csv(items: list[dict[str, Any]]) -> str:
-    """One row per record envelope: id, status, version, times, then every ``data`` key."""
-    data_keys = sorted({k for item in items for k in (item.get("data") or {})})
+    """One row per record: id, status, version, times, then every other field by name."""
+    rows = [(item, _fields(item)) for item in items]
+    keys = sorted({k for _, fields in rows for k in fields})
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["id", "status", "version", "createdAt", "updatedAt", *data_keys])
-    for item in items:
-        data = item.get("data") or {}
+    writer.writerow([*HEAD, *keys])
+    for item, fields in rows:
         status = item.get("status")
-        key = status.get("key") if isinstance(status, dict) else status
-        head = [
-            item.get("id"),
-            key,
-            item.get("version"),
-            item.get("createdAt"),
-            item.get("updatedAt"),
-        ]
-        writer.writerow([csv_cell(v) for v in head] + [csv_cell(data.get(k)) for k in data_keys])
+        head = {**item, "status": status.get("key") if isinstance(status, dict) else status}
+        cells = [head.get(k) for k in HEAD] + [fields.get(k) for k in keys]
+        writer.writerow([csv_cell(v) for v in cells])
     return out.getvalue()
 
 

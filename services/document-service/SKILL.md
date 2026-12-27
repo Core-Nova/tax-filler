@@ -477,7 +477,8 @@ No migration: an export lives in the object store only, under `client-exports/<f
   `parts_missing` with `missing`) hands it to the worker; `DELETE` gives it up (`failed`, `collect_failed`). An export
   still `collecting` after 60 minutes fails (`collect_timeout`).
 - **Build** (worker loop, every `CLIENT_EXPORT_INTERVAL_SECONDS`): `README.txt` (Bulgarian and English), `records/<part>.json`
-  as sent, `records/<part>/<type>.csv` for each `{type: {items}}` (cells that start with `= + - @` are made inert), and
+  as sent, `records/<part>/<type>.csv` for each `{type: {items}}` (every field of a record is a
+  column, those in `data` and those beside it: a payment has no `data`; cells that start with `= + - @` are made inert), and
   `files/<entity or group>/<year>/<id>-<name>`: the current version of each file of the client that is not binned,
   uploading, rejected or confidential (V23). Streamed through a spooled temporary file; the parts are deleted once the zip is stored.
   `ready` with `expiresAt` 7 days on (`CLIENT_EXPORT_TTL_DAYS`); an error is `failed` (`build_failed`).

@@ -7,7 +7,8 @@
 // not list, the content type, and whether a body is sent where the operation has none. The record routes relay the
 // browser's body and its `If-Match`/`Idempotency-Key` as they came, so body schemas and missing required headers are
 // not judged here (a test that omits them tests the service's refusal). What is checked of an answer: the status is one
-// the operation declares and the body fits that status's schema.
+// the operation declares, the body fits that status's schema, and an answer with data has no field the contract does not
+// name (a service never sends it, so a screen that reads it works in the tests only).
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, expect } from 'vitest';
 import type { RecordCall } from '../../../src/clients/records.js';
@@ -82,8 +83,12 @@ export function hopFindings(
     const wrong = contract.responseIssues(operation, answer.status, answer.body).length > 0;
     if (wrong)
       found.push(
-        `answer ${where} ${answer.status} ${declared ? 'body does not fit' : 'status not declared'}`,
+        `answer ${where} ${String(answer.status)} ${declared ? 'body does not fit' : 'status not declared'}`,
       );
+    // a field the service never sends: a screen that reads it works in the tests only
+    if (declared && answer.status < 300)
+      for (const field of contract.undeclaredFields(operation, answer.status, answer.body))
+        found.push(`answer ${where} ${String(answer.status)} has no field ${field}`);
   }
   return found;
 }

@@ -385,8 +385,9 @@ minimum, override the flag in admin-service with one of the registry's `variants
     minimal and full upstream answers and requires an answer that `bff.yaml` lists, never a 500.
   - **Firm hops.** `FakeFirmUpstream` (`firmHarness.ts`) reports every call and explicit answer of every route test that
     uses it to `hops.ts`. Findings are listed in `hopBaseline.json` (reason each); an unlisted finding fails the test that
-    caused it, and a listed one that its test file no longer produces fails too, so the list only shrinks. The record
-    routes relay the browser's body and `If-Match`/`Idempotency-Key`, so body schemas and missing required headers are not
+    caused it, and a listed one that its test file no longer produces fails too, so the list only shrinks. An answer
+    with a field the contract does not name is a finding too: the service never sends it, so what reads it works in the tests
+    only. The record routes relay the browser's body and `If-Match`/`Idempotency-Key`, so body schemas and missing required headers are not
     judged there. Running a single test with `-t` can report a listed entry of its file as gone: run the whole file.
   - **Fields the BFF reads.** `fieldReads.test.ts` lists where the BFF reads an answer property of the finish path and
     the sign-in token, and what the contract says (required, optional, undeclared); a property the contract does not

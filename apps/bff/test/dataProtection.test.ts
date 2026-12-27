@@ -19,6 +19,23 @@ const record = (id: string, status: string, data: object = {}) => ({
 });
 const page = (...items: object[]) => ({ status: 200, body: { items, nextCursor: null } });
 
+/** A payment has no envelope: its fields stand in the record itself. */
+const PAYMENT = {
+  id: JOB,
+  invoiceId: EXPORT,
+  clientId: CLIENT,
+  amount: { amount: '120.00', currency: 'EUR' },
+  paidOn: '2026-03-02',
+  method: 'bank_transfer',
+  source: 'manual',
+};
+
+const listAnswer = (service: string, type: string) => {
+  // the records of accounting-service have fields of their own; an empty list is enough to see that it is asked for
+  if (service === 'accounting') return page();
+  return page(type === 'payments' ? PAYMENT : record(JOB, 'active'));
+};
+
 /** Every list of every part answers (one record, or none for accounting); the export opens and builds. */
 function happyExport() {
   ctx.upstream.answers['document POST /v1/client-exports'] = {
@@ -31,9 +48,7 @@ function happyExport() {
   };
   for (const part of Object.values(EXPORT_PARTS)) {
     for (const type of part.types) {
-      // the records of accounting-service have fields of their own; an empty list is enough to see that it is asked for
-      ctx.upstream.answers[`${part.service} GET /v1/${type}`] =
-        part.service === 'accounting' ? page() : page(record(JOB, 'active'));
+      ctx.upstream.answers[`${part.service} GET /v1/${type}`] = listAnswer(part.service, type);
     }
   }
   for (const name of Object.keys(EXPORT_PARTS)) {

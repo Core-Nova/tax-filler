@@ -1322,9 +1322,6 @@
     }
   },
   "apps/bff/test/contract/consumer/hops.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "sonarjs/no-clear-text-protocols": {
       "count": 1
     }
