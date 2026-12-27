@@ -42,9 +42,16 @@ class JdbcFactRepository(
             .update()
     }
 
-    override fun saveDeadline(deadline: DeadlineSnapshot) {
+    override fun saveDeadline(deadline: DeadlineSnapshot) = writeDeadline(SAVE_DEADLINE, deadline)
+
+    override fun closeDeadline(deadline: DeadlineSnapshot) = writeDeadline(CLOSE_DEADLINE, deadline)
+
+    private fun writeDeadline(
+        sql: String,
+        deadline: DeadlineSnapshot,
+    ) {
         jdbc
-            .sql(SAVE_DEADLINE)
+            .sql(sql)
             .param("firm", deadline.firmId)
             .param("deadline", deadline.deadlineId)
             .param("job", deadline.jobId)
@@ -291,6 +298,14 @@ class JdbcFactRepository(
                 client_id = coalesce(excluded.client_id, deadline_fact.client_id),
                 state = excluded.state, days = excluded.days, due = excluded.due, updated_at = excluded.updated_at
             where deadline_fact.updated_at <= excluded.updated_at
+            """.trimIndent()
+
+        val CLOSE_DEADLINE =
+            """
+            insert into deadline_fact (firm_id, deadline_id, job_id, client_id, state, days, due, updated_at)
+            values (:firm, :deadline, cast(:job as uuid), cast(:client as uuid), :state, :days, cast(:due as date), :at)
+            on conflict (firm_id, deadline_id) do update set state = excluded.state, updated_at = excluded.updated_at
+            where deadline_fact.updated_at < excluded.updated_at
             """.trimIndent()
 
         val SAVE_INVOICE =

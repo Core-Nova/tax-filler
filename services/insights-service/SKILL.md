@@ -59,7 +59,7 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
   `occurredAt`: an older or repeated event changes nothing (at-least-once delivery, out of order, replays).
 - **Events consumed** (durables `insights-<producer>-<event>`): identity member joined/deactivated; practice client and
   portal access, POA/КЕП expiring (producer not built yet); work job status changed/assigned, approval
-  requested/answered, timesheet submitted/approved, deadline due soon/missed (producer not built yet); compliance AML
+  requested/answered, timesheet submitted/approved, deadline due soon/missed/closed (TX30; a closed one keeps its row and leaves every report); compliance AML
   submitted/high risk/approved/re-review due; billing firm invoice issued/partly paid/paid/overdue/credited. work-service's job
   events name `preparerId`, `reviewerId` and `due`, and its timesheet events `minutes`, since AX12 (additive, version 1);
   a job event from before keeps what the row had. Since slice B also identity absence set (and, AF05, removed); work job planned (new job,

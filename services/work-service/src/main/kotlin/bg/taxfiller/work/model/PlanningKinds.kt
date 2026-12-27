@@ -19,6 +19,9 @@ object DeadlineKind : RecordKind {
 
     const val GENERATED = "generated"
 
+    /** TX30 (server): the date of the act, when it is a day off and `due` is the working day after it. */
+    const val STATUTORY_DUE = "statutoryDue"
+
     /** TX14 (server): the registration whose date it is. */
     const val REGISTRATION_ID = "registrationId"
 
@@ -27,7 +30,7 @@ object DeadlineKind : RecordKind {
     override val initialStatus = UPCOMING
     override val writePermission = WorkPermissions.JOB_WRITE
     override val readOnlyFields =
-        setOf(GENERATED, REGISTRATION_ID, PenaltyRisk.MAX, PenaltyRisk.CURRENCY, PenaltyRisk.REF, PenaltyRisk.VERIFY)
+        setOf(GENERATED, STATUTORY_DUE, REGISTRATION_ID, PenaltyRisk.MAX, PenaltyRisk.CURRENCY, PenaltyRisk.REF, PenaltyRisk.VERIFY)
 
     override val machine =
         StateMachine<TransitionContext>(

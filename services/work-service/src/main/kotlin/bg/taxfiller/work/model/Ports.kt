@@ -77,6 +77,9 @@ fun interface FeatureFlags {
         /** The jobs of recurring work made by a sweep, also for engagements without a job yet (TX04); off, only on request. */
         const val RECURRING_SCHEDULE = "firm.recurring_schedule"
 
+        /** Reminders of a firm's open deadlines (TX30): a sweep tells whoever does the work before the date and once after it. */
+        const val DEADLINE_REMINDERS = "firm.deadline_reminders"
+
         /**
          * The ready-made services (TX04): job templates from the country's catalogue, `once` and `event` templates started for a
          * client, and a job's document list sent in one step; off, their routes answer 404 and the two recurrences are 400.
@@ -143,7 +146,8 @@ fun interface WorkEventObserver {
 
 /**
  * One deadline of a tax-engine rule pack's `deadlines` section: [ruleKey] (`vat-return`), the services it applies to
- * ([serviceKeys], matched against the firm's jobs), its [period] and the [due] date the rule pack states. Dates and
+ * ([serviceKeys], matched against the firm's jobs), its [period] and [due], the last day it can be done: the working day
+ * tax-engine moves the [statutoryDue] of the act to when it is a day off (TX02), else that date itself. Dates and
  * fines are the rule pack's (`[verify]` there); this service never computes one. A pack from before TX02 sends none of
  * the fields after [penalty]: such a deadline applies to every entity with a job of its services. [conditions] must hold
  * for the entity, [services] narrows by service (entity kinds, more conditions); [optional] is a possibility, [once] comes
@@ -159,6 +163,7 @@ data class RuleDeadline(
     val optional: Boolean = false,
     val once: Boolean = false,
     val services: Map<String, ServiceTerms> = emptyMap(),
+    val statutoryDue: LocalDate = due,
 )
 
 /** One comparison with a fact of the rule pack (`net_sales gt 130000.00`); only `entity_kind` can be decided here. */

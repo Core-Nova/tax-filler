@@ -26,6 +26,7 @@ data class WorkProperties(
     val budget: Budget = Budget(),
     val automations: Automations = Automations(),
     val requestReminders: RequestReminders = RequestReminders(),
+    val deadlineReminders: DeadlineReminders = DeadlineReminders(),
     /** filing-service, for a firm client's required documents (AF58, service call `work-filing-required-documents`). */
     val filingUrl: String = "http://localhost:8084",
     /** practice-service, for who may file for a job's entity (AF33, service call `work-practice-filers`). */
@@ -81,6 +82,13 @@ data class WorkProperties(
         val days: List<Int> = listOf(3, 7),
         val repeatDays: Int = 7,
         val max: Int = 12,
+        val intervalMs: Long = 900000,
+    )
+
+    /** Reminders of open deadlines (TX30): the days before the date, and how far back one that passed is still told about. */
+    data class DeadlineReminders(
+        val days: List<Int> = listOf(7, 1),
+        val overdueDays: Int = 14,
         val intervalMs: Long = 900000,
     )
 

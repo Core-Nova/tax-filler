@@ -72,6 +72,9 @@ class TaxEngineDeadlineSourceTest {
         vies.conditions shouldContainExactly listOf(RuleCondition("eu_business_supplies", "eq", "true"))
         vies.optional shouldBe true
         vies.once shouldBe false
+        // 14 February 2026 is a Saturday: the last day is the Monday after it
+        vies.due shouldBe LocalDate.parse("2026-02-16")
+        vies.statutoryDue shouldBe LocalDate.parse("2026-02-14")
         vies.services shouldBe
             mapOf("vies_monthly" to ServiceTerms(setOf("company"), listOf(RuleCondition("individuals_paid", "eq", "true"))))
         // due 14 February 2026: the range of 2026; due 14 January 2027: the highest one of 2027 the entity pays

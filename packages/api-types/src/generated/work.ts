@@ -2828,6 +2828,11 @@ export interface components {
             /** @description Made by `/deadlines/generate` */
             readonly generated?: boolean;
             /**
+             * Format: date
+             * @description TX30: the date the act sets, when it is a day off and `due` is the working day after it; absent otherwise
+             */
+            readonly statutoryDue?: string;
+            /**
              * Format: uuid
              * @description TX14: the registration whose date it is
              */

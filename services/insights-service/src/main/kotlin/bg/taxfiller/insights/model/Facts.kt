@@ -198,6 +198,9 @@ object FactCodes {
     const val DEADLINE_DUE_SOON = "due_soon"
     const val DEADLINE_MISSED = "missed"
 
+    /** Met, deleted or moved after a warning (TX30): kept so that a late warning cannot return, left out of every report. */
+    const val DEADLINE_CLOSED = "closed"
+
     const val WEEK_SUBMITTED = "submitted"
     const val WEEK_APPROVED = "approved"
 

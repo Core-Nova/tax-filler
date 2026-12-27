@@ -3,6 +3,8 @@ package bg.taxfiller.work.event
 import bg.taxfiller.messaging.ApprovalAnswered
 import bg.taxfiller.messaging.ApprovalRequested
 import bg.taxfiller.messaging.CapacityChanged
+import bg.taxfiller.messaging.DeadlineAlert
+import bg.taxfiller.messaging.DeadlineClosed
 import bg.taxfiller.messaging.JobAssigned
 import bg.taxfiller.messaging.JobPlanned
 import bg.taxfiller.messaging.JobStatusChanged
@@ -18,6 +20,7 @@ import bg.taxfiller.messaging.TimeEntryChanged
 import bg.taxfiller.messaging.TimesheetApproved
 import bg.taxfiller.messaging.TimesheetSubmitted
 import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.work.model.AlertedDeadline
 import bg.taxfiller.work.model.WorkEventObserver
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -26,7 +29,9 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * What a job event names: the job, its client group and its preparer and reviewer (account ids); since AX12 also which
@@ -238,6 +243,19 @@ interface WorkEventRecorder {
         firmId: UUID,
         memberId: String?,
         weeklyHours: BigDecimal?,
+    )
+
+    /** `work.deadline.due_soon.v1` with the days left, or `work.deadline.missed.v1` with the days since, seen from [today]. */
+    fun deadlineAlert(
+        firmId: UUID,
+        deadline: AlertedDeadline,
+        today: LocalDate,
+    )
+
+    /** `work.deadline.closed.v1`: an alerted deadline that is met, deleted or has another date. */
+    fun deadlineClosed(
+        firmId: UUID,
+        deadline: AlertedDeadline,
     )
 }
 
@@ -503,6 +521,27 @@ class OutboxWorkEventRecorder(
     ) {
         val id = UUID.randomUUID()
         add(id, WorkEvents.CAPACITY_CHANGED, CapacityChanged(id, clock.instant(), firmId, actorId, memberId, weeklyHours))
+    }
+
+    override fun deadlineAlert(
+        firmId: UUID,
+        deadline: AlertedDeadline,
+        today: LocalDate,
+    ) {
+        val id = UUID.randomUUID()
+        val left = ChronoUnit.DAYS.between(today, deadline.due).toInt()
+        val subject = if (left < 0) WorkEvents.DEADLINE_MISSED else WorkEvents.DEADLINE_DUE_SOON
+        val payload = DeadlineAlert(id, clock.instant(), firmId, null, deadline.id, abs(left), deadline.jobId, deadline.clientId)
+        add(id, subject, payload)
+    }
+
+    override fun deadlineClosed(
+        firmId: UUID,
+        deadline: AlertedDeadline,
+    ) {
+        val id = UUID.randomUUID()
+        val payload = DeadlineClosed(id, clock.instant(), firmId, null, deadline.id, deadline.jobId, deadline.clientId)
+        add(id, WorkEvents.DEADLINE_CLOSED, payload)
     }
 
     /** The optional `caseId` (AF58, AF60) of an event whose payload class predates it; nothing when there is none. */

@@ -206,13 +206,14 @@ class JdbcReportRepository(
                     select d.firm_id, d.deadline_id, d.job_id, coalesce(d.client_id, j.client_id) as client_id,
                            j.preparer_id, j.status as job_status, d.due, d.state
                     from deadline_fact d left join job_fact j on j.firm_id = d.firm_id and j.job_id = d.job_id
-                    where d.firm_id = :firm) f
+                    where d.firm_id = :firm and d.state <> :closed) f
                 where (f.job_status is null or f.job_status not in (:done)) and $condition and $VISIBLE and $CLIENT
                     and (cast(:member as text) is null or f.preparer_id = cast(:member as text))
                 order by f.due, f.deadline_id
                 """.trimIndent(),
             ).params(common(query) + extra)
             .param("done", FactCodes.JOB_DONE.toList())
+            .param("closed", FactCodes.DEADLINE_CLOSED)
             .query { rs, _ ->
                 DeadlineRow(
                     uuid(rs, "deadline_id")!!,

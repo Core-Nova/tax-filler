@@ -39,9 +39,10 @@ object WorkEvents {
     /** A meeting was booked, changed, cancelled or deleted (for the planner; insights-service has no consumer yet). */
     const val MEETING_CHANGED = "work.meeting.changed.v1"
 
-    /** Design (AX01): work-service's deadline scheduler is not built yet; insights-service already consumes them. */
+    /** TX30: an open deadline is close, passed, or is over (met, deleted or moved) after one of the first two. */
     const val DEADLINE_DUE_SOON = "work.deadline.due_soon.v1"
     const val DEADLINE_MISSED = "work.deadline.missed.v1"
+    const val DEADLINE_CLOSED = "work.deadline.closed.v1"
     val RETENTION: Duration = Duration.ofDays(30)
 
     val streamSpec = StreamSpec(STREAM, listOf("work.>"), RETENTION)
@@ -273,7 +274,7 @@ data class TimesheetApproved(
 
 /**
  * Payload of `work.deadline.due_soon.v1` ([days] left) and `work.deadline.missed.v1` ([days] late), from work-service's
- * deadline scheduler (design, AX01; not published yet). [jobId] is the job the deadline belongs to, if any, and
+ * deadline reminders (TX30). [jobId] is the job the deadline belongs to, if any, and
  * [clientId] its client group (an optional field added with AX12 so readers can filter by access without the job).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -284,6 +285,18 @@ data class DeadlineAlert(
     val actorId: String?,
     val deadlineId: UUID,
     val days: Int,
+    val jobId: UUID? = null,
+    val clientId: UUID? = null,
+)
+
+/** Payload of `work.deadline.closed.v1` (TX30): a deadline announced by a [DeadlineAlert] no longer counts, with that date at least. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class DeadlineClosed(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val firmId: UUID,
+    val actorId: String?,
+    val deadlineId: UUID,
     val jobId: UUID? = null,
     val clientId: UUID? = null,
 )

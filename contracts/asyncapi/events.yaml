@@ -515,15 +515,21 @@ channels:
   workDeadlineDueSoon:
     address: work.deadline.due_soon.v1
     description: |
-      A deadline is due soon (scheduler). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      An open deadline of a firm reached a step before its date (7 and 1 days by default). Published by work-service through its outbox (TX30, flag `firm.deadline_reminders`). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkDeadlineDueSoon' }
   workDeadlineMissed:
     address: work.deadline.missed.v1
     description: |
-      A deadline was missed (scheduler). Design (AX01, not built). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      The date of a deadline passed while the record was still open. Published once by work-service through its outbox (TX30, flag `firm.deadline_reminders`). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/WorkDeadlineMissed' }
+  workDeadlineClosed:
+    address: work.deadline.closed.v1
+    description: |
+      A deadline announced by `work.deadline.due_soon.v1` or `.missed.v1` is met, deleted or has another date. Published by work-service through its outbox (TX30, flag `firm.deadline_reminders`). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/WorkDeadlineClosed' }
   workTimesheetSubmitted:
     address: work.timesheet.submitted.v1
     description: |
@@ -1670,27 +1676,27 @@ operations:
   work-service_publishWorkDeadlineDueSoon:
     action: send
     channel: { $ref: '#/channels/workDeadlineDueSoon' }
-    title: work-service publishes work.deadline.due_soon.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkDeadlineDueSoon:
-    action: receive
-    channel: { $ref: '#/channels/workDeadlineDueSoon' }
-    title: notification-service consumes work.deadline.due_soon.v1 (design, AX01, not built; durable `notification-work-deadline-due-soon`)
+    title: work-service publishes work.deadline.due_soon.v1 (TX30, outbox; Nats-Msg-Id = eventId)
   insights-service_receiveWorkDeadlineDueSoon:
     action: receive
     channel: { $ref: '#/channels/workDeadlineDueSoon' }
-    title: insights-service consumes work.deadline.due_soon.v1 (AX12, consumer built; the producer is design, not built; durable `insights-work-deadline-due-soon`)
+    title: insights-service consumes work.deadline.due_soon.v1 (AX12; durable `insights-work-deadline-due-soon`)
   work-service_publishWorkDeadlineMissed:
     action: send
     channel: { $ref: '#/channels/workDeadlineMissed' }
-    title: work-service publishes work.deadline.missed.v1 (design, AX01, not built; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkDeadlineMissed:
-    action: receive
-    channel: { $ref: '#/channels/workDeadlineMissed' }
-    title: notification-service consumes work.deadline.missed.v1 (design, AX01, not built; durable `notification-work-deadline-missed`)
+    title: work-service publishes work.deadline.missed.v1 (TX30, outbox; Nats-Msg-Id = eventId)
   insights-service_receiveWorkDeadlineMissed:
     action: receive
     channel: { $ref: '#/channels/workDeadlineMissed' }
-    title: insights-service consumes work.deadline.missed.v1 (AX12, consumer built; the producer is design, not built; durable `insights-work-deadline-missed`)
+    title: insights-service consumes work.deadline.missed.v1 (AX12; durable `insights-work-deadline-missed`)
+  work-service_publishWorkDeadlineClosed:
+    action: send
+    channel: { $ref: '#/channels/workDeadlineClosed' }
+    title: work-service publishes work.deadline.closed.v1 (TX30, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveWorkDeadlineClosed:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineClosed' }
+    title: insights-service consumes work.deadline.closed.v1 (TX30; durable `insights-work-deadline-closed`)
   work-service_publishWorkTimesheetSubmitted:
     action: send
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
@@ -2133,6 +2139,11 @@ operations:
     channel: { $ref: '#/channels/workDeadlineMissed' }
     title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
     x-consumer: core
+  bff_receiveWorkDeadlineClosed:
+    action: receive
+    channel: { $ref: '#/channels/workDeadlineClosed' }
+    title: the BFF's firm event stream (AX13 slice B; core subscription per replica, new messages only, nothing acknowledged; only the type and record id leave the BFF)
+    x-consumer: core
   bff_receiveWorkTimeEntryChanged:
     action: receive
     channel: { $ref: '#/channels/workTimeEntryChanged' }
@@ -2543,13 +2554,18 @@ components:
     WorkDeadlineDueSoon:
       x-schema-version: 1
       name: work.deadline.due_soon.v1
-      summary: "A deadline is due soon (scheduler). Design (AX01, not built)."
+      summary: "An open deadline is close (TX30, flag `firm.deadline_reminders`)."
       payload: { $ref: '#/components/schemas/WorkDeadlineDueSoon' }
     WorkDeadlineMissed:
       x-schema-version: 1
       name: work.deadline.missed.v1
-      summary: "A deadline was missed (scheduler). Design (AX01, not built)."
+      summary: "A deadline passed while still open (TX30, flag `firm.deadline_reminders`)."
       payload: { $ref: '#/components/schemas/WorkDeadlineMissed' }
+    WorkDeadlineClosed:
+      x-schema-version: 1
+      name: work.deadline.closed.v1
+      summary: "An announced deadline is over (TX30, flag `firm.deadline_reminders`)."
+      payload: { $ref: '#/components/schemas/WorkDeadlineClosed' }
     WorkTimesheetSubmitted:
       x-schema-version: 1
       name: work.timesheet.submitted.v1
@@ -3583,7 +3599,7 @@ components:
         reason: { type: string, enum: [upload, client, firm, sync, sweep], description: What moved the line }
     WorkDeadlineDueSoon:
       type: object
-      description: "A deadline is due soon (scheduler). Design (AX01, not built)."
+      description: "An open deadline is close (TX30, flag `firm.deadline_reminders`)."
       required: [eventId, occurredAt, firmId, deadlineId, days]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -3597,7 +3613,7 @@ components:
         days: { type: integer, description: Days left }
     WorkDeadlineMissed:
       type: object
-      description: "A deadline was missed (scheduler). Design (AX01, not built)."
+      description: "A deadline passed while still open (TX30, flag `firm.deadline_reminders`)."
       required: [eventId, occurredAt, firmId, deadlineId, days]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -3609,6 +3625,19 @@ components:
         jobId: { type: string, format: uuid }
         clientId: { type: string, format: uuid, description: "AX12: the deadline's client group (readers filter by access with it)" }
         days: { type: integer, description: Days late }
+    WorkDeadlineClosed:
+      type: object
+      description: "An announced deadline is met, deleted or has another date (TX30, flag `firm.deadline_reminders`)."
+      required: [eventId, occurredAt, firmId, deadlineId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
+        deadlineId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid, description: "AX12: the deadline's client group (readers filter by access with it)" }
     WorkTimesheetSubmitted:
       type: object
       description: "A member submitted a week of time. Published by work-service through its outbox (AX07)."

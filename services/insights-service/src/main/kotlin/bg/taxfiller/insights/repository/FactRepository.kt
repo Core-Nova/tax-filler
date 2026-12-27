@@ -27,6 +27,9 @@ interface FactRepository {
 
     fun saveDeadline(deadline: DeadlineSnapshot)
 
+    /** Closes the deadline unless something newer is known; a warning of the same instant wins (the deadline has another date). */
+    fun closeDeadline(deadline: DeadlineSnapshot)
+
     fun saveInvoice(invoice: InvoiceSnapshot)
 
     fun saveWeek(week: TimeSnapshot)

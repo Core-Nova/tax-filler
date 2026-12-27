@@ -31,6 +31,8 @@ class FactProjectionService(
 
     fun deadline(deadline: DeadlineSnapshot) = apply(deadline.firmId, deadline.at) { facts.saveDeadline(deadline) }
 
+    fun deadlineClosed(deadline: DeadlineSnapshot) = apply(deadline.firmId, deadline.at) { facts.closeDeadline(deadline) }
+
     fun invoice(invoice: InvoiceSnapshot) = apply(invoice.firmId, invoice.at) { facts.saveInvoice(invoice) }
 
     fun week(week: TimeSnapshot) = apply(week.firmId, week.at) { facts.saveWeek(week) }

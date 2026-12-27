@@ -82,18 +82,21 @@ class TaxEngineDeadlineSource(
         deadline: Deadline,
         answer: Deadlines,
         penalty: Penalty?,
-    ): RuleDeadline =
-        RuleDeadline(
+    ): RuleDeadline {
+        val lastDay = deadline.effectiveDue ?: deadline.due
+        return RuleDeadline(
             ruleKey = deadline.ruleKey,
             serviceKeys = deadline.serviceKeys.toSet(),
             period = deadline.period,
-            due = deadline.due,
-            penalty = penalty?.let { penaltyOf(it, answer.currency, deadline.due) },
+            due = lastDay,
+            penalty = penalty?.let { penaltyOf(it, answer.currency, lastDay) },
             conditions = deadline.conditions.orEmpty().map(::conditionOf),
             optional = deadline.optional == true,
             once = deadline.once == true,
             services = if (deadline.conditions == null) emptyMap() else termsOf(deadline.ruleKey, answer.obligations),
+            statutoryDue = deadline.due,
         )
+    }
 
     /** By service what narrows [ruleKey]; asked only of a pack that sends `conditions` (TX02). */
     private fun termsOf(

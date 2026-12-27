@@ -6705,6 +6705,11 @@ components:
           type: boolean
           readOnly: true
           description: Made by `/deadlines/generate`
+        statutoryDue:
+          type: string
+          format: date
+          readOnly: true
+          description: "TX30: the date the act sets, when it is a day off and `due` is the working day after it; absent otherwise"
         registrationId:
           type: string
           format: uuid

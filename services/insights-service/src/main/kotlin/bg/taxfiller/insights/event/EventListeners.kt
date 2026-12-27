@@ -26,6 +26,7 @@ import bg.taxfiller.messaging.CapacityChanged
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.DeadlineAlert
+import bg.taxfiller.messaging.DeadlineClosed
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FeedbackRated
 import bg.taxfiller.messaging.FirmInvoiceEvent
@@ -120,7 +121,7 @@ class PracticeEventsListener(
 }
 
 /**
- * work-service's job, approval, timesheet and (design, not published yet) deadline events into the read models. A job
+ * work-service's job, approval, timesheet and deadline events into the read models. A job
  * event from before AX12 names neither preparer, reviewer nor due date: the job's row then keeps what it had.
  */
 class WorkEventsListener(
@@ -281,6 +282,24 @@ class WorkEventsListener(
         val state = if (missed) FactCodes.DEADLINE_MISSED else FactCodes.DEADLINE_DUE_SOON
         facts.deadline(
             DeadlineSnapshot(alert.firmId, alert.deadlineId, alert.jobId, alert.clientId, state, alert.days, due, alert.occurredAt),
+        )
+    }
+
+    /** `work.deadline.closed.v1`: a deadline warned about is met, deleted or has another date; reports stop counting it. */
+    fun onDeadlineClosed(event: Event) {
+        val closed = json.readValue(event.data, DeadlineClosed::class.java)
+        val day = closed.occurredAt.atZone(zone).toLocalDate()
+        facts.deadlineClosed(
+            DeadlineSnapshot(
+                closed.firmId,
+                closed.deadlineId,
+                closed.jobId,
+                closed.clientId,
+                FactCodes.DEADLINE_CLOSED,
+                0,
+                day,
+                closed.occurredAt,
+            ),
         )
     }
 

@@ -77,6 +77,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "work.approval.answered.v1": 1,
     "work.deadline.due_soon.v1": 1,
     "work.deadline.missed.v1": 1,
+    "work.deadline.closed.v1": 1,
     "work.timesheet.submitted.v1": 1,
     "work.timesheet.approved.v1": 1,
     "conversation.triage.item_created.v1": 1,

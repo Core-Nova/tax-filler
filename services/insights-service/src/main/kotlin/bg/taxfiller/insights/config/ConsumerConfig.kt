@@ -204,6 +204,7 @@ class EventListenersConfig {
             Subscription(stream, WorkEvents.TIMESHEET_APPROVED, "insights-work-timesheet-approved", work::onTimesheetApproved),
             Subscription(stream, WorkEvents.DEADLINE_DUE_SOON, "insights-work-deadline-due-soon", work::onDeadline),
             Subscription(stream, WorkEvents.DEADLINE_MISSED, "insights-work-deadline-missed", work::onDeadline),
+            Subscription(stream, WorkEvents.DEADLINE_CLOSED, "insights-work-deadline-closed", work::onDeadlineClosed),
             Subscription(stream, WorkEvents.REQUEST_SENT, "insights-work-request-sent", work::onRequestSent),
             Subscription(stream, WorkEvents.REQUEST_COMPLETED, "insights-work-request-completed", work::onRequestCompleted),
         )

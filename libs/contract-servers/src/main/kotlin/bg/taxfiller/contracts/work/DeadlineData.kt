@@ -18,6 +18,7 @@ data class DeadlineData(
     val due: LocalDate,
     val jobId: UUID? = null,
     val generated: Boolean? = null,
+    val statutoryDue: LocalDate? = null,
     val registrationId: UUID? = null,
     val penaltyMax: String? = null,
     val penaltyCurrency: String? = null,

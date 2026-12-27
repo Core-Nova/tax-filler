@@ -616,6 +616,42 @@ notices:
         body: 'The qualified e-signature certificate has expired. You cannot sign or file without a new one.',
       }
 
+  # TX30: the deadline sweep of work-service; one notice per person and pass, however many deadlines it is about.
+
+  work.deadline.due_soon:
+    audience: member
+    updates: team
+    label: { bg: 'Наближава срок на клиент', en: 'A client deadline is close' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/calendar
+    bg:
+      {
+        title: 'Наближава срок на клиент',
+        body: 'Поне един срок, за който отговаряте, изтича скоро и още не е отбелязан като спазен. Вижте го в календара.',
+      }
+    en:
+      {
+        title: 'A client deadline is close',
+        body: 'At least one deadline you look after is due soon and not marked as met. See it in the calendar.',
+      }
+
+  work.deadline.overdue:
+    audience: member
+    updates: team
+    label: { bg: 'Срок на клиент е изтекъл', en: 'A client deadline has passed' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/calendar
+    bg:
+      {
+        title: 'Срок на клиент е изтекъл',
+        body: 'Поне един срок, за който отговаряте, мина, без да е отбелязан като спазен. Ако е свършено, отбележете го.',
+      }
+    en:
+      {
+        title: 'A client deadline has passed',
+        body: 'At least one deadline you look after passed without being marked as met. If the work is done, mark it.',
+      }
+
   work.budget.warning:
     audience: member
     updates: team

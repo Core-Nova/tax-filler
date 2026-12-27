@@ -198,12 +198,13 @@ class DeadlineGenerator(
             put(DUE, deadline.due.toString())
         }
 
-    /** The read-only fields of a generated deadline: `generated`, and the pack's fine when `firm.penalty_risk` is on. */
+    /** The read-only fields of a generated deadline: `generated`, the date of the act when a day off moved it, and the pack's fine when `firm.penalty_risk` is on. */
     private fun serverData(
         deadline: RuleDeadline,
         withPenalty: Boolean,
     ): ObjectNode =
         ports.json.createObjectNode().put(DeadlineKind.GENERATED, true).apply {
+            if (deadline.statutoryDue != deadline.due) put(DeadlineKind.STATUTORY_DUE, deadline.statutoryDue.toString())
             if (withPenalty) deadline.penalty?.let { putPenalty(it) }
         }
 

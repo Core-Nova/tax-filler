@@ -49,6 +49,7 @@ export const FIRM_EVENT_TYPES: Record<string, { type: string; idField: string }>
   'work.meeting.changed.v1': { type: 'meeting.changed', idField: 'meetingId' },
   'work.deadline.due_soon.v1': { type: 'deadline.changed', idField: 'deadlineId' },
   'work.deadline.missed.v1': { type: 'deadline.changed', idField: 'deadlineId' },
+  'work.deadline.closed.v1': { type: 'deadline.changed', idField: 'deadlineId' },
   'work.time_entry.changed.v1': { type: 'time-entry.changed', idField: 'timeEntryId' },
   'work.timesheet.submitted.v1': { type: 'timesheet.changed', idField: 'memberId' },
   'work.timesheet.approved.v1': { type: 'timesheet.changed', idField: 'memberId' },

@@ -57,6 +57,9 @@ class CatalogueTest {
             "practice.kep.expiring_30" to Audience.MEMBER,
             "practice.kep.expiring_7" to Audience.MEMBER,
             "practice.kep.expiring_expired" to Audience.MEMBER,
+            // TX30: work-service DeadlineReminders
+            "work.deadline.due_soon" to Audience.MEMBER,
+            "work.deadline.overdue" to Audience.MEMBER,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 

@@ -193,7 +193,14 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   reads add `riskScore` = `penaltyMax / (1 + days left)` (days never below 0; 0 when met or no amount; `model/PenaltyRisk`, no
   tax-year constant) and `GET /v1/deadlines?sort=-risk` orders by the same formula in SQL (400 `sort unknown` with the flag off). The
   no-activity declaration (30 June, Закон за счетоводството чл. 38, ал. 9, т. 2) comes from a catalogue service with key `no_activity`.
-  The scheduler events `work.deadline.due_soon.v1` / `.missed.v1` are not built.
+  **Reminders** (TX30, flag `firm.deadline_reminders`, off; `DeadlineReminders`, a sweep every 15 minutes, `taxfiller.work.deadline-reminders`):
+  an open deadline publishes `work.deadline.due_soon.v1` once at 7 days and once at 1 day before its date and `work.deadline.missed.v1`
+  once after it passed (up to 14 days back). The record does not move: the firm may have filed and not noted it. The person who does
+  the work gets one notice per pass (`work.deadline.due_soon`, `work.deadline.overdue`), however many deadlines it is about: the
+  preparer of the deadline's job, else the client's lead, else the backup, else the only member of a firm of one; the cover when
+  that person is away. With nobody to tell, only the event goes out. A deadline whose job is filed or invoiced is left alone. `deadline_alert`
+  (V30) notes what was told; when an alerted deadline is met, deleted or moved the next pass deletes the note and publishes
+  `work.deadline.closed.v1` (a moved one is told about again; one marked missed stays missed).
 - **Automations.** The rule language (`AutomationRules`, kept small): `trigger.event` is one of `job.status_changed`,
   `job.assigned`, `request.sent`, `request.completed`, `approval.requested`, `approval.answered`,
   `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; `trigger.afterDays` waits that many days;
@@ -392,8 +399,9 @@ writing, moving and generating `firm.manage`; history lines and `audit.decision.
   distinct steps) and `tasks` (`title`, `dueOffsetDays` from the job's due date, `priority`).
 - **Compliance calendar.** No new data: the per-country, per-year `deadlines.yaml` of the tax-engine rule packs
   (`rulepacks/BG/<year>/deadlines.yaml`, versioned with the pack) through the same
-  `DeadlineSource` as `/deadlines/generate`. Dates are the statutory ones (`due`); the working day a date ends on is
-  `effectiveDue` in tax-engine's answer (TX02) and is not stored here yet. A rule's periods that do not fit the recurrence are left
+  `DeadlineSource` as `/deadlines/generate`. A date is the working day the term ends on (`effectiveDue` of tax-engine's
+  answer, TX02; the statutory date of a pack without a holiday calendar); a generated deadline keeps the date of the act in `statutoryDue`
+  when a day off moved it. One made before keeps its date. A rule's periods that do not fit the recurrence are left
   out. A year without a pack (404) gives nothing; a rule no pack read holds is listed in `missingRules`.
 - **Generation** (`POST /v1/job-templates/generate?asOf=`, default today Europe/Sofia, years 2020-2100): for every active
   template, the engagements of its service as the firm's jobs know them (jobs with `engagementId`, made from

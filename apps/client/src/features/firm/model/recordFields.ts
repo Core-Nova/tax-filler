@@ -210,6 +210,12 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
     { key: 'due', label: label('Срок', 'Due'), kind: 'date' },
     {
+      key: 'statutoryDue',
+      label: label('Срок по закон (почивен ден)', 'Date in the act (a day off)'),
+      kind: 'date',
+      readOnly: true,
+    },
+    {
       key: 'penaltyMax',
       label: label('Закъснение може да струва до', 'Late filing can cost up to'),
       kind: 'text',

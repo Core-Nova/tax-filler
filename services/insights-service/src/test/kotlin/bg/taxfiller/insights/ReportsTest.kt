@@ -7,6 +7,7 @@ import bg.taxfiller.messaging.AmlFileEvent
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.DeadlineAlert
+import bg.taxfiller.messaging.DeadlineClosed
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.messaging.WorkEvents
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -255,6 +256,30 @@ class ReportsTest : InsightsTestBase() {
         risk.body!!["totals"]["missed"].asText() shouldBe "1"
         restrict(firm, client, partner.sub)
         rows(report(accountant(firm), "deadlines-at-risk")).shouldBeEmpty()
+    }
+
+    @Test
+    fun `a deadline that is over leaves the risk report, a late warning does not bring it back, and one that moved returns`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val firmId = UUID.fromString(firm)
+        val client = UUID.fromString(someone())
+        val met = UUID.randomUUID()
+        val moved = UUID.randomUUID()
+        val before = TEST_NOW.minusSeconds(60)
+        listOf(met, moved).forEach {
+            deliver(WorkEvents.DEADLINE_MISSED, DeadlineAlert(UUID.randomUUID(), before, firmId, null, it, 1, null, client))
+        }
+        rows(report(partner, "deadlines-at-risk")).size shouldBe 2
+
+        deliver(WorkEvents.DEADLINE_CLOSED, DeadlineClosed(UUID.randomUUID(), TEST_NOW, firmId, null, met, null, client))
+        deliver(WorkEvents.DEADLINE_MISSED, DeadlineAlert(UUID.randomUUID(), before, firmId, null, met, 1, null, client))
+        // the same pass closes the old date and warns about the new one; the two may arrive in any order
+        deliver(WorkEvents.DEADLINE_DUE_SOON, DeadlineAlert(UUID.randomUUID(), TEST_NOW, firmId, null, moved, 6, null, client))
+        deliver(WorkEvents.DEADLINE_CLOSED, DeadlineClosed(UUID.randomUUID(), TEST_NOW, firmId, null, moved, null, client))
+        val row = rows(report(partner, "deadlines-at-risk")).single()
+        row["deadlineId"].asText() shouldBe moved.toString()
+        row["state"].asText() shouldBe "due_soon"
     }
 
     @Test

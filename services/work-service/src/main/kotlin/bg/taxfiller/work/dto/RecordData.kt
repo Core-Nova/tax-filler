@@ -249,6 +249,8 @@ data class DeadlineData(
     @field:NotNull val due: LocalDate? = null,
     val jobId: UUID? = null,
     val generated: Boolean? = null,
+    /** TX30 (server): the date of the act when a day off moved it to [due]; set by generation only. */
+    val statutoryDue: LocalDate? = null,
     /** TX14 (server): the registration whose date it is. */
     val registrationId: UUID? = null,
     /** The pack's fine upper bound, its currency, article and verify flag (AF42, `firm.penalty_risk`); set by generation only. */
