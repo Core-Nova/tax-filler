@@ -43,7 +43,7 @@ Layout and the move to one folder per country: [tax-law/README.md](tax-law/READM
 - [bg-payroll-and-insurance](tax-law/bg/payroll-and-insurance/SKILL.md): gross to net, contributions, declarations 1 and 6, employment register
 - [bg-corporate-tax-and-accounts](tax-law/bg/corporate-tax-and-accounts/SKILL.md): form 1010, advances, withholding, annual statements, NSI
 - [bg-registrations-and-local-taxes](tax-law/bg/registrations-and-local-taxes/SKILL.md): register forms, beneficial owners, certificates, local taxes, БНБ
-- [bg-document-catalogue](tax-law/bg/document-catalogue/SKILL.md): 214 document types with fields, cues and build order
+- [bg-document-catalogue](tax-law/bg/document-catalogue/SKILL.md): 212 document types with fields, cues and build order
 - [bg-service-catalogue](tax-law/bg/service-catalogue/SKILL.md): 60 services of an accounting firm with checklists, documents and deadlines
 
 Index of every document: [docs/README.md](../docs/README.md).

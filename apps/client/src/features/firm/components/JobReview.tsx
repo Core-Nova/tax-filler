@@ -93,6 +93,7 @@ export function ChecklistCard({
             testID={`check-${index}`}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: item.done, disabled: locked || busy }}
+            aria-checked={item.done}
             disabled={locked || busy}
             onPress={() => onTick(index)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}

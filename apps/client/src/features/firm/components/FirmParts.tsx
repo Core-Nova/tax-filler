@@ -123,6 +123,8 @@ export function ChipButton({
       onPress={onPress}
       {...MARK_SECONDARY_CHIP}
       style={{
+        // a long label wraps inside the chip instead of pushing the page wider than a phone
+        maxWidth: '100%',
         minHeight: size.touchTarget,
         paddingHorizontal: space.lg,
         borderRadius: radius.pill,
