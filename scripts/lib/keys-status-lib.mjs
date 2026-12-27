@@ -19,6 +19,7 @@ export const PREFIXED = [
   { table: 'user_totp', columns: ['secret_cipher'] },
   { table: 'managed_client', columns: ['display_name_cipher', 'email_cipher'] },
   { table: 'account_phone', columns: ['phone_cipher'] },
+  { table: 'signup_origin', columns: ['display_name_cipher'] },
   { table: 'signing_key', columns: ['private_key_enc'] },
 ];
 

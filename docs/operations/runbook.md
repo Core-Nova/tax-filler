@@ -313,15 +313,15 @@ and the S3 keys end to end (store and clients) has **no documented procedure** i
 
 One procedure for every service that seals values with key ids (P07):
 
-| Service              | Key list (and active id)                                    | What the re-seal job moves                                                              |
-| -------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| filing-service       | `FILING_FIELD_KEYS` (`FILING_FIELD_KEY_ACTIVE`)             | every `<col>_kid` column (AC09 job, also to taxpayers' data keys, 5.2a)                 |
-| conversation-service | `CONVERSATION_BODY_KEYS` (`CONVERSATION_BODY_KEY_ACTIVE`)   | `sealed_content`, and the sender and subject search indexes of the same records         |
-| compliance-service   | `COMPLIANCE_FIELD_KEYS` (`COMPLIANCE_FIELD_KEY_ACTIVE`)     | `sealed_content`, and the owners' search index of AML files                             |
-| notification-service | `NOTIFICATION_TOKEN_KEYS` (`NOTIFICATION_TOKEN_KEY_ACTIVE`) | `device_token` (token and its lookup index)                                             |
-| identity-service     | `IDENTITY_MFA_KEYS` (`IDENTITY_MFA_KEY_ACTIVE`)             | `user_totp.secret_cipher`, `managed_client.display_name_cipher` and `email_cipher`      |
-| identity-service     | `IDENTITY_SIGNING_KEKS` (`IDENTITY_SIGNING_KEK_ACTIVE`)     | `signing_key.private_key_enc` (re-wrap; the signing keys themselves do not change, 5.3) |
-| document-service     | `DOCUMENT_DATA_KEKS` (`DOCUMENT_DATA_KEK_ACTIVE`)           | see 5.2a (KEK rewrap only)                                                              |
+| Service              | Key list (and active id)                                    | What the re-seal job moves                                                                                                                            |
+| -------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| filing-service       | `FILING_FIELD_KEYS` (`FILING_FIELD_KEY_ACTIVE`)             | every `<col>_kid` column (AC09 job, also to taxpayers' data keys, 5.2a)                                                                               |
+| conversation-service | `CONVERSATION_BODY_KEYS` (`CONVERSATION_BODY_KEY_ACTIVE`)   | `sealed_content`, and the sender and subject search indexes of the same records                                                                       |
+| compliance-service   | `COMPLIANCE_FIELD_KEYS` (`COMPLIANCE_FIELD_KEY_ACTIVE`)     | `sealed_content`, and the owners' search index of AML files                                                                                           |
+| notification-service | `NOTIFICATION_TOKEN_KEYS` (`NOTIFICATION_TOKEN_KEY_ACTIVE`) | `device_token` (token and its lookup index)                                                                                                           |
+| identity-service     | `IDENTITY_MFA_KEYS` (`IDENTITY_MFA_KEY_ACTIVE`)             | `user_totp.secret_cipher`, `managed_client.display_name_cipher` and `email_cipher`, `account_phone.phone_cipher`, `signup_origin.display_name_cipher` |
+| identity-service     | `IDENTITY_SIGNING_KEKS` (`IDENTITY_SIGNING_KEK_ACTIVE`)     | `signing_key.private_key_enc` (re-wrap; the signing keys themselves do not change, 5.3)                                                               |
+| document-service     | `DOCUMENT_DATA_KEKS` (`DOCUMENT_DATA_KEK_ACTIVE`)           | see 5.2a (KEK rewrap only)                                                                                                                            |
 
 Format of every list: `kid1:base64key,kid2:base64key`, each key 32 bytes (AES-256-GCM, `openssl rand -base64 32`); ids match
 `[A-Za-z0-9_.-]{1,32}` (`legacy` is reserved in identity). Every stored value names the key that sealed it, decryption

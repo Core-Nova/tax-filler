@@ -62,23 +62,30 @@ function sourceTexts() {
   ];
   const exact = new Set();
   const prefixes = new Set();
+  const suffixes = new Set();
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
     for (const m of text.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g)) {
       const [lit] = m[2].split('${');
       if (!m[2].includes('${')) exact.add(m[2]);
       else if (lit.endsWith('-')) prefixes.add(lit);
+      // `${testID}-confirm`: a component that adds its part to the id its screen gives it
+      else if (/^\$\{\w+\}-[\w-]+$/.test(m[2])) suffixes.add(m[2].slice(m[2].indexOf('}') + 1));
     }
   }
-  return { exact, prefixes };
+  return { exact, prefixes, suffixes };
 }
 
 /** True when an id of a flow (a regular expression in Maestro) can match a testID of the source. */
-export function idExists(id, { exact, prefixes }) {
+export function idExists(id, { exact, prefixes, suffixes }) {
   const stop = id.search(/[.*+?^${}()|[\]\\]/);
   const literal = stop === -1 ? id : id.slice(0, stop);
   if (stop === -1) {
-    return exact.has(id) || [...prefixes].some((p) => p !== '' && id.startsWith(p));
+    return (
+      exact.has(id) ||
+      [...prefixes].some((p) => p !== '' && id.startsWith(p)) ||
+      [...suffixes].some((s) => id.endsWith(s) && exact.has(id.slice(0, -s.length)))
+    );
   }
   if ([...exact].some((s) => s.startsWith(literal) && new RegExp(`^(?:${id})$`).test(s)))
     return true;
