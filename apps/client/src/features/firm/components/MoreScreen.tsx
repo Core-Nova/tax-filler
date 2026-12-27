@@ -16,6 +16,7 @@ import { usePageFlags } from '../hooks/usePageFlags';
 import type { PageOn } from '../model/pageFlags';
 import { useCrmOn } from '../hooks/useCrmOn';
 import { seesPayroll } from '../payroll/model/access';
+import { seesBooks } from '../books/model/access';
 import { seesAccounting } from '../vat/model/access';
 import { MoreView, SettingsCard } from './MoreView';
 import { PortalBrandingCard } from './PortalBrandingCard';
@@ -34,11 +35,18 @@ function FirmSettingsSection() {
   );
 }
 
-/** The record screens of More, with the VAT and payroll months and the onboarding board first where they are on (as the sidebar). */
+/** The record screens of More: the VAT and payroll months, the books and the onboarding board first where they are on (as the sidebar). */
 function moreRecords(me: FirmMe, crmOn: boolean, pages: PageOn): string[] {
   const vat = seesAccounting(me, pages) ? ['vat'] : [];
   const payroll = seesPayroll(me, pages) ? ['payroll'] : [];
-  return [...vat, ...payroll, ...(crmOn ? ['onboarding'] : []), ...recordLinks(me, pages)];
+  const books = seesBooks(me, pages) ? ['books'] : [];
+  return [
+    ...vat,
+    ...payroll,
+    ...books,
+    ...(crmOn ? ['onboarding'] : []),
+    ...recordLinks(me, pages),
+  ];
 }
 
 /**

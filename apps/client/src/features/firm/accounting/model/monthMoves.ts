@@ -59,14 +59,19 @@ function reasonOf(
   return 'state';
 }
 
-/** The moves out of the month's state in the order of the work; one the service does not offer says why. */
+/**
+ * The moves out of the month's state in the order of the work; one the service does not offer says why. `without` are
+ * the moves this kind of month does not have at all.
+ */
 export function movesOf(
   month: MovableMonth,
   me: FirmMe,
   permissions: MonthPermissions,
+  without: MoveKey[] = [],
 ): OfferedMove[] {
   const offered = new Set(month.actions.map((a) => a.key));
-  return MOVES.filter((m) => m.from.includes(month.status.key)).map((m) => ({
+  const own = MOVES.filter((m) => m.from.includes(month.status.key) && !without.includes(m.key));
+  return own.map((m) => ({
     key: m.key,
     to: m.to,
     backwards: BACKWARDS.includes(m.key),

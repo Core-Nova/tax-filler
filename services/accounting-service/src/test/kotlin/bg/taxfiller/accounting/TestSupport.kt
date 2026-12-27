@@ -76,6 +76,10 @@ class TestBeans {
 
     @Bean
     @Primary
+    fun fakeAssetTaxCaps(): FakeAssetTaxCaps = FakeAssetTaxCaps()
+
+    @Bean
+    @Primary
     fun fakeEntities(): FakeEntities = FakeEntities()
 }
 

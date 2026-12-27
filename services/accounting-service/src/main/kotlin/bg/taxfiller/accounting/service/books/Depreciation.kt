@@ -69,7 +69,8 @@ object Depreciation {
             val amount = yearly(plan, months).min(plan.value - done)
             done += amount
             val cap = rules.capOf(year, plan.category)
-            years += PlanYear(year, months, amount, done, plan.value - done, cap != null && plan.yearlyRate > cap.yearlyRate)
+            val above = cap != null && plan.yearlyRate > cap.highest(asset.acquiredOn)
+            years += PlanYear(year, months, amount, done, plan.value - done, above)
             year++
         }
         return years

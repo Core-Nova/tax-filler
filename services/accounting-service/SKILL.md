@@ -170,8 +170,10 @@ company with one employee that sum is their pay, so the proposal itself needs `a
   person accepts it. A match makes a draft entry; undoing deletes the draft or reverses the posted entry. Only `undo` takes a bank
   entry back.
 - **Assets.** The accounting plan is equal monthly parts from the month entered to the last month of use. The tax plan is kept
-  beside it and never posted. The highest tax rate comes through `AssetTaxRules`; `RecordedAssetTaxRules` answers "not known" until
-  tax-engine serves the categories, and the plan says so in `notChecked`. No rate or category stands in the code.
+  beside it and never posted. The highest tax rate of a category comes from tax-engine's `corporate/layout` through `AssetTaxCaps`
+  (`HttpAssetTaxCaps`), asked outside a transaction for the years of the plan that have begun. A rate over it is marked
+  (`aboveCap`), never changed; one that only a condition allows (new investment, limited use) gets the note `tax_rate_condition`. No
+  answer from tax-engine never fails a plan: it then says `tax_rate_cap`. No rate or category stands in the code.
 - **Checklist.** Blocking: drafts, a trial balance that does not balance, negative cash, an earlier period open (year: a month
   open). The rest are reminders; a year also has points only a person can tick (`confirm_*`).
 - **Year.** `year_close` proposes to carry income and expense to the account of the result; until it is posted they keep their

@@ -1,5 +1,5 @@
-// GENERATED from contracts/openapi/tax-engine.yaml by scripts/contract-servers.mjs.
-// Do not edit: change the contract and run `pnpm contracts:servers`.
+// GENERATED from contracts/openapi/tax-engine.yaml and contracts/service-calls.yaml by scripts/contract-clients.mjs.
+// Do not edit: change the contract or the call map and run `pnpm contracts:clients`.
 package bg.taxfiller.contracts.taxengine
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties

@@ -7,23 +7,79 @@ accounts:
   - { code: '101', name: 'Основен капитал', nameEn: 'Share capital', type: equity }
   - { code: '111', name: 'Общи резерви', nameEn: 'General reserves', type: equity }
   - { code: '117', name: 'Други резерви', nameEn: 'Other reserves', type: equity }
-  - { code: '121', name: 'Непокрита загуба от минали години', nameEn: 'Loss brought forward', type: equity }
-  - { code: '122', name: 'Неразпределена печалба от минали години', nameEn: 'Retained earnings', type: equity }
-  - { code: '123', name: 'Печалби и загуби от текущата година', nameEn: 'Result of the year', type: equity, role: result }
-  - { code: '151', name: 'Получени краткосрочни заеми', nameEn: 'Short-term loans received', type: liability }
-  - { code: '152', name: 'Получени дългосрочни заеми', nameEn: 'Long-term loans received', type: liability }
+  - {
+      code: '121',
+      name: 'Непокрита загуба от минали години',
+      nameEn: 'Loss brought forward',
+      type: equity,
+    }
+  - {
+      code: '122',
+      name: 'Неразпределена печалба от минали години',
+      nameEn: 'Retained earnings',
+      type: equity,
+    }
+  - {
+      code: '123',
+      name: 'Печалби и загуби от текущата година',
+      nameEn: 'Result of the year',
+      type: equity,
+      role: result,
+    }
+  - {
+      code: '151',
+      name: 'Получени краткосрочни заеми',
+      nameEn: 'Short-term loans received',
+      type: liability,
+    }
+  - {
+      code: '152',
+      name: 'Получени дългосрочни заеми',
+      nameEn: 'Long-term loans received',
+      type: liability,
+    }
   # 2 Дълготрайни активи
   - { code: '201', name: 'Земи', nameEn: 'Land', type: asset }
   - { code: '203', name: 'Сгради', nameEn: 'Buildings', type: asset }
-  - { code: '204', name: 'Машини, производствено оборудване и апаратура', nameEn: 'Machines and equipment', type: asset }
+  - {
+      code: '204',
+      name: 'Машини, производствено оборудване и апаратура',
+      nameEn: 'Machines and equipment',
+      type: asset,
+    }
   - { code: '205', name: 'Съоръжения', nameEn: 'Installations', type: asset }
   - { code: '206', name: 'Транспортни средства', nameEn: 'Vehicles', type: asset }
-  - { code: '207', name: 'Компютърна техника и офис оборудване', nameEn: 'Computers and office equipment', type: asset }
-  - { code: '209', name: 'Други дълготрайни материални активи', nameEn: 'Other tangible fixed assets', type: asset }
+  - {
+      code: '207',
+      name: 'Компютърна техника и офис оборудване',
+      nameEn: 'Computers and office equipment',
+      type: asset,
+    }
+  - {
+      code: '209',
+      name: 'Други дълготрайни материални активи',
+      nameEn: 'Other tangible fixed assets',
+      type: asset,
+    }
   - { code: '212', name: 'Програмни продукти', nameEn: 'Software', type: asset }
-  - { code: '219', name: 'Други дълготрайни нематериални активи', nameEn: 'Other intangible fixed assets', type: asset }
-  - { code: '241', name: 'Амортизация на дълготрайни материални активи', nameEn: 'Depreciation of tangible fixed assets', type: asset }
-  - { code: '242', name: 'Амортизация на дълготрайни нематериални активи', nameEn: 'Amortisation of intangible fixed assets', type: asset }
+  - {
+      code: '219',
+      name: 'Други дълготрайни нематериални активи',
+      nameEn: 'Other intangible fixed assets',
+      type: asset,
+    }
+  - {
+      code: '241',
+      name: 'Амортизация на дълготрайни материални активи',
+      nameEn: 'Depreciation of tangible fixed assets',
+      type: asset,
+    }
+  - {
+      code: '242',
+      name: 'Амортизация на дълготрайни нематериални активи',
+      nameEn: 'Amortisation of intangible fixed assets',
+      type: asset,
+    }
   # 3 Материални запаси
   - { code: '301', name: 'Доставки', nameEn: 'Deliveries', type: asset }
   - { code: '302', name: 'Материали', nameEn: 'Materials', type: asset }
@@ -31,46 +87,165 @@ accounts:
   - { code: '304', name: 'Стоки', nameEn: 'Goods', type: asset }
   # 4 Разчети
   - { code: '401', name: 'Доставчици', nameEn: 'Suppliers', type: liability, role: payable }
-  - { code: '402', name: 'Доставчици по аванси', nameEn: 'Advances to suppliers', type: asset, role: receivable }
+  - {
+      code: '402',
+      name: 'Доставчици по аванси',
+      nameEn: 'Advances to suppliers',
+      type: asset,
+      role: receivable,
+    }
   - { code: '411', name: 'Клиенти', nameEn: 'Customers', type: asset, role: receivable }
-  - { code: '412', name: 'Клиенти по аванси', nameEn: 'Advances from customers', type: liability, role: payable }
+  - {
+      code: '412',
+      name: 'Клиенти по аванси',
+      nameEn: 'Advances from customers',
+      type: liability,
+      role: payable,
+    }
   - { code: '421', name: 'Персонал', nameEn: 'Personnel', type: liability }
-  - { code: '422', name: 'Подотчетни лица', nameEn: 'Advances to employees to account for', type: asset }
-  - { code: '425', name: 'Разчети със собственици и съдружници', nameEn: 'Owners and partners', type: liability, taxTag: related_party }
+  - {
+      code: '422',
+      name: 'Подотчетни лица',
+      nameEn: 'Advances to employees to account for',
+      type: asset,
+    }
+  - {
+      code: '425',
+      name: 'Разчети със собственици и съдружници',
+      nameEn: 'Owners and partners',
+      type: liability,
+      taxTag: related_party,
+    }
   - { code: '452', name: 'Разчети за корпоративен данък', nameEn: 'Corporate tax', type: liability }
   - { code: '4531', name: 'Начислен ДДС за покупките', nameEn: 'VAT on purchases', type: asset }
   - { code: '4532', name: 'Начислен ДДС за продажбите', nameEn: 'VAT on sales', type: liability }
   - { code: '4538', name: 'ДДС за възстановяване', nameEn: 'VAT to be refunded', type: asset }
   - { code: '4539', name: 'ДДС за внасяне', nameEn: 'VAT to be paid', type: liability }
-  - { code: '454', name: 'Разчети за данък върху доходите на физическите лица', nameEn: 'Income tax of individuals', type: liability }
-  - { code: '459', name: 'Други разчети с бюджета', nameEn: 'Other taxes and fees', type: liability }
-  - { code: '461', name: 'Разчети за държавно обществено осигуряване', nameEn: 'Social insurance', type: liability }
-  - { code: '462', name: 'Разчети за допълнително пенсионно осигуряване', nameEn: 'Supplementary pension insurance', type: liability }
-  - { code: '463', name: 'Разчети за здравно осигуряване', nameEn: 'Health insurance', type: liability }
+  - {
+      code: '454',
+      name: 'Разчети за данък върху доходите на физическите лица',
+      nameEn: 'Income tax of individuals',
+      type: liability,
+    }
+  - {
+      code: '459',
+      name: 'Други разчети с бюджета',
+      nameEn: 'Other taxes and fees',
+      type: liability,
+    }
+  - {
+      code: '461',
+      name: 'Разчети за държавно обществено осигуряване',
+      nameEn: 'Social insurance',
+      type: liability,
+    }
+  - {
+      code: '462',
+      name: 'Разчети за допълнително пенсионно осигуряване',
+      nameEn: 'Supplementary pension insurance',
+      type: liability,
+    }
+  - {
+      code: '463',
+      name: 'Разчети за здравно осигуряване',
+      nameEn: 'Health insurance',
+      type: liability,
+    }
   - { code: '498', name: 'Други дебитори', nameEn: 'Other debtors', type: asset, role: receivable }
-  - { code: '499', name: 'Други кредитори', nameEn: 'Other creditors', type: liability, role: payable }
+  - {
+      code: '499',
+      name: 'Други кредитори',
+      nameEn: 'Other creditors',
+      type: liability,
+      role: payable,
+    }
   # 5 Парични средства
   - { code: '501', name: 'Каса', nameEn: 'Cash', type: asset, role: cash }
-  - { code: '503', name: 'Разплащателна сметка', nameEn: 'Current bank account', type: asset, role: bank }
+  - {
+      code: '503',
+      name: 'Разплащателна сметка',
+      nameEn: 'Current bank account',
+      type: asset,
+      role: bank,
+    }
   # 6 Разходи
   - { code: '601', name: 'Разходи за материали', nameEn: 'Materials used', type: expense }
   - { code: '602', name: 'Разходи за външни услуги', nameEn: 'External services', type: expense }
-  - { code: '603', name: 'Разходи за амортизация', nameEn: 'Depreciation', type: expense, taxTag: depreciation }
+  - {
+      code: '603',
+      name: 'Разходи за амортизация',
+      nameEn: 'Depreciation',
+      type: expense,
+      taxTag: depreciation,
+    }
   - { code: '604', name: 'Разходи за заплати', nameEn: 'Salaries', type: expense }
-  - { code: '605', name: 'Разходи за осигуровки', nameEn: 'Contributions of the employer', type: expense }
-  - { code: '606', name: 'Разходи за данъци, такси и други подобни', nameEn: 'Taxes and fees', type: expense }
-  - { code: '607', name: 'Представителни разходи', nameEn: 'Representative expenses', type: expense, taxTag: representative }
-  - { code: '608', name: 'Глоби и неустойки към държавата', nameEn: 'Fines', type: expense, taxTag: fine }
+  - {
+      code: '605',
+      name: 'Разходи за осигуровки',
+      nameEn: 'Contributions of the employer',
+      type: expense,
+    }
+  - {
+      code: '606',
+      name: 'Разходи за данъци, такси и други подобни',
+      nameEn: 'Taxes and fees',
+      type: expense,
+    }
+  - {
+      code: '607',
+      name: 'Представителни разходи',
+      nameEn: 'Representative expenses',
+      type: expense,
+      taxTag: representative,
+    }
+  - {
+      code: '608',
+      name: 'Глоби и неустойки към държавата',
+      nameEn: 'Fines',
+      type: expense,
+      taxTag: fine,
+    }
   - { code: '609', name: 'Други разходи', nameEn: 'Other expenses', type: expense }
   - { code: '621', name: 'Разходи за лихви', nameEn: 'Interest paid', type: expense }
-  - { code: '624', name: 'Разходи по валутни операции', nameEn: 'Losses on exchange', type: expense }
-  - { code: '629', name: 'Други финансови разходи', nameEn: 'Other financial expenses', type: expense }
-  - { code: '651', name: 'Разходи за корпоративен данък', nameEn: 'Corporate tax of the year', type: expense, taxTag: income_tax }
+  - {
+      code: '624',
+      name: 'Разходи по валутни операции',
+      nameEn: 'Losses on exchange',
+      type: expense,
+    }
+  - {
+      code: '629',
+      name: 'Други финансови разходи',
+      nameEn: 'Other financial expenses',
+      type: expense,
+    }
+  - {
+      code: '651',
+      name: 'Разходи за корпоративен данък',
+      nameEn: 'Corporate tax of the year',
+      type: expense,
+      taxTag: income_tax,
+    }
   # 7 Приходи
-  - { code: '701', name: 'Приходи от продажба на продукция', nameEn: 'Sales of products', type: income }
+  - {
+      code: '701',
+      name: 'Приходи от продажба на продукция',
+      nameEn: 'Sales of products',
+      type: income,
+    }
   - { code: '702', name: 'Приходи от продажба на стоки', nameEn: 'Sales of goods', type: income }
-  - { code: '703', name: 'Приходи от продажба на услуги', nameEn: 'Sales of services', type: income }
-  - { code: '705', name: 'Приходи от продажба на дълготрайни активи', nameEn: 'Sales of fixed assets', type: income }
+  - {
+      code: '703',
+      name: 'Приходи от продажба на услуги',
+      nameEn: 'Sales of services',
+      type: income,
+    }
+  - {
+      code: '705',
+      name: 'Приходи от продажба на дълготрайни активи',
+      nameEn: 'Sales of fixed assets',
+      type: income,
+    }
   - { code: '709', name: 'Други приходи', nameEn: 'Other income', type: income }
   - { code: '721', name: 'Приходи от лихви', nameEn: 'Interest received', type: income }
   - { code: '724', name: 'Приходи по валутни операции', nameEn: 'Gains on exchange', type: income }

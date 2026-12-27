@@ -1,6 +1,5 @@
 package bg.taxfiller.accounting.config
 
-import bg.taxfiller.accounting.client.RecordedAssetTaxRules
 import bg.taxfiller.accounting.mapper.RecordRowMapper
 import bg.taxfiller.accounting.mapper.RequestMapper
 import bg.taxfiller.accounting.mapper.TypedPatch
@@ -9,7 +8,7 @@ import bg.taxfiller.accounting.mapper.books.BookDtoMapper
 import bg.taxfiller.accounting.mapper.books.BookReadMapper
 import bg.taxfiller.accounting.model.AccountingMetrics
 import bg.taxfiller.accounting.model.RecordTypes
-import bg.taxfiller.accounting.model.books.AssetTaxRules
+import bg.taxfiller.accounting.model.books.AssetTaxCaps
 import bg.taxfiller.accounting.model.books.BankMovement
 import bg.taxfiller.accounting.model.books.BookAccount
 import bg.taxfiller.accounting.model.books.BookPeriod
@@ -127,10 +126,6 @@ class BooksStorageConfig {
     @Bean
     fun bookPeriodRows(json: ObjectMapper): RecordRowMapper<BookPeriod> = RecordRowMapper(json, BookPeriod::class.java)
 
-    /** Until the rule pack serves the tax categories (`/corporate`), nobody compares the rate of a record. */
-    @Bean
-    fun assetTaxRules(): AssetTaxRules = RecordedAssetTaxRules()
-
     @Bean
     fun bookDtoMapper(
         requests: RequestMapper,
@@ -226,7 +221,7 @@ class BooksRecordsConfig(
     }
 
     @Bean
-    fun assetBook(rules: AssetTaxRules): AssetBook = AssetBook(tables.assets, RecordRowMapper(json, FixedAsset::class.java), rules)
+    fun assetBook(caps: AssetTaxCaps): AssetBook = AssetBook(tables.assets, RecordRowMapper(json, FixedAsset::class.java), caps)
 
     @Bean
     fun assetService(

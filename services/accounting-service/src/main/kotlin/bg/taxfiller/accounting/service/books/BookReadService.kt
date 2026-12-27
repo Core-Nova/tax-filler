@@ -155,6 +155,7 @@ class BookReadService(
     ): YearFigures {
         val currency = homes.currencyOf(year, "year")
         val span = BookSpan(YearMonth.of(year, 1), YearMonth.of(year, LAST_MONTH), currency)
+        val rates = assets.rates(year..year)
         return support.transactions.inFirm(caller.firmId) {
             val home = homes.forReading(caller, entityId)
             val before = store.balances(home, span, without = EntrySources.YEAR_CLOSE)
@@ -172,7 +173,7 @@ class BookReadService(
                 liabilities = closingOf(after, AccountType.LIABILITY).negate(),
                 equity = closingOf(after, AccountType.EQUITY).negate(),
                 tags = tags(before),
-                depreciation = assets.ofYear(home, year),
+                depreciation = assets.ofYear(home, year, rates),
                 accounts = before.filter { it.type.ofResult },
             )
         }

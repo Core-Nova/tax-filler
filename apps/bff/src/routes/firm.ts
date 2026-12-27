@@ -20,6 +20,7 @@ import type { RecordProxy } from '../services/records.js';
 import { roleMatrix } from '../services/firmRoles.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
 import { registerFirmAccountingRoutes } from './firmAccounting.js';
+import { registerFirmBookRoutes } from './firmBooks.js';
 import { registerFirmVatRoutes, type VatImportLimit } from './firmVat.js';
 import { registerFirmChatRoutes } from './firmChat.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
@@ -198,5 +199,6 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmVatRoutes(app, deps.records, deps.vatImports);
   registerFirmPayrollRoutes(app, deps.records);
   registerFirmCorporateRoutes(app, deps.records);
+  registerFirmBookRoutes(app, deps.records);
   registerFirmRecordRoutes(app, deps.records);
 }

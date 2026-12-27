@@ -524,6 +524,18 @@ screen. Needs `firm.accounting` and `firm.corporate_tax` (both set by `pnpm dev:
 
 **Status (2026-12-27): written, not run yet.**
 
+## The books of a company (TX29)
+
+`tests/firm/bookkeeping-month.spec.ts` (desktop and phone projects) makes a firm, a client and a company with an accounting profile
+through the services' APIs, switches the second person's approval off, and signs the partner in. From the client's Accounting tab the
+partner opens the books and creates the chart; types an entry (in the table on the desktop, on cards on the phone), which cannot be
+posted until it balances; posts it and takes it back with a reason; reads the trial balance; opens November 2026, sends it to review and
+closes it; the firm's list `/firm/books` then shows it as closed. The service is read after each step and axe runs on each screen. The
+client flags `firm.accounting` and `firm.bookkeeping` are pinned in the browser; accounting-service reads its own from
+`ACCOUNTING_FLAGS_ENABLED` (set by `pnpm dev:stack -- --e2e`), and the spec skips itself when it is off.
+
+**Status (2026-12-27): written, not run yet.**
+
 ## Bookkeeping bridges of a client file (AF41)
 
 `tests/firm/bookkeeping-bridges.spec.ts` (desktop and phone projects; helpers of `tests/firm/world.ts` and `files-world.ts`) makes a firm,

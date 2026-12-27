@@ -5469,6 +5469,974 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/books/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the accounts of a chart, by number */
+        get: operations["firmListBookAccounts"];
+        put?: never;
+        /**
+         * Add an own account
+         * @description Needs an active accounting profile (400 `no_profile` on `entityId`). A number exists once per company (409 `duplicate`). An analytic
+         *     account names the one it breaks down in `parentCode` and has its type.
+         */
+        post: operations["firmCreateBookAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/accounts/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a company's chart from the neutral list
+         * @description Adds the accounts of the module's list the company has not yet; asking again adds only what is missing. The law names no compulsory
+         *     chart (each company's own, approved by its manager), so every account comes with `verify: true` until a person sets it to false.
+         */
+        post: operations["firmStartBookAccounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one account */
+        get: operations["firmGetBookAccount"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one account
+         * @description Only an account nothing uses (409 `delete_not_allowed`, `in_use`).
+         */
+        delete: operations["firmDeleteBookAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one account
+         * @description Only while it is `active`. Once the account has lines, its number, type, role and currency stay (400 `in_use`).
+         */
+        patch: operations["firmUpdateBookAccount"];
+        trace?: never;
+    };
+    "/api/firm/v1/books/accounts/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one account to another status
+         * @description `closed`: nothing more is entered in it; only with a balance of nothing (409 `account_has_balance`). `active`: back in use.
+         */
+        post: operations["firmTransitionBookAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/accounts/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one account */
+        get: operations["firmListBookAccountHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List journal entries, newest first */
+        get: operations["firmListJournalEntries"];
+        put?: never;
+        /**
+         * Enter a draft
+         * @description Debits equal credits to the cent in the currency of the year (400 `unbalanced` on `lines`); each line stands on one side. A draft
+         *     changes nothing in the books. 409 `record_locked` when the day lies in or before a month or year that is not open.
+         */
+        post: operations["firmCreateJournalEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one entry */
+        get: operations["firmGetJournalEntry"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one entry
+         * @description Only a draft; the draft of a bank match goes by undoing the match (409 `delete_not_allowed`, `matched`).
+         */
+        delete: operations["firmDeleteJournalEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one entry
+         * @description Only a draft (409 `record_locked`, `journal_entry_posted`). The lines of a bank match change by undoing the match (400 `matched`).
+         */
+        patch: operations["firmUpdateJournalEntry"];
+        trace?: never;
+    };
+    "/api/firm/v1/books/entries/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one entry to another status
+         * @description `posted` (from `draft`): a person's decision, whatever made the draft. The entry gets the next number of its year, without gaps, and
+         *     never changes again; a mistake is taken back with a reversal.
+         */
+        post: operations["firmTransitionJournalEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/entries/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one entry */
+        get: operations["firmListJournalEntryHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/entries/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a posted entry back
+         * @description Posts a new entry with the sides exchanged, on `date` (the day of the entry when left out; never before it). 409 `entry_reversed` when
+         *     it was taken back already or is itself a reversal, 409 `entry_settled` while something is settled with it (undo that first; the entry of
+         *     a bank movement always goes back by undoing its match).
+         */
+        post: operations["firmReverseJournalEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/posting-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The posting rules as they hold for a company
+         * @description The rules are data of the service; `verify` says that a rule is common practice without a primary source.
+         */
+        get: operations["firmListPostingRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/posting-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the company's own accounts in a rule, or switch it off
+         * @description `version` is the one last read (0: never changed); 409 `record_changed` otherwise. `accounts` replaces the earlier choice.
+         */
+        put: operations["firmChangePostingRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make draft entries from records
+         * @description Nothing is posted: every answer is a draft with its rule and reasons, for a person to post, change or delete. By `source`:
+         *     - `vat_entry`: ready entries of the VAT ledgers, by `refs` or a whole month by `vatPeriodId`;
+         *     - `payroll_run`: closed payroll months by `refs`, as sums over everyone; also needs `accounting.payroll.read` on the client;
+         *     - `bank`: bank movements by `refs` that no open item was found for; `rule: bank_fee` for a fee;
+         *     - `depreciation`: one draft for `month` with everything the accounting plans have that the books lack;
+         *     - `asset_disposal`: disposed assets by `refs`, once their depreciation is in the books;
+         *     - `year_close`: income and expense of `year` to the account of the result.
+         *
+         *     A record already in the books, or one no rule covers, is named in `skipped` with the reason. 422 `posting_account_missing` (with
+         *     `account`) when the chart lacks a number the rule names; 422 `nothing_to_post`.
+         */
+        post: operations["firmProposeJournalEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List bank movements, newest first */
+        get: operations["firmListBankMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one movement */
+        get: operations["firmGetBankMovement"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one movement
+         * @description Only a movement nothing was matched with (409 `delete_not_allowed`, `matched`).
+         */
+        delete: operations["firmDeleteBankMovement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one movement to another status
+         * @description `ignored`: the books do not need it. `open`: they do. `partly` and `matched` follow from the matches and are never asked for.
+         */
+        post: operations["firmTransitionBankMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one movement */
+        get: operations["firmListBankMovementHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open items the movement may pay
+         * @description Best first, with a score from 0 to 100 and why (amount, document number in the reference, partner, date). Only a hint: nothing is
+         *     accepted by itself.
+         */
+        get: operations["firmListMatchSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle open items with the movement
+         * @description In full or in part, also several items at once; the sum is at most what is left of the movement (400 `more_than_movement`). Makes a
+         *     draft entry of the bank account against the items.
+         */
+        post: operations["firmAcceptBankMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-movements/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a match back
+         * @description Its draft is deleted; its posted entry is reversed on `date` (the day of the entry when left out). The items and that part of the
+         *     movement are open again.
+         */
+        post: operations["firmUndoBankMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List fixed assets, by inventory number */
+        get: operations["firmListFixedAssets"];
+        put?: never;
+        /**
+         * Enter a fixed asset
+         * @description The accounting and the tax plan are separate. The yearly tax rate is the one entered; the plan compares it with the highest one of the
+         *     category in tax-engine's company tax rules (`aboveCap`). `notChecked` says `tax_rate_cap` when tax-engine did not answer or has no
+         *     rate for it, and `tax_rate_condition` when only a condition of the category allows such a rate. An inventory number exists once per company (409 `duplicate`).
+         */
+        post: operations["firmCreateFixedAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one asset */
+        get: operations["firmGetFixedAsset"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one asset
+         * @description Only an asset nothing was entered for (409 `delete_not_allowed`, `in_use`).
+         */
+        delete: operations["firmDeleteFixedAsset"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one asset
+         * @description Only while it is `active`. Once depreciation is in the books, the cost, the accounts and the accounting plan stay (400 `in_use`).
+         */
+        patch: operations["firmUpdateFixedAsset"];
+        trace?: never;
+    };
+    "/api/firm/v1/books/assets/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one asset to another status
+         * @description `disposed`: needs `input.disposedOn` and `input.reason`; that month is the last with accounting depreciation. `active`: undoes it, unless
+         *     the disposal is in the books.
+         */
+        post: operations["firmTransitionFixedAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/assets/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one asset */
+        get: operations["firmListFixedAssetHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/assets/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Both plans of an asset by year */
+        get: operations["firmGetFixedAssetPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the months of the books */
+        get: operations["firmListBookMonths"];
+        put?: never;
+        /**
+         * Open a month of the books
+         * @description Entries need no open month; it is what a month is checked and closed by. 409 `duplicate`; 409 `later_period_closed` when a later one is
+         *     not open.
+         */
+        post: operations["firmOpenBookMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one month */
+        get: operations["firmGetBookMonth"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one month
+         * @description Only an open month that was never closed (409 `delete_not_allowed`, `was_closed`).
+         */
+        delete: operations["firmDeleteBookMonth"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one month to another status
+         * @description `to` is one of the month's `actions`:
+         *     - `checked` (from `open`): 422 `period_incomplete` (with `missing`) while a blocking point of the checklist is there. From here on nothing
+         *       dated in or before the month is written (409 `record_locked`).
+         *     - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+         *     - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps the trial balance as a
+         *       snapshot with a checksum.
+         *     - `open`: back to work; from `closed` a reopening that needs `input.reason`. 409 `later_period_closed` under a later month, or a year, that
+         *       is not open.
+         *
+         *     `approved`, `closed` and a reopening also need `accounting.close`.
+         */
+        post: operations["firmTransitionBookMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one month */
+        get: operations["firmListBookMonthHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checklist and the trial balance of a month
+         * @description As the books are now; of the last close while the period is closed (`snapshotRevision`, and no checklist).
+         */
+        get: operations["firmGetBookMonthView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/months/{id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a month was closed with, newest first */
+        get: operations["firmListBookMonthSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the years of the books */
+        get: operations["firmListBookYears"];
+        put?: never;
+        /**
+         * Open a year of the books
+         * @description Entries need no open year; it is what a year is checked and closed by. 409 `duplicate`; 409 `later_period_closed` when a later one is
+         *     not open.
+         */
+        post: operations["firmOpenBookYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/years/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one year */
+        get: operations["firmGetBookYear"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one year
+         * @description Only an open year that was never closed (409 `delete_not_allowed`, `was_closed`).
+         */
+        delete: operations["firmDeleteBookYear"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one year
+         * @description Ticks the points of the checklist only a person can say (`confirm_*`); `confirmed` names all that are ticked. Only while the year is
+         *     `open`.
+         */
+        patch: operations["firmUpdateBookYear"];
+        trace?: never;
+    };
+    "/api/firm/v1/books/years/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move one year to another status
+         * @description `to` is one of the year's `actions`:
+         *     - `checked` (from `open`): 422 `period_incomplete` (with `missing`) while a blocking point of the checklist is there. From here on nothing
+         *       dated in or before the year is written (409 `record_locked`).
+         *     - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+         *     - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps the trial balance as a
+         *       snapshot with a checksum.
+         *     - `filed` (from `closed`): the yearly reports were filed; needs `input.incomingNumber` and `input.filedOn`.
+         *     - `open`: back to work; from `closed` or `filed` a reopening that needs `input.reason`. 409 `later_period_closed` under a later year that
+         *       is not open.
+         *
+         *     `approved`, `closed`, `filed` and a reopening also need `accounting.close`.
+         */
+        post: operations["firmTransitionBookYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/years/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one year */
+        get: operations["firmListBookYearHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/years/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checklist and the trial balance of a year
+         * @description As the books are now; of the last close while the period is closed (`snapshotRevision`, and no checklist).
+         */
+        get: operations["firmGetBookYearView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/years/{id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a year was closed with, newest first */
+        get: operations["firmListBookYearSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial balance of posted entries
+         * @description Opening balance, turnover and closing balance per account. The months are of years with one currency (400 `other_currency`).
+         */
+        get: operations["firmGetTrialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** General ledger of one account */
+        get: operations["firmGetAccountLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open receivables and payables by partner and age
+         * @description As the books stood at the end of `asOf` (today when left out).
+         */
+        get: operations["firmGetOpenItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/year-figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the yearly closing and the corporate return start from
+         * @description Entries that only carry the result over are left out. `tags` sum the accounts a person marked for the return (fines, donations ...); no
+         *     tax is computed here.
+         */
+        get: operations["firmGetYearFigures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/bank-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the movements of a reviewed bank statement to the books
+         * @description `fileId` is a firm file of kind `bank_statements` that document-service has read (flag `firm.bank_import`) and a person has reviewed.
+         *     Its movements are stored in accounting-service for `accountId`, an account with the role bank or cash. What is there already is
+         *     left as it is, so asking again adds nothing. Nothing is matched or posted. Refusals of the BFF's own: 422 `not_a_statement`,
+         *     `statement_other_company`, `statement_empty`, `statement_accounts_differ` (the file holds more than one bank account and `iban`
+         *     names none), 409 `statement_not_reviewed`. 400 with `movements[n].bookAmount: required` for a statement in another currency than
+         *     the books: such movements cannot be handed over yet.
+         */
+        post: operations["firmTakeBankStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The whole chart of accounts of one company, by number
+         * @description The pages of `/books/accounts` in one answer, at most 1,000 accounts (`truncated` past that).
+         */
+        get: operations["firmGetBookChart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/companies/{entityId}/months/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One company's month of the books, and what its entries can be proposed from
+         * @description The book month with its checklist, the VAT and the payroll month of the same period, and how many drafts and bank movements wait.
+         *     `payrollVisible: false` when the member may not read payroll (`accounting.payroll.read`) or the firm has none; then nothing is
+         *     said about it. A number that could not be read now is null.
+         */
+        get: operations["firmGetBookDesk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/firm-months/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One month of the books across the firm
+         * @description Every company with an active accounting profile that the member may see: whether its books are started, the state of the month, and
+         *     how many drafts and bank movements of the month wait. A fixed number of lists, not one call per client. `truncated`: there is more
+         *     than the 1,000 records of each list that are read.
+         */
+        get: operations["firmGetBookFirmMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/books/asset-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tax depreciation categories of a year, with their highest rates
+         * @description From the rule pack (tax-engine `corporate/layout`), so no screen holds a code or a rate. `known: false` and no items when the pack of
+         *     the year has no company tax or tax-engine did not answer: the category is then typed by hand and its rate is not compared.
+         */
+        get: operations["firmGetBookAssetCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9846,6 +10814,767 @@ export interface components {
             before: components["schemas"]["PayrollComparedMonth"] | null;
             /** @description Employment contracts only; a payment under a civil contract belongs to one month */
             rows: components["schemas"]["PayrollComparedRow"][];
+        };
+        /**
+         * @description Where an account stands: in the balance, or in the result of the year
+         * @enum {string}
+         */
+        BookAccountType: "asset" | "liability" | "equity" | "income" | "expense";
+        /**
+         * @description What the service does with an account beside summing it: open items are kept for receivable and payable ones, movements for bank and cash ones, the result of a year goes to result
+         * @enum {string}
+         */
+        BookAccountRole: "cash" | "bank" | "receivable" | "payable" | "result";
+        /**
+         * @description What the yearly closing asks about an account
+         * @enum {string}
+         */
+        BookAccountTag: "representative" | "social_in_kind" | "fine" | "donation" | "undocumented" | "private_use" | "related_party" | "depreciation" | "income_tax";
+        /** @description One account of a company */
+        BookAccountData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            code: string;
+            name: string;
+            nameEn: string | null;
+            type: components["schemas"]["BookAccountType"];
+            role: components["schemas"]["BookAccountRole"] | null;
+            taxTag: components["schemas"]["BookAccountTag"] | null;
+            /** @description Null: the currency of the books */
+            currency: string | null;
+            /** @description The account this one breaks down */
+            parentCode: string | null;
+            /** @description Nobody confirmed the account for this company yet */
+            verify: boolean;
+            /** @enum {string} */
+            origin: "list" | "own";
+        };
+        BookAccountCreate: {
+            /** Format: uuid */
+            entityId: string;
+            code: string;
+            name: string;
+            nameEn?: string | null;
+            type: components["schemas"]["BookAccountType"];
+            role?: components["schemas"]["BookAccountRole"] | null;
+            taxTag?: components["schemas"]["BookAccountTag"] | null;
+            /** @description Null: the currency of the books */
+            currency?: string | null;
+            /** @description The account this one breaks down */
+            parentCode?: string | null;
+            /** @description Nobody confirmed the account for this company yet */
+            verify?: boolean;
+        };
+        /** @description A merge patch of the fields to change */
+        BookAccountPatch: {
+            code?: string;
+            name?: string;
+            nameEn?: string | null;
+            type?: components["schemas"]["BookAccountType"];
+            role?: components["schemas"]["BookAccountRole"] | null;
+            taxTag?: components["schemas"]["BookAccountTag"] | null;
+            /** @description Null: the currency of the books */
+            currency?: string | null;
+            /** @description The account this one breaks down */
+            parentCode?: string | null;
+            /** @description Nobody confirmed the account for this company yet */
+            verify?: boolean;
+        };
+        /** @description An account as a record (`active`, `closed`) */
+        BookAccount: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["BookAccountData"];
+        };
+        BookAccountPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["BookAccount"][];
+        };
+        BookChartStart: {
+            /** Format: uuid */
+            entityId: string;
+        };
+        BookChartStarted: {
+            added: number;
+        };
+        /**
+         * @description What an entry was made from
+         * @enum {string}
+         */
+        JournalSource: "manual" | "import" | "vat_entry" | "payroll_run" | "bank" | "depreciation" | "asset_disposal" | "year_close";
+        /** @description The paper behind an entry or asset */
+        BookDocument: {
+            type?: string | null;
+            number?: string | null;
+            /** Format: date */
+            date?: string | null;
+            /**
+             * Format: uuid
+             * @description document-service's id, when the paper is there
+             */
+            id?: string | null;
+        };
+        /** @description An amount on one side of one account; the other side is left out or 0 */
+        JournalLineInput: {
+            /** Format: uuid */
+            accountId: string;
+            debit?: components["schemas"]["VatDecimal"];
+            credit?: components["schemas"]["VatDecimal"];
+            /** @description An identifier of the partner; a name alone serves too */
+            partnerId?: string | null;
+            partnerName?: string | null;
+            /** Format: date */
+            dueOn?: string | null;
+            note?: string | null;
+            /** @description The other currency of the amount, only noted */
+            currency?: string | null;
+            currencyAmount?: components["schemas"]["VatDecimal"] | null;
+        };
+        BookJournalLine: {
+            /** Format: uuid */
+            accountId: string;
+            /** @description The number of the account */
+            accountCode: string;
+            debit: components["schemas"]["VatDecimal"];
+            credit: components["schemas"]["VatDecimal"];
+            /** @description An identifier of the partner; a name alone serves too */
+            partnerId: string | null;
+            partnerName: string | null;
+            /** Format: date */
+            dueOn: string | null;
+            note: string | null;
+            /** @description The other currency of the amount, only noted */
+            currency: string | null;
+            currencyAmount: components["schemas"]["VatDecimal"] | null;
+        };
+        /** @description What a draft was made from, by which rule and why */
+        JournalOrigin: {
+            /** @description An id, a month or a year */
+            ref: string;
+            rule: string | null;
+            ruleName: components["schemas"]["VatText"] | null;
+            reasons: components["schemas"]["VatEngineNote"][];
+        };
+        /** @description One entry of the journal */
+        JournalEntryData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: date */
+            entryDate: string;
+            description: string;
+            document: components["schemas"]["BookDocument"] | null;
+            source: components["schemas"]["JournalSource"];
+            origin: components["schemas"]["JournalOrigin"] | null;
+            currency: string;
+            /** @description Given when it is posted: 1, 2, 3 ... within the year, without gaps */
+            number: number | null;
+            total: components["schemas"]["VatDecimal"];
+            lines: components["schemas"]["BookJournalLine"][];
+            /**
+             * Format: uuid
+             * @description The entry this one takes back
+             */
+            reversalOf: string | null;
+            /**
+             * Format: uuid
+             * @description The entry that took this one back
+             */
+            reversedBy: string | null;
+            createdBy: string;
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+        };
+        JournalEntryCreate: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            entryDate: string;
+            description: string;
+            document?: components["schemas"]["BookDocument"] | null;
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "import";
+            lines: components["schemas"]["JournalLineInput"][];
+        };
+        /** @description A merge patch; `lines` are replaced as a whole */
+        JournalEntryPatch: {
+            /** Format: date */
+            entryDate?: string;
+            description?: string;
+            document?: components["schemas"]["BookDocument"] | null;
+            lines?: components["schemas"]["JournalLineInput"][];
+        };
+        /** @description An entry as a record (`draft`, `posted`) */
+        JournalEntry: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["JournalEntryData"];
+        };
+        JournalEntryPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["JournalEntry"][];
+        };
+        JournalEntryReversal: {
+            reason: string;
+            /** Format: date */
+            date?: string | null;
+        };
+        /** @description One line of a rule: the sum of `amounts` on a side of an account; without `account` the record names it */
+        PostingRuleLine: {
+            key: string;
+            /** @enum {string} */
+            side: "debit" | "credit";
+            amounts: string[];
+            /** @description The usual number */
+            account: string | null;
+            /** @description The line carries the document's partner */
+            partner: boolean;
+        };
+        /** @description A rule as it holds for one company */
+        PostingRule: {
+            key: string;
+            source: components["schemas"]["JournalSource"];
+            /** @description Which records of the source: a ledger, or money in or out */
+            selector: string | null;
+            /** @description Used only when a proposal names it */
+            optional: boolean;
+            /** @description Common practice without a primary source */
+            verify: boolean;
+            name: components["schemas"]["VatText"];
+            description: components["schemas"]["VatText"];
+            lines: components["schemas"]["PostingRuleLine"][];
+            enabled: boolean;
+            /** @description 0: the company never changed it */
+            version: number;
+            /** @description The account numbers in force, by line key */
+            accounts: {
+                [key: string]: string;
+            };
+        };
+        PostingRuleList: {
+            items: components["schemas"]["PostingRule"][];
+        };
+        PostingRuleChange: {
+            /** Format: uuid */
+            entityId: string;
+            version: number;
+            /** @default true */
+            enabled: boolean;
+            /** @description Account numbers of the chart by line key; the usual ones for the rest */
+            accounts?: {
+                [key: string]: string;
+            };
+        };
+        BookProposalRequest: {
+            /** Format: uuid */
+            entityId: string;
+            /** @enum {string} */
+            source: "vat_entry" | "payroll_run" | "bank" | "depreciation" | "asset_disposal" | "year_close";
+            refs?: string[];
+            /** Format: uuid */
+            vatPeriodId?: string | null;
+            month?: components["schemas"]["VatMonthKey"] | null;
+            year?: number | null;
+            rule?: string | null;
+            /** @description Accounts for this time only, by line key */
+            accounts?: {
+                [key: string]: string;
+            };
+            /** Format: date */
+            entryDate?: string | null;
+        };
+        BookProposalSkipped: {
+            ref: string;
+            reason: components["schemas"]["VatEngineNote"];
+        };
+        /** @description `skipped` is said once: a retry with the same key answers with the drafts only */
+        BookProposalResult: {
+            entries: components["schemas"]["JournalEntry"][];
+            skipped: components["schemas"]["BookProposalSkipped"][];
+        };
+        /** @description One movement of a statement; it never changes */
+        BankMovementData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            accountId: string;
+            /** Format: uuid */
+            statementId: string;
+            /** @description The place in the statement */
+            position: number;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            valueDate: string | null;
+            /** @description Over zero came in, under zero went out */
+            amount: components["schemas"]["VatDecimal"];
+            currency: string;
+            /** @description The amount in the currency of the books, when it is another one */
+            bookAmount: components["schemas"]["VatDecimal"] | null;
+            counterpartyName: string | null;
+            counterpartyIban: string | null;
+            reference: string | null;
+            /** @description The same movement in another file has the same key */
+            entryKey: string | null;
+        };
+        /** @description A movement as a record (`open`, `partly`, `matched`, `ignored`) */
+        BankMovement: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["BankMovementData"];
+        };
+        BankMovementPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["BankMovement"][];
+        };
+        /** @description What was accepted for a movement */
+        BankMatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entryId: string;
+            amount: components["schemas"]["VatDecimal"];
+            /** @description Null when the entry came from a posting rule */
+            score: number | null;
+            reasons: components["schemas"]["VatEngineNote"][];
+            matchedBy: string;
+            /** Format: date-time */
+            matchedAt: string;
+        };
+        BankMovementView: {
+            movement: components["schemas"]["BankMovement"];
+            matches: components["schemas"]["BankMatch"][];
+            /** @description Not covered yet, without a sign */
+            left: components["schemas"]["VatDecimal"];
+            /** @description Another statement holds a movement with the same key */
+            seenBefore: boolean;
+        };
+        /** @description A line of a receivable or payable account that is not settled in full; amounts are debit less credit */
+        OpenItem: {
+            /** Format: uuid */
+            entryId: string;
+            lineNo: number;
+            /** Format: uuid */
+            accountId: string;
+            accountCode: string;
+            partnerId: string | null;
+            partnerName: string | null;
+            documentNumber: string | null;
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            dueOn: string | null;
+            amount: components["schemas"]["VatDecimal"];
+            remaining: components["schemas"]["VatDecimal"];
+            /** @description After the day it was due; null in a suggestion */
+            days: number | null;
+            band: components["schemas"]["AgeBand"] | null;
+        };
+        /**
+         * @description How old an open item is, in days after it was due
+         * @enum {string}
+         */
+        AgeBand: "not_due" | "to_30" | "to_60" | "to_90" | "to_365" | "over_365";
+        MatchSuggestion: {
+            item: components["schemas"]["OpenItem"];
+            /** @description What the movement would settle of it */
+            amount: components["schemas"]["VatDecimal"];
+            score: number;
+            reasons: components["schemas"]["VatEngineNote"][];
+        };
+        MatchSuggestionList: {
+            items: components["schemas"]["MatchSuggestion"][];
+        };
+        BankMatchItem: {
+            /** Format: uuid */
+            entryId: string;
+            lineNo: number;
+            amount: components["schemas"]["VatDecimal"];
+        };
+        BankMatchAccept: {
+            items: components["schemas"]["BankMatchItem"][];
+        };
+        BankMatchUndo: {
+            /** Format: uuid */
+            matchId: string;
+            /** Format: date */
+            date?: string | null;
+        };
+        /** @description Equal parts over the months */
+        AccountingPlan: {
+            from: components["schemas"]["VatMonthKey"];
+            months: number;
+            residual?: components["schemas"]["VatDecimal"];
+        };
+        /** @description For the corporate return */
+        TaxPlan: {
+            /** @description The rule pack's code of the category */
+            category: string;
+            value: components["schemas"]["VatDecimal"];
+            /** @description Percent a year, as a person entered it */
+            yearlyRate: components["schemas"]["VatDecimal"];
+            from: components["schemas"]["VatMonthKey"];
+            /** @description Depreciated for tax before the books were kept here */
+            before?: components["schemas"]["VatDecimal"];
+        };
+        AssetDisposal: {
+            /** Format: date */
+            on: string;
+            reason: string;
+        };
+        FixedAssetData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            inventoryNumber: string;
+            name: string;
+            /** Format: date */
+            acquiredOn: string;
+            /** Format: date */
+            inUseFrom: string | null;
+            cost: components["schemas"]["VatDecimal"];
+            /** Format: uuid */
+            assetAccountId: string;
+            /** Format: uuid */
+            depreciationAccountId: string;
+            /** Format: uuid */
+            expenseAccountId: string;
+            /** @description Null for what is not depreciated */
+            accounting: components["schemas"]["AccountingPlan"] | null;
+            tax: components["schemas"]["TaxPlan"] | null;
+            /** @description Depreciated in the accounts before the books were kept here */
+            depreciatedBefore: components["schemas"]["VatDecimal"];
+            document: components["schemas"]["BookDocument"] | null;
+            disposal: components["schemas"]["AssetDisposal"] | null;
+        };
+        FixedAssetCreate: {
+            /** Format: uuid */
+            entityId: string;
+            inventoryNumber: string;
+            name: string;
+            /** Format: date */
+            acquiredOn: string;
+            /** Format: date */
+            inUseFrom?: string | null;
+            cost: components["schemas"]["VatDecimal"];
+            /** Format: uuid */
+            assetAccountId: string;
+            /** Format: uuid */
+            depreciationAccountId: string;
+            /** Format: uuid */
+            expenseAccountId: string;
+            /** @description Null for what is not depreciated */
+            accounting?: components["schemas"]["AccountingPlan"] | null;
+            tax?: components["schemas"]["TaxPlan"] | null;
+            /** @description Depreciated in the accounts before the books were kept here */
+            depreciatedBefore?: components["schemas"]["VatDecimal"];
+            document?: components["schemas"]["BookDocument"] | null;
+        };
+        /** @description A merge patch of the fields to change */
+        FixedAssetPatch: {
+            inventoryNumber?: string;
+            name?: string;
+            /** Format: date */
+            acquiredOn?: string;
+            /** Format: date */
+            inUseFrom?: string | null;
+            cost?: components["schemas"]["VatDecimal"];
+            /** Format: uuid */
+            assetAccountId?: string;
+            /** Format: uuid */
+            depreciationAccountId?: string;
+            /** Format: uuid */
+            expenseAccountId?: string;
+            /** @description Null for what is not depreciated */
+            accounting?: components["schemas"]["AccountingPlan"] | null;
+            tax?: components["schemas"]["TaxPlan"] | null;
+            /** @description Depreciated in the accounts before the books were kept here */
+            depreciatedBefore?: components["schemas"]["VatDecimal"];
+            document?: components["schemas"]["BookDocument"] | null;
+        };
+        /** @description A fixed asset as a record (`active`, `disposed`) */
+        FixedAsset: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["FixedAssetData"];
+        };
+        FixedAssetPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["FixedAsset"][];
+        };
+        PlanYear: {
+            year: number;
+            months: number;
+            amount: components["schemas"]["VatDecimal"];
+            accumulated: components["schemas"]["VatDecimal"];
+            left: components["schemas"]["VatDecimal"];
+            /** @description The rate is over the pack's highest for the category (tax plan) */
+            aboveCap: boolean;
+        };
+        FixedAssetPlans: {
+            accounting: components["schemas"]["PlanYear"][];
+            tax: components["schemas"]["PlanYear"][];
+            /** @description A usual month of the accounting plan */
+            monthly: components["schemas"]["VatDecimal"];
+            /** @description In the books, drafts too, with what was depreciated before */
+            booked: components["schemas"]["VatDecimal"];
+            carrying: components["schemas"]["VatDecimal"];
+            notChecked: components["schemas"]["VatEngineNote"][];
+        };
+        BookFiling: {
+            incomingNumber: string;
+            /** Format: date */
+            date: string;
+            by: string;
+        };
+        /** @description A month (`YYYY-MM`) or a year (`YYYY`) of the books */
+        BookPeriodData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            period: string;
+            checked: components["schemas"]["VatStep"] | null;
+            approved: components["schemas"]["VatStep"] | null;
+            closed: components["schemas"]["VatStep"] | null;
+            filed: components["schemas"]["BookFiling"] | null;
+            reopenReason: string | null;
+            /** @description How often it was closed */
+            closes: number;
+            /** @description The points of the yearly checklist a person ticked */
+            confirmed: string[];
+        };
+        /** @description A month or year as a record (`open`, `checked`, `approved`, `closed`; a year also `filed`) */
+        BookPeriod: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["BookPeriodData"];
+        };
+        BookPeriodPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["BookPeriod"][];
+        };
+        BookMonthCreate: {
+            /** Format: uuid */
+            entityId: string;
+            period: components["schemas"]["VatMonthKey"];
+        };
+        BookYearCreate: {
+            /** Format: uuid */
+            entityId: string;
+            year: number;
+        };
+        BookYearPatch: {
+            confirmed: ("confirm_inventory" | "confirm_balances" | "confirm_receivables" | "confirm_provisions" | "confirm_currency" | "confirm_cut_off" | "confirm_unpaid_fees" | "confirm_private_use" | "confirm_tax_plan" | "confirm_losses")[];
+        };
+        BookChecklistItem: {
+            point: components["schemas"]["VatEngineNote"];
+            count: number;
+            /** @description The period cannot be checked while it is there */
+            blocking: boolean;
+        };
+        /** @description An amount on the side it stands on; the other is zero */
+        Sides: {
+            debit: components["schemas"]["VatDecimal"];
+            credit: components["schemas"]["VatDecimal"];
+        };
+        TrialBalanceRow: {
+            /** Format: uuid */
+            accountId: string;
+            code: string;
+            name: string;
+            type: components["schemas"]["BookAccountType"];
+            role: components["schemas"]["BookAccountRole"] | null;
+            taxTag: components["schemas"]["BookAccountTag"] | null;
+            opening: components["schemas"]["Sides"];
+            turnover: components["schemas"]["Sides"];
+            closing: components["schemas"]["Sides"];
+        };
+        TrialBalance: {
+            from: components["schemas"]["VatMonthKey"];
+            to: components["schemas"]["VatMonthKey"];
+            currency: string;
+            rows: components["schemas"]["TrialBalanceRow"][];
+            opening: components["schemas"]["Sides"];
+            turnover: components["schemas"]["Sides"];
+            closing: components["schemas"]["Sides"];
+            balanced: boolean;
+        };
+        BookPeriodView: {
+            period: components["schemas"]["BookPeriod"];
+            checklist: components["schemas"]["BookChecklistItem"][];
+            balance: components["schemas"]["TrialBalance"];
+            /** @description Null: as the books are now */
+            snapshotRevision: number | null;
+        };
+        /** @description What a period was closed with */
+        BookSnapshot: {
+            revision: number;
+            /** @description SHA-256 of the kept trial balance */
+            checksum: string;
+            /** Format: date-time */
+            closedAt: string;
+            closedBy: string;
+            balance: components["schemas"]["TrialBalance"];
+        };
+        BookSnapshotList: {
+            items: components["schemas"]["BookSnapshot"][];
+        };
+        AccountLedgerRow: {
+            /** Format: uuid */
+            entryId: string;
+            lineNo: number;
+            number: number;
+            /** Format: date */
+            date: string;
+            description: string;
+            documentNumber: string | null;
+            source: components["schemas"]["JournalSource"];
+            partnerId: string | null;
+            partnerName: string | null;
+            /** @description The account numbers on the other side of the entry */
+            against: string[];
+            debit: components["schemas"]["VatDecimal"];
+            credit: components["schemas"]["VatDecimal"];
+            /** @description Of the account after the line, debit less credit */
+            balance: components["schemas"]["VatDecimal"];
+        };
+        AccountLedger: {
+            /** Format: uuid */
+            accountId: string;
+            code: string;
+            name: string;
+            from: components["schemas"]["VatMonthKey"];
+            to: components["schemas"]["VatMonthKey"];
+            currency: string;
+            opening: components["schemas"]["Sides"];
+            turnover: components["schemas"]["Sides"];
+            closing: components["schemas"]["Sides"];
+            items: components["schemas"]["AccountLedgerRow"][];
+            nextCursor: string | null;
+        };
+        /** @description What a partner owes (over zero) or is owed (under zero) */
+        PartnerItems: {
+            partnerId: string | null;
+            partnerName: string | null;
+            total: components["schemas"]["VatDecimal"];
+            /** @description Sums by `AgeBand` */
+            bands: {
+                [key: string]: components["schemas"]["VatDecimal"];
+            };
+            items: components["schemas"]["OpenItem"][];
+        };
+        OpenItems: {
+            /** Format: date */
+            asOf: string;
+            currency: string;
+            receivable: components["schemas"]["VatDecimal"];
+            payable: components["schemas"]["VatDecimal"];
+            partners: components["schemas"]["PartnerItems"][];
+        };
+        TagAmount: {
+            tag: components["schemas"]["BookAccountTag"];
+            amount: components["schemas"]["VatDecimal"];
+            /** @description The numbers of the accounts summed */
+            accounts: string[];
+        };
+        YearDepreciation: {
+            /** @description In the books */
+            accounting: components["schemas"]["VatDecimal"];
+            /** @description By the tax plans */
+            tax: components["schemas"]["VatDecimal"];
+            notChecked: components["schemas"]["VatEngineNote"][];
+        };
+        YearFigures: {
+            year: number;
+            currency: string;
+            income: components["schemas"]["VatDecimal"];
+            expense: components["schemas"]["VatDecimal"];
+            result: components["schemas"]["VatDecimal"];
+            /** @description Income and expense were carried to the account of the result */
+            resultCarried: boolean;
+            assets: components["schemas"]["VatDecimal"];
+            liabilities: components["schemas"]["VatDecimal"];
+            equity: components["schemas"]["VatDecimal"];
+            tags: components["schemas"]["TagAmount"][];
+            depreciation: components["schemas"]["YearDepreciation"];
+            accounts: components["schemas"]["TrialBalanceRow"][];
+        };
+        BookStatementTake: {
+            /** Format: uuid */
+            entityId: string;
+            /**
+             * Format: uuid
+             * @description An account with the role bank or cash
+             */
+            accountId: string;
+            /**
+             * Format: uuid
+             * @description A reviewed firm file of kind `bank_statements`
+             */
+            fileId: string;
+            /** @description Which bank account of the file, when it holds more than one */
+            iban?: string;
+        };
+        BookStatementTaken: {
+            created: number;
+            /** @description Of the statement, in the books already */
+            known: number;
+            /** @description Entries of zero that were left out */
+            withoutAmount: number;
+        };
+        BookChart: {
+            items: components["schemas"]["BookAccount"][];
+            truncated: boolean;
+        };
+        /** @description The VAT or the payroll month of the same company and period */
+        BookSourceMonth: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["Status"];
+        };
+        BookDesk: {
+            /** Format: uuid */
+            entityId: string;
+            period: components["schemas"]["VatMonthKey"];
+            /** @description Null: nobody opened the month */
+            month: components["schemas"]["BookPeriod"] | null;
+            /** @description Null without a month and while it is closed */
+            checklist: components["schemas"]["BookChecklistItem"][] | null;
+            /** @description The trial balance of the month balances */
+            balanced: boolean | null;
+            vat: components["schemas"]["BookSourceMonth"] | null;
+            payrollVisible: boolean;
+            payroll: components["schemas"]["BookSourceMonth"] | null;
+            drafts: number | null;
+            /** @description Bank movements not dealt with in full */
+            bankOpen: number | null;
+        };
+        BookFirmMonthRow: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @description Null when practice-service did not answer */
+            entityName: string | null;
+            /** @description The company has a chart of accounts */
+            started: boolean;
+            /**
+             * Format: uuid
+             * @description Null: nobody opened the month
+             */
+            monthId: string | null;
+            status: components["schemas"]["Status"] | null;
+            /** @description Member id of who sent it to review */
+            checkedBy: string | null;
+            drafts: number | null;
+            bankOpen: number | null;
+        };
+        BookFirmMonth: {
+            period: components["schemas"]["VatMonthKey"];
+            items: components["schemas"]["BookFirmMonthRow"][];
+            truncated: boolean;
+        };
+        BookAssetCategories: {
+            year: number;
+            known: boolean;
+            packVersion: string | null;
+            items: components["schemas"]["CorporateAssetCategoryView"][];
         };
         CorporateYear: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["CorporateYearData"];
@@ -21982,6 +23711,2235 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    firmListBookAccounts: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "active" | "closed";
+                type?: components["schemas"]["BookAccountType"];
+                role?: components["schemas"]["BookAccountRole"];
+                /** @description The beginning of the number, or part of the name */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAccountPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmCreateBookAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAccount"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmStartBookAccounts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookChartStart"];
+            };
+        };
+        responses: {
+            /** @description How many were added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChartStarted"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAccount"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteBookAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateBookAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["BookAccountPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed account */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAccount"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionBookAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The account in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAccount"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookAccountHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListJournalEntries: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "draft" | "posted";
+                source?: components["schemas"]["JournalSource"];
+                /** @description Entries with a line in this account */
+                account?: string;
+                from?: string;
+                to?: string;
+                /** @description Part of the description or of a document number */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmCreateJournalEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetJournalEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteJournalEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateJournalEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["JournalEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed entry */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionJournalEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The entry in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListJournalEntryHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmReverseJournalEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalEntryReversal"];
+            };
+        };
+        responses: {
+            /** @description The reversing entry */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListPostingRules: {
+        parameters: {
+            query: {
+                /** @description The company: an entity id of practice-service */
+                entityId: string;
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRuleList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmChangePostingRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description The rule's `key` */
+                rule: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostingRuleChange"];
+            };
+        };
+        responses: {
+            /** @description The rule as it holds now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmProposeJournalEntries: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The drafts and what was left out */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookProposalResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBankMovements: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "open" | "partly" | "matched" | "ignored";
+                account?: string;
+                statement?: string;
+                from?: string;
+                to?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of movements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMovementPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBankMovement: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The movement */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMovementView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteBankMovement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionBankMovement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The movement in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMovementView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBankMovementHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListMatchSuggestions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchSuggestionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmAcceptBankMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankMatchAccept"];
+            };
+        };
+        responses: {
+            /** @description The movement with its matches */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMovementView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUndoBankMatch: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankMatchUndo"];
+            };
+        };
+        responses: {
+            /** @description The movement */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankMovementView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListFixedAssets: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "active" | "disposed";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of assets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmCreateFixedAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedAssetCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetFixedAsset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The asset */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteFixedAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateFixedAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["FixedAssetPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed asset */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionFixedAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The asset in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAsset"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListFixedAssetHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetFixedAssetPlan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedAssetPlans"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookMonths: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "open" | "checked" | "approved" | "closed";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of months */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriodPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmOpenBookMonth: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookMonthCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookMonth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteBookMonth: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionBookMonth: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The month in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookMonthHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookMonthView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriodView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookMonthSnapshots: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookSnapshotList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookYears: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "open" | "checked" | "approved" | "closed" | "filed";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of years */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriodPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmOpenBookYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookYearCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookYear: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteBookYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateBookYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["BookYearPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed year */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionBookYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The year in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookYearHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookYearView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookPeriodView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListBookYearSnapshots: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshots */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookSnapshotList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetTrialBalance: {
+        parameters: {
+            query: {
+                /** @description The company: an entity id of practice-service */
+                entityId: string;
+                /** @description First month; the last one when left out */
+                from?: components["schemas"]["VatMonthKey"];
+                /** @description Last month; the first one when left out */
+                to?: components["schemas"]["VatMonthKey"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trial balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalance"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetAccountLedger: {
+        parameters: {
+            query: {
+                accountId: string;
+                /** @description First month; the last one when left out */
+                from?: components["schemas"]["VatMonthKey"];
+                /** @description Last month; the first one when left out */
+                to?: components["schemas"]["VatMonthKey"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines with a running balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountLedger"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetOpenItems: {
+        parameters: {
+            query: {
+                /** @description The company: an entity id of practice-service */
+                entityId: string;
+                asOf?: string;
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenItems"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetYearFigures: {
+        parameters: {
+            query: {
+                /** @description The company: an entity id of practice-service */
+                entityId: string;
+                year: number;
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearFigures"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTakeBankStatement: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookStatementTake"];
+            };
+        };
+        responses: {
+            /** @description How many movements were stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookStatementTaken"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookChart: {
+        parameters: {
+            query: {
+                /** @description The company: an entity id */
+                entity: string;
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChart"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookDesk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                /** @description The company: an entity id */
+                entityId: string;
+                period: components["schemas"]["VatMonthKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDesk"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookFirmMonth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                period: components["schemas"]["VatMonthKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookFirmMonth"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetBookAssetCategories: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookAssetCategories"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
         };
     };
 }

@@ -50,6 +50,7 @@ function KindOption({
   const colors = useColors();
   const text = useKindText(kind, country);
   return (
+    // a11y-ok: read out as it is shown; the words are in KindWords
     <Tap
       testID={`kind-${kind.code}`}
       accessibilityRole="button"

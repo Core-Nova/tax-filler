@@ -1,6 +1,7 @@
 package bg.taxfiller.accounting.config
 
 import bg.taxfiller.accounting.client.EngineCalls
+import bg.taxfiller.accounting.client.HttpAssetTaxCaps
 import bg.taxfiller.accounting.client.HttpCorporateEngine
 import bg.taxfiller.accounting.client.HttpEntityDirectory
 import bg.taxfiller.accounting.client.HttpPayrollEngine
@@ -12,6 +13,7 @@ import bg.taxfiller.accounting.metrics.MicrometerAccountingMetrics
 import bg.taxfiller.accounting.model.AccountingMetrics
 import bg.taxfiller.accounting.model.BearerTokenSource
 import bg.taxfiller.accounting.model.EntityDirectory
+import bg.taxfiller.accounting.model.books.AssetTaxCaps
 import bg.taxfiller.accounting.model.corporate.CorporateEngine
 import bg.taxfiller.accounting.model.payroll.PayrollEngine
 import bg.taxfiller.accounting.model.vat.VatEngine
@@ -56,6 +58,17 @@ class ClientsConfig {
     ): CorporateEngine {
         val engine = TaxEngineRestClient(timedRestClient(props.engineUrl, props.callTimeout, json))
         return HttpCorporateEngine(engine, EngineCalls(tokens, json, metrics), CorporateEngineMapper(json), props.country)
+    }
+
+    @Bean
+    fun assetTaxCaps(
+        props: AccountingProperties,
+        tokens: BearerTokenSource,
+        json: ObjectMapper,
+        metrics: AccountingMetrics,
+    ): AssetTaxCaps {
+        val engine = TaxEngineRestClient(timedRestClient(props.engineUrl, props.callTimeout, json))
+        return HttpAssetTaxCaps(engine, EngineCalls(tokens, json, metrics), props.country)
     }
 
     @Bean

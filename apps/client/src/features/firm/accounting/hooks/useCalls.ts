@@ -15,9 +15,9 @@ const FAILED: ApiErrorLike = { status: 0, code: 'failed', errors: [], details: {
  * was refused (the notice then says why, in the words of [say]) or another one is still running. No write is repeated.
  * [say] is a function of the module, not made in the render.
  */
-export function useCalls(say: (problem: ApiErrorLike) => CallNotice) {
+export function useCalls<N extends CallNotice = CallNotice>(say: (problem: ApiErrorLike) => N) {
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<CallNotice | null>(null);
+  const [notice, setNotice] = useState<N | null>(null);
   const running = useRef(false);
   const run = useCallback(
     async <T>(call: () => Promise<T>): Promise<{ value: T } | undefined> => {

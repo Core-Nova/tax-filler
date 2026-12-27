@@ -2,10 +2,13 @@ package bg.taxfiller.accounting.books
 
 import bg.taxfiller.accounting.Answer
 import bg.taxfiller.accounting.Member
+import bg.taxfiller.accounting.model.books.AssetTaxCap
+import bg.taxfiller.accounting.model.books.ConditionalRate
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 
 /** Fixed assets: two plans, monthly depreciation as a draft with what was missed, and the disposal. */
 class AssetTest : BooksTestBase() {
@@ -54,6 +57,32 @@ class AssetTest : BooksTestBase() {
         create("books/assets", who, asset(company, "2") + ("cost" to "0.00")).errors()["cost"] shouldBe "invalid"
         val sold = mapOf("disposal" to mapOf("on" to "2026-02-01", "reason" to "x"))
         create("books/assets", who, asset(company, "2") + sold).errors() shouldBe mapOf("disposal" to "by_transition")
+    }
+
+    @Test
+    fun `a rate is compared with the highest one of its category`() {
+        val who = accountant(newFirm())
+        val company = company(who)
+        val asset = new(who, asset(company, "1"))
+        val plan = "books/assets/${asset.id}/plan"
+        assetCaps.known = mapOf("TEST" to AssetTaxCap(BigDecimal("50"), "test"))
+        get(plan, who).body!!.let { body ->
+            body["notChecked"].size() shouldBe 0
+            body["tax"].any { it["aboveCap"].asBoolean() } shouldBe false
+        }
+        assetCaps.asked!!.first shouldBe 2026
+        assetCaps.known = mapOf("TEST" to AssetTaxCap(BigDecimal("30"), "test"))
+        get(plan, who).body!!.let { body ->
+            body["notChecked"].size() shouldBe 0
+            body["tax"].first()["aboveCap"].asBoolean() shouldBe true
+        }
+        assetCaps.known = mapOf("TEST" to AssetTaxCap(BigDecimal("30"), "test", listOf(ConditionalRate(BigDecimal("50")))))
+        val body = get(plan, who).body!!
+        body["tax"].first()["aboveCap"].asBoolean() shouldBe false
+        body["notChecked"].map { it["key"].asText() } shouldContainExactly listOf("tax_rate_condition")
+        val year = get("books/year-figures?entityId=${company.entityId}&year=2026", who).body!!
+        year["depreciation"]["notChecked"].map { it["key"].asText() } shouldContainExactly listOf("tax_rate_condition")
+        assetCaps.asked shouldBe 2026..2026
     }
 
     @Test

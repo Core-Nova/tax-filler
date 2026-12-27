@@ -66,6 +66,7 @@ POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 alwa
 /api/firm/v1/accounting-profiles|accounting-settings|vat/... → accounting-service, tax-engine for names and dates (section "Accounting and VAT months")
 /api/firm/v1/payroll/...     → accounting-service, tax-engine for names and dates (section "Payroll")
 /api/firm/v1/corporate/... → accounting-service for the years, tax-engine for the layout and the checks (section "Company tax")
+/api/firm/v1/books/... → accounting-service, document-service for a statement, tax-engine for tax categories (section "Books of client companies")
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
@@ -878,6 +879,32 @@ hide its links.
 corporate/{advances,withholding,size}?year=`. They need `firm.read` only and no flag: rule data and plain computations over what
   the member typed. A body may name no person; `ref` is a number the screen gives.
 - A stored result spells a severity in lower case (accounting-service), a check in upper case (tax-engine).
+
+## Books of client companies (TX29, flag `firm.bookkeeping`)
+
+`routes/firmBooks.ts`, query shapes in `schemas/firmBooks.ts`, calls in `services/bookCalls.ts`. accounting-service decides every
+call with the member's own token and answers 404 while its flag is off; `client: true` only lets the app hide its links.
+
+- **Passed on** (`/v1/books/...`): `accounts` (and `start`), `entries` (and `/{id}/reversal`), `bank-movements` (view, suggestions,
+  matches, undo, transitions), `assets` (and `/{id}/plan`), `months` and `years` (view, snapshots, transitions, history),
+  `posting-rules`, `proposals`, `trial-balance`, `ledger`, `open-items`, `year-figures`. A record inside an answer (a movement's
+  or a month's view, the drafts of a proposal) gets its labels too. Reasons, checklist points and `notChecked` come in both
+  languages from the service. A refusal keeps its own members (`lockReason`, `account`, `missing`).
+- **`bank-statements`** (`bookStatements.ts`): hands a statement over. The file has to be of kind `bank_statements`, of the same
+  company and **reviewed by a person** (`reviewed` or `booked`); document-service reads it, and its movements go to
+  accounting-service 1,000 at a time, with a key per part made from the caller's, so a retry adds nothing twice. A place counts over
+  the whole file. Codes of its own: `not_a_statement`, `statement_other_company`, `statement_not_reviewed`,
+  `statement_accounts_differ`, `statement_empty`. Movements typed by a client are not taken: there is no such route.
+- **`chart?entity=`** (`bookMonths.ts`): every page of the accounts in one answer, at most 1,000, then `truncated`.
+- **`companies/{entityId}/months/{YYYY-MM}`**: the month with its checklist, the VAT and the payroll month of the same period, and
+  how many drafts and movements wait. `payrollVisible: false` when payroll is refused or did not answer: then nothing is said
+  about it. A number that could not be read is null, never 0.
+- **`firm-months/{YYYY-MM}`**: every company with an active profile, started or not, in seven lists whatever the number of
+  clients. State and counts only, no amounts.
+- **`asset-categories?year=`** (`bookCategories.ts`): the tax categories and their highest rates from tax-engine's
+  `corporate/layout`; `known: false` when the pack has none or did not answer.
+- Nothing of the books is cached or logged. Tests: `firmBooks.test.ts`, `firmBookScreens.test.ts` (answers checked against
+  bff-firm.yaml).
 
 ## Firm event stream (AX13 slice B)
 

@@ -74,21 +74,43 @@ object AssetStatus {
         )
 }
 
-/** The highest yearly rate of a tax category, as a rule pack serves it. */
-data class AssetTaxCap(
+/** A higher rate a category allows some assets only: those bought from [acquiredFrom] on, a new investment, a limited use. */
+data class ConditionalRate(
     val yearlyRate: BigDecimal,
-    val packVersion: String,
+    val acquiredFrom: LocalDate? = null,
 )
 
 /**
- * What the rule pack knows of tax depreciation. Until tax-engine serves the categories (`/corporate`), the answer is
- * null: the rate of the record is used as it is and the plan says that nobody compared it.
+ * The highest yearly rate of a tax category, as a rule pack serves it: [yearlyRate] for every asset of it, and
+ * [conditional] ones. Whether an asset meets a condition is not recorded, so a rate between the two is neither above the
+ * cap nor checked.
  */
+data class AssetTaxCap(
+    val yearlyRate: BigDecimal,
+    val packVersion: String,
+    val conditional: List<ConditionalRate> = emptyList(),
+) {
+    /** The highest rate an asset bought on [acquiredOn] could have. */
+    fun highest(acquiredOn: LocalDate): BigDecimal =
+        conditional
+            .filter { it.acquiredFrom == null || it.acquiredFrom <= acquiredOn }
+            .fold(yearlyRate) { highest, option -> maxOf(highest, option.yearlyRate) }
+}
+
+/** What the rule packs asked for know of tax depreciation; null when the year or the category is not among it. */
 fun interface AssetTaxRules {
     fun capOf(
         year: Int,
         category: String,
     ): AssetTaxCap?
+}
+
+/**
+ * Where the highest rates come from (tax-engine). Asked before a transaction, for the years of a plan that have begun. It never fails: what it
+ * could not learn is missing in the answer, and the plan says that the rate was not compared.
+ */
+fun interface AssetTaxCaps {
+    fun of(years: IntRange): AssetTaxRules
 }
 
 /** One year of a plan: how many months, how much, and how much was depreciated at its end. */

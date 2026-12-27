@@ -167,6 +167,13 @@ export const FLAG_DEFINITIONS = {
       'the yearly company tax of client companies as a stored working paper (statements, adjustments, assets, losses, tax on expenses, second-person approval, registers carried on), and the checks of instalments, withholding tax and size; no file for the tax authority',
     removeBy: '2027-12-31',
   },
+  'firm.bookkeeping': {
+    default: false,
+    owner: 'firm',
+    description:
+      'double-entry books of client companies in accounting-service (chart of accounts, journal, posting proposals, bank matching, fixed assets, month and year close) for firm members',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

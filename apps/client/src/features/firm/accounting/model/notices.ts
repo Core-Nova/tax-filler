@@ -3,6 +3,8 @@ import type { ApiErrorLike } from './apiError';
 /** What a refused accounting call leaves on screen: the sentence, the list behind it, and whether to read again. */
 export interface CallNotice {
   key: string;
+  /** Values of the sentence, such as the number of an account that is missing. */
+  values?: Record<string, string>;
   reload: boolean;
   /** Codes behind the refusal (what is missing before a close); the workspace says them in words. */
   missing: string[];

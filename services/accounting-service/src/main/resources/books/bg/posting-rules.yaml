@@ -28,7 +28,11 @@ rules:
     selector: sales
     verify: true
     name: { bg: 'Продажба по дневника за ДДС', en: 'Sale from the VAT ledger' }
-    description: { bg: 'Клиентът дължи основата и данъка; данъкът е задължение към бюджета.', en: 'The customer owes the base and the tax; the tax is owed to the budget.' }
+    description:
+      {
+        bg: 'Клиентът дължи основата и данъка; данъкът е задължение към бюджета.',
+        en: 'The customer owes the base and the tax; the tax is owed to the budget.',
+      }
     lines:
       - { key: customer, side: debit, amounts: [base, output_vat], account: '411', partner: true }
       - { key: income, side: credit, amounts: [base], account: '703' }
@@ -42,7 +46,11 @@ rules:
     selector: purchases
     verify: true
     name: { bg: 'Покупка по дневника за ДДС', en: 'Purchase from the VAT ledger' }
-    description: { bg: 'Разходът е основата (и данъкът без право на кредит); кредитът се отделя.', en: 'The cost is the base (and tax without credit); the credit stands apart.' }
+    description:
+      {
+        bg: 'Разходът е основата (и данъкът без право на кредит); кредитът се отделя.',
+        en: 'The cost is the base (and tax without credit); the credit stands apart.',
+      }
     lines:
       - { key: cost, side: debit, amounts: [base], account: '602' }
       - { key: credit_vat, side: debit, amounts: [credit_vat], account: '4531' }
@@ -51,7 +59,11 @@ rules:
     source: payroll_run
     verify: true
     name: { bg: 'Заплати и осигуровки за месеца', en: 'Salaries and contributions of the month' }
-    description: { bg: 'Сборно за всички хора: брутно, осигуровки, данък, удръжки и чисто за получаване.', en: 'Sums over everyone: gross, contributions, tax, deductions and net to be paid.' }
+    description:
+      {
+        bg: 'Сборно за всички хора: брутно, осигуровки, данък, удръжки и чисто за получаване.',
+        en: 'Sums over everyone: gross, contributions, tax, deductions and net to be paid.',
+      }
     lines:
       - { key: salaries, side: debit, amounts: [gross, non_taxable], account: '604' }
       - { key: employer, side: debit, amounts: [employer_contributions], account: '605' }
@@ -66,7 +78,11 @@ rules:
     selector: in
     verify: true
     name: { bg: 'Постъпление без избран документ', en: 'Money received, no document chosen' }
-    description: { bg: 'Плащане от клиент, което остава отворено за приспадане.', en: 'A payment of a customer that stays open to be set off.' }
+    description:
+      {
+        bg: 'Плащане от клиент, което остава отворено за приспадане.',
+        en: 'A payment of a customer that stays open to be set off.',
+      }
     lines:
       - { key: bank, side: debit, amounts: [amount] }
       - { key: other, side: credit, amounts: [amount], account: '411', partner: true }
@@ -75,7 +91,11 @@ rules:
     selector: out
     verify: true
     name: { bg: 'Плащане без избран документ', en: 'Money paid, no document chosen' }
-    description: { bg: 'Плащане към доставчик, което остава отворено за приспадане.', en: 'A payment to a supplier that stays open to be set off.' }
+    description:
+      {
+        bg: 'Плащане към доставчик, което остава отворено за приспадане.',
+        en: 'A payment to a supplier that stays open to be set off.',
+      }
     lines:
       - { key: other, side: debit, amounts: [amount], account: '401', partner: true }
       - { key: bank, side: credit, amounts: [amount] }
@@ -93,7 +113,11 @@ rules:
     source: depreciation
     verify: true
     name: { bg: 'Амортизация за месеца', en: 'Depreciation of the month' }
-    description: { bg: 'По счетоводния план на всеки актив, с пропуснатото от минали месеци.', en: "By each asset's accounting plan, with what earlier months missed." }
+    description:
+      {
+        bg: 'По счетоводния план на всеки актив, с пропуснатото от минали месеци.',
+        en: "By each asset's accounting plan, with what earlier months missed.",
+      }
     lines:
       - { key: expense, side: debit, amounts: [amount] }
       - { key: accumulated, side: credit, amounts: [amount] }
@@ -101,7 +125,11 @@ rules:
     source: asset_disposal
     verify: true
     name: { bg: 'Отписване на дълготраен актив', en: 'Disposal of a fixed asset' }
-    description: { bg: 'Отчетната стойност се отписва срещу амортизацията; остатъкът е разход.', en: 'The cost is written off against the depreciation; what remains is an expense.' }
+    description:
+      {
+        bg: 'Отчетната стойност се отписва срещу амортизацията; остатъкът е разход.',
+        en: 'The cost is written off against the depreciation; what remains is an expense.',
+      }
     lines:
       - { key: accumulated, side: debit, amounts: [accumulated] }
       - { key: carrying, side: debit, amounts: [carrying], account: '609' }
@@ -110,6 +138,10 @@ rules:
     source: year_close
     verify: true
     name: { bg: 'Приключване на приходите и разходите', en: 'Closing income and expense' }
-    description: { bg: 'Салдата на приходните и разходните сметки минават в резултата за годината.', en: 'The balances of income and expense go to the result of the year.' }
+    description:
+      {
+        bg: 'Салдата на приходните и разходните сметки минават в резултата за годината.',
+        en: 'The balances of income and expense go to the result of the year.',
+      }
     lines:
       - { key: result, side: credit, amounts: [result], account: '123' }

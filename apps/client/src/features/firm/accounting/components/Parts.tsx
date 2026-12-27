@@ -26,7 +26,7 @@ export function NoticeLine({
   if (!notice) return null;
   return (
     <View accessibilityRole="alert" style={{ gap: space.xs }} testID={testID}>
-      <Text color={colors.error}>{copyOf(notice.key)}</Text>
+      <Text color={colors.error}>{copyOf(notice.key, notice.values)}</Text>
       {notice.missing.map((code) => (
         <Text key={code} variant="label">{`• ${wordOf(code, notice)}`}</Text>
       ))}

@@ -5,6 +5,7 @@ import { useLoad } from '../../../../api/query/useLoad';
 import { Text } from '../../../../components/ui';
 import { useCopy } from '../../../../i18n/useCopy';
 import { space } from '../../../../theme/tokens';
+import { ClientBooks } from '../../books/components/ClientBooks';
 import { ChoiceRow, Section } from '../../components/FileParts';
 import { useFirm } from '../../hooks/FirmProvider';
 import { usePageFlags } from '../../hooks/usePageFlags';
@@ -20,8 +21,8 @@ import { ProfileCard } from './ProfileCard';
 import { VatMonthsCard } from './VatMonthsCard';
 
 /**
- * The books of one company: its accounting profile, its VAT months and company tax years once it has one, and its
- * payroll. The profile is read once for all, so a change in one part is never a surprise to the others.
+ * The accounting of one company: its profile, its VAT months, company tax years and books once it has one, and its payroll.
+ * The profile is read once for all, so a change in one part is never a surprise to the others.
  */
 function EntityAccounting({ entityId, payroll }: Readonly<{ entityId: string; payroll: boolean }>) {
   const api = useAccountingApi();
@@ -36,6 +37,7 @@ function EntityAccounting({ entityId, payroll }: Readonly<{ entityId: string; pa
         <CorporateYearsCard key={`tax-${String(known.version)}`} entityId={entityId} />
       ) : null}
       {payroll ? <ClientPayroll entityId={entityId} profile={profile} /> : null}
+      {known ? <ClientBooks entityId={entityId} /> : null}
     </>
   );
 }

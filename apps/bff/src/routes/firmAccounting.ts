@@ -28,7 +28,12 @@ export type AccountingCopy =
   | 'payroll-absences'
   | 'payroll-civil-payments'
   | 'payroll-runs'
-  | 'corporate-years';
+  | 'corporate-years'
+  | 'book-accounts'
+  | 'book-entries'
+  | 'book-assets'
+  | 'book-periods'
+  | 'bank-movements';
 
 /** One record list of accounting-service: the path under `/v1`, its labels and what the service lets a member do. */
 export interface AccountingRecords {
@@ -42,6 +47,10 @@ export interface AccountingRecords {
   slowMoves?: boolean;
   /** Whether the service lets a record of this list be deleted. */
   deletable?: boolean;
+  /** False for a record a person never edits field by field (a book month, a bank movement). */
+  editable?: boolean;
+  /** The caller registers create, read and moves itself: their answers have another shape than the record. */
+  ownRoutes?: boolean;
 }
 
 export const notFound = (req: FastifyRequest, reply: FastifyReply) =>
@@ -95,18 +104,6 @@ function registerReads(app: FastifyInstance, records: RecordProxy, kind: Account
     return sendAccounting(req, reply, records, getCall(kind.path, query.data), kind.copy);
   });
 
-  app.get(`${base}/:id`, async (req, reply) => {
-    const params = RecordIdParams.safeParse(req.params);
-    if (!params.success) return notFound(req, reply);
-    return sendAccounting(
-      req,
-      reply,
-      records,
-      getCall(`${kind.path}/${params.data.id}`),
-      kind.copy,
-    );
-  });
-
   app.get(`${base}/:id/history`, async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
@@ -114,6 +111,15 @@ function registerReads(app: FastifyInstance, records: RecordProxy, kind: Account
     if (!query.success) return invalid(req, reply);
     const call = getCall(`${kind.path}/${params.data.id}/history`, query.data);
     return sendAccounting(req, reply, records, call);
+  });
+}
+
+function registerRecord(app: FastifyInstance, records: RecordProxy, kind: AccountingRecords) {
+  app.get(`/api/firm${kind.path}/:id`, async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const call = getCall(`${kind.path}/${params.data.id}`);
+    return sendAccounting(req, reply, records, call, kind.copy);
   });
 }
 
@@ -173,10 +179,12 @@ export function registerAccountingRecords(
   kind: AccountingRecords,
 ) {
   registerReads(app, records, kind);
-  registerCreate(app, records, kind);
-  registerEdit(app, records, kind);
-  if (kind.moves !== false) registerMoves(app, records, kind);
+  if (kind.editable !== false) registerEdit(app, records, kind);
   if (kind.deletable) registerDelete(app, records, kind);
+  if (kind.ownRoutes) return;
+  registerRecord(app, records, kind);
+  registerCreate(app, records, kind);
+  if (kind.moves !== false) registerMoves(app, records, kind);
 }
 
 function registerSettingsRoutes(app: FastifyInstance, records: RecordProxy) {

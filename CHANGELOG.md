@@ -22,8 +22,8 @@ All notable changes to this project are documented here. The format follows
 - "My obligations" for a person: a short profile and what to file, pay and register, by when and why, on the phone and the web;
   the answers are kept in memory only (TX20, flag `portal.obligations`).
 - Double-entry books of a client company in accounting-service: chart of accounts, journal, posting proposals from VAT, payroll,
-  bank and depreciation, bank matching, fixed assets, trial balance, ledgers, open items, month and year close (TX24, flag
-  `firm.bookkeeping`; no screens yet).
+  bank and depreciation, bank matching, fixed assets, trial balance, ledgers, open items, month and year close (TX24), and the
+  firm's screens for them on the phone and the web, with this month across the clients (TX29; flag `firm.bookkeeping`).
 - Yearly company tax of a client company: a tax year with its figures, adjustments, assets, losses and instalments, computed as a working
   paper, checked, approved, closed and handed on to the next year; no file is made (TX13, TX19, flag `firm.corporate_tax`).
 - Quarterly advance tax of a person: what is owed for a quarter and by when, how it was computed and the amounts to copy into form 4001;

@@ -3,6 +3,7 @@ package bg.taxfiller.accounting.books
 import bg.taxfiller.accounting.model.books.AccountingPlan
 import bg.taxfiller.accounting.model.books.AssetTaxCap
 import bg.taxfiller.accounting.model.books.AssetTaxRules
+import bg.taxfiller.accounting.model.books.ConditionalRate
 import bg.taxfiller.accounting.model.books.Disposal
 import bg.taxfiller.accounting.model.books.FixedAsset
 import bg.taxfiller.accounting.model.books.TaxPlan
@@ -75,5 +76,16 @@ class DepreciationTest {
         val capped = AssetTaxRules { year, _ -> AssetTaxCap(BigDecimal(if (year == 2026) "50" else "30"), "test") }
         Depreciation.taxYears(asset(BigDecimal("1000.00"), tax = plan), 2040, capped).map { it.aboveCap } shouldContainExactly
             listOf(false, true, true)
+    }
+
+    @Test
+    fun `a rate that a condition of the category may allow is not over the cap, for assets bought in time`() {
+        val plan = TaxPlan("TEST", BigDecimal("1000.00"), BigDecimal("50"), start)
+        val option = ConditionalRate(BigDecimal("50"), LocalDate.of(2026, 1, 1))
+        val rules = AssetTaxRules { _, _ -> AssetTaxCap(BigDecimal("25"), "test", listOf(option)) }
+        val bought = asset(BigDecimal("1000.00"), tax = plan)
+        Depreciation.taxYears(bought, 2040, rules).any { it.aboveCap } shouldBe false
+        val earlier = bought.copy(acquiredOn = LocalDate.of(2025, 12, 31))
+        Depreciation.taxYears(earlier, 2040, rules).all { it.aboveCap } shouldBe true
     }
 }

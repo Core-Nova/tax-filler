@@ -103,6 +103,7 @@ const E2E_FLAGS = {
     'DOCUMENT_FLAGS_ENABLED',
     [
       'firm.files',
+      'firm.bank_import',
       'firm.bookkeeping_bridges',
       'firm.journal_import',
       'accountant.taxpayer_access',

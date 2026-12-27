@@ -349,6 +349,15 @@ calls:
     handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/CorporateController.kt
     mapping: '@PostMapping("/{country}/{year}/corporate/return/compute")'
     data: rule-pack # @NoPermission: stateless, a company's year travels in the request and nothing is stored or logged; any valid person's token
+  - id: accounting-asset-rates
+    from: accounting-service
+    to: tax-engine
+    auth: user
+    route: GET /v1/{country}/{year}/corporate/layout
+    caller: services/accounting-service/src/main/kotlin/bg/taxfiller/accounting/client/HttpAssetTaxCaps.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/CorporateController.kt
+    mapping: '@GetMapping("/{country}/{year}/corporate/layout")'
+    data: rule-pack # @NoPermission: the asset categories of a pack; nothing about a company is sent
   - id: conversation-client-names
     from: conversation-service
     to: practice-service

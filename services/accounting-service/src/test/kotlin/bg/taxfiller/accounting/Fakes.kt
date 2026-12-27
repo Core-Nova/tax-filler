@@ -5,6 +5,9 @@ import bg.taxfiller.accounting.model.EntityDirectory
 import bg.taxfiller.accounting.model.EntityFacts
 import bg.taxfiller.accounting.model.ReturnBlockedException
 import bg.taxfiller.accounting.model.Severity
+import bg.taxfiller.accounting.model.books.AssetTaxCap
+import bg.taxfiller.accounting.model.books.AssetTaxCaps
+import bg.taxfiller.accounting.model.books.AssetTaxRules
 import bg.taxfiller.accounting.model.vat.ComputedReturn
 import bg.taxfiller.accounting.model.vat.Finding
 import bg.taxfiller.accounting.model.vat.Ledger
@@ -38,6 +41,20 @@ class FakeEntities : EntityDirectory {
     }
 
     override fun find(entityId: UUID): EntityFacts? = known[entityId]
+}
+
+/** The highest tax rates a test sets up, by category; knows none until then. The same for every year asked. */
+class FakeAssetTaxCaps : AssetTaxCaps {
+    @Volatile var known: Map<String, AssetTaxCap> = emptyMap()
+
+    /** The years of the last question. */
+    @Volatile var asked: IntRange? = null
+
+    override fun of(years: IntRange): AssetTaxRules {
+        asked = years
+        val answer = known
+        return AssetTaxRules { year, category -> answer[category].takeIf { year in years } }
+    }
 }
 
 /**

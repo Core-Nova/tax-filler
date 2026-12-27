@@ -112,6 +112,18 @@ interface DocumentFieldsApi {
 }
 
 /**
+ * `GET /v1/{country}/{year}/corporate/layout` of tax-engine (`getCorporateLayout`).
+ * Call map: accounting-asset-rates.
+ */
+interface GetCorporateLayoutApi {
+    fun getCorporateLayout(
+        country: String,
+        year: Int,
+        bearer: String,
+    ): CorporateLayout
+}
+
+/**
  * `GET /v1/{country}/{year}/deadlines` of tax-engine (`getDeadlines`).
  * Call map: filing-reminder-deadlines, filing-correction-windows, work-deadlines, work-deadlines-service.
  */
@@ -235,6 +247,7 @@ class TaxEngineRestClient(
     ComputePayrollApi,
     ComputeVatReturnApi,
     DocumentFieldsApi,
+    GetCorporateLayoutApi,
     GetDeadlinesApi,
     GetPayrollLayoutApi,
     ListJurisdictionsApi,
@@ -369,6 +382,19 @@ class TaxEngineRestClient(
             .retrieve()
             .body(DocumentFields::class.java)
             ?: throw RestClientException("tax-engine documentFields: empty answer")
+
+    override fun getCorporateLayout(
+        country: String,
+        year: Int,
+        bearer: String,
+    ): CorporateLayout =
+        http
+            .get()
+            .uri("/v1/{country}/{year}/corporate/layout", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(CorporateLayout::class.java)
+            ?: throw RestClientException("tax-engine getCorporateLayout: empty answer")
 
     override fun getDeadlines(
         country: String,

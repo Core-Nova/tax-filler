@@ -1627,16 +1627,16 @@ with the flag and `accounting.read` (`model/access.ts`); a page opened by its ad
 - **Files from another program** (`ImportPanel`): preview first (sums now and after, rows that are there already), then the
   import. **From a document** (`PostingPanel`): a person types the facts, the rules propose rows with their reason and ground,
   and the rows are stored as drafts; the scanner gives no facts for firm files yet.
-- **Moves** (`model/moves.ts`): the service's `actions` decide; a move that is not offered stays visible with its reason. The
+- **Moves** (the shared `MonthMovesCard`): the service's `actions` decide; a move that is not offered stays visible with its reason. The
   product submits nothing, and Overview and Files say so.
 
 Tests: `test/vatModels.test.ts`, `test/vatMonth.test.tsx`, `test/vatClient.test.tsx` (fixtures `test/vatFixtures.tsx`); browser:
 `packages/e2e/tests/firm/vat-month.spec.ts`.
 
-What is not about VAT is in `features/firm/accounting/` and used by payroll and company tax as well: the month's states and moves
+What is not about VAT is in `features/firm/accounting/` and used by payroll, company tax and the books as well: the month's states and moves
 (`model/monthMoves.ts`, `MonthMovesCard`), its head, history and the list across the firm (`FirmMonth`), the gate
 (`WorkspaceGate`), amounts, days and months as text, refusals (`model/notices.ts`), table cells and `SimpleTable`. A part takes a
-`scope` (`vat`, `payroll` or `corp`): its texts are `firm.<scope>.*` and its test ids `<scope>-*`.
+`scope` (`vat`, `payroll`, `corp` or `books`): its texts are `firm.<scope>.*` and its test ids `<scope>-*`.
 
 ## Payroll workspace (TX18, flag `firm.payroll` with `firm.accounting`, `client: true`)
 
@@ -1685,6 +1685,31 @@ refusals, amounts and days are those of `features/firm/accounting` with the scop
 
 Tests: `test/corporateModels.test.ts`, `test/corporateYear.test.tsx` (fixtures `test/corporateFixtures.ts`); browser:
 `packages/e2e/tests/firm/corporate-year.spec.ts`.
+
+## Books of a client company (TX29, flags `firm.bookkeeping` and `firm.accounting`, `client: true`)
+
+`features/firm/books/` (`api`, `hooks`, `model`, `components`), text `i18n/bookMessages.ts`. Calls: `booksCalls` (`useBooksApi`) to
+`/api/firm/v1/books`; `useBookCalls` runs one write at a time and never repeats it. Links (sidebar and palette `books`, More, the
+client's Accounting tab) show only with both flags and `accounting.read` (`model/access.ts`); `BooksGate` says why a page is closed.
+
+- **`/firm/books?month=`** (`BooksFirmScreen`): the month across the firm, with a filter per step. No amounts here.
+- **`/firm/books/<company>?section=&month=`** (`BooksScreen`): one chart and one month for all parts, passed down as `Books`
+  (`model/workspace.ts`). `changed()` raises `stamp`, and every part reads again; `go()` leads to another part. Without a chart only
+  `StartBooks` is offered.
+- **Journal** (`EntryForm`, `useEntryEditor`): the difference is always on screen, and nothing is stored while it is not zero (the
+  service keeps balanced entries only, drafts too). "Post" stores first and then posts, so a refused post leaves the draft. A posted
+  entry has no change, only taking back (`DatedAction`). The lines of a bank entry change only by undoing the match.
+- **To post** (`ToPostPanel`): proposals with lines, rule and reasons; what was left out with its reason. Payroll is not named to
+  a member without `accounting.payroll.read`. Several drafts are posted one after another; the first refusal stops.
+- **Bank** (`BankPanel`, `MovementPanel`, `StatementForm`): suggestions are never ticked by themselves; `chosenItems` refuses more than
+  what is left. A statement is looked at by a person (`reviewed`) before its movements go to the books.
+- **Assets, reports, month, year, rules**: both plans in one table; print through `web/print.ts`; the checklist says what blocks and
+  leads there (`placeOf`); a step that is not offered stays visible with its reason (`model/moves.ts`).
+- **Nothing of the law is here.** Accounts, rules, reasons, categories and rates come from the services; `verify` and `notChecked` are
+  always shown. Refusals become sentences in `model/notices.ts`; a new code of the service needs its text there.
+
+Tests: `test/bookModels.test.ts`, `test/bookJournal.test.tsx`, `test/bookBank.test.tsx`, `test/bookPeriods.test.tsx` (fixtures
+`test/bookFixtures.ts`, `test/bookScreen.tsx`); browser: `packages/e2e/tests/firm/bookkeeping-month.spec.ts`.
 
 ## Bank matches (AF41d, flag `billing.statement_matching`, `client: true`)
 

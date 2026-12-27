@@ -1,51 +1,159 @@
 # What the books say to a person, by code (TX24): why a draft looks as it does, why something was left out, why a movement
 # fits a document, and the points of the closing checklists. Screens show these texts, never the codes.
 reasons:
-  rule_unconfirmed: { bg: 'Правилото е по обичайна практика; проверете сметките.', en: 'The rule follows common practice; check the accounts.' }
-  account_chosen: { bg: 'Сметка е избрана за това предложение.', en: 'An account was chosen for this proposal.' }
-  company_accounts: { bg: 'Използвани са сметките, избрани за тази фирма.', en: "The company's own accounts were used." }
-  self_charged: { bg: 'Данъкът е начислен от самата фирма с протокол; доставчикът не го получава.', en: 'The company charged the tax itself with a protocol; the supplier does not get it.' }
-  credit_note: { bg: 'Сумите са отрицателни (кредитно известие), затова страните са разменени.', en: 'The amounts are negative (a credit note), so the sides are exchanged.' }
-  caught_up: { bg: 'Включва амортизация от минали месеци, които не са осчетоводени.', en: 'Includes depreciation of earlier months that were not posted.' }
-  matched_by_person: { bg: 'Човек избра документите за това движение.', en: 'A person chose the documents of this movement.' }
+  rule_unconfirmed:
+    {
+      bg: 'Правилото е по обичайна практика; проверете сметките.',
+      en: 'The rule follows common practice; check the accounts.',
+    }
+  account_chosen:
+    { bg: 'Сметка е избрана за това предложение.', en: 'An account was chosen for this proposal.' }
+  company_accounts:
+    {
+      bg: 'Използвани са сметките, избрани за тази фирма.',
+      en: "The company's own accounts were used.",
+    }
+  self_charged:
+    {
+      bg: 'Данъкът е начислен от самата фирма с протокол; доставчикът не го получава.',
+      en: 'The company charged the tax itself with a protocol; the supplier does not get it.',
+    }
+  credit_note:
+    {
+      bg: 'Сумите са отрицателни (кредитно известие), затова страните са разменени.',
+      en: 'The amounts are negative (a credit note), so the sides are exchanged.',
+    }
+  caught_up:
+    {
+      bg: 'Включва амортизация от минали месеци, които не са осчетоводени.',
+      en: 'Includes depreciation of earlier months that were not posted.',
+    }
+  matched_by_person:
+    {
+      bg: 'Човек избра документите за това движение.',
+      en: 'A person chose the documents of this movement.',
+    }
 skipped:
   already_posted: { bg: 'Вече има запис за това.', en: 'There is an entry for this already.' }
   not_ready: { bg: 'Записът в дневника не е готов.', en: 'The ledger entry is not ready.' }
   not_closed: { bg: 'Месецът по заплати не е приключен.', en: 'The payroll month is not closed.' }
-  column_not_covered: { bg: 'Има сума в колона, за която няма правило; осчетоводете ръчно.', en: 'There is an amount in a column no rule covers; post it by hand.' }
+  column_not_covered:
+    {
+      bg: 'Има сума в колона, за която няма правило; осчетоводете ръчно.',
+      en: 'There is an amount in a column no rule covers; post it by hand.',
+    }
   no_amount: { bg: 'Няма сума за осчетоводяване.', en: 'There is no amount to post.' }
-  unbalanced: { bg: 'Сумите не се равняват; осчетоводете ръчно.', en: 'The sums do not agree; post it by hand.' }
-  rule_off: { bg: 'Правилото е изключено за тази фирма.', en: 'The rule is switched off for this company.' }
-  wrong_state: { bg: 'Записът не е в състояние да се осчетоводи.', en: 'The record is not in a state to be posted.' }
-  depreciation_due: { bg: 'Първо осчетоводете амортизацията до месеца на отписване.', en: 'Post the depreciation up to the month of the disposal first.' }
+  unbalanced:
+    {
+      bg: 'Сумите не се равняват; осчетоводете ръчно.',
+      en: 'The sums do not agree; post it by hand.',
+    }
+  rule_off:
+    { bg: 'Правилото е изключено за тази фирма.', en: 'The rule is switched off for this company.' }
+  wrong_state:
+    {
+      bg: 'Записът не е в състояние да се осчетоводи.',
+      en: 'The record is not in a state to be posted.',
+    }
+  depreciation_due:
+    {
+      bg: 'Първо осчетоводете амортизацията до месеца на отписване.',
+      en: 'Post the depreciation up to the month of the disposal first.',
+    }
 matching:
   amount_equal: { bg: 'Сумата е същата.', en: 'The amount is the same.' }
   amount_part: { bg: 'Сумата е част от документа.', en: 'The amount is a part of the document.' }
   amount_more: { bg: 'Сумата е повече от документа.', en: 'The amount is more than the document.' }
-  reference: { bg: 'Номерът на документа е в основанието.', en: 'The document number is in the reference.' }
+  reference:
+    { bg: 'Номерът на документа е в основанието.', en: 'The document number is in the reference.' }
   partner: { bg: 'Името на партньора съвпада.', en: "The partner's name agrees." }
   due_date: { bg: 'Датата е близо до падежа.', en: 'The date is near the due date.' }
 checklist:
   draft_entries: { bg: 'Има неосчетоводени чернови.', en: 'There are drafts that are not posted.' }
   previous_open: { bg: 'Предишният период не е приключен.', en: 'The period before is not closed.' }
-  months_open: { bg: 'Има месеци от годината, които не са приключени.', en: 'Months of the year are not closed.' }
-  not_balanced: { bg: 'Оборотната ведомост не се равнява.', en: 'The trial balance does not balance.' }
+  months_open:
+    {
+      bg: 'Има месеци от годината, които не са приключени.',
+      en: 'Months of the year are not closed.',
+    }
+  not_balanced:
+    { bg: 'Оборотната ведомост не се равнява.', en: 'The trial balance does not balance.' }
   negative_cash: { bg: 'Касата е с отрицателно салдо.', en: 'The cash account is under zero.' }
-  vat_unposted: { bg: 'Записи от дневниците за ДДС не са осчетоводени.', en: 'Entries of the VAT ledgers are not posted.' }
-  payroll_unposted: { bg: 'Приключен месец по заплати не е осчетоводен.', en: 'A closed payroll month is not posted.' }
-  bank_unmatched: { bg: 'Банкови движения не са обработени докрай.', en: 'Bank movements are not dealt with in full.' }
-  depreciation_due: { bg: 'Има активи с неначислена амортизация.', en: 'Assets have depreciation that is not posted.' }
-  accounts_unconfirmed: { bg: 'Използвани сметки от началния списък не са потвърдени за фирмата.', en: 'Accounts used from the starting list are not confirmed for the company.' }
-  result_not_carried: { bg: 'Приходите и разходите не са пренесени в резултата за годината.', en: 'Income and expense are not carried to the result of the year.' }
+  vat_unposted:
+    {
+      bg: 'Записи от дневниците за ДДС не са осчетоводени.',
+      en: 'Entries of the VAT ledgers are not posted.',
+    }
+  payroll_unposted:
+    {
+      bg: 'Приключен месец по заплати не е осчетоводен.',
+      en: 'A closed payroll month is not posted.',
+    }
+  bank_unmatched:
+    {
+      bg: 'Банкови движения не са обработени докрай.',
+      en: 'Bank movements are not dealt with in full.',
+    }
+  depreciation_due:
+    {
+      bg: 'Има активи с неначислена амортизация.',
+      en: 'Assets have depreciation that is not posted.',
+    }
+  accounts_unconfirmed:
+    {
+      bg: 'Използвани сметки от началния списък не са потвърдени за фирмата.',
+      en: 'Accounts used from the starting list are not confirmed for the company.',
+    }
+  result_not_carried:
+    {
+      bg: 'Приходите и разходите не са пренесени в резултата за годината.',
+      en: 'Income and expense are not carried to the result of the year.',
+    }
   confirm_inventory: { bg: 'Направена е инвентаризация.', en: 'Stock and assets were counted.' }
-  confirm_balances: { bg: 'Салдата с партньорите са потвърдени.', en: 'Balances with partners were confirmed.' }
-  confirm_receivables: { bg: 'Прегледани са старите вземания и задължения.', en: 'Old receivables and payables were reviewed.' }
-  confirm_provisions: { bg: 'Начислени са провизии и неизползвани отпуски.', en: 'Provisions and unused leave were entered.' }
-  confirm_currency: { bg: 'Валутните салда са преоценени.', en: 'Balances in other currencies were revalued.' }
-  confirm_cut_off: { bg: 'Приходите и разходите са в правилната година.', en: 'Income and expense are in the right year.' }
-  confirm_unpaid_fees: { bg: 'Прегледани са неизплатените суми към физически лица.', en: 'Unpaid amounts to individuals were reviewed.' }
-  confirm_private_use: { bg: 'Прегледано е личното ползване на активи.', en: 'Private use of assets was reviewed.' }
-  confirm_tax_plan: { bg: 'Данъчният амортизационен план е проверен.', en: 'The tax depreciation plan was checked.' }
-  confirm_losses: { bg: 'Данъчните загуби за пренасяне са проверени.', en: 'Tax losses carried forward were checked.' }
+  confirm_balances:
+    { bg: 'Салдата с партньорите са потвърдени.', en: 'Balances with partners were confirmed.' }
+  confirm_receivables:
+    {
+      bg: 'Прегледани са старите вземания и задължения.',
+      en: 'Old receivables and payables were reviewed.',
+    }
+  confirm_provisions:
+    {
+      bg: 'Начислени са провизии и неизползвани отпуски.',
+      en: 'Provisions and unused leave were entered.',
+    }
+  confirm_currency:
+    { bg: 'Валутните салда са преоценени.', en: 'Balances in other currencies were revalued.' }
+  confirm_cut_off:
+    {
+      bg: 'Приходите и разходите са в правилната година.',
+      en: 'Income and expense are in the right year.',
+    }
+  confirm_unpaid_fees:
+    {
+      bg: 'Прегледани са неизплатените суми към физически лица.',
+      en: 'Unpaid amounts to individuals were reviewed.',
+    }
+  confirm_private_use:
+    { bg: 'Прегледано е личното ползване на активи.', en: 'Private use of assets was reviewed.' }
+  confirm_tax_plan:
+    {
+      bg: 'Данъчният амортизационен план е проверен.',
+      en: 'The tax depreciation plan was checked.',
+    }
+  confirm_losses:
+    {
+      bg: 'Данъчните загуби за пренасяне са проверени.',
+      en: 'Tax losses carried forward were checked.',
+    }
 notChecked:
-  tax_rate_cap: { bg: 'Нормата не е сверена с най-високата за категорията.', en: "The rate was not compared with the category's highest one." }
+  tax_rate_cap:
+    {
+      bg: 'Нормата не е сверена с най-високата за категорията.',
+      en: "The rate was not compared with the category's highest one.",
+    }
+  tax_rate_condition:
+    {
+      bg: 'Нормата е над обичайната за категорията; допуска се само при условие (например нова инвестиция, електрически автомобил или ограничен срок на ползване), което не е проверено.',
+      en: "The rate is above the category's usual one; only a condition allows it (such as a new investment, an electric car or a limited period of use), and nobody checked it.",
+    }

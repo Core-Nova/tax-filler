@@ -7,6 +7,7 @@ import { workspaceFrameMessages } from './workspaceFrameMessages';
 import { areaTabsMessages } from './areaTabsMessages';
 import { clientTabsMessages } from './clientTabsMessages';
 import { authorityMessages } from './authorityMessages';
+import { bookMessages } from './bookMessages';
 import { bookkeepingBridgeMessages } from './bookkeepingBridgeMessages';
 import { journalImportMessages } from './journalImportMessages';
 import { statementMatchingMessages } from './statementMatchingMessages';
@@ -76,6 +77,7 @@ export const firmTables = {
     ...payrollMessages.bg,
     ...firmDocTypeMessages.bg,
     ...corporateMessages.bg,
+    ...bookMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -113,6 +115,7 @@ export const firmTables = {
     ...payrollMessages.en,
     ...firmDocTypeMessages.en,
     ...corporateMessages.en,
+    ...bookMessages.en,
   },
 } as const;
 

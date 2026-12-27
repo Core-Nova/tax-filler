@@ -32,6 +32,8 @@ export type MoveFields = Partial<Record<MoveKey, string[]>>;
 interface Kind {
   scope: Scope;
   fields: MoveFields;
+  /** Moves this kind of month does not have. */
+  without?: MoveKey[];
 }
 
 /** The step before a move that asks for something: what it asks for, then the one button that does it. */
@@ -188,7 +190,7 @@ export function MonthMovesCard({
   const copyOf = useCopy();
   const { me } = useFirm();
   const [started, setStarted] = useState<OfferedMove | null>(null);
-  const moves = movesOf(month, me, permissions);
+  const moves = movesOf(month, me, permissions, kind.without);
   const main = quiet ? undefined : moves.find((m) => !m.backwards && m.blocked === null)?.key;
   const open = started && moves.some((m) => m.key === started.key && !m.blocked) ? started : null;
   return (

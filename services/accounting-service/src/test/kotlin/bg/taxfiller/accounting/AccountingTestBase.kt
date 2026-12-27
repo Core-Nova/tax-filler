@@ -91,11 +91,14 @@ abstract class AccountingTestBase {
 
     @Autowired lateinit var corporateEngine: FakeCorporateEngine
 
+    @Autowired lateinit var assetCaps: FakeAssetTaxCaps
+
     @BeforeEach
     fun engineAnswers() {
         engine.reset()
         payrollEngine.reset()
         corporateEngine.reset()
+        assetCaps.known = emptyMap()
     }
 
     protected fun newFirm(): String = someone()

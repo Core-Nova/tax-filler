@@ -2580,8 +2580,9 @@ paths:
       operationId: createFixedAsset
       summary: Enter a fixed asset
       description: |
-        The accounting and the tax plan are separate. The yearly tax rate is the one entered; until tax-engine serves the categories the plan says
-        `tax_rate_cap` in `notChecked`. An inventory number exists once per company (409 `duplicate`).
+        The accounting and the tax plan are separate. The yearly tax rate is the one entered; the plan compares it with the highest one of the
+        category in tax-engine's company tax rules (`aboveCap`). `notChecked` says `tax_rate_cap` when tax-engine did not answer or has no
+        rate for it, and `tax_rate_condition` when only a condition of the category allows such a rate. An inventory number exists once per company (409 `duplicate`).
       x-permission: accounting.write
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
