@@ -107,6 +107,39 @@ class PortalAccessTest : PracticeTestBase() {
     }
 
     @Test
+    fun `a contact reads the entities of their own access, by name and kind only`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = newClient(partner)
+        val first = entityOf(partner, client.id)
+        val second = entityOf(partner, client.id)
+        entityOf(partner, newClient(partner).id)
+        val contact = member(firm, "contact")
+        val path = "portal/clients/${client.id}/entities"
+        get(path, contact).status shouldBe 404
+        val body = mapOf("clientId" to client.id, "contactId" to contactOf(partner, client.id).id, "rights" to emptyList<Any>())
+        val invited = create("portal-access", partner, body + ("entityIds" to listOf(second.id)))
+        val joined = joinPortal(invited, partner, contact.sub)
+
+        val named = get(path, contact)
+        named.status shouldBe 200
+        val only = named.body!!["items"].single()
+        only["id"].asText() shouldBe second.id
+        only["clientId"].asText() shouldBe client.id
+        only["name"].asText() shouldBe second.body!!["data"]["name"].asText()
+        only["kind"].asText() shouldBe second.body["data"]["entityKind"].asText()
+        only.fieldNames().asSequence().toList() shouldContainExactly listOf("id", "clientId", "name", "kind")
+
+        val all = patch("portal-access/${invited.id}", partner, joined.ifMatch(), mapOf("entityIds" to emptyList<Any>()))
+        get(path, contact).body!!["items"].map { it["id"].asText() } shouldContainExactly listOf(first.id, second.id)
+
+        get("portal/clients/${newClient(partner).id}/entities", contact).status shouldBe 404
+        get("portal/clients/${client.id}/entities", member(newFirm(), "contact")).status shouldBe 404
+        move("portal-access/${invited.id}", partner, all.ifMatch(), "removed").status shouldBe 200
+        get(path, contact).status shouldBe 404
+    }
+
+    @Test
     fun `the contact, entities and rights are checked`() {
         val firm = newFirm()
         val partner = partner(firm)

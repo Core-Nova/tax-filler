@@ -333,6 +333,19 @@ data class PortalProposalPage(
     val items: List<PortalProposalData>,
 )
 
+/** `PortalEntity` (AF27, AF59): an entity of a client group as its portal contact reads it. */
+data class PortalEntityData(
+    val id: UUID,
+    val clientId: UUID,
+    val name: String,
+    val kind: String,
+)
+
+/** `PortalEntityPage`: the entities of one client group the contact may use, oldest first. */
+data class PortalEntityPage(
+    val items: List<PortalEntityData>,
+)
+
 /** `FeeLetterLine` (AF36): what a fee change did to one line, with decimal amounts in the currency of the line's year. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class FeeLetterLineData(

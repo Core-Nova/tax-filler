@@ -248,6 +248,13 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
   separate item.
 - Tests: `ProposalFlowTest`, `ProposalFlowOffTest`.
 
+## Entities of a portal contact (AF27, AF59)
+
+`GET /v1/portal/clients/{id}/entities` (`portal.read` on the client group): the entities the contact's active accesses name,
+all of the group when an access names none, oldest first, with `id`, `clientId`, `name` and `kind` only. The firm's own
+`GET /v1/entities` stays 404 to a contact, so the portal (entity switcher, the journey Home of a private person) reads this one.
+Code: `PortalEntityController`, `PortalEntityService`, `PortalEntityMapper`; test `PortalAccessTest`.
+
 ## Portal branding (AF27, flag `firm.portal_branding`, default off)
 
 One row per firm in `firm_branding` (V8, forced RLS on `firm_id`): `displayName` (≤ 80), `accentColour` (`#rrggbb`, kept

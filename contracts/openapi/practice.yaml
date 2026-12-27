@@ -1644,6 +1644,25 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/clients/{id}/entities:
+    get:
+      tags: [portal-access]
+      operationId: portalListEntities
+      summary: The entities of a client group its portal contact may use (AF27, AF59)
+      description: 'Those the contact''s active accesses name, all of the group when an access names none; oldest first. Name and kind only.'
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The entities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalEntityPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/clients/{id}/fee-letters:
     get:
       tags: [proposals]
@@ -4326,6 +4345,21 @@ components:
         open: { type: boolean, description: The client may still accept or decline (out for signature and valid today) }
         signerName: { type: string, description: The name typed when accepted online }
         acceptedAt: { type: string, format: date-time }
+    PortalEntity:
+      type: object
+      required: [id, clientId, name, kind]
+      properties:
+        id: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        name: { type: string, maxLength: 160 }
+        kind: { type: string, enum: [company, sole_trader, person, association] }
+    PortalEntityPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortalEntity' }
     PortalProposalPage:
       type: object
       required: [items]

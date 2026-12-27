@@ -731,24 +731,23 @@ describe('portal routes: entities, account, not offered (AX13 slice B)', () => {
     await ctx.portalAccess.apply(
       access({ portalAccessId: KEY, clientId: OTHER_CLIENT, entityIds: [ENTITY] }),
     );
-    ctx.upstream.answers['practice GET /v1/entities'] = {
-      status: 200,
-      body: page([
-        envelope('entity', 'active', {
-          id: ENTITY,
-          data: { name: 'Sample Trade EOOD', kind: 'company' },
-        }),
-        envelope('entity', 'active', { id: KEY, data: { name: 'Other' } }),
-      ]),
-    };
+    const entities = [
+      { id: ENTITY, name: 'Sample Trade EOOD', kind: 'company' },
+      { id: KEY, name: 'Other', kind: 'person' },
+    ];
+    for (const clientId of [CLIENT, OTHER_CLIENT])
+      ctx.upstream.answers[`practice GET /v1/portal/clients/${clientId}/entities`] = {
+        status: 200,
+        body: { items: entities.map((e) => ({ ...e, clientId })) },
+      };
     const res = await ctx.app.inject({ url: '/api/portal/v1/entities', headers: { cookie } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([
       { id: ENTITY, clientId: CLIENT, name: 'Sample Trade EOOD', kind: 'company' },
-      { id: KEY, clientId: CLIENT, name: 'Other' },
+      { id: KEY, clientId: CLIENT, name: 'Other', kind: 'person' },
       { id: ENTITY, clientId: OTHER_CLIENT, name: 'Sample Trade EOOD', kind: 'company' },
     ]);
-    ctx.upstream.answers['practice GET /v1/entities'] = {
+    ctx.upstream.answers[`practice GET /v1/portal/clients/${CLIENT}/entities`] = {
       status: 403,
       body: { status: 403, code: 'permission_missing', title: 'x', type: 'x' },
     };

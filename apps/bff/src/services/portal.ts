@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { RecordCall, RecordUpstream } from '../clients/records.js';
 import {
-  ENTITY_LIMIT,
   HOME_INVOICE_LIMIT,
   HOME_MESSAGE_LIMIT,
   HOME_MESSAGE_PAGES,
@@ -163,7 +162,7 @@ function newestLine(lines: PortalLatest[]): PortalLatest | undefined {
   );
 }
 
-/** The switcher rows of one page of practice entities, narrowed to the entities the accesses name. */
+/** The switcher rows of one client group's entities, narrowed once more to the entities the accesses name. */
 export function entityRows(
   body: unknown,
   clientId: string,
@@ -175,9 +174,8 @@ export function entityRows(
   return (body.items as Row[])
     .filter((item) => typeof item.id === 'string' && (all || named.includes(item.id)))
     .map((item) => {
-      const data = isObject(item.data) ? item.data : {};
-      const row: PortalEntity = { id: item.id as string, clientId, name: String(data.name ?? '') };
-      if (typeof data.kind === 'string') row.kind = data.kind;
+      const row: PortalEntity = { id: item.id as string, clientId, name: String(item.name ?? '') };
+      if (typeof item.kind === 'string') row.kind = item.kind;
       return row;
     });
 }
@@ -330,7 +328,7 @@ export class PortalService {
         clientId,
         res: await this.call('practice', caller, {
           method: 'GET',
-          path: `/v1/entities?client=${clientId}&limit=${ENTITY_LIMIT}`,
+          path: `/v1/portal/clients/${clientId}/entities`,
           headers: {},
         }),
       })),

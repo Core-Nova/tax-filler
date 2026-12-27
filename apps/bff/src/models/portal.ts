@@ -75,6 +75,3 @@ export const HOME_MESSAGE_LIMIT = 50;
 
 /** Pages of a chat followed to its end for the home's latest line. */
 export const HOME_MESSAGE_PAGES = 5;
-
-/** Entities read per client group for the switcher. */
-export const ENTITY_LIMIT = 100;

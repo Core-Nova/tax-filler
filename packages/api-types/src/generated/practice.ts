@@ -927,6 +927,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/portal/clients/{id}/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The entities of a client group its portal contact may use (AF27, AF59)
+         * @description Those the contact's active accesses name, all of the group when an access names none; oldest first. Name and kind only.
+         */
+        get: operations["portalListEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/portal/clients/{id}/fee-letters": {
         parameters: {
             query?: never;
@@ -2931,6 +2951,18 @@ export interface components {
             signerName?: string;
             /** Format: date-time */
             acceptedAt?: string;
+        };
+        PortalEntity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId: string;
+            name: string;
+            /** @enum {string} */
+            kind: "company" | "sole_trader" | "person" | "association";
+        };
+        PortalEntityPage: {
+            items: components["schemas"]["PortalEntity"][];
         };
         PortalProposalPage: {
             items: components["schemas"]["PortalProposal"][];
@@ -5348,6 +5380,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeeLetter"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalListEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalEntityPage"];
                 };
             };
             401: components["responses"]["Problem"];

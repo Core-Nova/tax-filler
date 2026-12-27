@@ -4,12 +4,14 @@ import bg.taxfiller.contracts.identity.IdentityRestClient
 import bg.taxfiller.practice.client.HttpPortalInvitations
 import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.practice.event.PracticeEventRecorder
+import bg.taxfiller.practice.mapper.PortalEntityMapper
 import bg.taxfiller.practice.model.BearerTokenSource
 import bg.taxfiller.practice.model.PortalInvitations
 import bg.taxfiller.practice.service.ClientReferences
 import bg.taxfiller.practice.service.PortalAccessAnnouncer
 import bg.taxfiller.practice.service.PortalAccessRules
 import bg.taxfiller.practice.service.PortalAccessWriter
+import bg.taxfiller.practice.service.PortalEntityService
 import bg.taxfiller.practice.service.PortalInviteService
 import bg.taxfiller.practice.service.PortalJoinService
 import bg.taxfiller.practice.service.RecordCore
@@ -80,6 +82,12 @@ class PortalConfig {
         invitations: PortalInvitations,
         tokens: BearerTokenSource,
     ): PortalInviteService = PortalInviteService(core, invitations, tokens)
+
+    @Bean
+    fun portalEntityService(core: RecordCore): PortalEntityService = PortalEntityService(core)
+
+    @Bean
+    fun portalEntityMapper(): PortalEntityMapper = PortalEntityMapper()
 
     @Bean
     fun portalJoinListener(

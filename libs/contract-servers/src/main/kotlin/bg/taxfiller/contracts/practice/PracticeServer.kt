@@ -924,6 +924,14 @@ interface PortalGetProposalFeeLetterEndpoint {
     ): FeeLetter
 }
 
+/** `GET /v1/portal/clients/{id}/entities` of practice-service (`portalListEntities`). */
+interface PortalListEntitiesEndpoint {
+    @GetMapping("/portal/clients/{id}/entities")
+    fun portalListEntities(
+        @PathVariable("id") id: UUID,
+    ): PortalEntityPage
+}
+
 /** `GET /v1/portal/clients/{id}/fee-letters` of practice-service (`portalListFeeLetters`). */
 interface PortalListFeeLettersEndpoint {
     @GetMapping("/portal/clients/{id}/fee-letters")
