@@ -80,7 +80,7 @@ in groups on the desktop), sees the yearly return with its date, reason and docu
 press away from its answer; the answers are gone after a reload and never in the browser's storage. Accessibility, side scroll and
 language checks on both pages. The page's clock is set to 11 January 2027. Needs `portal.obligations` on in tax-engine (the dev
 stack turns it on, `scripts/lib/dev-stack-env.mjs`), else the spec skips itself.
-Status: **written, not run end to end**.
+Status: passes on the local stack, desktop and phone (2026-12-27).
 
 ## Quarterly advance tax (TX23)
 
@@ -566,13 +566,8 @@ started before that change needs a restart. Run:
 pnpm --filter @taxfiller/e2e exec playwright test tests/firm/bookkeeping-bridges.spec.ts --reporter=list
 ```
 
-**Status (2026-12-24, against the dev stack started 2026-12-23 17:24 with `--e2e`, before `E2E_FLAGS.document` gained the two flags):**
-test 1 (size class) **passed on both projects** (about 3.9 min each, most of it making the firm: the partner's one-time code ticks every
-30 seconds); it proved the two record fields save and read back from the service, and that the bridges card names the stored class with
-its date and starts the SAF-T form from it. Tests 2 and 3 **skipped themselves on both projects** because document-service of that stack
-answers 404 (it has only `firm.files` and `accountant.taxpayer_access`), so the SAF-T check and the whole journal import (issue lines,
-mapping, preview, confirmation, no change afterwards) are **written but not yet seen in a browser**; their selectors come from the code of
-apps/client and the vitest tests. The first run on a stack restarted with the new flags will show whether they hold.
+Status: all three tests pass on the local stack, desktop and phone (2026-12-27; about 5 minutes, most of it making the firms: the partner's
+one-time code ticks every 30 seconds).
 
 ## Ready-made services and registrations (TX16, TX19)
 
