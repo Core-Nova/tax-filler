@@ -413,11 +413,14 @@ export function SecondaryButton({
   testID,
   buttonRef,
   disabled,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
   disabled?: boolean;
+  /** When several buttons on a page say the same: the visible label and what it is about. */
+  accessibilityLabel?: string;
   /** Lets a screen move focus to the button after an action (web). */
   buttonRef?: React.Ref<TapRef>;
 }) {
@@ -427,6 +430,7 @@ export function SecondaryButton({
       ref={buttonRef}
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}

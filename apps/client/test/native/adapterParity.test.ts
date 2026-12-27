@@ -17,6 +17,7 @@ const webModules = import.meta.glob('../../src/platform/web/*.{ts,tsx}');
 const ADAPTERS = [
   'biometrics',
   'camera',
+  'clipboard',
   'files',
   'haptics',
   'liveEvents',

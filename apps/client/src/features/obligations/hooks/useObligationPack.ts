@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../../providers';
 import { jurisdictionsQuery } from '../../home';
 import { type PackRef, obligationQuestionsQuery } from '../api/obligationQueries';
-import { type ReadFailure, readFailure } from './readFailure';
+import { type ReadFailure, readFailure } from '../../../api/query/readFailure';
 
 type PackState =
   | { status: 'loading' }

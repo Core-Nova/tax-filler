@@ -24,7 +24,7 @@ app. Platform differences live in `*.native.tsx` / `*.web.tsx` files, kept few.
 The phone app is this code. The decision and its reasons are in [ADR 0001](../../docs/adr/0001-one-react-native-codebase.md).
 
 - Platform code only in the adapter layer: `src/platform/` (MB02: secure storage, camera, files, share,
-  biometrics, haptics, push). **Features use `src/platform`, never native modules directly**: they call `usePlatform()`
+  clipboard (TX23), biometrics, haptics, push). **Features use `src/platform`, never native modules directly**: they call `usePlatform()`
   and check `available`; an eslint `no-restricted-imports` rule fails the lint for `expo-secure-store`,
   `expo-camera`, `expo-image-picker`, `expo-document-picker`, `expo-sharing`, `expo-local-authentication`,
   `expo-haptics` and `expo-file-system` outside `src/platform`. Outside it, no new `Platform.OS` checks.
@@ -327,8 +327,29 @@ yearly return.
   `annualReturn.text` is shown as the engine wrote it; no text of ours may say that no return is needed (a test looks).
 - 404 from the engine is "not available for this year yet", no error. The article of the law is shown in Bulgarian only, because
   the engine has it in Bulgarian only.
+- Documents with `certain: false` stand under "Maybe needed, depends on an open question"; the others under "What to prepare".
 - Texts `i18n/obligationMessages.ts`; tests `test/obligationsModel.test.ts`, `test/obligations.test.tsx`; browser
   `packages/e2e/tests/obligations.spec.ts`.
+
+## Quarterly advance tax (TX23, flag `portal.advance_tax`)
+
+`features/advanceTax`, route `/advance-tax`: the incomes of a quarter in, what is owed for form 4001 out. Kinds, statutory expenses,
+dates, results, explanations, findings and notes are tax-engine's; the client computes nothing and has no percentage or date of its own.
+
+- **Ways in**: the card `advance_tax` of My obligations ("Calculate it", on the card's own quarter), the desktop sidebar while the flag
+  is on, and Home (`useAdvanceTaxOnHome`): when My obligations said in this session that the tax applies or an income was typed (the later of the two counts), and for
+  everyone while `portal.obligations` is off, because then nobody can tell. Other features use `features/advanceTax/index.ts` only.
+- **Amounts live in memory only**: `queryKeys.advanceTax.draft`, as the answers of My obligations; the quarter travels there too, never
+  in the address. `useDraft` reads the cache with `useSyncExternalStore`, because an observer hears a tick later and the caret jumps.
+- **The quarter shown first** is the one whose (moved) date comes next (`currentQuarter`): in April the first. The quarter without a date in
+  the pack shows `noAdvance` and no form.
+- **Not known is not zero** (`checkDraft`): empty contributions go as null and the engine warns; an earlier quarter with only a payment
+  goes without `incomes`; "I had no such income" sends an empty list; an untouched quarter is not sent and later ones never are.
+- **Result** (`ResultPage`): what is left to pay and by when, findings, the steps, the sums of the year, the cells of the form with "Copy"
+  (the engine's own decimal string), how to file and pay, `verify` and `notChecked`. There is no file and the page says so.
+- Everyday words for a kind are `advanceTax.kindHelp.<country>.<code>` until the pack has them; a kind without them shows its name.
+- Texts `i18n/advanceTaxMessages.ts`; tests `test/advanceTaxModel.test.ts`, `test/advanceTax.test.tsx`; browser
+  `packages/e2e/tests/advance-tax.spec.ts`.
 
 ## Help and Contact support (OP08, flag `support.help_center`)
 
@@ -705,7 +726,7 @@ The client decides nothing: `model/returns.ts` `stateOf`/`reasonKey` only look u
 
 - **Frame**: `features/taxpayerFrame` wraps the root navigator (`app/_layout.tsx`). On the web from 1024 px, for a signed-in
   person who is no firm member or portal contact (bootstrap parts), on the taxpayer's pages (`model/taxpayerNav.ts`
-  `framesPath`: Home, my obligations, questions, documents except the camera, details, review, prepared, account, help, history, finish,
+  `framesPath`: Home, my obligations, advance tax, questions, documents except the camera, details, review, prepared, account, help, history, finish,
   data access) it draws the firm workspace's shape: sidebar (`TaxpayerSidebar`, 232: the return's steps in order, account,
   help, sign out at the foot), a top bar (section name, language) and the main landmark. The tree keeps its shape when the
   frame is off, so the navigator never remounts. Copy `i18n/taxpayerFrameMessages.ts` (`taxpayer.nav.*`).

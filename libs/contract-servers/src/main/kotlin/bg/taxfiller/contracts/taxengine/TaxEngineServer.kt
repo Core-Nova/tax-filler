@@ -154,6 +154,15 @@ interface EstimateEndpoint {
     ): EstimateResponse
 }
 
+/** `GET /v1/{country}/{year}/advance-tax/layout` of tax-engine (`getAdvanceTaxLayout`). */
+interface GetAdvanceTaxLayoutEndpoint {
+    @GetMapping("/{country}/{year}/advance-tax/layout")
+    fun getAdvanceTaxLayout(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): AdvanceTaxLayout
+}
+
 /** `GET /v1/{country}/{year}/corporate/layout` of tax-engine (`getCorporateLayout`). */
 interface GetCorporateLayoutEndpoint {
     @GetMapping("/{country}/{year}/corporate/layout")

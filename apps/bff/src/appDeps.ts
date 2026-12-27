@@ -27,6 +27,7 @@ import type { EstimateService } from './services/estimate.js';
 import type { ProductAnalyticsService } from './services/productAnalytics.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
 import type { ObligationsService } from './services/obligations.js';
+import type { AdvanceTaxService } from './services/advanceTax.js';
 import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
@@ -83,6 +84,8 @@ export interface Deps {
   packUi?: PackUiService;
   /** "My obligations" (TX20); when absent the two obligation routes under `/api/v1/jurisdictions` do not exist. */
   obligations?: ObligationsService;
+  /** The quarterly advance tax of a person (TX23); when absent the two advance-tax routes under `/api/v1/jurisdictions` do not exist. */
+  advanceTax?: AdvanceTaxService;
   /** The public legal texts (V08); when absent `/api/v1/legal` does not exist. */
   legal?: LegalService;
   /** Help articles and the person's own support requests (OP08); when absent those routes do not exist. */

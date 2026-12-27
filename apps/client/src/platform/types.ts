@@ -131,6 +131,13 @@ export interface Share {
   share(content: ShareContent): Promise<ShareResult>;
 }
 
+/** Puts a text on the clipboard, only when the person presses a button that says so. */
+export interface Clipboard {
+  readonly available: boolean;
+  /** False when it did not work; never throws. */
+  copy(text: string): Promise<boolean>;
+}
+
 export interface Biometrics {
   readonly available: boolean;
   /** True when the device has the hardware and the user enrolled a finger or face. */
@@ -167,6 +174,7 @@ export interface PlatformAdapters {
   scanner: Scanner;
   files: Files;
   share: Share;
+  clipboard: Clipboard;
   biometrics: Biometrics;
   screenPrivacy: ScreenPrivacy;
   haptics: Haptics;

@@ -15,6 +15,7 @@ import {
 } from '../../../src/clients/helpSupport.js';
 import { HttpJurisdictionsClient } from '../../../src/clients/jurisdictions.js';
 import { HttpObligationsClient } from '../../../src/clients/obligations.js';
+import { HttpAdvanceTaxClient } from '../../../src/clients/advanceTax.js';
 import { HttpPackUiClient } from '../../../src/clients/packUi.js';
 import { defineClientSuite } from './support.js';
 import { BASE, CLIENT, FIRM, OTHER, TOKEN } from './ids.js';
@@ -50,6 +51,30 @@ describe('tax-engine', () => {
     helpers: [],
     cases: [
       { method: 'get', hits: 'GET /v1/{country}/{year}/ui', call: (c) => c.get(TOKEN, 'BG', 2026) },
+    ],
+  });
+  defineClientSuite({
+    name: 'HttpAdvanceTaxClient',
+    contract: 'tax-engine.yaml',
+    make: () => new HttpAdvanceTaxClient(BASE),
+    clientClass: HttpAdvanceTaxClient,
+    helpers: [],
+    cases: [
+      {
+        method: 'layout',
+        hits: 'GET /v1/{country}/{year}/advance-tax/layout',
+        call: (c) => c.layout(TOKEN, { country: 'BG', year: 2026 }),
+      },
+      {
+        method: 'compute',
+        hits: 'POST /v1/{country}/{year}/advance-tax/compute',
+        call: (c) =>
+          c.compute(
+            TOKEN,
+            { country: 'BG', year: 2026 },
+            { quarters: [{ quarter: 1, incomes: [{ kind: '306', amount: '1000.00' }] }] },
+          ),
+      },
     ],
   });
   defineClientSuite({

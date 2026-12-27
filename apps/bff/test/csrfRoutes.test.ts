@@ -93,6 +93,7 @@ beforeAll(async () => {
     },
     finish: unused(),
     obligations: unused(),
+    advanceTax: unused(),
     estimate: unused(),
     analytics: unused(),
     account: unused(),

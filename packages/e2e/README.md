@@ -82,6 +82,15 @@ language checks on both pages. The page's clock is set to 11 January 2027. Needs
 stack turns it on, `scripts/lib/dev-stack-env.mjs`), else the spec skips itself.
 Status: **written, not run end to end**.
 
+## Quarterly advance tax (TX23)
+
+`tests/advance-tax.spec.ts` (both projects): an invented landlord opens the calculator from Home on the quarter whose date comes next, finds
+the kind of income by a plain word, gives the contributions, sees what is owed with its date, the steps and the sums of the year, and copies
+the amount for form 4001; the fourth quarter asks for nothing; the amounts are gone after a reload and never in the browser's storage.
+Accessibility, side scroll and language checks on the form, the income and the result. The page's clock is set to 10 July 2026. Needs
+`portal.advance_tax` on in tax-engine (the dev stack turns it on, `scripts/lib/dev-stack-env.mjs`), else the spec skips itself.
+Status: **written, not run end to end**.
+
 ## Phone and texts (AF21)
 
 `tests/phone-texts.spec.ts` (both projects, local stack only; skips in the cluster): on "Phone and texts" (`/account/phone`, reached with

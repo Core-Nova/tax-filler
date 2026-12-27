@@ -4,6 +4,7 @@ import { useAuth, useI18n } from '../../../providers';
 import { useHome } from '../hooks/useHome';
 import { useHomeFocus } from '../hooks/useHomeFocus';
 import { useReturns } from '../hooks/useReturns';
+import { useAdvanceTaxOnHome } from '../../advanceTax';
 import { useObligationsOn } from '../../obligations';
 import { chooseCase } from '../../questionnaire';
 import { mainAction } from '../model/home';
@@ -18,6 +19,7 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
   const { toggle } = useI18n();
   const router = useRouter();
   const obligations = useObligationsOn();
+  const advanceTax = useAdvanceTaxOnHome();
   const load = useHome(true);
   const returns = useReturns(true);
   const home = load.status === 'ready' ? load.home : null;
@@ -63,6 +65,13 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
         ? {
             onObligations: () => {
               router.push('/obligations');
+            },
+          }
+        : {})}
+      {...(advanceTax
+        ? {
+            onAdvanceTax: () => {
+              router.push('/advance-tax');
             },
           }
         : {})}

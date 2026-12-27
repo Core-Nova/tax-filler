@@ -104,6 +104,8 @@ export interface HomeLinkActions {
   onApproval?: () => void;
   /** Opens "My obligations" (TX20); absent while the flag `portal.obligations` is off. */
   onObligations?: () => void;
+  /** Opens the quarterly advance tax (TX23); absent while it does not concern the person or its flag is off. */
+  onAdvanceTax?: () => void;
 }
 
 /**
@@ -121,7 +123,7 @@ export function HomeLinks({
 }>) {
   const { t } = useI18n();
   const network = useFlag('accountant.network');
-  const { onApproval, onDelegations, onClients, onObligations } = actions;
+  const { onApproval, onDelegations, onClients, onObligations, onAdvanceTax } = actions;
   return (
     <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
       {onObligations ? (
@@ -129,6 +131,13 @@ export function HomeLinks({
           testID="open-obligations"
           label={t('obligations.title')}
           onPress={onObligations}
+        />
+      ) : null}
+      {onAdvanceTax ? (
+        <LinkButton
+          testID="open-advance-tax"
+          label={t('advanceTax.title')}
+          onPress={onAdvanceTax}
         />
       ) : null}
       {network && onApproval ? (

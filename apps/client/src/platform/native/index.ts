@@ -1,6 +1,7 @@
 import type { PlatformAdapters } from '../types';
 import { createNativeBiometrics } from './biometrics';
 import { createNativeCamera } from './camera';
+import { createNativeClipboard } from './clipboard';
 import { createNativeFiles } from './files';
 import { createNativeScanner } from './scanner';
 import { createNativeHaptics } from './haptics';
@@ -17,6 +18,7 @@ export function createNativeAdapters(): PlatformAdapters {
     scanner: createNativeScanner(),
     files: createNativeFiles(),
     share: createNativeShare(),
+    clipboard: createNativeClipboard(),
     biometrics: createNativeBiometrics(),
     screenPrivacy: createNativeScreenPrivacy(),
     haptics: createNativeHaptics(),

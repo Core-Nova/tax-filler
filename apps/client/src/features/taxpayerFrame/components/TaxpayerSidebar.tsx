@@ -5,7 +5,12 @@ import { Tap, Text } from '../../../components/ui';
 import type { MessageKey } from '../../../i18n/messages';
 import { useColors, useI18n } from '../../../providers';
 import { radius, size, space, stroke } from '../../../theme/tokens';
-import { type TaxpayerNavItem, isCurrentNav, navItems } from '../model/taxpayerNav';
+import {
+  type OptionalNav,
+  type TaxpayerNavItem,
+  isCurrentNav,
+  navItems,
+} from '../model/taxpayerNav';
 
 function SidebarItem({
   item,
@@ -75,13 +80,13 @@ function Brand() {
  */
 export function TaxpayerSidebar({
   pathname,
-  obligations = false,
+  optional = {},
   onNavigate,
   onSignOut,
 }: Readonly<{
   pathname: string;
-  /** Whether "My obligations" is offered (TX20). */
-  obligations?: boolean;
+  /** The entries behind a flag that are offered (TX20, TX23). */
+  optional?: OptionalNav;
   onNavigate: (href: string) => void;
   onSignOut: () => void;
 }>) {
@@ -103,7 +108,7 @@ export function TaxpayerSidebar({
     >
       <Brand />
       <View accessibilityRole="list" style={{ gap: space.xs }}>
-        {navItems(obligations).map((item) => (
+        {navItems(optional).map((item) => (
           <View key={item.key} accessibilityRole="listitem">
             <SidebarItem
               item={item}

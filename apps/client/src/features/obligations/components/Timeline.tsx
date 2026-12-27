@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Mark } from '../../../components/Mark';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { localText } from '../../../interview/logic';
@@ -7,7 +8,6 @@ import { useColors, useI18n } from '../../../providers';
 import { space, stroke } from '../../../theme/tokens';
 import type { TimelineEntry, TimelineMonth } from '../model/result';
 import { monthName } from '../model/words';
-import { Mark } from './Hints';
 import { type CardContext, DateWords, ObligationCard } from './ObligationCard';
 
 /** Months shown at first: a self-employed person has dates in every month of the year. */

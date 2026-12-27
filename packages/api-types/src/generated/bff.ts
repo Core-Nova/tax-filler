@@ -554,6 +554,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jurisdictions/{country}/{year}/advance-tax/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the form of a person's quarterly advance tax asks (TX23)
+         * @description tax-engine `GET /v1/{country}/{year}/advance-tax/layout`, called with the caller's own token and passed on unchanged: the
+         *     kinds of income with their statutory expenses, and the quarters with the date of each (`due: null`: no advance tax by law,
+         *     `noAdvance` says why).
+         *
+         *     404 `not_found` while the flag `portal.advance_tax` is off (tax-engine reads it for the caller), `advance_tax_not_defined`
+         *     for a year whose rule pack has none, `jurisdiction_not_found` for a country or year that is not one, or the engine's
+         *     `jurisdiction_not_supported` and `tax_year_not_supported`.
+         */
+        get: operations["getAdvanceTaxLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jurisdictions/{country}/{year}/advance-tax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The advance tax a person owes for the quarters of a year (TX23)
+         * @description tax-engine `POST /v1/{country}/{year}/advance-tax/compute`, called with the caller's own token and passed on unchanged. The
+         *     amounts are personal: they travel in the body only, nothing is stored or logged on the way, no error repeats one, and the
+         *     answer is `Cache-Control: no-store`. No file for the tax authority is made: `form.fileAvailable` is always false.
+         *
+         *     400 `validation_failed`: the body does not have the shape; `advance_tax_input_invalid` and `advance_tax_kind_unknown`: the
+         *     engine refused it. 404 as for the layout.
+         */
+        post: operations["computeAdvanceTax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases": {
         parameters: {
             query?: never;
@@ -5196,6 +5247,164 @@ export interface components {
         OptionalLocalText: components["schemas"]["LocalText"] | null;
         /** @description A decimal amount with 2 places as a string, or null when it is not known */
         OptionalMoney: string | null;
+        /** @description A kind of income (TX23); `expensePercent` are its statutory expenses, `group` the incomes one article taxes together */
+        AdvanceTaxKind: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            group: string;
+            groupName: components["schemas"]["LocalText"];
+            /** @example 25 */
+            expensePercent: string;
+            legalRef: string;
+        };
+        /** @description A quarter and until when its advance tax is declared and paid; `due` is null for a quarter without advance tax by law */
+        AdvanceTaxQuarterDate: {
+            quarter: number;
+            /** @example 2026-Q1 */
+            period: string;
+            due: components["schemas"]["RuleDueDate"] | null;
+        };
+        /** @description What the form of the quarterly advance tax asks (`GET .../advance-tax/layout`, TX23) */
+        AdvanceTaxLayout: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            kinds: components["schemas"]["AdvanceTaxKind"][];
+            quarters: components["schemas"]["AdvanceTaxQuarterDate"][];
+            noAdvance: components["schemas"]["LocalText"];
+        };
+        /** @description Income of one kind received in a quarter (TX23). `kind` is one of the pack's kinds. `payerWithholds`: the payer is an enterprise or self-insured and kept the tax, so it is no part of the person's own advance; `withheld` is what was kept */
+        AdvanceTaxIncome: {
+            kind: string;
+            amount: components["schemas"]["Money"];
+            payerWithholds?: boolean;
+            withheld?: components["schemas"]["Money"] | null;
+            ref?: string | null;
+        };
+        /** @description One quarter: its incomes, the person's own compulsory `contributions` for its months, the advance tax already `paid` for it. An empty `incomes` says there was no income. Left out, the incomes are not known: the quarter is not computed and not in the answer, only `paid` counts in the sums of the year, and `advance_tax.quarter_missing` names it */
+        AdvanceTaxQuarterInput: {
+            quarter: number;
+            incomes?: components["schemas"]["AdvanceTaxIncome"][];
+            contributions?: components["schemas"]["Money"] | null;
+            paid?: components["schemas"]["Money"];
+        };
+        /** @description The quarters of the year so far, each once. No name or identifier: the calculation needs none */
+        AdvanceTaxInput: {
+            quarters: components["schemas"]["AdvanceTaxQuarterInput"][];
+        };
+        /** @description One income less its statutory expenses */
+        AdvanceTaxLine: {
+            kind: string;
+            name: components["schemas"]["LocalText"];
+            group: string;
+            ref: string | null;
+            amount: components["schemas"]["Money"];
+            expensePercent: string;
+            expenses: components["schemas"]["Money"];
+            taxable: components["schemas"]["Money"];
+            payerWithholds: boolean;
+            withheld: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description The tax under one article: `taxable` less `contributions` is `base` */
+        AdvanceTaxGroup: {
+            group: string;
+            name: components["schemas"]["LocalText"];
+            taxable: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            percent: string;
+            tax: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        /** @description Sums of a quarter, or of the year up to it. `base` and `tax` are the person's own; `withheld` is what payers kept */
+        AdvanceTaxSums: {
+            income: components["schemas"]["Money"];
+            expenses: components["schemas"]["Money"];
+            taxable: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            tax: components["schemas"]["Money"];
+            withheld: components["schemas"]["Money"];
+            paid: components["schemas"]["Money"];
+        };
+        /** @description A cell of the form: `part` and `column` of the paper form; `row` is null while the pack does not know its number */
+        AdvanceTaxCell: {
+            key: string;
+            part: string;
+            row: string | null;
+            column: string | null;
+            name: components["schemas"]["LocalText"];
+            value: string;
+            verify: boolean;
+        };
+        /** @description A computed quarter. `toPay` and `overpaid` compare the tax with what was paid for the quarter */
+        AdvanceTaxQuarter: {
+            quarter: number;
+            period: string;
+            /** @enum {string} */
+            status: "OWED" | "NOTHING_OWED" | "NO_ADVANCE_BY_LAW";
+            explanation: components["schemas"]["LocalText"];
+            lines: components["schemas"]["AdvanceTaxLine"][];
+            groups: components["schemas"]["AdvanceTaxGroup"][];
+            sums: components["schemas"]["AdvanceTaxSums"];
+            yearToDate: components["schemas"]["AdvanceTaxSums"];
+            toPay: components["schemas"]["Money"];
+            overpaid: components["schemas"]["Money"];
+            due: components["schemas"]["RuleDueDate"] | null;
+            cells: components["schemas"]["AdvanceTaxCell"][];
+        };
+        /** @description The form the quarters are declared on. `fileAvailable` is always false and `fileNote` says why, for the person to read */
+        AdvanceTaxForm: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            legalRef: string;
+            fileAvailable: boolean;
+            fileNote: components["schemas"]["LocalText"];
+            filingNote: components["schemas"]["LocalText"];
+        };
+        /** @description A person's advance tax by quarter (`POST .../advance-tax/compute`, TX23) */
+        AdvanceTaxResult: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            blocked: boolean;
+            form: components["schemas"]["AdvanceTaxForm"];
+            quarters: components["schemas"]["AdvanceTaxQuarter"][];
+            findings: components["schemas"]["RuleFinding"][];
+            verify: components["schemas"]["RuleNote"][];
+            notChecked: components["schemas"]["RuleNote"][];
+        };
+        /** @description One broken rule of the company tax or the advance tax (TX13, TX23). Says where, never what: `ref` is the caller's id of an entry (or a period), `field` a field of the request. No amount and no name */
+        RuleFinding: {
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            ref: string | null;
+            field: string | null;
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description An unconfirmed rule that was used, or a check that was not made */
+        RuleNote: {
+            key: string;
+            text: components["schemas"]["LocalText"];
+        };
+        /** @description A date of the deadline engine: `due` by the act, `effectiveDue` the working day it ends on (null without a holiday calendar) */
+        RuleDueDate: {
+            ruleKey: string;
+            title: components["schemas"]["LocalText"];
+            period: string;
+            /** Format: date */
+            due: string;
+            /** Format: date */
+            effectiveDue: string | null;
+            legalRef: string;
+        };
         /** @description TX03: a number to show beside a question or an obligation */
         ObligationAmountHint: {
             key: string;
@@ -5327,6 +5536,8 @@ export interface components {
                 title: components["schemas"]["LocalText"];
                 /** @description The product has this document type (`documents.yaml`) */
                 known: boolean;
+                /** @description False: an open question decides whether it is needed. Documents the answers rule out are not listed */
+                certain?: boolean;
             }[];
             amounts: components["schemas"]["ObligationAmountHint"][];
             penalty?: components["schemas"]["PersonObligationPenalty"] | null;
@@ -7603,6 +7814,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonObligations"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_open`: the pack is not open for this person */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    getAdvanceTaxLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                country: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds of income and the quarters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceTaxLayout"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_open`: the pack is not open for this person */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    computeAdvanceTax: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                country: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "quarters": [
+                 *         {
+                 *           "quarter": 1,
+                 *           "incomes": [
+                 *             {
+                 *               "kind": "306",
+                 *               "amount": "3000.00"
+                 *             }
+                 *           ],
+                 *           "contributions": "600.00"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["AdvanceTaxInput"];
+            };
+        };
+        responses: {
+            /** @description The computed quarters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceTaxResult"];
                 };
             };
             400: components["responses"]["Problem"];

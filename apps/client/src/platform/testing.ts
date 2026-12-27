@@ -1,6 +1,7 @@
 import type {
   Biometrics,
   Camera,
+  Clipboard,
   Files,
   Haptics,
   LiveEvents,
@@ -22,6 +23,8 @@ export interface FakePlatform extends PlatformAdapters {
   calls: string[];
   stored: Map<string, string>;
   shared: ShareContent[];
+  /** The texts put on the clipboard. */
+  copied: string[];
   /** The listeners opened on the live source, with the address each was opened on. */
   live: { url: string; handlers: LiveHandlers; closed: boolean }[];
   /** Listeners of notification taps; call each with a link to simulate a tap. */
@@ -39,6 +42,8 @@ export interface FakePlatform extends PlatformAdapters {
     /** What `isEnrolled` says (default true). */
     biometricEnrolled: boolean;
     shareResult: ShareResult;
+    /** What `clipboard.copy` answers (default true). */
+    copyWorks: boolean;
     pushPermission: PushPermission;
     pushToken: string | null;
     initialLink: string | null;
@@ -104,6 +109,7 @@ export function createFakePlatform(): FakePlatform {
   const calls: string[] = [];
   const stored = new Map<string, string>();
   const shared: ShareContent[] = [];
+  const copied: string[] = [];
   const live: FakePlatform['live'] = [];
   const pushListeners: FakePlatform['pushListeners'] = [];
   const next: FakePlatform['next'] = {
@@ -115,6 +121,7 @@ export function createFakePlatform(): FakePlatform {
     biometricOk: true,
     biometricEnrolled: true,
     shareResult: 'shared',
+    copyWorks: true,
     pushPermission: 'granted',
     pushToken: 'ExponentPushToken[test]',
     initialLink: null,
@@ -148,6 +155,13 @@ export function createFakePlatform(): FakePlatform {
     share: (content) => {
       shared.push(content);
       return Promise.resolve(next.shareResult);
+    },
+  };
+  const clipboard: Clipboard = {
+    available: true,
+    copy: (text) => {
+      if (next.copyWorks) copied.push(text);
+      return Promise.resolve(next.copyWorks);
     },
   };
   const biometrics: Biometrics = {
@@ -186,6 +200,7 @@ export function createFakePlatform(): FakePlatform {
     scanner,
     files,
     share,
+    clipboard,
     biometrics,
     screenPrivacy,
     haptics,
@@ -195,6 +210,7 @@ export function createFakePlatform(): FakePlatform {
     calls,
     stored,
     shared,
+    copied,
     live,
     next,
   };

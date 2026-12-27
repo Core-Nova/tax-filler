@@ -23,10 +23,13 @@ data class AdvanceTaxIncome(
     override fun toString(): String = "AdvanceTaxIncome(kind=$kind)"
 }
 
-/** One quarter: its incomes, the person's own compulsory [contributions] for its months, the advance tax already [paid] for it. */
+/**
+ * One quarter: its incomes, the person's own compulsory [contributions] for its months, the advance tax already [paid] for it. An empty
+ * list says that there was no income; [incomes] left out says that they are not known, and then only [paid] counts, in the sums of the year.
+ */
 data class AdvanceTaxQuarterInput(
     val quarter: Int,
-    val incomes: List<AdvanceTaxIncome> = emptyList(),
+    val incomes: List<AdvanceTaxIncome>? = null,
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val contributions: BigDecimal? = null,
@@ -40,6 +43,13 @@ data class AdvanceTaxQuarterInput(
 /** The quarters of the year so far, each once. No name or identifier: the calculation needs none. */
 data class AdvanceTaxInput(
     val quarters: List<AdvanceTaxQuarterInput>,
+)
+
+/** A quarter of the year for the form: [due] is null for a quarter without advance tax by law. */
+data class AdvanceTaxQuarterDate(
+    val quarter: Int,
+    val period: String,
+    val due: RuleDueDate?,
 )
 
 /** Whether a quarter brings advance tax: owed, nothing owed, or a quarter without advance tax by law. */

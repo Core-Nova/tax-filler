@@ -115,6 +115,7 @@ export const NO_PERMISSION = {
   'tax-engine POST /v1/{}/{}/corporate/advances/compute': STATELESS,
   'tax-engine POST /v1/{}/{}/corporate/withholding/compute': STATELESS,
   'tax-engine POST /v1/{}/{}/corporate/size/compute': STATELESS,
+  'tax-engine GET /v1/{}/{}/advance-tax/layout': RULE_PACK,
   'tax-engine POST /v1/{}/{}/advance-tax/compute': STATELESS,
   // AF58: also a person's route (@DecidedInService document.read, decided and recorded in RequiredDocumentsService)
   'filing-service GET /v1/cases/{}/documents/required':

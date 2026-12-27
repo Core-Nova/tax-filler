@@ -535,6 +535,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/jurisdictions/{country}/{year}/ui` | none (rule pack data (texts); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/jurisdictions/{country}/{year}/obligation-questions` | none (rule pack data (questions); no user data. A session is needed, no permission) | not compared |
 | POST | `/api/v1/jurisdictions/{country}/{year}/obligations` | none (stateless computation on the request body; nothing is stored or read. A session is needed, no permission) | not compared |
+| GET | `/api/v1/jurisdictions/{country}/{year}/advance-tax/layout` | none (rule pack data (kinds of income, dates); no user data. A session is needed, no permission) | not compared |
+| POST | `/api/v1/jurisdictions/{country}/{year}/advance-tax` | none (stateless computation on the request body; nothing is stored or read. A session is needed, no permission) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |
@@ -1349,6 +1351,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{country}/{year}/corporate/advances/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/corporate/withholding/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/corporate/size/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/advance-tax/layout` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/advance-tax/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/payment` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |

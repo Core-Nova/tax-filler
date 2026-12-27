@@ -9,8 +9,11 @@ import { SignOutAction } from '../src/components/SignOutAction';
 import { ConfirmDialog, DangerAction } from '../src/components/ConfirmDialog';
 import { DocumentTile } from '../src/components/DocumentTile';
 import { FixItCard } from '../src/components/FixItCard';
+import { Mark } from '../src/components/Mark';
+import { PageState } from '../src/components/PageState';
 import { RememberedNote } from '../src/components/RememberedNote';
 import { RepeaterTile } from '../src/components/RepeaterTile';
+import { Section } from '../src/components/Section';
 import { ShortcutsDialog } from '../src/components/ShortcutsHost';
 import { SkipToMain } from '../src/components/SkipToMain';
 import { SummaryCard } from '../src/components/SummaryCard';
@@ -42,6 +45,20 @@ const MINIMAL: Record<string, () => ReactElement> = {
     <DocumentTile title="Справка" state="needed" stateLabel="нужна" actionable onPress={noop} />
   ),
   FixItCard: () => <FixItCard title="ЕГН" reason="липсва" openLabel="Отвори" onPress={noop} />,
+  Mark: () => <Mark label="Провери" tone="warning" />,
+  PageState: () => (
+    <PageState
+      name="page"
+      status="error"
+      texts={{ unavailable: 'Няма', offline: 'Няма връзка', failed: 'Не се зареди' }}
+      onRetry={noop}
+    />
+  ),
+  Section: () => (
+    <Section testID="part" title="Част">
+      <Text>Текст</Text>
+    </Section>
+  ),
   RepeaterTile: () => (
     <RepeaterTile
       tile={{ key: 'employer-1', state: 'done' } as unknown as Tile}

@@ -8,7 +8,8 @@ import type {
 } from '@taxfiller/api-types';
 import { formatDate, weekdayName } from '../../../i18n/dates';
 import type { Language } from '../../../i18n/messages';
-import { currencyLabel, formatDecimal, localText } from '../../../interview/logic';
+import { moneyWords } from '../../../i18n/money';
+import { formatDecimal, localText } from '../../../interview/logic';
 import type { ProfileAnswer } from './profile';
 import { isMoved } from './result';
 
@@ -56,10 +57,6 @@ function periodName(period: string, lang: Language, copyOf: CopyOf): string | un
 export function periodWords(date: ObligationDate, lang: Language, copyOf: CopyOf): string | null {
   const period = date.period ? periodName(date.period, lang, copyOf) : undefined;
   return period ? copyOf('obligations.for', { period }) : null;
-}
-
-function moneyWords(amount: string, currency: string, lang: Language): string {
-  return `${formatDecimal(amount, lang)}\u00a0${currencyLabel(currency)}`; // the amount and its sign stay on one line
 }
 
 /** An amount of the pack: a percentage, or money in the currency it names. */

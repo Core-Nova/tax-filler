@@ -44,6 +44,7 @@ import { registerLegalRoutes } from './routes/legal.js';
 import { registerMetricsRoute } from './routes/metrics.js';
 import { registerAccountNotificationRoutes } from './routes/notificationRoutes.js';
 import { registerObligationRoutes } from './routes/obligations.js';
+import { registerAdvanceTaxRoutes } from './routes/advanceTax.js';
 import { registerPasswordResetRoutes } from './routes/passwordReset.js';
 import { registerPortalRoutes } from './routes/portal.js';
 import { registerPublicBrandingRoute } from './routes/portalBranding.js';
@@ -156,6 +157,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.obligations) registerObligationRoutes(app, deps.obligations);
+  if (deps.advanceTax) registerAdvanceTaxRoutes(app, deps.advanceTax);
   if (deps.estimate) registerEstimateRoutes(app, deps.estimate);
   if (deps.analytics) registerAnalyticsRoutes(app, deps.analytics);
   if (deps.legal) registerLegalRoutes(app, deps.legal);

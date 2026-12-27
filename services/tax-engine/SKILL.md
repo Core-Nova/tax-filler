@@ -415,6 +415,10 @@ by kind with statutory expenses, contributions, tax, what is left to pay, the da
 4001 as data and the sums of the year.
 
 - **Each quarter is computed on its own** (ЗДДФЛ чл. 43, ал. 1 and 3); `yearToDate` only adds the quarters up. The fourth has none.
+- `GET /v1/{country}/{year}/advance-tax/layout` (same flag) has what a form asks: the kinds with name, group and statutory expenses, the four
+  quarters with their date (null for the fourth) and the sentence why it has none.
+- A quarter sent without `incomes` is one whose incomes are not known: it is not computed, its `paid` counts in the year and
+  `advance_tax.quarter_missing` names it. An empty list says that there were none.
 - Income a payer withheld from is listed and not taxed again. Sole traders and farmers taxed like them follow `corporate/advances`.
 - Not asked and not applied: the higher limit for people with reduced working capacity (health data) and the reliefs for children.
 - 400 `advance_tax_input_invalid`, `advance_tax_kind_unknown`; 404 `advance_tax_not_defined`. Tests: `engine/advancetax/*`,

@@ -43,6 +43,7 @@ const serviceCatalogue = keyFactory('serviceCatalogue');
 const registrationTypes = keyFactory('registrationTypes');
 const help = keyFactory('help');
 const obligations = keyFactory('obligations');
+const advanceTax = keyFactory('advanceTax');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -158,6 +159,16 @@ export const queryKeys = {
     answers: (country: string, year: number) => obligations.of('answers', country, year),
     result: (country: string, year: number, request: unknown) =>
       obligations.of('result', country, year, request),
+  },
+  /** The quarterly advance tax (TX23): what the form asks, what the person typed (in memory only) and the result. */
+  advanceTax: {
+    all: advanceTax.all,
+    layout: (country: string, year: number) => advanceTax.of('layout', country, year),
+    draft: (country: string, year: number) => advanceTax.of('draft', country, year),
+    result: (country: string, year: number, request: unknown) =>
+      advanceTax.of('result', country, year, request),
+    /** Whether something in this session said that the tax concerns the person. */
+    applies: () => advanceTax.of('applies'),
   },
   accountantWorkspace: {
     all: accountantWorkspace.all,

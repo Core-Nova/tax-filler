@@ -14,6 +14,7 @@ import { healthConsentMessages } from './healthConsentMessages';
 import { legalMessages } from './legalMessages';
 import { helpMessages } from './helpMessages';
 import { obligationMessages } from './obligationMessages';
+import { advanceTaxMessages } from './advanceTaxMessages';
 import { delegationMessages } from './delegationMessages';
 import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
@@ -315,6 +316,7 @@ const core = {
     ...legalMessages.bg,
     ...helpMessages.bg,
     ...obligationMessages.bg,
+    ...advanceTaxMessages.bg,
     ...accountantProfileMessages.bg,
     ...delegationMessages.bg,
     ...documentRequestMessages.bg,
@@ -608,6 +610,7 @@ const core = {
     ...legalMessages.en,
     ...helpMessages.en,
     ...obligationMessages.en,
+    ...advanceTaxMessages.en,
     ...accountantProfileMessages.en,
     ...delegationMessages.en,
     ...documentRequestMessages.en,

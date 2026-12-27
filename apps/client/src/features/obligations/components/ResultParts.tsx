@@ -1,36 +1,14 @@
 import type { PersonObligation, PersonObligations } from '@taxfiller/api-types';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Section } from '../../../components/Section';
 import { Card, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
-import { space } from '../../../theme/tokens';
 import type { PackRef } from '../api/obligationQueries';
 import { useStartReturn } from '../hooks/useStartReturn';
 import { type TimelineEntry, canStartReturn, requiredReturn } from '../model/result';
 import { type CardContext, DateWords, ObligationCard } from './ObligationCard';
-
-/** A titled part of the result with one line about it; the title is a second-level heading. */
-export function Section({
-  title,
-  intro,
-  children,
-  testID,
-}: Readonly<{ title: string; intro?: string; children: React.ReactNode; testID: string }>) {
-  const colors = useColors();
-  return (
-    <View testID={testID} style={{ gap: space.md }}>
-      <View style={{ gap: space.xs }}>
-        <Text variant="title" accessibilityRole="header" aria-level={2}>
-          {title}
-        </Text>
-        {intro ? <Text color={colors.textSecondary}>{intro}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
 
 /** The first line of the result: what comes next and when, and whether the list is complete. */
 export function NextCard({

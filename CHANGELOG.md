@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 - Double-entry books of a client company in accounting-service: chart of accounts, journal, posting proposals from VAT, payroll,
   bank and depreciation, bank matching, fixed assets, trial balance, ledgers, open items, month and year close (TX24, flag
   `firm.bookkeeping`; no screens yet).
+- Quarterly advance tax of a person: what is owed for a quarter and by when, how it was computed and the amounts to copy into form 4001;
+  nothing is saved (TX23, flag `portal.advance_tax`).
 - Data export across services and an account and privacy screen (M13, M14).
 
 ### Changed

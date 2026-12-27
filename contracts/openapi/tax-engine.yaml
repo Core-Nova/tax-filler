@@ -718,6 +718,27 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/CorporateNotFound' }
         '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/advance-tax/layout:
+    get:
+      tags: [advance-tax]
+      operationId: getAdvanceTaxLayout
+      summary: What the form of the quarterly advance tax asks, for the screens (TX23)
+      description: |
+        The kinds of income of the pack's `advance-tax.yaml` with their statutory expenses, and the four quarters with the date of each.
+        A quarter without advance tax by law has `due: null`; `noAdvance` says why. Behind flag `portal.advance_tax` for the caller
+        (404 `not_found` while off); 404 `advance_tax_not_defined` for a pack without the file.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvanceTaxLayout' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/AdvanceTaxNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/advance-tax/compute:
     post:
       tags: [advance-tax]
@@ -4046,6 +4067,42 @@ components:
         due: { type: string, format: date }
         effectiveDue: { type: [string, 'null'], format: date }
         legalRef: { type: string }
+    AdvanceTaxKind:
+      type: object
+      description: 'A kind of income (TX23); `expensePercent` are its statutory expenses, `group` the incomes one article taxes together'
+      required: [code, name, group, groupName, expensePercent, legalRef]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        group: { type: string }
+        groupName: { $ref: '#/components/schemas/LocalText' }
+        expensePercent: { type: string, examples: ['25'] }
+        legalRef: { type: string }
+    AdvanceTaxQuarterDate:
+      type: object
+      description: 'A quarter and until when its advance tax is declared and paid; `due` is null for a quarter without advance tax by law'
+      required: [quarter, period, due]
+      properties:
+        quarter: { type: integer }
+        period: { type: string, examples: ['2026-Q1'] }
+        due:
+          oneOf: [{ $ref: '#/components/schemas/RuleDueDate' }, { type: 'null' }]
+    AdvanceTaxLayout:
+      type: object
+      description: 'What the form of the quarterly advance tax asks (`GET .../advance-tax/layout`, TX23)'
+      required: [taxYear, currency, packVersion, packChecksum, kinds, quarters, noAdvance]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        kinds:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxKind' }
+        quarters:
+          type: array
+          items: { $ref: '#/components/schemas/AdvanceTaxQuarterDate' }
+        noAdvance: { $ref: '#/components/schemas/LocalText' }
     AdvanceTaxIncome:
       type: object
       description: 'Income of one kind received in a quarter (TX23). `kind` is one of the pack''s kinds. `payerWithholds`: the payer is an enterprise or self-insured and kept the tax, so it is no part of the person''s own advance; `withheld` is what was kept'
@@ -4059,7 +4116,7 @@ components:
         ref: { type: [string, 'null'] }
     AdvanceTaxQuarterInput:
       type: object
-      description: 'One quarter: its incomes, the person''s own compulsory `contributions` for its months, the advance tax already `paid` for it'
+      description: 'One quarter: its incomes, the person''s own compulsory `contributions` for its months, the advance tax already `paid` for it. An empty `incomes` says there was no income. Left out, the incomes are not known: the quarter is not computed and not in the answer, only `paid` counts in the sums of the year, and `advance_tax.quarter_missing` names it'
       required: [quarter]
       properties:
         quarter: { type: integer }

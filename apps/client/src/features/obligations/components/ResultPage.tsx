@@ -1,10 +1,17 @@
 import type { ObligationQuestion, PersonObligations } from '@taxfiller/api-types';
 import { View } from 'react-native';
 import { useContentWidth } from '../../../components/contentWidth';
+import { Section } from '../../../components/Section';
 import { LinkButton, Screen, Text } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { useColors } from '../../../providers';
 import { breakpoints, size, space } from '../../../theme/tokens';
+import {
+  ADVANCE_TAX_OBLIGATION,
+  useAdvanceTaxOn,
+  useOpenAdvanceTax,
+  useRememberAdvanceTax,
+} from '../../advanceTax';
 import type { PackRef } from '../api/obligationQueries';
 import { useObligations } from '../hooks/useObligations';
 import type { Profile } from '../hooks/useProfile';
@@ -12,7 +19,7 @@ import { arrangeResult } from '../model/result';
 import { AnswerList } from './AnswerList';
 import type { CardContext } from './ObligationCard';
 import { PageStateView } from './PageStateView';
-import { AnnualCard, CardSection, HintList, NextCard, Section, UndecidedList } from './ResultParts';
+import { AnnualCard, CardSection, HintList, NextCard, UndecidedList } from './ResultParts';
 import { Timeline } from './Timeline';
 
 interface ResultPageProps {
@@ -33,10 +40,20 @@ function ResultBody({
   const copyOf = useCopy();
   const wide = useContentWidth() >= breakpoints.desktop;
   const parts = arrangeResult(result);
+  const advanceTax = useAdvanceTaxOn();
+  const openAdvanceTax = useOpenAdvanceTax();
+  useRememberAdvanceTax(result.obligations.some((o) => o.key === ADVANCE_TAX_OBLIGATION));
   const context: CardContext = {
     currency: result.currency,
     questions,
     onQuestion: profile.openQuestion,
+    ...(advanceTax
+      ? {
+          onAdvanceTax: (quarter?: number) => {
+            openAdvanceTax(pack, quarter);
+          },
+        }
+      : {}),
   };
   const annual = <AnnualCard result={result} pack={pack} />;
   const main = (

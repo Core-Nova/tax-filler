@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAuth } from '../../../providers';
 import { type PackRef, obligationsQuery } from '../api/obligationQueries';
-import { type ReadFailure, readFailure } from './readFailure';
+import { type ReadFailure, readFailure } from '../../../api/query/readFailure';
 import { type ProfileAnswers, answersToSend } from '../model/profile';
 
 type ObligationsState =

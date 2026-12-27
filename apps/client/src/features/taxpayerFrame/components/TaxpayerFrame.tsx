@@ -11,7 +11,8 @@ import type { MessageKey } from '../../../i18n/messages';
 import { toHref } from '../../../platform';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { size, space, stroke } from '../../../theme/tokens';
-import { isCurrentNav, navItems, showsTaxpayerFrame } from '../model/taxpayerNav';
+import { type OptionalNav, isCurrentNav, navItems, showsTaxpayerFrame } from '../model/taxpayerNav';
+import { useAdvanceTaxOn } from '../../advanceTax';
 import { useObligationsOn } from '../../obligations';
 import { TaxpayerSidebar } from './TaxpayerSidebar';
 
@@ -25,7 +26,9 @@ function useElsewhere(): boolean {
 function TopBar({ pathname }: Readonly<{ pathname: string }>) {
   const colors = useColors();
   const { t, toggle } = useI18n();
-  const current = navItems(true).find((i) => isCurrentNav(pathname, i.href));
+  const current = navItems({ obligations: true, advanceTax: true }).find((i) =>
+    isCurrentNav(pathname, i.href),
+  );
   return (
     <View
       testID="taxpayer-top-bar"
@@ -56,8 +59,8 @@ const MAIN_PROPS = { nativeID: MAIN_ID, role: 'main', tabIndex: -1 } as const;
 export interface TaxpayerFrameViewProps {
   framed: boolean;
   pathname: string;
-  /** Whether "My obligations" is offered (TX20). */
-  obligations?: boolean;
+  /** The sidebar entries behind a flag that are offered (TX20, TX23). */
+  optional?: OptionalNav;
   onNavigate: (href: string) => void;
   onSignOut: () => void;
   children: ReactNode;
@@ -71,7 +74,7 @@ export interface TaxpayerFrameViewProps {
 export function TaxpayerFrameView({
   framed,
   pathname,
-  obligations = false,
+  optional = {},
   onNavigate,
   onSignOut,
   children,
@@ -82,7 +85,7 @@ export function TaxpayerFrameView({
       {framed ? (
         <TaxpayerSidebar
           pathname={pathname}
-          obligations={obligations}
+          optional={optional}
           onNavigate={onNavigate}
           onSignOut={onSignOut}
         />
@@ -111,13 +114,14 @@ export function TaxpayerFrame({ children }: Readonly<{ children: ReactNode }>) {
   const { state, signOut } = useAuth();
   const elsewhere = useElsewhere();
   const obligations = useObligationsOn();
+  const advanceTax = useAdvanceTaxOn();
   const signedIn = state.status === 'signedIn';
   const framed = showsTaxpayerFrame({ width, os: Platform.OS, pathname, signedIn, elsewhere });
   return (
     <TaxpayerFrameView
       framed={framed}
       pathname={pathname}
-      obligations={obligations}
+      optional={{ obligations, advanceTax }}
       onNavigate={(href) => {
         router.navigate(toHref(href));
       }}

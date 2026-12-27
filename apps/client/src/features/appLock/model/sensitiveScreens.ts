@@ -9,6 +9,7 @@ export const SENSITIVE_SEGMENTS = [
   '', // home: cases and tax years
   'account', // personal data, sessions, consents
   'accountant',
+  'advance-tax', // the incomes and the tax typed in the calculator
   'approval',
   'approve',
   'calendar',

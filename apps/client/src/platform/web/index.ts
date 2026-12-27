@@ -1,6 +1,7 @@
 import type { PlatformAdapters } from '../types';
 import { createWebBiometrics } from './biometrics';
 import { createWebCamera } from './camera';
+import { createWebClipboard } from './clipboard';
 import { createWebFiles } from './files';
 import { createWebScanner } from './scanner';
 import { createWebHaptics } from './haptics';
@@ -17,6 +18,7 @@ export function createWebAdapters(): PlatformAdapters {
     scanner: createWebScanner(),
     files: createWebFiles(),
     share: createWebShare(),
+    clipboard: createWebClipboard(),
     biometrics: createWebBiometrics(),
     screenPrivacy: createWebScreenPrivacy(),
     haptics: createWebHaptics(),

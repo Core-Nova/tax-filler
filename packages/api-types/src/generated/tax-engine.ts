@@ -532,6 +532,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/advance-tax/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the form of the quarterly advance tax asks, for the screens (TX23)
+         * @description The kinds of income of the pack's `advance-tax.yaml` with their statutory expenses, and the four quarters with the date of each.
+         *     A quarter without advance tax by law has `due: null`; `noAdvance` says why. Behind flag `portal.advance_tax` for the caller
+         *     (404 `not_found` while off); 404 `advance_tax_not_defined` for a pack without the file.
+         */
+        get: operations["getAdvanceTaxLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{country}/{year}/advance-tax/compute": {
         parameters: {
             query?: never;
@@ -3480,6 +3502,33 @@ export interface components {
             effectiveDue: string | null;
             legalRef: string;
         };
+        /** @description A kind of income (TX23); `expensePercent` are its statutory expenses, `group` the incomes one article taxes together */
+        AdvanceTaxKind: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            group: string;
+            groupName: components["schemas"]["LocalText"];
+            /** @example 25 */
+            expensePercent: string;
+            legalRef: string;
+        };
+        /** @description A quarter and until when its advance tax is declared and paid; `due` is null for a quarter without advance tax by law */
+        AdvanceTaxQuarterDate: {
+            quarter: number;
+            /** @example 2026-Q1 */
+            period: string;
+            due: components["schemas"]["RuleDueDate"] | null;
+        };
+        /** @description What the form of the quarterly advance tax asks (`GET .../advance-tax/layout`, TX23) */
+        AdvanceTaxLayout: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            kinds: components["schemas"]["AdvanceTaxKind"][];
+            quarters: components["schemas"]["AdvanceTaxQuarterDate"][];
+            noAdvance: components["schemas"]["LocalText"];
+        };
         /** @description Income of one kind received in a quarter (TX23). `kind` is one of the pack's kinds. `payerWithholds`: the payer is an enterprise or self-insured and kept the tax, so it is no part of the person's own advance; `withheld` is what was kept */
         AdvanceTaxIncome: {
             kind: string;
@@ -3488,7 +3537,7 @@ export interface components {
             withheld?: components["schemas"]["Money"] | null;
             ref?: string | null;
         };
-        /** @description One quarter: its incomes, the person's own compulsory `contributions` for its months, the advance tax already `paid` for it */
+        /** @description One quarter: its incomes, the person's own compulsory `contributions` for its months, the advance tax already `paid` for it. An empty `incomes` says there was no income. Left out, the incomes are not known: the quarter is not computed and not in the answer, only `paid` counts in the sums of the year, and `advance_tax.quarter_missing` names it */
         AdvanceTaxQuarterInput: {
             quarter: number;
             incomes?: components["schemas"]["AdvanceTaxIncome"][];
@@ -4918,6 +4967,34 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["CorporateNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    getAdvanceTaxLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvanceTaxLayout"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["AdvanceTaxNotFound"];
             409: components["responses"]["NotOpen"];
         };
     };

@@ -1,10 +1,11 @@
 import type { ObligationAmountHint } from '@taxfiller/api-types';
 import { View } from 'react-native';
+import { Mark } from '../../../components/Mark';
 import { Text } from '../../../components/ui';
 import { useCopy } from '../../../i18n/useCopy';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
-import { radius, space } from '../../../theme/tokens';
+import { space } from '../../../theme/tokens';
 import { amountWords } from '../model/words';
 
 /** "Check with an accountant": something in this entry was not checked against the primary source. */
@@ -12,31 +13,6 @@ export function CheckMark({ testID }: Readonly<{ testID?: string }>) {
   const copyOf = useCopy();
   return (
     <Mark label={copyOf('obligations.check')} tone="warning" {...(testID ? { testID } : {})} />
-  );
-}
-
-export function Mark({
-  label,
-  tone,
-  testID,
-}: Readonly<{ label: string; tone: 'warning' | 'quiet'; testID?: string }>) {
-  const colors = useColors();
-  const warning = tone === 'warning';
-  return (
-    <View
-      {...(testID ? { testID } : {})}
-      style={{
-        alignSelf: 'flex-start',
-        paddingHorizontal: space.sm,
-        paddingVertical: space.xs,
-        borderRadius: radius.pill,
-        backgroundColor: warning ? colors.goodNewsTint : colors.surfaceMuted,
-      }}
-    >
-      <Text variant="caption" color={warning ? colors.warning : colors.textSecondary}>
-        {label}
-      </Text>
-    </View>
   );
 }
 

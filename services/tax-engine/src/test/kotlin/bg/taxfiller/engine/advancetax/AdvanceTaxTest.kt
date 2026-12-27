@@ -94,6 +94,22 @@ class AdvanceTaxTest {
         "${due?.due} ${due?.effectiveDue}" shouldBe "2026-10-31 2026-11-02"
     }
 
+    @Test
+    fun `a quarter without its incomes counts only in what was paid and is named as missing`() {
+        val input =
+            AdvanceTaxInput(
+                listOf(
+                    AdvanceTaxQuarterInput(1, paid = BigDecimal("50.00")),
+                    AdvanceTaxQuarterInput(2, emptyList(), contributions = BigDecimal("10.00")),
+                    AdvanceTaxQuarterInput(3, listOf(AdvanceTaxIncome("306", BigDecimal("100.00"))), contributions = BigDecimal("0.00")),
+                ),
+            )
+        val computed = calculator.compute(input)
+        computed.quarters.map { it.quarter } shouldBe listOf(2, 3)
+        "${computed.quarters.last().yearToDate.paid}" shouldBe "50.00"
+        computed.findings.map { "${it.code} ${it.ref}" } shouldBe listOf("advance_tax.quarter_missing 2026-Q1")
+    }
+
     private val quarters =
         arbitrary {
             AdvanceTaxQuarterInput(

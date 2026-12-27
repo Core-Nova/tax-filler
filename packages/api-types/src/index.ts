@@ -67,6 +67,20 @@ export type PersonObligations = Schemas['PersonObligations'];
 export type PersonObligation = Schemas['PersonObligation'];
 export type PersonObligationPenalty = Schemas['PersonObligationPenalty'];
 export type ObligationDate = Schemas['ObligationDate'];
+/** The quarterly advance tax of a person (TX23): what the form asks, what is sent and what comes back. */
+export type AdvanceTaxLayout = Schemas['AdvanceTaxLayout'];
+export type AdvanceTaxKind = Schemas['AdvanceTaxKind'];
+export type AdvanceTaxInput = Schemas['AdvanceTaxInput'];
+export type AdvanceTaxQuarterInput = Schemas['AdvanceTaxQuarterInput'];
+export type AdvanceTaxResult = Schemas['AdvanceTaxResult'];
+export type AdvanceTaxQuarter = Schemas['AdvanceTaxQuarter'];
+export type AdvanceTaxLine = Schemas['AdvanceTaxLine'];
+export type AdvanceTaxGroup = Schemas['AdvanceTaxGroup'];
+export type AdvanceTaxCell = Schemas['AdvanceTaxCell'];
+export type AdvanceTaxSums = Schemas['AdvanceTaxSums'];
+export type RuleFinding = Schemas['RuleFinding'];
+export type RuleDueDate = Schemas['RuleDueDate'];
+export type RuleNote = Schemas['RuleNote'];
 export type SavedOutcome = Schemas['SavedOutcome'];
 /** Document requests of the accountant network (N12). */
 export type DocumentRequest = Schemas['DocumentRequest'];

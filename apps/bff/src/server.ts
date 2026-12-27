@@ -39,6 +39,7 @@ import { HttpLegalClient } from './clients/legal.js';
 import { LegalService } from './services/legal.js';
 import { HttpJurisdictionsClient } from './clients/jurisdictions.js';
 import { HttpObligationsClient } from './clients/obligations.js';
+import { HttpAdvanceTaxClient } from './clients/advanceTax.js';
 import { HttpPackUiClient } from './clients/packUi.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpCorrectionsClient } from './clients/corrections.js';
@@ -76,6 +77,7 @@ import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { JurisdictionsService } from './services/jurisdictions.js';
 import { ObligationsService } from './services/obligations.js';
+import { AdvanceTaxService } from './services/advanceTax.js';
 import { PackUiService } from './services/packUi.js';
 import { ApprovalService } from './services/approval.js';
 import { CaseHistoryService } from './services/caseHistory.js';
@@ -376,6 +378,7 @@ const app = await buildApp({
   ),
   packUi: new PackUiService(new HttpPackUiClient(config.TAX_ENGINE_URL)),
   obligations: new ObligationsService(new HttpObligationsClient(config.TAX_ENGINE_URL)),
+  advanceTax: new AdvanceTaxService(new HttpAdvanceTaxClient(config.TAX_ENGINE_URL)),
   legal: new LegalService(new HttpLegalClient(config.IDENTITY_INTERNAL_URL)),
   helpSupport: new HelpSupportService(new HttpHelpSupportClient(config.ADMIN_URL)),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {

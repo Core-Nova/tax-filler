@@ -7,6 +7,7 @@ import bg.taxfiller.engine.model.AdvanceTaxIncome
 import bg.taxfiller.engine.model.AdvanceTaxInput
 import bg.taxfiller.engine.model.AdvanceTaxLine
 import bg.taxfiller.engine.model.AdvanceTaxQuarter
+import bg.taxfiller.engine.model.AdvanceTaxQuarterDate
 import bg.taxfiller.engine.model.AdvanceTaxQuarterInput
 import bg.taxfiller.engine.model.AdvanceTaxStatus
 import bg.taxfiller.engine.model.AdvanceTaxSums
@@ -30,22 +31,37 @@ class AdvanceTaxCalculator(
     /** One date for each quarter with advance tax: a quarter the deadline rule does not have (the fourth) has none. */
     private val due: Map<String, RuleDueDate> = dates.of(main.deadline).associateBy { it.period }
 
+    /** The four quarters with the date of each, for the form. */
+    fun quarterDates(): List<AdvanceTaxQuarterDate> = QUARTERS.map { AdvanceTaxQuarterDate(it, periodOf(it), due[periodOf(it)]) }
+
+    /** A quarter whose incomes are not known (`incomes` left out) is not computed: what was paid for it still counts in the year. */
     fun compute(input: AdvanceTaxInput): AdvanceTaxComputed {
-        val inputs = input.quarters.sortedBy { it.quarter }
         var soFar = AdvanceTaxSums.NONE
-        val quarters =
-            inputs.map { q ->
-                quarter(q, soFar).also { soFar = it.yearToDate }
+        val known = mutableListOf<AdvanceTaxQuarterInput>()
+        val quarters = mutableListOf<AdvanceTaxQuarter>()
+        input.quarters.sortedBy { it.quarter }.forEach { q ->
+            val incomes = q.incomes
+            if (incomes == null) {
+                soFar += AdvanceTaxSums.NONE.copy(paid = q.paid)
+            } else {
+                val computed = quarter(q, incomes, soFar)
+                soFar = computed.yearToDate
+                known += q
+                quarters += computed
             }
-        return AdvanceTaxComputed(quarters, findings(inputs, quarters), topics(quarters))
+        }
+        return AdvanceTaxComputed(quarters, findings(known, quarters), topics(quarters))
     }
+
+    private fun periodOf(quarter: Int) = "${main.taxYear}-Q$quarter"
 
     private fun quarter(
         input: AdvanceTaxQuarterInput,
+        incomes: List<AdvanceTaxIncome>,
         before: AdvanceTaxSums,
     ): AdvanceTaxQuarter {
-        val period = "${main.taxYear}-Q${input.quarter}"
-        val lines = input.incomes.map(::line)
+        val period = periodOf(input.quarter)
+        val lines = incomes.map(::line)
         val date = due[period]
         val groups = if (date == null) emptyList() else groups(lines, input.contributions ?: Amounts.NONE)
         val sums =
@@ -145,7 +161,7 @@ class AdvanceTaxCalculator(
     ): List<RuleFinding> {
         val last = quarters.lastOrNull()?.quarter ?: 0
         val missing = (1..last) - quarters.map { it.quarter }.toSet()
-        return missing.map { pack.book.finding(QUARTER_MISSING, "${main.taxYear}-Q$it") } +
+        return missing.map { pack.book.finding(QUARTER_MISSING, periodOf(it)) } +
             inputs.zip(quarters).flatMap { (input, computed) -> quarterFindings(input, computed, last) }
     }
 
@@ -165,7 +181,7 @@ class AdvanceTaxCalculator(
                 PAID_WITHOUT_DUTY to (computed.status == AdvanceTaxStatus.NO_ADVANCE_BY_LAW && input.paid.signum() > 0),
             )
         return codes.filter { it.second }.map { pack.book.finding(it.first, computed.period) } +
-            input.incomes.flatMap { incomeFindings(it, computed.period) }
+            input.incomes.orEmpty().flatMap { incomeFindings(it, computed.period) }
     }
 
     private fun incomeFindings(
@@ -196,6 +212,8 @@ class AdvanceTaxCalculator(
 
     /** The rules this calculator may report, and the topics of its notes. */
     companion object {
+        /** The quarters of a year. */
+        val QUARTERS = 1..4
         const val QUARTER_MISSING = "advance_tax.quarter_missing"
         const val CONTRIBUTIONS_MISSING = "advance_tax.contributions_missing"
         const val CONTRIBUTIONS_UNUSED = "advance_tax.contributions_unused"

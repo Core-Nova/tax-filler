@@ -1,7 +1,10 @@
 package bg.taxfiller.engine.service
 
 import bg.taxfiller.engine.dto.AdvanceTaxForm
+import bg.taxfiller.engine.dto.AdvanceTaxLayoutResponse
 import bg.taxfiller.engine.dto.AdvanceTaxResponse
+import bg.taxfiller.engine.mapper.AdvanceTaxMapper
+import bg.taxfiller.engine.mapper.AdvanceTaxSource
 import bg.taxfiller.engine.model.AdvanceTaxIncome
 import bg.taxfiller.engine.model.AdvanceTaxInput
 import bg.taxfiller.engine.model.AdvanceTaxQuarterInput
@@ -26,6 +29,16 @@ class AdvanceTaxService(
     private val packs: RulePacks,
     private val flags: FeatureFlags,
 ) {
+    /** What the form asks: the kinds of income with their statutory expenses and the date of each quarter. */
+    fun layout(
+        key: JurisdictionKey,
+        subject: String?,
+    ): AdvanceTaxLayoutResponse {
+        if (!flags.enabled(FeatureFlags.ADVANCE_TAX, subject)) throw NotFoundException()
+        val source = AdvanceTaxSource(packs.header(key).version, packs.checksum(key), packs.advanceTax(key))
+        return AdvanceTaxMapper.layout(source, calculator(key).quarterDates())
+    }
+
     /** [subject] is the caller's `sub`, the flag's targeting key. */
     fun compute(
         key: JurisdictionKey,
@@ -35,7 +48,7 @@ class AdvanceTaxService(
         if (!flags.enabled(FeatureFlags.ADVANCE_TAX, subject)) throw NotFoundException()
         val pack = packs.advanceTax(key)
         require(pack, input)
-        val computed = AdvanceTaxCalculator(pack, DueDates(packs.deadlines(key), packs.holidays(key))).compute(input)
+        val computed = calculator(key).compute(input)
         val form = pack.main.form
         return AdvanceTaxResponse(
             taxYear = key.taxYear,
@@ -51,6 +64,9 @@ class AdvanceTaxService(
         )
     }
 
+    private fun calculator(key: JurisdictionKey) =
+        AdvanceTaxCalculator(packs.advanceTax(key), DueDates(packs.deadlines(key), packs.holidays(key)))
+
     private fun require(
         pack: AdvanceTaxPack,
         input: AdvanceTaxInput,
@@ -58,7 +74,7 @@ class AdvanceTaxService(
         val quarters = input.quarters
         when {
             quarters.isEmpty() -> throw badRequest(INVALID, "At least one quarter is needed")
-            quarters.any { it.quarter !in QUARTERS } -> throw badRequest(INVALID, "A quarter is not 1 to 4")
+            quarters.any { it.quarter !in AdvanceTaxCalculator.QUARTERS } -> throw badRequest(INVALID, "A quarter is not 1 to 4")
             quarters.distinctBy { it.quarter }.size != quarters.size -> throw badRequest(INVALID, "A quarter is there twice")
         }
         quarters.forEach { require(pack, it) }
@@ -68,7 +84,7 @@ class AdvanceTaxService(
         pack: AdvanceTaxPack,
         quarter: AdvanceTaxQuarterInput,
     ) {
-        val incomes = quarter.incomes
+        val incomes = quarter.incomes.orEmpty()
         val sums = incomes.flatMap(::amounts) + listOfNotNull(quarter.contributions, quarter.paid)
         when {
             incomes.size > MAX_INCOMES -> throw badRequest(INVALID, "Too many incomes in a quarter")
@@ -87,6 +103,5 @@ class AdvanceTaxService(
     private companion object {
         const val INVALID = "advance_tax_input_invalid"
         const val MAX_INCOMES = 500
-        val QUARTERS = 1..4
     }
 }

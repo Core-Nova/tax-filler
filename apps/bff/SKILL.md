@@ -178,6 +178,7 @@ POST /api/v1/network/invitations · POST /api/v1/network/grants · DELETE /api/v
 POST /api/v1/estimate  (body may carry country; absent means BG at tax-engine)
 GET  /api/v1/jurisdictions → tax-engine /v1/jurisdictions with the caller's token (CY17)
 GET  /api/v1/jurisdictions/{country}/{year}/obligation-questions · POST .../obligations → tax-engine, the same (TX20)
+GET  /api/v1/jurisdictions/{country}/{year}/advance-tax/layout · POST .../advance-tax → tax-engine advance-tax/layout, advance-tax/compute (TX23)
 POST /api/v1/cases {country?, taxYear?} → filing; a missing one is the registry's default (CY09, CY17)
 ```
 
@@ -205,6 +206,11 @@ relays of tax-engine's routes of the same name with the person's own token (`ser
 nothing, and the answer is `no-store`. The POST is a pure calculation, so a failed call is repeated (`callJson` with
 `retry: true`). The flag `portal.obligations` is tax-engine's to read; off, both are its 404 `not_found`. Tests:
 `test/obligations.test.ts`.
+
+**Advance tax of a person (TX23).** `GET .../{year}/advance-tax/layout` and `POST .../{year}/advance-tax` relay tax-engine's
+`advance-tax/layout` and `advance-tax/compute` in the same way (`services`, `clients`, `routes` and `schemas` `advanceTax.ts`): only the
+shape is checked, an unknown field is 400 so a payer's name cannot slip through, nothing is stored or logged, `no-store`. The flag
+`portal.advance_tax` is tax-engine's to read. Tests: `test/advanceTax.test.ts`.
 
 **Country wording (CY18).** `GET /api/v1/jurisdictions/{country}/{year}/ui` passes tax-engine's `GET /v1/{country}/{year}/ui` on
 unchanged (`services/packUi.ts`, `clients/packUi.ts`): the `ui` messages of the pack (tax authority, personal number, form

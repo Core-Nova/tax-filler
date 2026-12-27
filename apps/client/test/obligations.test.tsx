@@ -142,7 +142,7 @@ describe('the profile on the phone: one question at a time', () => {
     await goOn(); // optional: it may stay empty
     await questionIs('Имаш ли невърнат заем?');
     expect(screen.getByTestId('amount-loans_year').textContent).toBe(
-      'Остатък за годината: 1 234,50\u00a0€',
+      'Остатък за годината: 1\u00a0234,50\u00a0€',
     );
     expect(screen.getByTestId('obligation-question-amounts-check')).toBeTruthy();
     press('answer-loans-no');
@@ -591,7 +591,7 @@ describe('the ways in', () => {
     renderDom(
       <TaxpayerFrameView
         framed
-        obligations
+        optional={{ obligations: true }}
         pathname="/obligations"
         onNavigate={onNavigate}
         onSignOut={vi.fn()}
