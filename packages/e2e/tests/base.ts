@@ -2,13 +2,16 @@ import { expect, test as playwrightTest } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import { scanScreen, setProject } from './a11y';
+import { isOnOrigin } from './a11y-scans';
+import { GOOGLE_MOCK_URL } from './env';
 
 /**
  * TP09: the `test` every spec uses (fixtures.ts builds on it). An automatic fixture watches every page of the test,
  * also those of contexts the test makes with `browser.newContext()`: after each main-frame navigation to a new screen
  * (project plus path, ids folded) it waits for the page to settle, runs axe (WCAG 2.2 A and AA) and, when the test ends,
  * fails the test with the findings that are not in a11y-baseline.json. The scans are one per screen and test, and they
- * never interrupt the test: a page that navigates away mid-scan is simply skipped.
+ * never interrupt the test: a page that navigates away mid-scan is simply skipped. The mock Google provider's own pages
+ * are not scanned: they are not ours to fix.
  *
  * Off for a test with `test.use({ a11yAuto: false })` or for the whole run with `A11Y_AUTO=0`. Screens that need a
  * state axe cannot reach by navigation are still checked by name with `checkA11y(page, name)` (a11y.ts).
@@ -27,6 +30,7 @@ function watchPage(page: Page, project: string, w: Watch): void {
   page.on('framenavigated', (frame) => {
     if (frame !== page.mainFrame() || !/^https?:/.test(frame.url())) return;
     const url = frame.url();
+    if (isOnOrigin(url, GOOGLE_MOCK_URL)) return;
     w.pending.push(scan(page, project, url, w));
   });
 }

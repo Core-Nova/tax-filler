@@ -340,7 +340,8 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
 - **Axe on every screen with a known-violations baseline (TP09).** `tests/base.ts` is the `test` all specs import
   (`fixtures.ts` builds on it): an automatic fixture watches every page of the test, also those of
   `browser.newContext()`, and after each navigation to a new screen (project plus path, ids folded to `:id`) runs axe
-  with the `a11y.ts` tags; when the test ends it fails with the findings that are not in `tests/a11y-baseline.json`
+  with the `a11y.ts` tags (scans of one page wait for each other, and the mock Google provider's own pages are left out);
+  when the test ends it fails with the findings that are not in `tests/a11y-baseline.json`
   (rule id, selector and screen, never page text). `checkA11y(page, name)` (= `expectAccessible`) checks a state that
   navigation does not reach (open dialog, one question). The baseline only shrinks: the suite never writes to it,
   `pnpm --filter @taxfiller/e2e a11y:baseline prune` drops fixed entries and lowers `ceiling` (a unit test fails when
@@ -358,6 +359,7 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
   from the account screen) and axe on the Google pages. Skipped with a reason when the mock does not answer. The mock's
   configured claims win over claims typed on its login form, so the unverified-address case needs a request mapping for subjects
   starting with `unverified-`; without it that case skips.
+  Status: ran on the local stack on 2026-12-27 with the mock up and identity's `GOOGLE_*` variables set: 11 passed.
 - `log-audit.spec.ts` (P04, desktop project): one journey (sign-up, answers, a typed document, Your details, the prepared return, a
   password-reset request, the data export) with synthetic marker values (names, EGN, address, IBAN, amounts, an e-mail with a random tag).
   Afterwards `scripts/log-audit.mjs` scans the service logs for the markers and for EGN, IBAN, e-mail and card patterns; the spec fails

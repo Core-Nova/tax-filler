@@ -2,7 +2,13 @@ import { expect as baseExpect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
-import { APP_ORIGIN_RE, IS_CLUSTER, LOGIN_START_URL, SESSION_COOKIE } from './env';
+import {
+  APP_ORIGIN_RE,
+  GOOGLE_MOCK_URL as MOCK,
+  IS_CLUSTER,
+  LOGIN_START_URL,
+  SESSION_COOKIE,
+} from './env';
 import { BFF, PASSWORD, pinFlags, PINNED_FLAGS, signIn, test, tokenFromMail } from './fixtures';
 
 /**
@@ -13,7 +19,6 @@ import { BFF, PASSWORD, pinFlags, PINNED_FLAGS, signIn, test, tokenFromMail } fr
  * subjects and addresses and no personal data. Desktop project only; skipped when the mock does not answer
  * (CI without the container).
  */
-const MOCK = 'http://localhost:8189/google';
 const GOOGLE_BUTTON = /Вход с Google|Sign in with Google/;
 
 let mockUp = false;

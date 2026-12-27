@@ -38,6 +38,9 @@ export const ADMIN_URL = (
   (IS_CLUSTER ? CLUSTER_ORIGIN.replace('://', '://admin.') : 'http://localhost:8088')
 ).replace(/\/+$/, '');
 
+/** The mock OpenID provider that stands in for Google (container `mock-oidc`, infra/mock-oidc/config.json). */
+export const GOOGLE_MOCK_URL = 'http://localhost:8189/google';
+
 export const SESSION_COOKIE = IS_CLUSTER ? '__Host-tf_session' : 'tf_session';
 
 /** Matches any URL on the app origin. */

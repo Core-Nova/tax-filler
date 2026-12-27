@@ -14,6 +14,7 @@ import {
   screenKey,
   verdict,
 } from './a11y-baseline';
+import { oneAtATime } from './a11y-scans';
 
 /** WCAG 2.2 level A and AA, the target of the web app (skills/design/testing). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -30,13 +31,15 @@ export const baseline = (): BaselineFile =>
 const projectOf = new WeakMap<Page, string>();
 export const setProject = (page: Page, project: string): void => void projectOf.set(page, project);
 
+const analyze = (page: Page) => new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
 /**
  * Runs axe on the page as it is now, with every rule of those tags (none is switched off), and
  * returns one line per violation: rule, impact, what is wrong and up to three selectors. Only
  * selectors are listed, never the text of the page.
  */
 export async function axeViolations(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const result = await oneAtATime(page, () => analyze(page));
   return result.violations.map((v) => {
     const where = v.nodes
       .slice(0, 3)
@@ -51,8 +54,11 @@ export async function scanScreen(
   page: Page,
   project?: string,
 ): Promise<{ screen: string; fail: string[]; warn: string[]; fixed: Finding[] }> {
-  const screen = screenKey(project ?? projectOf.get(page) ?? 'desktop', page.url());
-  const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  // the address is read when the scan starts: the page may have moved on while it waited for another scan
+  const { screen, result } = await oneAtATime(page, async () => ({
+    screen: screenKey(project ?? projectOf.get(page) ?? 'desktop', page.url()),
+    result: await analyze(page),
+  }));
   const seen = findingsOf(screen, result.violations);
   mkdirSync(OBSERVED_DIR, { recursive: true });
   appendFileSync(
