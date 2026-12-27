@@ -244,6 +244,23 @@ and `warnings` when there are any; typed documents document-service does not lis
 `{ documentId, status: "done", docType, source: "TYPED", typed: true, createdAt, updatedAt }`.
 The app builds tile state from this alone, with no memory of its own for done or typed tiles.
 
+**A document stays where it was added (TX21).** The type the scan reads never moves a document. `docTypeHint` is the tile it was
+added to, `docType` the type read, `placedType` the person's own answer. The app shows it on `placedType`, else on the hint, else on
+the type read (`placeOf`, apps/client `src/documents/placement.ts`); without any of them it is in "Other documents", never hidden:
+
+| Read as                                    | What the app does                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| the tile's type, or `unknown`              | nothing new: check the values, or "we could not read it"                                |
+| another type that has a tile               | says what it looks like; "Move it to ..." or "Keep it here"                             |
+| a type without a tile, or outside a return | the same question; it moves to "Other documents" (`outsideReturn: true`: it is kept only) |
+
+The answer is `PUT /api/v1/cases/{id}/documents/{documentId}/placement` `{ "docType": "..." }`, which filing-service stores. A
+document kept against the type read has its values typed by hand; the values read belong to the other type.
+
+**Special data in a firm's files (TX21).** A file whose type is `special` (health, offences) is listed with `special: true` and
+without the values read. They and the bytes open only with `?show=special`: 428 `special_data_confirmation_required` without it, 403 without
+`client.special.read` (partner, accountant), and each opening is recorded.
+
 The proposal also carries `warnings` (always present, possibly empty). Today one kind exists:
 `{ "code": "year_mismatch", "documentYear": 2022, "caseYear": 2026 }` when the document's
 `tax_year` field differs from the case. The UI shows it and asks for one extra tap before

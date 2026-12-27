@@ -1,4 +1,4 @@
-import type { RecordEnvelope } from '@taxfiller/api-types';
+import type { FileData, RecordEnvelope } from '@taxfiller/api-types';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Field, Text } from '../../../components/ui';
@@ -38,6 +38,7 @@ import {
 import { FindMatchesButton } from './FindMatchesButton';
 import { ChipButton } from './FirmParts';
 import type { ListContext } from './RecordSections';
+import { SpecialDownload } from './SpecialContent';
 import { StatementPanel } from './StatementPanel';
 
 /** The line under a file in the bin or the archive: until when a rule keeps it (and that the rule is unconfirmed). */
@@ -219,6 +220,10 @@ export function DownloadButton({
   const platform = usePlatform();
   const { api } = useFirm();
   const suffix = version === undefined ? record.id : `${record.id}-${version}`;
+  // health or criminal data: the service refuses the bytes until they are asked for by name (TX21)
+  if ((record.data as Partial<FileData>).special) {
+    return <SpecialDownload record={record} version={version} />;
+  }
   return (
     <ChipButton
       testID={`download-${suffix}`}

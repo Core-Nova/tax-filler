@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { localText } from '../../../interview/logic';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { useJobRequests } from '../hooks/useJobRequests';
-import { LINE_KINDS, type RequestView } from '../model/jobRequests';
+import { TypeSheet, useDocumentTypes } from '../../documentTypes';
+import { LINE_KINDS, type RequestView, lineOfType } from '../model/jobRequests';
 import { Section } from './FileParts';
 import { ChipButton } from './FirmParts';
+import { TypeFacts } from './TypeFacts';
 import { ReturnItemTools } from '../returnItems';
 
 type Flow = ReturnType<typeof useJobRequests>;
@@ -63,11 +67,26 @@ function RequestBlock({
 
 function LineFields({ flow }: { flow: Flow }) {
   const copyOf = useCopy();
+  const { lang } = useI18n();
+  const types = useDocumentTypes('firm');
+  // the line the picker is open for
+  const [picking, setPicking] = useState<number | null>(null);
   const lines = flow.form?.lines ?? [];
   return (
     <>
       {lines.map((l, index) => (
         <View key={index} style={{ gap: space.sm }} testID={`jobreq-form-line-${index}`}>
+          {types.status === 'off' ? null : (
+            <View style={{ flexDirection: 'row' }}>
+              <ChipButton
+                testID={`jobreq-type-${String(index)}`}
+                label={copyOf('firm.doctype.request.pick')}
+                onPress={() => {
+                  setPicking(index);
+                }}
+              />
+            </View>
+          )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {LINE_KINDS.map((kind) => (
               <ChipButton
@@ -115,6 +134,24 @@ function LineFields({ flow }: { flow: Flow }) {
           </View>
         </View>
       ))}
+      <TypeSheet
+        visible={picking !== null}
+        types={types}
+        audience="firm"
+        current={picking === null ? undefined : lines[picking]?.docType}
+        recognised={undefined}
+        confirmLabel={copyOf('firm.doctype.request.save')}
+        facts={(type) => <TypeFacts type={type} />}
+        onPick={(type) => {
+          if (picking !== null) {
+            flow.change(picking, lineOfType(type, localText(type.title, lang)));
+          }
+          setPicking(null);
+        }}
+        onClose={() => {
+          setPicking(null);
+        }}
+      />
     </>
   );
 }

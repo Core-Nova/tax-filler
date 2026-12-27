@@ -280,6 +280,16 @@ interface NotePaidEndpoint {
     )
 }
 
+/** `PUT /v1/cases/{id}/documents/{documentId}/placement` of filing-service (`placeDocument`). */
+interface PlaceDocumentEndpoint {
+    @PutMapping("/cases/{id}/documents/{documentId}/placement")
+    fun placeDocument(
+        @PathVariable("id") id: UUID,
+        @PathVariable("documentId") documentId: UUID,
+        @RequestBody request: PlacementRequest,
+    ): DocumentPlacement
+}
+
 /** `PUT /v1/cases/{id}/answers/{key}` of filing-service (`putAnswer`). */
 interface PutAnswerEndpoint {
     @PutMapping("/cases/{id}/answers/{key}")

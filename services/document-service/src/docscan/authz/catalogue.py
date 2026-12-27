@@ -355,6 +355,12 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="firm",
         in_person=False,
     ),
+    "client.special.read": Permission(
+        key="client.special.read",
+        description="Open clients' papers with special data (health, offences)",
+        audience="firm",
+        in_person=False,
+    ),
     "proposal.write": Permission(
         key="proposal.write",
         description="Draft, send and withdraw proposals and engagement letters",
@@ -604,12 +610,12 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 FIRM_ROLES: Final[dict[str, Bundle]] = {
     "partner": Bundle(
         description="Runs the firm; approves high-risk clients, credits and other members' time",
-        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "accounting.read", "accounting.write", "accounting.close", "accounting.payroll.read", "accounting.payroll.write", "accounting.payroll.close", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
+        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "client.special.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "accounting.read", "accounting.write", "accounting.close", "accounting.payroll.read", "accounting.payroll.write", "accounting.payroll.close", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
         conditional={},
     ),
     "accountant": Bundle(
         description="Prepares and reviews clients' work, files it and talks to clients",
-        permissions=frozenset({"firm.read", "client.read", "client.write", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "accounting.read", "accounting.write", "accounting.close", "accounting.payroll.read", "accounting.payroll.write", "accounting.payroll.close", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
+        permissions=frozenset({"firm.read", "client.read", "client.write", "client.special.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "accounting.read", "accounting.write", "accounting.close", "accounting.payroll.read", "accounting.payroll.write", "accounting.payroll.close", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
         conditional={},
     ),
     "assistant": Bundle(

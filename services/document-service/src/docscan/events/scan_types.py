@@ -1,9 +1,9 @@
 """Which document types a person's own upload may be recognised as (TX06 to TX08).
 
 The packs have templates for the papers of firms and for health papers too. A person's upload keeps
-to the first types unless ``documents.more_types`` is on for the taxpayer: a type read from the scan
-takes the document off the tile it was added to, so a photographed receipt of a donation must not
-become a ``fiscal_receipt`` before the app knows what to do with it. A paper with special data
+to the first types unless ``documents.more_types`` is on for the taxpayer. The type read never moves
+the document: it stays on the tile it was added to and the app asks the person (TX21, filing-service
+``PUT .../documents/{id}/placement``). A paper with special data
 (health, or an offence, as in a ``penalty_act``) is never recognised here: health papers need the
 person's consent, which this service cannot see. Such a page ends ``unknown``; the text of a health
 paper is not kept either (``pipeline.readtext.carries_health_data``).

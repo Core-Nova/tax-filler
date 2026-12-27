@@ -26,10 +26,14 @@ All notable changes to this project are documented here. The format follows
   `firm.bookkeeping`; no screens yet).
 - Quarterly advance tax of a person: what is owed for a quarter and by when, how it was computed and the amounts to copy into form 4001;
   nothing is saved (TX23, flag `portal.advance_tax`).
+- Document types in the app: a searchable picker for "Other documents" of a return and for a firm's files, sorting and document
+  requests (TX21, flag `documents.type_registry`). A firm's papers with health or criminal data open only on purpose, with the permission
+  `client.special.read`, and each opening is recorded.
 - Data export across services and an account and privacy screen (M13, M14).
 
 ### Changed
 
+- A scanned document stays on the tile it was added to when another type is read; the person is told and decides (TX21).
 - Run the monorepo on macOS and Linux as well as Windows.
 - Client's send-back note is sealed at rest (PV11); staff permissions need the admin client and a second
   factor (PV12).

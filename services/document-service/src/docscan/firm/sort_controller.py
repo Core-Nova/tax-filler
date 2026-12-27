@@ -17,6 +17,7 @@ from docscan.models.principal import Principal
 from docscan.schemas.problems import not_found
 from docscan.schemas.records import decode_cursor, etag
 
+from .controller import DocTypeKey
 from .model import KINDS, TO_SORT, FileQuery
 from .service import FileService
 from .sorting import SortingService
@@ -39,6 +40,8 @@ class SortBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Kind
+    # TX21: also what the document is
+    doc_type: DocTypeKey | None = Field(default=None, alias="docType")
     learn: Learn | None = None
 
 
@@ -137,7 +140,9 @@ def remove_keyword(keyword_id: str, p: Auth, sorting: Sorting) -> Response:
 def sort_file(
     file_id: str, body: SortBody, call: Caller, response: Response, if_match: IfMatch = None
 ) -> dict[str, Any]:
-    record = call.sorting.assign(call.p, file_id, if_match, body.model_dump(exclude_none=True))
+    record = call.sorting.assign(
+        call.p, file_id, if_match, body.model_dump(exclude_none=True, by_alias=True)
+    )
     response.headers["ETag"] = etag(record["version"])
     response.headers.update(NO_STORE)
     return record

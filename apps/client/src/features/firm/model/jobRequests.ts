@@ -20,6 +20,8 @@ export interface LineForm {
   period: string;
   note: string;
   required: boolean;
+  /** The type of document picked for the line (TX21); it gives the line its title and folder. */
+  docType?: string;
 }
 
 export interface RequestForm {
@@ -39,6 +41,15 @@ export const emptyRequest = (period = ''): RequestForm => ({
   title: '',
   lines: [emptyLine(period)],
 });
+
+/** A picked type as the line that asks for it: its name, for the client to read, and the folder the file will land in. */
+export function lineOfType(
+  type: { docType: string; kinds: readonly string[] },
+  title: string,
+): Pick<LineForm, 'docType' | 'kind' | 'title'> {
+  const kind = LINE_KINDS.find((k) => k === type.kinds[0]) ?? 'other';
+  return { docType: type.docType, kind, title };
+}
 
 /** The job's period (`2026-11`) when it is a month: what a new line is about. */
 export const monthOf = (period: unknown): string =>

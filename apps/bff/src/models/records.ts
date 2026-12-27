@@ -73,7 +73,8 @@ export function isRecordType(value: string): value is RecordType {
 /** What the browser asked for, as the record helper forwards it. */
 export type RecordOperation =
   | { kind: 'list'; query: string }
-  | { kind: 'read'; id: string }
+  /** `show`: asks for what is in a paper with special data (files only, TX21). */
+  | { kind: 'read'; id: string; show?: 'special' }
   | { kind: 'create'; body: unknown }
   | { kind: 'edit'; id: string; body: unknown }
   | { kind: 'transition'; id: string; body: unknown }

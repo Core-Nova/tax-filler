@@ -4,6 +4,8 @@ import bg.taxfiller.filing.dto.CaseDocumentsResponse
 import bg.taxfiller.filing.dto.ConfirmRequest
 import bg.taxfiller.filing.dto.ItemsResponse
 import bg.taxfiller.filing.dto.ManualRequest
+import bg.taxfiller.filing.dto.PlacementRequest
+import bg.taxfiller.filing.dto.PlacementResponse
 import bg.taxfiller.filing.dto.ProposalResponse
 import bg.taxfiller.filing.mapper.DocumentMapper
 import bg.taxfiller.filing.model.CaseResources
@@ -11,6 +13,7 @@ import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.WriteContext
 import bg.taxfiller.filing.service.CaseDocumentsService
 import bg.taxfiller.filing.service.DocumentConfirmationService
+import bg.taxfiller.filing.service.DocumentPlacementService
 import bg.taxfiller.filing.service.RequiredDocumentsService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.Scopes
@@ -25,6 +28,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
@@ -35,6 +39,7 @@ class DocumentController(
     private val documents: CaseDocumentsService,
     private val confirmations: DocumentConfirmationService,
     private val required: RequiredDocumentsService,
+    private val placements: DocumentPlacementService,
 ) {
     /**
      * A person with `document.read` on the case, or (AF57) work-service with its own token (scope `documents:required`)
@@ -75,6 +80,15 @@ class DocumentController(
         principal: Principal,
         request: HttpServletRequest,
     ): ItemsResponse = DocumentMapper.toResponse(confirmations.confirm(case, documentId, body.fields, request.writeContext(principal)))
+
+    /** TX21: the person keeps a document where they added it, or moves it to another type; no value of the return changes. */
+    @PutMapping("/cases/{id}/documents/{documentId}/placement")
+    @Requires("document.upload", "case.write", resource = CaseResources.CASE)
+    fun place(
+        @AuthorizedRecord case: TaxCase,
+        @PathVariable documentId: UUID,
+        @RequestBody body: PlacementRequest,
+    ): PlacementResponse = DocumentMapper.toResponse(placements.place(case, documentId, body.docType))
 
     @PostMapping("/cases/{id}/documents/{documentId}/manual")
     @Requires("document.upload", "case.write", resource = CaseResources.CASE)

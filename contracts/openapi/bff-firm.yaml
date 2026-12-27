@@ -2235,6 +2235,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Records'
         - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/ShowSpecial'
         - $ref: '#/components/parameters/AcceptLanguage'
       responses:
         '200':
@@ -2351,6 +2352,36 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/document-types:
+    get:
+      tags: [firm-records]
+      operationId: listFirmDocumentTypes
+      summary: The registry of document types (TX21)
+      description: |
+        document-service `GET /v1/document-types`, whole and unchanged: what every document type is, its group, how
+        sensitive it is, how long it is kept, the folders it lands in, what it feeds and what the product does with it.
+        Reference data, the same for every caller; the client searches and filters it. Read for the active firm.
+
+        The BFF keeps one copy per version and asks document-service again after a short time whether the caller may see
+        it (`JURISDICTIONS_TTL_SECONDS`). `ETag` is the country and version (`"BG-1"`); a matching `If-None-Match` is 304.
+        404 `not_found` while the flag `documents.type_registry` is off for the caller.
+      x-permission: none
+      x-permission-reason: 'reference text for everyone signed in; no user or firm data'
+      parameters:
+        - { name: If-None-Match, in: header, required: false, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200':
+          description: The registry
+          headers:
+            ETag: { description: Country and version of the registry, schema: { type: string, example: '"BG-1"' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentTypesPage' }
+        '304': { description: Not changed since the `If-None-Match` version }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /api/firm/v1/files/sort-queue:
     get:
       tags: [firm-records]
@@ -2395,6 +2426,7 @@ paths:
               required: [kind]
               properties:
                 kind: { type: string, enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other] }
+                docType: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', description: 'TX21: also what the document is, a key of `GET /document-types`; 422 `unknown_doc_type`' }
                 learn:
                   type: object
                   additionalProperties: false
@@ -2619,6 +2651,7 @@ paths:
       x-permission-note: 'document-service decides (`client.read`) and writes the decision record; `Cache-Control private, no-store`.'
       parameters:
         - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/ShowSpecial'
       responses:
         '200':
           description: The original
@@ -2629,6 +2662,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/files/{id}/versions/{number}/content:
     get:
@@ -2639,6 +2673,7 @@ paths:
       x-permission-note: 'document-service decides (`client.read`) and writes the decision record.'
       parameters:
         - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/ShowSpecial'
         - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
       responses:
         '200':
@@ -2650,6 +2685,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/files/{id}/statement:
     get:
@@ -8169,6 +8205,15 @@ components:
         Access token from identity-service (RS256, audience `taxfiller-api`), used by the phone app. Not subject to
         CSRF. Firm members carry `ws` (the active firm) and `ws_roles`; portal contacts carry `ws` and `ws_roles: [contact]`.
   parameters:
+    ShowSpecial:
+      name: show
+      in: query
+      required: false
+      description: |
+        TX21, files only: asks by name for what is in a paper with special data (`data.special`: health, offences). It takes
+        the permission `client.special.read` and each opening is recorded; the content without it is 428
+        `special_data_confirmation_required`. Ignored for any other record.
+      schema: { type: string, enum: [special] }
     CsrfToken:
       name: X-CSRF-Token
       in: header
@@ -8330,6 +8375,79 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    DocumentTypesPage:
+      type: object
+      required: [country, version, groups, items]
+      properties:
+        country: { type: string, pattern: '^[A-Z]{2}$', example: BG }
+        version: { type: integer, minimum: 1, description: Version of the registry file }
+        groups:
+          type: array
+          description: The groups in display order
+          items: { $ref: '#/components/schemas/DocumentTypeGroup' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentTypeInfo' }
+    DocumentTypeGroup:
+      type: object
+      required: [key, title]
+      properties:
+        key: { type: string, example: purchases_sales }
+        title: { $ref: '#/components/schemas/DocumentTypeText' }
+    DocumentTypeText:
+      type: object
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    DocumentTypeInfo:
+      type: object
+      required: [docType, title, help, group, use, sensitivity, retention, kinds, feeds, state, verify, aliases]
+      properties:
+        docType: { type: string, pattern: '^[a-z][a-z0-9_]*$', description: Stable key; never renamed, example: credit_note }
+        title: { $ref: '#/components/schemas/DocumentTypeText' }
+        help: { $ref: '#/components/schemas/DocumentTypeText' }
+        group: { type: string, description: A `key` of `groups` }
+        use:
+          type: string
+          enum: [data, evidence]
+          description: '`data`: its values feed a computation, a ledger or a record; `evidence`: kept, never computed from'
+        sensitivity:
+          type: string
+          enum: [business, personal, third_party, special]
+          description: '`third_party`: also other people''s data; `special`: health or criminal data, show and read the minimum'
+        retention: { $ref: '#/components/schemas/DocumentTypeRetention' }
+        kinds:
+          type: array
+          minItems: 1
+          description: The firm-file kinds it can land in, the usual one first
+          items: { type: string, enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other] }
+        feeds: { $ref: '#/components/schemas/DocumentTypeFeeds' }
+        state:
+          type: string
+          enum: [scanned, typed, sorted, listed]
+          description: '`scanned`: a template reads its fields; `typed`: a person types it; `sorted`: the firm sorter recognises it; `listed`: known by name only'
+        verify: { type: boolean, description: 'Form number, title or fields are common practice, not read in an official form' }
+        aliases:
+          type: array
+          description: Other keys of the same document (the sorter's `payroll_sheet` is `payroll`)
+          items: { type: string }
+    DocumentTypeRetention:
+      type: object
+      required: [years, verify, basis]
+      properties:
+        years:
+          type: [integer, 'null']
+          minimum: 1
+          description: Full calendar years after the end of the document's year; null when no period is modelled
+        verify: { type: boolean, description: The period is not read in the act }
+        basis: { type: array, items: { type: string }, example: [DOPK-38-1-3] }
+    DocumentTypeFeeds:
+      type: object
+      required: [services, forms]
+      properties:
+        services: { type: array, description: Keys of the service catalogue, items: { type: string, example: vat_monthly } }
+        forms: { type: array, description: 'Form and appendix of the yearly return', items: { type: string, example: 2001-3 } }
     DenyReason:
       type: string
       description: |

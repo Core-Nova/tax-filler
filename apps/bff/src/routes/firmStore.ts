@@ -7,6 +7,7 @@ import {
   FileVisitBody,
   IfMatch,
   RecordIdParams,
+  ShowQuery,
 } from '../schemas/firm.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import type { UpstreamResponse } from '../upstream.js';
@@ -47,6 +48,9 @@ async function download(
     return upstreamFailure(req, reply, e);
   }
 }
+
+/** TX21: `?show=special`, the caller's wish to open a paper with special data; document-service decides and records. */
+const showSuffix = ({ show }: { show?: 'special' | undefined }) => (show ? `?show=${show}` : '');
 
 /**
  * The document store's routes (AF11): restore from the bin, the versions of a file and their download, the download of
@@ -115,18 +119,19 @@ export function registerFirmStoreRoutes(app: FastifyInstance, records: RecordPro
   app.get('/api/firm/v1/files/:id/content', async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
-    return download(records, req, reply, `/v1/files/${params.data.id}/content`);
+    const show = ShowQuery.safeParse(req.query);
+    if (!show.success) return invalid(req, reply);
+    const path = `/v1/files/${params.data.id}/content`;
+    return download(records, req, reply, `${path}${showSuffix(show.data)}`);
   });
 
   app.get('/api/firm/v1/files/:id/versions/:number/content', async (req, reply) => {
     const params = FileVersionParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
-    return download(
-      records,
-      req,
-      reply,
-      `/v1/files/${params.data.id}/versions/${params.data.number}/content`,
-    );
+    const show = ShowQuery.safeParse(req.query);
+    if (!show.success) return invalid(req, reply);
+    const path = `/v1/files/${params.data.id}/versions/${params.data.number}/content`;
+    return download(records, req, reply, `${path}${showSuffix(show.data)}`);
   });
 }
 

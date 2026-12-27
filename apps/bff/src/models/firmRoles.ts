@@ -24,6 +24,7 @@ export const PERMISSION_GROUPS: readonly { key: string; permissions: readonly Pe
       'client.assign',
       'client.offboard',
       'client.restricted.read',
+      'client.special.read',
     ],
   },
   { key: 'proposals', permissions: ['proposal.write', 'poa.write'] },
@@ -127,6 +128,10 @@ export const PERMISSION_COPY: Partial<Record<Permission, Copy>> = {
   'client.restricted.read': {
     bg: 'Вижда ограничени клиенти',
     en: 'See restricted clients',
+  },
+  'client.special.read': {
+    bg: 'Отваря документи за здраве и нарушения на клиенти',
+    en: "Open clients' papers about health and offences",
   },
   'proposal.write': { bg: 'Изготвя и изпраща оферти', en: 'Draft and send proposals' },
   'poa.write': { bg: 'Води пълномощни и КЕП', en: 'Record powers of attorney and KEP' },

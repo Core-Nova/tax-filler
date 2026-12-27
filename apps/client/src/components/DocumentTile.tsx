@@ -14,6 +14,9 @@ const ICON: Record<TileState, string> = {
   done: '✓',
   failed: '✕',
   manual: '✎',
+  sort: '?',
+  type: '✎',
+  kept: '✓',
 };
 
 /**
@@ -47,7 +50,7 @@ export function DocumentTile({
       ? colors.success
       : state === 'failed'
         ? colors.error
-        : state === 'check' || state === 'slow'
+        : state === 'check' || state === 'slow' || state === 'sort' || state === 'type'
           ? colors.warning
           : colors.textSecondary;
   return (

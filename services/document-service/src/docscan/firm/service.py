@@ -123,6 +123,9 @@ class FileService:
         self.entity_retention: Any = None  # EntityRetentionService (AF28), set by the wiring
         self.bridges: Any = None  # BridgeService (AF41 phase 2), set by the wiring
         self.journal: Any = None  # JournalImportService (AF41 journal import), set by the wiring
+        self.types: Any = (
+            None  # FileTypes (TX21, document type and special data), set by the wiring
+        )
         self.kinds: Any = None  # RecordKindService (AF52, GET /v1/record-kinds), set by the wiring
 
     # ---------------------------------------------------------------- reading
@@ -175,8 +178,14 @@ class FileService:
         self._announce_from_thread(principal, row, removed)
 
     def view(
-        self, principal: Principal, row: dict[str, Any], is_new: bool = False
+        self,
+        principal: Principal,
+        row: dict[str, Any],
+        is_new: bool = False,
+        opened: bool = False,
     ) -> dict[str, Any]:
+        """``opened``: the caller was let in to the special data (TX21); else a paper with special
+        data comes marked and without what the rules read from it."""
         # what the sorting rules found is for the firm's members, not for portal contacts
         contact = is_contact(principal)
         extra: dict[str, Any] = {}
@@ -185,15 +194,29 @@ class FileService:
             extra["retention"] = retention
         if is_new and not contact:
             extra["isNew"] = True
+        if not contact and self.types is not None and self.types.is_special(row):
+            extra["special"] = True
+            row = row if opened else {**row, "sort_fields": None}
         return to_envelope(row, self.access.may(principal, WRITE, _target(row)), not contact, extra)
 
-    def get(self, principal: Principal, file_id: str) -> dict[str, Any]:
-        return self.view(principal, self._visible(principal, file_id, READ))
+    def get(self, principal: Principal, file_id: str, show: str | None = None) -> dict[str, Any]:
+        row = self._visible(principal, file_id, READ)
+        if show is not None:
+            self.open_special(principal, row, show)
+        return self.view(principal, row, opened=show is not None)
 
-    def content(self, principal: Principal, file_id: str) -> tuple[bytes, dict[str, Any]]:
+    def open_special(self, principal: Principal, row: dict[str, Any], show: str | None) -> None:
+        """TX21: before what is in a paper with special data leaves the service."""
+        if self.types is not None:
+            self.types.open(principal, row, show)
+
+    def content(
+        self, principal: Principal, file_id: str, show: str | None = None
+    ) -> tuple[bytes, dict[str, Any]]:
         row = self._visible(principal, file_id, READ)
         if row["status"] in (UPLOADING, REJECTED):
             raise not_found("not_found")
+        self.open_special(principal, row, show)
         try:
             return self.storage.get(row["storage_key"]), row
         except ObjectMissingError:
@@ -254,6 +277,7 @@ class FileService:
         problem = creation_problem(self.uploads, body, self._statements_on(firm))
         if problem is not None:
             raise problem
+        body = self._known_type(body)
         request_hash = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         earlier = self.files.idempotent(firm, key)
         if earlier is not None:
@@ -290,6 +314,7 @@ class FileService:
             "storage_key": self.storage.firm_file_key(firm, file_id),
             "shared": True if contact else bool(body.get("shared", False)),
             "note": body.get("note"),
+            "doc_type": body.get("docType"),
             "request_id": body.get("requestId"),
             "request_item_id": body.get("requestItemId"),
             "uploaded_by": principal.subject,
@@ -491,6 +516,7 @@ class FileService:
         current = {
             k: str(v) if k.endswith("Id") and v is not None else v for k, v in current.items()
         }
+        patch = self._known_type(patch)
         wanted, changed = merge_patch(current, {k: v for k, v in patch.items() if k in EDITABLE})
         for required in ("clientId", "year", "name", "docStatus"):
             # an e-mail file has no client yet (AF14a): only taking one away is refused
@@ -506,6 +532,7 @@ class FileService:
             self.access.require(
                 principal, WRITE, {"client": wanted["clientId"], "entity": wanted.get("entityId")}
             )
+        self.types.may_unmark(principal, row, wanted.get("docType"))
         changes = {EDITABLE[name]: wanted.get(name) for name in changed}
         if "doc_status" in changes:
             changes["archived_at"] = (
@@ -519,6 +546,12 @@ class FileService:
         if {"name", "status", "client_id"} & set(changes):
             self._announce_from_thread(principal, saved)
         return self.view(principal, saved)
+
+    def _known_type(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The body with the registry's own key of its document type (TX21), if it names one."""
+        if body.get("docType") is None:
+            return body
+        return {**body, "docType": self.types.canonical(body["docType"])}
 
     def _changeable(
         self, principal: Principal, file_id: str, if_match: str | None

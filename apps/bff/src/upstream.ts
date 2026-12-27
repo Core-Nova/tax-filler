@@ -54,6 +54,13 @@ export interface FilingClient {
     documentId: string,
     body: { docType: string; fields: Record<string, unknown> },
   ): Promise<UpstreamResponse>;
+  /** TX21: the person keeps a document under this type, or moves it to it, whatever the scanner read. */
+  placeDocument(
+    token: string,
+    caseId: string,
+    documentId: string,
+    docType: string,
+  ): Promise<UpstreamResponse>;
   /** Labels, types and choices of the fields of a document type (to type a document by hand). */
   documentFields(token: string, caseId: string, docType: string): Promise<UpstreamResponse>;
   /** The values stored for one document, to edit them. */
@@ -268,6 +275,14 @@ export class HttpFilingClient implements FilingClient {
       'POST',
       `/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/manual`,
       body,
+    );
+  }
+  placeDocument(token: string, caseId: string, documentId: string, docType: string) {
+    return this.call(
+      token,
+      'PUT',
+      `/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(documentId)}/placement`,
+      { docType },
     );
   }
   documentFields(token: string, caseId: string, docType: string) {

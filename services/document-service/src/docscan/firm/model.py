@@ -34,6 +34,7 @@ SOURCES = ("upload", "portal", "email", "scan", "nra", "bank")
 DOC_STATUSES = ("new", "processed", "archived")
 NEW, PROCESSED, ARCHIVED = DOC_STATUSES
 PERIOD_PATTERN = r"^\d{4}(-(0[1-9]|1[0-2]))?$"  # YYYY or YYYY-MM
+DOC_TYPE_PATTERN = r"^[a-z][a-z0-9_]{0,63}$"  # a key of the document type registry (TX21)
 UPLOADING, TO_SORT, RECEIVED, BOOKED, REJECTED = (
     "uploading",
     "to_sort",

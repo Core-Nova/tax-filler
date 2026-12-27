@@ -62,7 +62,7 @@ class ProposalRepository(
     ): Proposal? =
         jdbc
             .sql(
-                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings from proposal where case_id = ? and document_id = ?",
+                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings, placed_type from proposal where case_id = ? and document_id = ?",
             ).params(caseId, documentId)
             .query { rs, _ -> proposalOf(rs) }
             .optional()
@@ -71,7 +71,7 @@ class ProposalRepository(
     fun forCase(caseId: UUID): List<Proposal> =
         jdbc
             .sql(
-                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings from proposal where case_id = ? order by received_at, document_id",
+                "select document_id, case_id, doc_type, fields::text as fields, reason, received_at, status, warnings::text as warnings, placed_type from proposal where case_id = ? order by received_at, document_id",
             ).param(caseId)
             .query { rs, _ -> proposalOf(rs) }
             .list()
@@ -81,6 +81,15 @@ class ProposalRepository(
         status: String,
     ) {
         jdbc.sql("update proposal set status = ? where document_id = ?").params(status, documentId).update()
+    }
+
+    /** The person's choice of type for a document (TX21); a later scan of the same document keeps it. */
+    fun place(
+        caseId: UUID,
+        documentId: UUID,
+        docType: String,
+    ) {
+        jdbc.sql("update proposal set placed_type = ? where case_id = ? and document_id = ?").params(docType, caseId, documentId).update()
     }
 
     /** Removes the proposal of a document of this case; true when there was one. */
@@ -99,5 +108,6 @@ class ProposalRepository(
             receivedAt = rs.getTimestamp("received_at").toInstant(),
             status = rs.getString("status"),
             warnings = json.readTree(rs.getString("warnings")),
+            placedType = rs.getString("placed_type"),
         )
 }

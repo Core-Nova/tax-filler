@@ -2,8 +2,8 @@ import type { FileData, RecordEnvelope, RecordPage } from '@taxfiller/api-types'
 import type { PickedFile } from '../../../platform/types';
 import { type Folder, uploadProblem } from './documents';
 
-/** The views of the document store (AF11): entity, year and kind; by period; new since my last visit. */
-export const DOC_VIEWS = ['folders', 'periods', 'new'] as const;
+/** The views of the document store (AF11): entity, year and kind; by period; new since my last visit; still to sort (TX21). */
+export const DOC_VIEWS = ['folders', 'periods', 'new', 'sort'] as const;
 export type DocView = (typeof DOC_VIEWS)[number];
 
 export const DOC_STATUSES = ['new', 'processed', 'archived'] as const;

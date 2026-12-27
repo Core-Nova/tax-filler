@@ -42,6 +42,10 @@ import { Caption, ChoiceRow, Section } from './FileParts';
 import { BulkUploadBox, FolderChip, Periods, ViewSwitch } from './DocumentViews';
 import { confidentialProblemKey } from '../model/confidential';
 import { FileRowTools } from './FileRowTools';
+import { FileTypeLine, FileTypePicker, FileTypesBar } from './FileTypeTools';
+import { bookOf } from '../../documentTypes';
+import { type FileTypes, useFileTypes } from '../hooks/useFileTypes';
+import { inGroup } from '../model/fileTypes';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';
 
@@ -296,6 +300,13 @@ function Browse({
   const colors = useColors();
   if (failed) return <Text color={colors.warning}>{copyOf('firm.partial')}</Text>;
   if (view === 'periods') return <Periods periods={periods} value={period} onPick={onPeriod} />;
+  if (view === 'sort') {
+    const waiting = folderList.filter((f) => f.kind === 'to_sort');
+    const count = waiting.reduce((sum, f) => sum + f.count, 0);
+    return (
+      <Text testID="sort-count">{copyOf('firm.doctype.sortNote', { count: String(count) })}</Text>
+    );
+  }
   if (view === 'new') {
     return (
       <View style={{ gap: space.sm }} testID="new-bar">
@@ -343,7 +354,7 @@ function paramsOf(
     ...(v.entityId ? { entity: v.entityId } : {}),
     ...(v.view === 'folders' ? { year: folder?.year ?? v.year } : {}),
     ...(v.view === 'folders' && folder && !unsorted ? { kind: folder.kind } : {}),
-    ...(v.view === 'folders' && unsorted ? { status: 'to_sort' } : {}),
+    ...((v.view === 'folders' && unsorted) || v.view === 'sort' ? { status: 'to_sort' } : {}),
     ...(v.view === 'periods' && v.period ? { period: v.period } : {}),
     ...(v.view === 'new' ? { new: true } : {}),
     ...(status ? { docStatus: status } : {}),
@@ -361,6 +372,7 @@ type BrowseAreaProps = {
   folder: Folder | null;
   period: string;
   hasClient: boolean;
+  canSort: boolean;
   dropFailed: boolean;
   onView: (v: DocView) => void;
   onStatus: (s: DocStatus | '') => void;
@@ -381,6 +393,7 @@ function BrowseArea(p: BrowseAreaProps) {
         status={p.status}
         newCount={p.newCount}
         canNew={p.hasClient}
+        canSort={p.canSort}
         onView={p.onView}
         onStatus={p.onStatus}
       />
@@ -412,14 +425,17 @@ function FileRowExtra({
   record,
   ctx,
   bin,
+  files,
 }: {
   record: RecordEnvelope;
   ctx: ListContext;
   bin: boolean;
+  files: FileTypes;
 }) {
   const copyOf = useCopy();
   return (
     <View style={{ gap: space.sm }}>
+      {bin || fileRow(record).inBin ? null : <FileTypeLine record={record} files={files} />}
       <FileRowTools record={record} ctx={ctx} bin={bin || fileRow(record).inBin} />
       {!bin && !fileRow(record).inBin && record.status.key !== 'booked' ? (
         <DangerAction
@@ -510,6 +526,58 @@ function useFolderOverview(
   return { entities, folders, ready, folderList };
 }
 
+/** The files of the chosen place with their types and tools, and the upload boxes under them. */
+function FileList({
+  bin,
+  params,
+  stamp,
+  place,
+  files,
+  onOpen,
+  onUploaded,
+}: Readonly<{
+  bin: boolean;
+  params: ReturnType<typeof paramsOf>;
+  stamp: number;
+  place: ComponentProps<typeof BulkUploadBox>['place'];
+  files: FileTypes;
+  onOpen: DocumentsScreenProps['onOpen'];
+  onUploaded: () => void;
+}>) {
+  const copyOf = useCopy();
+  const group = bin ? '' : files.group;
+  return (
+    <RecordList
+      id="files"
+      title={copyOf(bin ? 'firm.doc.bin' : 'firm.doc.files')}
+      note={copyOf(bin ? 'firm.doc.binNote' : 'firm.doc.filesNote')}
+      type="files"
+      params={params}
+      paramsKey={`${JSON.stringify(params)}${String(stamp)}`}
+      describe={(record) => describeFile(record, copyOf)}
+      keyOf={confidentialProblemKey}
+      onOpen={bin ? undefined : onOpen}
+      empty={copyOf('firm.doc.empty')}
+      head={(all) => (bin ? null : <FileTypesBar files={files} records={all} />)}
+      arrange={(items) => inGroup(items, bookOf(files.types), group)}
+      rowExtra={(record, ctx) => <FileRowExtra record={record} ctx={ctx} bin={bin} files={files} />}
+      form={(ctx) =>
+        bin ? null : (
+          <UploadForms
+            clientId={place.clientId}
+            entityId={place.entityId}
+            place={place}
+            onDone={() => {
+              ctx.reload();
+              onUploaded();
+            }}
+          />
+        )
+      }
+    />
+  );
+}
+
 interface DocumentsScreenProps {
   onOpen: (type: string, id: string) => void;
   /** The client (and company) the screen opens on, from `?client=` and `?entity=` (a client page's Documents tab). */
@@ -543,6 +611,7 @@ export function DocumentsScreen({ onOpen, initial }: Readonly<DocumentsScreenPro
   const params = paramsOf({ view, clientId, entityId, year, period }, folder, status, bin);
   const refresh = useCallback(() => setStamp((s) => s + 1), []);
   const { drop, dropFailed, markSeen } = useFolderActions(clientId, entityId, refresh);
+  const fileTypes = useFileTypes(refresh);
   const place = {
     clientId,
     entityId,
@@ -574,6 +643,7 @@ export function DocumentsScreen({ onOpen, initial }: Readonly<DocumentsScreenPro
               folder={folder}
               period={period}
               hasClient={Boolean(clientId)}
+              canSort={fileTypes.types.status !== 'off'}
               dropFailed={dropFailed}
               onView={(v) => {
                 setView(v);
@@ -605,32 +675,16 @@ export function DocumentsScreen({ onOpen, initial }: Readonly<DocumentsScreenPro
           }}
           onBin={() => setBin((b) => !b)}
         />
-        <RecordList
-          id="files"
-          title={bin ? copyOf('firm.doc.bin') : copyOf('firm.doc.files')}
-          note={bin ? copyOf('firm.doc.binNote') : copyOf('firm.doc.filesNote')}
-          type="files"
+        <FileList
+          bin={bin}
           params={params}
-          paramsKey={JSON.stringify(params) + stamp}
-          describe={(record) => describeFile(record, copyOf)}
-          keyOf={confidentialProblemKey}
-          onOpen={bin ? undefined : onOpen}
-          empty={copyOf('firm.doc.empty')}
-          rowExtra={(record, ctx) => <FileRowExtra record={record} ctx={ctx} bin={bin} />}
-          form={(ctx) =>
-            bin ? null : (
-              <UploadForms
-                clientId={clientId}
-                entityId={entityId}
-                place={place}
-                onDone={() => {
-                  ctx.reload();
-                  refresh();
-                }}
-              />
-            )
-          }
+          stamp={stamp}
+          place={place}
+          files={fileTypes}
+          onOpen={onOpen}
+          onUploaded={refresh}
         />
+        <FileTypePicker files={fileTypes} />
         <Text variant="caption" color={colors.textSecondary}>
           {copyOf('firm.doc.kinds', {
             kinds: FILE_KINDS.map((k) => copyOf(`firm.doc.kind.${k}`)).join(', '),

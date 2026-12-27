@@ -3,11 +3,13 @@ package bg.taxfiller.filing.mapper
 import bg.taxfiller.filing.dto.CaseResponse
 import bg.taxfiller.filing.dto.ConfirmManyResponse
 import bg.taxfiller.filing.dto.ItemsResponse
+import bg.taxfiller.filing.dto.PlacementResponse
 import bg.taxfiller.filing.dto.ProposalField
 import bg.taxfiller.filing.dto.ProposalResponse
 import bg.taxfiller.filing.dto.RefusedDocument
 import bg.taxfiller.filing.dto.StoredValue
 import bg.taxfiller.filing.model.BulkConfirmation
+import bg.taxfiller.filing.model.DocumentPlacement
 import bg.taxfiller.filing.model.ProposalView
 import bg.taxfiller.filing.model.StoredEntry
 import bg.taxfiller.jurisdiction.LocalText
@@ -27,6 +29,8 @@ object DocumentMapper {
             entry.document.source,
             entry.document.values.map { StoredValue(it.key, it.value) },
         )
+
+    fun toResponse(placement: DocumentPlacement) = PlacementResponse(placement.documentId, placement.docType, placement.readType)
 
     fun toResponse(bulk: BulkConfirmation) =
         ConfirmManyResponse(

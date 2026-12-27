@@ -82,7 +82,7 @@ class BulkConfirmationService(
     private fun refusalOf(p: Proposal): String? =
         when {
             p.status == "confirmed" -> ALREADY
-            p.status != "pending" || p.docType == null -> "proposal_not_confirmable"
+            p.status != "pending" || p.docType == null || p.keptElsewhere -> "proposal_not_confirmable"
             p.warnings.size() > 0 -> "proposal_has_warnings"
             else -> null
         }

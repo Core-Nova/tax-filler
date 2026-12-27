@@ -16,4 +16,6 @@ data class CaseDocument(
     val warnings: List<Warning>,
     val at: Instant,
     val label: String? = null,
+    val placedType: String? = null,
+    val outsideReturn: Boolean? = null,
 )

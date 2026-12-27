@@ -64,6 +64,11 @@ describe('filing-service: the taxpayer flow client', () => {
         call: (c) => c.manual(TOKEN, CASE, DOC, { docType: 'EMPLOYER_CERTIFICATE', fields: {} }),
       },
       {
+        method: 'placeDocument',
+        hits: 'PUT /v1/cases/{id}/documents/{documentId}/placement',
+        call: (c) => c.placeDocument(TOKEN, CASE, DOC, 'sb_45_1'),
+      },
+      {
         method: 'documentFields',
         hits: 'GET /v1/cases/{id}/documents/fields/{docType}',
         call: (c) => c.documentFields(TOKEN, CASE, 'EMPLOYER_CERTIFICATE'),

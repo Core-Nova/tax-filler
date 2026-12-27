@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../api/client';
 import { fill, tileMore } from '../documents/logic';
-import type { Tile } from '../documents/logic';
+import type { Tile, TileMore } from '../documents/logic';
 import { useColors, useI18n } from '../providers';
 import { radius, space } from '../theme/tokens';
 import { DocumentTile } from './DocumentTile';
@@ -21,6 +21,8 @@ interface RepeaterTileProps {
   onEdit: () => void;
   /** Resolves when the document is gone; a rejection shows its code under the tile. */
   onRemove: () => Promise<void>;
+  /** Opens the picker of types for a document beside the return; left out where the types are not known (TX21). */
+  onChangeType?: () => void;
 }
 
 function codeOf(e: unknown): string {
@@ -73,19 +75,72 @@ function RemoveAsk({
   );
 }
 
+/** Edit, Change type and Remove under a tile, each named after the tile for screen readers. */
+function MoreButtons({
+  id,
+  title,
+  more,
+  props,
+  onAsk,
+}: Readonly<{
+  id: string;
+  title: string;
+  more: TileMore[];
+  props: RepeaterTileProps;
+  onAsk: () => void;
+}>) {
+  const { t } = useI18n();
+  const colors = useColors();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        columnGap: space.xl,
+        paddingHorizontal: space.lg,
+      }}
+    >
+      {more.includes('edit') ? (
+        <LinkButton
+          testID={`${id}-edit`}
+          align="flex-start"
+          label={t('documents.edit')}
+          accessibilityLabel={fill(t('documents.editLabel'), { title })}
+          onPress={props.onEdit}
+        />
+      ) : null}
+      {more.includes('changeType') && props.onChangeType ? (
+        <LinkButton
+          testID={`${id}-change-type`}
+          align="flex-start"
+          label={t('doctype.change')}
+          accessibilityLabel={fill(t('doctype.changeLabel'), { title })}
+          onPress={props.onChangeType}
+        />
+      ) : null}
+      <LinkButton
+        testID={`${id}-remove`}
+        align="flex-start"
+        color={colors.error}
+        label={t('documents.remove')}
+        accessibilityLabel={fill(t('documents.removeLabel'), { title })}
+        onPress={onAsk}
+      />
+    </View>
+  );
+}
+
 /**
  * One document tile. A tile of a repeatable type (employer, sold property, donation) that holds a
  * document also offers Edit (typed by hand) and Remove, each named after the tile for screen readers.
  */
 export function RepeaterTile(props: RepeaterTileProps) {
   const { tile, title, onRemove } = props;
-  const { t } = useI18n();
-  const colors = useColors();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const id = `tile-${tile.key}`;
-  const more = tileMore(tile);
+  const more = tileMore(tile, props.onChangeType !== undefined);
 
   const remove = useCallback(() => {
     setBusy(true);
@@ -108,25 +163,13 @@ export function RepeaterTile(props: RepeaterTileProps) {
         onPress={props.onPress}
       />
       {more.length > 0 && !asking ? (
-        <View style={{ flexDirection: 'row', gap: space.xl, paddingHorizontal: space.lg }}>
-          {more.includes('edit') ? (
-            <LinkButton
-              testID={`${id}-edit`}
-              align="flex-start"
-              label={t('documents.edit')}
-              accessibilityLabel={fill(t('documents.editLabel'), { title })}
-              onPress={props.onEdit}
-            />
-          ) : null}
-          <LinkButton
-            testID={`${id}-remove`}
-            align="flex-start"
-            color={colors.error}
-            label={t('documents.remove')}
-            accessibilityLabel={fill(t('documents.removeLabel'), { title })}
-            onPress={() => setAsking(true)}
-          />
-        </View>
+        <MoreButtons
+          id={id}
+          title={title}
+          more={more}
+          props={props}
+          onAsk={() => setAsking(true)}
+        />
       ) : null}
       {asking ? (
         <RemoveAsk

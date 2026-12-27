@@ -62,6 +62,7 @@ const DEPENDENT: Route[] = [
   taxpayer('taxengine', 'POST', '/api/v1/estimate'),
   taxpayer('taxengine', 'GET', '/api/v1/jurisdictions/BG/2026/obligation-questions'),
   taxpayer('taxengine', 'GET', '/api/v1/jurisdictions/BG/2026/advance-tax/layout'),
+  taxpayer('document', 'GET', '/api/v1/document-types'),
   taxpayer('identity', 'GET', '/api/v1/account/sessions'),
   taxpayer('submission', 'GET', `/api/v1/cases/${CASE}/preparations/${PREP}/form.pdf`),
   taxpayer('audit', 'GET', '/api/v1/account/data-access'),

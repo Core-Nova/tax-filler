@@ -48,7 +48,8 @@ class DocumentConfirmationService(
             "confirmed" -> throw ConflictException("proposal_already_confirmed")
             else -> throw ConflictException("proposal_not_confirmable")
         }
-        val docType = p.docType ?: throw ConflictException("proposal_not_confirmable")
+        // TX21: kept under another type than the one read: its values are typed there, never stored as the type read
+        val docType = p.docType?.takeUnless { p.keptElsewhere } ?: throw ConflictException("proposal_not_confirmable")
         val values = validated(case, docType, fields, write.bearerToken)
         val document = DocumentValues(documentId, docType, documentId.toString(), values)
         store(case, document, write.ifMatch, write.principal)

@@ -44,6 +44,7 @@ const registrationTypes = keyFactory('registrationTypes');
 const help = keyFactory('help');
 const obligations = keyFactory('obligations');
 const advanceTax = keyFactory('advanceTax');
+const documentTypes = keyFactory('documentTypes');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -169,6 +170,12 @@ export const queryKeys = {
       advanceTax.of('result', country, year, request),
     /** Whether something in this session said that the tax concerns the person. */
     applies: () => advanceTax.of('applies'),
+  },
+  /** The registry of document types (TX21), and what a return's rule pack does with one of them. */
+  documentTypes: {
+    all: documentTypes.all,
+    registry: (audience: string) => documentTypes.of('registry', audience),
+    returnUse: (caseId: string, docType: string) => documentTypes.of('return-use', caseId, docType),
   },
   accountantWorkspace: {
     all: accountantWorkspace.all,

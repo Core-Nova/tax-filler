@@ -22,6 +22,7 @@ import { firmPlannerMessages } from './firmPlannerMessages';
 import { firmProposalMessages } from './firmProposalMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
 import { firmStoreMessages } from './firmStoreMessages';
+import { firmDocTypeMessages } from './firmDocTypeMessages';
 import { firmTimerMessages } from './firmTimerMessages';
 import { firmWorkMessages } from './firmWorkMessages';
 import { paletteMessages } from './paletteMessages';
@@ -72,6 +73,7 @@ export const firmTables = {
     ...registrationMessages.bg,
     ...vatMessages.bg,
     ...payrollMessages.bg,
+    ...firmDocTypeMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -107,6 +109,7 @@ export const firmTables = {
     ...registrationMessages.en,
     ...vatMessages.en,
     ...payrollMessages.en,
+    ...firmDocTypeMessages.en,
   },
 } as const;
 

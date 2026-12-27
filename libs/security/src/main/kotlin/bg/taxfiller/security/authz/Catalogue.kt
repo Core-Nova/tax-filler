@@ -179,6 +179,9 @@ enum class Permission(
     /** See restricted clients without being assigned to them */
     CLIENT_RESTRICTED_READ("client.restricted.read", Audience.FIRM, false),
 
+    /** Open clients' papers with special data (health, offences) */
+    CLIENT_SPECIAL_READ("client.special.read", Audience.FIRM, false),
+
     /** Draft, send and withdraw proposals and engagement letters */
     PROPOSAL_WRITE("proposal.write", Audience.FIRM, false),
 
@@ -392,6 +395,7 @@ object FirmRoleBundles {
                     Permission.CLIENT_ASSIGN,
                     Permission.CLIENT_OFFBOARD,
                     Permission.CLIENT_RESTRICTED_READ,
+                    Permission.CLIENT_SPECIAL_READ,
                     Permission.PROPOSAL_WRITE,
                     Permission.POA_WRITE,
                     Permission.JOB_READ,
@@ -432,6 +436,7 @@ object FirmRoleBundles {
                     Permission.FIRM_READ,
                     Permission.CLIENT_READ,
                     Permission.CLIENT_WRITE,
+                    Permission.CLIENT_SPECIAL_READ,
                     Permission.PROPOSAL_WRITE,
                     Permission.POA_WRITE,
                     Permission.JOB_READ,

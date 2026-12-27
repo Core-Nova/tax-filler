@@ -72,7 +72,21 @@ export type Proposal = Pick<ApiProposal, 'docType'> &
   };
 
 export type TileState =
-  'needed' | 'optional' | 'slow' | 'uploading' | 'reading' | 'check' | 'done' | 'failed' | 'manual';
+  | 'needed'
+  | 'optional'
+  | 'slow'
+  | 'uploading'
+  | 'reading'
+  | 'check'
+  | 'done'
+  | 'failed'
+  | 'manual'
+  /** Read as another type than the tile's: the person says where it stays (placement.ts). */
+  | 'sort'
+  /** Kept on this tile though read as another type: its values are typed. */
+  | 'type'
+  /** A type the return takes nothing from: the document is only kept. */
+  | 'kept';
 
 /** `GET .../documents/fields/{docType}`: the fields of a document type, to type one by hand. */
 export type DocumentFieldsResponse = Omit<ApiDocumentFields, 'fields' | 'scanned'> & {

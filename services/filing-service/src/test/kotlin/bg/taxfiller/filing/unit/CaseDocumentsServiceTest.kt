@@ -132,6 +132,32 @@ class CaseDocumentsServiceTest {
     }
 
     @Test
+    fun `a document of a type the pack does not have is marked as outside the return`() {
+        val read = proposal("pending", t1).copy(docType = "invoice")
+        val moved = proposal("pending", t2).copy(placedType = "court_letter")
+        val listed = proposal("pending", t3).copy(docType = "invoice", placedType = "employment")
+        `when`(items.documentsForCase(case.id)).thenReturn(emptyList())
+        `when`(proposals.forCase(case.id)).thenReturn(listOf(read, moved, listed))
+        `when`(cases.answers(case.id)).thenReturn(emptyMap())
+        engine.required = Json.tree("""{"documents":[{"docType":"employment"}]}""")
+        val docs = service.documents(case, owner, token).documents
+        docs.map { it.outsideReturn } shouldBe listOf(true, true, null)
+        docs.map { it.docType } shouldBe listOf("invoice", "employment", "invoice")
+        docs.map { it.placedType } shouldBe listOf(null, "court_letter", "employment")
+    }
+
+    @Test
+    fun `typed over a document kept on its tile with nothing stored is of the type it was kept as`() {
+        val p = proposal("discarded", t1).copy(docType = "invoice", placedType = "employment")
+        `when`(items.documentsForCase(case.id)).thenReturn(emptyList())
+        `when`(proposals.forCase(case.id)).thenReturn(listOf(p))
+        `when`(cases.answers(case.id)).thenReturn(emptyMap())
+        val doc = service.documents(case, owner, token).documents.single()
+        doc.docType shouldBe "employment"
+        doc.source shouldBe "TYPED"
+    }
+
+    @Test
     fun `a proposal comes with its field definitions, a missing one is 404`() {
         val p = proposal("pending", t1)
         `when`(proposals.find(case.id, p.documentId)).thenReturn(p)

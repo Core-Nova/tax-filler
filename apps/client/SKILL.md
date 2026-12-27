@@ -802,6 +802,16 @@ offers "Add another" when no empty slot is left, and Edit (typed documents, `Man
 `documents/logic.ts`: `tileDisplayTitle`, `addAnotherTypes`, `tileMore`). The typing form is built from
 `GET .../documents/fields/{docType}`; a `choice` field is a radio group of answer buttons.
 
+**Where a document lies, and document types (TX21).** A document stays on the tile it was added to. `documents/placement.ts` says where
+(`placedType`, else `docTypeHint`, else the type read); when the scan read another type the tile is in state `sort` and `SortQuestion`
+says so with "Move it to ..." and "Keep it here" (`hooks/usePlacement.ts`, `PUT .../placement`). This needs no flag. With the client flag
+`documents.type_registry` the page also has "Other documents": "Add another document" opens the picker, then the usual capture sheet
+(or the camera) with the chosen type; `ReturnUseNote` says whether the return reads it or it is only kept.
+`features/documentTypes/` holds the picker for everybody: `TypeSheet` (search without accents and case, recognised first, recently used,
+groups, one line of help, then `facts` of the caller before the confirm button), `useDocumentTypes('person' | 'firm')` (loading, ready,
+off, failed), `useRecentTypes` (type keys only, never one with special data; in the phone's keystore, on the web until a reload). Text: `i18n/documentTypeMessages.ts`. Tests:
+`documentPlacement.test.ts`, `documentTypesScreen.test.tsx`; e2e `document-types.spec.ts`.
+
 Built (the finish phase), routes are flat under `src/app/`: `details` (M12, `?focus=<field>`), `finish` (M13),
 `review` (M14) and `prepared` (M15, `?case=&preparation=`). Code is in `src/features/finish/`
 (`model/` pure rules and types, `api/`, `hooks/`, `components/` views and screens). Fix-it cards open
@@ -1046,6 +1056,15 @@ language. Tests: `test/notificationSettings.test.tsx`, `test/pushAndLinks.test.t
 ## Documents: the store (AF11)
 
 `features/firm/components/DocumentsScreen.tsx` (members, `/firm/documents`): three views (`DocumentViews.tsx`: by folder, by month, new since my last visit with a "Mark as seen" button; leaving a client marks it seen) and a filter on the document status (new, processed, archive). Under each file (`FileRowTools.tsx`): download (`platform.files.saveBlob`, web only), versions (list, download an old one, upload a new one), "Move to…" (kind, year, period; the keyboard and phone way to re-file) and, on the web, a drag handle: drop the file on a folder chip (`FolderChip`) to move it; share with the client or keep internal; archive; to the bin. The bin (`doc-bin`) lists what was deleted with "Restore" and, where a retention rule applies, until when the file is kept (`data.retention`, marked when the rule is unconfirmed). Bulk upload (`BulkUploadBox`, `hooks/useBulkUpload.ts`, `platform.files.pickFiles`): each file its own record, one line per file, a refused or failed file does not stop the rest. Model `model/documentStore.ts`, API `FirmApi.restoreFile|fileVersions|startFileVersion|completeFileVersion|markFilesVisited|downloadFile`, texts `i18n/firmStoreMessages.ts`. Tests: `test/documentStore.test.tsx`.
+
+**Document types of a firm's files (TX21)**, `hooks/useFileTypes.ts`, `model/fileTypes.ts`, `components/FileTypeTools.tsx`, `TypeFacts.tsx`,
+`SpecialContent.tsx`: under each file its type (the member's, else the sorter's guess with its confidence) and the service it feeds; a
+filter by group; "Choose several" sets one type for many files (a file that is refused is named and keeps its type); a fourth view, "To
+sort", for files without a folder; the picker says how long the law keeps such a paper (an unconfirmed period says so). A document request picks its lines from the same picker
+(`JobRequestsCard`). A paper with special data (`data.special`) has a mark; its values and its download come after a second press that says
+what is shown and that it is recorded (`?show=special`; the button needs `client.special.read`, document-service decides). The values stay in the
+row's memory, never in the query cache. The type tools need `documents.type_registry`; the mark and the question do not. Text:
+`i18n/firmDocTypeMessages.ts`. Tests: `firmFileTypes.test.tsx`.
 
 **Confidential files (V26, API since V23)**, `components/ConfidentialTools.tsx`, `model/confidential.ts`: a "Confidential" badge on a confidential file (`data.confidential`; evidence of an AML file says so, `data.confidentialReason = aml_evidence`); "Mark confidential" asks first (marking stops sharing with the portal contact) and shows for members with `job.write` who may edit the file; "Remove the confidential mark" only for the firm's own mark (evidence has no control: the service refuses it with 409 `confidential_evidence`); the share control of a confidential file is off, with the reason under the row. "Attach as evidence" (needs `aml.write` and `job.write`) picks one of the client's AML files that is not yet submitted, approved or rejected, and what the file is there, and asks first (the file becomes confidential for good; the BFF marks it before adding the reference). For an identity card it also takes an optional "valid until" day (`expiresOn`, `YYYY-MM-DD`, `evidenceBody`), which compliance-service's expiry alerts read (AF33). `FirmApi.markFileConfidential|unmarkFileConfidential|addAmlDocument`. No flag: the routes of V23 have none. Web only (the documents screen is behind `WebOnlyGate`). Tests: `test/confidentialFiles.test.tsx`.
 

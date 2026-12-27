@@ -1,3 +1,4 @@
+import type { DocumentTypeInfo } from '@taxfiller/api-types';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { toHref } from '../../platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -6,11 +7,10 @@ import { useContentWidth } from '../../components/contentWidth';
 import { chosenCase } from '../../features/questionnaire/model/stepMemory';
 import { nextAfter } from '../../features/finish/api/loaders';
 import { LinkButton, PrimaryButton, Screen, SecondaryButton, Text } from '../../components/ui';
-import { CaptureSheet } from '../../documents/CaptureSheet';
 import { HandoffPanel } from '../../documents/HandoffPanel';
 import { handoffCodeFrom, redeemHandoffCase } from '../../documents/handoff';
 import { useFlag } from '../../features/flags/useFlag';
-import { usePlatform } from '../../platform';
+import { type Camera, usePlatform } from '../../platform';
 import { type PickedFile, canPickFiles, sessionMemory } from '../../documents/io';
 import {
   POLL_INTERVAL_MS,
@@ -22,6 +22,7 @@ import {
   tileAction,
   trackFirstSeen,
 } from '../../documents/logic';
+import { moveTarget } from '../../documents/placement';
 import type { DocumentsResponse } from '../../documents/types';
 import { useAuth, useColors, useI18n } from '../../providers';
 import { DocumentDropZone } from '../../features/documents/components/DocumentDropZone';
@@ -29,6 +30,11 @@ import { DropResults } from '../../features/documents/components/DropResults';
 import { useDropUpload } from '../../features/documents/hooks/useDropUpload';
 import { DocumentGroups } from '../../features/documents/components/DocumentGroups';
 import { BrokerCsvCard } from '../../features/documents/components/BrokerCsvCard';
+import { AddSheet } from '../../features/documents/components/AddSheet';
+import { OtherDocuments } from '../../features/documents/components/OtherDocuments';
+import { TypeFlow } from '../../features/documents/components/TypeFlow';
+import type { TypeNames } from '../../features/documents/hooks/useTypeNames';
+import { type TypeTools, useTypeTools } from '../../features/documents/hooks/useTypeTools';
 import { DocumentRequestsSection } from '../../features/documentRequests/components/DocumentRequestsSection';
 import {
   DocumentsLoadFailed,
@@ -51,6 +57,8 @@ interface Target {
   edit?: boolean;
   /** The scan read its text but did not know its kind. */
   unknownKind?: boolean;
+  /** Chosen in the picker of types (TX21): the sheet says what the app does with it. */
+  type?: DocumentTypeInfo;
 }
 
 type Api = ReturnType<typeof useAuth>['api'];
@@ -172,10 +180,12 @@ async function uploadToTile(ctx: TileContext, file: PickedFile, docType: string 
 }
 
 function openCamera(ctx: TileContext) {
+  const { docType, failedId } = ctx.target ?? {};
   ctx.setTarget(null);
-  ctx.router.push(
-    toHref(`/documents/camera?caseId=${encodeURIComponent(ctx.caseId.current ?? '')}`),
-  );
+  const params = new URLSearchParams({ caseId: ctx.caseId.current ?? '' });
+  if (docType) params.set('docType', docType);
+  if (docType && failedId) params.set('replaceId', failedId);
+  ctx.router.push(toHref(`/documents/camera?${params.toString()}`));
 }
 
 function finishTyped(ctx: TileContext) {
@@ -209,19 +219,31 @@ function pressTile(ctx: TileContext, tile: Tile, title: string) {
       failedId: tile.state === 'failed' ? tile.doc?.documentId : undefined,
       unknownKind: tile.doc?.status === 'unknown',
     });
+  } else if (action === 'type') {
+    // kept here though read as another type: its values are typed, the scan's belong to another document
+    ctx.setTarget({ docType: tile.docType, title, failedId: tile.doc?.documentId, edit: true });
   } else if (action === 'check' && tile.doc) {
     ctx.router.push(toHref(`/documents/${tile.doc.documentId}/check`));
   }
 }
 
-function screenTiles(data: DocumentsResponse, uploads: ReturnType<typeof useDropUpload>['items']) {
+function screenTiles(
+  data: DocumentsResponse,
+  uploads: ReturnType<typeof useDropUpload>['items'],
+  known: { onlyKept: ReadonlySet<string>; names: TypeNames; typed: boolean },
+) {
   const tiles = buildTiles(data.required, data.documents, {
     uploading: uploadingTiles(uploads),
     now: Date.now(),
     firstSeen: sessionMemory.firstSeen,
     retriedAt: sessionMemory.retriedAt,
+    onlyKept: known.onlyKept,
+    titleOf: known.names,
   });
-  return { addMore: addAnotherTypes(data.required, tiles), groups: tileGroups(tiles) };
+  return {
+    addMore: addAnotherTypes(data.required, tiles),
+    groups: tileGroups(tiles, known.typed),
+  };
 }
 
 /** The title, the intro, the partial-list warning and the phone hand-off (desktop). */
@@ -271,7 +293,7 @@ function DocumentsHeader({
   );
 }
 
-/** What happened last: a phone hand-off, an error, a removed document. */
+/** What happened last: a phone hand-off, an error, a removed or moved document. */
 function StatusLines({
   handedOff,
   banner,
@@ -297,7 +319,7 @@ function StatusLines({
       ) : null}
       {status ? (
         <Text aria-live="polite" color={colors.textSecondary} testID="documents-status">
-          {fill(t('documents.removed'), { title: status })}
+          {status}
         </Text>
       ) : null}
     </>
@@ -311,9 +333,21 @@ function MoreWays(
     caseId: { current: string | undefined };
     refresh: Refresh;
     setTarget: (target: Target) => void;
+    /** Opens the picker of types; left out while the registry is off. */
+    onChooseType: (() => void) | undefined;
+    /** "Other documents" has its heading already, above the documents in it. */
+    headed: boolean;
   }>,
 ) {
   const { t } = useI18n();
+  if (props.onChooseType) {
+    return (
+      <>
+        <OtherDocuments headed={props.headed} onAdd={props.onChooseType} />
+        <BrokerCsvCard api={props.api} caseId={props.caseId} refresh={props.refresh} />
+      </>
+    );
+  }
   return (
     <>
       <BrokerCsvCard api={props.api} caseId={props.caseId} refresh={props.refresh} />
@@ -343,6 +377,91 @@ function ContinueFooter({ api, caseId }: { api: Api; caseId: { current: string |
   );
 }
 
+/** Removes one document and says so; the tile shows the error when it fails. */
+function useRemoval({
+  api,
+  caseId,
+  refresh,
+  say,
+}: {
+  api: Api;
+  caseId: { current: string | undefined };
+  refresh: Refresh;
+  say: (message: string) => void;
+}) {
+  const { t } = useI18n();
+  return useCallback(
+    async (documentId: string, title: string) => {
+      await api.deleteDocument(caseId.current ?? '', documentId);
+      say(fill(t('documents.removed'), { title }));
+      await refresh(true);
+    },
+    [api, refresh, caseId, say, t],
+  );
+}
+
+/** The picker of types and the "add a document" sheet; one follows the other. */
+function Sheets({
+  ctx,
+  tools,
+  data,
+  camera,
+  scanOn,
+}: Readonly<{
+  ctx: TileContext;
+  tools: TypeTools;
+  data: DocumentsResponse;
+  camera: Camera;
+  scanOn: boolean;
+}>) {
+  const { target, setTarget } = ctx;
+  const caseId = ctx.caseId.current ?? '';
+  return (
+    <>
+      <TypeFlow
+        request={tools.request}
+        types={tools.types}
+        caseId={caseId}
+        place={tools.place}
+        onAdd={(chosen) => {
+          tools.setRequest(null);
+          setTarget(chosen);
+        }}
+        onClose={() => {
+          tools.setRequest(null);
+        }}
+      />
+      <AddSheet
+        type={target?.type}
+        visible={target !== null}
+        caseId={caseId}
+        docType={target?.docType}
+        docTitle={target?.title ?? ''}
+        existingDocumentId={target?.failedId}
+        editing={target?.edit === true}
+        {...(target?.unknownKind
+          ? { textTypes: data.required.filter((r) => r.docType !== 'other') }
+          : {})}
+        onClose={() => {
+          setTarget(null);
+        }}
+        onFile={(file, type) => void uploadToTile(ctx, file, type)}
+        onTyped={() => {
+          finishTyped(ctx);
+        }}
+        onScan={
+          scanOn
+            ? () => {
+                openCamera(ctx);
+              }
+            : undefined
+        }
+        camera={camera}
+      />
+    </>
+  );
+}
+
 export default function DocumentsScreen() {
   const { api, state } = useAuth();
   const userId = state.status === 'signedIn' ? state.me.id : undefined;
@@ -360,21 +479,13 @@ export default function DocumentsScreen() {
   const [target, setTarget] = useState<Target | null>(null);
   // what was done to a repeatable document ("Removed ..."), read out politely
   const [status, setStatus] = useState<string | undefined>(undefined);
-  const signIn = state.status;
-  const d = useDocumentsData({ api, router, userId, signIn, handoff, handoffOn });
+  const d = useDocumentsData({ api, router, userId, signIn: state.status, handoff, handoffOn });
   const { load, data, caseId, refresh, tileUploads, setBanner } = d;
 
   const { scrollRef, spots } = useScrollToFocus(focus, load.status === 'ready');
 
-  // Removes one document of a repeatable type; the tile shows the error when it fails.
-  const removeDocument = useCallback(
-    async (documentId: string, title: string) => {
-      await api.deleteDocument(caseId.current ?? '', documentId);
-      setStatus(title);
-      await refresh(true);
-    },
-    [api, refresh, caseId],
-  );
+  const removeDocument = useRemoval({ api, caseId, refresh, say: setStatus });
+  const tools = useTypeTools({ data, caseId, refresh, say: setStatus });
 
   const ctx = {
     api,
@@ -398,7 +509,7 @@ export default function DocumentsScreen() {
     );
   }
 
-  const { addMore, groups } = screenTiles(data, tileUploads.items);
+  const { addMore, groups } = screenTiles(data, tileUploads.items, tools);
 
   return (
     <Screen footer={<ContinueFooter api={api} caseId={caseId} />}>
@@ -441,25 +552,33 @@ export default function DocumentsScreen() {
           }
           onRemove={removeDocument}
           onAddAnother={(docType, title) => setTarget({ docType, title })}
+          names={tools.names}
+          moveTo={(docType) => moveTarget(data.required, docType)}
+          onPlace={tools.place}
+          {...(tools.typed
+            ? {
+                onChangeType: (tile: Tile) => {
+                  tools.setRequest({ mode: 'change', tile });
+                },
+              }
+            : {})}
         />
-        <MoreWays api={api} caseId={caseId} refresh={refresh} setTarget={setTarget} />
+        <MoreWays
+          api={api}
+          caseId={caseId}
+          refresh={refresh}
+          setTarget={setTarget}
+          onChooseType={
+            tools.typed
+              ? () => {
+                  tools.setRequest({ mode: 'add' });
+                }
+              : undefined
+          }
+          headed={groups.some((g) => g.key === 'extra')}
+        />
       </ScrollView>
-      <CaptureSheet
-        visible={target !== null}
-        caseId={caseId.current ?? ''}
-        docType={target?.docType}
-        docTitle={target?.title ?? ''}
-        existingDocumentId={target?.failedId}
-        editing={target?.edit === true}
-        {...(target?.unknownKind
-          ? { textTypes: data.required.filter((r) => r.docType !== 'other') }
-          : {})}
-        onClose={() => setTarget(null)}
-        onFile={(file, type) => void uploadToTile(ctx, file, type)}
-        onTyped={() => finishTyped(ctx)}
-        onScan={scanOn ? () => openCamera(ctx) : undefined}
-        camera={camera}
-      />
+      <Sheets ctx={ctx} tools={tools} data={data} camera={camera} scanOn={scanOn} />
     </Screen>
   );
 }

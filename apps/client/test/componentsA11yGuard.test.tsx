@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AnswerTile } from '../src/components/AnswerTile';
 import { SignOutAction } from '../src/components/SignOutAction';
+import { BottomSheet } from '../src/components/BottomSheet';
 import { ConfirmDialog, DangerAction } from '../src/components/ConfirmDialog';
 import { DocumentTile } from '../src/components/DocumentTile';
 import { FixItCard } from '../src/components/FixItCard';
@@ -38,6 +39,11 @@ const noop = () => undefined;
 /** Every exported component of src/components, with the least props that make it render something. */
 const MINIMAL: Record<string, () => ReactElement> = {
   AnswerTile: () => <AnswerTile label="Да" onPress={noop} />,
+  BottomSheet: () => (
+    <BottomSheet visible testID="sheet" label="Вид документ" closeLabel="Затвори" onClose={noop}>
+      <Text>x</Text>
+    </BottomSheet>
+  ),
   ConfirmDialog: () => <ConfirmDialog confirmLabel="Изтрий" onConfirm={noop} onCancel={noop} />,
   DangerAction: () => <DangerAction testID="d" label="Изтрий" onConfirm={noop} />,
   DangerButton: () => <DangerButton label="Изтрий" onPress={noop} />,

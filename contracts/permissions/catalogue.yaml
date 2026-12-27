@@ -197,6 +197,9 @@ permissions:
   client.restricted.read:
     description: See restricted clients without being assigned to them
     audience: firm
+  client.special.read:
+    description: Open clients' papers with special data (health, offences)
+    audience: firm
   proposal.write:
     description: Draft, send and withdraw proposals and engagement letters
     audience: firm
@@ -361,6 +364,7 @@ firmRoles:
       - client.assign
       - client.offboard
       - client.restricted.read
+      - client.special.read
       - proposal.write
       - poa.write
       - job.read
@@ -394,6 +398,7 @@ firmRoles:
       - firm.read
       - client.read
       - client.write
+      - client.special.read
       - proposal.write
       - poa.write
       - job.read

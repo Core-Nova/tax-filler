@@ -299,7 +299,9 @@ export interface paths {
          *     properties are ignored, and `clientId`, `year` and `name` cannot be removed (422 `field_required`). Moving to
          *     another client or entity is decided on the target too. Giving a `to_sort` file a kind moves it to `received`.
          *     409 `record_locked` (`file_booked`) for a booked file; 409 `transition_not_allowed` for one in the bin or not
-         *     uploaded yet; 409 `file_confidential` for `shared: true` on a confidential file (V23).
+         *     uploaded yet; 409 `file_confidential` for `shared: true` on a confidential file (V23). `docType` (TX21) says what
+         *     the document is; 422 `unknown_doc_type` when the registry has no such type. Changing the type of a paper with
+         *     special data to one without takes `client.special.read` too.
          */
         patch: operations["editFile"];
         trace?: never;
@@ -768,7 +770,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The stored bytes of a firm file (attachment, `Cache-Control private, no-store`) */
+        /**
+         * The stored bytes of a firm file (attachment, `Cache-Control private, no-store`)
+         * @description TX21: a paper with special data (`data.special`: health, offences) opens for a member only with `?show=special`
+         *     (without it 428 `special_data_confirmation_required`) and the permission `client.special.read`; that decision is
+         *     recorded for this file.
+         */
         get: operations["fileContent"];
         put?: never;
         post?: never;
@@ -1916,6 +1923,8 @@ export interface components {
             entityId?: string;
             year: number;
             kind?: components["schemas"]["FileKind"];
+            /** @description TX21: what the document is, a key of `GET /v1/document-types`; 422 `unknown_doc_type` */
+            docType?: string;
             /** @example 2026-11 */
             period?: string;
             /** @example statement-november.pdf */
@@ -1952,6 +1961,8 @@ export interface components {
             note?: string | null;
             shared?: boolean;
             docStatus?: components["schemas"]["DocStatus"];
+            /** @description TX21: what the document is, a key of `GET /v1/document-types`; `null` goes back to the rules' guess */
+            docType?: string | null;
         };
         ConfidentialRequest: {
             /**
@@ -2293,6 +2304,10 @@ export interface components {
              */
             deletedAt?: string;
             sorting?: components["schemas"]["FileSorting"];
+            /** @description TX21: the type a member gave the document, a key of `GET /v1/document-types` (members only); absent: the rules' guess is in `sorting.docType` */
+            docType?: string;
+            /** @description TX21: true on a paper with special data (health, offences) by its type: the content and `sorting.fields` open only with `?show=special` (members only; only when true) */
+            special?: boolean;
         };
         /**
          * @description What the template rules found in an arriving file (AF12; members only, never shown to portal contacts). Present
@@ -2322,6 +2337,8 @@ export interface components {
         };
         SortRequest: {
             kind: components["schemas"]["FileKind"];
+            /** @description TX21: also what the document is; 422 `unknown_doc_type` */
+            docType?: string;
             learn?: components["schemas"]["SortLearn"];
         };
         SortLearn: {
@@ -2484,6 +2501,8 @@ export interface components {
         ExportId: string;
         /** @description The entity (company or person) of a client group, as practice-service names it */
         EntityId: string;
+        /** @description TX21: asks by name for what is in a paper with special data; ignored for any other file and for a portal contact. */
+        ShowSpecial: "special";
         FileId: string;
         ImportId: string;
         /** @description The client group */
@@ -3081,7 +3100,10 @@ export interface operations {
     };
     getFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description TX21: asks by name for what is in a paper with special data; ignored for any other file and for a portal contact. */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: never;
             path: {
                 fileId: components["parameters"]["FileId"];
@@ -3835,7 +3857,10 @@ export interface operations {
     };
     fileVersionContent: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description TX21: asks by name for what is in a paper with special data; ignored for any other file and for a portal contact. */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: never;
             path: {
                 fileId: components["parameters"]["FileId"];
@@ -3859,6 +3884,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -3979,7 +4005,10 @@ export interface operations {
     };
     fileContent: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description TX21: asks by name for what is in a paper with special data; ignored for any other file and for a portal contact. */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: never;
             path: {
                 fileId: components["parameters"]["FileId"];
@@ -4002,6 +4031,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -16,6 +16,7 @@ from docscan.models.principal import Principal
 from docscan.schemas.problems import not_found
 from docscan.schemas.records import etag
 
+from .controller import Show
 from .model import CONFIDENTIAL_REASONS, MARKED
 from .store import StoreService
 
@@ -139,8 +140,10 @@ async def complete_version(
 
 
 @router.get("/{file_id}/versions/{number}/content")
-def version_content(file_id: str, number: int, p: Auth, store: Store) -> Response:
-    data, row = store.version_content(p, file_id, number)
+def version_content(
+    file_id: str, number: int, p: Auth, store: Store, show: Show = None
+) -> Response:
+    data, row = store.version_content(p, file_id, number, show)
     return Response(
         data,
         media_type=row["content_type"],

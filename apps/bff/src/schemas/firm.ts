@@ -29,12 +29,20 @@ const FileKinds = [
 export const SortBody = z
   .object({
     kind: z.enum(FileKinds),
+    /** TX21: also what the document is, a key of the registry of document types. */
+    docType: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,63}$/)
+      .optional(),
     learn: z
       .object({ text: z.string().min(3).max(60), weight: z.number().gt(0).max(5).optional() })
       .strict()
       .optional(),
   })
   .strict();
+
+/** TX21: asks by name for what is in a paper with special data; any other value is 400. */
+export const ShowQuery = z.object({ show: z.enum(['special']).optional() });
 
 /** AF12: the sort queue, newest first; other query parameters are dropped. */
 export const SortQueueQuery = z.object({

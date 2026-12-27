@@ -104,6 +104,7 @@ const E2E_FLAGS = {
       'firm.journal_import',
       'accountant.taxpayer_access',
       'documents.type_registry',
+      'documents.more_types',
     ],
   ],
   // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer

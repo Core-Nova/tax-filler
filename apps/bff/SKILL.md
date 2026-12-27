@@ -77,6 +77,8 @@ GET  /api/v1/cases/{id}/interview            → next question(s) + progress; ?v
 PUT  /api/v1/cases/{id}/answers/{key}        → save one answer; ?view=block for desktop pages
 GET  /api/v1/cases/{id}/documents            → documents, merged with filing-service state
 GET  /api/v1/cases/{id}/documents/required
+PUT  /api/v1/cases/{id}/documents/{docId}/placement      → where the person puts a scanned document (TX21, filing-service)
+GET  /api/v1/document-types · /api/firm/v1/document-types → the registry of document types (TX21, `services/documentTypes.ts`, `routes/documentTypes.ts`): kept in memory per country and version, ETag, `private, no-cache`; document-service's flag `documents.type_registry` decides, off: 404
 POST /api/v1/cases/{id}/documents            → {documentId, uploadUrl}
 GET  /api/v1/cases/{id}/documents/{docId}
 POST /api/v1/cases/{id}/documents/{docId}/complete
@@ -1040,7 +1042,7 @@ of the service (locked key, wrong channel, `invalid_device_token`) is relayed un
 
 ## Document store routes (AF11)
 
-`routes/firmStore.ts` (registered from `firmParts.ts`): `POST /api/firm/v1/files/visits` (the member's last-visit marker of a client and entity), `POST /files/{id}/restore` (`If-Match`), `GET|POST /files/{id}/versions`, `POST /files/{id}/versions/{n}/complete`, and the downloads `GET /files/{id}/content` and `/files/{id}/versions/{n}/content`. All are passed through to document-service with the member's token; the service decides, writes the decision record and its problems come back unchanged. A download is the one place the BFF passes bytes: `clients/http.ts` returns `application/pdf`, `image/jpeg` and `image/png` answers as a `file` (like the CSV of a report) and the route sends them as `attachment`, `Cache-Control: private, no-store`, `nosniff`. The file list takes the extra filters `period` (`YYYY-MM` or `YYYY`), `docStatus`, `source` and `new=true`. Tests: `firmStore.test.ts`.
+`routes/firmStore.ts` (registered from `firmParts.ts`): `POST /api/firm/v1/files/visits` (the member's last-visit marker of a client and entity), `POST /files/{id}/restore` (`If-Match`), `GET|POST /files/{id}/versions`, `POST /files/{id}/versions/{n}/complete`, and the downloads `GET /files/{id}/content` and `/files/{id}/versions/{n}/content`. All are passed through to document-service with the member's token; the service decides, writes the decision record and its problems come back unchanged. A download is the one place the BFF passes bytes: `clients/http.ts` returns `application/pdf`, `image/jpeg` and `image/png` answers as a `file` (like the CSV of a report) and the route sends them as `attachment`, `Cache-Control: private, no-store`, `nosniff`. The file list takes the extra filters `period` (`YYYY-MM` or `YYYY`), `docStatus`, `source` and `new=true`. Tests: `firmStore.test.ts`. Papers with special data (TX21): `?show=special` is passed on for `GET /files/{id}`, `/content` and `/versions/{n}/content` (any other value is 400); document-service answers 428, 403 or 503 and the BFF relays it unchanged.
 
 ## Data protection routes (AF28)
 

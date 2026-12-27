@@ -16,6 +16,7 @@ function defineAccessAndListTests(h: DocsHarness) {
       ['GET', `${base}/proposals/${DOC}`],
       ['POST', `${base}/proposals/${DOC}/confirm`],
       ['POST', `${base}/documents/${DOC}/manual`],
+      ['PUT', `${base}/documents/${DOC}/placement`],
     ] as const) {
       const res = await h.app.inject({
         method,
@@ -40,6 +41,7 @@ function defineAccessAndListTests(h: DocsHarness) {
       ['DELETE', `${base}/documents/${DOC}`, undefined],
       ['POST', `${base}/proposals/${DOC}/confirm`, { fields: {} }],
       ['POST', `${base}/documents/${DOC}/manual`, { docType: 'other', fields: {} }],
+      ['PUT', `${base}/documents/${DOC}/placement`, { docType: 'other' }],
     ] as const) {
       const body = payload ? { payload } : {};
       const without = await h.app.inject({ method, url, ...body, headers: { cookie } });
@@ -323,6 +325,32 @@ function defineRelayAndPageTests(h: DocsHarness) {
   });
 }
 
+const place = (h: DocsHarness, url: string, payload: object) =>
+  h.app.inject({ method: 'PUT', url, headers, payload });
+
+function definePlacementTests(h: DocsHarness) {
+  it('keeps a document on its tile or moves it: passes the chosen type to filing-service (TX21)', async () => {
+    const url = `${base}/documents/${DOC}/placement`;
+    const answer = { documentId: DOC, docType: 'sb_45_1', readType: 'invoice' };
+    h.filing.by.placeDocument = { status: 200, body: answer };
+    const ok = await place(h, url, { docType: 'sb_45_1' });
+    expect([ok.statusCode, ok.json()]).toEqual([200, answer]);
+    expect(h.filing.calls.at(-1)).toMatchObject({
+      op: 'placeDocument',
+      args: [CASE, DOC, 'sb_45_1'],
+    });
+    for (const bad of [{}, { docType: 'Not a key' }, { docType: 'other', more: 1 }]) {
+      expect((await place(h, url, bad)).statusCode).toBe(400);
+    }
+    const nowhere = await place(h, `${base}/documents/x/placement`, { docType: 'other' });
+    expect(nowhere.statusCode).toBe(404);
+    const refused = { type: 'x', title: 'x', status: 409, code: 'proposal_already_confirmed' };
+    h.filing.by.placeDocument = { status: 409, body: refused };
+    const stored = await place(h, url, { docType: 'other' });
+    expect(stored.json()).toMatchObject({ code: 'proposal_already_confirmed' });
+  });
+}
+
 function defineProposalAndRemoveTests(h: DocsHarness) {
   it('passes field definitions and stored values of one document through (J08)', async () => {
     h.filing.by.documentFields = {
@@ -485,6 +513,7 @@ describe('documents routes', () => {
   defineAccessAndListTests(h);
   defineUploadTests(h);
   defineRelayAndPageTests(h);
+  definePlacementTests(h);
   defineProposalAndRemoveTests(h);
   defineRecognisedTextTests(h);
 });

@@ -38,6 +38,7 @@ import { HttpEstimateClient } from './clients/estimate.js';
 import { HttpLegalClient } from './clients/legal.js';
 import { LegalService } from './services/legal.js';
 import { HttpJurisdictionsClient } from './clients/jurisdictions.js';
+import { HttpDocumentTypesClient } from './clients/documentTypes.js';
 import { HttpObligationsClient } from './clients/obligations.js';
 import { HttpAdvanceTaxClient } from './clients/advanceTax.js';
 import { HttpPackUiClient } from './clients/packUi.js';
@@ -76,6 +77,7 @@ import { AdminSessionService } from './services/adminSession.js';
 import { buildClientFlagService } from './services/flags.js';
 import { EstimateService } from './services/estimate.js';
 import { JurisdictionsService } from './services/jurisdictions.js';
+import { DocumentTypesService } from './services/documentTypes.js';
 import { ObligationsService } from './services/obligations.js';
 import { AdvanceTaxService } from './services/advanceTax.js';
 import { PackUiService } from './services/packUi.js';
@@ -379,6 +381,11 @@ const app = await buildApp({
   packUi: new PackUiService(new HttpPackUiClient(config.TAX_ENGINE_URL)),
   obligations: new ObligationsService(new HttpObligationsClient(config.TAX_ENGINE_URL)),
   advanceTax: new AdvanceTaxService(new HttpAdvanceTaxClient(config.TAX_ENGINE_URL)),
+  documentTypes: new DocumentTypesService(
+    new HttpDocumentTypesClient(config.DOCUMENT_URL),
+    // the same limit as the pack registry: how long a switched flag may take to be seen
+    config.JURISDICTIONS_TTL_SECONDS * 1000,
+  ),
   legal: new LegalService(new HttpLegalClient(config.IDENTITY_INTERNAL_URL)),
   helpSupport: new HelpSupportService(new HttpHelpSupportClient(config.ADMIN_URL)),
   estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {

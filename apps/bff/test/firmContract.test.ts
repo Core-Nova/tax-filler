@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { RecordUpstream } from '../src/clients/records.js';
+import { registerFirmDocumentTypeRoute } from '../src/routes/documentTypes.js';
+import { DocumentTypesService } from '../src/services/documentTypes.js';
 import { registerFirmRoutes } from '../src/routes/firm.js';
 import { FirmAccountService } from '../src/services/firmAccount.js';
 import { FirmScreenService } from '../src/services/firmScreens.js';
@@ -94,6 +96,13 @@ async function servedFirmRoutes(): Promise<string[]> {
     returns: new ReturnPortalService(unused, { timeoutMs: 1 }),
     enabled: () => Promise.resolve(false),
   });
+  registerFirmDocumentTypeRoute(
+    app,
+    new DocumentTypesService(
+      { registry: () => Promise.resolve({ status: 404, body: undefined }) },
+      0,
+    ),
+  );
   await app.ready();
   await app.close();
   return routes;

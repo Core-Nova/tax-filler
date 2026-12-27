@@ -213,7 +213,8 @@ class SortingService:
         require_version(if_match, current["version"])
         if keyword is not None and self.repo.count_keywords(firm) >= KEYWORD_LIMIT:
             raise ProblemError(422, "keyword_limit", "The firm has taught the most keywords")
-        edited = files.edit(principal, file_id, if_match, {"kind": kind})
+        patch = {k: body[k] for k in ("kind", "docType") if body.get(k) is not None}
+        edited = files.edit(principal, file_id, if_match, patch)
         example = {
             "id": uuid.uuid4(), "file_id": uuid.UUID(file_id), "kind": kind,
             "guessed_type": row.get("docType"), "guessed_reason": row.get("reason"),

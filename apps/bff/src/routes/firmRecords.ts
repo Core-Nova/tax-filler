@@ -10,6 +10,7 @@ import {
   RecordBody,
   RecordIdParams,
   SendProposalBody,
+  ShowQuery,
   TransitionBody,
   TriageCommandBody,
   ThreadCommandParams,
@@ -110,7 +111,10 @@ function registerItemRoutes(app: FastifyInstance, records: RecordProxy) {
   app.get('/api/firm/v1/:records/:id', async (req, reply) => {
     const id = idOf(req);
     if (!id) return notFound(req, reply);
-    return forward(req, reply, records, { kind: 'read', id });
+    const query = ShowQuery.safeParse(req.query);
+    if (!query.success) return invalid(req, reply);
+    const show = typeOf(req) === 'files' ? query.data.show : undefined;
+    return forward(req, reply, records, { kind: 'read', id, ...(show ? { show } : {}) });
   });
 
   app.patch('/api/firm/v1/:records/:id', async (req, reply) => {

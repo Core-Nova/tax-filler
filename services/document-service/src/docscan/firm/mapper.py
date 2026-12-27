@@ -33,9 +33,10 @@ DATA_COLUMNS = (
     ("failure_reason", "failureReason"),
     ("confidential", "confidential"),
     ("confidential_reason", "confidentialReason"),
+    ("doc_type", "docType"),
 )
 # V23, no tipping-off (ЗМИП чл. 80 [verify]): the firm's own fields, never in a contact's view
-FIRM_ONLY = frozenset({"note", "confidential", "confidentialReason"})
+FIRM_ONLY = frozenset({"note", "confidential", "confidentialReason", "docType"})
 # FileData property -> column, for the fields an edit may change
 EDITABLE = {
     "clientId": "client_id",
@@ -47,6 +48,7 @@ EDITABLE = {
     "note": "note",
     "shared": "shared",
     "docStatus": "doc_status",
+    "docType": "doc_type",
 }
 
 

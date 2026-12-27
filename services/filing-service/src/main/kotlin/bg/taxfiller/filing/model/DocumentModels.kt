@@ -17,6 +17,18 @@ data class Proposal(
     val status: String,
     /** e.g. `[{"code":"year_mismatch","documentYear":2025,"caseYear":2026}]`; empty when nothing is odd. */
     val warnings: JsonNode,
+    /** The document type the person put this document under (TX21), whatever the scanner read; null until they decide. */
+    val placedType: String? = null,
+) {
+    /** The person put the document under another type than the one read: the values read are not values of that type. */
+    val keptElsewhere: Boolean get() = placedType != null && placedType != docType
+}
+
+/** Where the person put a document (TX21): [docType] is their choice, [readType] what the scanner read (null: nothing). */
+data class DocumentPlacement(
+    val documentId: UUID,
+    val docType: String,
+    val readType: String?,
 )
 
 /** One stored value of a confirmed or typed document. */

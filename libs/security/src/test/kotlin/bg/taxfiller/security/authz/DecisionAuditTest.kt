@@ -144,6 +144,7 @@ class DecisionAuditTest {
                 "audit.read.firm",
                 "client.read",
                 "client.restricted.read",
+                "client.special.read",
                 "job.read",
                 "invoice.read",
                 "aml.read",

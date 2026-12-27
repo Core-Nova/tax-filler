@@ -215,12 +215,14 @@ class StoreService:
         return await to_thread.run_sync(self.files.view, principal, saved)
 
     def version_content(
-        self, principal: Principal, file_id: str, number: int
+        self, principal: Principal, file_id: str, number: int, show: str | None = None
     ) -> tuple[bytes, dict[str, Any]]:
-        """The bytes of the current or a replaced version (same decision as reading the file)."""
+        """The bytes of the current or a replaced version (same decisions as reading the file:
+        a paper with special data, TX21, opens with ``show``)."""
         row = self._member_row(principal, file_id, READ)
         if row["status"] in (UPLOADING, REJECTED):
             raise not_found("not_found")
+        self.files.open_special(principal, row, show)
         target: dict[str, Any] | None
         if number == row["revision"]:
             target = row

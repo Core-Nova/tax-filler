@@ -277,6 +277,13 @@ export const FLAG_DEFINITIONS = {
     description: "A person's quarterly advance tax (form 4001), computed by tax-engine",
     removeBy: '2027-12-31',
   },
+  'documents.type_registry': {
+    default: false,
+    owner: 'documents',
+    description:
+      'The document types (what each document is, how long it is kept, what it feeds) and the picker that chooses one',
+    removeBy: '2027-12-31',
+  },
   'portal.obligations': {
     default: false,
     owner: 'client',

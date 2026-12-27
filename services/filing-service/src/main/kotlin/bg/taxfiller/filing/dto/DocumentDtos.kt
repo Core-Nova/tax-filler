@@ -14,6 +14,18 @@ data class ManualRequest(
     val fields: Map<String, Any?> = emptyMap(),
 )
 
+/** TX21: the type to put a document under: the tile it was added to ("keep it here") or another ("move it"). */
+data class PlacementRequest(
+    val docType: String? = null,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PlacementResponse(
+    val documentId: UUID,
+    val docType: String,
+    val readType: String?,
+)
+
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class ProposalField(
     val key: String,
@@ -65,6 +77,10 @@ data class CaseDocument(
     val at: Instant,
     /** A short name for the document ("Acme Ltd") from the type's `labelField`, when it is stored and filled in. */
     val label: String? = null,
+    /** TX21: the type the person put the document under; absent until they decided. */
+    val placedType: String? = null,
+    /** TX21: true when the pack has no such type, so nothing of the document can enter the return; else absent. */
+    val outsideReturn: Boolean? = null,
 )
 
 data class CaseDocumentsResponse(

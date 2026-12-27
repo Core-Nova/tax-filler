@@ -5,6 +5,7 @@ import bg.taxfiller.filing.dto.CaseDocument
 import bg.taxfiller.filing.dto.CaseDocumentsResponse
 import bg.taxfiller.filing.event.CaseEventRecorder
 import bg.taxfiller.filing.model.DataCategory
+import bg.taxfiller.filing.model.Proposal
 import bg.taxfiller.filing.model.ProposalView
 import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.repository.CaseRepository
@@ -46,7 +47,8 @@ class CaseDocumentsService(
         val stored = items.documentsForCase(case.id)
         val byDocument = proposals.forCase(case.id).associateBy { it.documentId }
         val none = JSON.createArrayNode()
-        val labels = labelsOf(case, bearerToken)
+        val listed = listedTypes(case, bearerToken)
+        val labels = labelsOf(case, listed)
         val fromItems =
             stored.map {
                 val typed = it.source == SOURCE_TYPED
@@ -62,18 +64,45 @@ class CaseDocumentsService(
                 )
             }
         val storedIds = stored.map { it.documentId }.toSet()
-        val fromProposals =
-            byDocument.values.filter { it.documentId !in storedIds }.map {
-                when (it.status) {
-                    // a proposal set aside means the user typed the values instead (nothing was left to store)
-                    "discarded" -> CaseDocument(it.documentId, it.docType, "TYPED", "confirmed", none, it.receivedAt)
-                    "pending" -> CaseDocument(it.documentId, it.docType, "SCANNED", "proposed", it.warnings, it.receivedAt)
-                    "confirmed" -> CaseDocument(it.documentId, it.docType, "SCANNED", "confirmed", it.warnings, it.receivedAt)
-                    else -> CaseDocument(it.documentId, it.docType, "SCANNED", "failed", none, it.receivedAt)
-                }
-            }
+        val waiting = byDocument.values.filter { it.documentId !in storedIds }
+        val outside = outsideThePack(case, waiting, listed, bearerToken)
+        val fromProposals = waiting.map { ofProposal(it, none).copy(outsideReturn = true.takeIf { _ -> shownType(it) in outside }) }
         return CaseDocumentsResponse((fromItems + fromProposals).sortedWith(compareBy({ it.at }, { it.documentId })))
     }
+
+    /** A document whose proposal is not stored as values: proposed, failed, or typed over with nothing left to store. */
+    private fun ofProposal(
+        p: Proposal,
+        none: JsonNode,
+    ): CaseDocument =
+        when (p.status) {
+            // a proposal set aside means the user typed the values instead (nothing was left to store)
+            "discarded" -> CaseDocument(p.documentId, shownType(p), "TYPED", "confirmed", none, p.receivedAt)
+            "pending" -> CaseDocument(p.documentId, p.docType, "SCANNED", "proposed", p.warnings, p.receivedAt, placedType = p.placedType)
+            "confirmed" -> CaseDocument(p.documentId, p.docType, "SCANNED", "confirmed", p.warnings, p.receivedAt)
+            else -> CaseDocument(p.documentId, p.docType, "SCANNED", "failed", none, p.receivedAt, placedType = p.placedType)
+        }
+
+    /** The type a waiting document is shown under: the person's choice (TX21), else the one read. */
+    private fun shownType(p: Proposal): String? = p.placedType ?: p.docType
+
+    /**
+     * TX21: the types of the waiting documents the case's pack does not have (an invoice, a letter of an authority): the
+     * person's return takes nothing from them. The engine is asked only for a type its list of documents does not name, and
+     * when it does not answer nothing is marked.
+     */
+    private fun outsideThePack(
+        case: TaxCase,
+        waiting: List<Proposal>,
+        listed: Map<String, String?>,
+        token: String,
+    ): Set<String> =
+        waiting
+            .filter { it.status == "pending" || it.status == "failed" }
+            .mapNotNull { shownType(it) }
+            .distinct()
+            .filter { it !in listed && runCatching { engine.documentFields(case.jurisdiction, it, token) == null }.getOrDefault(false) }
+            .toSet()
 
     /** One proposal with its type's field definitions; 404 `proposal_not_found`. */
     fun proposal(
@@ -87,24 +116,28 @@ class CaseDocumentsService(
         return ProposalView(p, p.docType?.let { engine.documentFields(case.jurisdiction, it, bearerToken) })
     }
 
+    /** The types of the engine's list for the case's answers with their `labelField`; empty when it does not answer. */
+    private fun listedTypes(
+        case: TaxCase,
+        token: String,
+    ): Map<String, String?> =
+        runCatching { engine.requiredDocuments(case.jurisdiction, cases.answers(case.id), token)["documents"] }
+            .getOrNull()
+            ?.associate { it["docType"].asText() to it["labelField"]?.asText() }
+            .orEmpty()
+
     /**
      * The `labelField` value of each stored document, at most 80 characters. Best effort: when tax-engine does not
      * answer, the list simply has no labels.
      */
     private fun labelsOf(
         case: TaxCase,
-        token: String,
+        listed: Map<String, String?>,
     ): Map<UUID, String> {
-        val fieldOf =
-            runCatching { engine.requiredDocuments(case.jurisdiction, cases.answers(case.id), token)["documents"] }
-                .getOrNull()
-                ?.mapNotNull { d -> d["labelField"]?.asText()?.let { d["docType"].asText() to it } }
-                ?.toMap()
-                .orEmpty()
-        if (fieldOf.isEmpty()) return emptyMap()
+        if (listed.values.all { it == null }) return emptyMap()
         return items
             .forCase(case.id)
-            .filter { it.key == fieldOf[it.docType] }
+            .filter { it.key == listed[it.docType] }
             .mapNotNull { row -> (row.value as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { row.documentId to it.take(MAX_LABEL) } }
             .toMap()
     }

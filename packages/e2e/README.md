@@ -89,6 +89,13 @@ the kind of income by a plain word, gives the contributions, sees what is owed w
 the amount for form 4001; the fourth quarter asks for nothing; the amounts are gone after a reload and never in the browser's storage.
 Accessibility, side scroll and language checks on the form, the income and the result. The page's clock is set to 10 July 2026. Needs
 `portal.advance_tax` on in tax-engine (the dev stack turns it on, `scripts/lib/dev-stack-env.mjs`), else the spec skips itself.
+
+## Document types (TX21)
+
+`tests/document-types.spec.ts` (both projects): a person adds a document under a type found in the picker; a certificate read as
+another type stays on the tile it was added to until "Keep it here"; a firm sets one type for two files, then marks one as a sick note and
+opens what was read in it after the question. Accessibility and side scroll on each screen. Needs `documents.type_registry` on in
+document-service (the dev stack turns it on), else the tests skip themselves; the second one also needs the scan worker.
 Status: **written, not run end to end**.
 
 ## Phone and texts (AF21)

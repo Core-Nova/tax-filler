@@ -668,6 +668,48 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/cases/{id}/documents/{documentId}/placement:
+    put:
+      tags: [documents]
+      operationId: placeDocument
+      summary: Keep a document on its tile, or move it to another type (TX21)
+      description: |
+        The person's own choice of the document type an uploaded document is kept under, whatever the scanner read
+        (`document.extracted` only proposes): the tile it was added to ("keep it here") or another one ("move it").
+        It is a label. No value is stored, the case `version` stays, and a later scan of the document does not undo it.
+        Under another type than the one read the proposal cannot be confirmed any more (409 `proposal_not_confirmable`,
+        its fields are of the type read): the values are typed with `POST .../manual`. Any type key is taken, also one the
+        year's rule pack does not know (a paper kept beside the return).
+        An open document request (N12) for the chosen type is marked received.
+      x-permission: [document.upload, case.write]
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/DocumentId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlacementRequest' }
+      responses:
+        '200':
+          description: Where the document is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentPlacement' }
+        '400':
+          description: "`doc_type_required`: no usable type key"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`proposal_already_confirmed`: values of this document are in the return; remove it first"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/cases/{id}/document-requests:
     post:
       tags: [documents]
@@ -2148,6 +2190,28 @@ components:
           description: |
             A short name for the document, the stored value of its type's `labelField` ("Acme Ltd"). The only
             field value the list carries; absent when the type has none or it is not filled in (J08).
+        placedType:
+          type: string
+          description: |
+            TX21: the type the person put the document under (`PUT .../placement`). Absent until they decided and
+            once values are stored: `docType` is then the type of the values.
+        outsideReturn:
+          type: boolean
+          description: |
+            TX21: true when the year's rule pack has no such type, so the return takes nothing from the document (an
+            invoice, a letter of an authority). Only on a document without stored values; absent when it has one.
+    PlacementRequest:
+      type: object
+      required: [docType]
+      properties:
+        docType: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', example: sb_45_1 }
+    DocumentPlacement:
+      type: object
+      required: [documentId, docType]
+      properties:
+        documentId: { type: string, format: uuid }
+        docType: { type: string, description: The type the document is kept under now }
+        readType: { type: string, description: The type the scanner read; absent when it recognised none }
     DocumentValues:
       type: object
       required: [documentId, docType, source, values]

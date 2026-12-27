@@ -70,6 +70,9 @@ export class FakeFiling extends Fake implements FilingClient {
   manual(token: string, id: string, doc: string, body: unknown) {
     return this.pick('manual', token, id, doc, body);
   }
+  placeDocument(token: string, id: string, doc: string, docType: string) {
+    return this.pick('placeDocument', token, id, doc, docType);
+  }
   documentFields(token: string, id: string, docType: string) {
     return this.pick('documentFields', token, id, docType);
   }

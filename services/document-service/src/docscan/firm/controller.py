@@ -16,7 +16,7 @@ from docscan.models.principal import Principal
 from docscan.schemas.problems import ProblemError, not_found
 from docscan.schemas.records import decode_cursor, etag
 
-from .model import DOC_STATUSES, KINDS, PERIOD_PATTERN, SOURCES, FileQuery
+from .model import DOC_STATUSES, DOC_TYPE_PATTERN, KINDS, PERIOD_PATTERN, SOURCES, FileQuery
 from .service import FileService
 
 router = APIRouter(prefix="/v1/files", tags=["files"])
@@ -24,6 +24,9 @@ router = APIRouter(prefix="/v1/files", tags=["files"])
 Kind = Literal[KINDS]  # type: ignore[valid-type]
 Source = Literal[SOURCES]  # type: ignore[valid-type]
 DocStatus = Literal[DOC_STATUSES]  # type: ignore[valid-type]
+DocTypeKey = Annotated[str, Field(pattern=DOC_TYPE_PATTERN)]
+# TX21: asks for what is in a paper with special data by name (docscan.firm.special)
+Show = Annotated[Literal["special"] | None, Query()]
 NO_STORE = {"Cache-Control": "private, no-store"}
 
 
@@ -34,6 +37,8 @@ class FileCreate(BaseModel):
     entityId: uuid.UUID | None = None
     year: int = Field(ge=2000, le=2100)
     kind: Kind | None = None
+    # TX21: a type of GET /v1/document-types
+    doc_type: DocTypeKey | None = Field(default=None, alias="docType")
     period: str | None = Field(default=None, max_length=20)
     name: str = Field(min_length=1, max_length=200)
     contentType: str = Field(min_length=1, max_length=100)
@@ -57,6 +62,8 @@ class FilePatch(BaseModel):
     note: str | None = Field(default=None, max_length=500)
     shared: bool | None = None
     docStatus: DocStatus | None = None
+    # TX21: a type of GET /v1/document-types
+    doc_type: DocTypeKey | None = Field(default=None, alias="docType")
 
 
 class TransitionRequest(BaseModel):
@@ -151,21 +158,23 @@ def create_file(
         key = uuid.UUID(idempotency_key)
     except ValueError:
         raise ProblemError(400, "invalid_idempotency_key", "Idempotency-Key is a UUID") from None
-    record = files.create(p, body.model_dump(mode="json", exclude_none=True), key)
+    record = files.create(p, body.model_dump(mode="json", exclude_none=True, by_alias=True), key)
     response.headers["Location"] = f"/v1/files/{record['id']}"
     return _with_etag(response, record)
 
 
 @router.get("/{file_id}")
-def get_file(file_id: str, p: Auth, files: Files, response: Response) -> dict[str, Any]:
-    return _with_etag(response, files.get(p, file_id))
+def get_file(
+    file_id: str, p: Auth, files: Files, response: Response, show: Show = None
+) -> dict[str, Any]:
+    return _with_etag(response, files.get(p, file_id, show))
 
 
 @router.patch("/{file_id}")
 def edit_file(
     file_id: str, body: FilePatch, call: Caller, response: Response, if_match: IfMatch = None
 ) -> dict[str, Any]:
-    patch = body.model_dump(mode="json", exclude_unset=True)
+    patch = body.model_dump(mode="json", exclude_unset=True, by_alias=True)
     return _with_etag(response, call.files.edit(call.p, file_id, if_match, patch))
 
 
@@ -210,8 +219,8 @@ def file_history(
 
 
 @router.get("/{file_id}/content")
-def file_content(file_id: str, p: Auth, files: Files) -> Response:
-    data, row = files.content(p, file_id)
+def file_content(file_id: str, p: Auth, files: Files, show: Show = None) -> Response:
+    data, row = files.content(p, file_id, show)
     return Response(
         data,
         media_type=row["content_type"],

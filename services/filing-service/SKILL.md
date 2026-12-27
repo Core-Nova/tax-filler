@@ -21,19 +21,19 @@ description: Contract and rules for the tax-case service — cases per taxpayer 
 
 Package `bg.taxfiller.filing`, one layer per sub-package (code guideline 1); the root holds only `FilingApplication`.
 
-| Package | Holds |
-| --- | --- |
-| `controller/` | HTTP in and out only: `CaseController` (cases, interview, answers), `DocumentController` (required list, documents, proposals, confirm, typed values) and the other endpoints; each calls one service method |
-| `service/` | Business rules and transactions: `InterviewService`, `CaseDocumentsService`, `DocumentConfirmationService`, `ProposalIntake` (document events to proposals), `FieldValues` and `FieldCorrections` (pure checks), and the rest |
-| `repository/` | SQL, one aggregate each: `CaseRepository` (`tax_case`, `answer`; rows read by `TaxCaseRows`), `ProposalRepository`, `ItemRepository`, … |
-| `entity/` | Row shapes that do not leave the repository/service boundary |
-| `dto/` | Wire shapes of `contracts/openapi/filing.yaml`: `CaseDtos` (`CaseResponse`, `InterviewResponse`, …), `DocumentDtos`, … |
-| `model/` | Domain types: `TaxCase`, `ApprovalMark`, `UsageMarker`, `Proposal`, `Item`, `DocumentValues`, `WriteContext`, … |
-| `mapper/` | Pure model to DTO functions: `InterviewMapper`, `DocumentMapper`, … |
-| `client/` | Other services behind interfaces: `EngineClient` (`HttpEngineClient`), the jurisdiction, deadline and billing clients |
-| `event/` | JetStream consumers and publishers that call a service: `DocumentEventConsumer`, `CaseUsageEvents` (`NatsCaseUsageEvents`), the outbox relay, … |
-| `config/` | Wiring and properties: `FilingProperties`, `EngineClientConfig`, `UsageEventsConfig`, … |
-| `crypto/`, `migration/` | Field encryption and the start-up data migration |
+| Package                 | Holds                                                                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controller/`           | HTTP in and out only: `CaseController` (cases, interview, answers), `DocumentController` (required list, documents, proposals, confirm, typed values) and the other endpoints; each calls one service method                  |
+| `service/`              | Business rules and transactions: `InterviewService`, `CaseDocumentsService`, `DocumentConfirmationService`, `ProposalIntake` (document events to proposals), `FieldValues` and `FieldCorrections` (pure checks), and the rest |
+| `repository/`           | SQL, one aggregate each: `CaseRepository` (`tax_case`, `answer`; rows read by `TaxCaseRows`), `ProposalRepository`, `ItemRepository`, …                                                                                       |
+| `entity/`               | Row shapes that do not leave the repository/service boundary                                                                                                                                                                  |
+| `dto/`                  | Wire shapes of `contracts/openapi/filing.yaml`: `CaseDtos` (`CaseResponse`, `InterviewResponse`, …), `DocumentDtos`, …                                                                                                        |
+| `model/`                | Domain types: `TaxCase`, `ApprovalMark`, `UsageMarker`, `Proposal`, `Item`, `DocumentValues`, `WriteContext`, …                                                                                                               |
+| `mapper/`               | Pure model to DTO functions: `InterviewMapper`, `DocumentMapper`, …                                                                                                                                                           |
+| `client/`               | Other services behind interfaces: `EngineClient` (`HttpEngineClient`), the jurisdiction, deadline and billing clients                                                                                                         |
+| `event/`                | JetStream consumers and publishers that call a service: `DocumentEventConsumer`, `CaseUsageEvents` (`NatsCaseUsageEvents`), the outbox relay, …                                                                               |
+| `config/`               | Wiring and properties: `FilingProperties`, `EngineClientConfig`, `UsageEventsConfig`, …                                                                                                                                       |
+| `crypto/`, `migration/` | Field encryption and the start-up data migration                                                                                                                                                                              |
 
 `ArchitectureTest` enforces it: the shared layer rules (frozen store, empty) plus the module's own rules (root package,
 repository never sees a service, controller or DTO; controllers never reach clients, repositories or entities; mappers and
@@ -387,6 +387,12 @@ send-to-client, which has no paid plan of the person's), not approval, not `file
   `alreadyConfirmed`, a warning (`year_mismatch`), not pending, or a value the engine's field list refuses → `refused` with the
   code and field key, left pending; keys the type does not have are left out, as the confirm screen leaves them out.
   `BulkConfirmationController` → `BulkConfirmationService` (reuses `DocumentConfirmationService.validated`); `BulkConfirmationTest`.
+- `PUT /v1/cases/{id}/documents/{documentId}/placement` `{docType}` — TX21: where the person puts a scanned document, whatever the
+  scan read (`DocumentPlacementService`, columns of V33 on `proposal`). The type read stays in `readType`; nothing moves without this
+  call. The same type as read clears the question; another one keeps the document there, and its values are then typed (confirm is
+  409 `proposal_not_confirmable`, because they are the values of another type). 400 `doc_type_required`, 404 `proposal_not_found`,
+  409 `proposal_already_confirmed`. The list below carries `placedType` and `outsideReturn` (a type the return does not use).
+  Tests: `DocumentPlacementTest`, `DocumentPlacementServiceTest`.
 - `GET /v1/cases/{id}/documents` — documents with a proposal or stored values, by source
   (`SCANNED` / `TYPED`), status and warnings; no field values except the short `label` (contracts/documents/README.md)
 - `GET /v1/cases/{id}/documents/fields/{docType}` (the engine's field list, with `choice` options),

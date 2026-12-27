@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Modal, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { modalAnimation } from '../components/modalAnimation';
-import { LinkButton, PrimaryButton, SecondaryButton, Text, Tap } from '../components/ui';
+import { type ReactNode, useEffect, useState } from 'react';
+import { BottomSheet } from '../components/BottomSheet';
+import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../components/ui';
 import { useFlag } from '../features/flags/useFlag';
 import type { Camera } from '../platform';
 import { useAuth, useColors, useI18n } from '../providers';
-import { fixed, radius, size, space } from '../theme/tokens';
 import { fileProblem } from './logic';
 import { type PickedFile, canPickFiles, pickFile } from './io';
 import { ManualForm } from './ManualForm';
@@ -46,7 +43,10 @@ function ChooseStep({
   onNone,
   canCamera,
   onUseText,
+  note,
 }: {
+  /** What the app does with a document of this type. */
+  note: ReactNode;
   /** Set when the text of an unrecognised document was read. */
   onUseText: (() => void) | undefined;
   canCamera: boolean;
@@ -55,7 +55,8 @@ function ChooseStep({
   onScan?: (() => void) | undefined;
   onClose: () => void;
   onChoose: (capture: boolean) => void;
-  onNone: () => void;
+  /** Left out for a document that has no values to type. */
+  onNone: (() => void) | undefined;
 }) {
   const { t, errorText } = useI18n();
   const colors = useColors();
@@ -64,6 +65,7 @@ function ChooseStep({
       <Text variant="title" accessibilityRole="header">
         {docTitle || t('capture.title')}
       </Text>
+      {note}
       {onUseText ? (
         <>
           <Text>{t('capture.unknown')}</Text>
@@ -101,7 +103,9 @@ function ChooseStep({
           {errorText(problem)}
         </Text>
       ) : null}
-      <SecondaryButton testID="capture-none" label={t('capture.none')} onPress={() => onNone()} />
+      {onNone ? (
+        <SecondaryButton testID="capture-none" label={t('capture.none')} onPress={onNone} />
+      ) : null}
       <LinkButton label={t('capture.close')} onPress={onClose} testID="capture-close" />
     </>
   );
@@ -126,6 +130,10 @@ interface CaptureSheetProps {
   onScan?: (() => void) | undefined;
   /** The phone's camera app ("Take a photo"); left out, or unavailable on a desktop, shows only "Choose". */
   camera?: Camera;
+  /** What the app does with a document of this type (TX21). */
+  note?: ReactNode;
+  /** The return takes no values from this type: there is nothing to type, only a file to keep. */
+  onlyFile?: boolean;
 }
 
 /** What the sheet shows: the ways to add a document, the kind of an unrecognised one, or the typing form. */
@@ -142,6 +150,8 @@ function SheetSteps({
   onTyped,
   onScan,
   camera,
+  note,
+  onlyFile = false,
 }: Readonly<CaptureSheetProps>) {
   const { api } = useAuth();
   const { lang } = useI18n();
@@ -171,9 +181,14 @@ function SheetSteps({
         onClose={onClose}
         canCamera={camera?.available === true}
         onChoose={(capture) => void chooseFile(capture, { docType, onFile, setProblem, camera })}
-        onNone={() => {
-          setStep('manual');
-        }}
+        note={note}
+        onNone={
+          onlyFile
+            ? undefined
+            : () => {
+                setStep('manual');
+              }
+        }
         onUseText={
           flagOn && textTypes
             ? () => {
@@ -228,46 +243,16 @@ function SheetSteps({
  * (phone and tablet browsers), or say "I don't have it" and type the values.
  */
 export function CaptureSheet(props: Readonly<CaptureSheetProps>) {
-  const { docTitle, onClose } = props;
   const { t } = useI18n();
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
   return (
-    <Modal
+    <BottomSheet
       visible={props.visible}
-      transparent
-      animationType={modalAnimation('slide')}
-      onRequestClose={onClose}
-      accessibilityViewIsModal
+      testID="capture-sheet"
+      label={props.docTitle || t('capture.title')}
+      closeLabel={t('capture.close')}
+      onClose={props.onClose}
     >
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: fixed.captureScrim }}>
-        <Tap
-          accessibilityRole="button"
-          accessibilityLabel={t('capture.close')}
-          onPress={onClose}
-          style={{ flex: 1 }}
-        />
-        <View
-          testID="capture-sheet"
-          role="dialog"
-          aria-label={docTitle || t('capture.title')}
-          accessibilityViewIsModal
-          style={{
-            backgroundColor: colors.surface,
-            borderTopLeftRadius: radius.card,
-            borderTopRightRadius: radius.card,
-            padding: space.xl,
-            paddingBottom: space.xl + insets.bottom,
-            gap: space.lg,
-            maxHeight: '90%',
-            width: '100%',
-            maxWidth: size.phoneColumn,
-            alignSelf: 'center',
-          }}
-        >
-          <SheetSteps {...props} />
-        </View>
-      </View>
-    </Modal>
+      <SheetSteps {...props} />
+    </BottomSheet>
   );
 }

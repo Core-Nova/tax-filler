@@ -26,7 +26,7 @@ EDITABLE_COLUMNS = frozenset(
      "locked_at", "deleted_at", "page_count", "failure_reason", "size",
      "sort_by", "sort_doc_type", "sort_confidence", "sort_reason", "sort_rules_version",
      "sort_fields", "doc_status", "archived_at", "revision", "revision_by", "revision_at",
-     "storage_key", "content_type", "confidential", "confidential_reason"}
+     "storage_key", "content_type", "confidential", "confidential_reason", "doc_type"}
 )  # fmt: skip
 # what a new row may carry besides firm_id: the editable columns and the ones set only at creation
 INSERT_COLUMNS = EDITABLE_COLUMNS | {"id", "source", "uploaded_by", "request_id", "request_item_id"}

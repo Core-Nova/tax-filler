@@ -1,6 +1,7 @@
 /** Pure documents logic: no React, no I/O, so it is fully unit-tested. */
 import { fromStoredValue, localText, toAnswerValue } from '../interview/logic';
 import type { LocalText, Question } from '../interview/types';
+import { OTHER, placeOf, placedState } from './placement';
 import type {
   DocItem,
   Proposal,
@@ -30,6 +31,10 @@ export interface TileContext {
   firstSeen?: Readonly<Record<string, number>>;
   /** When the user last pressed "Try again" for a document (epoch ms), by document id. */
   retriedAt?: Readonly<Record<string, number>>;
+  /** Types the return takes nothing from (TX21), for documents the scan could not name. */
+  onlyKept?: ReadonlySet<string>;
+  /** The name of a type that has no tile (from the registry of document types). */
+  titleOf?: (docType: string) => LocalText | null;
 }
 
 /** Keeps `firstSeen` to the documents that are still waiting on the server. */
@@ -100,13 +105,32 @@ export interface Tile {
   repeatable?: boolean;
   /** The short name the server read or the person typed (employer, recipient, property). */
   label?: string;
+  /** The type the scan read, when it is not the tile's. */
+  readType?: string;
   section: 'required' | 'optional' | 'extra';
 }
 
-function docKind(d: DocItem): string | undefined {
-  // the scanner's "unknown" is no type: the document stays on the tile it was added to
-  const read = d.docType === 'unknown' ? undefined : d.docType;
-  return read || d.typeHint || undefined;
+/** The parts of a tile that come from its document. */
+function documentPart(doc: DocItem, ctx: TileContext): Pick<Tile, 'doc' | 'state' | 'readType'> {
+  const place = placeOf(doc);
+  return {
+    doc,
+    state: placedState(tileStateOf(doc, ctx), doc, place, ctx.onlyKept),
+    ...(place.readType ? { readType: place.readType } : {}),
+  };
+}
+
+/** The tile of a document the return has no tile for; it stays under the type it was added or recognised as. */
+function extraTile(doc: DocItem, ctx: TileContext): Tile {
+  const docType = placeOf(doc).docType ?? OTHER;
+  return {
+    key: doc.documentId,
+    docType,
+    title: ctx.titleOf?.(docType) ?? null,
+    required: false,
+    section: 'extra',
+    ...documentPart(doc, ctx),
+  };
 }
 
 function byCreated(a: DocItem, b: DocItem): number {
@@ -127,8 +151,8 @@ export function buildTiles(
   const pool = new Map<string, DocItem[]>();
   const extras: DocItem[] = [];
   for (const d of [...documents].sort(byCreated)) {
-    const kind = docKind(d);
-    if (kind && listed.has(kind) && kind !== 'other') {
+    const kind = placeOf(d).docType;
+    if (kind && listed.has(kind) && kind !== OTHER) {
       pool.set(kind, [...(pool.get(kind) ?? []), d]);
     } else {
       extras.push(d);
@@ -156,8 +180,7 @@ export function buildTiles(
       if (doc) {
         tiles.push({
           ...base,
-          doc,
-          state: tileStateOf(doc, ctx),
+          ...documentPart(doc, ctx),
           ...(doc.label ? { label: doc.label } : {}),
         });
       } else if (uploading[r.docType] !== undefined) {
@@ -177,24 +200,14 @@ export function buildTiles(
     tiles.push({
       key: `${docType}:upload`,
       docType,
-      title: null,
+      title: ctx.titleOf?.(docType) ?? null,
       required: false,
       section: 'extra',
       state: 'uploading',
       percent,
     });
   }
-  for (const d of extras) {
-    tiles.push({
-      key: d.documentId,
-      docType: docKind(d) ?? 'other',
-      title: null,
-      required: false,
-      section: 'extra',
-      doc: d,
-      state: tileStateOf(d, ctx),
-    });
-  }
+  tiles.push(...extras.map((d) => extraTile(d, ctx)));
   return tiles;
 }
 
@@ -243,26 +256,36 @@ export function addAnotherTypes(
 }
 
 /** What else can be done with a document of a repeatable type besides tapping it. */
-export type TileMore = 'edit' | 'remove';
+export type TileMore = 'edit' | 'changeType' | 'remove';
+
+/** A document whose values are not stored yet may still be filed under another type (the server refuses the others). */
+const MAY_CHANGE_TYPE: readonly TileState[] = ['check', 'failed', 'kept', 'type'];
 
 /**
- * Edit (the values typed by hand, opened in the same form) and Remove. A scanned document is
+ * Change type: a document beside the return, when the types are known (`canChoose`). Edit (the values typed by hand, opened in the same form) and Remove. A scanned document is
  * edited on its own check screen (the main tap), so only a typed one gets Edit here; anything
  * the server is still working on cannot be removed.
  */
-export function tileMore(tile: Pick<Tile, 'repeatable' | 'doc' | 'state'>): TileMore[] {
-  if (!tile.repeatable || !tile.doc) return [];
+export function tileMore(
+  tile: Pick<Tile, 'repeatable' | 'doc' | 'state'> & Partial<Pick<Tile, 'section'>>,
+  canChoose = false,
+): TileMore[] {
+  const extra = tile.section === 'extra';
+  if (!(tile.repeatable || extra) || !tile.doc) return [];
   if (tile.state === 'uploading' || tile.state === 'reading' || tile.state === 'slow') return [];
-  return tile.state === 'manual' ? ['edit', 'remove'] : ['remove'];
+  if (tile.state === 'manual') return ['edit', 'remove'];
+  return extra && canChoose && MAY_CHANGE_TYPE.includes(tile.state)
+    ? ['changeType', 'remove']
+    : ['remove'];
 }
 
 /** What tapping a tile does. Tiles that wait for the server do nothing. */
-export type TileAction = 'capture' | 'check' | 'retry' | 'none';
+export type TileAction = 'capture' | 'check' | 'type' | 'retry' | 'none';
 
 export function tileAction(state: TileState): TileAction {
   if (state === 'needed' || state === 'optional' || state === 'failed') return 'capture';
   if (state === 'slow') return 'retry';
-  if (state === 'check') return 'check';
+  if (state === 'check' || state === 'type') return state;
   return 'none';
 }
 

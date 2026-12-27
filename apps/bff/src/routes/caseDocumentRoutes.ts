@@ -17,6 +17,7 @@ const CreateDoc = z.object({
 });
 const ConfirmBody = z.object({ fields: FieldMap });
 const ManualBody = z.object({ docType: DocType, fields: FieldMap });
+const PlacementBody = z.object({ docType: DocType }).strict();
 const PageFile = z.string().regex(/^\d{1,3}\.png$/);
 
 interface CaseDocEntry {
@@ -28,6 +29,19 @@ interface CaseDocEntry {
   at?: string;
   /** Short name from the type's labelField (an employer or recipient name), when filled in (J08). */
   label?: string | null;
+  /** The type the person put the document under (TX21), whatever was read. */
+  placedType?: string | null;
+  /** The rule pack has no such type: the return takes nothing from the document (TX21). */
+  outsideReturn?: boolean;
+}
+
+/**
+ * The type a stored document is shown as when it is not the one read: typed by hand over a scan it is the type the values
+ * were typed for (TX21: a document kept on a tile of another type), and so is one whose type was not recognised.
+ */
+function typeOver(d: unknown, e: CaseDocEntry): { docType?: string } {
+  const typed = e.source === 'TYPED' || (d as { docType?: unknown }).docType === 'unknown';
+  return e.docType && typed ? { docType: e.docType } : {};
 }
 
 /** One call to filing-service, with a limit; any problem returns nothing (the user sees no error). */
@@ -74,10 +88,9 @@ function withFilingState(stored: unknown[], entries: CaseDocEntry[]): unknown[] 
       source: e.source,
       proposalStatus: e.status,
       ...(e.source === 'TYPED' ? { typed: true } : {}),
-      // typed over a scan whose kind was not recognised: the kind is the one the person chose
-      ...(e.docType && (d as { docType?: unknown }).docType === 'unknown'
-        ? { docType: e.docType }
-        : {}),
+      ...typeOver(d, e),
+      ...(e.placedType ? { placedType: e.placedType } : {}),
+      ...(e.outsideReturn ? { outsideReturn: true } : {}),
       ...(e.source === 'SCANNED' && e.status === 'confirmed' ? { confirmed: true } : {}),
       ...(e.warnings && e.warnings.length > 0 ? { warnings: e.warnings } : {}),
       ...(e.label ? { label: e.label } : {}),
@@ -299,6 +312,21 @@ async function manualDocument(ctx: AppContext, req: FastifyRequest, reply: Fasti
   );
 }
 
+/** TX21: "keep it here" and "move it to ...": the type the person keeps a document under. */
+async function placeDocument(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
+  if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+  const params = DocParams.safeParse(req.params);
+  if (!params.success) return problem(req, reply, 404, 'document_not_found', 'Not found');
+  const body = PlacementBody.safeParse(req.body);
+  if (!body.success) return invalid(req, reply);
+  const { id, documentId } = params.data;
+  return relay(
+    req,
+    reply,
+    await up(ctx.filing.placeDocument(req.auth.token, id, documentId, body.data.docType)),
+  );
+}
+
 /** The documents of a case: list, required, fields, values, upload, complete, get, delete, pages and proposals. */
 export function registerCaseDocumentRoutes(ctx: AppContext): void {
   const { app } = ctx;
@@ -328,6 +356,9 @@ export function registerCaseDocumentRoutes(ctx: AppContext): void {
   app.get(`${base}/proposals/:documentId`, async (req, reply) => getProposal(ctx, req, reply));
   app.post(`${base}/proposals/:documentId/confirm`, async (req, reply) =>
     confirmProposal(ctx, req, reply),
+  );
+  app.put(`${base}/documents/:documentId/placement`, async (req, reply) =>
+    placeDocument(ctx, req, reply),
   );
   app.post(`${base}/documents/:documentId/manual`, async (req, reply) =>
     manualDocument(ctx, req, reply),

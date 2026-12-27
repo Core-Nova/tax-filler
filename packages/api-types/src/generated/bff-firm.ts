@@ -1515,6 +1515,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/document-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The registry of document types (TX21)
+         * @description document-service `GET /v1/document-types`, whole and unchanged: what every document type is, its group, how
+         *     sensitive it is, how long it is kept, the folders it lands in, what it feeds and what the product does with it.
+         *     Reference data, the same for every caller; the client searches and filters it. Read for the active firm.
+         *
+         *     The BFF keeps one copy per version and asks document-service again after a short time whether the caller may see
+         *     it (`JURISDICTIONS_TTL_SECONDS`). `ETag` is the country and version (`"BG-1"`); a matching `If-None-Match` is 304.
+         *     404 `not_found` while the flag `documents.type_registry` is off for the caller.
+         */
+        get: operations["listFirmDocumentTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/files/sort-queue": {
         parameters: {
             query?: never;
@@ -5168,6 +5194,76 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DocumentTypesPage: {
+            /** @example BG */
+            country: string;
+            /** @description Version of the registry file */
+            version: number;
+            /** @description The groups in display order */
+            groups: components["schemas"]["DocumentTypeGroup"][];
+            items: components["schemas"]["DocumentTypeInfo"][];
+        };
+        DocumentTypeGroup: {
+            /** @example purchases_sales */
+            key: string;
+            title: components["schemas"]["DocumentTypeText"];
+        };
+        DocumentTypeText: {
+            bg: string;
+            en: string;
+        };
+        DocumentTypeInfo: {
+            /**
+             * @description Stable key; never renamed
+             * @example credit_note
+             */
+            docType: string;
+            title: components["schemas"]["DocumentTypeText"];
+            help: components["schemas"]["DocumentTypeText"];
+            /** @description A `key` of `groups` */
+            group: string;
+            /**
+             * @description `data`: its values feed a computation, a ledger or a record; `evidence`: kept, never computed from
+             * @enum {string}
+             */
+            use: "data" | "evidence";
+            /**
+             * @description `third_party`: also other people's data; `special`: health or criminal data, show and read the minimum
+             * @enum {string}
+             */
+            sensitivity: "business" | "personal" | "third_party" | "special";
+            retention: components["schemas"]["DocumentTypeRetention"];
+            /** @description The firm-file kinds it can land in, the usual one first */
+            kinds: ("sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other")[];
+            feeds: components["schemas"]["DocumentTypeFeeds"];
+            /**
+             * @description `scanned`: a template reads its fields; `typed`: a person types it; `sorted`: the firm sorter recognises it; `listed`: known by name only
+             * @enum {string}
+             */
+            state: "scanned" | "typed" | "sorted" | "listed";
+            /** @description Form number, title or fields are common practice, not read in an official form */
+            verify: boolean;
+            /** @description Other keys of the same document (the sorter's `payroll_sheet` is `payroll`) */
+            aliases: string[];
+        };
+        DocumentTypeRetention: {
+            /** @description Full calendar years after the end of the document's year; null when no period is modelled */
+            years: number | null;
+            /** @description The period is not read in the act */
+            verify: boolean;
+            /**
+             * @example [
+             *       "DOPK-38-1-3"
+             *     ]
+             */
+            basis: string[];
+        };
+        DocumentTypeFeeds: {
+            /** @description Keys of the service catalogue */
+            services: string[];
+            /** @description Form and appendix of the yearly return */
+            forms: string[];
+        };
         /**
          * @description Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
          *     (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
@@ -9543,6 +9639,12 @@ export interface components {
     };
     parameters: {
         /**
+         * @description TX21, files only: asks by name for what is in a paper with special data (`data.special`: health, offences). It takes
+         *     the permission `client.special.read` and each opening is recorded; the content without it is 428
+         *     `special_data_confirmation_required`. Ignored for any other record.
+         */
+        ShowSpecial: "special";
+        /**
          * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
          *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
          */
@@ -12423,7 +12525,14 @@ export interface operations {
     };
     getRecord: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description TX21, files only: asks by name for what is in a paper with special data (`data.special`: health, offences). It takes
+                 *     the permission `client.special.read` and each opening is recorded; the content without it is 428
+                 *     `special_data_confirmation_required`. Ignored for any other record.
+                 */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: {
                 /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
                 "Accept-Language"?: components["parameters"]["AcceptLanguage"];
@@ -12608,6 +12717,41 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listFirmDocumentTypes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry */
+            200: {
+                headers: {
+                    /** @description Country and version of the registry */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTypesPage"];
+                };
+            };
+            /** @description Not changed since the `If-None-Match` version */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
     listFirmSortQueue: {
         parameters: {
             query?: {
@@ -12661,6 +12805,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     kind: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+                    /** @description TX21: also what the document is, a key of `GET /document-types`; 422 `unknown_doc_type` */
+                    docType?: string;
                     learn?: {
                         text: string;
                         weight?: number;
@@ -12951,7 +13097,14 @@ export interface operations {
     };
     downloadFirmFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description TX21, files only: asks by name for what is in a paper with special data (`data.special`: health, offences). It takes
+                 *     the permission `client.special.read` and each opening is recorded; the content without it is 428
+                 *     `special_data_confirmation_required`. Ignored for any other record.
+                 */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["RecordId"];
@@ -12974,12 +13127,20 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
     downloadFirmFileVersion: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description TX21, files only: asks by name for what is in a paper with special data (`data.special`: health, offences). It takes
+                 *     the permission `client.special.read` and each opening is recorded; the content without it is 428
+                 *     `special_data_confirmation_required`. Ignored for any other record.
+                 */
+                show?: components["parameters"]["ShowSpecial"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["RecordId"];
@@ -13003,6 +13164,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            428: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

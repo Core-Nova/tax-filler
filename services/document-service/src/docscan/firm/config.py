@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from docscan.clients.bus import Bus
 from docscan.clients.storage import Storage
 from docscan.config import Settings
+from docscan.doctypes import load_registry
 from docscan.firmretention import load_rules
 from docscan.firmsort.engine import build_sorter
 from docscan.firmsort.read import InProcessReader, SandboxedReader, TextReader
@@ -38,6 +39,7 @@ from .retention_repository import EntityRetentionRepository
 from .service import FileService
 from .sort_repository import SortRepository
 from .sorting import SortingService
+from .special import FileTypes
 from .statement import StatementService
 from .statement_repository import StatementRepository
 from .store import StoreService
@@ -82,6 +84,9 @@ def build_file_service(
     )
     service.journal = build_journal_service(settings, firm_db, access, deps.flags)  # AF41
     service.ingest = IngestService(service)  # AF14a: e-mail attachments from conversation-service
+    service.types = FileTypes(  # TX21: the document type of a file, papers with special data
+        load_registry(settings.scan_country, KINDS), access
+    )
     service.kinds = RecordKindService(access)  # AF52: the lifecycles, for any member of the firm
     return service
 

@@ -286,6 +286,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/api/firm/v1/{records}/{id}` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/{records}/{id}/transitions` | `firm.read`; The owning service decides the record-specific permission (for example job.read for jobs, invoice.read for invoices); the BFF forwards the token and relays a 403 or 404 unchanged. firm.read is the floor: a firm member. | not compared |
 | POST | `/api/firm/v1/files/{id}/complete` | `firm.read`; document-service decides (`job.write`). The file is created with `POST /files` (the answer carries the pre-signed `upload` address), the bytes are sent there, then this call makes it `to_sort` or `received`; it is idempotent. 422 `size_mismatch`, `unsupported_file_type`, `unreadable_file` or `too_many_pages` turn the file into `rejected`. | not compared |
+| GET | `/api/firm/v1/document-types` | none (reference text for everyone signed in; no user or firm data) | not compared |
 | GET | `/api/firm/v1/files/sort-queue` | `firm.read`; document-service decides (`client.read`) and answers 404 while the flag `firm.document_sorting` is off for the firm. Files in status `to_sort`, newest first; each carries the rules' best guess in `data.sorting`. | not compared |
 | POST | `/api/firm/v1/files/{id}/sort` | `firm.read`; document-service decides (`job.write`). The file is `to_sort`, or `received` with its kind given by the rules; anything else is 409 `transition_not_allowed`. The decision is kept as a labelled example (ids and codes); `learn` also teaches the firm a keyword for the kind (422 `keyword_not_allowed` for a phrase with a long number). | not compared |
 | POST | `/api/firm/v1/files/visits` | `firm.read`; document-service decides (`client.read`). Sets the member's last-visit marker; the answer carries the earlier one. | not compared |
@@ -537,6 +538,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/jurisdictions/{country}/{year}/obligations` | none (stateless computation on the request body; nothing is stored or read. A session is needed, no permission) | not compared |
 | GET | `/api/v1/jurisdictions/{country}/{year}/advance-tax/layout` | none (rule pack data (kinds of income, dates); no user data. A session is needed, no permission) | not compared |
 | POST | `/api/v1/jurisdictions/{country}/{year}/advance-tax` | none (stateless computation on the request body; nothing is stored or read. A session is needed, no permission) | not compared |
+| GET | `/api/v1/document-types` | none (reference text for everyone signed in; no user or firm data) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |
@@ -558,6 +560,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases/{id}/documents/{documentId}/values` | `document.read` | not compared |
 | GET | `/api/v1/cases/{id}/documents/{documentId}/text` | `document.read` | not compared |
 | POST | `/api/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | not compared |
+| PUT | `/api/v1/cases/{id}/documents/{documentId}/placement` | `case.write` + `document.upload` | not compared |
 | GET | `/api/v1/cases/{id}/details` | `case.read`; `?reveal=egn` also needs `case.personal.reveal` (in person) | not compared |
 | PUT | `/api/v1/cases/{id}/details` | `case.write` | not compared |
 | GET | `/api/v1/cases/{id}/missing` | `case.read` | not compared |
@@ -899,7 +902,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/files/sort-keywords` | `job.write` | not compared |
 | DELETE | `/v1/files/sort-keywords/{keywordId}` | `job.write` | not compared |
 | POST | `/v1/files/{fileId}/sort` | `job.write` | not compared |
-| GET | `/v1/files/{fileId}` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. | not compared |
+| GET | `/v1/files/{fileId}` | `client.read`; Portal contacts: portal.read on the client, files shared with them and their own uploads only. `?show=special` on a paper with special data also needs `client.special.read` (TX21). | not compared |
 | DELETE | `/v1/files/{fileId}` | `job.write` | not compared |
 | PATCH | `/v1/files/{fileId}` | `job.write` | not compared |
 | POST | `/v1/files/visits` | `client.read` | not compared |
@@ -924,11 +927,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/files/{fileId}/versions` | `client.read`; Members only: a portal contact gets 404. | not compared |
 | POST | `/v1/files/{fileId}/versions` | `job.write` | not compared |
 | POST | `/v1/files/{fileId}/versions/{number}/complete` | `job.write` | not compared |
-| GET | `/v1/files/{fileId}/versions/{number}/content` | `client.read`; Members only: a portal contact gets 404. | not compared |
+| GET | `/v1/files/{fileId}/versions/{number}/content` | `client.read`; Members only: a portal contact gets 404. A paper with special data also needs `client.special.read`, as for the content (TX21). | not compared |
 | POST | `/v1/files/{fileId}/complete` | `job.write`; Portal contacts: portal.upload on the client, their own uploads only. | not compared |
 | POST | `/v1/files/{fileId}/transitions` | `job.write` | not compared |
 | GET | `/v1/files/{fileId}/history` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
-| GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. | not compared |
+| GET | `/v1/files/{fileId}/content` | `client.read`; Portal contacts: portal.read, as for reading the file. A paper with special data also needs `client.special.read` (TX21). | not compared |
 | GET | `/v1/files/{fileId}/statement` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | GET | `/v1/files/{fileId}/statement/export` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
 | GET | `/v1/bookkeeping/files-index` | `client.read`; Members only; a portal contact gets 404 even with portal.read. | not compared |
@@ -971,6 +974,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/cases/{id}/documents/{documentId}/values` | `document.read` | @Requires |
 | DELETE | `/v1/cases/{id}/documents/{documentId}` | `case.write` + `document.upload` | @Requires |
 | POST | `/v1/cases/{id}/documents/{documentId}/manual` | `case.write` + `document.upload` | @Requires |
+| PUT | `/v1/cases/{id}/documents/{documentId}/placement` | `case.write` + `document.upload` | @Requires |
 | GET | `/v1/cases/{id}/document-requests` | `case.read` | @Requires |
 | POST | `/v1/cases/{id}/document-requests` | `filing.prepare`; delegates only: the owner gets 403 `delegate_required`; a locked case is 403 `case_locked` | @Requires |
 | POST | `/v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss` | `document.upload` | @Requires |

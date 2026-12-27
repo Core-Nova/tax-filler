@@ -174,3 +174,38 @@ describe('the last visit and the new filters (AF11)', () => {
     expect((await inject('GET', '/api/firm/v1/tasks?coveredFor=me')).statusCode).toBe(400);
   });
 });
+
+const lastPath = () => ctx.upstream.seen.at(-1)?.call.path;
+
+describe('a paper with special data (TX21)', () => {
+  it('passes the wish to open it on the record, the content and a version', async () => {
+    ctx = await firmApp();
+    for (const part of ['', '/content', '/versions/2/content']) {
+      await inject('GET', `${files}${part}?show=special`);
+      expect(lastPath()).toBe(`/v1/files/${JOB}${part}?show=special`);
+      await inject('GET', `${files}${part}`);
+      expect(lastPath()).toBe(`/v1/files/${JOB}${part}`);
+    }
+  });
+
+  it('refuses another value and relays the refusal of the service', async () => {
+    ctx = await firmApp();
+    for (const part of ['', '/content', '/versions/2/content']) {
+      expect((await inject('GET', `${files}${part}?show=all`)).statusCode).toBe(400);
+    }
+    expect(ctx.upstream.seen).toHaveLength(0);
+    ctx.upstream.answers[`document GET /v1/files/${JOB}/content`] = {
+      status: 428,
+      body: { type: 'x', title: 'No', status: 428, code: 'special_data_confirmation_required' },
+    };
+    const res = await inject('GET', `${files}/content`);
+    expect(res.statusCode).toBe(428);
+    expect(res.json()).toMatchObject({ code: 'special_data_confirmation_required' });
+  });
+
+  it('asks nothing of the kind of another record', async () => {
+    ctx = await firmApp();
+    await inject('GET', `/api/firm/v1/jobs/${JOB}?show=special`);
+    expect(lastPath()).toBe(`/v1/jobs/${JOB}`);
+  });
+});

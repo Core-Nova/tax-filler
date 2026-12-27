@@ -7,11 +7,22 @@ import { ScanError, buildScan } from '../model/scan';
 
 export type ScanSubmit = { status: 'idle' | 'building'; error?: string };
 
+/** The tile the scan was opened from: the document stays on it, whatever type is read (TX21). */
+export interface ScanTarget {
+  slot: string;
+  /** The unreadable document the scan replaces. */
+  replaceId?: string;
+}
+
 /**
  * Hands the pages to the app's upload queue: builds the one file (JPEG or PDF), writes it to the
  * cache and adds it to the queue, which uploads it in the background and repeats on a bad connection.
  */
-export function useScanUpload(caseId: string | undefined, onFinished: () => void) {
+export function useScanUpload(
+  caseId: string | undefined,
+  onFinished: () => void,
+  target: ScanTarget | undefined,
+) {
   const { scanner } = usePlatform();
   const { api } = useAuth();
   const [submit, setSubmit] = useState<ScanSubmit>({ status: 'idle' });
@@ -24,13 +35,13 @@ export function useScanUpload(caseId: string | undefined, onFinished: () => void
         const file = await scanner.storeFile(built.bytes, built.name, built.type);
         const queue = getUploadQueue();
         queue.attach(api);
-        await queue.add([file], caseId);
+        await queue.add([file], caseId, target);
         onFinished();
       } catch (e) {
         setSubmit({ status: 'idle', error: e instanceof ScanError ? e.code : 'scan_failed' });
       }
     },
-    [scanner, api, caseId, onFinished],
+    [scanner, api, caseId, onFinished, target],
   );
   return { submit, send };
 }

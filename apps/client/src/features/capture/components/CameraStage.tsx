@@ -7,7 +7,7 @@ import { usePlatform } from '../../../platform';
 import { useI18n } from '../../../providers';
 import { fixed, space } from '../../../theme/tokens';
 import { type CameraSession, useCameraSession } from '../hooks/useCameraSession';
-import { type ScanSubmit, useScanUpload } from '../hooks/useScanUpload';
+import { type ScanSubmit, type ScanTarget, useScanUpload } from '../hooks/useScanUpload';
 import { MAX_PAGES } from '../model/pages';
 import { PagesStrip } from './PagesStrip';
 import { QuadOverlay } from './QuadOverlay';
@@ -160,8 +160,10 @@ export function CameraStage({
   edgeDetection,
   onFinished,
   onClose,
+  target,
 }: {
   caseId: string | undefined;
+  target: ScanTarget | undefined;
   edgeDetection: boolean;
   onFinished: () => void;
   onClose: () => void;
@@ -169,7 +171,7 @@ export function CameraStage({
   const { t } = useI18n();
   const { scanner } = usePlatform();
   const session = useCameraSession(edgeDetection);
-  const { submit, send } = useScanUpload(caseId, onFinished);
+  const { submit, send } = useScanUpload(caseId, onFinished, target);
   const Preview = scanner.View;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: fixed.scanBackdrop }}>

@@ -1,12 +1,21 @@
 // Consumer contract: the BFF's clients of document-service and submission-service (Q02).
 import { describe, expect } from 'vitest';
 import type { Readable } from 'node:stream';
+import { HttpDocumentTypesClient } from '../../../src/clients/documentTypes.js';
 import { HttpSubmissionClient } from '../../../src/clients/submission.js';
 import { HttpDocumentClient } from '../../../src/upstream.js';
 import { defineClientSuite } from './support.js';
 import { BASE, CASE, DOC, TOKEN } from './ids.js';
 
 describe('document-service', () => {
+  defineClientSuite({
+    name: 'HttpDocumentTypesClient',
+    contract: 'document.yaml',
+    make: () => new HttpDocumentTypesClient(BASE),
+    clientClass: HttpDocumentTypesClient,
+    helpers: [],
+    cases: [{ method: 'registry', hits: 'GET /v1/document-types', call: (c) => c.registry(TOKEN) }],
+  });
   defineClientSuite({
     name: 'HttpDocumentClient',
     contract: 'document.yaml',

@@ -55,6 +55,7 @@ export type Permission =
   | 'client.assign'
   | 'client.offboard'
   | 'client.restricted.read'
+  | 'client.special.read'
   | 'proposal.write'
   | 'poa.write'
   | 'job.read'
@@ -415,6 +416,11 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'firm',
     inPerson: false,
   },
+  'client.special.read': {
+    description: "Open clients' papers with special data (health, offences)",
+    audience: 'firm',
+    inPerson: false,
+  },
   'proposal.write': {
     description: 'Draft, send and withdraw proposals and engagement letters',
     audience: 'firm',
@@ -659,6 +665,7 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'client.assign',
       'client.offboard',
       'client.restricted.read',
+      'client.special.read',
       'proposal.write',
       'poa.write',
       'job.read',
@@ -695,6 +702,7 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'firm.read',
       'client.read',
       'client.write',
+      'client.special.read',
       'proposal.write',
       'poa.write',
       'job.read',

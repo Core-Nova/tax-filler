@@ -1,5 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
 import { useScannerPermission } from '../hooks/useScannerPermission';
+import type { ScanTarget } from '../hooks/useScanUpload';
 import { CameraStage } from './CameraStage';
 import { PermissionGate } from './PermissionGate';
 
@@ -14,8 +15,10 @@ export function CameraScreen({
   edgeDetection,
   onFinished,
   onClose,
+  target,
 }: {
   caseId: string | undefined;
+  target?: ScanTarget;
   edgeDetection: boolean;
   onFinished: () => void;
   onClose: () => void;
@@ -40,6 +43,7 @@ export function CameraScreen({
   return (
     <CameraStage
       caseId={caseId}
+      target={target}
       edgeDetection={edgeDetection}
       onFinished={onFinished}
       onClose={onClose}

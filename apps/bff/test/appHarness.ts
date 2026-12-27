@@ -111,6 +111,9 @@ export class FakeFiling implements FilingClient {
   manual(token: string, caseId: string, documentId: string, body: unknown) {
     return this.record('manual', token, caseId, documentId, body);
   }
+  placeDocument(token: string, caseId: string, documentId: string, docType: string) {
+    return this.record('placeDocument', token, caseId, documentId, docType);
+  }
   documentFields(token: string, caseId: string, docType: string) {
     return this.record('documentFields', token, caseId, docType);
   }

@@ -58,6 +58,11 @@ export type LegalDocument = Schemas['LegalDocument'];
 export type PackUi = Schemas['PackUi'];
 /** One served pack of that list: country, tax year, status, currency and languages. */
 export type PackJurisdiction = Schemas['PackJurisdiction'];
+/** The registry of document types, and where a person keeps a document (TX21). */
+export type DocumentTypesPage = Schemas['DocumentTypesPage'];
+export type DocumentTypeInfo = Schemas['DocumentTypeInfo'];
+export type DocumentTypeGroup = Schemas['DocumentTypeGroup'];
+export type DocumentPlacement = Schemas['DocumentPlacement'];
 /** "My obligations" (TX20): the questions of the short profile and what the answers mean. */
 export type ObligationQuestions = Schemas['ObligationQuestions'];
 export type ObligationQuestion = Schemas['ObligationQuestion'];

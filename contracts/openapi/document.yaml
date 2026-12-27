@@ -558,8 +558,10 @@ paths:
       operationId: getFile
       summary: Read one firm file
       x-permission: client.read
-      x-permission-note: 'Portal contacts: portal.read on the client, files shared with them and their own uploads only.'
-      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      x-permission-note: 'Portal contacts: portal.read on the client, files shared with them and their own uploads only. `?show=special` on a paper with special data also needs `client.special.read` (TX21).'
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/ShowSpecial' }
       responses:
         '200':
           description: The file
@@ -580,7 +582,9 @@ paths:
         properties are ignored, and `clientId`, `year` and `name` cannot be removed (422 `field_required`). Moving to
         another client or entity is decided on the target too. Giving a `to_sort` file a kind moves it to `received`.
         409 `record_locked` (`file_booked`) for a booked file; 409 `transition_not_allowed` for one in the bin or not
-        uploaded yet; 409 `file_confidential` for `shared: true` on a confidential file (V23).
+        uploaded yet; 409 `file_confidential` for `shared: true` on a confidential file (V23). `docType` (TX21) says what
+        the document is; 422 `unknown_doc_type` when the registry has no such type. Changing the type of a paper with
+        special data to one without takes `client.special.read` too.
       x-permission: job.write
       parameters:
         - { $ref: '#/components/parameters/FileId' }
@@ -1137,10 +1141,11 @@ paths:
       operationId: fileVersionContent
       summary: The stored bytes of one version (attachment, `Cache-Control private, no-store`) (AF11)
       x-permission: client.read
-      x-permission-note: 'Members only: a portal contact gets 404.'
+      x-permission-note: 'Members only: a portal contact gets 404. A paper with special data also needs `client.special.read`, as for the content (TX21).'
       parameters:
         - { $ref: '#/components/parameters/FileId' }
         - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { $ref: '#/components/parameters/ShowSpecial' }
       responses:
         '200':
           description: The bytes as uploaded
@@ -1154,6 +1159,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}/complete:
     post:
@@ -1252,8 +1258,14 @@ paths:
       operationId: fileContent
       summary: The stored bytes of a firm file (attachment, `Cache-Control private, no-store`)
       x-permission: client.read
-      x-permission-note: 'Portal contacts: portal.read, as for reading the file.'
-      parameters: [{ $ref: '#/components/parameters/FileId' }]
+      x-permission-note: 'Portal contacts: portal.read, as for reading the file. A paper with special data also needs `client.special.read` (TX21).'
+      description: |
+        TX21: a paper with special data (`data.special`: health, offences) opens for a member only with `?show=special`
+        (without it 428 `special_data_confirmation_required`) and the permission `client.special.read`; that decision is
+        recorded for this file.
+      parameters:
+        - { $ref: '#/components/parameters/FileId' }
+        - { $ref: '#/components/parameters/ShowSpecial' }
       responses:
         '200':
           description: The original as uploaded
@@ -1267,6 +1279,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '428': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/files/{fileId}/statement:
     get:
@@ -1828,6 +1841,13 @@ components:
       required: true
       description: The entity (company or person) of a client group, as practice-service names it
       schema: { type: string, format: uuid }
+    ShowSpecial:
+      name: show
+      in: query
+      required: false
+      description: |
+        TX21: asks by name for what is in a paper with special data; ignored for any other file and for a portal contact.
+      schema: { type: string, enum: [special] }
     FileId:
       name: fileId
       in: path
@@ -2627,6 +2647,7 @@ components:
         entityId: { type: string, format: uuid, description: The company or person of the group }
         year: { type: integer, minimum: 2000, maximum: 2100 }
         kind: { $ref: '#/components/schemas/FileKind' }
+        docType: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', description: 'TX21: what the document is, a key of `GET /v1/document-types`; 422 `unknown_doc_type`' }
         period: { type: string, maxLength: 20, example: 2026-11 }
         name: { type: string, minLength: 1, maxLength: 200, example: statement-november.pdf }
         contentType: { type: string, minLength: 1, maxLength: 100, description: '`application/pdf`, `image/jpeg` or `image/png`' }
@@ -2652,6 +2673,7 @@ components:
         note: { type: [string, 'null'], maxLength: 500 }
         shared: { type: boolean }
         docStatus: { $ref: '#/components/schemas/DocStatus' }
+        docType: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{0,63}$', description: 'TX21: what the document is, a key of `GET /v1/document-types`; `null` goes back to the rules'' guess' }
     ConfidentialRequest:
       type: object
       additionalProperties: false
@@ -2927,6 +2949,8 @@ components:
         folder: { type: string, example: 2026/bank_statements, description: '`<year>/<kind>`, or `<year>/to_sort` without a kind' }
         deletedAt: { type: string, format: date-time, description: In the bin since }
         sorting: { $ref: '#/components/schemas/FileSorting' }
+        docType: { type: string, description: 'TX21: the type a member gave the document, a key of `GET /v1/document-types` (members only); absent: the rules'' guess is in `sorting.docType`' }
+        special: { type: boolean, description: 'TX21: true on a paper with special data (health, offences) by its type: the content and `sorting.fields` open only with `?show=special` (members only; only when true)' }
     FileSorting:
       type: object
       description: |
@@ -2949,6 +2973,7 @@ components:
       required: [kind]
       properties:
         kind: { $ref: '#/components/schemas/FileKind' }
+        docType: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$', description: 'TX21: also what the document is; 422 `unknown_doc_type`' }
         learn: { $ref: '#/components/schemas/SortLearn' }
     SortLearn:
       type: object

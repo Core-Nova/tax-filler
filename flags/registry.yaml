@@ -59,19 +59,21 @@ flags:
 
   # TX05: document-service's registry of every document type (titles, help, group, sensitivity, retention, firm-file
   # kind, what it feeds, scanned or not), `GET /v1/document-types`, for anyone signed in. Off, the route is 404.
-  # Targeting key is the active firm, else the taxpayer (token `sub`).
+  # Targeting key is the active firm, else the taxpayer (token `sub`). The client offers the picker of types (TX21) when it
+  # is on: "Other documents" of a person's return, and the firm's files, sorting and document requests.
   documents.type_registry:
     description: The registry of document types (what each document is, how long it is kept, what it feeds) is served to signed-in users and firms
     owner: documents
     type: boolean
     default: false
-    client: false
+    client: true
     removeBy: '2027-12-31'
 
   # TX06 to TX08: a person's upload may be recognised as any document type with a template (contracts, receipts, notices,
   # certificates, ...), not only the first seven. Off, such a page ends `unknown`, stays on its tile and is typed. Papers with
-  # special data (sick note, decision of a medical board, penalty act) are never recognised here, whatever this says. Turn it on once the
-  # app keeps a document on the tile it was added to when the type read is not one of the return. Targeting key: the taxpayer.
+  # special data (sick note, decision of a medical board, penalty act) are never recognised here, whatever this says. The app is
+  # ready for it (TX21): a document stays on the tile it was added to and the person is asked when another type is read, so
+  # nothing moves by itself. Off until the owner has tried the newer templates on real papers. Targeting key: the taxpayer.
   documents.more_types:
     description: Rental contracts, receipts, notices, certificates and the other newer document types are recognised in a person's uploads
     owner: documents

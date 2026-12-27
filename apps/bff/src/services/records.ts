@@ -23,6 +23,8 @@ function pathOf(type: RecordType, op: RecordOperation): string {
   switch (op.kind) {
     case 'list':
       return op.query ? `${base}?${op.query}` : base;
+    case 'read':
+      return `${base}/${encodeURIComponent(op.id)}` + (op.show ? `?show=${op.show}` : '');
     case 'create':
       return base;
     case 'bulk':

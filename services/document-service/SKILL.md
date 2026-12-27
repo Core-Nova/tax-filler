@@ -183,8 +183,8 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 
 **Which types a person's upload may become (TX06 to TX08), flag `documents.more_types`, off.** The packs have templates for
 43 types, but the worker offers only the first seven to a person's upload until the flag is on for the taxpayer
-(`events/scan_types.py` → `scan_upload(skip_types=...)`): the type read takes a document off the tile it was added to, and the
-app does not know the newer types yet. With the flag on, every scanned type counts except those the registry marks
+(`events/scan_types.py` → `scan_upload(skip_types=...)`). The type read never moves a document: it stays on the tile it was added
+to, and the app says what it was read as and asks (TX21, filing-service `PUT .../documents/{id}/placement`). With the flag on, every scanned type counts except those the registry marks
 `special` (sick note, decision of a medical board, penalty act); these are never recognised in a person's upload. A skipped
 type ends `unknown`. The firm sorter does not use this flag, and the accuracy tool and the golden sets measure all types.
 
@@ -366,6 +366,20 @@ firm-file folders, the usual one first), `feeds` (service catalogue keys, form a
   `contracts` (11). The registry informs; what holds a file is still the rule of its kind (`firmretention`), and `other` keeps
   only 3 years, less than the 11 the registry gives most of the types filed there. A sick note's own period is 5 years, the kind
   `payroll` holds it for 50.
+
+**The type of a firm file and papers with special data (TX21)**, `firm/special.py`, `tests/service/test_file_types.py`. A file has
+`docType`, set by a member (in `POST /v1/files`, `PATCH /v1/files/{id}` with `If-Match`, or the sort route; an alias is stored under its
+own key, an unknown one is 422 `unknown_doc_type`; column `doc_type`, migration 0016). Without it the sorter's guess
+(`sorting.docType`, `confidence`) stands. When either says a type of sensitivity `special`, the record has `special: true`, the
+file is listed as before, but `sorting.fields` are left out, and what is in the paper opens only with `?show=special` on
+`GET /v1/files/{id}`, `/content` and `/versions/{n}/content`:
+
+- without it: 428 `special_data_confirmation_required` (the client asks first and says what will be shown);
+- with it: `client.special.read` (partner, accountant) is decided on `sub` and recorded with the file's id like every decision;
+  other roles get 403, and when the record cannot be written the answer is 503 `audit_unavailable` and nothing opens;
+- a portal contact is not asked: they see only what is shared with them and their own uploads.
+
+The firm's exports (`client.offboard`, partners, recorded) still contain these papers.
 
 ## Record kinds (AF52)
 

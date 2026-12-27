@@ -421,6 +421,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cases/{id}/documents/{documentId}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep a document on its tile, or move it to another type (TX21)
+         * @description The person's own choice of the document type an uploaded document is kept under, whatever the scanner read
+         *     (`document.extracted` only proposes): the tile it was added to ("keep it here") or another one ("move it").
+         *     It is a label. No value is stored, the case `version` stays, and a later scan of the document does not undo it.
+         *     Under another type than the one read the proposal cannot be confirmed any more (409 `proposal_not_confirmable`,
+         *     its fields are of the type read): the values are typed with `POST .../manual`. Any type key is taken, also one the
+         *     year's rule pack does not know (a paper kept beside the return).
+         *     An open document request (N12) for the chosen type is marked received.
+         */
+        put: operations["placeDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cases/{id}/document-requests": {
         parameters: {
             query?: never;
@@ -1667,6 +1693,28 @@ export interface components {
              *     field value the list carries; absent when the type has none or it is not filled in (J08).
              */
             label?: string;
+            /**
+             * @description TX21: the type the person put the document under (`PUT .../placement`). Absent until they decided and
+             *     once values are stored: `docType` is then the type of the values.
+             */
+            placedType?: string;
+            /**
+             * @description TX21: true when the year's rule pack has no such type, so the return takes nothing from the document (an
+             *     invoice, a letter of an authority). Only on a document without stored values; absent when it has one.
+             */
+            outsideReturn?: boolean;
+        };
+        PlacementRequest: {
+            /** @example sb_45_1 */
+            docType: string;
+        };
+        DocumentPlacement: {
+            /** Format: uuid */
+            documentId: string;
+            /** @description The type the document is kept under now */
+            docType: string;
+            /** @description The type the scanner read; absent when it recognised none */
+            readType?: string;
         };
         DocumentValues: {
             /** Format: uuid */
@@ -2733,6 +2781,55 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
             /** @description `proposal_already_confirmed` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    placeDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CaseId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementRequest"];
+            };
+        };
+        responses: {
+            /** @description Where the document is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPlacement"];
+                };
+            };
+            /** @description `doc_type_required`: no usable type key */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `proposal_already_confirmed`: values of this document are in the return; remove it first */
             409: {
                 headers: {
                     [name: string]: unknown;

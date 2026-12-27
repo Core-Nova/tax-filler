@@ -19,12 +19,13 @@ import { useDropTarget } from './dragDrop';
 import { Caption } from './FileParts';
 import { ChipButton } from './FirmParts';
 
-/** The three ways to look at the store, and the filter on the document status. */
+/** The ways to look at the store, and the filter on the document status. */
 export function ViewSwitch({
   view,
   status,
   newCount,
   canNew,
+  canSort,
   onView,
   onStatus,
 }: {
@@ -32,6 +33,8 @@ export function ViewSwitch({
   status: DocStatus | '';
   newCount: number;
   canNew: boolean;
+  /** The types of documents are on: the files nobody has named yet have a view of their own (TX21). */
+  canSort: boolean;
   onView: (v: DocView) => void;
   onStatus: (s: DocStatus | '') => void;
 }) {
@@ -40,7 +43,7 @@ export function ViewSwitch({
     <View style={{ gap: space.sm }} testID="doc-views">
       <Caption text={copyOf('firm.doc.view')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        {DOC_VIEWS.filter((v) => v !== 'new' || canNew).map((v) => (
+        {DOC_VIEWS.filter((v) => (v !== 'new' || canNew) && (v !== 'sort' || canSort)).map((v) => (
           <ChipButton
             key={v}
             testID={`doc-view-${v}`}

@@ -68,6 +68,15 @@ describe('a person sorts a file (AF12)', () => {
     });
   });
 
+  it('passes what the document is with its kind (TX21)', async () => {
+    ctx = await firmApp();
+    const body = { kind: 'purchase_invoices', docType: 'credit_note' };
+    await inject('POST', url, { 'if-match': '"2"' }, body);
+    expect(ctx.upstream.seen[0]?.call.body).toEqual(body);
+    const bad = await inject('POST', url, { 'if-match': '"2"' }, { ...body, docType: 'No key' });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('needs If-Match, a known kind and no other property', async () => {
     ctx = await firmApp();
     expect((await inject('POST', url, {}, { kind: 'other' })).statusCode).toBe(400);

@@ -64,6 +64,7 @@ function defineMergeTests(h: DocsHarness) {
     expect(out[2]).toEqual({
       documentId: D3,
       status: 'failed',
+      docType: 'other',
       source: 'TYPED',
       proposalStatus: 'confirmed',
       typed: true,
@@ -73,6 +74,35 @@ function defineMergeTests(h: DocsHarness) {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ token: 'access-session', args: [CASE] });
     expect(h.filing.calls.some((c) => c.op === 'proposal')).toBe(false);
+  });
+}
+
+/** The one document of the list, read as an invoice, as filing-service says `more` about it. */
+async function listedAs(h: DocsHarness, more: object): Promise<unknown> {
+  await h.setup(2000);
+  h.docs.by.list = {
+    status: 200,
+    body: { documents: [{ documentId: DOC, status: 'done', docType: 'invoice' }] },
+  };
+  const entry = { documentId: DOC, docType: 'invoice', source: 'SCANNED', status: 'proposed' };
+  h.filing.by.caseDocuments = {
+    status: 200,
+    body: { documents: [{ ...entry, warnings: [], ...more }] },
+  };
+  return (await listDocs(h)).json<{ documents: unknown[] }>().documents[0];
+}
+
+function definePlacementTests(h: DocsHarness) {
+  it('says where the person keeps a document and that it is outside the return (TX21)', async () => {
+    const placed = await listedAs(h, { placedType: 'sb_45_1' });
+    expect(placed).toMatchObject({ docType: 'invoice', placedType: 'sb_45_1' });
+    expect(placed).not.toHaveProperty('outsideReturn');
+    expect(await listedAs(h, { outsideReturn: true })).toMatchObject({ outsideReturn: true });
+  });
+
+  it('gives a document typed over the type its values are of, not the one read (TX21)', async () => {
+    const more = { source: 'TYPED', status: 'confirmed', docType: 'sb_45_1' };
+    expect(await listedAs(h, more)).toMatchObject({ docType: 'sb_45_1', typed: true });
   });
 }
 
@@ -193,6 +223,7 @@ describe('documents list merged with filing-service state (L21, L22)', () => {
   const h = new DocsHarness();
 
   defineMergeTests(h);
+  definePlacementTests(h);
   defineTypedAndLabelTests(h);
   defineRobustnessTests(h);
 });

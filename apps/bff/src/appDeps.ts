@@ -26,6 +26,7 @@ import type { HelpSupportService } from './services/helpSupport.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ProductAnalyticsService } from './services/productAnalytics.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
+import type { DocumentTypesService } from './services/documentTypes.js';
 import type { ObligationsService } from './services/obligations.js';
 import type { AdvanceTaxService } from './services/advanceTax.js';
 import type { PackUiService } from './services/packUi.js';
@@ -86,6 +87,8 @@ export interface Deps {
   obligations?: ObligationsService;
   /** The quarterly advance tax of a person (TX23); when absent the two advance-tax routes under `/api/v1/jurisdictions` do not exist. */
   advanceTax?: AdvanceTaxService;
+  /** The registry of document types (TX21); when absent `/api/v1/document-types` and its firm twin do not exist. */
+  documentTypes?: DocumentTypesService;
   /** The public legal texts (V08); when absent `/api/v1/legal` does not exist. */
   legal?: LegalService;
   /** Help articles and the person's own support requests (OP08); when absent those routes do not exist. */
