@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { FirmScreen } from '@taxfiller/api-types';
 import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
-import { useEffect, useState } from 'react';
-import { ScrollView, TextInput } from 'react-native';
+import { useEffect, useReducer, useState } from 'react';
+import { Pressable, ScrollView, TextInput } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceFrame } from '../src/features/firm/components/WorkspaceFrame';
 import { navGroups, showsSidebar } from '../src/features/firm/model/workspaceNav';
@@ -36,6 +36,19 @@ function List() {
     <ScrollView testID="list-scroll">
       <TextInput testID="list-filter" value={text} onChangeText={setText} />
     </ScrollView>
+  );
+}
+
+/** The frame of a tablet that is turned: wide first, then narrow, and so on with each press. */
+function TurnedFrame() {
+  const [wide, turn] = useReducer((on: boolean) => !on, true);
+  return (
+    <>
+      <Pressable testID="turn" onPress={turn} />
+      <WorkspaceFrame framed={wide} pathname="/firm/inbox" onNavigate={router.push}>
+        <List />
+      </WorkspaceFrame>
+    </>
   );
 }
 
@@ -88,6 +101,27 @@ describe('workspace frame (AF44)', () => {
     expect(dom.getByTestId('list-filter')).toBe(input);
     expect(input.value).toBe('anna');
     expect(counters.mounts).toBe(1);
+  });
+
+  it('a window that gets narrow and wide again keeps the list: same node, one mount, one main landmark', async () => {
+    const inbox = vi.fn(() => Promise.resolve({ items: [] }));
+    renderFirm(<TurnedFrame />, fakeApi({ triage: () => Promise.resolve(triage(5)), inbox }));
+    const input = dom.getByTestId('list-filter');
+    fireEvent.change(input, { target: { value: 'anna' } });
+    fireEvent.click(dom.getByTestId('turn'));
+    expect(dom.queryByTestId('workspace-sidebar')).toBeNull();
+    expect(dom.queryByTestId('workspace-frame')).toBeNull();
+    expect(dom.getByTestId('list-filter')).toBe(input);
+    fireEvent.click(dom.getByTestId('turn'));
+    expect(dom.getByTestId('workspace-sidebar')).toBeTruthy();
+    expect(dom.getByTestId('list-filter')).toBe(input);
+    expect((input as HTMLInputElement).value).toBe('anna');
+    expect(dom.getAllByRole('main')).toHaveLength(1);
+    expect(counters.mounts).toBe(1);
+    // the notices are read for the wide frame only; the phone's tabs read their own
+    await waitFor(() => {
+      expect(inbox).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('the Inbox badge counts the unassigned items, says so, and equals the list it opens', async () => {

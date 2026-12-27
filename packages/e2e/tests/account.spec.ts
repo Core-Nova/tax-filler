@@ -21,7 +21,7 @@ test('answer a question, download my data, delete my account, sign-in fails', as
 
   // the account screen: this device is listed and marked
   await page.goto('/');
-  await page.getByRole('link', { name: 'Профил и поверителност' }).click();
+  await page.getByRole('link', { name: 'Профил и поверителност' }).first().click();
   await expect(page.getByRole('heading', { name: 'Профил и поверителност' })).toBeVisible();
   await expect(page.getByText('✓ Това устройство', { exact: true })).toBeVisible();
 

@@ -26,19 +26,24 @@ function useUpdatesTab(named: UpdateTab | null) {
 }
 
 /** Shortcut state of the frame: the counters that open the palette on Commands and focus the comments, and the help. */
-function useFrameShortcuts(onNavigate: (href: string) => void, hasSheet: boolean) {
+function useFrameShortcuts(
+  onNavigate: (href: string) => void,
+  hasSheet: boolean,
+  enabled: boolean,
+) {
   const { me } = useFirm();
   const [newSignal, setNewSignal] = useState(0);
   const [commentSignal, setCommentSignal] = useState(0);
   const [help, setHelp] = useState(false);
   const closeHelp = useCallback(() => setHelp(false), []);
-  useFirmShortcuts({
+  const actions = {
     me,
     onNavigate,
     onNew: () => setNewSignal((n) => n + 1),
     onComment: () => hasSheet && setCommentSignal((n) => n + 1),
     onHelp: () => setHelp(true),
-  });
+  };
+  useFirmShortcuts(actions, enabled);
   useKeydown((e) => {
     if (help && e.key === 'Escape') closeHelp();
   }, help);
@@ -49,9 +54,12 @@ function useFrameShortcuts(onNavigate: (href: string) => void, hasSheet: boolean
  * The frame of the firm workspace on a wide web page (AF44): the grouped sidebar, a top bar with the Updates opener and
  * the search entry point (Ctrl K), and the main area. A record (AF45) or the Updates (AF45) open in a right side sheet
  * over the main area. The search overlay and the sheets are siblings of `children`, so opening any never remounts the
- * list behind: scroll, focus and typed text stay.
+ * list behind: scroll, focus and typed text stay. On a phone or a narrow window (`framed` false) the same tree is drawn
+ * without the sidebar, the top bar and the sheets, so turning a tablet never remounts the screens inside.
  */
 export function WorkspaceFrame({
+  framed = true,
+  banner = null,
   pathname,
   onNavigate,
   sheet = null,
@@ -60,6 +68,9 @@ export function WorkspaceFrame({
   coveringFor = null,
   children,
 }: {
+  framed?: boolean;
+  /** Drawn above the main area, under the search entry point (the running timer on a phone). */
+  banner?: ReactNode;
   pathname: string;
   onNavigate: (href: string) => void;
   /** The record the address names (`?record=`): shown in the side sheet over the main area (AF45). */
@@ -71,30 +82,35 @@ export function WorkspaceFrame({
   coveringFor?: string | null;
   children: ReactNode;
 }) {
-  const updates = useUpdates();
+  const updates = useUpdates(framed);
   const [tab, setTab] = useUpdatesTab(updatesTab);
-  const showUpdates = !sheet && updatesTab !== null;
-  const keys = useFrameShortcuts(onNavigate, sheet !== null);
+  const showUpdates = framed && !sheet && updatesTab !== null;
+  const keys = useFrameShortcuts(onNavigate, sheet !== null, framed);
   return (
-    <View style={{ flex: 1, flexDirection: 'row' }} testID="workspace-frame">
+    <View style={{ flex: 1, flexDirection: 'row' }} testID={framed ? 'workspace-frame' : undefined}>
       <SkipToMain />
-      <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} coveringFor={coveringFor} />
-      <SheetFrameContext.Provider value>
+      {framed ? (
+        <WorkspaceSidebar pathname={pathname} onNavigate={onNavigate} coveringFor={coveringFor} />
+      ) : null}
+      <SheetFrameContext.Provider value={framed}>
         <View style={{ flex: 1 }}>
           <SearchHost
-            topBar
+            topBar={framed}
             commandsSignal={keys.newSignal}
             leading={
-              <UpdatesButton
-                unread={updates.unread}
-                open={showUpdates}
-                onPress={() => (showUpdates ? onCloseSheet() : onNavigate(updatesHref(pathname)))}
-              />
+              framed ? (
+                <UpdatesButton
+                  unread={updates.unread}
+                  open={showUpdates}
+                  onPress={() => (showUpdates ? onCloseSheet() : onNavigate(updatesHref(pathname)))}
+                />
+              ) : null
             }
           >
+            {banner}
             <MainLandmark>{children}</MainLandmark>
           </SearchHost>
-          {sheet ? (
+          {framed && sheet ? (
             <RecordSheet target={sheet} onClose={onCloseSheet} commentSignal={keys.commentSignal} />
           ) : null}
           {showUpdates ? (
@@ -102,7 +118,9 @@ export function WorkspaceFrame({
           ) : null}
         </View>
       </SheetFrameContext.Provider>
-      <ShortcutsDialog visible={keys.help} onClose={keys.closeHelp} rows={FIRM_SHORTCUT_ROWS} />
+      {framed ? (
+        <ShortcutsDialog visible={keys.help} onClose={keys.closeHelp} rows={FIRM_SHORTCUT_ROWS} />
+      ) : null}
     </View>
   );
 }

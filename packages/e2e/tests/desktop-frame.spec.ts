@@ -2,14 +2,14 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
-import { expectNoSideScroll, focusedId } from './desktop';
+import { expectNoSideScroll, focusedId, tabTo } from './desktop';
 import { expect, test } from './fixtures';
 import { heading, option, pick, proceed, startInterview, tick, typeAnswer } from './helpers';
 
 /**
- * Z01: the questionnaire frame. From 1024 pixels three columns (stage list 240 | question up to 640 |
- * side panel 280), from 600 one centred column with the stage list as a drawer, under 600 the phone
- * layout. Desktop project only: the test sets the window sizes itself. With the environment
+ * Z01: the questionnaire frame. With 1168 pixels beside the app's sidebar (232, DM08: a window of 1400) three columns
+ * (stage list 240 | question up to 640 | side panel 280), from 600 one centred column with the stage list as a drawer,
+ * under 600 the phone layout. Desktop project only: the test sets the window sizes itself. With the environment
  * variable SHOTS_DIR set, a screenshot of each size is saved there.
  */
 test.beforeEach(({ browserName: _browser }, testInfo) => {
@@ -68,6 +68,7 @@ async function tabRegions(page: Page): Promise<string[]> {
       if (!el) return 'none';
       const id = el.getAttribute('data-testid') ?? '';
       if (id === 'skip-link') return 'skip';
+      if (id === 'skip-to-main' || /^taxpayer-/.test(id)) return 'app';
       if (el.closest('[data-testid="question-column"]')) return 'question';
       if (el.closest('[data-testid="stage-list"]')) return 'stages';
       if (el.closest('[data-testid="side-panel"]')) return 'panel';
@@ -80,7 +81,7 @@ async function tabRegions(page: Page): Promise<string[]> {
   throw new Error(`Tab never reached the strip: ${regions.join(' > ')}`);
 }
 
-for (const width of [1168, 1920]) {
+for (const width of [1400, 1920]) {
   test(`${width} px: stage list 240, question column up to 640, side panel 280`, async ({
     page,
   }) => {
@@ -120,21 +121,20 @@ for (const width of [1168, 1920]) {
   });
 }
 
-test('1280 px: focus runs skip link, question column, stage list, side panel; a done stage opens', async ({
+test('1440 px: focus runs the app frame, skip link, question column, stage list, side panel; a done stage opens', async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  await resize(page, 1280);
+  await resize(page, 1440);
   await reachDoneStage(page);
   await focusStartOfPage(page);
 
   const regions = await tabRegions(page);
-  expect(regions).toEqual(['skip', 'question', 'stages', 'strip']);
+  expect(regions).toEqual(['app', 'skip', 'question', 'stages', 'strip']);
 
   // the skip link moves focus into the question column
   await focusStartOfPage(page);
-  await page.keyboard.press('Tab');
-  expect(await focusedId(page)).toBe('skip-link');
+  await tabTo(page, 'skip-link');
   // earlier question screens stay in the page (hidden), so look at the visible one
   const skip = page.locator('[data-testid="skip-link"] >> visible=true');
   await expect(skip).toBeVisible();

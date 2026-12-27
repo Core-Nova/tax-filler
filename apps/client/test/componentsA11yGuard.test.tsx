@@ -117,6 +117,7 @@ const NOT_CONTROLS = new Set([
   'ShortcutsHost', // mounts ShortcutsDialog, covered above
   'MAIN_ID',
   'MainLandmark',
+  'OptionalMain', // the landmark of a frame that comes and goes (taxpayerFrame.test.tsx)
   'FrameInset', // hands the sidebar's width to the screens inside a frame; draws nothing
   'ThemedStack',
   'ThemedStatusBar',

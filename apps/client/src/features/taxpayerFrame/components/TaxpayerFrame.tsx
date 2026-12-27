@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Platform, View, useWindowDimensions } from 'react-native';
 import { BOOTSTRAP_KEY } from '../../../api/query/bootstrap';
 import { FrameInset } from '../../../components/contentWidth';
-import { MAIN_ID, SkipToMain } from '../../../components/SkipToMain';
+import { OptionalMain, SkipToMain } from '../../../components/SkipToMain';
 import { LinkButton, Text } from '../../../components/ui';
 import type { MessageKey } from '../../../i18n/messages';
 import { toHref } from '../../../platform';
@@ -53,9 +53,6 @@ function TopBar({ pathname }: Readonly<{ pathname: string }>) {
   );
 }
 
-/** The main column's landmark while framed; nothing extra otherwise (the firm and portal draw their own). */
-const MAIN_PROPS = { nativeID: MAIN_ID, role: 'main', tabIndex: -1 } as const;
-
 export interface TaxpayerFrameViewProps {
   framed: boolean;
   pathname: string;
@@ -93,9 +90,7 @@ export function TaxpayerFrameView({
       <View style={{ flex: 1 }}>
         {framed ? <TopBar pathname={pathname} /> : null}
         <FrameInset inset={framed ? size.sidebar : 0}>
-          <View {...(framed ? MAIN_PROPS : {})} style={{ flex: 1 }}>
-            {children}
-          </View>
+          <OptionalMain on={framed}>{children}</OptionalMain>
         </FrameInset>
       </View>
     </View>

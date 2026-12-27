@@ -4,7 +4,6 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 // the firm workspace's text: loaded with the firm area, not with the app (MB07)
 import '../../../i18n/firmCatalog';
-import { MainLandmark, SkipToMain } from '../../../components/SkipToMain';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useAuth, useColors } from '../../../providers';
@@ -19,7 +18,6 @@ import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
 import { useUpdates } from '../hooks/useUpdates';
 import { RunningTimerBar } from './RunningTimerBar';
-import { SearchHost } from './SearchHost';
 import { hiddenTabOptions } from './hiddenTab';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { showsSidebar } from '../model/workspaceNav';
@@ -143,18 +141,18 @@ function LiveHost({ children }: { children: ReactNode }) {
 
 /**
  * The phone's tabs with the unread count of the notices on the one that leads to them. The count is read again whenever
- * the person moves to another screen, so it follows reading a notice. The wide frame shows its own count instead.
+ * the person moves to another screen, so it follows reading a notice. The wide frame (`frame`) shows its own count instead.
  */
-export function PhoneTabs() {
+export function CountedTabs({ frame = false }: Readonly<{ frame?: boolean }>) {
   const pathname = usePathname();
-  const updates = useUpdates();
+  const updates = useUpdates(!frame);
   const { reload } = updates;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) first.current = false;
-    else reload();
-  }, [pathname, reload]);
-  return <FirmTabs frame={false} unread={updates.unread} />;
+    else if (!frame) reload();
+  }, [pathname, reload, frame]);
+  return <FirmTabs frame={frame} unread={updates.unread} />;
 }
 
 /** The tabs, in the workspace frame (flag `firm.workspace_frame`, web from 1024 px) or alone (phone, tablet). */
@@ -165,33 +163,22 @@ function FirmBody() {
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
   const params = useGlobalSearchParams<{ record?: string; updates?: string; for?: string }>();
-  const tabs = framed ? <FirmTabs frame /> : <PhoneTabs />;
-  if (framed) {
-    return (
-      <View style={{ flex: 1 }}>
-        <RunningTimerBar />
-        <WorkspaceFrame
-          pathname={pathname}
-          onNavigate={(href) => router.navigate(toHref(href))}
-          sheet={parseSheet(params.record)}
-          updatesTab={parseUpdates(params.updates)}
-          onCloseSheet={() => router.replace(toHref(pathname))}
-          coveringFor={coveredParam(params.for) ?? null}
-        >
-          {tabs}
-        </WorkspaceFrame>
-      </View>
-    );
-  }
+  // one tree at every width: turning a tablet keeps the open screens and what was typed in them
   return (
     <View style={{ flex: 1 }}>
-      <SkipToMain />
-      <SearchHost>
-        <View style={{ flex: 1 }}>
-          <RunningTimerBar />
-          <MainLandmark>{tabs}</MainLandmark>
-        </View>
-      </SearchHost>
+      {framed ? <RunningTimerBar /> : null}
+      <WorkspaceFrame
+        framed={framed}
+        banner={framed ? null : <RunningTimerBar />}
+        pathname={pathname}
+        onNavigate={(href) => router.navigate(toHref(href))}
+        sheet={parseSheet(params.record)}
+        updatesTab={parseUpdates(params.updates)}
+        onCloseSheet={() => router.replace(toHref(pathname))}
+        coveringFor={coveredParam(params.for) ?? null}
+      >
+        <CountedTabs frame={framed} />
+      </WorkspaceFrame>
     </View>
   );
 }

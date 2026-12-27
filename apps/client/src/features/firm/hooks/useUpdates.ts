@@ -7,11 +7,15 @@ import { useLoad } from '../../../api/query/useLoad';
 /**
  * The firm member's in-app notices (the inbox of the notification settings screen) for the Updates sheet and the
  * unread count on its opener. A failed read shows no count, never a zero. `markRead` reloads so the count follows.
+ * With `enabled` false nothing is read: the count is shown in one place at a time.
  */
-export function useUpdates() {
+export function useUpdates(enabled = true) {
   const { api } = useFirm();
   const { lang } = useI18n();
-  const { state, reload } = useLoad(() => api.inbox(), lang);
+  const { state, reload } = useLoad(
+    () => (enabled ? api.inbox() : Promise.resolve({ items: [] })),
+    `${lang}:${String(enabled)}`,
+  );
   const markRead = useCallback(
     async (id: string) => {
       await api.markNoticeRead(id);

@@ -58,11 +58,17 @@ for (const { width, height } of SIZES) {
   });
 }
 
-// with the desktop block page on (QX05) a whole block of questions is one page: the widest question screen
+// with the desktop block page on (QX05) a whole block of questions is one page: the widest question screen; it needs
+// 1024 pixels beside the app's sidebar (232), so the narrow size here is 1280
+const BLOCK_SIZES = [
+  { width: 1920, height: 1080 },
+  { width: 1280, height: 800 },
+];
+
 test.describe('block page', () => {
   test.use({ flags: { 'questionnaire.desktop_block_page': true } });
 
-  for (const { width, height } of SIZES) {
+  for (const { width, height } of BLOCK_SIZES) {
     test(`the block page at ${width} px fits the window`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await startInterview(page);

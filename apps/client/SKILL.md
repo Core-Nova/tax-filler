@@ -731,7 +731,8 @@ The client decides nothing: `model/returns.ts` `stateOf`/`reasonKey` only look u
   `framesPath`: Home, my obligations, advance tax, questions, documents except the camera, details, review, prepared, account, help, history, finish,
   data access) it draws the firm workspace's shape: sidebar (`TaxpayerSidebar`, 232: the return's steps in order, account,
   help, sign out at the foot), a top bar (section name, language) and the main landmark. The tree keeps its shape when the
-  frame is off, so the navigator never remounts. Copy `i18n/taxpayerFrameMessages.ts` (`taxpayer.nav.*`).
+  frame is off, so the navigator never remounts and a turned tablet keeps what was typed (`OptionalMain`: the landmark's role
+  is set on the element, because `role="main"` as a prop changes the tag and rebuilds everything inside). Copy `i18n/taxpayerFrameMessages.ts` (`taxpayer.nav.*`).
 - **Room**: screens size themselves with `useContentWidth()` (`components/contentWidth.tsx`: the window less the frame's
   sidebar, `FrameInset`), not `useWindowDimensions`: `Screen`, the interview (`useFrameMode`, block page, heading), review and
   documents. The interview's three columns need 1168 beside the sidebar (a 1400 window).
@@ -1244,7 +1245,8 @@ Not changed, for the owner:
   `features/firm/components/FirmShell.tsx` renders `WorkspaceFrame`: a grouped sidebar (`WorkspaceSidebar`; groups Work,
   Clients, Money, Firm from `model/workspaceNav.ts`, each item shown only when the member may open it, empty groups
   dropped), the `SearchHost` top bar (`topBar` option; Ctrl K unchanged) and the main area. The tab navigator stays with
-  its bar hidden. Phone, tablet, native and flag off render as before.
+  its bar hidden. On a phone, a narrow window, native and with the flag off the same component draws the same tree with `framed` false (no
+  sidebar, top bar or sheets), so crossing 1024 px keeps the open screens and what was typed.
 - The search overlay is a sibling of the main area, so opening it never remounts the list behind (scroll, focus and
   typed text stay; `test/workspaceFrame.test.tsx`). Resizing across 1024 px does remount the navigator.
 - Badges: only Inbox, counting unassigned items (`unassignedCount` over the same `api.triage()` read as the Inbox
@@ -1298,7 +1300,7 @@ Not changed, for the owner:
   text, not a link (`update-open-<id>`, `notice-open-<id>` exist only for those that resolve).
 - On a phone Updates stays its own screen: Notifications (under More), with its inbox section; its notices open their
   record the same way. The tab bar shows the unread count as a badge on **More** (`tabBadge` in `FirmShell.tsx`,
-  `PhoneTabs` reads `useUpdates` and reads again on every screen change), spoken as "More, n new updates" (`firm.tab.moreCount`);
+  `CountedTabs` reads `useUpdates` and reads again on every screen change), spoken as "More, n new updates" (`firm.tab.moreCount`);
   no badge on a failed read or zero. Tests `test/updatesSheet.test.tsx`, `test/firmTabBadge.test.tsx`.
 - Create and edit: the client has no centred create dialog today. Edit is inline in the record panel (Details tab, on
   the sheet and on the full screen alike) and the `interview` forms are full screen; nothing is clearly wrong, so

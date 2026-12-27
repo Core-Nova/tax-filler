@@ -141,7 +141,7 @@ test('no personal or tax value from a full journey reaches a service log', async
   });
   expect(reset.status()).toBe(202);
   await page.goto('/');
-  await page.getByRole('link', { name: 'Профил и поверителност' }).click();
+  await page.getByRole('link', { name: 'Профил и поверителност' }).first().click();
   await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Свали моите данни' }).click(),

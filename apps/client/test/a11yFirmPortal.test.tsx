@@ -185,9 +185,9 @@ describe('AF47 skip link and main landmark', () => {
     expect(dom.getByTestId('page').closest('[role="main"]')).toBeTruthy();
   });
 
-  it('the narrow firm layout and the portal shell mount it too', () => {
+  it('the firm frame (one tree at every width) and the portal shell mount it too', () => {
     for (const file of [
-      'features/firm/components/FirmShell.tsx',
+      'features/firm/components/WorkspaceFrame.tsx',
       'features/portal/components/PortalShell.tsx',
     ]) {
       const text = read(join(SRC, file));

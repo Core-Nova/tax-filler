@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useColors, useI18n } from '../providers';
 import { radius, space } from '../theme/tokens';
@@ -48,6 +48,26 @@ export function SkipToMain() {
         {t('a11y.skipMain')}
       </Text>
     </Tap>
+  );
+}
+
+/**
+ * The main landmark of a frame that comes and goes with the width of the window (web). The role is put on the element
+ * itself: given as a prop it changes the tag (`div` to `main`), and the browser would build everything inside anew, so
+ * turning a tablet would lose what was typed. With `on` false the element stays and is no landmark.
+ */
+export function OptionalMain({ on, children }: Readonly<{ on: boolean; children: ReactNode }>) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const element = ref.current as unknown as HTMLElement | null;
+    if (on) element?.setAttribute('role', 'main');
+    else element?.removeAttribute('role');
+  }, [on]);
+  return (
+    <View ref={ref} {...(on ? { nativeID: MAIN_ID, tabIndex: -1 } : {})} style={{ flex: 1 }}>
+      {children}
+    </View>
   );
 }
 

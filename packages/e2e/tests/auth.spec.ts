@@ -37,7 +37,7 @@ test(
 
     // sign out asks first (DM07): the link opens the dialog, its confirm signs out
     await page.getByRole('link', { name: 'Изход' }).click();
-    await page.getByTestId('sign-out-confirm').click();
+    await page.getByTestId(/^(taxpayer-)?sign-out-confirm$/).click();
     await expect(page.getByRole('button', { name: 'Вход' })).toBeVisible();
 
     // identity keeps single sign-on, but "Sign out" ended identity's session of this sign-in too: the next "Sign in" on

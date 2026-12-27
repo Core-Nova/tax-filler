@@ -367,10 +367,10 @@ pnpm --filter @taxfiller/e2e exec playwright test --project=desktop --grep @admi
   screen and Cyrillic on an English one (allow lists in `i18n.ts`: format and brand names, key names, the language switch). The language
   is kept in memory only, so the walk switches once and then navigates inside the app (`goInApp`). The unit-level check of the catalogues
   is `apps/client/test/catalogue.test.ts`.
-- `desktop-frame.spec.ts` (Z01, desktop project, sets its own window sizes): the questionnaire frame. At 1024 and 1920
+- `desktop-frame.spec.ts` (Z01, desktop project, sets its own window sizes): the questionnaire frame. At 1400 and 1920
   pixels the stage list (240), the question column (up to 640) and the side panel (280) sit side by side, the stage
   states are words, the panel shows the amount before the help and is no live region, the primary button is under the
-  content and left aligned; at 1280 Tab runs skip link, question column, stage list, strip, the skip link moves focus
+  content and left aligned; at 1440 Tab runs the app frame, skip link, question column, stage list, strip, the skip link moves focus
   into the question column and a done stage opens its first question; at 800 the column is centred, the button is 320
   wide, the stage list is a drawer (Tab stays inside, Escape and Close give focus back to the stage name) and help is a
   560 wide bottom sheet; resizing between 390 and 1920 keeps the question and a typed amount; the block page gets the same

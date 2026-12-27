@@ -208,7 +208,7 @@ test.describe('BFF rate limits', () => {
 
     // the account screen shows the documented sentence and keeps working (the client does not retry an hour-long wait)
     await page.goto('/');
-    await page.getByRole('link', { name: 'Профил и поверителност' }).click();
+    await page.getByRole('link', { name: 'Профил и поверителност' }).first().click();
     await page.getByRole('button', { name: 'Свали моите данни' }).click();
     await expect(page.getByTestId('export-error')).toContainText(
       'Данните могат да се свалят до 3 пъти на час.',
@@ -262,7 +262,7 @@ test.describe('account deletion re-authentication', () => {
     // regression: the BFF's bearer-token calls used to clear the count (`LoginAttemptListener.onSuccess`), so the sixth,
     // correct password deleted the account; only a password sign-in clears it now
     await page.goto('/');
-    await page.getByRole('link', { name: 'Профил и поверителност' }).click();
+    await page.getByRole('link', { name: 'Профил и поверителност' }).first().click();
     await page.getByRole('button', { name: 'Изтрий профила ми' }).click();
     const field = page.getByRole('textbox', { name: 'Паролата ти' });
     for (let i = 0; i < MAX_FAILURES; i += 1) {

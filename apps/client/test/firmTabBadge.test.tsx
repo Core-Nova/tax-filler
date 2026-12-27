@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FirmTabs,
-  PhoneTabs,
+  CountedTabs,
   TABS,
   UPDATES_TAB,
   tabBadge,
@@ -96,7 +96,7 @@ describe('the unread count on the phone tab bar (AF45)', () => {
         ],
       }),
     );
-    renderFirm(createElement(PhoneTabs), fakeApi({ inbox }));
+    renderFirm(createElement(CountedTabs), fakeApi({ inbox }));
     await waitFor(() => {
       expect(optionsOf(UPDATES_TAB)).toMatchObject({ tabBarBadge: 1 });
     });

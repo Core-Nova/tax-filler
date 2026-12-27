@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { Text } from 'react-native';
+import { useReducer } from 'react';
+import { Pressable, Text, TextInput } from 'react-native';
 import { FrameInset, contentWidthOf, useInFrame } from '../src/components/contentWidth';
 import {
   TAXPAYER_NAV,
@@ -92,6 +93,19 @@ function Width() {
   return <Text testID="width">{useInFrame() ? 'framed' : 'alone'}</Text>;
 }
 
+/** The frame of a tablet that is turned: framed first, then not, and so on with each press. */
+function TurnedFrame() {
+  const [framed, turn] = useReducer((on: boolean) => !on, true);
+  return (
+    <>
+      <Pressable testID="turn" onPress={turn} />
+      <TaxpayerFrameView framed={framed} pathname="/" onNavigate={vi.fn()} onSignOut={vi.fn()}>
+        <TextInput testID="typed" />
+      </TaxpayerFrameView>
+    </>
+  );
+}
+
 describe('the frame as drawn', () => {
   it('shows the sidebar, the top bar and the main landmark, with the current page marked', () => {
     const onNavigate = vi.fn();
@@ -127,6 +141,17 @@ describe('the frame as drawn', () => {
     expect(screen.queryByTestId('taxpayer-top-bar')).toBeNull();
     expect(screen.queryByRole('main')).toBeNull();
     expect(screen.getByTestId('width').textContent).toBe('alone');
+  });
+
+  it('keeps the page inside when the frame comes and goes: a turned tablet loses no typed text', () => {
+    renderDom(<TurnedFrame />);
+    const input = screen.getByTestId('typed');
+    expect(screen.getByRole('main').id).toBe('main-content');
+    for (const landmarks of [0, 1]) {
+      fireEvent.click(screen.getByTestId('turn'));
+      expect(screen.getByTestId('typed')).toBe(input);
+      expect(screen.queryAllByRole('main')).toHaveLength(landmarks);
+    }
   });
 
   it('tells the screens inside that they sit in a frame', () => {
