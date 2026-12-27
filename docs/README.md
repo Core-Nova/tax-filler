@@ -173,4 +173,11 @@ Tax law, one folder per country ([layout](../skills/tax-law/README.md); engineer
 [social security](../skills/tax-law/bg/social-security-self-insured/SKILL.md) ·
 [accountant workflows](../skills/tax-law/bg/accountant-workflows/SKILL.md) ·
 [authorities: powers of attorney, KEP](../skills/tax-law/bg/authorities/SKILL.md) ·
-[bookkeeping bridges](../skills/tax-law/bg/bookkeeping-bridges/SKILL.md)
+[bookkeeping bridges](../skills/tax-law/bg/bookkeeping-bridges/SKILL.md) ·
+[filing obligations by person](../skills/tax-law/bg/filing-obligations-by-person/SKILL.md) ·
+[vat and ledgers](../skills/tax-law/bg/vat-and-ledgers/SKILL.md) ·
+[payroll and insurance](../skills/tax-law/bg/payroll-and-insurance/SKILL.md) ·
+[corporate tax and accounts](../skills/tax-law/bg/corporate-tax-and-accounts/SKILL.md) ·
+[registrations and local taxes](../skills/tax-law/bg/registrations-and-local-taxes/SKILL.md) ·
+[document catalogue](../skills/tax-law/bg/document-catalogue/SKILL.md) ·
+[service catalogue](../skills/tax-law/bg/service-catalogue/SKILL.md)

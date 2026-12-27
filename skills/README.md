@@ -38,5 +38,12 @@ Layout and the move to one folder per country: [tax-law/README.md](tax-law/READM
 - [bg-nra-filing-channels](tax-law/bg/nra-filing-channels/SKILL.md)
 - [bg-social-security-self-insured](tax-law/bg/social-security-self-insured/SKILL.md)
 - [bg-accountant-workflows](tax-law/bg/accountant-workflows/SKILL.md): a practice's services, compliance calendar, firm roles
+- [bg-filing-obligations-by-person](tax-law/bg/filing-obligations-by-person/SKILL.md): who files and pays what, when: profiles, decision list, amounts
+- [bg-vat-and-ledgers](tax-law/bg/vat-and-ledgers/SKILL.md): VAT return, ledgers and VIES files field by field, checks, OSS, Intrastat, cash registers
+- [bg-payroll-and-insurance](tax-law/bg/payroll-and-insurance/SKILL.md): gross to net, contributions, declarations 1 and 6, employment register
+- [bg-corporate-tax-and-accounts](tax-law/bg/corporate-tax-and-accounts/SKILL.md): form 1010, advances, withholding, annual statements, NSI
+- [bg-registrations-and-local-taxes](tax-law/bg/registrations-and-local-taxes/SKILL.md): register forms, beneficial owners, certificates, local taxes, БНБ
+- [bg-document-catalogue](tax-law/bg/document-catalogue/SKILL.md): 214 document types with fields, cues and build order
+- [bg-service-catalogue](tax-law/bg/service-catalogue/SKILL.md): 60 services of an accounting firm with checklists, documents and deadlines
 
 Index of every document: [docs/README.md](../docs/README.md).

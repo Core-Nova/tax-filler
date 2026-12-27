@@ -10,20 +10,20 @@ items written from memory without a primary source.
 
 ## Annual base (taxed at 10% in the annual return)
 
-| Income | Law | Statutory expenses | Advance tax during the year | Appendix |
-| --- | --- | --- | --- | --- |
-| Employment (трудови правоотношения) | чл. 24–25 | none; mandatory contributions deducted | monthly, by employer | 1 |
-| Sole trader (ЕТ), 15% rate, separate base | чл. 26–28 | actual, per accounting | advance instalments | 2 |
-| Liberal professions (306), civil contracts (извънтрудови правоотношения, 307) | чл. 29, ал. 1, т. 3 | 25% | 10% quarterly; withheld by a paying enterprise unless the person declares they are self-insured | 3 |
-| Lawyers (3061) | чл. 29, ал. 1, т. 2 | 40% | as above | 3 |
-| Other farming (302), forestry, hunting, fishing (303), royalties and licence fees (304), crafts without patent tax (305) | чл. 29, ал. 1, т. 2 | 40% | as above | 3 |
-| Registered farmers, unprocessed produce (301; subsidies for it 3011) | чл. 29, ал. 1, т. 1 | 60% | as above | 3 |
-| Rent of immovable (401) or movable (402) property, franchise, factoring, other rights (403) | чл. 31 | 10% | 10% quarterly; withheld if the tenant is an enterprise | 4 |
-| Sale of real estate (501; price paid in instalments over several years 502) | чл. 33, ал. 1 and 7 | 10% of the positive difference | none | 5, Table 1 |
-| Sale of shares, fund units and other financial assets (508), crypto (5082), foreign currency trading (509) | чл. 33, ал. 3 and 4 | 10% of the year's gains less losses (all three codes together) | none | 5, Table 2 |
-| Sale of vehicles held under a year, art, collections, antiques (503; in instalments 504) | чл. 33, ал. 2 and 8 | none: the positive difference is taxed | none | 5, Table 1 |
-| Leasing with transfer of ownership (505) | чл. 33, ал. 9 | 10% | none | 5, Table 1 |
-| Other sources: compensation for lost profits and penalties (601), interest incl. leasing, not чл. 38, ал. 13 (603), production dividends of cooperatives (604), intellectual property by inheritance (605), other sources the law does not name (606) | чл. 35 | none: the gross is taxed (handbook 2026, fiche II.III.12) | 10% withheld by an enterprise or self-insured payer on cash income (чл. 44а); none from other payers | 6 |
+| Income                                                                                                                                                                                                                                                | Law                 | Statutory expenses                                             | Advance tax during the year                                                                          | Appendix   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------- |
+| Employment (трудови правоотношения)                                                                                                                                                                                                                   | чл. 24–25           | none; mandatory contributions deducted                         | monthly, by employer                                                                                 | 1          |
+| Sole trader (ЕТ), 15% rate, separate base                                                                                                                                                                                                             | чл. 26–28           | actual, per accounting                                         | advance instalments                                                                                  | 2          |
+| Liberal professions (306), civil contracts (извънтрудови правоотношения, 307)                                                                                                                                                                         | чл. 29, ал. 1, т. 3 | 25%                                                            | 10% quarterly; withheld by a paying enterprise unless the person declares they are self-insured      | 3          |
+| Lawyers (3061); from 1 January 2026 notaries too (т. 2, б. "г", ДВ 30/2026; their code `[verify on the 2026 form]`)                                                                                                                                   | чл. 29, ал. 1, т. 2 | 40%                                                            | as above                                                                                             | 3          |
+| Other farming (302), forestry, hunting, fishing (303), royalties and licence fees (304), crafts without patent tax (305)                                                                                                                              | чл. 29, ал. 1, т. 2 | 40%                                                            | as above                                                                                             | 3          |
+| Registered farmers, unprocessed produce (301; subsidies for it 3011)                                                                                                                                                                                  | чл. 29, ал. 1, т. 1 | 60%                                                            | as above                                                                                             | 3          |
+| Rent of immovable (401) or movable (402) property, franchise, factoring, other rights (403)                                                                                                                                                           | чл. 31              | 10%                                                            | 10% quarterly; withheld if the tenant is an enterprise                                               | 4          |
+| Sale of real estate (501; price paid in instalments over several years 502)                                                                                                                                                                           | чл. 33, ал. 1 and 7 | 10% of the positive difference                                 | none                                                                                                 | 5, Table 1 |
+| Sale of shares, fund units and other financial assets (508), crypto (5082), foreign currency trading (509)                                                                                                                                            | чл. 33, ал. 3 and 4 | 10% of the year's gains less losses (all three codes together) | none                                                                                                 | 5, Table 2 |
+| Sale of vehicles held under a year, art, collections, antiques (503; in instalments 504)                                                                                                                                                              | чл. 33, ал. 2 and 8 | none: the positive difference is taxed                         | none                                                                                                 | 5, Table 1 |
+| Leasing with transfer of ownership (505)                                                                                                                                                                                                              | чл. 33, ал. 9       | 10%                                                            | none                                                                                                 | 5, Table 1 |
+| Other sources: compensation for lost profits and penalties (601), interest incl. leasing, not чл. 38, ал. 13 (603), production dividends of cooperatives (604), intellectual property by inheritance (605), other sources the law does not name (606) | чл. 35              | none: the gross is taxed (handbook 2026, fiche II.III.12)      | 10% withheld by an enterprise or self-insured payer on cash income (чл. 44а); none from other payers | 6          |
 
 The codes and rates of business income are the code table of Appendix 3 (образец 2031, 2025 edition): "за доходи с код
 301 и 3011 - 60 на сто; за доходи с код от 302 до 305 и 3061 – 40 на сто; за доходи с код 306 и 307 – 25 на сто". Part II
@@ -82,11 +82,11 @@ income appendix), so "exempt" never means "skip the question".
 
 ## Final taxes (outside the annual base)
 
-| Income | Rate | Note |
-| --- | --- | --- |
-| Dividends and liquidation shares | 5% | Bulgarian payer withholds. Foreign dividends: the person self-assesses in the return and may credit foreign tax. |
-| Interest on bank deposits | 8% `[verify]` | withheld by the bank |
-| Non-residents' BG-source income | 10% | withheld; quarterly declaration by payer |
+| Income                           | Rate | Note                                                                                                                                                                                     |
+| -------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dividends and liquidation shares | 5%   | Bulgarian payer withholds. Foreign dividends: the person self-assesses in the return and may credit foreign tax.                                                                         |
+| Interest on bank deposits        | none | Not taxable in EU and EEA banks (чл. 13, ал. 1, т. 8); чл. 38, ал. 13 and its 8% were repealed (ДВ 17/2022; lex.bg, read 27 December 2026). Banks elsewhere: чл. 35, code 603 `[verify]` |
+| Non-residents' BG-source income  | 10%  | withheld; quarterly declaration by payer                                                                                                                                                 |
 
 ## Foreign income
 
@@ -94,8 +94,8 @@ income appendix), so "exempt" never means "skip the question".
   (exemption with progression or credit).
 - No treaty: ordinary credit, capped at the Bulgarian tax on that income (чл. 76).
 - Shares and real estate held abroad are disclosed even with no income.
-- Foreign-currency amounts convert at the БНБ rate on the date of receipt
-  (ECB reference rate from tax year 2026) `[verify]`.
+- Foreign-currency amounts convert at the БНБ rate on the date of receipt; from 1 January 2026 to euro at the euro
+  reference rate that БНБ publishes (ЗДДФЛ as amended by ДВ 70/2024 and 30/2026; lex.bg, read 27 December 2026).
 
 ## Engine implications
 

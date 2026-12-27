@@ -17,21 +17,27 @@ elsewhere are **not** self-insured; their payer withholds contributions.
 - After the year they compute the **final insurable income** from actual taxable
   income and pay the difference. This annual equalisation is a table inside the
   freelance-income appendix of form 2001, and Declaration 6 reports the amounts,
-  due by 30 April.
+  due by 30 April (30 June for ЕТ and farmers taxed as ЕТ): КСО чл. 6, ал. 9. Registered farmers and tobacco growers
+  owe no final contributions on unprocessed produce (ал. 10).
 - Contributions paid for the year are deducted from the tax base.
 
 ## Parameters (per period — keep in the rule pack, not in code)
 
-| Parameter | Value | Source status |
-| --- | --- | --- |
-| Minimum insurable income, self-insured, 1 Jan–31 Jul 2026 | €550.66 / month | secondary sources |
-| Same, from 1 Aug 2026 | €620.20 / month | secondary sources |
-| Maximum insurable income, 1 Jan–31 Jul 2026 | €2 111.64 / month | secondary sources |
-| Same, from 1 Aug 2026 | €2 300 / month | secondary sources, official text not seen `[verify]` |
-| Minimum wage 2026 | €620.20 | secondary sources |
-| Pension fund | 19.8% (born before 1960) or 14.8% + 5% universal fund | `[verify]` |
-| Health insurance | 8% | `[verify]` |
-| Optional sickness and maternity | 3.5% | `[verify]` |
+| Parameter                                                 | Value                                                 | Source status                                                |
+| --------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| Minimum insurable income, self-insured, 1 Jan–31 Jul 2026 | €550.66 / month                                       | ЗБДОО 2026 чл. 9 (ДВ 68/2026)                                |
+| Same, from 1 Aug 2026                                     | €620.20 / month                                       | ЗБДОО 2026 чл. 9 (ДВ 68/2026)                                |
+| Maximum insurable income, 1 Jan–31 Jul 2026               | €2 111.64 / month                                     | ЗБДОО 2026 чл. 9 (ДВ 68/2026)                                |
+| Same, from 1 Aug 2026                                     | €2 300 / month                                        | ЗБДОО 2026 чл. 9 (ДВ 68/2026)                                |
+| Minimum and maximum, 2027                                 | €660 and €2 400 / month                               | ЗБДОО 2027 чл. 9 (ДВ 115/2026)                               |
+| Minimum wage 2026; 2027                                   | €620.20; €660                                         | secondary source (kik-info.com); decrees not read `[verify]` |
+| Pension fund                                              | 19.8% (born before 1960) or 14.8% + 5% universal fund | КСО чл. 6, ал. 1 and 3; чл. 157                              |
+| Health insurance                                          | 8%                                                    | ЗБНЗОК чл. 2, 2026 (ДВ 68/2026) and 2027 (ДВ 115/2026)       |
+| Optional sickness and maternity                           | 3.5%                                                  | КСО чл. 6, ал. 1, т. 5                                       |
+
+The acts were read on lex.bg and the Gazette issues on kik-info.com, 27 December 2026. 2025, the uninsured, registration
+(ОКд-5) and the once-a-year Declaration 1: `bg-filing-obligations-by-person`
+([SKILL](../filing-obligations-by-person/SKILL.md)).
 
 Note the mid-year change in 2026: parameters are keyed by **date range**, not by
 year. The equalisation must apply each month's own minimum and maximum.
@@ -57,7 +63,7 @@ instructions fix the order. Follow them exactly and test against worked NRA exam
 - Ask early: "Were you insured as an employee elsewhere during the year?" It
   changes the cap in step 3 and whether payers withheld contributions.
 - A self-insured person who declared it to the payers gets no сметка за изплатени суми and no
-  certificate under чл. 45, ал. 5 for business income (the forms' notes; чл. 45, ал. 6 `[verify]`).
+  certificate under чл. 45, ал. 5 for business income (the forms' notes; чл. 45, ал. 6, read on lex.bg).
   The product then expects no payer document: the person types the income per code
   (`own_business_income`, DX16) and the contributions come from the chosen monthly insurable income
   (F6, F7) and the yearly equalisation, never from the entries, so nothing is counted twice.

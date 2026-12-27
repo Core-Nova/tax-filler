@@ -44,7 +44,7 @@ Each block: what the firm does · what the client gives · what goes out · lega
   convention, not law).
 - **Out:** ledgers, trial balance, management reports; the inputs of every return below.
 - **Basis:** Закон за счетоводството (ЗСч): enterprises keep accounts on accrual basis and prepare annual statements
-  (ЗСч чл. 3, чл. 26 `[verify article numbers]`); inventory of assets at year end (ЗСч чл. 27 `[verify]`). Who may
+  (ЗСч чл. 3, чл. 26 `[verify article numbers]`); inventory of assets at year end (ЗСч чл. 28). Who may
   compile statements and the qualification requirement for an accountant (ЗСч чл. 18) `[verify]`.
 - **Deadline:** none of its own; driven by VAT (14th) and payroll (25th).
 
@@ -57,8 +57,8 @@ Each block: what the firm does · what the client gives · what goes out · lega
   payment order.
 - **Basis:** ЗДДС чл. 87 (tax period = calendar month, confirmed), чл. 125, ал. 1 and 2 (return and VIES declaration,
   confirmed), чл. 89 (payment within the filing deadline, confirmed). Mandatory registration above the national
-  threshold of **€51 130** of turnover (ЗДДС чл. 96 and its transitional rule, confirmed); registration filing time limit
-  `[verify]`. Fines ЗДДС чл. 179-180 (no amounts here).
+  threshold of **€51 130** of turnover (ЗДДС чл. 96 and its transitional rule, confirmed); application within
+  **7 days** of reaching it; €60 000 from 2027, €70 000 from 2028, €75 000 from 2029 ([bg-vat-and-ledgers](../vat-and-ledgers/SKILL.md)). Fines ЗДДС чл. 179-180 (no amounts here).
 - **Deadline:** **14th of the month after the period**, including (ЗДДС чл. 125, ал. 5, confirmed); payment by the same
   day. Monthly for every registered person.
 
@@ -72,12 +72,12 @@ Each block: what the firm does · what the client gives · what goes out · lega
   справки under ЗДДФЛ чл. 73.
 - **Basis:** КСО чл. 5, ал. 4 (data to the NRA) and чл. 7, ал. 1 (employer contributions by the 25th, confirmed);
   ЗДДФЛ чл. 42 (employment tax withheld; the text "се внася до 25-о число на месеца, следващ месеца, през който
-  данъкът е удържан" was read, its article believed to be чл. 65 `[verify article]`);
+  данъкът е удържан" was read, чл. 65, ал. 11 ЗДДФЛ);
   ЗДДФЛ чл. 49 (annual reconciliation by 31 January, confirmed); ЗДДФЛ чл. 73, ал. 1 and 6 (annual справки, by
   28 February, confirmed). Declarations 1 and 6: **Наредба Н-13 of 17.12.2019** (чл. 4 deadlines). Наредба Н-8 was
   repealed (ДВ бр. 1 of 2020); source: kik-info.com handbook on social security 2026, sheet IV.I.3 (secondary, the
   ordinance itself not read `[verify Н-13 чл. 4]`). Employment-contract notification within 3 days, Кодекс на труда
-  чл. 62, ал. 5 and Наредба № 5 of 2002 `[verify]`.
+  чл. 62, ал. 3 (since 1 June 2025 an electronic record in the employment register, which replaced the Наредба № 5 notification: [bg-payroll-and-insurance](../payroll-and-insurance/SKILL.md), section 2.1).
 - **Deadlines:** Declarations 1 and 6 and contributions **by the 25th of the month after the month worked**; tax under
   ЗДДФЛ чл. 49, ал. 5 declared with Declaration 6 by 25 February; Declaration 1 for past periods after 30 April of the
   next year only after an NOI prescription (2026 change, kik-info sheet IV.I.3) `[verify]`.
@@ -167,33 +167,33 @@ Each block: what the firm does · what the client gives · what goes out · lega
 Every month: **14th** VAT return, VIES and payment; Intrastat. **15th** monthly corporate advance (April to November).
 **25th** Declarations 1 and 6, contributions, employment tax withheld.
 
-| Month | Dates |
-| --- | --- |
-| January | 10 Jan personal filing opens; 31 Jan employer annual reconciliation (ЗДДФЛ чл. 49); 31 Jan Q4 withholding-tax declaration (ЗКПО чл. 201) |
-| February | 25 Feb tax under ЗДДФЛ чл. 49, ал. 5 with Declaration 6; 28/29 Feb annual справки ЗДДФЛ чл. 73, ал. 1 and 6 |
-| March | 1 Mar corporate and sole-trader return window opens; 1 Mar to 15 Apr advance-instalment declaration (ЗКПО чл. 87а); 31 Mar personal 5% discount |
-| April | 15 Apr monthly advances Jan to Mar, Q1 quarterly advance; 30 Apr personal returns, Declaration 6 of the self-insured, Q1 Art. 55 declarations and Q1 withholding-tax declaration; local taxes discount `[verify]` |
-| May | 15 May monthly advance |
-| June | 30 Jun corporate return and payment with the ГОД; sole-trader return; no-activity declaration (ЗСч чл. 38, ал. 9); first local-tax instalment `[verify]` |
-| July | 15 Jul Q2 quarterly advance; 31 Jul Q2 Art. 55 and withholding-tax declarations |
-| August | monthly items only |
-| September | 30 Sep ГФО publication (ЗСч чл. 38, ал. 1); personal return correction limit (ЗДДФЛ чл. 53, ал. 2 `[verify]`) |
-| October | 31 Oct Q3 Art. 55 and withholding-tax declarations; second local-tax instalment `[verify]` |
-| November | 15 Nov request to change advance instalments (ЗКПО чл. 88) |
-| December | 1 Dec December monthly advance and Q3 quarterly advance (ЗКПО чл. 90); year-end inventory and engagement renewals |
+| Month     | Dates                                                                                                                                                                                                             |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| January   | 10 Jan personal filing opens; 31 Jan employer annual reconciliation (ЗДДФЛ чл. 49); 31 Jan Q4 withholding-tax declaration (ЗКПО чл. 201)                                                                          |
+| February  | 25 Feb tax under ЗДДФЛ чл. 49, ал. 5 with Declaration 6; 28/29 Feb annual справки ЗДДФЛ чл. 73, ал. 1 and 6                                                                                                       |
+| March     | 1 Mar corporate and sole-trader return window opens; 1 Mar to 15 Apr advance-instalment declaration (ЗКПО чл. 87а); 31 Mar personal 5% discount                                                                   |
+| April     | 15 Apr monthly advances Jan to Mar, Q1 quarterly advance; 30 Apr personal returns, Declaration 6 of the self-insured, Q1 Art. 55 declarations and Q1 withholding-tax declaration; local taxes discount `[verify]` |
+| May       | 15 May monthly advance                                                                                                                                                                                            |
+| June      | 30 Jun corporate return and payment with the ГОД; sole-trader return; no-activity declaration (ЗСч чл. 38, ал. 9); first local-tax instalment `[verify]`                                                          |
+| July      | 15 Jul Q2 quarterly advance; 31 Jul Q2 Art. 55 and withholding-tax declarations                                                                                                                                   |
+| August    | monthly items only                                                                                                                                                                                                |
+| September | 30 Sep ГФО publication (ЗСч чл. 38, ал. 1); personal return correction limit (ЗДДФЛ чл. 53, ал. 2 `[verify]`)                                                                                                     |
+| October   | 31 Oct Q3 Art. 55 and withholding-tax declarations; second local-tax instalment `[verify]`                                                                                                                        |
+| November  | 15 Nov request to change advance instalments (ЗКПО чл. 88)                                                                                                                                                        |
+| December  | 1 Dec December monthly advance and Q3 quarterly advance (ЗКПО чл. 90); year-end inventory and engagement renewals                                                                                                 |
 
 Local taxes (ЗМДТ: property and vehicle tax, two instalments by 30 June and 31 October, 5% discount when paid in
 full by 30 April) are `[verify]`: the act was not read.
 
 ## Who does what in a firm
 
-| Firm person | Typical work | Product firm role | Holds (catalogue `firmRoles`) | Does not hold |
-| --- | --- | --- | --- | --- |
-| Partner (управител, chief accountant) | Signs engagements, approves high-risk AML files, reviews and signs returns and ГФО, credits invoices, approves time, manages members | `partner` | everything below plus `firm.manage`, `firm.members.manage`, `client.assign`, `client.offboard`, `client.restricted.read`, `aml.approve`, `invoice.issue`, `invoice.credit`, `time.approve`, `automation.manage`, `audit.read.firm` | — |
-| Accountant (счетоводител, payroll specialist) | Books, VAT, payroll, returns; reviews juniors; files with the NRA; talks to clients | `accountant` | `client.write`, `proposal.write`, `poa.write`, `job.write`, `job.review`, `job.file`, `aml.write`, `mail.send`, `triage.manage`, `report.read` | firm settings, AML approval, invoicing, time approval |
-| Assistant (младши счетоводител, operator) | Collects documents, enters invoices, chases clients, keeps tasks moving, books meetings | `assistant` | `job.write`, `meeting.write`, `aml.write`, `mail.send`, `triage.manage`, `invoice.read` | `job.review`, `job.file`, `client.write`, proposals, powers of attorney |
-| Reception (front office) | Phone, shared inbox triage, meetings, receiving paper documents | `reception` | `client.read`, `job.read`, `meeting.write`, `mail.read`, `mail.send`, `triage.manage`, `comment.write` | AML, invoices, job changes |
-| Auditor, owner's observer | Reads only | `read-only` | `client.read`, `job.read`, `invoice.read`, `report.read` | any change |
+| Firm person                                   | Typical work                                                                                                                         | Product firm role | Holds (catalogue `firmRoles`)                                                                                                                                                                                                      | Does not hold                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Partner (управител, chief accountant)         | Signs engagements, approves high-risk AML files, reviews and signs returns and ГФО, credits invoices, approves time, manages members | `partner`         | everything below plus `firm.manage`, `firm.members.manage`, `client.assign`, `client.offboard`, `client.restricted.read`, `aml.approve`, `invoice.issue`, `invoice.credit`, `time.approve`, `automation.manage`, `audit.read.firm` | —                                                                       |
+| Accountant (счетоводител, payroll specialist) | Books, VAT, payroll, returns; reviews juniors; files with the NRA; talks to clients                                                  | `accountant`      | `client.write`, `proposal.write`, `poa.write`, `job.write`, `job.review`, `job.file`, `aml.write`, `mail.send`, `triage.manage`, `report.read`                                                                                     | firm settings, AML approval, invoicing, time approval                   |
+| Assistant (младши счетоводител, operator)     | Collects documents, enters invoices, chases clients, keeps tasks moving, books meetings                                              | `assistant`       | `job.write`, `meeting.write`, `aml.write`, `mail.send`, `triage.manage`, `invoice.read`                                                                                                                                            | `job.review`, `job.file`, `client.write`, proposals, powers of attorney |
+| Reception (front office)                      | Phone, shared inbox triage, meetings, receiving paper documents                                                                      | `reception`       | `client.read`, `job.read`, `meeting.write`, `mail.read`, `mail.send`, `triage.manage`, `comment.write`                                                                                                                             | AML, invoices, job changes                                              |
+| Auditor, owner's observer                     | Reads only                                                                                                                           | `read-only`       | `client.read`, `job.read`, `invoice.read`, `report.read`                                                                                                                                                                           | any change                                                              |
 
 Source of the bundles: [contracts/permissions/catalogue.yaml](../../../../contracts/permissions/catalogue.yaml)
 (`firmRoles`). Workflow guards on top: a reviewer differs from the preparer (work-service), the AML preparer never
@@ -207,14 +207,14 @@ machine-readable rules are `services/document-service/src/docscan/firmretention/
 file kind: `years` after the end of the file's year, the legal basis, `verify`). **Every period below is `[verify]`:** the
 primary texts (lex.bg, minfin.bg) could not be read on 2026-12-18, only secondary summaries.
 
-| What | Period | Basis | Source read |
-| --- | --- | --- | --- |
-| Payroll sheets (ведомости за заплати) | 50 years | ЗСч чл. 12, ал. 1 | trudipravo.bg article on keeping accounting information; NAP opinion as quoted by kik-info.com |
-| Accounting registers and financial statements | 10 years | ЗСч чл. 12, ал. 1, т. 2 | same |
-| Documents for tax and social insurance control | 5 years after the limitation period of the obligation ends (ДОПК чл. 171: 5 years from 1 January of the year after the due date), so for a year-Y obligation until 31 December of Y + 11 | ДОПК чл. 38, ал. 1, т. 3 | trudipravo.bg (worked example: 2022 documents, until 31.12.2033) |
-| Tax documents (invoices, debit and credit notes, protocols) | original form, 5 years after the limitation period | ЗДДС чл. 121, ал. 1 | trudipravo.bg |
-| Other accounting information carriers | 3 years | ЗСч чл. 12, ал. 1 | same |
-| Destruction | only when the period has run **and** the documents are not subject to transfer to the National Archive Fund or the NOI | ЗСч чл. 13 | same |
+| What                                                        | Period                                                                                                                                                                                   | Basis                    | Source read                                                                                    |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Payroll sheets (ведомости за заплати)                       | 50 years                                                                                                                                                                                 | ЗСч чл. 12, ал. 1        | trudipravo.bg article on keeping accounting information; NAP opinion as quoted by kik-info.com |
+| Accounting registers and financial statements               | 10 years                                                                                                                                                                                 | ЗСч чл. 12, ал. 1, т. 2  | same                                                                                           |
+| Documents for tax and social insurance control              | 5 years after the limitation period of the obligation ends (ДОПК чл. 171: 5 years from 1 January of the year after the due date), so for a year-Y obligation until 31 December of Y + 11 | ДОПК чл. 38, ал. 1, т. 3 | trudipravo.bg (worked example: 2022 documents, until 31.12.2033)                               |
+| Tax documents (invoices, debit and credit notes, protocols) | original form, 5 years after the limitation period                                                                                                                                       | ЗДДС чл. 121, ал. 1      | trudipravo.bg                                                                                  |
+| Other accounting information carriers                       | 3 years                                                                                                                                                                                  | ЗСч чл. 12, ал. 1        | same                                                                                           |
+| Destruction                                                 | only when the period has run **and** the documents are not subject to transfer to the National Archive Fund or the NOI                                                                   | ЗСч чл. 13               | same                                                                                           |
 
 The period of ЗСч counts from 1 January of the reporting period after the one the document belongs to, so a document of
 year Y with a 10-year rule is kept until 31 December of Y + 10. Where ЗСч and ДОПК both apply the longer governs (11 years
@@ -227,24 +227,24 @@ deleted.
 
 ## What the product covers today
 
-| Service | Covered | Where | Not covered |
-| --- | --- | --- | --- |
-| Personal returns | Interview, engine, form 2001, PDF, client approval, filing record | tax-engine, filing-service, document-service; firm jobs in work-service | Direct submission to the NRA (submission-service is design only) |
-| All services: engagements, proposals, powers of attorney, КЕП register, intake | Yes | practice-service (`/firm/engagements`, `/firm/registers`, `/firm/intake`) | — |
-| All services: jobs, checklists, deadlines, document requests, approvals, time, automations | Yes; deadline generation behind `firm.deadline_generation` | work-service (`/firm/pipelines`, `/firm/calendar`, `/firm/time`) | Holiday shift of dates; due-soon and missed events |
-| Bookkeeping | No | — | Ledger, posting, bank import |
-| VAT and VIES | Deadline record only (`vat_return_monthly`) | tax-engine pack, work-service | Ledgers, return file, VIES file |
-| Payroll, Declarations 1 and 6 | Deadline records only | tax-engine pack, work-service | Payroll calculation, declaration files |
-| ГФО and publication | Deadline record (`financial_statements_publication`, 30 September), no-activity declaration | tax-engine pack | Statements, Registry Agency filing |
-| Corporate return | Deadline record (`annual_corporate_return`) | tax-engine pack | Return, advance instalments, withholding tax |
-| NSI, Intrastat | No | — | Everything |
-| NRA letters and audits | Letter record with drafting and approval | work-service `nra_letter` (`/firm/nra`) | Reading the NRA inbox |
-| Registrations | No | — | Register filings |
-| AML (ЗМИП) | Files, checks, rating, approval | compliance-service (`/firm/aml`) | Rules are placeholders `[verify]` |
-| Document store | Per client, entity, year and kind; by month; new since my last visit; versions; download; restore and a purge of the bin after 30 days that respects retention (flags `firm.files`, `firm.bin_purge`) | document-service (`/firm/documents`) | Rules are `[verify]` (above); no automatic destruction when a period ends |
-| Client mail and chat | Yes | conversation-service (`/firm/inbox`) | — |
-| Invoicing the firm's fees | Yes | billing-service (`/firm/billing`) | — |
-| Workload and reports | Yes | insights-service (`/firm`, `/firm/reports`) | — |
+| Service                                                                                    | Covered                                                                                                                                                                                               | Where                                                                     | Not covered                                                               |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Personal returns                                                                           | Interview, engine, form 2001, PDF, client approval, filing record                                                                                                                                     | tax-engine, filing-service, document-service; firm jobs in work-service   | Direct submission to the NRA (submission-service is design only)          |
+| All services: engagements, proposals, powers of attorney, КЕП register, intake             | Yes                                                                                                                                                                                                   | practice-service (`/firm/engagements`, `/firm/registers`, `/firm/intake`) | —                                                                         |
+| All services: jobs, checklists, deadlines, document requests, approvals, time, automations | Yes; deadline generation behind `firm.deadline_generation`                                                                                                                                            | work-service (`/firm/pipelines`, `/firm/calendar`, `/firm/time`)          | Holiday shift of dates; due-soon and missed events                        |
+| Bookkeeping                                                                                | No                                                                                                                                                                                                    | —                                                                         | Ledger, posting, bank import                                              |
+| VAT and VIES                                                                               | Deadline record only (`vat_return_monthly`)                                                                                                                                                           | tax-engine pack, work-service                                             | Ledgers, return file, VIES file                                           |
+| Payroll, Declarations 1 and 6                                                              | Deadline records only                                                                                                                                                                                 | tax-engine pack, work-service                                             | Payroll calculation, declaration files                                    |
+| ГФО and publication                                                                        | Deadline record (`financial_statements_publication`, 30 September), no-activity declaration                                                                                                           | tax-engine pack                                                           | Statements, Registry Agency filing                                        |
+| Corporate return                                                                           | Deadline record (`annual_corporate_return`)                                                                                                                                                           | tax-engine pack                                                           | Return, advance instalments, withholding tax                              |
+| NSI, Intrastat                                                                             | No                                                                                                                                                                                                    | —                                                                         | Everything                                                                |
+| NRA letters and audits                                                                     | Letter record with drafting and approval                                                                                                                                                              | work-service `nra_letter` (`/firm/nra`)                                   | Reading the NRA inbox                                                     |
+| Registrations                                                                              | No                                                                                                                                                                                                    | —                                                                         | Register filings                                                          |
+| AML (ЗМИП)                                                                                 | Files, checks, rating, approval                                                                                                                                                                       | compliance-service (`/firm/aml`)                                          | Rules are placeholders `[verify]`                                         |
+| Document store                                                                             | Per client, entity, year and kind; by month; new since my last visit; versions; download; restore and a purge of the bin after 30 days that respects retention (flags `firm.files`, `firm.bin_purge`) | document-service (`/firm/documents`)                                      | Rules are `[verify]` (above); no automatic destruction when a period ends |
+| Client mail and chat                                                                       | Yes                                                                                                                                                                                                   | conversation-service (`/firm/inbox`)                                      | —                                                                         |
+| Invoicing the firm's fees                                                                  | Yes                                                                                                                                                                                                   | billing-service (`/firm/billing`)                                         | —                                                                         |
+| Workload and reports                                                                       | Yes                                                                                                                                                                                                   | insights-service (`/firm`, `/firm/reports`)                               | —                                                                         |
 
 ## Sources
 

@@ -20,8 +20,8 @@ current-year form on nra.bg before a tax-year rule pack ships. Items marked
   centre of vital interests in BG.
 - The tax year is the calendar year.
 - Flat 10% on the total annual tax base. 15% for sole traders (ЕТ). Final taxes
-  (dividends 5%, deposit interest 8% `[verify]`) are withheld at source and are not
-  part of the annual base.
+  (dividends 5%) are withheld at source and are not part of the annual base. Interest on deposits in EU and EEA banks
+  is not taxable (чл. 13, ал. 1, т. 8; the 8% tax was repealed, ДВ 17/2022; act read on lex.bg, 27 December 2026).
 - **Currency:** tax year 2025 is declared in BGN. Bulgaria adopted the euro on
   1 Jan 2026, so tax year 2026 onward is declared in EUR. Fixed rate 1 EUR =
   1.95583 BGN. Currency belongs to the tax year, never to the user or the app.
@@ -40,18 +40,19 @@ the closest Bulgarian equivalent to the German refund case.
 
 ## Map of the other skills
 
-| Topic | Skill |
-| --- | --- |
-| Income categories, expense percentages, rates | `bg-income-types-and-rates` |
-| Form 2001 and each appendix | `bg-form-2001-and-appendices` |
-| Paper and PDF documents users hold | `bg-source-documents` |
-| Reliefs and what proves them | `bg-reliefs-and-deductions` |
-| Dates, discount, penalties | `bg-deadlines-and-penalties` |
-| How a return reaches the NRA | `bg-nra-filing-channels` |
-| Contributions for the self-insured | `bg-social-security-self-insured` |
-| EGN, EIK, IBAN checksums | `bg-identifiers-and-validation` |
-| What an accounting practice does for clients (VAT, payroll, ГФО, corporate tax, NSI, Intrastat), its calendar and firm roles | `bg-accountant-workflows` ([SKILL](../accountant-workflows/SKILL.md)) |
-| Accounting programs, bank statement formats (MT940, camt.053) and SAF-T for the NRA from 2026 | `bg-bookkeeping-bridges` ([SKILL](../bookkeeping-bridges/SKILL.md)) |
+| Topic                                                                                                                        | Skill                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Income categories, expense percentages, rates                                                                                | `bg-income-types-and-rates`                                                           |
+| Form 2001 and each appendix                                                                                                  | `bg-form-2001-and-appendices`                                                         |
+| Paper and PDF documents users hold                                                                                           | `bg-source-documents`                                                                 |
+| Reliefs and what proves them                                                                                                 | `bg-reliefs-and-deductions`                                                           |
+| Dates, discount, penalties                                                                                                   | `bg-deadlines-and-penalties`                                                          |
+| Who files and pays what and when, per person profile (once, monthly, quarterly, yearly), with the numbers for 2025 to 2027   | `bg-filing-obligations-by-person` ([SKILL](../filing-obligations-by-person/SKILL.md)) |
+| How a return reaches the NRA                                                                                                 | `bg-nra-filing-channels`                                                              |
+| Contributions for the self-insured                                                                                           | `bg-social-security-self-insured`                                                     |
+| EGN, EIK, IBAN checksums                                                                                                     | `bg-identifiers-and-validation`                                                       |
+| What an accounting practice does for clients (VAT, payroll, ГФО, corporate tax, NSI, Intrastat), its calendar and firm roles | `bg-accountant-workflows` ([SKILL](../accountant-workflows/SKILL.md))                 |
+| Accounting programs, bank statement formats (MT940, camt.053) and SAF-T for the NRA from 2026                                | `bg-bookkeeping-bridges` ([SKILL](../bookkeeping-bridges/SKILL.md))                   |
 
 ## Rules for anyone encoding tax logic
 
