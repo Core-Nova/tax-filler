@@ -120,7 +120,7 @@ describe('the Covering section of the sidebar (AF05)', () => {
     const list = lists([absence(AWAY_MEMBERSHIP, '2026-12-01', '2026-12-10', MY_MEMBERSHIP)]);
     frame(fakeApi({ list }));
     const row = await waitFor(() => dom.getByTestId(`nav-covering-${AWAY_MEMBERSHIP}`));
-    expect(dom.getByTestId('nav-covering').textContent).toContain('Замествате');
+    expect(dom.getByTestId('nav-covering').textContent).toContain('Заместваш');
     expect(row.textContent).toBe('Colleague A до 10.12.2026');
     fireEvent.click(row);
     expect(router.push).toHaveBeenCalledWith(`/firm/covering?for=${AWAY_ACCOUNT}`);
@@ -149,7 +149,7 @@ describe('More on the phone: Covering and onboarding', () => {
     const list = lists([absence(AWAY_MEMBERSHIP, '2026-12-01', '2026-12-10', MY_MEMBERSHIP)]);
     renderFirm(<MoreScreen />, fakeApi({ list }), me({ permissions: ['firm.read'] }));
     const row = await waitFor(() => dom.getByTestId(`more-covering-${AWAY_MEMBERSHIP}`));
-    expect(dom.getByTestId('more-covering').textContent).toContain('Замествате');
+    expect(dom.getByTestId('more-covering').textContent).toContain('Заместваш');
     fireEvent.click(row);
     expect(router.push).toHaveBeenCalledWith(`/firm/covering?for=${AWAY_ACCOUNT}`);
   });
@@ -215,7 +215,7 @@ describe('the covering page (AF05)', () => {
     expect(dom.getByTestId('covering-tasks').textContent).toContain('Routed task');
     await waitFor(() => dom.getByTestId('covering-jobs-empty'));
     await waitFor(() => {
-      expect(dom.getByTestId('firm-title').textContent).toBe('Замествате Colleague A');
+      expect(dom.getByTestId('firm-title').textContent).toBe('Заместваш Colleague A');
     });
     expect(dom.getByTestId('covering-period').textContent).toContain('10.12.2026');
     fireEvent.click(dom.getByTestId(`covering-open-${item.id}`));

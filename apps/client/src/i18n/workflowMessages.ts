@@ -23,7 +23,7 @@ export const workflowMessages = {
     'firm.wf.stage.money': 'Пари',
     'firm.wf.stage.firm': 'Управление на кантората',
     'firm.wf.mapNote':
-      'От първото запитване до платената фактура. Отворете работен процес, за да видите статусите му и какво предава на следващия.',
+      'От първото запитване до платената фактура. Отвори работен процес, за да видиш статусите му и какво предава на следващия.',
     'firm.wf.statusCount': '{count} статуса',
     'firm.wf.handoffs': 'Как процесите се предават един на друг',
     'firm.wf.handoffsNote': '{count} от тях могат да вървят като автоматизация',
@@ -51,7 +51,7 @@ export const workflowMessages = {
     'firm.wf.connects': 'Свързва: {list}',
     'firm.wf.buttonsNote': 'Какво започва всеки бутон в работното място.',
     'firm.wf.decisionsNote': 'Защо работното място е такова.',
-    'firm.wf.seeIt': 'Вижте го',
+    'firm.wf.seeIt': 'Виж го',
     'firm.wf.phoneNote': 'На телефона това е списък само за четене.',
     'firm.wf.how.stage': 'Етап: {stage}',
     'firm.wf.how.now': 'сега',

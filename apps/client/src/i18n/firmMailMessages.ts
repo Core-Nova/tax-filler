@@ -7,7 +7,7 @@ export const firmMailMessages = {
   bg: {
     'firm.mail.title': 'Имейл на кантората',
     'firm.mail.intro':
-      'Клиентите пишат на този адрес (или препратете към него пощата на кантората). Отговорите тръгват от него с обща тема без лични данни.',
+      'Клиентите пишат на този адрес (или препрати към него пощата на кантората). Отговорите тръгват от него с обща тема без лични данни.',
     'firm.mail.notSet': 'Адресът още не е зададен.',
     'firm.mail.address': 'Адрес за входяща поща: {address}',
     'firm.mail.from': 'Отговорите тръгват от: {address}',
@@ -16,10 +16,10 @@ export const firmMailMessages = {
     'firm.mail.displayName': 'Име на подателя',
     'firm.mail.displayNameHint': 'Името на кантората, никога името на човек.',
     'firm.mail.mailbox': 'Пощенска кутия за входящата поща',
-    'firm.mail.noMailbox': 'Няма пощенска кутия: създайте една, за да приемате поща.',
+    'firm.mail.noMailbox': 'Няма пощенска кутия: създай една, за да приемаш поща.',
     'firm.mail.customDomain': 'Собствен домейн (по избор)',
     'firm.mail.customDomainHint':
-      'Например example.bg. След запис добавете DNS записите по-долу и проверете.',
+      'Например example.bg. След запис добави DNS записите по-долу и провери.',
     'firm.mail.customLocalPart': 'Адрес в собствения домейн (по избор)',
     'firm.mail.save': 'Запази',
     'firm.mail.verify': 'Провери DNS записите',
@@ -34,9 +34,9 @@ export const firmMailMessages = {
     'firm.mail.record.spf': 'Запис SPF',
     'firm.mail.record.dkim': 'Запис DKIM',
     'firm.mail.record.dmarc': 'Запис DMARC',
-    'firm.mail.invalid': 'Проверете полетата: {fields}.',
-    'firm.mail.problem.duplicate': 'Този адрес вече се използва. Изберете друг.',
-    'firm.mail.problem.failed': 'Не можахме да запишем. Опитайте отново.',
+    'firm.mail.invalid': 'Провери полетата: {fields}.',
+    'firm.mail.problem.duplicate': 'Този адрес вече се използва. Избери друг.',
+    'firm.mail.problem.failed': 'Не можахме да запишем. Опитай отново.',
   },
   en: {
     'firm.mail.title': 'Firm e-mail',

@@ -4,14 +4,14 @@
  */
 export const buttonMessages = {
   bg: {
-    'confirm.title': 'Сигурни ли сте?',
+    'confirm.title': 'Да продължим ли?',
     'confirm.body': 'Това действие не може да се върне лесно.',
     'confirm.cancel': 'Отказ',
     'confirm.reason': 'Причина',
-    'confirm.reasonMissing': 'Напишете причина, за да продължите.',
-    'record.confirm.body': 'Потвърдете, за да се изпълни. Действието може да не се върне.',
+    'confirm.reasonMissing': 'Напиши причина, за да продължиш.',
+    'record.confirm.body': 'Потвърди, за да се изпълни. Действието може да не се върне.',
     'record.input.reason': 'Причина',
-    'firm.move.confirm': 'Потвърдете: {action}.',
+    'firm.move.confirm': 'Потвърди: {action}.',
     'signout.button': 'Излез',
     'signout.title': 'Да излезеш ли?',
     'signout.body': 'Отговорите ти са запазени. Ще трябва да влезеш отново.',

@@ -5,7 +5,7 @@ import { space } from '../../../theme/tokens';
 import { MaraAvatar } from '../../guide/components/MaraAvatar';
 
 /**
- * "Здравейте, аз съм Мара." on a new return: the big avatar, the greeting in the serif face and
+ * "Здравей, аз съм Мара." on a new return: the big avatar, the greeting in the serif face and
  * one short line (the first question's guide line when the rule pack has one). The first
  * question follows right below, as on the opening screen of a guided check.
  */

@@ -135,7 +135,7 @@ class CaseInputAndMissingTest {
         result.currency shouldBe "EUR"
         val name = result.missing.single()
         name.kind shouldBe "DETAIL"
-        name.reason["bg"].asText() shouldBe "Въведете имената си"
+        name.reason["bg"].asText() shouldBe "Въведи имената си"
         name.reason["en"].asText() shouldBe "Enter your name"
     }
 

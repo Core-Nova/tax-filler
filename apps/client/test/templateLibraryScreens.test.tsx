@@ -176,7 +176,7 @@ describe('templates library screen (AF38)', () => {
     click('tplib-new-message');
     await waitFor(() => dom.getByTestId('tplib-field-client.name'));
     click('tplib-save');
-    await waitFor(() => dom.getByText('Напишете име.'));
+    await waitFor(() => dom.getByText('Напиши име.'));
     type('tplib-name', 'N');
     type('tplib-subject', 'S {client.nme}');
     type('tplib-body', 'B');

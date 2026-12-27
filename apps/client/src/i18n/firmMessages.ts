@@ -22,7 +22,7 @@ export const firmMessages = {
     'firm.today.title': 'Днес',
     'firm.today.block.my-work': 'Моята работа',
     'firm.today.block.meetings': 'Срещи днес',
-    'firm.today.noMeetings': 'Днес нямате срещи.',
+    'firm.today.noMeetings': 'Днес нямаш срещи.',
     'firm.today.block.waiting-for-review': 'Чака моята проверка',
     'firm.today.block.risk': 'Риск',
     'firm.today.block.my-time': 'Моето време тази седмица',

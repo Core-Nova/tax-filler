@@ -111,7 +111,7 @@ describe('Reports: export and weekly hours', () => {
     renderFirm(<ReportsScreen />, api, manager);
     await waitFor(() => dom.getByTestId('report-export'));
     click('report-export');
-    await waitFor(() => dom.getByText('Файлът не можа да се изтегли. Опитайте отново.'));
+    await waitFor(() => dom.getByText('Файлът не можа да се изтегли. Опитай отново.'));
     expect(saved.saveTextFile).not.toHaveBeenCalled();
   });
 

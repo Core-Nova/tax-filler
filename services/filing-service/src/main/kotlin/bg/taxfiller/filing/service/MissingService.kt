@@ -85,11 +85,11 @@ class MissingService(
      * wording (jurisdictions/README.md, "Adding a country: known gaps", 9); they belong in the pack's messages.
      */
     private companion object {
-        val DETAIL_NAME = DetailText("name", LocalText.of("bg" to "Въведете имената си", "en" to "Enter your name"))
+        val DETAIL_NAME = DetailText("name", LocalText.of("bg" to "Въведи имената си", "en" to "Enter your name"))
         val DETAIL_EGN =
-            DetailText("egn", LocalText.of("bg" to "Въведете ЕГН или ЛНЧ", "en" to "Enter your personal number (EGN or LNCh)"))
-        val DETAIL_ADDRESS = DetailText("address", LocalText.of("bg" to "Въведете адреса си", "en" to "Enter your address"))
+            DetailText("egn", LocalText.of("bg" to "Въведи ЕГН или ЛНЧ", "en" to "Enter your personal number (EGN or LNCh)"))
+        val DETAIL_ADDRESS = DetailText("address", LocalText.of("bg" to "Въведи адреса си", "en" to "Enter your address"))
         val DETAIL_IBAN =
-            DetailText("iban", LocalText.of("bg" to "Въведете IBAN за връщането на данъка", "en" to "Enter an IBAN for the tax refund"))
+            DetailText("iban", LocalText.of("bg" to "Въведи IBAN за връщането на данъка", "en" to "Enter an IBAN for the tax refund"))
     }
 }

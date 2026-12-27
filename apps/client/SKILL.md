@@ -674,12 +674,13 @@ SummaryCard. One primary button per screen, pinned to the bottom.
 **Copy** — Bulgarian first, informal "ти", no gendered forms, no exclamation
 marks, no article numbers in primary text. Keys in "UI 6 · Copy" are the i18n
 keys (`common.continue`, `tile.reading`, …); question text comes from the server
-keyed by question id. No hard-coded strings.
+keyed by question id. No hard-coded strings. `test/formOfAddress.test.ts` refuses "Вие" in the app's texts; letters
+and e-mails (notification-service, message templates) keep it, and so does the legal label of the withdrawal button.
 
 **Guide "Мара"** — original illustrated avatar (`features/guide`, SVG via react-native-svg; sizes
 28 at the progress bar end, 56 on a question, 96 on the greeting and done screens; light and dark
 variants). Guide text comes from the rule pack (`guide` per question and per block, shown on the
-block's first question via `step.blockStart`); the greeting "Здравейте, аз съм Мара." shows on a
+block's first question via `step.blockStart`); the greeting "Здравей, аз съм Мара." shows on a
 return with nothing answered. All of it sits behind flag `questionnaire.guide`
 (`features/flags/useFlag`: values from the BFF's `/api/v1/flags`, static defaults in
 `model/definitions.ts` while loading or offline; a test keeps them equal to `flags/registry.yaml`).

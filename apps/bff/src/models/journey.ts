@@ -59,11 +59,11 @@ const TODO_TITLES: Record<'questionnaire' | 'poa' | 'sign', Copy> = {
 
 const FIRM_DOING: Record<FirmDoingKey, Copy> = {
   reviewing_answers: {
-    bg: 'Фирмата преглежда отговорите ви',
+    bg: 'Фирмата преглежда отговорите ти',
     en: 'The firm is reviewing your answers',
   },
   awaiting_approval: {
-    bg: 'Декларацията чака вашето одобрение',
+    bg: 'Декларацията чака твоето одобрение',
     en: 'Your return is waiting for your approval',
   },
   filing: { bg: 'Фирмата подава декларацията', en: 'The firm is filing your return' },

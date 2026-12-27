@@ -155,7 +155,7 @@ export const firmRecordsMessages = {
     'firm.bill.remindInterval': 'Вече е изпратено напомняне. Следващото може да тръгне след {at}.',
     'firm.bill.remindCap':
       'Този клиент е получил най-много напомняния, позволени засега. Следващото може да тръгне след {at}.',
-    'firm.bill.remindLater': 'Напомняне не може да бъде изпратено в момента. Опитайте по-късно.',
+    'firm.bill.remindLater': 'Напомняне не може да бъде изпратено в момента. Опитай по-късно.',
     'firm.bill.amount': 'Сума',
     'firm.bill.openHint': 'Остава за плащане: {open}',
     'firm.bill.overpayment': 'Сумата е повече от оставащата.',

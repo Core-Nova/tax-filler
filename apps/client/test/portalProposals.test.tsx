@@ -84,7 +84,7 @@ describe('Proposals in the portal (AF32)', () => {
   it('lists the proposals with their status and opens one', async () => {
     show(fakeApi({ list: ok({ items: [proposal()] }) }), <ProposalsScreen />);
     await waitFor(() => dom.getByTestId(`proposal-${ID}`));
-    expect(dom.getByTestId(`proposal-${ID}`).textContent).toContain('Чака вашия отговор');
+    expect(dom.getByTestId(`proposal-${ID}`).textContent).toContain('Чака твоя отговор');
     click(`proposal-${ID}`);
     expect(router.push).toHaveBeenCalledWith(`/portal/proposals/${ID}`);
   });

@@ -43,7 +43,7 @@ export const recordMessages = {
     'record.lock.job_filed': 'Декларацията е подадена. Отвори работата отново или добави поправка.',
     'record.lock.mail_sent': 'Писмото е изпратено и не може да се променя.',
     'record.lock.timesheet_submitted': 'Часовете са предадени и не могат да се променят.',
-    'record.lock.client_former': 'Клиентът вече не е при вас, затова записът е само за четене.',
+    'record.lock.client_former': 'Клиентът вече не е при теб, затова записът е само за четене.',
     'record.lock.file_booked': 'Файлът е осчетоводен и не може да се променя.',
     'record.lock.unknown': 'Този запис е заключен и не може да се променя.',
     'record.conflict.record_changed':

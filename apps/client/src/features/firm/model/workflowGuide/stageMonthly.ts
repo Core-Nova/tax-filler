@@ -141,7 +141,7 @@ export const MONTHLY: KindGuides = {
     statuses: {
       upcoming: ['Предстои.', 'Coming up.'],
       met: ['Спазен.', 'Met.'],
-      missed: ['Изпуснат; вижте глобата.', 'Missed; see the fine.'],
+      missed: ['Изпуснат; виж глобата.', 'Missed; see the fine.'],
     },
   },
 };

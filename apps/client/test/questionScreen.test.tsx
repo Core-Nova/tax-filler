@@ -82,8 +82,8 @@ describe('question screen anatomy', () => {
 
   it('the strip has the security note on the left and Help on the right', () => {
     const out = screen(step());
-    expect(out).toContain('🔒 Данните ви са криптирани');
-    expect(out.indexOf('🔒 Данните ви са криптирани')).toBeLessThan(out.indexOf('Помощ'));
+    expect(out).toContain('🔒 Данните ти са криптирани');
+    expect(out.indexOf('🔒 Данните ти са криптирани')).toBeLessThan(out.indexOf('Помощ'));
     expect(out).toContain('data-testid="help-top"');
   });
 
@@ -150,9 +150,9 @@ describe('greeting on a new return', () => {
 
   it('greets by name with the big avatar and puts the first question below it', () => {
     const out = screen(fresh, multi);
-    expect(out).toContain('Здравейте, аз съм Мара.');
+    expect(out).toContain('Здравей, аз съм Мара.');
     expect(count(out, 'width="96"')).toBe(1);
-    expect(out.indexOf('Здравейте, аз съм Мара.')).toBeLessThan(
+    expect(out.indexOf('Здравей, аз съм Мара.')).toBeLessThan(
       out.indexOf('data-testid="question-text"'),
     );
     expect(out.indexOf('data-testid="question-text"')).toBeLessThan(

@@ -192,14 +192,14 @@ describe('ConfirmDialog and DangerAction', () => {
     const onCancel = vi.fn();
     renderDom(
       <ConfirmDialog
-        title="Сигурни ли сте?"
+        title="Да продължим ли?"
         confirmLabel="Изтрий"
         onConfirm={onConfirm}
         onCancel={onCancel}
       />,
     );
-    const dialog = screen.getByRole('alertdialog', { name: 'Сигурни ли сте?' });
-    expect(within(dialog).getByRole('heading', { name: 'Сигурни ли сте?' })).toBeTruthy();
+    const dialog = screen.getByRole('alertdialog', { name: 'Да продължим ли?' });
+    expect(within(dialog).getByRole('heading', { name: 'Да продължим ли?' })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Изтрий' }));
     expect(onConfirm).toHaveBeenCalledWith('');
     fireEvent.click(within(dialog).getByRole('link'));

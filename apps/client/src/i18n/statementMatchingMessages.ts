@@ -28,7 +28,7 @@ export const statementMatchingMessages = {
     'firm.match.basis.client_name': 'по име на клиента',
     'firm.match.invoice': 'Фактура: {invoice}',
     'firm.match.invoiceUnknown': 'Фактура без достъп или извън списъка',
-    'firm.match.candidates': 'Изберете фактурата:',
+    'firm.match.candidates': 'Избери фактурата:',
     'firm.match.confirm': 'Потвърди',
     'firm.match.reject': 'Отхвърли',
     'firm.match.rejectTitle': 'Да се отхвърли ли съвпадението?',
@@ -43,7 +43,7 @@ export const statementMatchingMessages = {
     'firm.match.found': 'Предложени съвпадения: {n}. Виж ги във Фактуриране, Банкови съвпадения.',
     'firm.match.settings.title': 'Банкови извлечения на кантората',
     'firm.match.settings.note':
-      'Изберете групата клиенти, под която кантората качва собствените си банкови извлечения. Само те се сравняват с фактурите.',
+      'Избери групата клиенти, под която кантората качва собствените си банкови извлечения. Само те се сравняват с фактурите.',
     'firm.match.settings.none': 'Без',
     'firm.match.settings.saved': 'Запазено.',
   },
