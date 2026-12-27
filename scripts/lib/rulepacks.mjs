@@ -98,6 +98,14 @@ export function checksumOfDir(dir) {
   return checksumOfFiles(packFileNames(dir).map((name) => [name, readFileSync(join(dir, name))]));
 }
 
+/**
+ * Pack files of a folder with Windows line endings. Git keeps them with LF, so a checksum made from CRLF bytes holds on
+ * the machine that released the pack and in no other checkout or image.
+ */
+export function windowsLineEndings(dir) {
+  return packFileNames(dir).filter((name) => readFileSync(join(dir, name)).includes('\r\n'));
+}
+
 /** A top-level scalar (`name: value`, quotes and a trailing comment dropped) of a yaml text, or undefined. */
 export function topScalar(text, name) {
   const match = new RegExp(`^${name}:\\s*['"]?([^'"#\\n]*?)['"]?\\s*(?:#.*)?$`, 'm').exec(text);
@@ -324,6 +332,9 @@ export function release(root, key) {
   const label = keyLabel(key);
   const stale = flatProblems(root, key);
   if (stale.length > 0) throw new Error(`${stale[0]}; a pack is released only as its flat bundle`);
+  const crlf = windowsLineEndings(dir);
+  if (crlf.length > 0)
+    throw new Error(`${label}: Windows line endings in ${crlf.join(', ')}; save them with LF first`);
   const version = versionOfDir(dir);
   const checksum = checksumOfDir(dir);
   const manifest = readManifest(root, key);
@@ -396,6 +407,17 @@ function currentProblems(root, key, manifest) {
   return [];
 }
 
+/** Windows line endings in the current pack or a released snapshot (see `windowsLineEndings`). */
+function lineEndingProblems(root, key) {
+  const dir = packDir(root, key);
+  const folders = ['', ...snapshotVersions(root, key).map((version) => `history/${version}/`)];
+  return folders.flatMap((folder) =>
+    windowsLineEndings(join(dir, folder)).map(
+      (name) => `${keyLabel(key)}: ${folder}${name} has Windows line endings; save it with LF`,
+    ),
+  );
+}
+
 const HEADER_FIELDS = [
   'country',
   'year',
@@ -458,6 +480,7 @@ function packProblems(root, key, baseManifestOf) {
     ...languageProblems(packDir(root, key), keyLabel(key)),
     ...snapshotProblems(root, key, manifest),
     ...currentProblems(root, key, manifest),
+    ...lineEndingProblems(root, key),
     ...baseProblems(key, manifest, baseManifestOf(key)),
     ...flatProblems(root, key),
   ];

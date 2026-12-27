@@ -181,6 +181,21 @@ test('a changed pack under a released version id cannot be released again and fa
   }
 });
 
+test('a pack with Windows line endings is not released, and a snapshot with them fails the check', () => {
+  const { root, dir, done } = fixture();
+  try {
+    writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.1\r\n');
+    assert.throws(() => release(root, KEY), /Windows line endings in parameters\.yaml/);
+    assert.match(verify(root).join('\n'), /XT\/2031: parameters\.yaml has Windows line endings/);
+    writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.1\n');
+    release(root, KEY);
+    writeFileSync(join(dir, 'history', '2031.0.1', 'parameters.yaml'), 'rate: 0.1\r\n');
+    assert.match(verify(root).join('\n'), /history\/2031\.0\.1\/parameters\.yaml has Windows/);
+  } finally {
+    done();
+  }
+});
+
 test('a new version id after a change is not a problem and can be released next to the old one', () => {
   const { root, dir, done } = fixture();
   try {

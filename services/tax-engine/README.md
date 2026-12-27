@@ -33,6 +33,9 @@ A pack version is reproducible: once released it is frozen and can be opened aga
   released checksum differs from the one in the base commit (`git merge-base HEAD main`, else `HEAD`). It also fails on a
   missing `pack.yaml`, a header that disagrees with its folder or `questions.yaml` (country, year, version, currency) or
   lacks a field, and on a year folder straight under `rulepacks/` (the layout before CY02).
+- **Line endings.** Git keeps the packs with LF, so `release` and `check` refuse Windows line endings: a checksum made from
+  them holds only on the machine that released the pack. Five versions (2025.1.4, 2025.1.5, 2026.0.23, 2026.0.24, 2026.1.0)
+  were released that way; on 2026-12-27 their checksums were recorded again from the committed text, which did not change.
 - **Moving a pack (CY02).** The checksum covers file names and bytes, not the folder, so the move from `rulepacks/2026`
   to `rulepacks/BG/2026` kept every released checksum. When the base commit is from before the move, the check reads a BG
   pack's base manifest from the old path, so the move is compared as the same release rather than skipped; golden cases
