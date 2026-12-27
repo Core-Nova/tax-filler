@@ -378,6 +378,8 @@ export const vatMessages = {
 
     'firm.vat.firm.before': 'Предишен месец',
     'firm.vat.firm.after': 'Следващ месец',
+    'firm.vat.firm.before.short': 'Предишен',
+    'firm.vat.firm.after.short': 'Следващ',
     'firm.vat.firm.noAmounts':
       'Тук е само докъде е стигнал всеки месец. Сумите и грешките са в месеца на фирмата.',
     'firm.vat.firm.truncated': 'Показани са само част от фирмите, защото са твърде много.',
@@ -800,6 +802,8 @@ export const vatMessages = {
 
     'firm.vat.firm.before': 'Previous month',
     'firm.vat.firm.after': 'Next month',
+    'firm.vat.firm.before.short': 'Previous',
+    'firm.vat.firm.after.short': 'Next',
     'firm.vat.firm.noAmounts':
       'This list shows only how far each month is. Amounts and errors are in the month of the company.',
     'firm.vat.firm.truncated': 'Only part of the companies are shown, because there are too many.',

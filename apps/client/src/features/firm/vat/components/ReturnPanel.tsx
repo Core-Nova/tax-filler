@@ -23,6 +23,9 @@ import type {
 import { Remark } from '../../accounting/components/Parts';
 import { VatNoticeLine } from './VatParts';
 
+/** Room for the two digits of a cell, so that the names under each other start at one line. */
+const CELL_NUMBER_WIDTH = 24;
+
 /** The result in one sentence with its amount, as the first thing to read. */
 export function OutcomeLine({
   outcome,
@@ -61,7 +64,11 @@ function CellRow({ cell, currency }: Readonly<{ cell: VatReturnCell; currency: s
           paddingVertical: space.xs,
         }}
       >
-        <Text variant="label" color={colors.textSecondary}>{`${cell.cell} `}</Text>
+        <Text
+          variant="label"
+          color={colors.textSecondary}
+          style={{ minWidth: CELL_NUMBER_WIDTH }}
+        >{`${cell.cell} `}</Text>
         <View style={{ flex: 1 }}>
           <Text variant="label">{`${cell.name[lang]} `}</Text>
           {cell.entered || cell.verify ? (

@@ -105,7 +105,7 @@ describe('Continue target', () => {
     renderBody(homeOf(states, { screen: 'review' }));
     // the main button names the year of the return it continues (DM08)
     expect(screen.getByTestId('start-interview').textContent).toBe(
-      'Продължи декларацията за 2026 г.',
+      'Продължи декларацията за 2026\u00a0г.',
     );
     expect(
       screen.getByTestId('continue-return').contains(screen.getByTestId('start-interview')),

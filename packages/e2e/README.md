@@ -518,11 +518,11 @@ Status: passes on the local stack, desktop and phone (2026-12-27).
 
 `tests/firm/corporate-year.spec.ts` (desktop and phone projects) makes a firm, a client, a company and its accounting profile through the
 services' APIs, switches the second person's approval off and signs the partner in. The partner opens the tax year 2026 on the client's
-Accounting tab, enters income and expenses, picks an adjustment, computes the tax and reads the working paper, sends the year to review,
+Accounting tab, takes income and expenses over from the company's books (types them when `firm.bookkeeping` is off), picks an adjustment, computes the tax and reads the working paper, sends the year to review,
 closes it, opens the paper of that close, and checks the tax on a dividend. The service is read after each step and axe runs on each
 screen. Needs `firm.accounting` and `firm.corporate_tax` (both set by `pnpm dev:stack -- --e2e`), else it skips itself.
 
-**Status (2026-12-27): written, not run yet.**
+Status: passes on the local stack, desktop and phone (2026-12-27).
 
 ## The books of a company (TX29)
 
@@ -534,7 +534,7 @@ closes it; the firm's list `/firm/books` then shows it as closed. The service is
 client flags `firm.accounting` and `firm.bookkeeping` are pinned in the browser; accounting-service reads its own from
 `ACCOUNTING_FLAGS_ENABLED` (set by `pnpm dev:stack -- --e2e`), and the spec skips itself when it is off.
 
-**Status (2026-12-27): written, not run yet.**
+Status: passes on the local stack, desktop and phone (2026-12-27).
 
 ## Bookkeeping bridges of a client file (AF41)
 
@@ -580,7 +580,7 @@ apps/client and the vitest tests. The first run on a stack restarted with the ne
 list once; making the deadlines of 2026 and adding a conditional one; a registration from the documents to the entry. The client flags are
 pinned in the browser; the services need `firm.service_catalogue`, `firm.recurring_work`, `firm.deadline_generation` and `firm.registrations`
 (`pnpm dev:stack -- --e2e` sets them; a test skips itself and names the flag when the service answers 404). On the phone each screen is
-also checked for sideways scroll, cut-off text and small tap targets (`mobile-audit.ts`). Written, not run yet.
+also checked for sideways scroll, cut-off text and small tap targets (`mobile-audit.ts`). Passes on the local stack, desktop and phone (2026-12-27).
 
 ```bash
 pnpm --filter @taxfiller/e2e exec playwright test tests/firm/ready-made-services.spec.ts --reporter=list

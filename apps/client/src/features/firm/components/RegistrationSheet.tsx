@@ -103,7 +103,7 @@ function DocumentRow({
   return (
     <View
       accessibilityRole="listitem"
-      style={{ gap: space.xs }}
+      style={{ gap: space.xs, alignItems: 'flex-start' }}
       testID={`regs-doc-${String(index)}`}
     >
       <Text>{title}</Text>

@@ -22,6 +22,7 @@ import {
   yearData,
   yearView,
 } from './corporateFixtures';
+import { figures } from './bookFixtures';
 import { MEMBER, record, screen } from './firmFixtures';
 import { dangerWithoutConfirm, hierarchyProblems } from './support/buttonHierarchy';
 import {
@@ -502,7 +503,9 @@ describe('the working paper', () => {
     expect(text('corp-line-ACCOUNTS-INCOME')).toContain('въведено от човек');
     expect(text('corp-line-TAX-TAX')).toContain('10%');
     await waitFor(() => {
-      expect(text('corp-paper-heading')).toBe('Sample Company Ltd, Корпоративен данък за 2026 г.');
+      expect(text('corp-paper-heading')).toBe(
+        'Sample Company Ltd, Корпоративен данък за 2026\u00a0г.',
+      );
     });
     expect(text('corp-paper-note')).toContain('Файл не се създава.');
     expect(text('corp-basis')).toContain('2026.5.0');
@@ -542,5 +545,55 @@ describe('the working paper', () => {
     expect(text('corp-paper-heading')).toContain('приключване 1');
     click('corp-close-back');
     await waitFor(() => dom.getByTestId('corp-close-1'));
+  });
+});
+
+/** What stands in a field of the statements. */
+const statement = (name: string) =>
+  dom.getByTestId<HTMLInputElement>(`corp-figures-statements-${name}`).value;
+
+describe('with the books of the company', () => {
+  const BOOKS = `GET ${V1}/books/year-figures?`;
+  const posted = {
+    ...figures,
+    income: '5000.00',
+    expense: '3900.00',
+    tags: [
+      { tag: 'fine' as const, amount: '20.00', accounts: ['609'] },
+      { tag: 'income_tax' as const, amount: '100.00', accounts: ['651'] },
+    ],
+  };
+  beforeEach(() => {
+    setFlagOverride('firm.bookkeeping', true);
+  });
+  afterEach(() => {
+    setFlagOverride('firm.bookkeeping', undefined);
+  });
+
+  it('fills in income and expenses without the company tax, and only when asked', async () => {
+    const { sent, onSection } = await openYear('figures', {
+      more: { [BOOKS]: { body: posted } },
+    });
+    await waitFor(() => dom.getByTestId('corp-books'));
+    expect(text('corp-books-expenses')).toMatch(/3\s?800,00/);
+    typeIn('corp-figures-statements-netSales', '4000');
+    click('corp-books-fill');
+    expect(['income', 'expenses', 'netSales'].map(statement)).toEqual([
+      '5000,00',
+      '3800,00',
+      '4000',
+    ]);
+    expect(sent.every((c) => c.method === 'GET')).toBe(true);
+    click('corp-books-fine');
+    expect(onSection).toHaveBeenCalledWith('adjustments');
+  });
+
+  it('says nothing while no entry is posted or the books do not answer', async () => {
+    const none = { ...figures, income: '0.00', expense: '0.00', tags: [] };
+    const { sent } = await openYear('figures', { more: { [BOOKS]: { body: none } } });
+    await waitFor(() => {
+      expect(sent.some((c) => c.path.includes('/books/year-figures'))).toBe(true);
+    });
+    expect(dom.queryByTestId('corp-books')).toBeNull();
   });
 });

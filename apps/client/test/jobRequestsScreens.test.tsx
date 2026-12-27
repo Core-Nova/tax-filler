@@ -105,6 +105,7 @@ describe('the job card of document requests (AF09)', () => {
     renderCard();
     await waitFor(() => dom.getByTestId(`jobreq-${REQ}`));
     expect(dom.getByTestId(`jobreq-status-${REQ}`).textContent).toContain('1');
+    expect(dom.getByTestId(`jobreq-${REQ}`).textContent).toContain('01.12.2026');
     expect(dom.getByTestId(`jobreq-line-${L1}`).textContent).toContain('✓');
     expect(dom.getByTestId(`jobreq-line-${L2}`).textContent).toContain('○');
     click(`jobreq-nudge-${REQ}`);

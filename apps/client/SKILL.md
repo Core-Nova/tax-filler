@@ -1675,6 +1675,9 @@ refusals, amounts and days are those of `features/firm/accounting` with the scop
 - **`/firm/corporate/<id>?section=`** (`CorporateYearScreen`): overview (tax, what is missing, steps, last days, what a person files by
   hand, moves), figures, adjustments, assets, losses and differences, tax on expenses, instalments, dividends, size and audit, working
   paper, history with the paper of each close. A year whose pack has no company tax shows the overview and the history only.
+- **From the books** (`BooksOfYear`, `model/books.ts`): with `firm.bookkeeping` on, the figures offer income and expenses of the year from
+  `books/year-figures`, without the company tax itself, and name marked expenses with the section that asks about them. Nothing is
+  filled in by itself, and books that do not answer are simply not shown.
 - **Forms are data**: `model/forms.ts` lists the fields of each part, `DraftForm` draws them, `model/drafts.ts` reads them. A new field of
   the contract is one line there plus its label (`test/corporateModels.test.ts` fails without either). What is typed survives a change
   of section (`DraftMemory`), and a set nobody filled in is sent as null.

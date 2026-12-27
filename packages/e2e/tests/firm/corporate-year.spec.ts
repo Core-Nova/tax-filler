@@ -13,7 +13,7 @@ import { Caller, type Env, type Firm, SVC, makeFirm, must } from './world';
  * TX13 and TX19 (company tax) in a real browser, at desktop and phone size. The partner of a firm
  *
  *  1. opens the tax year 2026 of a company on the client's Accounting tab;
- *  2. enters the income and expenses, picks an adjustment with its article, computes the tax, reads the working paper;
+ *  2. takes the income and expenses over from the company's books (types them when `firm.bookkeeping` is off), picks an adjustment with its article, computes the tax, reads the working paper;
  *  3. sends the year to review, closes it and finds the paper of the close in the history;
  *  4. checks the withholding tax on a dividend, which nobody stores.
  *
@@ -71,6 +71,47 @@ async function prepare(w: World): Promise<void> {
   );
 }
 
+/** Income 5,000 and expenses 3,900, of which 20 a fine and 100 the company tax itself. */
+const POSTED = [
+  [
+    ['411', 'debit', '5000.00'],
+    ['702', 'credit', '5000.00'],
+  ],
+  [
+    ['602', 'debit', '3780.00'],
+    ['608', 'debit', '20.00'],
+    ['651', 'debit', '100.00'],
+    ['401', 'credit', '3900.00'],
+  ],
+] as const;
+
+/** Posts the year in the books of the company; false when the books are off. The screens of the books have their own spec. */
+async function keepTheBooks(w: World): Promise<boolean> {
+  const bff = new Caller(SVC.bff, tokenOf(w));
+  const started = await bff.create(`${BFF}/books/accounts/start`, { entityId: w.company.id });
+  if (started.status === 404) return false;
+  must(started, 'chart of accounts');
+  const chart = must(await ask(w, `/books/chart?entity=${w.company.id}`), 'chart').body as {
+    items: { id: string; data: { code: string } }[];
+  };
+  const idOf = new Map(chart.items.map((a) => [a.data.code, a.id]));
+  for (const entryLines of POSTED) {
+    const made = await bff.create(`${BFF}/books/entries`, {
+      entityId: w.company.id,
+      entryDate: `${String(TAX_YEAR)}-11-05`,
+      description: 'Тестов запис',
+      lines: entryLines.map(([code, side, amount]) => ({
+        accountId: idOf.get(code),
+        [side]: amount,
+      })),
+    });
+    const entry = must(made, 'entry').body as { id: string; version: number };
+    const at = `${BFF}/books/entries/${entry.id}/transitions`;
+    must(await bff.post(at, { to: 'posted' }, `"${String(entry.version)}"`), 'posted entry');
+  }
+  return true;
+}
+
 async function readYear(w: World): Promise<YearView> {
   const list = must(await ask(w, `/corporate/years?entity=${w.company.id}`), 'years');
   const [year] = (list.body as { items: { id: string }[] }).items;
@@ -91,10 +132,16 @@ async function openTheYear(page: Page, w: World): Promise<void> {
   await checkA11y(page, 'firm company tax: overview without figures');
 }
 
-async function enterTheFigures(page: Page, w: World): Promise<void> {
+async function enterTheFigures(page: Page, w: World, books: boolean): Promise<void> {
   await page.getByTestId('corp-to-figures').click();
-  await page.getByTestId('corp-figures-statements-income').fill('5000');
-  await page.getByTestId('corp-figures-statements-expenses').fill('3800');
+  if (books) {
+    await expect(page.getByTestId('corp-books-fine')).toBeVisible(LOADED);
+    await page.getByTestId('corp-books-fill').click();
+    await expect(page.getByTestId('corp-figures-statements-expenses')).toHaveValue(/^3800[.,]00$/);
+  } else {
+    await page.getByTestId('corp-figures-statements-income').fill('5000');
+    await page.getByTestId('corp-figures-statements-expenses').fill('3800');
+  }
   await checkA11y(page, 'firm company tax: figures');
   await page.getByTestId('corp-figures-submit').click();
   await expect(page.getByTestId('corp-figures-unsaved')).toHaveCount(0, LOADED);
@@ -152,10 +199,12 @@ test('a company tax year from the figures to the close', async ({ page }) => {
   const probe = await ask(w, `/corporate/years?entity=${w.company.id}`);
   test.skip(probe.status === 404, flagOff('firm.corporate_tax (accounting-service)'));
   await prepare(w);
-  await pinFlags(page, { 'firm.accounting': true, 'firm.corporate_tax': true });
+  const books = await keepTheBooks(w);
+  const flags = { 'firm.accounting': true, 'firm.corporate_tax': true };
+  await pinFlags(page, { ...flags, 'firm.bookkeeping': books });
   await uiSignIn(page, w.firm.members.partner.account, LOGIN_START_URL, APP_ORIGIN_RE);
   await test.step('open the tax year', () => openTheYear(page, w));
-  await test.step('enter the figures and an adjustment', () => enterTheFigures(page, w));
+  await test.step('enter the figures and an adjustment', () => enterTheFigures(page, w, books));
   await test.step('compute and read the working paper', () => computeAndRead(page, w));
   await test.step('send to review and close', () => closeTheYear(page, w));
   await test.step('check the tax on a dividend', () => checkADividend(page));

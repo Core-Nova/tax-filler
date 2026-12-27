@@ -386,9 +386,12 @@ function EntryCard({
   const d = entry.data;
   const amounts = columns
     .filter((c) => d.amounts[c.column])
-    .map(
-      (c) =>
-        `${copyOf('firm.vat.column', { n: c.column })}: ${plainAmount(d.amounts[c.column], lang)}`,
+    .map((c) =>
+      // a column and its amount stay on one line when the row of them breaks
+      `${copyOf('firm.vat.column', { n: c.column })}: ${plainAmount(d.amounts[c.column], lang)}`.replaceAll(
+        ' ',
+        '\u00a0',
+      ),
     );
   return (
     <Tap

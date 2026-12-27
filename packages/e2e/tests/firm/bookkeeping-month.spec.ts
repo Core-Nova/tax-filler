@@ -14,7 +14,8 @@ import { Caller, type Env, type Firm, SVC, makeFirm, must } from './world';
  *
  *  1. opens the books from the client's Accounting tab and creates the chart of accounts;
  *  2. types an entry (in the table on a wide screen, on cards on a phone), sees what is missing, posts it, and takes it back;
- *  3. reads the trial balance, then opens the month, sends it to review and closes it.
+ *  3. reads the trial balance, then opens the month, sends it to review and closes it;
+ *  4. exports the client's data (AF28, through the API): the archive holds the books next to the other records.
  *
  * The second person's approval is off for this firm (a setting, switched through the API), so one member can go the whole
  * way; the approval by another person is covered by accounting-service's own tests. The service is read after each step, so
@@ -147,6 +148,20 @@ async function closeTheMonth(page: Page, w: World): Promise<void> {
   await expect.poll(() => monthState(w), LOADED).toBe('closed');
 }
 
+/** What a client takes along when they leave: the names inside a zip are plain text, so nothing has to be unpacked. */
+async function exportTheClient(w: World): Promise<void> {
+  const bff = new Caller(SVC.bff, tokenOf(w));
+  const started = await bff.post(`${BFF}/clients/${w.client.id}/exports`, { purpose: 'handover' });
+  const { id } = must(started, 'client export', [202]).body as { id: string };
+  const linkPath = `${BFF}/client-exports/${id}/link`;
+  await expect.poll(async () => (await bff.post(linkPath)).status, { timeout: 120_000 }).toBe(200);
+  const { url } = must(await bff.post(linkPath), 'export link').body as { url: string };
+  const archive = Buffer.from(await (await fetch(url)).arrayBuffer());
+  for (const name of ['books/entries', 'books/accounts', 'books/months', 'practice/entities']) {
+    expect(archive.includes(`records/${name}.csv`), name).toBe(true);
+  }
+}
+
 test('the books of a company from the chart to the closed month', async ({ page }) => {
   test.setTimeout(SLOW);
   const w = await makeWorld();
@@ -166,4 +181,5 @@ test('the books of a company from the chart to the closed month', async ({ page 
     await expect(page.getByTestId(`books-firm-row-${w.company.id}`)).toBeVisible();
     await checkA11y(page, 'firm books: month of all clients');
   });
+  await test.step('the export of the client holds the books', () => exportTheClient(w));
 });

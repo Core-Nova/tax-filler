@@ -130,7 +130,7 @@ describe('the main button continues the return in focus (bug b)', () => {
       <HomeBody me={{ id: 'u1', roles: [] }} home={homeOf(C26)} focus={C25} {...handlers} />,
     );
     expect(screen.getByTestId('start-interview').textContent).toBe(
-      'Продължи декларацията за 2025 г.',
+      'Продължи декларацията за 2025\u00a0г.',
     );
   });
 });
@@ -139,7 +139,7 @@ describe('the progress card is about the return it names (bug c)', () => {
   it('for the server return: its year, the reason and the five stages', () => {
     renderDom(<HomeProgress home={homeOf(C26)} focus={C26} />);
     expect(screen.getByTestId('home-progress-title').textContent).toBe(
-      'Твоята декларация за 2026 г.',
+      'Твоята декларация за 2026\u00a0г.',
     );
     expect(screen.getByTestId('home-progress-reason').textContent).toBe(
       'Още има въпроси без отговор.',
@@ -150,7 +150,7 @@ describe('the progress card is about the return it names (bug c)', () => {
   it("for another return: that year's status, never the other year's stages", () => {
     renderDom(<HomeProgress home={homeOf(C26)} focus={C25} />);
     expect(screen.getByTestId('home-progress-title').textContent).toBe(
-      'Твоята декларация за 2025 г.',
+      'Твоята декларация за 2025\u00a0г.',
     );
     expect(screen.getByTestId('home-progress-status').textContent).toBe('Състояние: в процес');
     expect(screen.queryByTestId('stage-questions')).toBeNull();
@@ -224,11 +224,11 @@ describe('starting a year on Home, then the main button (bug b, end to end)', ()
     fireEvent.click(screen.getByTestId('start-BG-2025'));
     await waitFor(() => {
       expect(screen.getByTestId('start-interview').textContent).toBe(
-        'Продължи декларацията за 2025 г.',
+        'Продължи декларацията за 2025\u00a0г.',
       );
     });
     expect(screen.getByTestId('home-progress-title').textContent).toBe(
-      'Твоята декларация за 2025 г.',
+      'Твоята декларация за 2025\u00a0г.',
     );
     fireEvent.click(screen.getByTestId('start-interview'));
     expect(router.push).toHaveBeenCalledWith('/interview');

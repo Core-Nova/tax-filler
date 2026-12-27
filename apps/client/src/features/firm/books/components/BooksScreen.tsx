@@ -8,6 +8,7 @@ import { toHref } from '../../../../platform';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
 import { printHide } from '../../../../web/print';
+import { useIsPhone } from '../../components/AreaTabs';
 import { FirmFrame, LoadGate } from '../../components/FirmParts';
 import { SheetTabBar } from '../../components/SideSheet';
 import { useFirm } from '../../hooks/FirmProvider';
@@ -55,6 +56,8 @@ function MonthSwitch({
   onMonth,
 }: Readonly<{ month: string; onMonth: (m: string) => void }>) {
   const copyOf = useCopy();
+  // on a phone the two words fit beside the month, so the head stays one line
+  const short = useIsPhone() ? '.short' : '';
   return (
     <View
       {...printHide}
@@ -62,7 +65,8 @@ function MonthSwitch({
     >
       <LinkButton
         testID="books-month-before"
-        label={copyOf('firm.vat.firm.before')}
+        label={copyOf(`firm.vat.firm.before${short}`)}
+        accessibilityLabel={copyOf('firm.vat.firm.before')}
         onPress={() => {
           onMonth(shiftMonth(month, -1));
         }}
@@ -72,7 +76,8 @@ function MonthSwitch({
       </Text>
       <LinkButton
         testID="books-month-after"
-        label={copyOf('firm.vat.firm.after')}
+        label={copyOf(`firm.vat.firm.after${short}`)}
+        accessibilityLabel={copyOf('firm.vat.firm.after')}
         onPress={() => {
           onMonth(shiftMonth(month, 1));
         }}

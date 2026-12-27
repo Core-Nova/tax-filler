@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BUTTON_LABEL } from './buttonLabel';
 import { useContentWidth } from './contentWidth';
 import { useColors } from '../providers';
 import {
@@ -278,7 +279,7 @@ export function PrimaryButton({
       {loading ? (
         <ButtonSpinner color={colors.onBrand} />
       ) : (
-        <Text variant="answer" color={colors.onBrand}>
+        <Text variant="answer" color={colors.onBrand} style={BUTTON_LABEL}>
           {label}
         </Text>
       )}
@@ -446,7 +447,7 @@ export function SecondaryButton({
         backgroundColor: pressed ? colors.brandTint : colors.surface,
       })}
     >
-      <Text variant="answer" color={colors.brand}>
+      <Text variant="answer" color={colors.brand} style={BUTTON_LABEL}>
         {label}
       </Text>
     </Tap>

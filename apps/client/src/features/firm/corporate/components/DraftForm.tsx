@@ -33,6 +33,8 @@ export interface FormWords {
   titleOf?: (part: string, draft: Draft, index: number) => string;
   /** Under the heading of a part: what the engine computed from it. */
   above?: Partial<Record<string, ReactNode>>;
+  /** Under the heading of a part that is no list: figures known from elsewhere, which can be put in its fields. */
+  filler?: Partial<Record<string, (fill: (given: Draft) => void) => ReactNode>>;
   /** Under the heading of a row: the rule behind it. */
   underTitle?: (part: string, draft: Draft) => ReactNode;
   /** Instead of the plain "Add" button. */
@@ -253,6 +255,9 @@ function PartCard(props: Readonly<PartProps>) {
       note={copyOf(`firm.corp.part.${part.key}.note`)}
     >
       {words.above?.[part.key]}
+      {words.filler?.[part.key]?.((given) => {
+        onRows(([now]) => [{ ...now, ...given }]);
+      })}
       {part.many ? (
         <View accessibilityRole="list" style={{ gap: space.md }}>
           {rows.map((_, row) => (

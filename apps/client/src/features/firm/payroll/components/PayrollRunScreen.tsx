@@ -92,7 +92,7 @@ function Workspace({ work }: Readonly<{ work: RunWork }>) {
   return (
     <View style={{ flex: 1, gap: space.md }}>
       <MonthHead scope="payroll" month={view.run}>
-        <View {...printHide}>
+        <View {...printHide} style={{ flexShrink: 1 }}>
           <DueText
             due={first}
             late={isLate(first, view.run.status.key, isoDay(new Date()))}

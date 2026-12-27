@@ -3775,7 +3775,7 @@ paths:
       description: |
         Flag `firm.data_protection` (decided by document-service: off, 404). document-service opens the export
         (`client.offboard`, partners only: another role 403 `partner_only`); the BFF then reads the client group's
-        records from practice, work, billing and conversation with the caller's own token, every list filtered by
+        records from practice, work, billing, conversation and accounting with the caller's own token, every list filtered by
         `client` (each read is that service's decision and is in the access log of the client), and sends them as one
         part per service; document-service's worker zips them with the client's current files (`README.txt`,
         `records/<part>.json`, CSV per record type, `files/`). A list whose module is off is named in the part's

@@ -227,13 +227,13 @@ enum class Permission(
     /** Approve a high-risk AML file before work starts */
     AML_APPROVE("aml.approve", Audience.FIRM, false),
 
-    /** Read clients' accounting profiles, VAT ledgers, months and returns */
+    /** Read clients' accounting profiles, VAT months, company tax years and books */
     ACCOUNTING_READ("accounting.read", Audience.FIRM, false),
 
-    /** Edit accounting profiles, enter and import ledger entries and check a VAT month */
+    /** Edit accounting profiles, VAT ledgers, company tax figures and journal entries */
     ACCOUNTING_WRITE("accounting.write", Audience.FIRM, false),
 
-    /** Approve, close, file and reopen a VAT month */
+    /** Approve, close, file and reopen a VAT month, a tax year or the books */
     ACCOUNTING_CLOSE("accounting.close", Audience.FIRM, false),
 
     /** Read clients' employees, contracts, absences and payroll months */

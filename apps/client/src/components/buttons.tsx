@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useColors } from '../providers';
 import { radius, size, space } from '../theme/tokens';
+import { BUTTON_LABEL } from './buttonLabel';
 import { ButtonSpinner, Tap, Text } from './ui';
 
 /**
@@ -89,7 +90,7 @@ export function DangerButton({
         <ButtonSpinner color={colors.error} />
       ) : (
         // a11y-ok: the red label of a button, not an error message
-        <Text variant={compact ? 'label' : 'answer'} color={colors.error}>
+        <Text variant={compact ? 'label' : 'answer'} color={colors.error} style={BUTTON_LABEL}>
           {label}
         </Text>
       )}

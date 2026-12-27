@@ -1,19 +1,11 @@
 // Renders the bookkeeping screens for their tests (TX29); the data is in bookFixtures.ts, which loads no component.
-import { fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 import { BooksScreen } from '../src/features/firm/books/components/BooksScreen';
 import type { Section } from '../src/features/firm/books/model/places';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { ENTITY, renderVat } from './vatFixtures';
 
-export const setWidth = (width: number) => {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-  Object.defineProperty(document.documentElement, 'clientWidth', {
-    configurable: true,
-    value: width,
-  });
-  fireEvent(window, new Event('resize'));
-};
+export { setWidth } from './support/width';
 
 function Placed({ start, month }: Readonly<{ start: Section; month: string }>) {
   const [place, setPlace] = useState({ section: start, month });

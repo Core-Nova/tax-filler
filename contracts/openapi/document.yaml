@@ -727,14 +727,14 @@ paths:
       operationId: putClientExportPart
       summary: One firm service's records of the client (AF28)
       description: |
-        `part` is `practice`, `work`, `billing` or `conversation` (else 404). The body is a JSON object as the BFF
+        `part` is `practice`, `work`, `billing`, `conversation`, `vat`, `payroll`, `books` or `corporate` (else 404). The body is a JSON object as the BFF
         collected it: one key per record type with the record pages (`{"entities": {"items": [...]}}`) and
         `unavailable` (types whose module is off). At most 25 MB (413 `part_too_large`); not an object is 400. Only while
         `collecting` (409 `export_<status>`). Sending a part again replaces it.
       x-permission: client.offboard
       parameters:
         - { $ref: '#/components/parameters/ExportId' }
-        - { name: part, in: path, required: true, schema: { type: string, enum: [practice, work, billing, conversation] } }
+        - { name: part, in: path, required: true, schema: { type: string, enum: [practice, work, billing, conversation, vat, payroll, books, corporate] } }
       requestBody:
         required: true
         content:
@@ -2703,7 +2703,7 @@ components:
         clientId: { type: string, format: uuid }
         purpose: { type: string, enum: [export, handover] }
         status: { type: string, enum: [collecting, building, ready, failed, expired] }
-        parts: { type: array, items: { type: string, enum: [practice, work, billing, conversation] } }
+        parts: { type: array, items: { type: string, enum: [practice, work, billing, conversation, vat, payroll, books, corporate] } }
         requestedBy: { type: string, description: The partner who asked (token `sub`) }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

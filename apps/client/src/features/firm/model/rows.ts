@@ -1,5 +1,6 @@
 import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
 import type { Language } from '../../../i18n/messages';
+import { copyOrUndefined } from '../../../i18n/copy';
 import { formatDate } from '../../../i18n/dates';
 
 /** One line of a list: what a card row on the phone shows. */
@@ -27,11 +28,20 @@ export function titleOf(record: RecordEnvelope): string {
   return text(record.data, TITLE_KEYS) ?? record.id.slice(0, 8);
 }
 
+/** The second line of a row: the sender, the service by its name (a service of the firm's own by its key), or the kind. */
+function secondLineOf(data: Record<string, unknown>, lang: Language): string | undefined {
+  const sender = text(data, ['fromAddress']);
+  if (sender) return sender;
+  const service = text(data, ['serviceKey']);
+  if (service) return copyOrUndefined(lang, `firm.doctype.service.${service}`) ?? service;
+  return text(data, ['entityKind', 'kind']);
+}
+
 /** The card row of a record: title, a second line, the due date and the status chip. */
 export function rowOf(record: RecordEnvelope, lang: Language): RecordRow {
   const data = record.data;
   const title = titleOf(record);
-  const second = text(data, ['fromAddress', 'serviceKey', 'entityKind', 'kind']);
+  const second = secondLineOf(data, lang);
   const due = text(data, ['due', 'dueDate', 'receivedAt']);
   const row: RecordRow = {
     id: record.id,

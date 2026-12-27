@@ -16,13 +16,14 @@ import { AccountField, AccountOffers } from './BookParts';
 type LinesProps = Readonly<{ editor: EntryEditor; chart: BookAccount[] }>;
 type Column = 'account' | 'debit' | 'credit' | 'partnerName' | 'dueOn' | 'note';
 
+/** Together with the button they fit the workspace of a 1280 px window, so nothing is cut off at its edge. */
 const COLUMNS: { key: Column; width: number; right?: boolean }[] = [
-  { key: 'account', width: 220 },
-  { key: 'debit', width: 130, right: true },
-  { key: 'credit', width: 130, right: true },
-  { key: 'partnerName', width: 180 },
-  { key: 'dueOn', width: 120 },
-  { key: 'note', width: 180 },
+  { key: 'account', width: 200 },
+  { key: 'debit', width: 115, right: true },
+  { key: 'credit', width: 115, right: true },
+  { key: 'partnerName', width: 160 },
+  { key: 'dueOn', width: 110 },
+  { key: 'note', width: 150 },
 ];
 const REMOVE = 110;
 

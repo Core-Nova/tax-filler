@@ -84,7 +84,11 @@ export function BookTable(props: TableProps) {
         <View role="row" style={{ ...line, backgroundColor: colors.surfaceMuted }}>
           {columns.map((c) => (
             <Cell key={c.key} width={c.width} role="columnheader" right={c.right ?? false}>
-              <Text variant="caption" color={colors.textSecondary}>
+              <Text
+                variant="caption"
+                color={colors.textSecondary}
+                style={{ textAlign: c.right ? 'right' : 'left' }}
+              >
                 {c.label}
               </Text>
             </Cell>

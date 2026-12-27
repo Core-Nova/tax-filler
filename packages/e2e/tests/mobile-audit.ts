@@ -55,10 +55,20 @@ function clippedTexts(): string[] {
   return found;
 }
 
-/** Runs in the page: how far anything reaches past the right edge of the window, in px (0 when nothing does). */
+/**
+ * Runs in the page: how far anything reaches past the right edge of the window, in px (0 when nothing does). What stands
+ * in a strip that scrolls sideways by itself (a row of tabs) is not counted, only the strip is.
+ */
 function widestPastEdge(): number {
   let past = 0;
+  const strips = Array.from(document.querySelectorAll<HTMLElement>('body *')).filter(
+    // a page that scrolls down may not hide what sticks out: only a strip that moves sideways and nothing else
+    (el) =>
+      ['auto', 'scroll'].includes(getComputedStyle(el).overflowX) &&
+      getComputedStyle(el).overflowY === 'hidden',
+  );
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+    if (strips.some((strip) => strip !== el && strip.contains(el))) continue;
     const box = el.getBoundingClientRect();
     if (box.width > 0) past = Math.max(past, box.right - window.innerWidth);
   }

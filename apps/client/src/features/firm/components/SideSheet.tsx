@@ -1,9 +1,16 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import {
+  type ComponentRef,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+import { type LayoutChangeEvent, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Tap, type TapRef, Text } from '../../../components/ui';
 import { consume, useKeydown } from '../../../interview/keyboard';
 import { useColors } from '../../../providers';
-import { radius, space } from '../../../theme/tokens';
+import { breakpoints, radius, space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { selectedProps } from '../../../components/selectedState';
 
@@ -16,24 +23,48 @@ export interface TabSpec {
   badge?: { text: string; spoken: string };
 }
 
-/** A row of tabs; the same on the record's full screen and in the side sheets. Test ids are `sheet-tab-<key>`. */
-export function SheetTabBar({
-  tabs,
-  selected,
-  label,
-  onSelect,
-}: {
+/** Keeps the selected tab of a strip in sight: each tab tells where it is, and the strip scrolls to the selected one. */
+function useTabInSight(selected: string) {
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const places = useRef(new Map<string, number>());
+  const show = useCallback((key: string) => {
+    const x = places.current.get(key);
+    if (x !== undefined) strip.current?.scrollTo({ x: Math.max(0, x - space.xl), animated: false });
+  }, []);
+  useEffect(() => {
+    show(selected);
+  }, [show, selected]);
+  const onPlace = useCallback(
+    (key: string, x: number) => {
+      places.current.set(key, x);
+      if (key === selected) show(key);
+    },
+    [show, selected],
+  );
+  return { strip, onPlace };
+}
+
+interface TabBarProps {
   tabs: TabSpec[];
   selected: string;
   label: string;
   onSelect: (key: string) => void;
-}) {
+}
+
+/** The tabs themselves; `onPlace` hears where each one stands in its row. */
+function TabRow({
+  tabs,
+  selected,
+  label,
+  onSelect,
+  onPlace,
+}: TabBarProps & { onPlace?: (key: string, x: number) => void }) {
   const colors = useColors();
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={label}
-      style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}
+      style={{ flexDirection: 'row', gap: space.sm, flexWrap: onPlace ? 'nowrap' : 'wrap' }}
     >
       {tabs.map((tab) => (
         <Tap
@@ -42,6 +73,13 @@ export function SheetTabBar({
           accessibilityRole="tab"
           {...selectedProps(selected === tab.key)}
           {...(tab.badge ? { accessibilityLabel: `${tab.label}, ${tab.badge.spoken}` } : {})}
+          {...(onPlace
+            ? {
+                onLayout: (e: LayoutChangeEvent) => {
+                  onPlace(tab.key, e.nativeEvent.layout.x);
+                },
+              }
+            : {})}
           onPress={() => onSelect(tab.key)}
           style={{
             justifyContent: 'center',
@@ -56,6 +94,30 @@ export function SheetTabBar({
         </Tap>
       ))}
     </View>
+  );
+}
+
+/** On a phone the tabs are one row that scrolls sideways: wrapped into several, they would take the room of the page. */
+function TabStrip(props: TabBarProps) {
+  const { strip, onPlace } = useTabInSight(props.selected);
+  return (
+    <ScrollView
+      ref={strip}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0, flexShrink: 0 }}
+    >
+      <TabRow {...props} onPlace={onPlace} />
+    </ScrollView>
+  );
+}
+
+/** A row of tabs; the same on the record's full screen and in the side sheets. Test ids are `sheet-tab-<key>`. */
+export function SheetTabBar(props: TabBarProps) {
+  return useWindowDimensions().width < breakpoints.tablet ? (
+    <TabStrip {...props} />
+  ) : (
+    <TabRow {...props} />
   );
 }
 

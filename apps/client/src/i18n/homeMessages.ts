@@ -6,9 +6,9 @@
 export const homeMessages = {
   bg: {
     'home.stages': 'Твоята декларация',
-    'home.stagesFor': 'Твоята декларация за {year} г.',
-    'home.startYear': 'Започни декларацията за {year} г.',
-    'home.continueYear': 'Продължи декларацията за {year} г.',
+    'home.stagesFor': 'Твоята декларация за {year}\u00a0г.',
+    'home.startYear': 'Започни декларацията за {year}\u00a0г.',
+    'home.continueYear': 'Продължи декларацията за {year}\u00a0г.',
     'home.focusStatus': 'Състояние: {status}',
     'home.more': 'Още',
     'home.returns': 'Твоите декларации',

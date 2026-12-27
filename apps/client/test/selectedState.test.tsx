@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { selectedProps } from '../src/components/selectedState';
 import { SheetTabBar } from '../src/features/firm/components/SideSheet';
 import { fakeApi, renderFirm } from './firmFixtures';
+import { setWidth } from './support/width';
 
 describe('selected state on the web', () => {
   it('sets aria-selected next to accessibilityState', () => {
@@ -43,5 +44,22 @@ describe('selected state on the web', () => {
     expect(screen.getByTestId('sheet-tab-a').getAttribute('aria-selected')).toBe('false');
     expect(screen.getByTestId('sheet-tab-b').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('sheet-tab-b').getAttribute('role')).toBe('tab');
+  });
+
+  it.each([
+    [390, 'nowrap'],
+    [1280, 'wrap'],
+  ])('tabs at a width of %i px: %s', (width, wrap) => {
+    setWidth(width);
+    renderFirm(
+      createElement(SheetTabBar, {
+        tabs: [{ key: 'a', label: 'A' }],
+        selected: 'a',
+        label: 'Tabs',
+        onSelect: () => undefined,
+      }),
+      fakeApi({}),
+    );
+    expect(getComputedStyle(screen.getByRole('tablist')).flexWrap).toBe(wrap);
   });
 });

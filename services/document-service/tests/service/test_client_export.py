@@ -30,7 +30,16 @@ from .test_firm_files import (
     stored,
 )
 
-PARTS = ("practice", "work", "billing", "conversation")
+PARTS = (
+    "practice",
+    "work",
+    "billing",
+    "conversation",
+    "vat",
+    "payroll",
+    "books",
+    "corporate",
+)
 
 
 @pytest.fixture
@@ -155,7 +164,7 @@ async def test_build_needs_every_part_and_a_part_is_a_json_object(client, on, pa
     await send_parts(client, partner, job["id"], PARTS[:2])
     r = await client.post(f"/v1/client-exports/{job['id']}/build", headers=partner)
     assert r.status_code == 409
-    assert r.json()["missing"] == ["billing", "conversation"]
+    assert r.json()["missing"] == list(PARTS[2:])
     r = await client.put(
         f"/v1/client-exports/{job['id']}/parts/billing", content=b"[1]", headers=partner
     )

@@ -185,6 +185,10 @@ describe('rows, fields and overview', () => {
       statusLabel: 'Open',
       tone: 'info',
     });
+    // a standard service is shown by its name, one of the firm's own by its key
+    expect(
+      rowOf(record({ data: { title: 'ДДС', serviceKey: 'vat_monthly' } }), 'bg').subtitle,
+    ).toBe('Месечно ДДС обслужване');
     expect(titleOf(record({ data: { subject: 'Question', fromAddress: 'a@example.test' } }))).toBe(
       'Question',
     );

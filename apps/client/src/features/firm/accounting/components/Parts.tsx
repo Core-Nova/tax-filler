@@ -122,7 +122,13 @@ export function DueText({
     due.verify ? copyOf('firm.vat.verify.short') : '',
   ];
   return (
-    <Text variant="label" color={late ? colors.error : colors.text} testID={testID}>
+    // beside the name of the company it takes a second line on a phone instead of running off the edge
+    <Text
+      variant="label"
+      color={late ? colors.error : colors.text}
+      style={{ flexShrink: 1 }}
+      testID={testID}
+    >
       {text.filter(Boolean).join(' ')}
     </Text>
   );

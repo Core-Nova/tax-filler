@@ -2,7 +2,7 @@
  * A client's data export and its offboarding checklist (AF28, flag `firm.data_protection`, decided by the services).
  *
  * The export: document-service opens it (`client.offboard`, partners), then the BFF collects the client group's records
- * from practice, work, billing and conversation with the partner's own token (each list filtered by `client`, paged;
+ * from practice, work, billing, conversation and accounting with the partner's own token (each list filtered by `client`, paged;
  * every read is the service's own decision and decision record, so the export shows in the access log of the client),
  * sends each service's answer as one part and asks for the build; document-service's worker zips the parts with the
  * client's files. All or nothing: a part that cannot be collected cancels the export (502 `export_incomplete`). Only
@@ -13,9 +13,13 @@ import type { FirmService } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { passCall, type RecordProxy } from './records.js';
 
-export type ExportPart = 'practice' | 'work' | 'billing' | 'conversation';
+export type ExportPart =
+  'practice' | 'work' | 'billing' | 'conversation' | 'vat' | 'payroll' | 'books' | 'corporate';
 
-/** The record lists of each part; every one takes `?client=` (contracts/openapi/<service>.yaml). */
+/**
+ * The record lists of each part; every one takes `?client=` (contracts/openapi/<service>.yaml). Accounting has a part per
+ * module: together its entries of some years could pass the size of one part.
+ */
 export const EXPORT_PARTS: Record<ExportPart, { service: FirmService; types: readonly string[] }> =
   {
     practice: {
@@ -51,6 +55,29 @@ export const EXPORT_PARTS: Record<ExportPart, { service: FirmService; types: rea
       service: 'conversation',
       types: ['threads', 'messages', 'mail', 'triage-items'],
     },
+    vat: { service: 'accounting', types: ['accounting-profiles', 'vat/periods', 'vat/entries'] },
+    payroll: {
+      service: 'accounting',
+      types: [
+        'payroll/people',
+        'payroll/contracts',
+        'payroll/absences',
+        'payroll/civil-payments',
+        'payroll/runs',
+      ],
+    },
+    books: {
+      service: 'accounting',
+      types: [
+        'books/accounts',
+        'books/entries',
+        'books/bank-movements',
+        'books/assets',
+        'books/months',
+        'books/years',
+      ],
+    },
+    corporate: { service: 'accounting', types: ['corporate/years'] },
   };
 
 const PAGE_SIZE = 100;
@@ -80,6 +107,9 @@ function pageOf(body: unknown): Page | undefined {
     nextCursor: typeof page.nextCursor === 'string' ? page.nextCursor : null,
   };
 }
+
+/** The name of a list inside its part: `vat/entries` is `entries` of `vat`. */
+const nameOf = (type: string): string => type.slice(type.lastIndexOf('/') + 1);
 
 function listPath(type: string, clientId: string, cursor: string | null): string {
   const params = new URLSearchParams({ client: clientId, limit: String(PAGE_SIZE) });
@@ -139,8 +169,8 @@ export class ClientExportCollector {
     }
     for (const type of EXPORT_PARTS[part].types) {
       const items = await this.list(part, type, clientId);
-      if (items === null) unavailable.push(type);
-      else out[type] = { items };
+      if (items === null) unavailable.push(nameOf(type));
+      else out[nameOf(type)] = { items };
     }
     out.unavailable = unavailable;
     return out;

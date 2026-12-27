@@ -19,7 +19,7 @@ const record = (id: string, status: string, data: object = {}) => ({
 });
 const page = (...items: object[]) => ({ status: 200, body: { items, nextCursor: null } });
 
-/** Every list of every part answers one record; the export opens and builds. */
+/** Every list of every part answers (one record, or none for accounting); the export opens and builds. */
 function happyExport() {
   ctx.upstream.answers['document POST /v1/client-exports'] = {
     status: 201,
@@ -31,7 +31,9 @@ function happyExport() {
   };
   for (const part of Object.values(EXPORT_PARTS)) {
     for (const type of part.types) {
-      ctx.upstream.answers[`${part.service} GET /v1/${type}`] = page(record(JOB, 'active'));
+      // the records of accounting-service have fields of their own; an empty list is enough to see that it is asked for
+      ctx.upstream.answers[`${part.service} GET /v1/${type}`] =
+        part.service === 'accounting' ? page() : page(record(JOB, 'active'));
     }
   }
   for (const name of Object.keys(EXPORT_PARTS)) {
@@ -66,7 +68,13 @@ describe('client export (AF28)', () => {
       'work',
       'billing',
       'conversation',
+      'vat',
+      'payroll',
+      'books',
+      'corporate',
     ]);
+    const vat = parts[4]?.call.body as Record<string, { items: unknown[] }>;
+    expect(Object.keys(vat)).toEqual(['accounting-profiles', 'periods', 'entries', 'unavailable']);
     const practice = parts[0]?.call.body as Record<string, { items: unknown[] }>;
     expect(practice.clients?.items).toHaveLength(1);
     expect(practice.entities?.items).toHaveLength(1);
@@ -85,6 +93,24 @@ describe('client export (AF28)', () => {
       .body as Record<string, unknown>;
     expect(practice.unavailable).toEqual(['related-people']);
     expect(practice['related-people']).toBeUndefined();
+  });
+
+  it('builds without the accounting of a firm that does not keep it here', async () => {
+    ctx = await firmApp();
+    happyExport();
+    const { service, types } = EXPORT_PARTS.books;
+    for (const type of types) {
+      ctx.upstream.answers[`${service} GET /v1/${type}`] = {
+        status: 404,
+        body: { type: 'about:blank', title: 'Not found', status: 404, code: 'not_found' },
+      };
+    }
+    const res = await post(`/api/firm/v1/clients/${CLIENT}/exports`);
+    expect(res.statusCode).toBe(202);
+    const books = ctx.upstream.seen.find((s) => s.call.path.endsWith('/parts/books'))?.call.body;
+    expect(books).toEqual({
+      unavailable: ['accounts', 'entries', 'bank-movements', 'assets', 'months', 'years'],
+    });
   });
 
   it('is all or nothing: a failing service cancels the export and names the part', async () => {

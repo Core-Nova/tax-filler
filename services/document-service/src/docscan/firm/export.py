@@ -2,10 +2,11 @@
 
 A partner asks for everything the firm holds about one client group: for an access request of the
 client, or as the hand-over package when the client leaves (``purpose``). The BFF opens an export
-here, collects the client's records from practice, work, billing and conversation with the
-partner's own token (each service decides and records those reads itself) and sends each answer
-as a part; ``build`` hands the export to the worker (``export_build``), which zips the parts, a CSV
-per record type and the client's firm files. A ready zip is fetched through a pre-signed link of
+here, collects the client's records from practice, work, billing, conversation and accounting (a
+part per module: ``vat``, ``payroll``, ``books``, ``corporate``) with the partner's own token (each
+service decides and records those reads itself) and sends each answer as a part; ``build`` hands
+the export to the worker (``export_build``), which zips the parts, a CSV per record type and the
+client's firm files. A ready zip is fetched through a pre-signed link of
 ``client_export_link_ttl`` seconds, issued per request and recorded; the zip is deleted after
 ``client_export_ttl_days``.
 
@@ -35,7 +36,16 @@ log = logging.getLogger("docscan.firm.export")
 
 PERMISSION = "client.offboard"
 CLIENT_TYPE = "client"
-PARTS = ("practice", "work", "billing", "conversation")
+PARTS = (
+    "practice",
+    "work",
+    "billing",
+    "conversation",
+    "vat",
+    "payroll",
+    "books",
+    "corporate",
+)
 PURPOSES = ("export", "handover")
 COLLECTING, BUILDING, READY, FAILED, EXPIRED = (
     "collecting",

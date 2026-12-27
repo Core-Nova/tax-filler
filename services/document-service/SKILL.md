@@ -472,7 +472,7 @@ No migration: an export lives in the object store only, under `client-exports/<f
 `export.zip`), and is read by firm and id.
 
 - **Collect.** `POST /v1/client-exports {clientId, purpose}` (201, `collecting`). The BFF reads the client's records from
-  practice, work, billing and conversation with the partner's token and `PUT`s one JSON object per service
+  practice, work, billing, conversation and accounting (vat, payroll, books, corporate) with the partner's token and `PUT`s one JSON object per part
   (`/parts/{practice|work|billing|conversation}`, 25 MB each, 413 `part_too_large`); `POST /build` (202, 409
   `parts_missing` with `missing`) hands it to the worker; `DELETE` gives it up (`failed`, `collect_failed`). An export
   still `collecting` after 60 minutes fails (`collect_timeout`).

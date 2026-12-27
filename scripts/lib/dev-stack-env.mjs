@@ -41,6 +41,7 @@ const FIRM = [
   'firm.recurring_work',
   'firm.service_catalogue',
   'firm.recurring_schedule',
+  'firm.deadline_reminders',
   'firm.registrations',
   'firm.portal_branding',
 ];
@@ -104,6 +105,7 @@ const E2E_FLAGS = {
     [
       'firm.files',
       'firm.bank_import',
+      'firm.data_protection',
       'firm.bookkeeping_bridges',
       'firm.journal_import',
       'accountant.taxpayer_access',

@@ -4,6 +4,7 @@ import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { localText } from '../../../interview/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { formatDate } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { useJobRequests } from '../hooks/useJobRequests';
 import { TypeSheet, useDocumentTypes } from '../../documentTypes';
@@ -26,6 +27,7 @@ function RequestBlock({
 }) {
   const colors = useColors();
   const copyOf = useCopy();
+  const { lang } = useI18n();
   return (
     <View style={{ gap: space.xs }} testID={`jobreq-${request.id}`}>
       <Text variant="label">{request.title || copyOf('firm.jobreq.title')}</Text>
@@ -37,9 +39,9 @@ function RequestBlock({
       </Text>
       {request.sentOn ? (
         <Text variant="caption" color={colors.textSecondary}>
-          {copyOf('firm.jobreq.sentOn', { date: request.sentOn })}
+          {copyOf('firm.jobreq.sentOn', { date: formatDate(request.sentOn, lang) })}
           {request.lastReminderOn
-            ? ` · ${copyOf('firm.jobreq.lastReminder', { date: request.lastReminderOn })}`
+            ? ` · ${copyOf('firm.jobreq.lastReminder', { date: formatDate(request.lastReminderOn, lang) })}`
             : ''}
         </Text>
       ) : null}

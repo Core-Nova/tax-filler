@@ -8,7 +8,7 @@
 export const corporateMessages = {
   bg: {
     'firm.corp.title': 'Корпоративен данък',
-    'firm.corp.year': 'Корпоративен данък за {year} г.',
+    'firm.corp.year': 'Корпоративен данък за {year}\u00a0г.',
     'firm.corp.closed.off': 'Корпоративният данък не е включен за тази кантора.',
     'firm.corp.closed.forbidden': 'Нямаш право да виждаш счетоводството на клиентите.',
     'firm.corp.cancel': 'Отказ',
@@ -53,12 +53,12 @@ export const corporateMessages = {
     'firm.corp.compute': 'Изчисли данъка',
     'firm.corp.computeAgain': 'Изчисли отново',
     'firm.corp.goTo': 'Към „{section}“',
-    'firm.corp.carry': 'Вземи данните от {year} г.',
+    'firm.corp.carry': 'Вземи данните от {year}\u00a0г.',
     'firm.corp.missing.statements': 'Липсват приходите и разходите от годишния отчет.',
     'firm.corp.missing.previous_year_open':
-      '{year} г. още не е приключена. Загубите, временните разлики и активите от нея може да се променят.',
+      '{year}\u00a0г. още не е приключена. Загубите, временните разлики и активите от нея може да се променят.',
     'firm.corp.missing.opening_differs':
-      'Загубите, временните разлики или активите в началото не съвпадат с това, което {year} г. е оставила.',
+      'Загубите, временните разлики или активите в началото не съвпадат с това, което {year}\u00a0г. е оставила.',
     'firm.corp.delete': 'Изтрий годината',
     'firm.corp.delete.what':
       'Въведеното за годината се изтрива и не може да се върне. Останалите години не се променят.',
@@ -113,6 +113,11 @@ export const corporateMessages = {
     'firm.corp.part.statements': 'Приходи и разходи',
     'firm.corp.part.statements.note':
       'От отчета за приходите и разходите за цялата година, преди данъка.',
+    'firm.corp.books.title': 'От счетоводството за {year}\u00a0г.',
+    'firm.corp.books.expenses': 'Общо разходи, без корпоративния данък',
+    'firm.corp.books.fill': 'Попълни приходите и разходите',
+    'firm.corp.books.marked': 'Разходи, които може да променят данъка',
+    'firm.corp.books.goto': 'Към „{section}“',
     'firm.corp.part.donations': 'Дарения',
     'firm.corp.part.donations.note': 'Отчетени като разход през годината.',
     'firm.corp.part.interest': 'Лихви по заеми',
@@ -583,6 +588,11 @@ export const corporateMessages = {
     'firm.corp.part.statements': 'Income and expenses',
     'firm.corp.part.statements.note':
       'From the profit and loss account of the whole year, before the tax.',
+    'firm.corp.books.title': 'From the books of {year}',
+    'firm.corp.books.expenses': 'Total expenses, without the company tax',
+    'firm.corp.books.fill': 'Fill in income and expenses',
+    'firm.corp.books.marked': 'Expenses that may change the tax',
+    'firm.corp.books.goto': 'Go to “{section}”',
     'firm.corp.part.donations': 'Donations',
     'firm.corp.part.donations.note': 'Booked as an expense in the year.',
     'firm.corp.part.interest': 'Interest on borrowings',

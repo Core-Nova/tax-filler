@@ -429,16 +429,13 @@ existing `quarters`, and conditions on the entity (net sales of Y−2, audit, fi
 
 ## What is missing
 
-1. Rows of the table above that the pack lacks: activity report, advances, expense tax, withholding tax, dividends.
-2. Pack errors: `no_activity_declaration` is one-time and must not cover `sole_trader`; the obligation `advance_tax` gives sole
-   traders the чл. 55 quarterly dates, but their business income follows ЗКПО dates (ЗДДФЛ чл. 43, ал. 8).
-3. Entity facts for conditions: net sales, assets and staff per year, date of founding, first inactive year, audit duty.
-4. Net sales, assets and staff of the accounting profile are proposed in the checks of instalments and size; the other facts of item 3
-   are typed each time.
-5. Registers per client of related-party loans and dividend decisions. The withholding check stores nothing.
-6. Trial-balance import with tax tags that fills the input of `corporate/return/compute`.
-7. Files or forms for 1010, 1020 and 4001, the ГОД and the publication package; today the firm files outside the product.
-8. Seeded checklists for monthly closing, year end, dividend and publication.
+1. Entity facts for conditions: date of founding, first inactive year, audit duty. Net sales, assets and staff of the accounting
+   profile are proposed in the checks of instalments and size; the other facts are typed each time.
+2. Registers per client of related-party loans and dividend decisions. The withholding check stores nothing.
+3. Files or forms for 1010 and 1020, the ГОД and the publication package; today the firm files outside the product. The amounts of form
+   4001 are shown to copy.
+4. From the books only income and expenses reach the tax year, on request; assets and marked expenses (fines, representative expenses)
+   are named there and entered by a person.
 
 ## To verify before a rule ships
 

@@ -453,19 +453,19 @@ PERMISSIONS: Final[dict[str, Permission]] = {
     ),
     "accounting.read": Permission(
         key="accounting.read",
-        description="Read clients' accounting profiles, VAT ledgers, months and returns",
+        description="Read clients' accounting profiles, VAT months, company tax years and books",
         audience="firm",
         in_person=False,
     ),
     "accounting.write": Permission(
         key="accounting.write",
-        description="Edit accounting profiles, enter and import ledger entries and check a VAT month",
+        description="Edit accounting profiles, VAT ledgers, company tax figures and journal entries",
         audience="firm",
         in_person=False,
     ),
     "accounting.close": Permission(
         key="accounting.close",
-        description="Approve, close, file and reopen a VAT month",
+        description="Approve, close, file and reopen a VAT month, a tax year or the books",
         audience="firm",
         in_person=False,
     ),

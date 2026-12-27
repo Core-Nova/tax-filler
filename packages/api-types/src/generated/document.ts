@@ -382,7 +382,7 @@ export interface paths {
         get?: never;
         /**
          * One firm service's records of the client (AF28)
-         * @description `part` is `practice`, `work`, `billing` or `conversation` (else 404). The body is a JSON object as the BFF
+         * @description `part` is `practice`, `work`, `billing`, `conversation`, `vat`, `payroll`, `books` or `corporate` (else 404). The body is a JSON object as the BFF
          *     collected it: one key per record type with the record pages (`{"entities": {"items": [...]}}`) and
          *     `unavailable` (types whose module is off). At most 25 MB (413 `part_too_large`); not an object is 400. Only while
          *     `collecting` (409 `export_<status>`). Sending a part again replaces it.
@@ -2001,7 +2001,7 @@ export interface components {
             purpose: "export" | "handover";
             /** @enum {string} */
             status: "collecting" | "building" | "ready" | "failed" | "expired";
-            parts: ("practice" | "work" | "billing" | "conversation")[];
+            parts: ("practice" | "work" | "billing" | "conversation" | "vat" | "payroll" | "books" | "corporate")[];
             /** @description The partner who asked (token `sub`) */
             requestedBy: string;
             /** Format: date-time */
@@ -3338,7 +3338,7 @@ export interface operations {
             header?: never;
             path: {
                 exportId: components["parameters"]["ExportId"];
-                part: "practice" | "work" | "billing" | "conversation";
+                part: "practice" | "work" | "billing" | "conversation" | "vat" | "payroll" | "books" | "corporate";
             };
             cookie?: never;
         };

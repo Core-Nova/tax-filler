@@ -10,6 +10,7 @@ import { plainAmount } from '../../accounting/model/amounts';
 import type { Draft } from '../model/drafts';
 import type { AdjustmentOption, CorporateLayout, CorporateOption } from '../model/types';
 import { adjustmentGroups, assetLines } from '../model/year';
+import { BooksOfYear } from './BooksOfYear';
 import { FigureTable, LawLine } from './CorporateParts';
 import type { FormWords } from './DraftForm';
 import { YearForm, type YearWork } from './YearForm';
@@ -57,6 +58,7 @@ export function FiguresPanel({ work }: PanelProps) {
   const words: FormWords = {
     choicesOf: (part) => choices(part === 'kind' ? entityKinds : donationKinds),
     underTitle: (_, draft) => <OptionNote options={donationKinds} code={draft.kind} />,
+    filler: { statements: (fill) => <BooksOfYear work={work} onFill={fill} /> },
   };
   return <YearForm work={work} form="figures" words={words} />;
 }
