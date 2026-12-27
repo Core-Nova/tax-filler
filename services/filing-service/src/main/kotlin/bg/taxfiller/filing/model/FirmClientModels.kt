@@ -98,6 +98,9 @@ object FiledNoticeKeys {
 
     /** V28: the recipient is the taxpayer's own account, not a firm member or a portal contact. */
     const val AUDIENCE_ACCOUNT = "account"
+
+    /** A person's own notice has no firm: notification-service takes an `account` key with the nil firm id only (O05). */
+    val NO_FIRM: java.util.UUID = java.util.UUID(0L, 0L)
 }
 
 /** A `{bg, en}` text of the rule pack, as the engine's JSON carries it. */

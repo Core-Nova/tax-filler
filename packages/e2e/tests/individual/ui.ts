@@ -27,6 +27,8 @@ export const WORDS = {
   lineAccepted: /Приет от фирмата/,
   toPay: 'Данък за плащане',
   refund: 'Данък за връщане',
+  /** Catalogue of notification-service: `case.tax_to_pay`, `case.refund_due`. */
+  filedNotice: { pay: 'Има плащане по нея', refund: 'Очаква се възстановяване' },
 };
 
 /** Acts on a control by its test id: a click (inside `within`, a test id, when the page has the id twice), or Tab to it and Enter (Space for a tick box). */

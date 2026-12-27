@@ -28,8 +28,8 @@ data class JobStatusChange(
  * After the firm filed her return (AF60, flag `portal.return_summary`): a job of a firm's client's case moved to `filed`
  * asks notification-service to tell her (`notify.requested`, through the outbox in this transaction) with
  * `case.tax_to_pay` or `case.refund_due` from the sign of the latest stored result, nothing when nothing is due. The
- * command carries her account id, the case id and the key only, never an amount, and declares the audience `account`
- * (V28). Its id is derived from the job event's id, so a redelivered event writes it once.
+ * command carries her account id, the case id and the key only, never an amount, declares the audience `account` (V28)
+ * and names no firm, as notification-service refuses such a key from a firm. Its id is derived from the job event's id, so a redelivered event writes it once.
  */
 @Service
 class FiledNoticeService(
@@ -65,7 +65,7 @@ class FiledNoticeService(
             NotifyRequested(
                 eventId = id,
                 occurredAt = clock.instant(),
-                firmId = change.firmId,
+                firmId = FiledNoticeKeys.NO_FIRM,
                 actorId = null,
                 eventKey = key,
                 recipientIds = listOf(case.taxpayerId.toString()),

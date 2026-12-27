@@ -523,7 +523,7 @@ firm by a firm grant (AX04); the firm reads it by token exchange as any delegate
 - **Notice after filing** (`JobStatusChangedConsumer` → `FiledNoticeService`): a `work.job.status_changed.v1` to `filed`
   with `caseId` of a firm's client's case of the same firm writes `notify.requested` (key `case.tax_to_pay` or
   `case.refund_due` from the sign of the latest stored result, nothing when nothing is due; recipient her account,
-  refs `caseId`, `recipientAudience` `account`, never an amount) to the outbox, its id derived from the job event's id
+  refs `caseId`, `recipientAudience` `account`, `firmId` the nil id because it is her own notice, never an amount) to the outbox, its id derived from the job event's id
   (`OutboxRepository.addOnce`), so a redelivery writes it once. An event without `caseId` is ignored (tolerant reader).
 
 ## Document requests (N12)

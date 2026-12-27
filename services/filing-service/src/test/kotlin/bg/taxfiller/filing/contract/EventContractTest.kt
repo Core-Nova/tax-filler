@@ -152,6 +152,7 @@ class EventContractTest {
             payload.contains("12.50") shouldBe false
             payload.contains("3.00") shouldBe false
             json.readTree(payload)["recipientAudience"].asText() shouldBe "account"
+            json.readTree(payload)["firmId"].asText() shouldBe "00000000-0000-0000-0000-000000000000"
         }
     }
 

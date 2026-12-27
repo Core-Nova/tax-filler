@@ -220,12 +220,17 @@ async function approvalStep(run: Run, session: Session): Promise<void> {
   await approveReturn(page, v.mode);
 }
 
-/** Her notices (`/portal/notifications`, AF61) hold what the firm did, with axe in both themes. A notice travels by event. */
-async function noticesScreen(run: Run): Promise<void> {
+/**
+ * Her notices (`/portal/notifications`, AF61) hold what the firm did and what follows from the filed return, with axe in
+ * both themes. A notice travels by event through three services.
+ */
+async function noticesScreen(run: Run, kind: 'pay' | 'refund'): Promise<void> {
   const { page } = run;
   await expect(async () => {
     await page.goto('/portal/notifications');
-    await expect(page.getByTestId('notices-list')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('notices-list')).toContainText(WORDS.filedNotice[kind], {
+      timeout: 20_000,
+    });
   }).toPass({ timeout: 90_000 });
   await axe(run, 'notifications', 'notices-list');
 }
@@ -239,7 +244,7 @@ async function filedStep(run: Run, clientId: string, year: number): Promise<void
   await expectFiled(page, nra, want);
   await axe(run, `filed return, ${want.kind}`, 'rs-filed');
   if (want.kind === 'pay') await notePaid(page, v.mode);
-  await noticesScreen(run);
+  await noticesScreen(run, v.child ? 'refund' : 'pay');
 }
 
 /** The whole journey of one variant. */
