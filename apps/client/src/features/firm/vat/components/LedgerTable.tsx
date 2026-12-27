@@ -451,14 +451,19 @@ function EntryCard({
   );
 }
 
-/** The ledger on a phone: a list of cards, drawn as it scrolls. */
+/** The ledger on a phone: a list of cards, drawn as it scrolls; what stands above them scrolls away with them. */
 export function LedgerCards({
   entries,
   columns,
   onOpen,
   onEnd,
+  header,
   footer,
-}: Readonly<Pick<LedgerTableProps, 'entries' | 'columns' | 'onOpen' | 'onEnd' | 'footer'>>) {
+}: Readonly<
+  Pick<LedgerTableProps, 'entries' | 'columns' | 'onOpen' | 'onEnd' | 'footer'> & {
+    header: ReactElement;
+  }
+>) {
   const renderItem = useCallback(
     ({ item }: { item: VatEntry }) => <EntryCard entry={item} columns={columns} onOpen={onOpen} />,
     [columns, onOpen],
@@ -466,7 +471,10 @@ export function LedgerCards({
   return (
     <FlatList
       testID="vat-cards"
+      // a ledger with no entry yet still has to scroll with the keyboard (WCAG 2.1.1)
+      tabIndex={0}
       style={{ flex: 1 }}
+      ListHeaderComponent={header}
       data={entries}
       keyExtractor={idOf}
       renderItem={renderItem}

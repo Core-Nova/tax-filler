@@ -280,8 +280,8 @@ export function LedgerPanel(props: Readonly<LedgerPanelProps>) {
   }, [loadMore]);
   const filtered = isFiltered(filter);
   const foot = <ListFoot list={list} filtered={filtered} ledger={ledger} />;
-  return (
-    <View style={{ flex: 1, gap: space.md }} testID={`vat-ledger-${ledger}`}>
+  const head = (
+    <View style={{ gap: space.md }}>
       <Filters filter={filter} counts={counts} onChange={props.onFilter} />
       <Tools
         panel={props}
@@ -291,12 +291,25 @@ export function LedgerPanel(props: Readonly<LedgerPanelProps>) {
           setAll((now) => !now);
         }}
       />
+    </View>
+  );
+  const cards = list.status !== 'error' && phone;
+  return (
+    <View style={{ flex: 1, gap: space.md }} testID={`vat-ledger-${ledger}`}>
+      {cards ? null : head}
       {editable && !phone ? (
         <BulkBar periodId={view.period.id} ids={selected} onDone={changed} />
       ) : null}
       {list.status === 'error' ? <PartialNote name="vat-ledger" onRetry={reload} /> : null}
-      {list.status !== 'error' && phone ? (
-        <LedgerCards entries={items} columns={columns} onOpen={onOpen} onEnd={end} footer={foot} />
+      {cards ? (
+        <LedgerCards
+          entries={items}
+          columns={columns}
+          onOpen={onOpen}
+          onEnd={end}
+          header={head}
+          footer={foot}
+        />
       ) : null}
       {list.status !== 'error' && !phone ? (
         <LedgerTable

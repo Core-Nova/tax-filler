@@ -119,7 +119,8 @@ async function typeASale(page: Page, desktop: boolean): Promise<void> {
 
 async function addAReadySale(page: Page, w: World, desktop: boolean): Promise<void> {
   await typeASale(page, desktop);
-  const row = page.getByTestId(/^vat-open-/).first();
+  // the client's page stays mounted behind the month, with its box `vat-open-month`
+  const row = page.getByTestId(/^vat-open-(?!month)/).first();
   await expect(row).toBeVisible(LOADED);
   await checkA11y(page, 'firm VAT month: sales ledger');
   if ((await readMonth(w)).sales.counts.ready !== 1) {
