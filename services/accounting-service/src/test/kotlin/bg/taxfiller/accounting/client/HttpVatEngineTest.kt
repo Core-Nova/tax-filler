@@ -98,6 +98,7 @@ class HttpVatEngineTest {
         sent["registrant"]["declarant"]["capacity"].asText() shouldBe "REPRESENTATIVE"
         sent["options"]["carriedCredit"].asText() shouldBe "5.00"
         sent["options"]["alreadyFiled"].asBoolean() shouldBe true
+        nullsIn(sent) shouldBe emptyList()
         result.cells.single().amount shouldBe BigDecimal("100.00")
         result.outcome.outcome shouldBe "payment"
         result.outcome.payable shouldBe BigDecimal("20.00")

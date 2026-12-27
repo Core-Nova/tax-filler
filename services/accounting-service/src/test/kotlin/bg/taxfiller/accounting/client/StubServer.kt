@@ -1,5 +1,6 @@
 package bg.taxfiller.accounting.client
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 
@@ -36,3 +37,17 @@ internal class StubServer {
         const val BAD_REQUEST = 400
     }
 }
+
+/**
+ * The fields of a sent body that are null: always none. The contracts let an optional field be left out, not be null, and
+ * tax-engine refuses such a request (a company without branches could not get its return).
+ */
+internal fun nullsIn(
+    node: JsonNode,
+    path: String = "",
+): List<String> =
+    when {
+        node.isNull -> listOf(path)
+        node.isArray -> node.flatMapIndexed { i, item -> nullsIn(item, "$path[$i]") }
+        else -> node.properties().flatMap { (name, value) -> nullsIn(value, "$path.$name") }
+    }

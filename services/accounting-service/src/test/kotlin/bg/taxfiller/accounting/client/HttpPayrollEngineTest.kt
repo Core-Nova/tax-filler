@@ -48,7 +48,7 @@ class HttpPayrollEngineTest {
     private fun answer(name: String): String =
         requireNotNull(javaClass.getResourceAsStream("/payroll/$name.json")).use { String(it.readAllBytes()) }
 
-    private fun sent(): JsonNode = json.readTree(server.body)
+    private fun sent(): JsonNode = json.readTree(server.body).also { nullsIn(it) shouldBe emptyList() }
 
     private fun outcome(
         operation: String,
