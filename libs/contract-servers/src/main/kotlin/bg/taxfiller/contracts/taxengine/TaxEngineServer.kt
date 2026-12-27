@@ -26,6 +26,26 @@ interface ApprovePackChangeEndpoint {
     ): PackChange
 }
 
+/** `POST /v1/{country}/{year}/payroll/declarations` of tax-engine (`buildPayrollDeclarations`). */
+interface BuildPayrollDeclarationsEndpoint {
+    @PostMapping("/{country}/{year}/payroll/declarations")
+    fun buildPayrollDeclarations(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: PayrollDeclarationsInput,
+    ): PayrollDeclarations
+}
+
+/** `POST /v1/{country}/{year}/vat/returns/files` of tax-engine (`buildVatFiles`). */
+interface BuildVatFilesEndpoint {
+    @PostMapping("/{country}/{year}/vat/returns/files")
+    fun buildVatFiles(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: VatReturnInput,
+    ): VatFiles
+}
+
 /** `POST /v1/{country}/{year}/compute` of tax-engine (`compute`). */
 interface ComputeEndpoint {
     @PostMapping("/{country}/{year}/compute")
@@ -34,6 +54,36 @@ interface ComputeEndpoint {
         @PathVariable("year") year: Int,
         @RequestBody request: CaseInput,
     ): Computation
+}
+
+/** `POST /v1/{country}/{year}/payroll/civil-contracts/compute` of tax-engine (`computeCivilContract`). */
+interface ComputeCivilContractEndpoint {
+    @PostMapping("/{country}/{year}/payroll/civil-contracts/compute")
+    fun computeCivilContract(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: CivilContractInput,
+    ): CivilContractResult
+}
+
+/** `POST /v1/{country}/{year}/payroll/compute` of tax-engine (`computePayroll`). */
+interface ComputePayrollEndpoint {
+    @PostMapping("/{country}/{year}/payroll/compute")
+    fun computePayroll(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: PayrollInput,
+    ): PayrollResult
+}
+
+/** `POST /v1/{country}/{year}/vat/returns/compute` of tax-engine (`computeVatReturn`). */
+interface ComputeVatReturnEndpoint {
+    @PostMapping("/{country}/{year}/vat/returns/compute")
+    fun computeVatReturn(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: VatReturnInput,
+    ): VatReturn
 }
 
 /** `GET /v1/{country}/{year}/documents/fields/{docType}` of tax-engine (`documentFields`). */
@@ -125,6 +175,15 @@ interface GetPaymentEndpoint {
     ): Payment
 }
 
+/** `GET /v1/{country}/{year}/payroll/layout` of tax-engine (`getPayrollLayout`). */
+interface GetPayrollLayoutEndpoint {
+    @GetMapping("/{country}/{year}/payroll/layout")
+    fun getPayrollLayout(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): PayrollLayout
+}
+
 /** `POST /v1/{country}/{year}/obligations` of tax-engine (`getPersonObligations`). */
 interface GetPersonObligationsEndpoint {
     @PostMapping("/{country}/{year}/obligations")
@@ -142,6 +201,15 @@ interface GetRulePackEndpoint {
         @PathVariable("country") country: String,
         @PathVariable("year") year: Int,
     ): RulePack
+}
+
+/** `GET /v1/{country}/{year}/vat/layout` of tax-engine (`getVatLayout`). */
+interface GetVatLayoutEndpoint {
+    @GetMapping("/{country}/{year}/vat/layout")
+    fun getVatLayout(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): VatLayout
 }
 
 /** `POST /v1/{year}/compute` of tax-engine (`legacyCompute`). */
@@ -249,6 +317,16 @@ interface NextStepEndpoint {
     ): InterviewStep
 }
 
+/** `POST /v1/{country}/{year}/vat/postings/propose` of tax-engine (`proposeVatPostings`). */
+interface ProposeVatPostingsEndpoint {
+    @PostMapping("/{country}/{year}/vat/postings/propose")
+    fun proposeVatPostings(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: VatPostingRequest,
+    ): VatPostingProposal
+}
+
 /** `POST /v1/admin/packs/releases` of tax-engine (`publishReleasedPack`). */
 interface PublishReleasedPackEndpoint {
     @PostMapping("/admin/packs/releases")
@@ -265,6 +343,16 @@ interface PublishUploadedPackEndpoint {
     fun publishUploadedPack(
         @RequestBody request: PublishUploadRequest,
     ): PackChange
+}
+
+/** `POST /v1/{country}/{year}/vat/files/read` of tax-engine (`readVatFiles`). */
+interface ReadVatFilesEndpoint {
+    @PostMapping("/{country}/{year}/vat/files/read")
+    fun readVatFiles(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: VatReadRequest,
+    ): VatReadResult
 }
 
 /** `POST /v1/admin/packs/changes/{changeId}/reject` of tax-engine (`rejectPackChange`). */

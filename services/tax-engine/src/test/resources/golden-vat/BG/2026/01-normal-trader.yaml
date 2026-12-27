@@ -1,0 +1,83 @@
+# A normal trader: two invoices, a report of sales, two purchases with credit and one without.
+input:
+  period: '2026-03'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000101',
+        documentDate: '2026-03-05',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Стоки',
+        amounts: { '11': '1000.00', '12': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000102',
+        documentDate: '2026-03-12',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Стоки',
+        amounts: { '11': '250.55', '12': '50.11' },
+      }
+    - {
+        number: 3,
+        documentType: '81',
+        documentNumber: '0000000001',
+        documentDate: '2026-03-31',
+        amounts: { '11': '3333.33', '12': '666.67' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000004501',
+        documentDate: '2026-03-02',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Материали',
+        amounts: { '10': '600.00', '11': '120.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000004502',
+        documentDate: '2026-03-03',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Наем',
+        amounts: { '10': '100.00', '11': '20.00' },
+      }
+    - {
+        number: 3,
+        documentType: '01',
+        documentNumber: '0000004503',
+        documentDate: '2026-03-20',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Представителни',
+        amounts: { '9': '60.00' },
+        expenseKind: representation,
+      }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '4583.88',
+      '20': '916.78',
+      '11': '4583.88',
+      '21': '916.78',
+      '30': '60.00',
+      '31': '700.00',
+      '41': '140.00',
+      '40': '140.00',
+      '50': '776.78',
+      '71': '776.78',
+    }
+  result: { outcome: TO_PAY, payable: '776.78', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 3, POKUPKI.TXT: 3 }

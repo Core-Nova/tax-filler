@@ -1,0 +1,43 @@
+# An exporter asks for the refund under Art. 92(4), cell 82, still in force in 2026.
+input:
+  period: '2026-10'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000601',
+        documentDate: '2026-10-06',
+        partnerId: '999999999999999',
+        partnerName: 'Example Inc',
+        subject: 'Износ на стоки',
+        amounts: { '19': '10000.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000004801',
+        documentDate: '2026-10-01',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Стоки',
+        amounts: { '10': '5000.00', '11': '1000.00' },
+      }
+  options: { enteredCells: { '82': '1000.00' } }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '10000.00',
+      '14': '10000.00',
+      '31': '5000.00',
+      '41': '1000.00',
+      '40': '1000.00',
+      '60': '1000.00',
+      '82': '1000.00',
+    }
+  result: { outcome: TO_REFUND, payable: '0.00', refundRequested: '1000.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 1, POKUPKI.TXT: 1 }

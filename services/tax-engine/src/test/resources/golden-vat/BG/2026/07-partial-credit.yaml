@@ -1,0 +1,78 @@
+# Partial credit with coefficient 0.42 and the annual adjustment: 20.00 + 66.67 x 0.42 (28.00) + 5.55.
+input:
+  period: '2026-12'
+  asOf: '2026-12-31'
+  registrant: { coefficient: '0.42' }
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000501',
+        documentDate: '2026-12-04',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Стоки',
+        amounts: { '11': '1000.00', '12': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000502',
+        documentDate: '2026-12-05',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Освободена доставка',
+        amounts: { '24': '1380.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000004701',
+        documentDate: '2026-12-01',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Общи разходи',
+        amounts: { '12': '333.33', '13': '66.67' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000004702',
+        documentDate: '2026-12-02',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Стоки',
+        amounts: { '10': '100.00', '11': '20.00' },
+      }
+    - {
+        number: 3,
+        documentType: '09',
+        documentNumber: '0000000003',
+        documentDate: '2026-12-31',
+        subject: 'Годишна корекция',
+        amounts: { '14': '5.55' },
+      }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '1000.00',
+      '20': '200.00',
+      '11': '1000.00',
+      '21': '200.00',
+      '19': '1380.00',
+      '31': '100.00',
+      '41': '20.00',
+      '32': '333.33',
+      '42': '66.67',
+      '43': '5.55',
+      '33': '0.42',
+      '40': '53.55',
+      '50': '146.45',
+      '71': '146.45',
+    }
+  result: { outcome: TO_PAY, payable: '146.45', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 2, POKUPKI.TXT: 3 }

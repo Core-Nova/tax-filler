@@ -10,7 +10,9 @@ Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed
 `GET /v1/{country}/{year}/deadlines` (CY05: every pack path names the country; the year-only paths are a deprecated BG alias); see [SKILL.md](SKILL.md#api),
 `holidays.yaml` (TX02: the days off that move a due date), the optional `obligations.yaml` (TX03: what one person files
 and pays, from a short profile, BG/2026 only, behind flag `portal.obligations`), the optional `payment.yaml` (AF60: how the year's tax is paid, served by `GET /v1/{country}/{year}/payment`, BG/2026 only,
-every value `[verify]`), and `templates/`, document-service's scanner templates, CY13:
+every value `[verify]`), the optional `vat*.yaml` (TX10: the VAT return, ledgers and files of a month, BG/2026, see
+[SKILL.md](SKILL.md#vat-of-a-month-tx10)), the optional `payroll*.yaml` (TX11: pay, civil contracts and declarations 1 and 6
+of a month, BG/2026, see [SKILL.md](SKILL.md#payroll-of-a-month-tx11)), and `templates/`, document-service's scanner templates, CY13:
 pack files tax-engine does not read, see [document-service](../document-service/README.md#templates-from-the-rule-packs));
 formats are
 in the [questions contract](../../contracts/questions/README.md) and the

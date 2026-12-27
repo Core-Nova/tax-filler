@@ -1,0 +1,25 @@
+# Registered only for services under Art. 97a: the purchase ledger is left out, its file has one empty record.
+input:
+  period: '2026-11'
+  asOf: '2026-12-31'
+  registrant: { registrationKind: services_eu }
+  sales:
+    - {
+        number: 1,
+        documentType: '09',
+        documentNumber: '0000000001',
+        documentDate: '2026-11-10',
+        partnerId: 'IE0000001A',
+        partnerName: 'Example Ltd',
+        subject: 'Реклама',
+        amounts: { '14': '100.00', '15': '20.00' },
+      }
+  purchases: []
+expected:
+  # every other cell is 0.00
+  cells:
+    { '01': '100.00', '20': '20.00', '12': '100.00', '22': '20.00', '50': '20.00', '71': '20.00' }
+  result: { outcome: TO_PAY, payable: '20.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 1, POKUPKI.TXT: 1 }

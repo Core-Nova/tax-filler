@@ -4073,7 +4073,7 @@ components:
         recurrence: { type: string, enum: [monthly, quarterly, yearly, once, event], description: '`once` and `event` work is started for a client on a date' }
         stepCount: { type: integer }
         documentCount: { type: integer }
-        verify: { type: boolean, description: True while no practising accountant has confirmed the steps, roles and dates }
+        verify: { type: boolean, description: 'True while no practising accountant has confirmed the steps, roles and dates' }
         firmService: { $ref: '#/components/schemas/FirmServiceRef' }
     ServiceCatalogue:
       type: object

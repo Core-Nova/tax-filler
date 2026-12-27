@@ -17,6 +17,9 @@ object Amounts {
 
     private val HUNDRED = BigDecimal(100)
 
+    /** No money: 0.00. */
+    val NONE: BigDecimal = BigDecimal.ZERO.setScale(SCALE)
+
     fun round(value: BigDecimal): BigDecimal = value.setScale(SCALE, RoundingMode.HALF_UP)
 
     /** [percent] of [base], full scale (not rounded). */

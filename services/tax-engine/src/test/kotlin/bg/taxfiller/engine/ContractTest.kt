@@ -68,6 +68,24 @@ class ContractTest {
             "post",
             postJson("/v1/BG/2026/documents/required", """{"answers":{}}"""),
         ).shouldBeEmpty()
+        missingFields("/v1/{country}/{year}/vat/layout", "get", getWithToken("/v1/BG/2026/vat/layout")).shouldBeEmpty()
+        listOf(
+            "vat/returns/compute" to VAT_MONTH,
+            "vat/returns/files" to VAT_MONTH,
+            "vat/postings/propose" to VAT_DOCUMENT,
+        ).forEach { (path, body) ->
+            missingFields("/v1/{country}/{year}/$path", "post", postJson("/v1/BG/2026/$path", body)).shouldBeEmpty()
+        }
+        val empty = """{"files":[{"name":"POKUPKI.TXT","contentBase64":""}]}"""
+        missingFields("/v1/{country}/{year}/vat/files/read", "post", postJson("/v1/BG/2026/vat/files/read", empty)).shouldBeEmpty()
+        missingFields("/v1/{country}/{year}/payroll/layout", "get", getWithToken("/v1/BG/2026/payroll/layout")).shouldBeEmpty()
+        listOf(
+            "payroll/compute" to PAYROLL,
+            "payroll/civil-contracts/compute" to CIVIL,
+            "payroll/declarations" to """{"period":"2026-11","employer":{"identifier":"000000018"},"entries":[]}""",
+        ).forEach { (path, body) ->
+            missingFields("/v1/{country}/{year}/$path", "post", postJson("/v1/BG/2026/$path", body)).shouldBeEmpty()
+        }
         missingFields("/v1/estimate", "post", postJson("/v1/estimate", ESTIMATE, token = false)).shouldBeEmpty()
     }
 
@@ -169,6 +187,16 @@ class ContractTest {
                 "details":{"children.count":"1"}}"""
         private const val ESTIMATE =
             """{"taxYear":2026,"employmentTaxable":"18000.00","employmentTaxWithheld":"1800.00","children":1}"""
+
+        private const val VAT_MONTH =
+            """{"period":"2026-03","registrant":{"vatNumber":"BG000000032","name":"X","declarant":{"name":"Y"}},"sales":[],"purchases":[]}"""
+        private const val PAYROLL =
+            """{"period":"2026-11","contract":{"insuredKind":"01","birthGroup":"AFTER_1959"},"basicPay":"1500.00"}"""
+        private const val CIVIL =
+            """{"period":"2026-11","kind":"307","amount":"1000.00","birthGroup":"AFTER_1959"}"""
+        private const val VAT_DOCUMENT =
+            """{"kind":"INVOICE","side":"SELLER","documentNumber":"0000000001","documentDate":"2026-03-05","partner":{"country":"BG"},
+                "lines":[{"rate":"20","base":"100.00","vat":"20.00"}]}"""
 
         /** The contract file, found by walking up from the working directory (the module folder under Gradle). */
         private fun contractFile(): Path =

@@ -1,0 +1,70 @@
+# Sales at 20% and 9% on one invoice, an exempt one and one placed abroad; open credit of 40.00 from before.
+input:
+  period: '2026-04'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000110',
+        documentDate: '2026-04-02',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Нощувки и паркинг',
+        amounts: { '11': '500.00', '12': '100.00', '17': '300.00', '18': '27.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000111',
+        documentDate: '2026-04-03',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Наем на жилище',
+        amounts: { '24': '400.00' },
+      }
+    - {
+        number: 3,
+        documentType: '01',
+        documentNumber: '0000000112',
+        documentDate: '2026-04-04',
+        partnerId: '999999999999999',
+        partnerName: 'Example Ltd',
+        subject: 'Услуга',
+        amounts: { '23': '150.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000004510',
+        documentDate: '2026-04-01',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Материали',
+        amounts: { '10': '100.00', '11': '20.00' },
+      }
+  options: { carriedCredit: '40.00' }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '800.00',
+      '20': '127.00',
+      '11': '500.00',
+      '21': '100.00',
+      '13': '300.00',
+      '24': '27.00',
+      '18': '150.00',
+      '19': '400.00',
+      '31': '100.00',
+      '41': '20.00',
+      '40': '20.00',
+      '50': '107.00',
+      '70': '40.00',
+      '71': '67.00',
+    }
+  result: { outcome: TO_PAY, payable: '67.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 3, POKUPKI.TXT: 1 }

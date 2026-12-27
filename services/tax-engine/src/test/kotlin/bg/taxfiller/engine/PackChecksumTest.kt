@@ -61,6 +61,13 @@ class PackChecksumTest {
                 "parameters.yaml",
                 // AF60: the payment details
                 "payment.yaml",
+                // TX11: payroll of a month
+                "payroll-calendar.yaml",
+                "payroll-codes.yaml",
+                "payroll-declarations.yaml",
+                "payroll-findings.yaml",
+                "payroll-tables.yaml",
+                "payroll.yaml",
                 "questions.yaml",
                 // CY13: the scanner templates are pack files in a subfolder
                 "templates/bank_statement/standard.yaml",
@@ -72,6 +79,13 @@ class PackChecksumTest {
                 "templates/sb_45_1/stacked_table.yaml",
                 "templates/sb_45_5/standard.yaml",
                 "templates/smetka_izplateni_sumi/standard.yaml",
+                // TX10: VAT of a month
+                "vat-files.yaml",
+                "vat-findings.yaml",
+                "vat-ledgers.yaml",
+                "vat-postings.yaml",
+                "vat-return.yaml",
+                "vat.yaml",
             ).map { name ->
                 name to
                     checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/$name")) { "missing $name" }

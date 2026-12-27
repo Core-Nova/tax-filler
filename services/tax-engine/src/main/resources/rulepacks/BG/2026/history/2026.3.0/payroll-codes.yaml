@@ -1,0 +1,111 @@
+# Codes of payroll (TX11): kinds of insured, pay items, absences, deductions and the texts of the calculation lines.
+# Source: skills/tax-law/bg/payroll-and-insurance/SKILL.md, sections 1.5, 1.6, 2.3, 3, 4.2 and 4.3.
+schemaVersion: 1
+# insuredKinds  field 12 of declaration 1. group: which contribution rates apply; left out: this pack does not compute that kind.
+#               floor: fields 12.1 to 12.3 are filled (МОД); zeroHours: positions 3 and 4 of field 16 are 0; noWorkedHours: 16.7 and 16.8 empty;
+#               taxed: field 31 may be filled; net: field 34 is filled; category: the labour category the code stands for.
+insuredKinds:
+  - { code: '01', name: { bg: 'Работник или служител при един работодател', en: 'Employee with one employer' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+  - { code: '02', name: { bg: 'Първа категория труд', en: 'First labour category' }, group: EMPLOYEE, floor: true, taxed: true, net: true, category: 1 }
+  - { code: '03', name: { bg: 'Втора категория труд', en: 'Second labour category' }, group: EMPLOYEE, floor: true, taxed: true, net: true, category: 2 }
+  - { code: '04', name: { bg: 'Допълнителен трудов договор', en: 'Additional employment contract' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+  - { code: '05', name: { bg: 'Държавен служител', en: 'Civil servant' }, group: STATE, taxed: true, net: true }
+  - { code: '06', name: { bg: 'Военнослужещи, МВР и подобни', en: 'Military, interior ministry and similar' }, taxed: true, net: true }
+  - { code: '08', name: { bg: 'Учителски стаж', en: 'Teaching service' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+  - { code: '09', name: { bg: 'Член-кооператор без трудов договор', en: 'Cooperative member without an employment contract' }, zeroHours: true, noWorkedHours: true, taxed: true, net: true }
+  - { code: '10', name: { bg: 'Управител, прокурист, член на управителен орган, ликвидатор', en: 'Manager, procurator, board member, liquidator' }, group: EMPLOYEE, floor: true, zeroHours: true, noWorkedHours: true, taxed: true, net: true }
+  - { code: '12', name: { bg: 'Самоосигуряващо се лице', en: 'Self-insured person' }, zeroHours: true, noWorkedHours: true, taxed: true }
+  - { code: '13', name: { bg: 'Земеделски стопанин или тютюнопроизводител', en: 'Registered farmer or tobacco grower' }, zeroHours: true, noWorkedHours: true }
+  - { code: '14', name: { bg: 'Работа без трудово правоотношение', en: 'Work without an employment contract' }, group: CIVIL, zeroHours: true, noWorkedHours: true, taxed: true }
+  - { code: '15', name: { bg: 'Обезщетение за безработица', en: 'Unemployment benefit' }, zeroHours: true, noWorkedHours: true }
+  - { code: '16', name: { bg: 'Сумирано работно време за повече от месец', en: 'Averaged working time over more than one month' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+  - { code: '17', name: { bg: 'Служители на разузнаването', en: 'Intelligence services staff' }, taxed: true, net: true }
+  - { code: '18', name: { bg: 'Незаконно уволнение, времето се зачита за стаж', en: 'Unlawful dismissal, time counted as service' }, floor: true, noWorkedHours: true, taxed: true }
+  - { code: '19', name: { bg: 'Лица по чл. 9, ал. 3, т. 3 КСО', en: 'Persons under чл. 9, ал. 3, т. 3 КСО' }, floor: true, noWorkedHours: true }
+  - { code: '20', name: { bg: 'Трудоустроен без подходяща работа', en: 'Reassigned for health reasons, no suitable work given' }, floor: true, noWorkedHours: true, taxed: true }
+  - { code: '22', name: { bg: 'Самоосигуряващо се лице с годишна декларация', en: 'Self-insured with one declaration a year' }, zeroHours: true, noWorkedHours: true }
+  - { code: '24', name: { bg: 'Съдебна власт', en: 'Judiciary' }, group: STATE, taxed: true, net: true }
+  - { code: '25', name: { bg: 'Програма за заетост без осигуряване за безработица', en: 'Employment programme without unemployment insurance' }, floor: true, taxed: true, net: true }
+  - { code: '26', name: { bg: 'Лице с увреждане в специализирано предприятие', en: 'Person with a disability in a specialised enterprise' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+  - { code: '27', name: { bg: 'Обезщетение за оставане без работа', en: 'Compensation for being without work' }, noWorkedHours: true, taxed: true }
+  - { code: '28', name: { bg: 'Само здравно осигуряване', en: 'Health insurance only' }, noWorkedHours: true }
+  - { code: '29', name: { bg: 'Други, само по указание на НАП', en: 'Others, only on instruction of the NRA' }, net: true }
+  - { code: '41', name: { bg: 'Събиране на диворастящи гъби и плодове', en: 'Picking wild mushrooms and fruit' }, zeroHours: true, noWorkedHours: true }
+  - { code: '42', name: { bg: 'Ученик в дуално обучение', en: 'Pupil in dual education' }, floor: true, taxed: true, net: true }
+  - { code: '71', name: { bg: 'Член на избирателна комисия', en: 'Member of an election commission' }, zeroHours: true, noWorkedHours: true, taxed: true, net: true }
+  - { code: '72', name: { bg: 'Програма за подкрепа на майчинството', en: 'Maternity support programme' }, floor: true, taxed: true, net: true }
+  - { code: '82', name: { bg: 'Изборна длъжност или духовно лице', en: 'Elected post or clergy' }, floor: true, zeroHours: true, noWorkedHours: true, taxed: true, net: true }
+  - { code: '83', name: { bg: 'Служители на военното и държавното разузнаване', en: 'Military and state intelligence staff' }, taxed: true, net: true }
+  - { code: '86', name: { bg: 'Служител на международна организация, осигурен за своя сметка', en: 'Staff of an international organisation insured at own cost' }, zeroHours: true, noWorkedHours: true }
+  - { code: '87', name: { bg: 'Изпратен в чужбина от български посредник', en: 'Sent abroad by a Bulgarian intermediary' }, zeroHours: true, noWorkedHours: true }
+  - { code: '88', name: { bg: 'Обезщетение по чл. 230, ал. 1 от Закона за отбраната', en: 'Compensation under чл. 230, ал. 1 of the Defence Act' }, zeroHours: true, noWorkedHours: true }
+  - { code: '89', name: { bg: 'Съпруг по чл. 231, ал. 1 от Закона за отбраната', en: 'Spouse under чл. 231, ал. 1 of the Defence Act' }, zeroHours: true, noWorkedHours: true }
+  - { code: '90', name: { bg: 'Само доход с данък по чл. 42, без осигуряване', en: 'Only income with tax under чл. 42, no insurance' }, noWorkedHours: true, taxed: true }
+  - { code: '91', name: { bg: 'Лица по чл. 4, ал. 7 КСО', en: 'Persons under чл. 4, ал. 7 КСО' }, zeroHours: true, noWorkedHours: true }
+  - { code: '92', name: { bg: 'Морски лица', en: 'Seafarers' }, zeroHours: true, noWorkedHours: true, taxed: true }
+  - { code: '94', name: { bg: 'Чуждо законодателство по договор, с вноски тук, или обратното', en: 'Foreign law by treaty with contributions due here, or the reverse' }, taxed: true, net: true }
+  - { code: '95', name: { bg: 'Балетни артисти', en: 'Ballet dancers' }, floor: true, taxed: true, net: true }
+  - { code: '96', name: { bg: 'Съпруг по чл. 4, ал. 9 КСО', en: 'Spouse under чл. 4, ал. 9 КСО' }, zeroHours: true, noWorkedHours: true }
+  - { code: '97', name: { bg: 'Краткотрайна сезонна работа', en: 'Seasonal day labour' }, floor: true, taxed: true }
+  - { code: '99', name: { bg: 'Командирован в чужбина с българско осигуряване', en: 'Posted abroad with Bulgarian insurance' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
+# payItems   amounts of the month besides basic pay, seniority, leave and sick pay. insurable and taxable are independent;
+#            paid: false is a benefit in kind (it costs the employer, the person gets no money).
+payItems:
+  - { kind: PERMANENT_SUPPLEMENT, name: { bg: 'Постоянно допълнително възнаграждение', en: 'Permanent supplement' }, insurable: true, taxable: true, paid: true, legalRef: 'НСОРЗ чл. 15' }
+  - { kind: OVERTIME, name: { bg: 'Извънреден труд', en: 'Overtime' }, insurable: true, taxable: true, paid: true, legalRef: 'КТ чл. 262' }
+  - { kind: NIGHT_WORK, name: { bg: 'Нощен труд', en: 'Night work' }, insurable: true, taxable: true, paid: true, legalRef: 'НСОРЗ чл. 8' }
+  - { kind: HOLIDAY_WORK, name: { bg: 'Труд на официален празник', en: 'Work on a public holiday' }, insurable: true, taxable: true, paid: true, legalRef: 'КТ чл. 264' }
+  - { kind: ON_CALL, name: { bg: 'Разположение', en: 'On call' }, insurable: true, taxable: true, paid: true, legalRef: 'НСОРЗ чл. 10' }
+  - { kind: BONUS, name: { bg: 'Премия или друго възнаграждение', en: 'Bonus or other pay' }, insurable: true, taxable: true, paid: true }
+  - { kind: SOCIAL_EXPENSE_CASH, name: { bg: 'Социални разходи в пари', en: 'Social expenses in cash' }, insurable: true, taxable: true, paid: true, legalRef: 'КСО чл. 6, ал. 12' }
+  - { kind: SOCIAL_EXPENSE_IN_KIND, name: { bg: 'Социални разходи в натура', en: 'Social expenses in kind' }, insurable: true, taxable: false, paid: false, legalRef: 'КСО чл. 6, ал. 12', verify: true }
+  - { kind: TRAVEL_ALLOWANCE, name: { bg: 'Командировъчни до необлагаемия размер', en: 'Travel allowance within the tax-free amount' }, insurable: false, taxable: false, paid: true, legalRef: 'ЗДДФЛ чл. 24, ал. 2' }
+  - { kind: COMPENSATION_NOTICE, name: { bg: 'Обезщетение за неспазено предизвестие', en: 'Compensation for notice not given' }, insurable: false, taxable: true, paid: true, legalRef: 'КТ чл. 220 и 221' }
+  - { kind: COMPENSATION_LEAVE, name: { bg: 'Обезщетение за неизползван отпуск', en: 'Compensation for unused leave' }, insurable: false, taxable: true, paid: true, legalRef: 'КТ чл. 224' }
+  - { kind: COMPENSATION_UNLAWFUL, name: { bg: 'Обезщетение при незаконно уволнение', en: 'Compensation for unlawful dismissal' }, insurable: false, taxable: true, paid: true, legalRef: 'КТ чл. 225' }
+  - { kind: COMPENSATION_HEALTH_RETIREMENT, name: { bg: 'Обезщетение при болест или пенсиониране', en: 'Compensation for illness or retirement' }, insurable: false, taxable: false, paid: true, legalRef: 'КТ чл. 222, ал. 2 и 3' }
+# absences   working days of the month not worked. field: where declaration 1 counts them; pay: LEAVE (average daily pay) or
+#            EMPLOYER_SICK (70 %); health: who owes health insurance without pay, and on which base.
+absences:
+  - { kind: PAID_LEAVE, name: { bg: 'Платен отпуск', en: 'Paid leave' }, field: '16.1', pay: LEAVE, legalRef: 'КТ чл. 155 до 157 и 177' }
+  - { kind: EMPLOYER_SICK, name: { bg: 'Болнични, платени от работодателя', en: 'Sick days paid by the employer' }, field: '16.A', pay: EMPLOYER_SICK, legalRef: 'КСО чл. 40, ал. 5' }
+  - { kind: SICK_BENEFIT, name: { bg: 'Болнични, платени от НОИ', en: 'Sick days paid by the social security institute' }, field: '16.2', health: BENEFIT, legalRef: 'КСО чл. 40 и 41' }
+  - { kind: MATERNITY, name: { bg: 'Бременност, раждане и осиновяване', en: 'Pregnancy, birth and adoption' }, field: '16.2', health: BENEFIT, legalRef: 'КТ чл. 163' }
+  - { kind: CHILD_CARE, name: { bg: 'Отглеждане на дете до 2 години', en: 'Child care to the age of 2' }, field: '16.3', health: BENEFIT, legalRef: 'КТ чл. 164' }
+  - { kind: PARENTAL_UNPAID, name: { bg: 'Отглеждане на дете до 8 години, неплатен', en: 'Unpaid parental leave to the age of 8' }, field: '16.3', health: UNPAID_EMPLOYER, legalRef: 'КТ чл. 167а' }
+  - { kind: UNPAID_SICK, name: { bg: 'Временна неработоспособност без обезщетение', en: 'Sick leave without a benefit' }, field: '16.4' }
+  - { kind: UNPAID_REQUESTED, name: { bg: 'Неплатен отпуск по желание на работника', en: 'Unpaid leave at the request of the worker' }, field: '16.5', health: UNPAID_EMPLOYEE, legalRef: 'КТ чл. 160' }
+  - { kind: UNPAID_BY_EMPLOYER, name: { bg: 'Неплатен отпуск поради производствена необходимост или престой', en: 'Unpaid leave for production needs or a stoppage' }, field: '16.5', health: UNPAID_EMPLOYER, legalRef: 'ЗЗО чл. 40, ал. 1, т. 1' }
+  - { kind: UNPAID_NOT_SERVICE, name: { bg: 'Неплатен отпуск над 30 дни в годината', en: 'Unpaid leave above 30 days in the year' }, health: UNPAID_EMPLOYEE, legalRef: 'КТ чл. 160, ал. 3' }
+  - { kind: UNEXCUSED, name: { bg: 'Неявяване без уважителна причина', en: 'Absence without a valid reason' } }
+# deductions   from the net pay. consent: not in the list of КТ чл. 272, ал. 1, so the worker must agree. relief: the group of ЗДДФЛ
+#              чл. 19, ал. 2 whose share of the tax base is free of tax. garnishment: a limit of the ГПК applies.
+deductions:
+  - { kind: ADVANCE, name: { bg: 'Аванс', en: 'Advance payment' }, legalRef: 'КТ чл. 272, ал. 1, т. 1' }
+  - { kind: OVERPAID, name: { bg: 'Надвзети суми поради техническа грешка', en: 'Amounts overpaid through a technical error' }, legalRef: 'КТ чл. 272, ал. 1, т. 2' }
+  - { kind: GARNISHMENT, name: { bg: 'Запор', en: 'Garnishment' }, legalRef: 'КТ чл. 272, ал. 1, т. 5', garnishment: true }
+  - { kind: LIABILITY, name: { bg: 'Имуществена отговорност по чл. 210, ал. 4 КТ', en: 'Liability under чл. 210, ал. 4 КТ' }, legalRef: 'КТ чл. 272, ал. 1, т. 6' }
+  - { kind: VOLUNTARY_PENSION, name: { bg: 'Лични вноски за допълнително доброволно осигуряване', en: 'Own contributions to voluntary pension insurance' }, legalRef: 'ЗДДФЛ чл. 19, ал. 2', consent: true, relief: PENSION }
+  - { kind: VOLUNTARY_HEALTH_LIFE, name: { bg: 'Лични вноски за доброволно здравно осигуряване и застраховка „Живот“', en: 'Own contributions to voluntary health and life insurance' }, legalRef: 'ЗДДФЛ чл. 19, ал. 2', consent: true, relief: HEALTH_LIFE }
+  - { kind: OTHER_AGREED, name: { bg: 'Друга удръжка със съгласие', en: 'Another agreed deduction' }, legalRef: 'КТ чл. 272, ал. 1', consent: true }
+# civilKinds   statutory expenses of work without an employment contract, by the income code of the yearly return (ЗДДФЛ чл. 29).
+civilKinds:
+  - { code: '307', name: { bg: 'Възнаграждение по извънтрудово правоотношение', en: 'Pay under a civil contract' }, expensePercent: '25', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 3' }
+  - { code: '306', name: { bg: 'Свободна професия', en: 'Liberal profession' }, expensePercent: '25', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 3' }
+  - { code: '3061', name: { bg: 'Адвокат или нотариус', en: 'Lawyer or notary' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '304', name: { bg: 'Авторско или лицензионно възнаграждение', en: 'Royalties and licence fees' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+  - { code: '305', name: { bg: 'Занаят без патентен данък', en: 'Craft without patent tax' }, expensePercent: '40', legalRef: 'ЗДДФЛ чл. 29, ал. 1, т. 2' }
+# lines   name and explanation of each computed line
+lines:
+  - { kind: BASIC, name: { bg: 'Основно възнаграждение за отработеното време', en: 'Basic pay for the time worked' }, explanation: { bg: 'Договореното месечно възнаграждение, умножено по отработените дни и разделено на работните дни в месеца.', en: 'The agreed monthly pay times the days worked, divided by the working days of the month.' }, legalRef: 'КТ чл. 247' }
+  - { kind: SENIORITY, name: { bg: 'Допълнително възнаграждение за стаж и опит', en: 'Seniority supplement' }, explanation: { bg: 'Процент от основното възнаграждение за всяка пълна година стаж.', en: 'A percentage of the basic pay for each full year of service.' }, legalRef: 'НСОРЗ чл. 12' }
+  - { kind: SOCIAL, name: { bg: 'Държавно обществено осигуряване (ДОО)', en: 'State social insurance' }, explanation: { bg: 'Осигурителният доход по сбора от процентите за фондовете на ДОО, без трудова злополука.', en: 'The insurable income times the sum of the rates of the state funds, without the accident fund.' }, legalRef: 'КСО чл. 6' }
+  - { kind: ACCIDENT, name: { bg: 'Трудова злополука и професионална болест (ТЗПБ)', en: 'Accident at work and occupational disease' }, explanation: { bg: 'Осигурителният доход по процента за основната дейност на работодателя.', en: 'The insurable income times the rate for the main activity of the employer.' }, legalRef: 'КСО чл. 6; ЗБДОО, приложение № 2' }
+  - { kind: TEACHERS, name: { bg: 'Учителски пенсионен фонд', en: 'Teachers pension fund' }, explanation: { bg: 'Осигурителният доход по процента за учителския фонд.', en: 'The insurable income times the rate of the teachers fund.' }, legalRef: 'КСО чл. 6' }
+  - { kind: UNIVERSAL, name: { bg: 'Универсален пенсионен фонд (УПФ)', en: 'Universal pension fund' }, explanation: { bg: 'Дължи се за родените след 31 декември 1959 г.', en: 'Due for people born after 31 December 1959.' }, legalRef: 'КСО чл. 157' }
+  - { kind: PROFESSIONAL, name: { bg: 'Професионален пенсионен фонд (ППФ)', en: 'Professional pension fund' }, explanation: { bg: 'Дължи се от работодателя за първа и втора категория труд.', en: 'Due from the employer for the first and second labour category.' }, legalRef: 'КСО чл. 157' }
+  - { kind: HEALTH, name: { bg: 'Здравно осигуряване', en: 'Health insurance' }, explanation: { bg: 'Осигурителният доход по процента за здравно осигуряване.', en: 'The insurable income times the health insurance rate.' }, legalRef: 'ЗЗО чл. 40' }
+  - { kind: HEALTH_BENEFIT, name: { bg: 'Здравно осигуряване при болнични, майчинство и отглеждане на дете', en: 'Health insurance during sickness, maternity and child care' }, explanation: { bg: 'Минималният доход за самоосигуряващи се за тези дни, по вноската на работодателя.', en: 'The minimum income of the self-insured for these days, times the rate of the employer.' }, legalRef: 'ЗЗО чл. 40, ал. 1, т. 5' }
+  - { kind: HEALTH_UNPAID, name: { bg: 'Здравно осигуряване при неплатен отпуск', en: 'Health insurance during unpaid leave' }, explanation: { bg: 'Половината от минималния доход за самоосигуряващи се за тези дни, по пълната вноска.', en: 'Half of the minimum income of the self-insured for these days, times the full rate.' }, legalRef: 'ЗЗО чл. 40, ал. 1, т. 1' }
+  - { kind: TAX, name: { bg: 'Данък върху доходите', en: 'Income tax' }, explanation: { bg: 'Облагаемият доход минус личните вноски и облекченията, по 10 на сто.', en: 'The taxable income less the personal contributions and reliefs, times 10 percent.' }, legalRef: 'ЗДДФЛ чл. 42' }
+  - { kind: CIVIL_TAX, name: { bg: 'Авансов данък', en: 'Advance tax' }, explanation: { bg: 'Доходът минус нормативно признатите разходи и личните вноски, по 10 на сто.', en: 'The income less the statutory expenses and the personal contributions, times 10 percent.' }, legalRef: 'ЗДДФЛ чл. 43' }

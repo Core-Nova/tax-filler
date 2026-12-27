@@ -1,5 +1,7 @@
 package bg.taxfiller.engine.rules
 
+import bg.taxfiller.engine.rules.payroll.PayrollPack
+import bg.taxfiller.engine.rules.vat.VatPack
 import bg.taxfiller.jurisdiction.CountryCode
 import bg.taxfiller.jurisdiction.JurisdictionErrorCodes
 import bg.taxfiller.jurisdiction.JurisdictionKey
@@ -32,6 +34,8 @@ class RulePacks {
     private val holidayCalendars = ConcurrentHashMap<JurisdictionKey, HolidayCalendar>()
     private val obligationPacks = ConcurrentHashMap<JurisdictionKey, ObligationPack>()
     private val paymentPacks = ConcurrentHashMap<JurisdictionKey, PaymentPack>()
+    private val vatPacks = ConcurrentHashMap<JurisdictionKey, VatPack>()
+    private val payrollPacks = ConcurrentHashMap<JurisdictionKey, PayrollPack>()
 
     /** The countries that have at least one pack on the classpath, read once. */
     private val countries: Set<CountryCode> by lazy { keys().map { it.country }.toSet() }
@@ -158,6 +162,34 @@ class RulePacks {
     }
 
     /**
+     * The VAT rules of a year (`vat*.yaml`, TX10). A year without a pack is 404 `tax_year_not_supported`; a pack without
+     * the files is 404 `vat_not_defined`.
+     */
+    fun vat(key: JurisdictionKey): VatPack {
+        pack(key)
+        if (!VatPack.exists(key)) throw NotFoundException("vat_not_defined")
+        return vatPacks.computeIfAbsent(key) {
+            VatPack.load(it).also { v ->
+                require(v.main.currency == pack(it).currency) { "vat.yaml of $it says currency ${v.main.currency}" }
+            }
+        }
+    }
+
+    /**
+     * The payroll rules of a year (`payroll*.yaml`, TX11). A year without a pack is 404 `tax_year_not_supported`; a pack
+     * without the files is 404 `payroll_not_defined`.
+     */
+    fun payroll(key: JurisdictionKey): PayrollPack {
+        pack(key)
+        if (!PayrollPack.exists(key)) throw NotFoundException("payroll_not_defined")
+        return payrollPacks.computeIfAbsent(key) {
+            PayrollPack.load(it).also { p ->
+                require(p.main.currency == pack(it).currency) { "payroll.yaml of $it says currency ${p.main.currency}" }
+            }
+        }
+    }
+
+    /**
      * The carry-over map of a year (`carryover.yaml`, CY08): which answers of the year before may prefill this year's.
      * A year without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `carryover_not_defined`.
      */
@@ -206,6 +238,8 @@ class RulePacks {
         if (CarryOverMap.exists(key)) carryOver(key)
         if (PaymentPack.exists(key)) PackLanguages.require("${PaymentPack.FILE} of $key", languages, payment(key).texts())
         if (ObligationPack.exists(key)) PackLanguages.require("${ObligationPack.FILE} of $key", languages, obligations(key).texts())
+        if (VatPack.exists(key)) PackLanguages.require("${VatPack.FILE} of $key", languages, vat(key).texts())
+        if (PayrollPack.exists(key)) PackLanguages.require("${PayrollPack.FILE} of $key", languages, payroll(key).texts())
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }

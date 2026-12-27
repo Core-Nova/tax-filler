@@ -213,6 +213,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{country}/{year}/vat/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ledger columns, document types, operation kinds and return cells of the year, for the screens (TX10)
+         * @description The names and codes of the pack's `vat*.yaml`: everything a screen needs to draw the ledgers and the return without
+         *     knowing a column or a code. 404 `vat_not_defined` for a pack without VAT rules.
+         */
+        get: operations["getVatLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/vat/returns/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The VAT return and VIES declaration of one month, computed from the ledgers (TX10)
+         * @description Stateless: the caller sends the whole month (registrant, both ledgers) and gets every cell of the return with its
+         *     explanation, the VIES lines, the result and the findings. Nothing is stored or logged. A month with blocking findings is
+         *     still computed (200, `blocked: true`), so a screen can show both. The total columns of a sales row (9 and 10)
+         *     may be left out: they are then the sums of the row; when sent they are checked (`row.sales_sums`).
+         *     400 `vat_period_invalid` (not `YYYY-MM`), `vat_period_outside_year` (another year than the path's);
+         *     413 `vat_input_too_large`; 404 `vat_not_defined`.
+         */
+        post: operations["computeVatReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/vat/returns/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The files of one month as the tax authority takes them (TX10)
+         * @description Same input as `vat/returns/compute`. Returns `DEKLAR.TXT`, `PRODAGBI.TXT` and `POKUPKI.TXT`, and `VIES.TXT` when
+         *     the month needs a VIES declaration: cp-1251, fixed width, CR LF after every record. A ledger without rows is a file of
+         *     0 bytes. Refused with 422 `vat_return_blocked` and the `findings` when a blocking finding exists; other findings come
+         *     with the files. The engine signs and files nothing.
+         */
+        post: operations["buildVatFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/vat/files/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the four files made by any program into ledger rows (TX10)
+         * @description Takes any of `DEKLAR.TXT`, `PRODAGBI.TXT`, `POKUPKI.TXT` and `VIES.TXT` of one month and returns the rows in the shape
+         *     `vat/returns/compute` takes, the cells as declared, and findings (record length, characters, codes, sums, one period and
+         *     one VAT number for the package). The path's year picks the layout; a file of an earlier year is read too, and
+         *     `currency` says what its amounts are in. Nothing is stored or logged. 400 `vat_file_unknown` (another file name),
+         *     `vat_file_unreadable` (not base64); 413 `vat_input_too_large`.
+         */
+        post: operations["readVatFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/vat/postings/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The ledger rows one confirmed document asks for (TX10)
+         * @description A proposal, never a decision: from the document's type, our side, the partner's country, the rate lines and the
+         *     reason for no VAT to the row or rows of the ledgers, each with the reason. `needsPerson` is true wherever the
+         *     treatment is unsure or a fact is missing (`personReasons` say which). A reverse-charge purchase gives a row in both
+         *     ledgers of type 09 and `protocolRequired`. No match gives no rows and `needsPerson`.
+         */
+        post: operations["proposeVatPostings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/payroll/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Amounts, rates, tables, codes, calendar and checks of the year, for the screens (TX11)
+         * @description The content of the pack's `payroll*.yaml`: everything a screen needs to offer codes and explain a payslip. The year has two
+         *     halves in 2026, so amounts and tables are keyed by their first month. 404 `payroll_not_defined` for a pack without payroll.
+         */
+        get: operations["getPayrollLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/payroll/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From gross to net for one person, one contract and one month (TX11)
+         * @description Stateless; the request needs no name or identifier. Contributions are rounded per person, per kind and per payer, half up to
+         *     the cent. A month with blocking findings is still computed (200, `blocked: true`). What the pack has no value for is a
+         *     finding (`payroll.floor_missing`, `payroll.accident_missing`, `payroll.kind_not_supported`) and is never guessed.
+         *     400 `payroll_period_invalid`, `payroll_period_outside_year`, `payroll_code_unknown` (names the field),
+         *     `payroll_value_invalid`; 404 `payroll_not_defined`.
+         */
+        post: operations["computePayroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/payroll/civil-contracts/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Expenses, contributions and advance tax of a payment without an employment contract (TX11)
+         * @description Stateless. No advance tax is withheld in the fourth quarter unless the person asked for it (`withholdInFourthQuarter`).
+         *     400 codes as for `payroll/compute`.
+         */
+        post: operations["computeCivilContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/payroll/declarations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declarations 1 and 6 of an employer for one month, as data, with their checks (TX11)
+         * @description Builds the rows of declaration 1 and the sums of declaration 6 from the same facts as `payroll/compute`, or checks those of
+         *     another program (`row`, `declaration6`). **No file for the tax authority is made**: the specification of its format is not in
+         *     the product, so `fileAvailable` is always false and `fileNote` says so. Stateless; names and identifiers are never logged.
+         *     400 as for `payroll/compute`, and `payroll_entry_invalid` (a reference twice, not exactly one of `payroll` and `civil`, another
+         *     month); 413 `payroll_input_too_large` (more than 5 000 entries).
+         */
+        post: operations["buildPayrollDeclarations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/{country}/{year}/payment": {
         parameters: {
             query?: never;
@@ -1031,7 +1237,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error. */
+            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -2013,6 +2219,1103 @@ export interface components {
             legalRef: string;
             verify: boolean;
         };
+        /**
+         * @description Amounts by printed ledger column (`"11": "100.00"`), decimal strings with at most 2 places, in the pack's currency.
+         *     A column left out is 0.00. The columns of each ledger are in `vat/layout`.
+         * @example {
+         *       "11": "100.00",
+         *       "12": "20.00"
+         *     }
+         */
+        VatAmounts: {
+            [key: string]: string;
+        };
+        /** @description One row of the sales or the purchase ledger; names and identifiers can be personal data and are never logged */
+        VatLedgerRow: {
+            /** @description Serial number in the ledger, from 1, step 1, over all branches; 0 in a proposal (not placed yet) */
+            number: number;
+            /** @description The caller's own id of the row, returned as `rowRef` in the findings; not written to the files */
+            ref?: string | null;
+            /** @description Null or 0 is the head office */
+            branch?: number | null;
+            /**
+             * @description Two-digit code of `vat/layout` `documentTypes`
+             * @example 01
+             */
+            documentType: string;
+            documentNumber: string;
+            /** Format: date */
+            documentDate: string | null;
+            /** @description VAT number when registered for VAT, else the identifier */
+            partnerId?: string | null;
+            partnerName?: string | null;
+            /** @description What was supplied or bought */
+            subject?: string | null;
+            /** @description Code of column 8а (`vat/layout` `operationKinds`) */
+            operationKind?: string | null;
+            amounts: components["schemas"]["VatAmounts"];
+            /**
+             * Format: date
+             * @description Only for the check of the issue time; not in the files
+             */
+            taxEventDate?: string | null;
+            /** @description Code of `vat/layout` `expenseKinds`, only for the check of the credit; not in the files */
+            expenseKind?: string | null;
+        };
+        /** @description The person who files (personal data, never logged); needed for VIES and for field 00-04 */
+        VatDeclarant: {
+            name: string;
+            /** @description Personal or service number */
+            identifier?: string | null;
+            /** @enum {string|null} */
+            capacity?: "AUTHORISED" | "REPRESENTATIVE" | null;
+            town?: string | null;
+            postCode?: string | null;
+            address?: string | null;
+        };
+        VatBranch: {
+            number: number;
+            name?: string | null;
+        };
+        /** @description The registered person the month is for */
+        VatRegistrant: {
+            /** @example BG000000000 */
+            vatNumber: string;
+            /** @description Company number */
+            identifier?: string | null;
+            name: string;
+            /** @description Needed for VIES */
+            address?: string | null;
+            declarant?: components["schemas"]["VatDeclarant"] | null;
+            /** @description Known branches; when given, a row of another branch is a finding */
+            branches?: components["schemas"]["VatBranch"][];
+            /** @description Partial credit coefficient of the year, 0.00 to 1.00 (cell 33); null when there is no partial credit */
+            coefficient?: string | null;
+            /** @description Code of `vat/layout` `registrationKinds`; null means the full registration */
+            registrationKind?: string | null;
+            /** Format: date */
+            registeredFrom?: string | null;
+            /** Format: date */
+            registeredTo?: string | null;
+            /**
+             * @description The client has the right to cash accounting in this month
+             * @default false
+             */
+            cashAccounting: boolean;
+        };
+        VatViesRow: {
+            number: number;
+            /** @description With the member-state prefix */
+            partnerVatNumber: string;
+            goods: string;
+            triangular: string;
+            services: string;
+            /** @description `YYYY-MM`, only when other than the declared one */
+            period?: string | null;
+        };
+        /** @description One movement of call-off stock (section Г of the VIES declaration) */
+        VatCallOffRow: {
+            number: number;
+            partnerVatNumber: string;
+            /** @description 1 sent, 2 returned or wrong number corrected, 3 partner replaced */
+            operation: number;
+            replacedVatNumber?: string | null;
+            /** @description `YYYY-MM` */
+            period?: string | null;
+        };
+        VatReturnOptions: {
+            /**
+             * @description VAT to recover from earlier months that is still open
+             * @default 0.00
+             */
+            carriedCredit: string;
+            /**
+             * @description Cells a person enters (`entered: true` in `vat/layout`: 70, 71, 80, 81, 82). Left out: 70 is the open
+             *     `carriedCredit` up to cell 50, 71 is 50 less 70, and no refund is asked for (80, 81, 82 are 0.00).
+             * @example {
+             *       "70": "40.00",
+             *       "81": "0.00"
+             *     }
+             */
+            enteredCells?: {
+                [key: string]: string;
+            };
+            /**
+             * @description A return of this month was accepted; `period.valid` then says that this is a correction
+             * @default false
+             */
+            alreadyFiled: boolean;
+        };
+        /** @description A document of an earlier month (up to 12 back), for the checks on duplicates and on the own number series */
+        VatEarlierDocument: {
+            ledger: components["schemas"]["VatLedgerName"];
+            documentType: string;
+            documentNumber: string;
+            partnerId?: string | null;
+        };
+        /** @enum {string} */
+        VatLedgerName: "SALES" | "PURCHASES";
+        VatReturnInput: {
+            /** @example 2026-03 */
+            period: string;
+            /**
+             * Format: date
+             * @description Today, as the caller sees it (the engine reads no clock); null leaves out the check that the month is over
+             */
+            asOf?: string | null;
+            registrant: components["schemas"]["VatRegistrant"];
+            sales: components["schemas"]["VatLedgerRow"][];
+            purchases: components["schemas"]["VatLedgerRow"][];
+            /** @description Null derives the lines from the sales ledger, one per partner; a list replaces them (for a line of another month) */
+            vies?: components["schemas"]["VatViesRow"][] | null;
+            callOff?: components["schemas"]["VatCallOffRow"][];
+            options?: components["schemas"]["VatReturnOptions"];
+            earlierDocuments?: components["schemas"]["VatEarlierDocument"][];
+        };
+        /** @description One broken rule. Never carries a name, an identifier or an amount */
+        VatFinding: {
+            /**
+             * @description Stable rule code (`rules` in `vat/layout`)
+             * @example row.same_sign
+             */
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            ledger: components["schemas"]["VatLedgerName"] | null;
+            /** @description `number` of the row; in a file that was read, of its record */
+            row: number | null;
+            rowRef: string | null;
+            /** @description Printed column of the ledger */
+            column: string | null;
+            /** @description Cell of the return */
+            cell: string | null;
+            /** @description File name, for findings about a file */
+            file: string | null;
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description One term of a cell's sum - a ledger column, or another cell with its sign or factor */
+        VatCellPart: {
+            ledger: components["schemas"]["VatLedgerName"] | null;
+            column: string | null;
+            cell: string | null;
+            /** @enum {integer} */
+            sign: 1 | -1;
+            /** @description Cell the amount is multiplied by (33 in cell 40) */
+            factorCell: string | null;
+            amount: components["schemas"]["Money"];
+        };
+        VatCell: {
+            /** @example 01 */
+            cell: string;
+            /**
+             * @description Field code of the file
+             * @example 01-01
+             */
+            field: string;
+            name: components["schemas"]["LocalText"];
+            amount: components["schemas"]["Money"];
+            /** @description true: a person's choice (70 to 82) or the coefficient, not a sum */
+            entered: boolean;
+            explanation: components["schemas"]["LocalText"];
+            parts: components["schemas"]["VatCellPart"][];
+            verify: boolean;
+        };
+        VatLedgerTotals: {
+            /** @description Records of the ledger file (fields 00-05 and 00-06) */
+            rows: number;
+            /** @description Sum of every amount column over all rows */
+            columns: components["schemas"]["VatAmounts"];
+            /** @description The same without the document types that stay out of the return */
+            returnColumns: components["schemas"]["VatAmounts"];
+        };
+        VatVies: {
+            /** @description This month needs a VIES declaration */
+            required: boolean;
+            /** @description The lines come from the sales ledger */
+            derived: boolean;
+            rows: components["schemas"]["VatViesRow"][];
+            callOff: components["schemas"]["VatCallOffRow"][];
+            goods: components["schemas"]["Money"];
+            triangular: components["schemas"]["Money"];
+            services: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+        };
+        VatResult: {
+            /**
+             * @description TO_PAY: money goes to the authority; TO_REFUND: a refund cell is filled; CARRIED_OVER: a credit stays open; else NOTHING_DUE
+             * @enum {string}
+             */
+            outcome: "TO_PAY" | "TO_REFUND" | "CARRIED_OVER" | "NOTHING_DUE";
+            /** @description Cell 50 */
+            toPay: components["schemas"]["Money"];
+            /** @description Cell 60, as a positive amount */
+            toRecover: components["schemas"]["Money"];
+            /** @description Cell 70 */
+            coveredByCredit: components["schemas"]["Money"];
+            /** @description Cell 71 */
+            payable: components["schemas"]["Money"];
+            /** @description 80 + 81 + 82 */
+            refundRequested: components["schemas"]["Money"];
+            carriedBefore: components["schemas"]["Money"];
+            /** @description Open credit after this month: before − 70 + 60 − refund */
+            carriedAfter: components["schemas"]["Money"];
+        };
+        /** @description Something the pack holds unconfirmed, or a check the engine cannot make from this input */
+        VatNote: {
+            key: string;
+            text: components["schemas"]["LocalText"];
+        };
+        VatReturn: {
+            period: string;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            /** @description At least one finding is BLOCKS_FILING */
+            blocked: boolean;
+            /** @description Every cell, in the order of the form */
+            cells: components["schemas"]["VatCell"][];
+            sales: components["schemas"]["VatLedgerTotals"];
+            purchases: components["schemas"]["VatLedgerTotals"];
+            vies: components["schemas"]["VatVies"];
+            result: components["schemas"]["VatResult"];
+            findings: components["schemas"]["VatFinding"][];
+            /** @description Rules used here that were not confirmed in a primary source */
+            verify: components["schemas"]["VatNote"][];
+            /** @description Rules of the monthly check that need data this call does not carry */
+            notChecked: components["schemas"]["VatNote"][];
+        };
+        VatFile: {
+            /** @example DEKLAR.TXT */
+            name: string;
+            records: number;
+            sizeBytes: number;
+            sha256: string;
+            /** @description The bytes of the file (cp-1251) */
+            contentBase64: string;
+        };
+        VatFiles: {
+            period: string;
+            packVersion: string;
+            packChecksum: string;
+            files: components["schemas"]["VatFile"][];
+            /** @description Warnings only */
+            findings: components["schemas"]["VatFinding"][];
+        };
+        /** @description Problem details of `vat_return_blocked` with every finding of the month */
+        VatBlockedProblem: {
+            type: string;
+            title: string;
+            status: number;
+            /** @enum {string} */
+            code: "vat_return_blocked";
+            detail?: string;
+            requestId?: string;
+            findings: components["schemas"]["VatFinding"][];
+        };
+        VatSourceFile: {
+            /** @description One of the four names; case does not matter */
+            name: string;
+            contentBase64: string;
+        };
+        VatReadRequest: {
+            files: components["schemas"]["VatSourceFile"][];
+        };
+        VatReadResult: {
+            /** @description `YYYY-MM` of the package; null when no file names one */
+            period: string | null;
+            /** @description Currency of the amounts: that of the period, from the pack */
+            currency: string;
+            vatNumber: string | null;
+            registrantName: string | null;
+            /** @description Personal data */
+            declarantName: string | null;
+            sales: components["schemas"]["VatLedgerRow"][];
+            purchases: components["schemas"]["VatLedgerRow"][];
+            vies: components["schemas"]["VatViesRow"][];
+            callOff: components["schemas"]["VatCallOffRow"][];
+            /** @description Cells of `DEKLAR.TXT` as declared; empty without that file */
+            declaredCells: {
+                [key: string]: components["schemas"]["Money"];
+            };
+            findings: components["schemas"]["VatFinding"][];
+        };
+        VatPartner: {
+            /** @description ISO 3166-1 alpha-2; null when not known (a person decides) */
+            country: string | null;
+            /** @description Filled when the partner is registered for VAT */
+            vatNumber?: string | null;
+            identifier?: string | null;
+            name?: string | null;
+        };
+        VatPostingLine: {
+            /** @description Percent as printed (`20`, `9`, `0`); null: no rate on the document */
+            rate?: string | null;
+            base: string;
+            /** @description As printed; null: none */
+            vat?: string | null;
+            /** @description Code of `vat/layout` `noVatReasons` */
+            noVatReason?: string | null;
+        };
+        VatPostingRequest: {
+            /** @enum {string} */
+            kind: "INVOICE" | "DEBIT_NOTE" | "CREDIT_NOTE" | "PROTOCOL" | "CUSTOMS_DECLARATION" | "SALES_REPORT" | "OSS_REPORT";
+            /**
+             * @description Our side
+             * @enum {string}
+             */
+            side: "SELLER" | "BUYER";
+            documentNumber: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            taxEventDate?: string | null;
+            partner: components["schemas"]["VatPartner"];
+            subject?: string | null;
+            /**
+             * @description Needed for a partner abroad
+             * @enum {string|null}
+             */
+            supply?: "GOODS" | "SERVICES" | null;
+            /**
+             * @description A protocol for private use
+             * @default false
+             */
+            privateUse: boolean;
+            operationKind?: string | null;
+            /**
+             * @description The credit decision of a purchase; null: proposed as FULL and marked for a person
+             * @enum {string|null}
+             */
+            credit?: "FULL" | "PARTIAL" | "NONE" | null;
+            /** @description Code of `vat/layout` `expenseKinds` */
+            expenseKind?: string | null;
+            lines: components["schemas"]["VatPostingLine"][];
+            /** @description Number of our protocol for a reverse-charge purchase */
+            protocolNumber?: string | null;
+            /** Format: date */
+            protocolDate?: string | null;
+        };
+        VatPosting: {
+            ledger: components["schemas"]["VatLedgerName"];
+            row: components["schemas"]["VatLedgerRow"];
+            /** @description `YYYY-MM` the row belongs to by the document's dates; a purchase may go in one of the next 12 months */
+            period: string | null;
+            /** @description Keys of the pack rules used, one per kind of line */
+            rules: string[];
+            reasons: components["schemas"]["LocalText"][];
+            legalRefs: string[];
+            /** @description true: the pack marks this treatment as not confirmed by an accountant or a primary source */
+            verify: boolean;
+        };
+        VatPostingProposal: {
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            postings: components["schemas"]["VatPosting"][];
+            /** @description We must issue a protocol (type 09) for this document */
+            protocolRequired: boolean;
+            needsPerson: boolean;
+            personReasons: components["schemas"]["VatNote"][];
+        };
+        /** @description A code with its name */
+        VatCode: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            verify: boolean;
+        };
+        VatColumn: {
+            /** @description Printed column (`8а` has a Cyrillic letter) */
+            column: string;
+            /** @example 02-11 */
+            field: string;
+            name: components["schemas"]["LocalText"];
+            /** @description true: a key of `amounts` */
+            amount: boolean;
+            /** @description Return cell the column goes into */
+            cell: string | null;
+            /** @description Total column of the same row this one is part of */
+            inTotalOf: string | null;
+            verify: boolean;
+        };
+        VatDocumentType: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            /** @description Where the type may stand */
+            ledgers: components["schemas"]["VatLedgerName"][];
+            /** @description Where its rows count in the return */
+            returnLedgers: components["schemas"]["VatLedgerName"][];
+            /** @description Last month (`YYYY-MM`) it was used in; null: in use */
+            until: string | null;
+            verify: boolean;
+        };
+        VatOperationKind: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            ledgers: components["schemas"]["VatLedgerName"][];
+            until: string | null;
+            verify: boolean;
+        };
+        VatCellLayout: {
+            cell: string;
+            field: string;
+            name: components["schemas"]["LocalText"];
+            entered: boolean;
+            explanation: components["schemas"]["LocalText"];
+            verify: boolean;
+        };
+        VatRate: {
+            /** @description Percent */
+            rate: string;
+            name: components["schemas"]["LocalText"];
+            legalRef: string;
+        };
+        VatRule: {
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        VatLayout: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            /** @description First month these rules are for */
+            firstPeriod: string;
+            /** @description Last month the ledgers exist for (2028-06) */
+            lastPeriod: string;
+            sales: components["schemas"]["VatColumn"][];
+            purchases: components["schemas"]["VatColumn"][];
+            documentTypes: components["schemas"]["VatDocumentType"][];
+            operationKinds: components["schemas"]["VatOperationKind"][];
+            cells: components["schemas"]["VatCellLayout"][];
+            rates: components["schemas"]["VatRate"][];
+            registrationKinds: components["schemas"]["VatCode"][];
+            /** @description Kinds of purchase that give no credit unless an exception is stated */
+            expenseKinds: components["schemas"]["VatCode"][];
+            noVatReasons: components["schemas"]["VatCode"][];
+            rules: components["schemas"]["VatRule"][];
+            verify: components["schemas"]["VatNote"][];
+        };
+        /** @description The contract a month is computed for */
+        PayrollContract: {
+            /**
+             * @description Field 12 of declaration 1 (`insuredKinds` of the layout)
+             * @example 01
+             */
+            insuredKind: string;
+            /**
+             * @description Born before 1 January 1960, or after 31 December 1959
+             * @enum {string}
+             */
+            birthGroup: "BEFORE_1960" | "AFTER_1959";
+            /**
+             * @description Labour category
+             * @default 3
+             */
+            category: number;
+            /** @description Row of the minimum insurable incomes (`floors`), 99 where none applies */
+            floorRow?: number | null;
+            /** @description Profession group 1 to 9 */
+            professionGroup?: number | null;
+            /** @description Two-digit code of the main activity (`activities`) */
+            accidentActivity?: string | null;
+            /** @description Decimal with at most 2 places, as text */
+            statutoryDailyHours?: string;
+            /** @description Decimal with at most 2 places, as text */
+            agreedDailyHours?: string;
+            /** Format: date */
+            startedOn?: string | null;
+            /** Format: date */
+            endedOn?: string | null;
+            /** @description The main employment contract; true when left out */
+            main?: boolean;
+            /** @description Specialised enterprise of people with disabilities: half of the minimum insurable income */
+            disabilityEnterprise?: boolean;
+        };
+        /** @description Service for the seniority supplement */
+        PayrollSeniority: {
+            fullYears: number;
+            /** @description Percent for each year; the legal minimum when left out */
+            percentPerYear?: string | null;
+        };
+        /** @description One more amount of the month */
+        PayrollItem: {
+            /**
+             * @description `payItems` of the layout
+             * @example BONUS
+             */
+            kind: string;
+            /** @description Decimal with at most 2 places, as text */
+            amount: string;
+        };
+        /** @description Working days not worked; one entry for each leave or sick note */
+        PayrollAbsence: {
+            /**
+             * @description `absences` of the layout
+             * @example PAID_LEAVE
+             */
+            kind: string;
+            days: number;
+            /** @description The sick note continues an earlier one */
+            continuation?: boolean;
+            /** @description Health insurance is paid on another ground */
+            insuredElsewhere?: boolean;
+            /** @description Average daily pay of a leave, or what the employer pays for a sick day */
+            dailyPay?: string | null;
+        };
+        /** @description An amount kept from the net pay */
+        PayrollDeduction: {
+            /**
+             * @description `deductions` of the layout
+             * @example ADVANCE
+             */
+            kind: string;
+            /** @description Decimal with at most 2 places, as text */
+            amount: string;
+            /** @description The worker agreed in writing */
+            consent?: boolean;
+        };
+        /** @description What the month is compared with; a part left out is not checked */
+        PayrollComparison: {
+            /** @description Decimal with at most 2 places, as text */
+            previousGross?: string | null;
+            changeExplained?: boolean;
+            /** @description Decimal with at most 2 places, as text */
+            sheetNet?: string | null;
+            /** @description Decimal with at most 2 places, as text */
+            garnishmentLimit?: string | null;
+            leaveBalance?: number | null;
+            /** @description Unpaid leave earlier in the year, in working days */
+            unpaidDaysBefore?: number;
+        };
+        /** @description One person, one contract, one month */
+        PayrollInput: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            contract: components["schemas"]["PayrollContract"];
+            /**
+             * @description Agreed basic pay of a full month
+             * @example 1500.00
+             */
+            basicPay: string;
+            seniority?: components["schemas"]["PayrollSeniority"] | null;
+            items?: components["schemas"]["PayrollItem"][];
+            absences?: components["schemas"]["PayrollAbsence"][];
+            deductions?: components["schemas"]["PayrollDeduction"][];
+            /** @description Left out: the working days of the contract less the absences */
+            daysWorked?: number | null;
+            /** @description Decimal with at most 2 places, as text */
+            earlierInsurable?: string;
+            /** @description 50 percent or more reduced working capacity; gives a warning, the relief of 2026 is not in the pack */
+            reducedCapacity?: boolean;
+            comparison?: components["schemas"]["PayrollComparison"];
+        };
+        /** @description One payment without an employment contract */
+        CivilContractInput: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            /**
+             * @description `civilKinds` of the layout
+             * @example 307
+             */
+            kind: string;
+            /** @description Decimal with at most 2 places, as text */
+            amount: string;
+            /**
+             * @description Born before 1 January 1960, or after 31 December 1959
+             * @enum {string}
+             */
+            birthGroup: "BEFORE_1960" | "AFTER_1959";
+            insuredElsewhere?: boolean;
+            pensioner?: boolean;
+            pensionByChoice?: boolean;
+            /** @description Declared to the payer; nothing is withheld */
+            selfInsured?: boolean;
+            withholdInFourthQuarter?: boolean;
+            /** @description Decimal with at most 2 places, as text */
+            earlierInsurable?: string;
+        };
+        /** @description One broken rule. Never carries a name, an identifier or an amount */
+        PayrollFinding: {
+            /**
+             * @description `rules` of the layout
+             * @example D1-06
+             */
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            /** @description `ref` of the entry */
+            ref: string | null;
+            /** @description Field of a declaration */
+            field: string | null;
+            /** @description Column of declaration 6, from 1 */
+            column: number | null;
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description An unconfirmed rule that was used, or a check that was not made */
+        PayrollNote: {
+            key: string;
+            text: components["schemas"]["LocalText"];
+        };
+        /** @description Days of the month */
+        PayrollDays: {
+            /** @description By the calendar */
+            working: number;
+            /** @description Inside the contract */
+            contract: number;
+            worked: number;
+            /** @description With contributions */
+            insured: number;
+        };
+        /** @description One amount of pay with how it was made */
+        PayrollLine: {
+            /** @description `BASIC`, `SENIORITY`, a pay item or an absence */
+            kind: string;
+            name: components["schemas"]["LocalText"];
+            days: number | null;
+            base: components["schemas"]["Money"] | null;
+            percent: string | null;
+            amount: components["schemas"]["Money"];
+            insurable: boolean;
+            taxable: boolean;
+            /** @description False for a benefit in kind */
+            paid: boolean;
+            explanation: components["schemas"]["LocalText"] | null;
+            legalRef: string | null;
+        };
+        /** @description One kind of contribution for both payers, each rounded on its own */
+        PayrollContribution: {
+            /** @enum {string} */
+            kind: "SOCIAL" | "ACCIDENT" | "TEACHERS" | "UNIVERSAL" | "PROFESSIONAL" | "HEALTH" | "HEALTH_BENEFIT" | "HEALTH_UNPAID";
+            name: components["schemas"]["LocalText"];
+            base: components["schemas"]["Money"];
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            employerPercent: string;
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            employeePercent: string;
+            employer: components["schemas"]["Money"];
+            employee: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description The insurable income: the pay raised to the floor and cut to what is left of the cap */
+        PayrollInsurable: {
+            pay: components["schemas"]["Money"];
+            /** @description Null when the pack has none for this row and group */
+            floorFullMonth: components["schemas"]["Money"] | null;
+            /** @description For the hours and days of the person */
+            floor: components["schemas"]["Money"];
+            cap: components["schemas"]["Money"];
+            capLeft: components["schemas"]["Money"];
+            amount: components["schemas"]["Money"];
+            /** @enum {string} */
+            reason: "PAY" | "FLOOR" | "CAP" | "NONE";
+        };
+        /** @description The income tax; `withheld` is 0.00 when the payer does not withhold it */
+        PayrollTax: {
+            taxable: components["schemas"]["Money"];
+            contributions: components["schemas"]["Money"];
+            relief: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            percent: string;
+            amount: components["schemas"]["Money"];
+            withheld: components["schemas"]["Money"];
+            explanation: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description net = gross + nonTaxable - employeeContributions - tax - deductions */
+        PayrollTotals: {
+            gross: components["schemas"]["Money"];
+            nonTaxable: components["schemas"]["Money"];
+            employeeContributions: components["schemas"]["Money"];
+            tax: components["schemas"]["Money"];
+            deductions: components["schemas"]["Money"];
+            net: components["schemas"]["Money"];
+            employerContributions: components["schemas"]["Money"];
+            employerCost: components["schemas"]["Money"];
+        };
+        /** @description A computed month */
+        PayrollResult: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            /** @description A finding blocks filing */
+            blocked: boolean;
+            days: components["schemas"]["PayrollDays"];
+            lines: components["schemas"]["PayrollLine"][];
+            insurable: components["schemas"]["PayrollInsurable"];
+            contributions: components["schemas"]["PayrollContribution"][];
+            tax: components["schemas"]["PayrollTax"];
+            totals: components["schemas"]["PayrollTotals"];
+            findings: components["schemas"]["PayrollFinding"][];
+            verify: components["schemas"]["PayrollNote"][];
+            notChecked: components["schemas"]["PayrollNote"][];
+        };
+        /** @description The payment: `base` is the income less the statutory expenses */
+        CivilContractComputed: {
+            income: components["schemas"]["Money"];
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            expensePercent: string;
+            expenses: components["schemas"]["Money"];
+            base: components["schemas"]["Money"];
+            /** @enum {string} */
+            insurance: "INSURED" | "BELOW_MINIMUM_WAGE" | "SELF_INSURED" | "CAP_REACHED";
+            insurable: components["schemas"]["Money"];
+            contributions: components["schemas"]["PayrollContribution"][];
+            tax: components["schemas"]["PayrollTax"];
+            employeeContributions: components["schemas"]["Money"];
+            payerContributions: components["schemas"]["Money"];
+            paidOut: components["schemas"]["Money"];
+            payerCost: components["schemas"]["Money"];
+        };
+        /** @description A computed payment without an employment contract */
+        CivilContractResult: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            result: components["schemas"]["CivilContractComputed"];
+            verify: components["schemas"]["PayrollNote"][];
+            notChecked: components["schemas"]["PayrollNote"][];
+        };
+        /** @description The liable person */
+        PayrollEmployer: {
+            identifier: string;
+            /** @description The guarantee fund covers the employer: field 29 is filled */
+            guaranteeFund?: boolean;
+        };
+        /** @description The insured person as declaration 1 names them (personal data) */
+        PayrollPerson: {
+            identifier: string;
+            /**
+             * @description Field 5.1: 0 personal number, 2 number of a foreigner or issued by the tax authority
+             * @enum {string}
+             */
+            identifierCode: "0" | "2";
+            lastName: string;
+            initials: string;
+        };
+        /** @description Averaged working time (field 13) */
+        PayrollAveraging: {
+            months: number;
+            /** @description Which month of the period this is */
+            order: number;
+        };
+        /** @description The dates of the contract in the employment register */
+        PayrollRegister: {
+            /** Format: date */
+            startedOn?: string | null;
+            /** Format: date */
+            endedOn?: string | null;
+        };
+        /** @description One declaration 1: a person, a ground, a month. Exactly one of `payroll` and `civil` */
+        PayrollEntry: {
+            /** @description The caller's id, returned in rows and findings; once per call */
+            ref: string;
+            person: components["schemas"]["PayrollPerson"];
+            payroll?: components["schemas"]["PayrollInput"] | null;
+            civil?: components["schemas"]["CivilContractInput"] | null;
+            /** @description Field 1: К corrects, З deletes */
+            correction?: string | null;
+            /** @description Fields as the tax authority has them; without them a correction is not compared */
+            accepted?: {
+                [key: string]: string;
+            } | null;
+            /** @description Fields of another program, checked instead of the built ones */
+            row?: {
+                [key: string]: string;
+            } | null;
+            /** @description Field 12.2, 4 digits */
+            personActivity?: string | null;
+            averaging?: components["schemas"]["PayrollAveraging"] | null;
+            hoursWorked?: number | null;
+            overtimeHours?: number | null;
+            /** @description Days of work under a civil contract */
+            civilDays?: number | null;
+            /** Format: date */
+            latePaidOn?: string | null;
+            register?: components["schemas"]["PayrollRegister"] | null;
+        };
+        /** @description Tax withheld by the date of the final payment in the month */
+        PayrollTaxPaid: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            month: string;
+            /** @description Decimal with at most 2 places, as text */
+            withheld: string;
+            /** @description Decimal with at most 2 places, as text */
+            advance?: string;
+        };
+        /** @description A column of declaration 6 */
+        Declaration6Column: {
+            /** @description Field 8 (`paymentKinds` of the layout) */
+            paymentKind: string;
+            /** @description Field 9, `YYYY-MM` */
+            period: string;
+            /** @description Amount by field 10 to 17; a field left out is 0.00 */
+            amounts: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date
+             * @description Field 18
+             */
+            date: string;
+            /** @description Field 7: К, only to lower */
+            correction?: string | null;
+            /** @description The amounts filed before, for a correction */
+            accepted?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** @description A payment order to compare with declaration 6 */
+        PayrollPaymentOrder: {
+            /** @enum {string} */
+            account: "SOCIAL" | "PENSION_FUNDS" | "HEALTH" | "TAX";
+            /** @description Decimal with at most 2 places, as text */
+            amount: string;
+            identifier: string;
+        };
+        /** @description The totals of the client's payroll sheet; `gross` is the taxable pay */
+        PayrollSheetTotals: {
+            /** @description Decimal with at most 2 places, as text */
+            gross: string;
+            /** @description Decimal with at most 2 places, as text */
+            employeeContributions: string;
+            /** @description Decimal with at most 2 places, as text */
+            tax: string;
+            /** @description Decimal with at most 2 places, as text */
+            net: string;
+            /** @description Decimal with at most 2 places, as text */
+            employerContributions: string;
+        };
+        /** @description The month of an employer */
+        PayrollDeclarationsInput: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            employer: components["schemas"]["PayrollEmployer"];
+            entries: components["schemas"]["PayrollEntry"][];
+            /** @description `ref` of every contract active in the month, for D1-18 */
+            activeContracts?: string[] | null;
+            /** @description Month the pay was accrued or paid; the same month when left out */
+            paidIn?: string | null;
+            notAccrued?: boolean;
+            /** @description Left out, the tax counts as withheld in the month of payment and a warning says so */
+            taxPaid?: components["schemas"]["PayrollTaxPaid"][] | null;
+            sheet?: components["schemas"]["PayrollSheetTotals"] | null;
+            /** @description Columns of another program, checked instead of the built ones */
+            declaration6?: components["schemas"]["Declaration6Column"][] | null;
+            /** Format: date */
+            filedOn?: string | null;
+            paymentOrders?: components["schemas"]["PayrollPaymentOrder"][] | null;
+        };
+        /** @description The fields of one declaration 1 by number, in the order of the form; an empty field is left out */
+        Declaration1Row: {
+            ref: string;
+            /** @description Keys as in the layout (`declaration1`); 16.A and 31a stand for 16.А and 31а */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        /** @description What one account of the tax authority is owed. The product never starts a payment */
+        PayrollAccountSum: {
+            /** @enum {string} */
+            account: "SOCIAL" | "PENSION_FUNDS" | "HEALTH" | "TAX";
+            amount: components["schemas"]["Money"];
+        };
+        /** @description Declarations 1 and 6 as data */
+        PayrollDeclarations: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            period: string;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            blocked: boolean;
+            declaration1: components["schemas"]["Declaration1Row"][];
+            declaration6: components["schemas"]["Declaration6Column"][];
+            accounts: components["schemas"]["PayrollAccountSum"][];
+            /** @constant */
+            fileAvailable: false;
+            fileNote: components["schemas"]["LocalText"];
+            findings: components["schemas"]["PayrollFinding"][];
+            verify: components["schemas"]["PayrollNote"][];
+            notChecked: components["schemas"]["PayrollNote"][];
+        };
+        /** @description Amounts of a run of months, both ends included */
+        PayrollPeriod: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            from: string;
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            to: string;
+            cap: components["schemas"]["Money"];
+            selfInsuredMinimum: components["schemas"]["Money"];
+            minimumWage: components["schemas"]["Money"];
+            minimumHourlyWage: components["schemas"]["Money"];
+            foodVoucherTaxFree: components["schemas"]["Money"];
+            legalRef: string;
+        };
+        /** @description Working days of a month */
+        PayrollMonth: {
+            /**
+             * @description `YYYY-MM`
+             * @example 2026-11
+             */
+            month: string;
+            workingDays: number;
+        };
+        /** @description A day off besides the weekends */
+        PayrollDayOff: {
+            /** Format: date */
+            date: string;
+            name: components["schemas"]["LocalText"];
+            substitute: boolean;
+            verify: boolean;
+        };
+        /** @description The rate of one fund for the people it fits; null fits everyone */
+        PayrollRate: {
+            kind: string;
+            fund: string;
+            /** @enum {string} */
+            group: "EMPLOYEE" | "STATE" | "CIVIL";
+            from: string | null;
+            to: string | null;
+            /** @enum {string|null} */
+            birthGroup: "BEFORE_1960" | "AFTER_1959" | null;
+            categories: number[] | null;
+            insuredKinds: string[] | null;
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            employerPercent: string;
+            /**
+             * @description Percent as decimal text without zeros at the end
+             * @example 8.38
+             */
+            employeePercent: string;
+            legalRef: string;
+        };
+        /** @description A kind of insured */
+        PayrollInsuredKind: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            /** @description False: the pack has no rates for it */
+            computed: boolean;
+            /** @description Fields 12.1 to 12.3 are filled */
+            floor: boolean;
+            category: number | null;
+        };
+        /** @description A row of the minimum insurable incomes */
+        PayrollFloor: {
+            row: number;
+            codes: string | null;
+            name: components["schemas"]["LocalText"];
+            /** @description By first month, the values of groups 1 to 9; null where the table has none */
+            values: {
+                [key: string]: (string | null)[];
+            };
+        };
+        /** @description An activity with its accident fund rate */
+        PayrollActivity: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            /** @description Percent by first month */
+            percents: {
+                [key: string]: string;
+            };
+        };
+        /** @description A code with its name */
+        PayrollCode: {
+            code: string;
+            name: components["schemas"]["LocalText"];
+            legalRef: string | null;
+            verify: boolean;
+        };
+        /** @description A field of a declaration */
+        PayrollField: {
+            field: string;
+            name: components["schemas"]["LocalText"];
+        };
+        /** @description A check */
+        PayrollRule: {
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            text: components["schemas"]["LocalText"];
+            legalRef: string | null;
+        };
+        /** @description Everything a payroll screen draws */
+        PayrollLayout: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            periods: components["schemas"]["PayrollPeriod"][];
+            months: components["schemas"]["PayrollMonth"][];
+            daysOff: components["schemas"]["PayrollDayOff"][];
+            rates: components["schemas"]["PayrollRate"][];
+            insuredKinds: components["schemas"]["PayrollInsuredKind"][];
+            professionGroups: components["schemas"]["PayrollCode"][];
+            floors: components["schemas"]["PayrollFloor"][];
+            activities: components["schemas"]["PayrollActivity"][];
+            payItems: components["schemas"]["PayrollCode"][];
+            absences: components["schemas"]["PayrollCode"][];
+            deductions: components["schemas"]["PayrollCode"][];
+            civilKinds: components["schemas"]["PayrollCode"][];
+            declaration1: components["schemas"]["PayrollField"][];
+            declaration6: components["schemas"]["PayrollField"][];
+            paymentKinds: components["schemas"]["PayrollCode"][];
+            rules: components["schemas"]["PayrollRule"][];
+            fileNote: components["schemas"]["LocalText"];
+            verify: components["schemas"]["PayrollNote"][];
+            notChecked: components["schemas"]["PayrollNote"][];
+        };
     };
     responses: {
         /** @description Error (problem details with a stable `code`) */
@@ -2049,6 +3352,24 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["DenyProblem"];
+            };
+        };
+        /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, or `vat_not_defined` (the pack has no VAT rules) */
+        VatNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, or `payroll_not_defined` (the pack has no payroll rules) */
+        PayrollNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
             };
         };
         /** @description `jurisdiction_not_open`: the pack's version is draft, retired or not open yet in the registry (CY07) */
@@ -2421,6 +3742,306 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["ObligationsNotFound"];
             409: components["responses"]["NotOpen"];
+        };
+    };
+    getVatLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatLayout"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["VatNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computeVatReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatReturnInput"];
+            };
+        };
+        responses: {
+            /** @description The computed return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReturn"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["VatNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
+        };
+    };
+    buildVatFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatReturnInput"];
+            };
+        };
+        responses: {
+            /** @description The files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatFiles"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["VatNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
+            /** @description `vat_return_blocked`: at least one finding blocks filing; `findings` lists them all */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["VatBlockedProblem"];
+                };
+            };
+        };
+    };
+    readVatFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatReadRequest"];
+            };
+        };
+        responses: {
+            /** @description What the files hold */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReadResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["VatNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
+        };
+    };
+    proposeVatPostings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatPostingRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPostingProposal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["VatNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    getPayrollLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollLayout"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["PayrollNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computePayroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollInput"];
+            };
+        };
+        responses: {
+            /** @description The computed month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["PayrollNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    computeCivilContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CivilContractInput"];
+            };
+        };
+        responses: {
+            /** @description The computed payment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CivilContractResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["PayrollNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    buildPayrollDeclarations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollDeclarationsInput"];
+            };
+        };
+        responses: {
+            /** @description Both declarations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollDeclarations"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["PayrollNotFound"];
+            409: components["responses"]["NotOpen"];
+            413: components["responses"]["Problem"];
         };
     };
     getPayment: {

@@ -2618,7 +2618,7 @@ export interface components {
             recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
             stepCount: number;
             documentCount: number;
-            /** @description True while no practising accountant has confirmed the steps */
+            /** @description True while no practising accountant has confirmed the steps, roles and dates */
             verify: boolean;
             firmService?: components["schemas"]["FirmServiceRef"];
         };

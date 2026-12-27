@@ -51,7 +51,8 @@ rules/        domain module, used by services: RulePacks (loading, caches, start
               PackHeaders, PackChecksum, PackVersions, PackLanguages, PackUi, PackBundles, ClasspathPack, Adapters
               (the calculator of a jurisdiction), the interview engine (Questions: RulePack and Conditions;
               Interview; Documents), LocalTextJson, DeadlinePack (DeadlineModel, DeadlineChecks), DeadlineCalendar, HolidayCalendar,
-              ObligationPack (ObligationModel, ObligationChecks, ObligationEvaluator, ObligationDates), CarryOverMap, PaymentPack, PlainText
+              ObligationPack (ObligationModel, ObligationChecks, ObligationEvaluator, ObligationDates), CarryOverMap, PaymentPack, PackYaml,
+              PlainText; rules/vat (TX10), rules/payroll (TX11)
 ```
 
 `ArchitectureTest` enforces the layer rules (libs/testing), that the root package holds only the application class and
@@ -76,6 +77,10 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
                        # portalKind), see "API"
   payment.yaml         # optional (AF60): how the year's return tax is paid (payee, IBAN, payment code, due deadline,
                        # discount parameters, refund text), every value verify in 2026; see "API"
+  vat.yaml             # optional (TX10): VAT of a month, with vat-ledgers, vat-return, vat-files, vat-findings and
+                       # vat-postings.yaml beside it; see "VAT of a month"
+  payroll.yaml         # optional (TX11): payroll of a month, with payroll-tables, payroll-codes, payroll-calendar,
+                       # payroll-declarations and payroll-findings.yaml beside it; see "Payroll of a month"
   parameters.yaml      # every number: rates, expense %, relief amounts and caps, discount; each with
                        # its article and `provisional` (= verify); reliefs order; appendix numbers; dated numbers (`validFrom`/`validTo`)
   messages.yaml        # texts (LocalText, the pack's languages) of issues, missing details and steps
@@ -315,6 +320,55 @@ Documents rule pack (J08; DX10 to DX12: `parent_declaration` retired, new `home_
 a text `labelField`; a field may be `type: choice` with `options`. Donations are `donation` documents (`recipient_class`
 low, mid or high, `amount`) summed per class in `DonationsRelief`; the old per-class details still work when there are
 none. Design: contracts/questions/README.md, "Repeaters".
+
+## VAT of a month (TX10)
+
+Law, field by field: `skills/tax-law/bg/vat-and-ledgers/SKILL.md`. Stateless: accounting-service stores the ledgers and sends
+the whole month; it also holds the feature flag. Filing stays with the person. `vat*.yaml` hold every column, code, formula,
+rate, record length, rule text and posting rule; `rules/vat` only applies them, and `VatPackCheck` compares the six files with
+each other at start (unknown column or cell, a cell that sums itself, a record whose fields do not add up, a rule without a text).
+
+| Endpoint (`/v1/{country}/{year}/vat/...`) | Gives                                                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET layout`                              | columns, document types, operation kinds, cells, rates, rules, for the screens                       |
+| `POST returns/compute`                    | every cell with its parts and explanation, VIES lines, result, findings; 200 also when `blocked`     |
+| `POST returns/files`                      | DEKLAR, PRODAGBI, POKUPKI and, when needed, VIES.TXT; 422 `vat_return_blocked` with the findings     |
+| `POST files/read`                         | rows, declared cells and findings of files any program made; months before 2026 are in BGN           |
+| `POST postings/propose`                   | ledger rows of one confirmed document with the reason, and `personReasons` wherever a person decides |
+
+- Classes: `VatPack` (data), `VatMonth` (rows with their totals), `VatReturnCalculator` (cells), `VatViesBuilder`, the `VatCheck`
+  list of `VatCalculator`, `VatRecords` + `VatFields` (what goes where) for `VatFileWriter` and `VatFileReader`, `VatPostingProposer`.
+- **A new rule** needs a code in `VatRules`, a text in `vat-findings.yaml` and a check; the start fails when one of them is missing.
+- A finding says where (ledger, row, column, cell, file), never what: no name, number or amount. It may be stored.
+- 400 `vat_period_invalid`, `vat_period_outside_year`, `vat_file_unknown`, `vat_file_unreadable`; 404 `vat_not_defined`; 413
+  `vat_input_too_large` (100 000 rows, 8 MiB of files). Amounts are decimal strings with at most 2 places, else 400.
+- Tests: `engine/vat/*`; golden months in `src/test/resources/golden-vat/BG/2026` (hand-computed, each also written and read back).
+
+## Payroll of a month (TX11)
+
+Law: `skills/tax-law/bg/payroll-and-insurance/SKILL.md`. Stateless: the caller stores people and contracts, sends one month and holds
+the feature flag. `payroll*.yaml` hold every amount, rate, table, code, day off, field and rule text; `rules/payroll` only applies
+them, and `PayrollPackCheck` compares the files at start. **2026 has two halves**: every lookup is by month, never by year alone.
+
+| Endpoint (`/v1/{country}/{year}/payroll/...`) | Gives                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET layout`                                  | amounts, rates, both tables, codes, working days, declaration fields, checks                       |
+| `POST compute`                                | one person and month: lines of pay, insurable income, contributions by kind and payer, tax, totals |
+| `POST civil-contracts/compute`                | statutory expenses, contributions, advance tax, what is paid out                                   |
+| `POST declarations`                           | rows of declaration 1, columns of declaration 6, sums by account, checks P, D1 and D6              |
+
+- **No file for the NRA.** The specification of its format is not in the repository: `fileAvailable` is always false and
+  `fileNote` says so. Do not write an exporter from guesses.
+- **Rounding is law**: per person, per kind, per payer, half up to the cent, then added. Declaration 6 is added up from the numbers
+  in the rows of declaration 1, as the NRA does it.
+- **A value the pack lacks** is a blocking finding (`payroll.floor_missing`, `payroll.accident_missing`,
+  `payroll.kind_not_supported`), never a guess. Kinds of insured without a `group` in `payroll-codes.yaml` are not computed.
+- `POST declarations` takes facts and builds the row, or checks a `row` or `declaration6` of another program against the same facts.
+- `verify` in an answer lists only the unconfirmed rules that the month used (`topic` in `payroll.yaml`).
+- 400 `payroll_period_invalid`, `payroll_period_outside_year`, `payroll_code_unknown`, `payroll_value_invalid`,
+  `payroll_entry_invalid`; 404 `payroll_not_defined`; 413 `payroll_input_too_large` (5 000 entries).
+- Tests: `engine/payroll/*`; the NRA's own example (fiche IV.I.5) is in `DeclarationsTest`, the hand-computed months in
+  `src/test/resources/golden-payroll/BG/2026/month.yaml`.
 
 ## Computation code
 

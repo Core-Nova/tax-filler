@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tax-engine
-  version: 1.3.0
+  version: 1.4.0
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -59,6 +59,10 @@ tags:
     description: What a person files, pays and registers, from a short profile (TX03)
   - name: payment
     description: How the tax of a year's return is paid, from the rule pack (AF60)
+  - name: vat
+    description: The monthly VAT return, its ledgers and files (TX10); stateless, called by accounting-service
+  - name: payroll
+    description: Payroll of a month, civil contracts and declarations 1 and 6 as data (TX11); stateless
   - name: registry
     description: The pack registry (CY07) - which jurisdictions are open, publication with a second admin's approval
 security:
@@ -326,6 +330,254 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/ObligationsNotFound' }
         '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/vat/layout:
+    get:
+      tags: [vat]
+      operationId: getVatLayout
+      summary: Ledger columns, document types, operation kinds and return cells of the year, for the screens (TX10)
+      description: |
+        The names and codes of the pack's `vat*.yaml`: everything a screen needs to draw the ledgers and the return without
+        knowing a column or a code. 404 `vat_not_defined` for a pack without VAT rules.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatLayout' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/VatNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/vat/returns/compute:
+    post:
+      tags: [vat]
+      operationId: computeVatReturn
+      summary: The VAT return and VIES declaration of one month, computed from the ledgers (TX10)
+      description: |
+        Stateless: the caller sends the whole month (registrant, both ledgers) and gets every cell of the return with its
+        explanation, the VIES lines, the result and the findings. Nothing is stored or logged. A month with blocking findings is
+        still computed (200, `blocked: true`), so a screen can show both. The total columns of a sales row (9 and 10)
+        may be left out: they are then the sums of the row; when sent they are checked (`row.sales_sums`).
+        400 `vat_period_invalid` (not `YYYY-MM`), `vat_period_outside_year` (another year than the path's);
+        413 `vat_input_too_large`; 404 `vat_not_defined`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatReturnInput' }
+      responses:
+        '200':
+          description: The computed return
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatReturn' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/VatNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /v1/{country}/{year}/vat/returns/files:
+    post:
+      tags: [vat]
+      operationId: buildVatFiles
+      summary: The files of one month as the tax authority takes them (TX10)
+      description: |
+        Same input as `vat/returns/compute`. Returns `DEKLAR.TXT`, `PRODAGBI.TXT` and `POKUPKI.TXT`, and `VIES.TXT` when
+        the month needs a VIES declaration: cp-1251, fixed width, CR LF after every record. A ledger without rows is a file of
+        0 bytes. Refused with 422 `vat_return_blocked` and the `findings` when a blocking finding exists; other findings come
+        with the files. The engine signs and files nothing.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatReturnInput' }
+      responses:
+        '200':
+          description: The files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatFiles' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/VatNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422':
+          description: "`vat_return_blocked`: at least one finding blocks filing; `findings` lists them all"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/VatBlockedProblem' }
+  /v1/{country}/{year}/vat/files/read:
+    post:
+      tags: [vat]
+      operationId: readVatFiles
+      summary: Read the four files made by any program into ledger rows (TX10)
+      description: |
+        Takes any of `DEKLAR.TXT`, `PRODAGBI.TXT`, `POKUPKI.TXT` and `VIES.TXT` of one month and returns the rows in the shape
+        `vat/returns/compute` takes, the cells as declared, and findings (record length, characters, codes, sums, one period and
+        one VAT number for the package). The path's year picks the layout; a file of an earlier year is read too, and
+        `currency` says what its amounts are in. Nothing is stored or logged. 400 `vat_file_unknown` (another file name),
+        `vat_file_unreadable` (not base64); 413 `vat_input_too_large`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatReadRequest' }
+      responses:
+        '200':
+          description: What the files hold
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatReadResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/VatNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
+  /v1/{country}/{year}/vat/postings/propose:
+    post:
+      tags: [vat]
+      operationId: proposeVatPostings
+      summary: The ledger rows one confirmed document asks for (TX10)
+      description: |
+        A proposal, never a decision: from the document's type, our side, the partner's country, the rate lines and the
+        reason for no VAT to the row or rows of the ledgers, each with the reason. `needsPerson` is true wherever the
+        treatment is unsure or a fact is missing (`personReasons` say which). A reverse-charge purchase gives a row in both
+        ledgers of type 09 and `protocolRequired`. No match gives no rows and `needsPerson`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatPostingRequest' }
+      responses:
+        '200':
+          description: The proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPostingProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/VatNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/payroll/layout:
+    get:
+      tags: [payroll]
+      operationId: getPayrollLayout
+      summary: Amounts, rates, tables, codes, calendar and checks of the year, for the screens (TX11)
+      description: |
+        The content of the pack's `payroll*.yaml`: everything a screen needs to offer codes and explain a payslip. The year has two
+        halves in 2026, so amounts and tables are keyed by their first month. 404 `payroll_not_defined` for a pack without payroll.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The layout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollLayout' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/PayrollNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/payroll/compute:
+    post:
+      tags: [payroll]
+      operationId: computePayroll
+      summary: From gross to net for one person, one contract and one month (TX11)
+      description: |
+        Stateless; the request needs no name or identifier. Contributions are rounded per person, per kind and per payer, half up to
+        the cent. A month with blocking findings is still computed (200, `blocked: true`). What the pack has no value for is a
+        finding (`payroll.floor_missing`, `payroll.accident_missing`, `payroll.kind_not_supported`) and is never guessed.
+        400 `payroll_period_invalid`, `payroll_period_outside_year`, `payroll_code_unknown` (names the field),
+        `payroll_value_invalid`; 404 `payroll_not_defined`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollInput' }
+      responses:
+        '200':
+          description: The computed month
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/PayrollNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/payroll/civil-contracts/compute:
+    post:
+      tags: [payroll]
+      operationId: computeCivilContract
+      summary: Expenses, contributions and advance tax of a payment without an employment contract (TX11)
+      description: |
+        Stateless. No advance tax is withheld in the fourth quarter unless the person asked for it (`withholdInFourthQuarter`).
+        400 codes as for `payroll/compute`.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CivilContractInput' }
+      responses:
+        '200':
+          description: The computed payment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CivilContractResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/PayrollNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/payroll/declarations:
+    post:
+      tags: [payroll]
+      operationId: buildPayrollDeclarations
+      summary: Declarations 1 and 6 of an employer for one month, as data, with their checks (TX11)
+      description: |
+        Builds the rows of declaration 1 and the sums of declaration 6 from the same facts as `payroll/compute`, or checks those of
+        another program (`row`, `declaration6`). **No file for the tax authority is made**: the specification of its format is not in
+        the product, so `fileAvailable` is always false and `fileNote` says so. Stateless; names and identifiers are never logged.
+        400 as for `payroll/compute`, and `payroll_entry_invalid` (a reference twice, not exactly one of `payroll` and `civil`, another
+        month); 413 `payroll_input_too_large` (more than 5 000 entries).
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollDeclarationsInput' }
+      responses:
+        '200':
+          description: Both declarations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollDeclarations' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/PayrollNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+        '413': { $ref: '#/components/responses/Problem' }
   /v1/{country}/{year}/payment:
     get:
       tags: [payment]
@@ -1123,6 +1375,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/DenyProblem' }
+    VatNotFound:
+      description: "`jurisdiction_not_supported`, `tax_year_not_supported`, or `vat_not_defined` (the pack has no VAT rules)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayrollNotFound:
+      description: "`jurisdiction_not_supported`, `tax_year_not_supported`, or `payroll_not_defined` (the pack has no payroll rules)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     NotOpen:
       description: "`jurisdiction_not_open`: the pack's version is draft, retired or not open yet in the registry (CY07)"
       content:
@@ -1345,7 +1607,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error.
+          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -2448,3 +2710,1131 @@ components:
         correctionLimit: { type: string, format: date }
         legalRef: { type: string }
         verify: { type: boolean }
+    VatAmounts:
+      type: object
+      description: |
+        Amounts by printed ledger column (`"11": "100.00"`), decimal strings with at most 2 places, in the pack's currency.
+        A column left out is 0.00. The columns of each ledger are in `vat/layout`.
+      propertyNames: { pattern: '^[0-9]{1,2}$' }
+      additionalProperties: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+      example: { '11': '100.00', '12': '20.00' }
+    VatLedgerRow:
+      type: object
+      description: One row of the sales or the purchase ledger; names and identifiers can be personal data and are never logged
+      required: [number, documentType, documentNumber, documentDate, amounts]
+      properties:
+        number: { type: integer, minimum: 0, description: 'Serial number in the ledger, from 1, step 1, over all branches; 0 in a proposal (not placed yet)' }
+        ref: { type: [string, 'null'], description: 'The caller''s own id of the row, returned as `rowRef` in the findings; not written to the files' }
+        branch: { type: [integer, 'null'], minimum: 0, maximum: 9999, description: Null or 0 is the head office }
+        documentType: { type: string, description: 'Two-digit code of `vat/layout` `documentTypes`', examples: ['01'] }
+        documentNumber: { type: string }
+        documentDate: { type: [string, 'null'], format: date }
+        partnerId: { type: [string, 'null'], description: 'VAT number when registered for VAT, else the identifier' }
+        partnerName: { type: [string, 'null'] }
+        subject: { type: [string, 'null'], description: What was supplied or bought }
+        operationKind: { type: [string, 'null'], description: 'Code of column 8а (`vat/layout` `operationKinds`)' }
+        amounts: { $ref: '#/components/schemas/VatAmounts' }
+        taxEventDate: { type: [string, 'null'], format: date, description: 'Only for the check of the issue time; not in the files' }
+        expenseKind: { type: [string, 'null'], description: 'Code of `vat/layout` `expenseKinds`, only for the check of the credit; not in the files' }
+    VatDeclarant:
+      type: object
+      description: The person who files (personal data, never logged); needed for VIES and for field 00-04
+      required: [name]
+      properties:
+        name: { type: string }
+        identifier: { type: [string, 'null'], description: 'Personal or service number' }
+        capacity: { type: [string, 'null'], enum: [AUTHORISED, REPRESENTATIVE, null] }
+        town: { type: [string, 'null'] }
+        postCode: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+    VatBranch:
+      type: object
+      required: [number]
+      properties:
+        number: { type: integer, minimum: 0, maximum: 9999 }
+        name: { type: [string, 'null'] }
+    VatRegistrant:
+      type: object
+      description: The registered person the month is for
+      required: [vatNumber, name]
+      properties:
+        vatNumber: { type: string, examples: [BG000000000] }
+        identifier: { type: [string, 'null'], description: Company number }
+        name: { type: string }
+        address: { type: [string, 'null'], description: Needed for VIES }
+        declarant:
+          oneOf: [{ $ref: '#/components/schemas/VatDeclarant' }, { type: 'null' }]
+        branches:
+          type: array
+          description: Known branches; when given, a row of another branch is a finding
+          items: { $ref: '#/components/schemas/VatBranch' }
+        coefficient: { type: [string, 'null'], pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Partial credit coefficient of the year, 0.00 to 1.00 (cell 33); null when there is no partial credit' }
+        registrationKind: { type: [string, 'null'], description: 'Code of `vat/layout` `registrationKinds`; null means the full registration' }
+        registeredFrom: { type: [string, 'null'], format: date }
+        registeredTo: { type: [string, 'null'], format: date }
+        cashAccounting: { type: boolean, default: false, description: The client has the right to cash accounting in this month }
+    VatViesRow:
+      type: object
+      required: [number, partnerVatNumber, goods, triangular, services]
+      properties:
+        number: { type: integer, minimum: 0 }
+        partnerVatNumber: { type: string, description: With the member-state prefix }
+        goods: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+        triangular: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+        services: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+        period: { type: [string, 'null'], description: '`YYYY-MM`, only when other than the declared one' }
+    VatCallOffRow:
+      type: object
+      description: One movement of call-off stock (section Г of the VIES declaration)
+      required: [number, partnerVatNumber, operation]
+      properties:
+        number: { type: integer, minimum: 0 }
+        partnerVatNumber: { type: string }
+        operation: { type: integer, minimum: 1, maximum: 3, description: '1 sent, 2 returned or wrong number corrected, 3 partner replaced' }
+        replacedVatNumber: { type: [string, 'null'] }
+        period: { type: [string, 'null'], description: '`YYYY-MM`' }
+    VatReturnOptions:
+      type: object
+      properties:
+        carriedCredit: { type: string, default: '0.00', pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: VAT to recover from earlier months that is still open }
+        enteredCells:
+          type: object
+          description: |
+            Cells a person enters (`entered: true` in `vat/layout`: 70, 71, 80, 81, 82). Left out: 70 is the open
+            `carriedCredit` up to cell 50, 71 is 50 less 70, and no refund is asked for (80, 81, 82 are 0.00).
+          propertyNames: { pattern: '^[0-9]{2}$' }
+          additionalProperties: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+          example: { '70': '40.00', '81': '0.00' }
+        alreadyFiled: { type: boolean, default: false, description: 'A return of this month was accepted; `period.valid` then says that this is a correction' }
+    VatEarlierDocument:
+      type: object
+      description: A document of an earlier month (up to 12 back), for the checks on duplicates and on the own number series
+      required: [ledger, documentType, documentNumber]
+      properties:
+        ledger: { $ref: '#/components/schemas/VatLedgerName' }
+        documentType: { type: string }
+        documentNumber: { type: string }
+        partnerId: { type: [string, 'null'] }
+    VatLedgerName: { type: string, enum: [SALES, PURCHASES] }
+    VatReturnInput:
+      type: object
+      required: [period, registrant, sales, purchases]
+      properties:
+        period: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$', examples: ['2026-03'] }
+        asOf: { type: [string, 'null'], format: date, description: 'Today, as the caller sees it (the engine reads no clock); null leaves out the check that the month is over' }
+        registrant: { $ref: '#/components/schemas/VatRegistrant' }
+        sales:
+          type: array
+          items: { $ref: '#/components/schemas/VatLedgerRow' }
+        purchases:
+          type: array
+          items: { $ref: '#/components/schemas/VatLedgerRow' }
+        vies:
+          type: [array, 'null']
+          description: Null derives the lines from the sales ledger, one per partner; a list replaces them (for a line of another month)
+          items: { $ref: '#/components/schemas/VatViesRow' }
+        callOff:
+          type: array
+          items: { $ref: '#/components/schemas/VatCallOffRow' }
+        options: { $ref: '#/components/schemas/VatReturnOptions' }
+        earlierDocuments:
+          type: array
+          items: { $ref: '#/components/schemas/VatEarlierDocument' }
+    VatFinding:
+      type: object
+      description: One broken rule. Never carries a name, an identifier or an amount
+      required: [code, severity, ledger, row, rowRef, column, cell, file, text, legalRef]
+      properties:
+        code: { type: string, description: 'Stable rule code (`rules` in `vat/layout`)', examples: [row.same_sign] }
+        severity: { type: string, enum: [BLOCKS_FILING, WARNING] }
+        ledger:
+          oneOf: [{ $ref: '#/components/schemas/VatLedgerName' }, { type: 'null' }]
+        row: { type: [integer, 'null'], description: '`number` of the row; in a file that was read, of its record' }
+        rowRef: { type: [string, 'null'] }
+        column: { type: [string, 'null'], description: Printed column of the ledger }
+        cell: { type: [string, 'null'], description: Cell of the return }
+        file: { type: [string, 'null'], description: 'File name, for findings about a file' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    VatCellPart:
+      type: object
+      description: One term of a cell's sum - a ledger column, or another cell with its sign or factor
+      required: [ledger, column, cell, sign, factorCell, amount]
+      properties:
+        ledger:
+          oneOf: [{ $ref: '#/components/schemas/VatLedgerName' }, { type: 'null' }]
+        column: { type: [string, 'null'] }
+        cell: { type: [string, 'null'] }
+        sign: { type: integer, enum: [1, -1] }
+        factorCell: { type: [string, 'null'], description: 'Cell the amount is multiplied by (33 in cell 40)' }
+        amount: { $ref: '#/components/schemas/Money' }
+    VatCell:
+      type: object
+      required: [cell, field, name, amount, entered, explanation, parts, verify]
+      properties:
+        cell: { type: string, examples: ['01'] }
+        field: { type: string, description: Field code of the file, examples: ['01-01'] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        amount: { $ref: '#/components/schemas/Money' }
+        entered: { type: boolean, description: 'true: a person''s choice (70 to 82) or the coefficient, not a sum' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        parts:
+          type: array
+          items: { $ref: '#/components/schemas/VatCellPart' }
+        verify: { type: boolean }
+    VatLedgerTotals:
+      type: object
+      required: [rows, columns, returnColumns]
+      properties:
+        rows: { type: integer, description: Records of the ledger file (fields 00-05 and 00-06) }
+        columns:
+          allOf: [{ $ref: '#/components/schemas/VatAmounts' }]
+          description: Sum of every amount column over all rows
+        returnColumns:
+          allOf: [{ $ref: '#/components/schemas/VatAmounts' }]
+          description: The same without the document types that stay out of the return
+    VatVies:
+      type: object
+      required: [required, derived, rows, callOff, goods, triangular, services, total]
+      properties:
+        required: { type: boolean, description: This month needs a VIES declaration }
+        derived: { type: boolean, description: The lines come from the sales ledger }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/VatViesRow' }
+        callOff:
+          type: array
+          items: { $ref: '#/components/schemas/VatCallOffRow' }
+        goods: { $ref: '#/components/schemas/Money' }
+        triangular: { $ref: '#/components/schemas/Money' }
+        services: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+    VatResult:
+      type: object
+      required: [outcome, toPay, toRecover, coveredByCredit, payable, refundRequested, carriedBefore, carriedAfter]
+      properties:
+        outcome: { type: string, enum: [TO_PAY, TO_REFUND, CARRIED_OVER, NOTHING_DUE], description: 'TO_PAY: money goes to the authority; TO_REFUND: a refund cell is filled; CARRIED_OVER: a credit stays open; else NOTHING_DUE' }
+        toPay: { allOf: [{ $ref: '#/components/schemas/Money' }], description: Cell 50 }
+        toRecover: { allOf: [{ $ref: '#/components/schemas/Money' }], description: 'Cell 60, as a positive amount' }
+        coveredByCredit: { allOf: [{ $ref: '#/components/schemas/Money' }], description: Cell 70 }
+        payable: { allOf: [{ $ref: '#/components/schemas/Money' }], description: Cell 71 }
+        refundRequested: { allOf: [{ $ref: '#/components/schemas/Money' }], description: 80 + 81 + 82 }
+        carriedBefore: { $ref: '#/components/schemas/Money' }
+        carriedAfter: { allOf: [{ $ref: '#/components/schemas/Money' }], description: 'Open credit after this month: before − 70 + 60 − refund' }
+    VatNote:
+      type: object
+      description: Something the pack holds unconfirmed, or a check the engine cannot make from this input
+      required: [key, text]
+      properties:
+        key: { type: string }
+        text: { $ref: '#/components/schemas/LocalText' }
+    VatReturn:
+      type: object
+      required: [period, currency, packVersion, packChecksum, blocked, cells, sales, purchases, vies, result, findings, verify, notChecked]
+      properties:
+        period: { type: string }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        blocked: { type: boolean, description: At least one finding is BLOCKS_FILING }
+        cells:
+          type: array
+          description: Every cell, in the order of the form
+          items: { $ref: '#/components/schemas/VatCell' }
+        sales: { $ref: '#/components/schemas/VatLedgerTotals' }
+        purchases: { $ref: '#/components/schemas/VatLedgerTotals' }
+        vies: { $ref: '#/components/schemas/VatVies' }
+        result: { $ref: '#/components/schemas/VatResult' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/VatFinding' }
+        verify:
+          type: array
+          description: Rules used here that were not confirmed in a primary source
+          items: { $ref: '#/components/schemas/VatNote' }
+        notChecked:
+          type: array
+          description: Rules of the monthly check that need data this call does not carry
+          items: { $ref: '#/components/schemas/VatNote' }
+    VatFile:
+      type: object
+      required: [name, records, sizeBytes, sha256, contentBase64]
+      properties:
+        name: { type: string, examples: [DEKLAR.TXT] }
+        records: { type: integer }
+        sizeBytes: { type: integer }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        contentBase64: { type: string, description: 'The bytes of the file (cp-1251)' }
+    VatFiles:
+      type: object
+      required: [period, packVersion, packChecksum, files, findings]
+      properties:
+        period: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/VatFile' }
+        findings:
+          type: array
+          description: Warnings only
+          items: { $ref: '#/components/schemas/VatFinding' }
+    VatBlockedProblem:
+      type: object
+      description: Problem details of `vat_return_blocked` with every finding of the month
+      required: [type, title, status, code, findings]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, enum: [vat_return_blocked] }
+        detail: { type: string }
+        requestId: { type: string }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/VatFinding' }
+    VatSourceFile:
+      type: object
+      required: [name, contentBase64]
+      properties:
+        name: { type: string, description: 'One of the four names; case does not matter' }
+        contentBase64: { type: string }
+    VatReadRequest:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: '#/components/schemas/VatSourceFile' }
+    VatReadResult:
+      type: object
+      required: [period, currency, vatNumber, registrantName, declarantName, sales, purchases, vies, callOff, declaredCells, findings]
+      properties:
+        period: { type: [string, 'null'], description: '`YYYY-MM` of the package; null when no file names one' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: 'Currency of the amounts: that of the period, from the pack' }
+        vatNumber: { type: [string, 'null'] }
+        registrantName: { type: [string, 'null'] }
+        declarantName: { type: [string, 'null'], description: Personal data }
+        sales:
+          type: array
+          items: { $ref: '#/components/schemas/VatLedgerRow' }
+        purchases:
+          type: array
+          items: { $ref: '#/components/schemas/VatLedgerRow' }
+        vies:
+          type: array
+          items: { $ref: '#/components/schemas/VatViesRow' }
+        callOff:
+          type: array
+          items: { $ref: '#/components/schemas/VatCallOffRow' }
+        declaredCells:
+          type: object
+          description: Cells of `DEKLAR.TXT` as declared; empty without that file
+          additionalProperties: { $ref: '#/components/schemas/Money' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/VatFinding' }
+    VatPartner:
+      type: object
+      required: [country]
+      properties:
+        country: { type: [string, 'null'], pattern: '^[A-Z]{2}$', description: 'ISO 3166-1 alpha-2; null when not known (a person decides)' }
+        vatNumber: { type: [string, 'null'], description: Filled when the partner is registered for VAT }
+        identifier: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+    VatPostingLine:
+      type: object
+      required: [base]
+      properties:
+        rate: { type: [string, 'null'], description: 'Percent as printed (`20`, `9`, `0`); null: no rate on the document' }
+        base: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$' }
+        vat: { type: [string, 'null'], pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'As printed; null: none' }
+        noVatReason: { type: [string, 'null'], description: 'Code of `vat/layout` `noVatReasons`' }
+    VatPostingRequest:
+      type: object
+      required: [kind, side, documentNumber, documentDate, partner, lines]
+      properties:
+        kind: { type: string, enum: [INVOICE, DEBIT_NOTE, CREDIT_NOTE, PROTOCOL, CUSTOMS_DECLARATION, SALES_REPORT, OSS_REPORT] }
+        side: { type: string, enum: [SELLER, BUYER], description: Our side }
+        documentNumber: { type: string }
+        documentDate: { type: string, format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        partner: { $ref: '#/components/schemas/VatPartner' }
+        subject: { type: [string, 'null'] }
+        supply: { type: [string, 'null'], enum: [GOODS, SERVICES, null], description: Needed for a partner abroad }
+        privateUse: { type: boolean, default: false, description: A protocol for private use }
+        operationKind: { type: [string, 'null'] }
+        credit: { type: [string, 'null'], enum: [FULL, PARTIAL, NONE, null], description: 'The credit decision of a purchase; null: proposed as FULL and marked for a person' }
+        expenseKind: { type: [string, 'null'], description: 'Code of `vat/layout` `expenseKinds`' }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/VatPostingLine' }
+        protocolNumber: { type: [string, 'null'], description: Number of our protocol for a reverse-charge purchase }
+        protocolDate: { type: [string, 'null'], format: date }
+    VatPosting:
+      type: object
+      required: [ledger, row, period, rules, reasons, legalRefs, verify]
+      properties:
+        ledger: { $ref: '#/components/schemas/VatLedgerName' }
+        row: { $ref: '#/components/schemas/VatLedgerRow' }
+        period: { type: [string, 'null'], description: '`YYYY-MM` the row belongs to by the document''s dates; a purchase may go in one of the next 12 months' }
+        rules:
+          type: array
+          description: Keys of the pack rules used, one per kind of line
+          items: { type: string }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/LocalText' }
+        legalRefs:
+          type: array
+          items: { type: string }
+        verify: { type: boolean, description: 'true: the pack marks this treatment as not confirmed by an accountant or a primary source' }
+    VatPostingProposal:
+      type: object
+      required: [currency, packVersion, packChecksum, postings, protocolRequired, needsPerson, personReasons]
+      properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        postings:
+          type: array
+          items: { $ref: '#/components/schemas/VatPosting' }
+        protocolRequired: { type: boolean, description: We must issue a protocol (type 09) for this document }
+        needsPerson: { type: boolean }
+        personReasons:
+          type: array
+          items: { $ref: '#/components/schemas/VatNote' }
+    VatCode:
+      type: object
+      description: A code with its name
+      required: [code, name, verify]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        verify: { type: boolean }
+    VatColumn:
+      type: object
+      required: [column, field, name, amount, cell, inTotalOf, verify]
+      properties:
+        column: { type: string, description: 'Printed column (`8а` has a Cyrillic letter)' }
+        field: { type: string, examples: ['02-11'] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        amount: { type: boolean, description: 'true: a key of `amounts`' }
+        cell: { type: [string, 'null'], description: Return cell the column goes into }
+        inTotalOf: { type: [string, 'null'], description: Total column of the same row this one is part of }
+        verify: { type: boolean }
+    VatDocumentType:
+      type: object
+      required: [code, name, ledgers, returnLedgers, until, verify]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        ledgers:
+          type: array
+          description: Where the type may stand
+          items: { $ref: '#/components/schemas/VatLedgerName' }
+        returnLedgers:
+          type: array
+          description: Where its rows count in the return
+          items: { $ref: '#/components/schemas/VatLedgerName' }
+        until: { type: [string, 'null'], description: 'Last month (`YYYY-MM`) it was used in; null: in use' }
+        verify: { type: boolean }
+    VatOperationKind:
+      type: object
+      required: [code, name, ledgers, until, verify]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        ledgers:
+          type: array
+          items: { $ref: '#/components/schemas/VatLedgerName' }
+        until: { type: [string, 'null'] }
+        verify: { type: boolean }
+    VatCellLayout:
+      type: object
+      required: [cell, field, name, entered, explanation, verify]
+      properties:
+        cell: { type: string }
+        field: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        entered: { type: boolean }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        verify: { type: boolean }
+    VatRate:
+      type: object
+      required: [rate, name, legalRef]
+      properties:
+        rate: { type: string, description: Percent }
+        name: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: string }
+    VatRule:
+      type: object
+      required: [code, severity, text, legalRef]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [BLOCKS_FILING, WARNING] }
+        text: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    VatLayout:
+      type: object
+      required: [taxYear, currency, packVersion, packChecksum, firstPeriod, lastPeriod, sales, purchases, documentTypes, operationKinds, cells, rates, registrationKinds, expenseKinds, noVatReasons, rules, verify]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        firstPeriod: { type: string, description: First month these rules are for }
+        lastPeriod: { type: string, description: 'Last month the ledgers exist for (2028-06)' }
+        sales:
+          type: array
+          items: { $ref: '#/components/schemas/VatColumn' }
+        purchases:
+          type: array
+          items: { $ref: '#/components/schemas/VatColumn' }
+        documentTypes:
+          type: array
+          items: { $ref: '#/components/schemas/VatDocumentType' }
+        operationKinds:
+          type: array
+          items: { $ref: '#/components/schemas/VatOperationKind' }
+        cells:
+          type: array
+          items: { $ref: '#/components/schemas/VatCellLayout' }
+        rates:
+          type: array
+          items: { $ref: '#/components/schemas/VatRate' }
+        registrationKinds:
+          type: array
+          items: { $ref: '#/components/schemas/VatCode' }
+        expenseKinds:
+          type: array
+          description: Kinds of purchase that give no credit unless an exception is stated
+          items: { $ref: '#/components/schemas/VatCode' }
+        noVatReasons:
+          type: array
+          items: { $ref: '#/components/schemas/VatCode' }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/VatRule' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/VatNote' }
+    PayrollContract:
+      type: object
+      description: 'The contract a month is computed for'
+      required: [insuredKind, birthGroup]
+      properties:
+        insuredKind: { type: string, description: 'Field 12 of declaration 1 (`insuredKinds` of the layout)', examples: ['01'] }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960, or after 31 December 1959' }
+        category: { type: integer, minimum: 1, maximum: 3, default: 3, description: Labour category }
+        floorRow: { type: [integer, 'null'], description: 'Row of the minimum insurable incomes (`floors`), 99 where none applies' }
+        professionGroup: { type: [integer, 'null'], description: 'Profession group 1 to 9' }
+        accidentActivity: { type: [string, 'null'], description: 'Two-digit code of the main activity (`activities`)' }
+        statutoryDailyHours: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        agreedDailyHours: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        startedOn: { type: [string, 'null'], format: date }
+        endedOn: { type: [string, 'null'], format: date }
+        main: { type: boolean, description: 'The main employment contract; true when left out' }
+        disabilityEnterprise: { type: boolean, description: 'Specialised enterprise of people with disabilities: half of the minimum insurable income' }
+    PayrollSeniority:
+      type: object
+      description: 'Service for the seniority supplement'
+      required: [fullYears]
+      properties:
+        fullYears: { type: integer }
+        percentPerYear: { type: [string, 'null'], description: Percent for each year; the legal minimum when left out }
+    PayrollItem:
+      type: object
+      description: 'One more amount of the month'
+      required: [kind, amount]
+      properties:
+        kind: { type: string, description: '`payItems` of the layout', examples: ['BONUS'] }
+        amount: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+    PayrollAbsence:
+      type: object
+      description: 'Working days not worked; one entry for each leave or sick note'
+      required: [kind, days]
+      properties:
+        kind: { type: string, description: '`absences` of the layout', examples: ['PAID_LEAVE'] }
+        days: { type: integer }
+        continuation: { type: boolean, description: 'The sick note continues an earlier one' }
+        insuredElsewhere: { type: boolean, description: 'Health insurance is paid on another ground' }
+        dailyPay: { type: [string, 'null'], description: "Average daily pay of a leave, or what the employer pays for a sick day" }
+    PayrollDeduction:
+      type: object
+      description: 'An amount kept from the net pay'
+      required: [kind, amount]
+      properties:
+        kind: { type: string, description: '`deductions` of the layout', examples: ['ADVANCE'] }
+        amount: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        consent: { type: boolean, description: 'The worker agreed in writing' }
+    PayrollComparison:
+      type: object
+      description: 'What the month is compared with; a part left out is not checked'
+      properties:
+        previousGross: { type: [string, 'null'], pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        changeExplained: { type: boolean }
+        sheetNet: { type: [string, 'null'], pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        garnishmentLimit: { type: [string, 'null'], pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        leaveBalance: { type: [integer, 'null'] }
+        unpaidDaysBefore: { type: integer, description: 'Unpaid leave earlier in the year, in working days' }
+    PayrollInput:
+      type: object
+      description: 'One person, one contract, one month'
+      required: [period, contract, basicPay]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        contract: { $ref: '#/components/schemas/PayrollContract' }
+        basicPay: { type: string, description: 'Agreed basic pay of a full month', examples: ['1500.00'] }
+        seniority:
+          oneOf: [{ $ref: '#/components/schemas/PayrollSeniority' }, { type: 'null' }]
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollItem' }
+        absences:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollAbsence' }
+        deductions:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollDeduction' }
+        daysWorked: { type: [integer, 'null'], description: 'Left out: the working days of the contract less the absences' }
+        earlierInsurable: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        reducedCapacity: { type: boolean, description: '50 percent or more reduced working capacity; gives a warning, the relief of 2026 is not in the pack' }
+        comparison: { $ref: '#/components/schemas/PayrollComparison' }
+    CivilContractInput:
+      type: object
+      description: 'One payment without an employment contract'
+      required: [period, kind, amount, birthGroup]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        kind: { type: string, description: '`civilKinds` of the layout', examples: ['307'] }
+        amount: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960, or after 31 December 1959' }
+        insuredElsewhere: { type: boolean }
+        pensioner: { type: boolean }
+        pensionByChoice: { type: boolean }
+        selfInsured: { type: boolean, description: 'Declared to the payer; nothing is withheld' }
+        withholdInFourthQuarter: { type: boolean }
+        earlierInsurable: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+    PayrollFinding:
+      type: object
+      description: 'One broken rule. Never carries a name, an identifier or an amount'
+      required: [code, severity, ref, field, column, text, legalRef]
+      properties:
+        code: { type: string, description: '`rules` of the layout', examples: ['D1-06'] }
+        severity: { type: string, enum: [BLOCKS_FILING, WARNING] }
+        ref: { type: [string, 'null'], description: '`ref` of the entry' }
+        field: { type: [string, 'null'], description: 'Field of a declaration' }
+        column: { type: [integer, 'null'], description: 'Column of declaration 6, from 1' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    PayrollNote:
+      type: object
+      description: 'An unconfirmed rule that was used, or a check that was not made'
+      required: [key, text]
+      properties:
+        key: { type: string }
+        text: { $ref: '#/components/schemas/LocalText' }
+    PayrollDays:
+      type: object
+      description: 'Days of the month'
+      required: [working, contract, worked, insured]
+      properties:
+        working: { type: integer, description: 'By the calendar' }
+        contract: { type: integer, description: 'Inside the contract' }
+        worked: { type: integer }
+        insured: { type: integer, description: 'With contributions' }
+    PayrollLine:
+      type: object
+      description: 'One amount of pay with how it was made'
+      required: [kind, name, days, base, percent, amount, insurable, taxable, paid, explanation, legalRef]
+      properties:
+        kind: { type: string, description: '`BASIC`, `SENIORITY`, a pay item or an absence' }
+        name: { $ref: '#/components/schemas/LocalText' }
+        days: { type: [integer, 'null'] }
+        base:
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        percent: { type: [string, 'null'] }
+        amount: { $ref: '#/components/schemas/Money' }
+        insurable: { type: boolean }
+        taxable: { type: boolean }
+        paid: { type: boolean, description: 'False for a benefit in kind' }
+        explanation:
+          oneOf: [{ $ref: '#/components/schemas/LocalText' }, { type: 'null' }]
+        legalRef: { type: [string, 'null'] }
+    PayrollContribution:
+      type: object
+      description: 'One kind of contribution for both payers, each rounded on its own'
+      required: [kind, name, base, employerPercent, employeePercent, employer, employee, explanation, legalRef]
+      properties:
+        kind: { type: string, enum: [SOCIAL, ACCIDENT, TEACHERS, UNIVERSAL, PROFESSIONAL, HEALTH, HEALTH_BENEFIT, HEALTH_UNPAID] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        base: { $ref: '#/components/schemas/Money' }
+        employerPercent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        employeePercent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        employer: { $ref: '#/components/schemas/Money' }
+        employee: { $ref: '#/components/schemas/Money' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    PayrollInsurable:
+      type: object
+      description: 'The insurable income: the pay raised to the floor and cut to what is left of the cap'
+      required: [pay, floorFullMonth, floor, cap, capLeft, amount, reason]
+      properties:
+        pay: { $ref: '#/components/schemas/Money' }
+        floorFullMonth:
+          description: Null when the pack has none for this row and group
+          oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        floor:
+          description: For the hours and days of the person
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+        cap: { $ref: '#/components/schemas/Money' }
+        capLeft: { $ref: '#/components/schemas/Money' }
+        amount: { $ref: '#/components/schemas/Money' }
+        reason: { type: string, enum: [PAY, FLOOR, CAP, NONE] }
+    PayrollTax:
+      type: object
+      description: 'The income tax; `withheld` is 0.00 when the payer does not withhold it'
+      required: [taxable, contributions, relief, base, percent, amount, withheld, explanation, legalRef]
+      properties:
+        taxable: { $ref: '#/components/schemas/Money' }
+        contributions: { $ref: '#/components/schemas/Money' }
+        relief: { $ref: '#/components/schemas/Money' }
+        base: { $ref: '#/components/schemas/Money' }
+        percent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        amount: { $ref: '#/components/schemas/Money' }
+        withheld: { $ref: '#/components/schemas/Money' }
+        explanation: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    PayrollTotals:
+      type: object
+      description: 'net = gross + nonTaxable - employeeContributions - tax - deductions'
+      required: [gross, nonTaxable, employeeContributions, tax, deductions, net, employerContributions, employerCost]
+      properties:
+        gross: { $ref: '#/components/schemas/Money' }
+        nonTaxable: { $ref: '#/components/schemas/Money' }
+        employeeContributions: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/Money' }
+        deductions: { $ref: '#/components/schemas/Money' }
+        net: { $ref: '#/components/schemas/Money' }
+        employerContributions: { $ref: '#/components/schemas/Money' }
+        employerCost: { $ref: '#/components/schemas/Money' }
+    PayrollResult:
+      type: object
+      description: 'A computed month'
+      required: [period, currency, packVersion, packChecksum, blocked, days, lines, insurable, contributions, tax, totals, findings, verify, notChecked]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        blocked: { type: boolean, description: 'A finding blocks filing' }
+        days: { $ref: '#/components/schemas/PayrollDays' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollLine' }
+        insurable: { $ref: '#/components/schemas/PayrollInsurable' }
+        contributions:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollContribution' }
+        tax: { $ref: '#/components/schemas/PayrollTax' }
+        totals: { $ref: '#/components/schemas/PayrollTotals' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollFinding' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+    CivilContractComputed:
+      type: object
+      description: 'The payment: `base` is the income less the statutory expenses'
+      required: [income, expensePercent, expenses, base, insurance, insurable, contributions, tax, employeeContributions, payerContributions, paidOut, payerCost]
+      properties:
+        income: { $ref: '#/components/schemas/Money' }
+        expensePercent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        expenses: { $ref: '#/components/schemas/Money' }
+        base: { $ref: '#/components/schemas/Money' }
+        insurance: { type: string, enum: [INSURED, BELOW_MINIMUM_WAGE, SELF_INSURED, CAP_REACHED] }
+        insurable: { $ref: '#/components/schemas/Money' }
+        contributions:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollContribution' }
+        tax: { $ref: '#/components/schemas/PayrollTax' }
+        employeeContributions: { $ref: '#/components/schemas/Money' }
+        payerContributions: { $ref: '#/components/schemas/Money' }
+        paidOut: { $ref: '#/components/schemas/Money' }
+        payerCost: { $ref: '#/components/schemas/Money' }
+    CivilContractResult:
+      type: object
+      description: 'A computed payment without an employment contract'
+      required: [period, currency, packVersion, packChecksum, result, verify, notChecked]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        result: { $ref: '#/components/schemas/CivilContractComputed' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+    PayrollEmployer:
+      type: object
+      description: 'The liable person'
+      required: [identifier]
+      properties:
+        identifier: { type: string }
+        guaranteeFund: { type: boolean, description: 'The guarantee fund covers the employer: field 29 is filled' }
+    PayrollPerson:
+      type: object
+      description: 'The insured person as declaration 1 names them (personal data)'
+      required: [identifier, identifierCode, lastName, initials]
+      properties:
+        identifier: { type: string }
+        identifierCode: { type: string, enum: ['0', '2'], description: 'Field 5.1: 0 personal number, 2 number of a foreigner or issued by the tax authority' }
+        lastName: { type: string }
+        initials: { type: string }
+    PayrollAveraging:
+      type: object
+      description: 'Averaged working time (field 13)'
+      required: [months, order]
+      properties:
+        months: { type: integer }
+        order: { type: integer, description: 'Which month of the period this is' }
+    PayrollRegister:
+      type: object
+      description: 'The dates of the contract in the employment register'
+      properties:
+        startedOn: { type: [string, 'null'], format: date }
+        endedOn: { type: [string, 'null'], format: date }
+    PayrollEntry:
+      type: object
+      description: 'One declaration 1: a person, a ground, a month. Exactly one of `payroll` and `civil`'
+      required: [ref, person]
+      properties:
+        ref: { type: string, description: 'The caller''s id, returned in rows and findings; once per call' }
+        person: { $ref: '#/components/schemas/PayrollPerson' }
+        payroll:
+          oneOf: [{ $ref: '#/components/schemas/PayrollInput' }, { type: 'null' }]
+        civil:
+          oneOf: [{ $ref: '#/components/schemas/CivilContractInput' }, { type: 'null' }]
+        correction: { type: [string, 'null'], description: 'Field 1: К corrects, З deletes' }
+        accepted:
+          type: [object, 'null']
+          description: Fields as the tax authority has them; without them a correction is not compared
+          additionalProperties: { type: string }
+        row:
+          type: [object, 'null']
+          description: Fields of another program, checked instead of the built ones
+          additionalProperties: { type: string }
+        personActivity: { type: [string, 'null'], description: 'Field 12.2, 4 digits' }
+        averaging:
+          oneOf: [{ $ref: '#/components/schemas/PayrollAveraging' }, { type: 'null' }]
+        hoursWorked: { type: [integer, 'null'] }
+        overtimeHours: { type: [integer, 'null'] }
+        civilDays: { type: [integer, 'null'], description: 'Days of work under a civil contract' }
+        latePaidOn: { type: [string, 'null'], format: date }
+        register:
+          oneOf: [{ $ref: '#/components/schemas/PayrollRegister' }, { type: 'null' }]
+    PayrollTaxPaid:
+      type: object
+      description: 'Tax withheld by the date of the final payment in the month'
+      required: [month, withheld]
+      properties:
+        month: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        withheld: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        advance: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+    Declaration6Column:
+      type: object
+      description: 'A column of declaration 6'
+      required: [paymentKind, period, amounts, date]
+      properties:
+        paymentKind: { type: string, description: 'Field 8 (`paymentKinds` of the layout)' }
+        period: { type: string, description: 'Field 9, `YYYY-MM`' }
+        amounts:
+          type: object
+          description: Amount by field 10 to 17; a field left out is 0.00
+          additionalProperties: { type: string }
+        date: { type: string, format: date, description: 'Field 18' }
+        correction: { type: [string, 'null'], description: 'Field 7: К, only to lower' }
+        accepted:
+          type: [object, 'null']
+          description: The amounts filed before, for a correction
+          additionalProperties: { type: string }
+    PayrollPaymentOrder:
+      type: object
+      description: 'A payment order to compare with declaration 6'
+      required: [account, amount, identifier]
+      properties:
+        account: { type: string, enum: [SOCIAL, PENSION_FUNDS, HEALTH, TAX] }
+        amount: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        identifier: { type: string }
+    PayrollSheetTotals:
+      type: object
+      description: 'The totals of the client''s payroll sheet; `gross` is the taxable pay'
+      required: [gross, employeeContributions, tax, net, employerContributions]
+      properties:
+        gross: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        employeeContributions: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        tax: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        net: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+        employerContributions: { type: string, pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$', description: 'Decimal with at most 2 places, as text' }
+    PayrollDeclarationsInput:
+      type: object
+      description: 'The month of an employer'
+      required: [period, employer, entries]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        employer: { $ref: '#/components/schemas/PayrollEmployer' }
+        entries:
+          type: array
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/PayrollEntry' }
+        activeContracts:
+          type: [array, 'null']
+          description: '`ref` of every contract active in the month, for D1-18'
+          items: { type: string }
+        paidIn: { type: [string, 'null'], description: 'Month the pay was accrued or paid; the same month when left out' }
+        notAccrued: { type: boolean }
+        taxPaid:
+          type: [array, 'null']
+          description: Left out, the tax counts as withheld in the month of payment and a warning says so
+          items: { $ref: '#/components/schemas/PayrollTaxPaid' }
+        sheet:
+          oneOf: [{ $ref: '#/components/schemas/PayrollSheetTotals' }, { type: 'null' }]
+        declaration6:
+          type: [array, 'null']
+          description: Columns of another program, checked instead of the built ones
+          items: { $ref: '#/components/schemas/Declaration6Column' }
+        filedOn: { type: [string, 'null'], format: date }
+        paymentOrders:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/PayrollPaymentOrder' }
+    Declaration1Row:
+      type: object
+      description: 'The fields of one declaration 1 by number, in the order of the form; an empty field is left out'
+      required: [ref, fields]
+      properties:
+        ref: { type: string }
+        fields:
+          type: object
+          description: Keys as in the layout (`declaration1`); 16.A and 31a stand for 16.А and 31а
+          additionalProperties: { type: string }
+    PayrollAccountSum:
+      type: object
+      description: 'What one account of the tax authority is owed. The product never starts a payment'
+      required: [account, amount]
+      properties:
+        account: { type: string, enum: [SOCIAL, PENSION_FUNDS, HEALTH, TAX] }
+        amount: { $ref: '#/components/schemas/Money' }
+    PayrollDeclarations:
+      type: object
+      description: 'Declarations 1 and 6 as data'
+      required: [period, currency, packVersion, packChecksum, blocked, declaration1, declaration6, accounts, fileAvailable, fileNote, findings, verify, notChecked]
+      properties:
+        period: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        blocked: { type: boolean }
+        declaration1:
+          type: array
+          items: { $ref: '#/components/schemas/Declaration1Row' }
+        declaration6:
+          type: array
+          items: { $ref: '#/components/schemas/Declaration6Column' }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollAccountSum' }
+        fileAvailable: { type: boolean, const: false }
+        fileNote: { $ref: '#/components/schemas/LocalText' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollFinding' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+    PayrollPeriod:
+      type: object
+      description: 'Amounts of a run of months, both ends included'
+      required: [from, to, cap, selfInsuredMinimum, minimumWage, minimumHourlyWage, foodVoucherTaxFree, legalRef]
+      properties:
+        from: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        to: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        cap: { $ref: '#/components/schemas/Money' }
+        selfInsuredMinimum: { $ref: '#/components/schemas/Money' }
+        minimumWage: { $ref: '#/components/schemas/Money' }
+        minimumHourlyWage: { $ref: '#/components/schemas/Money' }
+        foodVoucherTaxFree: { $ref: '#/components/schemas/Money' }
+        legalRef: { type: string }
+    PayrollMonth:
+      type: object
+      description: 'Working days of a month'
+      required: [month, workingDays]
+      properties:
+        month: { type: string, description: '`YYYY-MM`', examples: ['2026-11'] }
+        workingDays: { type: integer }
+    PayrollDayOff:
+      type: object
+      description: 'A day off besides the weekends'
+      required: [date, name, substitute, verify]
+      properties:
+        date: { type: string, format: date }
+        name: { $ref: '#/components/schemas/LocalText' }
+        substitute: { type: boolean }
+        verify: { type: boolean }
+    PayrollRate:
+      type: object
+      description: 'The rate of one fund for the people it fits; null fits everyone'
+      required: [kind, fund, group, from, to, birthGroup, categories, insuredKinds, employerPercent, employeePercent, legalRef]
+      properties:
+        kind: { type: string }
+        fund: { type: string }
+        group: { type: string, enum: [EMPLOYEE, STATE, CIVIL] }
+        from: { type: [string, 'null'] }
+        to: { type: [string, 'null'] }
+        birthGroup: { type: [string, 'null'], enum: [BEFORE_1960, AFTER_1959, null] }
+        categories:
+          type: [array, 'null']
+          items: { type: integer }
+        insuredKinds:
+          type: [array, 'null']
+          items: { type: string }
+        employerPercent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        employeePercent: { type: string, description: 'Percent as decimal text without zeros at the end', examples: ['8.38'] }
+        legalRef: { type: string }
+    PayrollInsuredKind:
+      type: object
+      description: 'A kind of insured'
+      required: [code, name, computed, floor, category]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        computed: { type: boolean, description: 'False: the pack has no rates for it' }
+        floor: { type: boolean, description: 'Fields 12.1 to 12.3 are filled' }
+        category: { type: [integer, 'null'] }
+    PayrollFloor:
+      type: object
+      description: 'A row of the minimum insurable incomes'
+      required: [row, codes, name, values]
+      properties:
+        row: { type: integer }
+        codes: { type: [string, 'null'] }
+        name: { $ref: '#/components/schemas/LocalText' }
+        values:
+          type: object
+          description: By first month, the values of groups 1 to 9; null where the table has none
+          additionalProperties:
+            type: array
+            items: { type: [string, 'null'] }
+    PayrollActivity:
+      type: object
+      description: 'An activity with its accident fund rate'
+      required: [code, name, percents]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        percents:
+          type: object
+          description: Percent by first month
+          additionalProperties: { type: string }
+    PayrollCode:
+      type: object
+      description: 'A code with its name'
+      required: [code, name, legalRef, verify]
+      properties:
+        code: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+        verify: { type: boolean }
+    PayrollField:
+      type: object
+      description: 'A field of a declaration'
+      required: [field, name]
+      properties:
+        field: { type: string }
+        name: { $ref: '#/components/schemas/LocalText' }
+    PayrollRule:
+      type: object
+      description: 'A check'
+      required: [code, severity, text, legalRef]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [BLOCKS_FILING, WARNING] }
+        text: { $ref: '#/components/schemas/LocalText' }
+        legalRef: { type: [string, 'null'] }
+    PayrollLayout:
+      type: object
+      description: 'Everything a payroll screen draws'
+      required: [taxYear, currency, packVersion, packChecksum, periods, months, daysOff, rates, insuredKinds, professionGroups, floors, activities, payItems, absences, deductions, civilKinds, declaration1, declaration6, paymentKinds, rules, fileNote, verify, notChecked]
+      properties:
+        taxYear: { type: integer }
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        periods:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollPeriod' }
+        months:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollMonth' }
+        daysOff:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollDayOff' }
+        rates:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollRate' }
+        insuredKinds:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollInsuredKind' }
+        professionGroups:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        floors:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollFloor' }
+        activities:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollActivity' }
+        payItems:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        absences:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        deductions:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        civilKinds:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        declaration1:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollField' }
+        declaration6:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollField' }
+        paymentKinds:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollCode' }
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollRule' }
+        fileNote: { $ref: '#/components/schemas/LocalText' }
+        verify:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }
+        notChecked:
+          type: array
+          items: { $ref: '#/components/schemas/PayrollNote' }

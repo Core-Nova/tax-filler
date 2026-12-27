@@ -1,0 +1,56 @@
+# Import with VAT paid at customs and an export: the VAT to recover is carried over.
+input:
+  period: '2026-06'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000301',
+        documentDate: '2026-06-04',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Стоки',
+        amounts: { '11': '1000.00', '12': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000302',
+        documentDate: '2026-06-09',
+        partnerId: '999999999999999',
+        partnerName: 'Example Inc',
+        subject: 'Износ на стоки',
+        amounts: { '19': '5000.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '07',
+        documentNumber: '00000000000000000001',
+        documentDate: '2026-06-03',
+        partnerId: '999999999999999',
+        partnerName: 'Example Inc',
+        subject: 'Внос на стоки',
+        amounts: { '10': '2000.00', '11': '400.00' },
+      }
+  options: { enteredCells: { '80': '0.00' } }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '6000.00',
+      '20': '200.00',
+      '11': '1000.00',
+      '21': '200.00',
+      '14': '5000.00',
+      '31': '2000.00',
+      '41': '400.00',
+      '40': '400.00',
+      '60': '200.00',
+    }
+  result:
+    { outcome: CARRIED_OVER, payable: '0.00', refundRequested: '0.00', carriedAfter: '200.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 2, POKUPKI.TXT: 1 }

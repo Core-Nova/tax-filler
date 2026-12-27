@@ -1,0 +1,111 @@
+# Payroll of 2026 (TX11): amounts and contribution rates by month. Source: skills/tax-law/bg/payroll-and-insurance/SKILL.md, sections
+# 1.1 to 1.6 and 2.3. The year has two halves: ЗБДОО 2026 (ДВ бр. 68 от 28.07.2026) changed the figures from 1 August. Always look up
+# by the month the work was done. Companions: payroll-tables (МОД, ТЗПБ), payroll-codes, payroll-calendar, payroll-declarations and
+# payroll-findings.
+schemaVersion: 1
+currency: EUR
+# periods     amounts of a run of months, `from` and `to` included. `verify: true`: read only in a secondary source.
+periods:
+  - from: '2026-01'
+    to: '2026-07'
+    cap: '2111.64'
+    selfInsuredMinimum: '550.66'
+    minimumWage: '620.20'
+    minimumHourlyWage: '3.74'
+    foodVoucherTaxFree: '102.26'
+    legalRef: КСО чл. 6, ал. 2, т. 1; ЗБДОО 2026 чл. 9
+  - from: '2026-08'
+    to: '2026-12'
+    cap: '2300.00'
+    selfInsuredMinimum: '620.20'
+    minimumWage: '620.20'
+    minimumHourlyWage: '3.74'
+    foodVoucherTaxFree: '102.26'
+    legalRef: КСО чл. 6, ал. 2, т. 1; ЗБДОО 2026 чл. 9
+# rules       percentages and limits that hold for the whole year
+rules:
+  taxPercent: '10' # ЗДДФЛ чл. 42, ал. 4 and чл. 43, ал. 3
+  seniorityPercentPerYear: '0.6' # НСОРЗ чл. 12; ПМС № 147/2007
+  sickPayPercent: '70' # КСО чл. 40, ал. 5
+  sickPayDays: 2 # КСО чл. 40, ал. 5
+  unpaidServiceDays: 30 # КСО чл. 9, ал. 2, т. 3
+  grossChangePercent: '20' # our own threshold, not a rule of law
+  voluntaryReliefPercent: '10' # ЗДДФЛ чл. 19, ал. 2, for each of the two groups
+  disabilityFloorPercent: '50' # note 2 to annex 1 of ЗБДОО
+  unpaidHealthBasePercent: '50' # ЗЗО чл. 40, ал. 1, т. 1, б. „б"
+  noWithholdingFromMonth: 10 # ЗДДФЛ чл. 65, ал. 13: no advance tax on civil contracts in the fourth quarter unless asked
+# contributions   one row per fund: percent of the insurable income for each payer. A kind (one rounding, one field of the
+#             declarations) is the sum of its rows that fit the person. group: EMPLOYEE, STATE (civil servants, judiciary), CIVIL.
+#             born: BEFORE_1960 or AFTER_1959; categories: labour categories; insuredKinds: codes of field 12; left out means any.
+#             The accident fund (kind ACCIDENT) is in payroll-tables, by activity; `accidentGroups` says who has it.
+accidentGroups: [EMPLOYEE, STATE]
+contributions:
+  # employment and management contracts, КСО чл. 6, ал. 1, 3 and 6
+  - { kind: SOCIAL, fund: PENSIONS, group: EMPLOYEE, born: BEFORE_1960, employer: '11.02', employee: '8.78', legalRef: 'КСО чл. 6, ал. 1 и 3' }
+  - { kind: SOCIAL, fund: PENSIONS, group: EMPLOYEE, born: AFTER_1959, employer: '8.22', employee: '6.58', legalRef: 'КСО чл. 6, ал. 1 и 3' }
+  - { kind: SOCIAL, fund: PENSIONS_CATEGORY, group: EMPLOYEE, categories: [1, 2], employer: '3', employee: '0', legalRef: 'КСО чл. 6, ал. 1 и 3' }
+  - { kind: SOCIAL, fund: SICKNESS, group: EMPLOYEE, employer: '2.1', employee: '1.4', legalRef: 'КСО чл. 6, ал. 1 и 3' }
+  - { kind: SOCIAL, fund: UNEMPLOYMENT, group: EMPLOYEE, employer: '0.6', employee: '0.4', legalRef: 'КСО чл. 6, ал. 1 и 3' }
+  - { kind: TEACHERS, fund: TEACHERS, group: EMPLOYEE, insuredKinds: ['08'], employer: '4.3', employee: '0', legalRef: 'КСО чл. 6' }
+  - { kind: UNIVERSAL, fund: UNIVERSAL, group: EMPLOYEE, born: AFTER_1959, employer: '2.8', employee: '2.2', legalRef: 'КСО чл. 157' }
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: EMPLOYEE, categories: [1], employer: '12', employee: '0', legalRef: 'КСО чл. 157' }
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: EMPLOYEE, categories: [2], employer: '7', employee: '0', legalRef: 'КСО чл. 157' }
+  - { kind: HEALTH, fund: HEALTH, group: EMPLOYEE, employer: '4.8', employee: '3.2', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1' }
+  # civil servants and the judiciary: all from the budget until 31 July
+  - { kind: SOCIAL, fund: PENSIONS, group: STATE, to: '2026-07', born: BEFORE_1960, employer: '19.8', employee: '0', legalRef: 'КСО чл. 6, ал. 5' }
+  - { kind: SOCIAL, fund: PENSIONS, group: STATE, to: '2026-07', born: AFTER_1959, employer: '14.8', employee: '0', legalRef: 'КСО чл. 6, ал. 5' }
+  - { kind: SOCIAL, fund: SICKNESS, group: STATE, to: '2026-07', employer: '3.5', employee: '0', legalRef: 'КСО чл. 6, ал. 5' }
+  - { kind: SOCIAL, fund: UNEMPLOYMENT, group: STATE, to: '2026-07', employer: '1', employee: '0', legalRef: 'КСО чл. 6, ал. 5' }
+  - { kind: UNIVERSAL, fund: UNIVERSAL, group: STATE, to: '2026-07', born: AFTER_1959, employer: '5', employee: '0', legalRef: 'КСО чл. 157' }
+  - { kind: HEALTH, fund: HEALTH, group: STATE, to: '2026-07', employer: '8', employee: '0', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1, б. „а“' }
+  # from 1 August the person pays a part
+  - { kind: SOCIAL, fund: PENSIONS, group: STATE, from: '2026-08', born: BEFORE_1960, employer: '15.8', employee: '4', legalRef: 'КСО чл. 6, ал. 5а' }
+  - { kind: SOCIAL, fund: PENSIONS, group: STATE, from: '2026-08', born: AFTER_1959, employer: '11.8', employee: '3', legalRef: 'КСО чл. 6, ал. 5а' }
+  - { kind: SOCIAL, fund: SICKNESS, group: STATE, from: '2026-08', employer: '2.8', employee: '0.7', legalRef: 'КСО чл. 6, ал. 5а' }
+  - { kind: SOCIAL, fund: UNEMPLOYMENT, group: STATE, from: '2026-08', employer: '0.8', employee: '0.2', legalRef: 'КСО чл. 6, ал. 5а' }
+  - { kind: UNIVERSAL, fund: UNIVERSAL, group: STATE, from: '2026-08', born: AFTER_1959, employer: '4', employee: '1', legalRef: 'КСО чл. 157' }
+  - { kind: HEALTH, fund: HEALTH, group: STATE, from: '2026-08', employer: '6.4', employee: '1.6', legalRef: 'ЗБДОО 2026, § 20 (80:20)' }
+  # civil contracts: pension risk only
+  - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: BEFORE_1960, employer: '11.02', employee: '8.78', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
+  - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: AFTER_1959, employer: '8.22', employee: '6.58', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
+  - { kind: UNIVERSAL, fund: UNIVERSAL, group: CIVIL, born: AFTER_1959, employer: '2.8', employee: '2.2', legalRef: 'КСО чл. 157' }
+  - { kind: HEALTH, fund: HEALTH, group: CIVIL, employer: '4.8', employee: '3.2', legalRef: 'ЗЗО чл. 40, ал. 1, т. 3' }
+# healthAbsence  health insurance without pay: on the self-insured minimum for benefit days (employer), on half of it for unpaid
+healthAbsence: { benefitPercent: '4.8', unpaidPercent: '8', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1 и 5' }
+# verify      what is not confirmed; `topic` says when it matters (left out: always)
+verify:
+  - key: tax_rounding
+    text: { bg: 'За месечния данък не е намерено правило за закръгляне; приема се закръгляне до цент.', en: 'No rounding rule was found for the monthly tax; rounding to the cent is assumed.' }
+  - key: minimum_wage_source
+    text: { bg: 'Минималната заплата и часовата ставка са от вторичен източник.', en: 'The minimum wage and the hourly rate come from a secondary source.' }
+  - key: calendar
+    topic: DECLARED_DAY_OFF
+    text: { bg: 'В месеца има почивен ден, обявен от Министерския съвет; окончателният текст на решението не е прочетен.', en: 'The month has a day off declared by the Council of Ministers; the final text of the decision was not read.' }
+  - key: health_proration
+    topic: HEALTH_WITHOUT_PAY
+    text: { bg: 'Законът не казва как се дели здравната вноска за част от месеца; използват се работните дни.', en: 'The act does not say how to divide the health contribution for a part of a month; working days are used.' }
+  - key: sick_pay_tax
+    topic: EMPLOYER_SICK_PAY
+    text: { bg: 'Данъчната основа се намалява с всички лични вноски, включително върху болничните от работодателя; становище на НАП не е прочетено.', en: 'The tax base is reduced by all personal contributions, those on employer sick pay included; no opinion of the NRA was read.' }
+  - key: single_floor
+    topic: SINGLE_FLOOR
+    text: { bg: 'Редът има един минимален доход; за коя група професии е, не личи от текста на вестника.', en: 'The row has one minimum income; the text of the gazette does not show for which profession group.' }
+  - key: working_capacity
+    topic: REDUCED_CAPACITY
+    text: { bg: 'Месечното облекчение за намалена работоспособност за 2026 г. не е в правилата; данъкът е изчислен без него.', en: 'The monthly relief for reduced working capacity in 2026 is not in the rules; the tax is computed without it.' }
+  - key: correction_total
+    topic: CORRECTION
+    text: { bg: 'Има коригиращи или заличаващи редове: сумите за декларация № 6 са общите по тези редове, а не разликата за подаване.', en: 'There are correcting or deleting rows: the sums for declaration № 6 are the totals of these rows, not the difference to file.' }
+  - key: insured_kind_order
+    text: { bg: 'Кой код за вид осигурен се избира, когато подхождат няколко, не е уредено изрично.', en: 'Which kind of insured to choose when several fit is not stated in the ordinance.' }
+  - key: person_activity_codes
+    text: { bg: 'За поле 12.2 наредбата още сочи КИД 2008, а таблиците са по КИД-2025.', en: 'For field 12.2 the ordinance still names КИД 2008, while the tables use КИД-2025.' }
+notChecked:
+  - key: benefit
+    text: { bg: 'Обезщетенията от НОИ не се изчисляват: НОИ ги плаща направо на лицето.', en: 'Benefits of the social security institute are not computed: it pays the person directly.' }
+  - key: other_pay_minimums
+    text: { bg: 'Минималните доплащания за нощен, извънреден и празничен труд не се проверяват.', en: 'The minimum supplements for night, overtime and holiday work are not checked.' }
+  - key: past_pay
+    text: { bg: 'Възнаграждение за минали месеци не се разпределя по месеци.', en: 'Pay for past months is not spread over those months.' }
+  - key: several_civil_contracts
+    text: { bg: 'Няколко граждански договора на едно лице в месеца не се събират при сравнението с минималната заплата.', en: 'Several civil contracts of one person in a month are not added up when compared with the minimum wage.' }

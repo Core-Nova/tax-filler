@@ -1,0 +1,58 @@
+# Supplies to three partners in the EU: goods, a service and a triangular operation. One VIES line per partner.
+input:
+  period: '2026-08'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000401',
+        documentDate: '2026-08-03',
+        partnerId: 'DE000000001',
+        partnerName: 'Beispiel GmbH',
+        subject: 'Стоки',
+        amounts: { '20': '100.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000402',
+        documentDate: '2026-08-10',
+        partnerId: 'DE000000001',
+        partnerName: 'Beispiel GmbH',
+        subject: 'Стоки',
+        amounts: { '20': '200.50' },
+      }
+    - {
+        number: 3,
+        documentType: '01',
+        documentNumber: '0000000403',
+        documentDate: '2026-08-11',
+        partnerId: 'EL000000001',
+        partnerName: 'Example AE',
+        subject: 'Услуга',
+        amounts: { '22': '400.00' },
+      }
+    - {
+        number: 4,
+        documentType: '01',
+        documentNumber: '0000000404',
+        documentDate: '2026-08-12',
+        partnerId: 'FR00000000001',
+        partnerName: 'Exemple SARL',
+        subject: 'Тристранна операция',
+        amounts: { '25': '1000.00' },
+      }
+  purchases: []
+expected:
+  # every other cell is 0.00
+  cells: { '01': '300.50', '15': '300.50', '17': '400.00', '18': '1000.00' }
+  result: { outcome: NOTHING_DUE, payable: '0.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies:
+    [
+      [DE000000001, '300.50', '0.00', '0.00'],
+      [EL000000001, '0.00', '0.00', '400.00'],
+      [FR00000000001, '0.00', '1000.00', '0.00'],
+    ]
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 4, POKUPKI.TXT: 0, VIES.TXT: 7 }

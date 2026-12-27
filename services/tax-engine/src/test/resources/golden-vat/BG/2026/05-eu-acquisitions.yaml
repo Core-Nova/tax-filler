@@ -1,0 +1,62 @@
+# Goods and a service from the EU: a protocol in both ledgers for each.
+input:
+  period: '2026-07'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '09',
+        documentNumber: '0000000001',
+        documentDate: '2026-07-10',
+        partnerId: 'DE000000001',
+        partnerName: 'Beispiel GmbH',
+        subject: 'Стоки',
+        amounts: { '13': '1000.00', '15': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '09',
+        documentNumber: '0000000002',
+        documentDate: '2026-07-12',
+        partnerId: 'IE0000001A',
+        partnerName: 'Example Ltd',
+        subject: 'Услуга',
+        amounts: { '14': '300.00', '15': '60.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '09',
+        documentNumber: '0000000001',
+        documentDate: '2026-07-10',
+        partnerId: 'DE000000001',
+        partnerName: 'Beispiel GmbH',
+        subject: 'Стоки',
+        amounts: { '10': '1000.00', '11': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '09',
+        documentNumber: '0000000002',
+        documentDate: '2026-07-12',
+        partnerId: 'IE0000001A',
+        partnerName: 'Example Ltd',
+        subject: 'Услуга',
+        amounts: { '10': '300.00', '11': '60.00' },
+      }
+expected:
+  # every other cell is 0.00
+  cells:
+    {
+      '01': '1300.00',
+      '20': '260.00',
+      '12': '1300.00',
+      '22': '260.00',
+      '31': '1300.00',
+      '41': '260.00',
+      '40': '260.00',
+    }
+  result: { outcome: NOTHING_DUE, payable: '0.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 2, POKUPKI.TXT: 2 }

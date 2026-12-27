@@ -8,6 +8,20 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2026.3.0
+
+- TX10 (VAT of a month), a minor version: new optional files only. `vat.yaml` (periods 2026-01 to 2028-06, rates, document
+  types, operation kinds, registration kinds, partner numbers), `vat-ledgers.yaml` (columns of both ledgers), `vat-return.yaml`
+  (cells and their formulas), `vat-files.yaml` (record layouts of the four files), `vat-findings.yaml` (rules of the monthly
+  check) and `vat-postings.yaml` (from a document to ledger rows; every rule `verify: true`). Source:
+  skills/tax-law/bg/vat-and-ledgers/SKILL.md. No question, condition, number, form row or golden result of form 2001 changed.
+- TX11 (payroll of a month): new optional files only. `payroll.yaml` (amounts of both halves of 2026, contribution rates by
+  fund, payer and group), `payroll-tables.yaml` (all 86 rows of the minimum insurable incomes and all 87 accident fund rates,
+  from the gazette, ДВ бр. 68/2026, annexes 1, 1А, 2 and 2А), `payroll-codes.yaml` (kinds of insured, pay items, absences,
+  deductions, kinds of civil income), `payroll-calendar.yaml` (days off; 2 January is `verify`), `payroll-declarations.yaml`
+  (fields of declarations 1 and 6) and `payroll-findings.yaml` (checks P, D1 and D6). Source:
+  skills/tax-law/bg/payroll-and-insurance/SKILL.md. Nothing of form 2001 changed.
+
 ## 2026.2.0
 
 - TX02, the deadline engine: `deadlines.yaml` holds the periodic obligations and event terms of the practice skills for

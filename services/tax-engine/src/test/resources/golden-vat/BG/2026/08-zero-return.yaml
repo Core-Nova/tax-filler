@@ -1,0 +1,13 @@
+# Nothing happened: the return is filed all the same, with two empty ledgers.
+input:
+  period: '2026-02'
+  asOf: '2026-12-31'
+  sales: []
+  purchases: []
+expected:
+  # every other cell is 0.00
+  cells: {}
+  result: { outcome: NOTHING_DUE, payable: '0.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 0, POKUPKI.TXT: 0 }

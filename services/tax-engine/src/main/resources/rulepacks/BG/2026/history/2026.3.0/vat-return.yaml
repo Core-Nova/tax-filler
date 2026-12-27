@@ -1,0 +1,192 @@
+# Cells of the VAT return (TX10): ППЗДДС, приложение № 13, in the order of the form. `sum`: ledger columns or other cells, with
+# `sign` (default 1) and `factor` (a cell the term is multiplied by, rounded half up to the cent). `only`: the cell takes
+# the sum only when it is positive or negative (then without its sign). `role`: what an entered cell means to the result.
+cells:
+  - cell: '01'
+    field: '01-01'
+    name: { bg: 'Общ размер на данъчните основи за облагане с ДДС', en: 'Total taxable base' }
+    explanation: { bg: 'Сума на клетки 11, 12, 13, 14, 15 и 16.', en: 'Sum of cells 11, 12, 13, 14, 15 and 16.' }
+    sum: [{ cell: '11' }, { cell: '12' }, { cell: '13' }, { cell: '14' }, { cell: '15' }, { cell: '16' }]
+  - cell: '20'
+    field: '01-20'
+    name: { bg: 'Всичко начислен ДДС', en: 'Total VAT charged' }
+    explanation: { bg: 'Сума на клетки 21, 22, 23 и 24.', en: 'Sum of cells 21, 22, 23 and 24.' }
+    sum: [{ cell: '21' }, { cell: '22' }, { cell: '23' }, { cell: '24' }]
+  - cell: '11'
+    field: '01-11'
+    name: { bg: 'Данъчна основа на доставките със ставка 20 %', en: 'Base of supplies at 20%' }
+    explanation: { bg: 'Колона 11 от дневника за продажбите.', en: 'Column 11 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '11' }]
+  - cell: '21'
+    field: '01-21'
+    name: { bg: 'Начислен ДДС 20 %', en: 'VAT charged at 20%' }
+    explanation: { bg: 'Колона 12 от дневника за продажбите.', en: 'Column 12 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '12' }]
+  - cell: '12'
+    field: '01-12'
+    name:
+      bg: 'Данъчна основа на вътреобщностните придобивания и на получените доставки по чл. 82, ал. 2 до 6'
+      en: 'Base of intra-Community acquisitions and of supplies received under Art. 82(2) to (6)'
+    explanation: { bg: 'Колони 13 и 14 от дневника за продажбите.', en: 'Columns 13 and 14 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '13' }, { ledger: SALES, column: '14' }]
+  - cell: '22'
+    field: '01-22'
+    name: { bg: 'Начислен ДДС за клетка 12', en: 'VAT charged on cell 12' }
+    explanation: { bg: 'Колона 15 от дневника за продажбите.', en: 'Column 15 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '15' }]
+  - cell: '23'
+    field: '01-23'
+    name: { bg: 'Начислен данък за доставки за лични нужди', en: 'VAT charged on supplies for private use' }
+    explanation: { bg: 'Колона 16 от дневника за продажбите.', en: 'Column 16 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '16' }]
+  - cell: '13'
+    field: '01-13'
+    name: { bg: 'Данъчна основа на доставките със ставка 9 %', en: 'Base of supplies at 9%' }
+    explanation: { bg: 'Колона 17 от дневника за продажбите.', en: 'Column 17 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '17' }]
+  - cell: '24'
+    field: '01-24'
+    name: { bg: 'Начислен ДДС 9 %', en: 'VAT charged at 9%' }
+    explanation: { bg: 'Колона 18 от дневника за продажбите.', en: 'Column 18 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '18' }]
+  - cell: '14'
+    field: '01-14'
+    name: { bg: 'Данъчна основа на доставките със ставка 0 % по глава трета', en: 'Base of zero-rated supplies under Chapter 3' }
+    explanation: { bg: 'Колона 19 от дневника за продажбите.', en: 'Column 19 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '19' }]
+  - cell: '15'
+    field: '01-15'
+    name: { bg: 'Данъчна основа на вътреобщностните доставки', en: 'Base of intra-Community supplies' }
+    explanation: { bg: 'Колона 20 от дневника за продажбите.', en: 'Column 20 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '20' }]
+  - cell: '16'
+    field: '01-16'
+    name: { bg: 'Данъчна основа на доставките по чл. 140, чл. 146 и чл. 173', en: 'Base of supplies under Art. 140, 146 and 173' }
+    explanation: { bg: 'Колона 21 от дневника за продажбите.', en: 'Column 21 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '21' }]
+  - cell: '17'
+    field: '01-17'
+    name:
+      bg: 'Данъчна основа на услуги по чл. 21, ал. 2 с място в друга държава членка'
+      en: 'Base of services under Art. 21(2) placed in another member state'
+    explanation: { bg: 'Колона 22 от дневника за продажбите.', en: 'Column 22 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '22' }]
+  - cell: '18'
+    field: '01-18'
+    name:
+      bg: 'Данъчна основа на доставки по чл. 69, ал. 2, дистанционни продажби и доставки като посредник'
+      en: 'Base of supplies under Art. 69(2), distance sales and supplies as the middle party'
+    explanation: { bg: 'Колони 23 и 25 от дневника за продажбите.', en: 'Columns 23 and 25 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '23' }, { ledger: SALES, column: '25' }]
+  - cell: '19'
+    field: '01-19'
+    name: { bg: 'Данъчна основа на освободени доставки и придобивания', en: 'Base of exempt supplies and acquisitions' }
+    explanation: { bg: 'Колона 24 от дневника за продажбите.', en: 'Column 24 of the sales ledger.' }
+    sum: [{ ledger: SALES, column: '24' }]
+  - cell: '30'
+    field: '01-30'
+    name:
+      bg: 'Данъчна основа и данък на получени доставки без право на данъчен кредит или без данък'
+      en: 'Base and tax of purchases without credit or without tax'
+    explanation: { bg: 'Колони 9 и 15 от дневника за покупките.', en: 'Columns 9 and 15 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '9' }, { ledger: PURCHASES, column: '15' }]
+  - cell: '31'
+    field: '01-31'
+    name: { bg: 'Данъчна основа с право на пълен данъчен кредит', en: 'Base with full credit' }
+    explanation: { bg: 'Колона 10 от дневника за покупките.', en: 'Column 10 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '10' }]
+  - cell: '41'
+    field: '01-41'
+    name: { bg: 'ДДС с право на пълен данъчен кредит', en: 'VAT with full credit' }
+    explanation: { bg: 'Колона 11 от дневника за покупките.', en: 'Column 11 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '11' }]
+  - cell: '32'
+    field: '01-32'
+    name: { bg: 'Данъчна основа с право на частичен данъчен кредит', en: 'Base with partial credit' }
+    explanation: { bg: 'Колона 12 от дневника за покупките.', en: 'Column 12 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '12' }]
+  - cell: '42'
+    field: '01-42'
+    name: { bg: 'ДДС с право на частичен данъчен кредит', en: 'VAT with partial credit' }
+    explanation: { bg: 'Колона 13 от дневника за покупките.', en: 'Column 13 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '13' }]
+  - cell: '43'
+    field: '01-43'
+    name: { bg: 'Годишна корекция по чл. 73, ал. 8', en: 'Annual adjustment under Art. 73(8)' }
+    explanation: { bg: 'Колона 14 от дневника за покупките.', en: 'Column 14 of the purchase ledger.' }
+    sum: [{ ledger: PURCHASES, column: '14' }]
+  - cell: '33'
+    field: '01-33'
+    name: { bg: 'Коефициент по чл. 73, ал. 5', en: 'Coefficient under Art. 73(5)' }
+    explanation:
+      bg: 'Коефициентът за частичен данъчен кредит, въведен за годината.'
+      en: 'The partial credit coefficient entered for the year.'
+    role: COEFFICIENT
+  - cell: '40'
+    field: '01-40'
+    name: { bg: 'Общо данъчен кредит', en: 'Total credit' }
+    explanation:
+      bg: 'Клетка 41, плюс клетка 42 по коефициента от клетка 33, плюс клетка 43.'
+      en: 'Cell 41, plus cell 42 times the coefficient in cell 33, plus cell 43.'
+    sum: [{ cell: '41' }, { cell: '42', factor: '33' }, { cell: '43' }]
+  - cell: '50'
+    field: '01-50'
+    name: { bg: 'ДДС за внасяне', en: 'VAT to pay' }
+    explanation:
+      bg: 'Клетка 20 минус клетка 40, когато разликата не е отрицателна.'
+      en: 'Cell 20 less cell 40, when the difference is not negative.'
+    sum: [{ cell: '20' }, { cell: '40', sign: -1 }]
+    only: POSITIVE
+    role: TO_PAY
+  - cell: '60'
+    field: '01-60'
+    name: { bg: 'ДДС за възстановяване', en: 'VAT to recover' }
+    explanation:
+      bg: 'Клетка 20 минус клетка 40, когато разликата е отрицателна, записана без знак.'
+      en: 'Cell 20 less cell 40, when the difference is negative, written without its sign.'
+    sum: [{ cell: '20' }, { cell: '40', sign: -1 }]
+    only: NEGATIVE
+    role: TO_RECOVER
+    verify: true
+  - cell: '70'
+    field: '01-70'
+    name: { bg: 'Данък за внасяне, приспаднат по чл. 92, ал. 1', en: 'Tax to pay covered under Art. 92(1)' }
+    explanation:
+      bg: 'Частта от клетка 50, която се покрива от ДДС за възстановяване от предходни месеци.'
+      en: 'The part of cell 50 covered by VAT to recover from earlier months.'
+    role: COVERED
+    verify: true
+  - cell: '71'
+    field: '01-71'
+    name: { bg: 'Данък за внасяне, внесен ефективно', en: 'Tax to pay actually paid' }
+    explanation: { bg: 'Остатъкът от клетка 50, който се внася.', en: 'The rest of cell 50, to be paid.' }
+    role: PAID
+    verify: true
+  - cell: '80'
+    field: '01-80'
+    name: { bg: 'Данък за възстановяване по чл. 92, ал. 1', en: 'Refund under Art. 92(1)' }
+    explanation:
+      bg: 'Остатъкът след приспадане в следващите два месеца, въведен от вас.'
+      en: 'What is left after the deduction in the next two months, entered by you.'
+    role: REFUND
+  - cell: '81'
+    field: '01-81'
+    name: { bg: 'Данък за възстановяване по чл. 92, ал. 3', en: 'Refund under Art. 92(3)' }
+    explanation:
+      bg: 'Възстановяване в 30-дневен срок, когато лицето отговаря на условията, въведено от вас.'
+      en: 'Refund within 30 days when the person meets the conditions, entered by you.'
+    role: REFUND
+  - cell: '82'
+    field: '01-82'
+    name: { bg: 'Данък за възстановяване по чл. 92, ал. 4', en: 'Refund under Art. 92(4)' }
+    explanation:
+      bg: 'Възстановяване в 30-дневен срок, въведено от вас. Основанието отпада от 1 януари 2027 г.'
+      en: 'Refund within 30 days, entered by you. The ground ends on 1 January 2027.'
+    role: REFUND
+    until: '2026-12'
+# When the month needs a VIES declaration (ЗДДС чл. 125, ал. 2): sales columns per partner, by the VIES column they fill.
+vies:
+  goods: '20'
+  triangular: '25'
+  services: '22'
+  legalRef: 'ЗДДС чл. 125, ал. 2'

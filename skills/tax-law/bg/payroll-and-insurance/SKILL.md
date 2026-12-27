@@ -85,8 +85,8 @@ For I or II category add 3 to the employer's ДОО rate (13.92 or 16.72), and t
 **Civil servants and the judiciary** (КСО чл. 6, ал. 5а; declaration codes 05 and 24): until 31 July 2026 the budget paid
 everything. From 1 August to 31 December 2026 the person pays a part: sickness and maternity 2.8 / 0.7, unemployment
 0.8 / 0.2, pensions 15.8 / 4 (before 1960) or 11.8 / 3 (after 1959), УПФ 4 / 1. From 1 January 2027 the split is that of the
-table above. The health split of these persons between August and December 2026 was read only in a secondary source
-`[verify]`.
+table above. Between August and December 2026 the health contribution of these persons is split 80:20 (6.4 / 1.6), also on
+employer sick pay (ЗБДОО 2026, final provisions § 20).
 
 **Rules that are easy to miss**
 
@@ -270,7 +270,8 @@ this point was not read `[verify]`.
 
 **F: civil contract**, 1 000 with 25 % statutory expenses, person born 1985 and not insured elsewhere: base 750 (at least
 the minimum wage, so insured). Person: 49.35 (6.58 %) + 16.50 + 24.00 = 89.85. Payer: 61.65 + 21.00 + 36.00 = 118.65. Tax:
-(750 − 89.85) × 10 % = 66.02. Paid out: 844.13.
+(750 − 89.85) × 10 % = 66.02. Paid out: 844.13. **In the fourth quarter** the payer withholds no advance tax unless the person asks for it
+in writing (ЗДДФЛ чл. 65, ал. 13): then paid out is 910.15, and 844.13 only on request.
 
 **Official test vector** (NRA fiche IV.I.5, January 2026). X: born after 1959, I category, field 21 = 2 073.47, ТЗПБ 1.1. ДОО
 288.63 + 173.76 + 22.81 = 485.20; УПФ 58.06 + 45.62 = 103.68; ППФ 248.82; health 99.53 + 66.35 = 165.88. Y: born before 1960,
@@ -845,11 +846,12 @@ M is the month worked. The firm's own dates (F) are a proposal; statutory dates 
 
 **Missing**
 
-1. Rates by fund and payer, МОД and ТЗПБ tables, minimum wage, working calendar with public holidays, all by date range in the pack.
+1. Built (TX11, `payroll*.yaml` of BG/2026): rates by fund and payer, МОД and ТЗПБ tables, minimum wage and working calendar by date range.
+   The 2027 pack is still to do. 2 January 2026 was a day off by decision of the Council of Ministers (КТ чл. 154, ал. 3) `[verify]`.
 2. Employer, person, contract, pay item, absence and payroll-run records, with versions and approval. The person's health data
    (sick notes) needs the same protection as other health data in the product.
-3. The calculation of 1.5, with the official test vector as a golden case.
-4. Builder and checks for № 1 and № 6; a file exporter only after the NRA specification is in the repository.
+3. Built (TX11): the calculation of 1.5 and of civil contracts, with the official test vector as a test.
+4. Built (TX11): rows and checks for № 1 and № 6 as data. A file exporter only after the NRA specification is in the repository.
 5. ЕТЗ records with event deadlines: the present deadline rules know months, quarters and years, not "3 days after an event".
 6. Document types: contract, additional agreement, termination order, timesheet, payslip, sick note, leave request and order, НОИ
    certificates, ЕТЗ extract; employee lines of the payroll sheet.
