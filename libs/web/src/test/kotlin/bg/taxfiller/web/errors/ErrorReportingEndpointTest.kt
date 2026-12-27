@@ -106,11 +106,10 @@ class ErrorReportingEndpointTest {
     @Test
     fun `4xx problems, Spring's refusals, an unknown path and an upstream failure are not reported`() {
         mvc.get("/open/errors/conflict").andExpect { status { isConflict() } }
-        // Spring's own 4xx exceptions reach the catch-all (500 today) but are not reported
-        internalError("/open/errors/refused")
+        // Spring's own 4xx exceptions and a type mismatch are the caller's to correct: answered as such, not reported
+        mvc.get("/open/errors/refused").andExpect { status { is4xxClientError() } }
+        mvc.get("/open/errors/count?n=x").andExpect { status { isBadRequest() } }
         mvc.get("/open/errors/nowhere").andExpect { status { isNotFound() } }
-        // the shared handler answers a type mismatch with its catch-all 500 (services map it to 400 themselves)
-        internalError("/open/errors/count?n=x")
         internalError("/open/errors/upstream")
         assertNull(STUB.next(1))
     }

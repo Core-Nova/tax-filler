@@ -79,6 +79,19 @@ const question = (key: string, over: Partial<Question> = {}): Question => ({
 });
 
 let calls: Call[];
+/** What the answers about the consents wait for. */
+let held: Promise<void>;
+
+/** Holds the answers about the consents back until `release`. */
+function holdConsents() {
+  const gate = new EventTarget();
+  held = new Promise((resolve) => {
+    gate.addEventListener('open', () => {
+      resolve();
+    });
+  });
+  return { release: () => gate.dispatchEvent(new Event('open')) };
+}
 let replies: Record<string, Reply | Reply[]>;
 let answers: Record<string, string>;
 let stored: { children: unknown[] };
@@ -92,6 +105,7 @@ const pick = (key: string): Reply => {
 
 beforeEach(() => {
   calls = [];
+  held = Promise.resolve();
   answers = { S3: 'yes', L2: 'no' };
   stored = { children: [] };
   replies = {
@@ -118,7 +132,8 @@ beforeEach(() => {
     if (method === 'GET' && u.pathname === '/api/v1/cases/c1/interview') {
       return json({ status: 200, body: { case: CASE, step: {}, currentValue: null, answers } });
     }
-    return json(pick(`${method} ${u.pathname}`));
+    const reply = pick(`${method} ${u.pathname}`);
+    return u.pathname === CONSENTS ? held.then(() => json(reply)) : json(reply);
   });
   setFlagOverride('consent.health_data', true);
 });
@@ -335,6 +350,19 @@ describe('a disabled child on Your details', () => {
     });
     expect(screen.getByTestId('child-0-disabled').getAttribute('aria-checked')).toBe('true');
     expect(posts()).toHaveLength(1);
+  });
+
+  it('a tick made before the consents are read waits for them, then asks', async () => {
+    const consents = holdConsents();
+    await open();
+    addChild();
+    fireEvent.click(await screen.findByTestId('child-0-disabled'));
+    expect(screen.queryByTestId('health-agree')).toBeNull();
+    expect(screen.getByTestId('child-0-disabled').getAttribute('aria-checked')).toBe('false');
+    consents.release();
+    fireEvent.click(await screen.findByTestId('health-decline'));
+    const box = await screen.findByTestId('child-0-disabled');
+    expect(box.getAttribute('aria-checked')).toBe('false');
   });
 
   it('declining leaves the child unmarked and records nothing', async () => {

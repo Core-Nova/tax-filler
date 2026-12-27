@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../../api/client';
 import { useI18n } from '../../../providers';
 import { HEALTH_CONSENT_REQUIRED, useHealthConsent } from '../../account';
@@ -13,6 +13,7 @@ interface Asked {
 /**
  * V13: the health-data consent in "Your details". Ticking a child as disabled without the consent opens the step
  * instead; a save that filing refuses with `health_consent_required` (a consent withdrawn in another tab) opens it too.
+ * A tick made before it is known whether the consent stands waits for the answer: the box is never marked unasked.
  * Agreeing ticks the child (or asks to save again); declining leaves the child unmarked, so the relief is not applied.
  */
 export function useDetailsHealthConsent(
@@ -22,16 +23,24 @@ export function useDetailsHealthConsent(
   const consent = useHealthConsent();
   const { t } = useI18n();
   const [asked, setAsked] = useState<Asked | null>(null);
-  const needed = consent.enabled && consent.status === 'needed';
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const status = consent.enabled ? consent.status : 'given';
 
   /** The flag setter of the children section: ticking "disabled" without the consent asks for it first. */
   const setFlag = useCallback(
     (key: string, field: ChildFlagField, value: boolean) => {
-      if (field === 'disabled' && value && needed) setAsked({ key });
+      if (field === 'disabled') setWaiting(value && status === 'loading' ? key : null);
+      if (field === 'disabled' && value && status === 'loading') return;
+      if (field === 'disabled' && value && status === 'needed') setAsked({ key });
       else kids.setFlag(key, field, value);
     },
-    [kids, needed],
+    [kids, status],
   );
+
+  useEffect(() => {
+    if (waiting === null || status === 'loading') return;
+    setFlag(waiting, 'disabled', true);
+  }, [waiting, status, setFlag]);
 
   /** True when the error was the missing consent (the step is open now); the save form handles nothing else then. */
   const refused = useCallback(

@@ -26,9 +26,11 @@ object TaxpayerView {
         keys(
             """
             firm.read firm.manage firm.members.manage audit.read.firm client.read client.write client.assign
-            client.offboard client.restricted.read proposal.write poa.write job.read job.write job.review job.file
+            client.offboard client.restricted.read client.special.read proposal.write poa.write job.read job.write job.review job.file
             meeting.write time.submit time.approve invoice.read invoice.issue invoice.credit mail.read mail.send
             triage.manage comment.write automation.manage report.read
+            accounting.read accounting.write accounting.close accounting.payroll.read accounting.payroll.write
+            accounting.payroll.close
             """,
         ).associateWith { TaxpayerVisibility.SHOWN } +
             keys("aml.read aml.write aml.approve").associateWith { TaxpayerVisibility.HIDDEN }

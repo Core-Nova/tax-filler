@@ -13,10 +13,12 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.ErrorResponse
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.NoHandlerFoundException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
@@ -133,11 +135,31 @@ class ProblemHandler(
         request: HttpServletRequest,
     ): ResponseEntity<Problem> = respond(HttpStatus.METHOD_NOT_ALLOWED, "method_not_allowed", "Method not allowed", null, request)
 
+    /** A path or query value of the wrong type (`limit=x`, an id that is not a UUID): the parameter is named, never its value. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handle(
+        e: MethodArgumentTypeMismatchException,
+        request: HttpServletRequest,
+    ): ResponseEntity<Problem> {
+        val response = respond(HttpStatus.BAD_REQUEST, "validation_failed", "Some fields are not valid", null, request)
+        val errors = listOf(Problem.FieldError(e.name, "invalid"))
+        return ResponseEntity(response.body?.copy(errors = errors), response.headers, response.statusCode)
+    }
+
+    /**
+     * Everything else. What Spring itself refuses before a handler runs (a parameter that is missing, a body or an answer
+     * of another media type) says so by its 4xx status and is the caller's to correct, not an error of the service.
+     */
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(
         e: Exception,
         request: HttpServletRequest,
     ): ResponseEntity<Problem> {
+        val refused = (e as? ErrorResponse)?.let { HttpStatus.resolve(it.statusCode.value()) }?.takeIf { it.is4xxClientError }
+        if (refused != null) {
+            val (code, title) = REFUSED[refused] ?: OTHER_REFUSAL
+            return respond(refused, code, title, null, request)
+        }
         // the cause is logged with the request id; the caller learns nothing about internals
         log.error("unexpected error on {} {}", request.method, request.requestURI, e)
         report(e, request)
@@ -150,6 +172,18 @@ class ProblemHandler(
         request: HttpServletRequest,
     ) {
         runCatching { if (!ExpectedErrors.isExpected(e)) reporter.report(e, RequestErrorContext.of(request)) }
+    }
+
+    private companion object {
+        /** Code and title of what Spring refuses, by status. */
+        val REFUSED =
+            mapOf(
+                HttpStatus.BAD_REQUEST to ("validation_failed" to "Some fields are not valid"),
+                HttpStatus.NOT_ACCEPTABLE to ("not_acceptable" to "The answer has no such format"),
+                HttpStatus.PAYLOAD_TOO_LARGE to ("payload_too_large" to "The request is too large"),
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE to ("unsupported_media_type" to "The request has another format"),
+            )
+        val OTHER_REFUSAL = "request_refused" to "The request was refused"
     }
 
     private fun respond(

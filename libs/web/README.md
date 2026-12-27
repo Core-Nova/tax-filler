@@ -31,7 +31,7 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   the flag `ops.error_reporting` (off), read at every report through the service's flag client (`FlagSwitchAutoConfiguration`
   over its `FlagSnapshotStore` bean; libs/flags is compile-only here, so a service without it never reports). Other
   settings: `taxfiller.error-tracking.environment` (else `ERROR_TRACKING_ENVIRONMENT`, else `dev`), `max-per-minute`
-  (30), `timeout` (2 s). Hooks: `ProblemHandler`'s catch-all 500 (`ExpectedErrors` leaves out Spring's 4xx refusals,
+  (30), `timeout` (2 s). Hooks: `ProblemHandler`'s catch-all 500 (Spring's own 4xx refusals keep their status and are not errors of the service; `ExpectedErrors` leaves out these,
   validation, authorization denials, a client that went away and upstream failures; `ProblemException`s never get there)
   and, with a DSN, the error handler of the `@Scheduled` thread-pool scheduler (`ReportingTaskErrorHandler`, kind `job`;
   it logs as Spring's default did). `ErrorEventFactory` builds the event field by field (route template, method, request

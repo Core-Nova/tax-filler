@@ -16,7 +16,11 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 
@@ -33,6 +37,16 @@ class TestController {
 
     @GetMapping("/missing")
     fun missing(): Nothing = throw NotFoundException("case_not_found")
+
+    @GetMapping("/open/list", produces = ["application/json"])
+    fun list(
+        @RequestParam limit: Int,
+    ) = mapOf("limit" to limit)
+
+    @PostMapping("/open/list", consumes = ["application/json"])
+    fun add(
+        @RequestBody body: Map<String, Any>,
+    ) = body
 
     @GetMapping("/boom")
     fun boom(): Nothing = throw IllegalStateException("database password is hunter2-internal")
@@ -131,6 +145,27 @@ class WebLibraryTest {
             status { isInternalServerError() }
             jsonPath("$.code") { value("internal_error") }
             content { string(not(org.hamcrest.Matchers.containsString("hunter2"))) }
+        }
+    }
+
+    @Test
+    fun `a request the framework refuses is the caller's mistake, not an error of the service`() {
+        mvc.get("/open/list?limit=x").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("validation_failed") }
+            jsonPath("$.errors[0].field") { value("limit") }
+        }
+        mvc.get("/open/list").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("validation_failed") }
+        }
+        mvc.get("/open/list?limit=1") { header("Accept", "text/csv") }.andExpect {
+            status { isNotAcceptable() }
+            jsonPath("$.code") { value("not_acceptable") }
+        }
+        mvc.post("/open/list") { header("Content-Type", "text/plain") }.andExpect {
+            status { isUnsupportedMediaType() }
+            jsonPath("$.code") { value("unsupported_media_type") }
         }
     }
 

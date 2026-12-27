@@ -4,6 +4,8 @@
 *.env
 !.env.example
 !*.env.example
+# version pins of the CI runner image, no secret in it; a test reads it
+!deploy/ci-runner/versions.env
 # development staff accounts written by identity-service DevSeedRunner
 dev-admins.env
 *.pem
