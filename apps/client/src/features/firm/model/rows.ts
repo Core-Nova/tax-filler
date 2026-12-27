@@ -37,13 +37,14 @@ export function titleOf(record: RecordEnvelope, lang?: Language): string {
   return name ? [name, period].filter(Boolean).join(' · ') : title;
 }
 
-/** The second line of a row: the sender, the service by its name (a service of the firm's own by its key), or the kind. */
+/** The second line of a row: the sender, the service by its name (a service of the firm's own by its key), or the kind of client in words. */
 function secondLineOf(data: Record<string, unknown>, lang: Language): string | undefined {
   const sender = text(data, ['fromAddress']);
   if (sender) return sender;
   const service = text(data, ['serviceKey']);
   if (service) return copyOrUndefined(lang, `firm.doctype.service.${service}`) ?? service;
-  return text(data, ['entityKind', 'kind']);
+  const kind = text(data, ['entityKind', 'kind']);
+  return kind ? copyOrUndefined(lang, `firm.rail.kind.${kind}`) : undefined;
 }
 
 /** The card row of a record: title, a second line, the due date and the status chip. */

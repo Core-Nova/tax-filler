@@ -52,20 +52,29 @@ async function startWithKeyboard(page: Page): Promise<void> {
   await expect(page.getByTestId('option-employed')).toBeVisible();
 }
 
-test('the home screen: Tab reaches the language switch, then Start, and Enter opens the questions', async ({
+test('the home screen: skip link, menu, language switch, then Start; Enter opens the questions', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByTestId('start-interview')).toBeVisible();
   const visited = await tabTo(page, 'start-interview');
-  // with more than one open year, Home offers a start button per year (CY17) before the language switch
+  // with more than one open year, Home offers a start button per year (CY17); the frame's menu and top bar come first
   const yearStarts = visited.filter((id) => /^start-[A-Z]{2}-\d{4}$/.test(id));
-  expect(visited).toEqual([...yearStarts, 'lang-switch', 'start-interview']);
+  const menu = visited.filter((id) => id.startsWith('taxpayer-nav-'));
+  expect(menu[0]).toBe('taxpayer-nav-home');
+  expect(visited).toEqual([
+    'skip-to-main',
+    ...menu,
+    'taxpayer-sign-out',
+    'taxpayer-lang-switch',
+    ...yearStarts,
+    'start-interview',
+  ]);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('progressbar')).toBeVisible();
 });
 
-test('a multi-choice question: focus runs skip link, answers in order, Continue last; Space ticks', async ({
+test('a multi-choice question: focus runs from the skip link down to the answers, Continue last; Space ticks', async ({
   page,
 }) => {
   await startWithKeyboard(page);
@@ -75,9 +84,8 @@ test('a multi-choice question: focus runs skip link, answers in order, Continue 
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''));
   expect(order.length).toBeGreaterThan(2);
   const toFirst = await tabTo(page, order[0]!);
-  // Z01: the skip link comes first; on a desktop the explanation is in the side panel (no "why" link),
-  // and the strip's Help comes after the columns
-  expect(toFirst).toEqual(['skip-link', order[0]]);
+  // Z01: the skip link comes first, then the page from top to bottom: the list of steps, "Why do we ask?", the answers
+  expect(toFirst).toEqual(['skip-link', 'stage-name', 'help-link', order[0]]);
 
   // Space ticks the focused answer; only then is Continue a stop on the way
   await page.keyboard.press('Space');

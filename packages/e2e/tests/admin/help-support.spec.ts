@@ -3,6 +3,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { bffCall } from '../bffcall';
 import { APP_URL, IS_CLUSTER } from '../env';
 import { BFF, expect, registerUser, signIn, test } from '../fixtures';
+import { languageSwitch } from '../i18n';
 import {
   currentHelpRule,
   switchHelp,
@@ -138,7 +139,7 @@ async function readInEnglish(taxpayer: Page): Promise<void> {
   await shown(taxpayer, 'article-back').click();
   await shown(taxpayer, 'help-back').click();
   await shown(taxpayer, 'account-home').click();
-  await shown(taxpayer, 'lang-switch').click();
+  await languageSwitch(taxpayer).click();
   await shown(taxpayer, 'open-account').click();
   await shown(taxpayer, 'open-help').click();
   await expect(shown(taxpayer, `help-article-${SLUG}`)).toContainText(TITLE_EN);

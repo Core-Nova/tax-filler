@@ -381,16 +381,7 @@ test.describe('workflows page', () => {
       test.setTimeout(SLOW);
       await signedInPartner(page, testInfo.project.name);
       await page.goto(`${APP_URL}/firm/workflows`);
-      // the client has no such route yet (apps/client/SKILL.md, "Gap, W (workflows)"): an unknown address goes home
-      const stayed = await page
-        .waitForURL((url) => url.pathname.startsWith('/firm/workflows'), { timeout: 5_000 })
-        .then(() => true)
-        .catch(() => false);
-      const here = new URL(page.url()).pathname;
-      test.skip(
-        !stayed || !here.startsWith('/firm/workflows'),
-        'the client has no /firm/workflows route yet',
-      );
+      await expect(page).toHaveURL(/\/firm\/workflows$/);
       await expect(page.locator('h1:visible')).toHaveCount(1, LOADED);
       await expect(page.locator('[role="main"]')).toHaveCount(1);
       if (testInfo.project.name === 'desktop') {

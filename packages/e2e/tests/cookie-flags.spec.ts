@@ -12,6 +12,7 @@ import {
 } from './cookie-flags';
 import type { CookieObservation, CookieRules } from './cookie-flags';
 import { ADMIN_URL, API_URL, APP_URL, IS_CLUSTER, LOGIN_START_URL, SESSION_COOKIE } from './env';
+import { languageSwitch } from './i18n';
 import { signUpAndSignIn } from './journey';
 import { parseCookieRegistry } from './privacy-checks';
 import { devStaff, signInStaff } from './admin/staff';
@@ -102,7 +103,7 @@ function annotateNotExercised(
 }
 
 async function switchLanguageTwice(page: Page): Promise<void> {
-  const switcher = page.getByTestId(/^(taxpayer-)?lang-switch$/);
+  const switcher = languageSwitch(page);
   await switcher.click();
   await expect(switcher).toHaveText('Български');
   await switcher.click();

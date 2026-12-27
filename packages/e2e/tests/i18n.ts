@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { messages } from '../../../apps/client/src/i18n/messages';
 
 /**
@@ -117,6 +117,10 @@ export function findProblems(screen: string, lang: Lang, texts: string[]): Probl
   }
   return problems;
 }
+
+/** The language switch: among the links of Home on a phone, in the bar of the taxpayer frame on a wide screen. */
+export const languageSwitch = (page: Page): Locator =>
+  page.getByTestId(/^(taxpayer-)?lang-switch$/).filter({ visible: true });
 
 /**
  * Client-side navigation that keeps the language (a full page load starts in Bulgarian again). Fails when the

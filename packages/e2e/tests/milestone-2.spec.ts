@@ -5,7 +5,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test } from '@playwright/test';
 import { PINNED_FLAGS, expect, pinFlags } from './fixtures';
 import { axeViolations } from './a11y';
-import { findProblems, goInApp, visibleTexts } from './i18n';
+import { findProblems, goInApp, languageSwitch, visibleTexts } from './i18n';
 import type { Lang } from './i18n';
 import { heading, pick, proceed, startInterview, tick } from './helpers';
 import {
@@ -216,7 +216,7 @@ test('milestone 2: employee with two children, phone and desktop, Bulgarian and 
   await audit(page, info, 'bg', 'sign-up', { focus: true });
 
   await signUpAndSignIn(page);
-  await expect(page.getByTestId('lang-switch')).toBeVisible();
+  await expect(languageSwitch(page)).toBeVisible();
   await audit(page, info, 'bg', 'home', { focus: true });
 
   await startInterview(page);
@@ -283,8 +283,8 @@ test('milestone 2: employee with two children, phone and desktop, Bulgarian and 
 
   // the same screens in English (language kept by in-app navigation)
   await goInApp(page, '/');
-  await page.getByTestId('lang-switch').click();
-  await expect(page.getByTestId('lang-switch')).toHaveText('Български');
+  await languageSwitch(page).click();
+  await expect(languageSwitch(page)).toHaveText('Български');
   await audit(page, info, 'en', 'home', { focus: true });
   await goInApp(page, '/interview/S1');
   await audit(page, info, 'en', 'q-S1', { focus: true });
