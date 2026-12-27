@@ -499,7 +499,9 @@ reminders that follow them) and `portal.journey` (the personal return job's plan
   `case.status_changed`, locked from `awaiting_client_approval` on; `case.answered` names no firm, so its firm is looked
   up through the select-only policy `app.case_lookup`), `return_sync` (the sync queue; the sweep reads it through
   `app.return_sync_sweep`), `client_status` (practice's `practice.client.status_changed.v1`). `ReturnCaseEvents`,
-  `ReturnHolds`.
+  `ReturnHolds`. The job of a signed proposal and
+  the case are made by two events that can come at the same moment: both take `ClientCaseStore.lockClient` first, so the second
+  sees the first and the job always gets its `caseId`.
 - **Sync** (`ReturnRequestSync`, pure step `ReturnLinePlan`): one request per firm, client group and case (`kind:
 return`, `caseId`, unique index), made when filing first requires a line. Lines are keyed by `(docType, copy)`; a new
   pair is `needed` (or `not_available_yet` when the pack's `availableFrom` is later), a pair no longer required is

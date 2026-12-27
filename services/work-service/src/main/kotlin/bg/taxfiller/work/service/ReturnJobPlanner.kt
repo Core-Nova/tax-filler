@@ -72,6 +72,7 @@ class PersonalReturnPlanner(
         val firm = firmId.toString()
         if (!ports.flags.enabled(FeatureFlags.JOURNEY, firm, emptySet())) return null
         val year = seed.period?.take(YEAR_LENGTH)?.toIntOrNull()
+        ports.cases.lockClient(firmId, seed.clientId)
         val case = year?.let { ports.cases.ofClientYear(firmId, seed.clientId, it).firstOrNull() }
         val held =
             ports.flags.enabled(FeatureFlags.AML_REQUIRED, firm, emptySet()) &&

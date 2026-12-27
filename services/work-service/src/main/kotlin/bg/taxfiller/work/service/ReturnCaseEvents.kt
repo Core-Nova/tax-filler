@@ -25,7 +25,8 @@ data class ReturnCasePorts(
 /**
  * filing-service's case events for a firm's client's return (AF58, AF59). `case.created` with `firmId` and
  * `firmClientId` records the case in `client_case` (once per event), gives a personal return job of the same client
- * group and year that has no case yet its `caseId` (flag `portal.journey`) and schedules the return's sync.
+ * group and year that has no case yet its `caseId` (flag `portal.journey`) and schedules the return's sync; a job being
+ * made for the client group at the same moment is waited for ([ClientCaseStore.lockClient]).
  * `case.answers_changed` (every saved answer of a firm client's case; `case.answered` is only a case's first answer, so it
  * is not consumed) schedules the sync after the debounce; an event without `firmId` has its firm looked up in `client_case`.
  * `case.status_changed` locks the case's lines from `awaiting_client_approval` on ([CaseStatuses.LOCKED]) and a move
@@ -47,6 +48,7 @@ class ReturnCaseEvents(
         transactions.inFirm(firmId) {
             if (ports.consumed.firstTime(firmId, event.eventId, CaseEvents.CREATED, clock.instant())) {
                 val case = ClientCase(firmId, event.caseId, clientId, year, locked = false)
+                ports.cases.lockClient(firmId, clientId)
                 ports.cases.link(case, event.taxpayerId, clock.instant())
                 if (ports.flags.enabled(FeatureFlags.JOURNEY, firmId.toString(), emptySet())) linkJob(case)
                 ports.sync.schedule(firmId, event.caseId)

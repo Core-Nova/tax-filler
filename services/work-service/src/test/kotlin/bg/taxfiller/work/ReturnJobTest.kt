@@ -10,6 +10,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import java.time.LocalDate
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** The personal return job (AF59, AF60, `portal.journey` on): made on signing, the AML hold, following filing's approval. */
 @SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, RETURN_FLAGS_ON, SWEEP_OFF])
@@ -58,6 +61,24 @@ class ReturnJobTest : ReturnTestBase() {
 
         val caseId = caseCreated(firm, client)
         jobsOf(firm, client).single()["data"]["caseId"].asText() shouldBe caseId
+    }
+
+    @Test
+    fun `a case announced while the job is being made is linked to it`() {
+        packDeadline()
+        val firm = newFirm()
+        val client = someone()
+        val caseId = someone()
+        val announced = AtomicReference<CompletableFuture<Void>>()
+        deadlines.meanwhile.set {
+            val other = CompletableFuture.runAsync { caseCreated(firm, client, caseId) }
+            announced.set(other)
+            // it either ends now, unseen by the job, or waits until the job is there
+            runCatching { other.get(1, TimeUnit.SECONDS) }
+        }
+        signed(firm, client)
+        announced.get().get(10, TimeUnit.SECONDS)
+        jobsOf(firm, client).single()["data"].path("caseId").asText() shouldBe caseId
     }
 
     @Test

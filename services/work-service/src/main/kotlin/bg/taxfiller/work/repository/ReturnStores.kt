@@ -17,6 +17,15 @@ data class ClientCase(
 
 /** The `client_case` projection (row-level security: the bound firm), plus the firm-less lookup of a case's firm. */
 interface ClientCaseStore {
+    /**
+     * Until the transaction ends, no other one passes here for the same client group: the job of a signed proposal and
+     * the case filing announces are made at the same moment, and the second must see the first to link the two.
+     */
+    fun lockClient(
+        firmId: UUID,
+        clientId: UUID,
+    )
+
     /** Records the case once; a redelivery changes nothing. */
     fun link(
         case: ClientCase,
@@ -105,6 +114,17 @@ interface ClientStatusStore {
 class JdbcClientCaseStore(
     private val jdbc: JdbcClient,
 ) : ClientCaseStore {
+    override fun lockClient(
+        firmId: UUID,
+        clientId: UUID,
+    ) {
+        jdbc
+            .sql("select pg_advisory_xact_lock(hashtextextended(:key, 17))")
+            .param("key", "return-case:$firmId:$clientId")
+            .query { _, _ -> 1 }
+            .list()
+    }
+
     override fun link(
         case: ClientCase,
         taxpayerId: UUID?,

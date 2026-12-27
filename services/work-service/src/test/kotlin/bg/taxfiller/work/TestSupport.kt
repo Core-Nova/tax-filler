@@ -20,6 +20,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Tests run against the PostgreSQL started by `pnpm infra:up` (database `work`, created on an older volume by
@@ -71,11 +72,15 @@ class FakeDeadlineSource : DeadlineSource {
     val byYear = ConcurrentHashMap<Int, List<RuleDeadline>>()
     val tokens = CopyOnWriteArrayList<String?>()
 
+    /** What happens elsewhere while a caller waits for this answer; run once, at the next read. */
+    val meanwhile = AtomicReference<() -> Unit>()
+
     override fun deadlines(
         year: Int,
         bearerToken: String?,
     ): List<RuleDeadline> {
         tokens += bearerToken
+        meanwhile.getAndSet(null)?.invoke()
         return byYear[year].orEmpty()
     }
 }
