@@ -1,0 +1,771 @@
+{
+  "basis": {
+    "taxYear": 2026,
+    "currency": "EUR",
+    "packVersion": "2026.5.0",
+    "packChecksum": "df9d672236f6e3451a82ed4709ff5c72e291c47e5a300453bbfda0df0957360a",
+    "verify": [
+      {
+        "key": "form_rows",
+        "text": {
+          "bg": "Редовете и кодовете са от образец 1010 за 2024 г. Формулярът за 2026 г. още не е публикуван и част от редовете ще са с други номера.",
+          "en": "Rows and codes are those of form 1010 for 2024. The form for 2026 is not published yet and some rows will have other numbers."
+        }
+      },
+      {
+        "key": "asset_threshold",
+        "text": {
+          "bg": "Прагът от 700 лв. (357,90 евро) за данъчен дълготраен актив преди 2027 г. не е проверен в текста на закона.",
+          "en": "The threshold of 700 leva (357.90 euro) for a tax fixed asset before 2027 was not checked in the text of the act."
+        }
+      }
+    ],
+    "notChecked": [
+      {
+        "key": "alternative_taxes",
+        "text": {
+          "bg": "Алтернативните данъци и данъкът на бюджетните предприятия не се изчисляват.",
+          "en": "The alternative taxes and the tax of budget enterprises are not computed."
+        }
+      },
+      {
+        "key": "foreign_profits",
+        "text": {
+          "bg": "Печалби от чужбина и контролирани чуждестранни дружества не се изчисляват.",
+          "en": "Profits from abroad and controlled foreign companies are not computed."
+        }
+      },
+      {
+        "key": "asset_disposals",
+        "text": {
+          "bg": "Отписаните активи не се преобразуват автоматично; въведете ги като корекция.",
+          "en": "Assets disposed of are not adjusted by themselves; enter them as an adjustment."
+        }
+      },
+      {
+        "key": "expense_cash",
+        "text": {
+          "bg": "Социални разходи, дадени в пари, са доход на лицето и не влизат тук. Условията за освобождаване на осигуровките и ваучерите се проверяват от човек.",
+          "en": "Social benefits in cash are income of the person and do not belong here. A person checks the other conditions of the exemptions for insurance and vouchers."
+        }
+      },
+      {
+        "key": "forecast_rate",
+        "text": {
+          "bg": "Законната лихва не е в пакета с правила; използван е въведеният процент, еднакъв за целия период.",
+          "en": "The legal interest rate is not in the rule pack; the percentage entered is used, the same for the whole period."
+        }
+      }
+    ]
+  },
+  "entityKind": "company",
+  "returnForm": "1010",
+  "fileAvailable": false,
+  "fileNote": {
+    "bg": "Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Това е работен лист за проверка и за въвеждане в портала на НАП.",
+    "en": "No file for the tax authority is made: the specification of its format is not available to the product. This is a working paper for checking and for entry in the portal of the tax authority."
+  },
+  "result": {
+    "summary": {
+      "accountingResult": "120000.00",
+      "increases": "18000.00",
+      "decreases": "26250.00",
+      "taxResult": "111750.00",
+      "taxProfit": "111750.00",
+      "taxLoss": "0.00",
+      "lossUsed": "18000.00",
+      "taxPercent": "10",
+      "tax": "11175.00",
+      "relief": "0.00",
+      "annualTax": "11175.00",
+      "advancesPaid": "6000.00",
+      "toPay": "5175.00",
+      "overpaid": "0.00",
+      "expenseTax": "276.14",
+      "interest": "0.00",
+      "totalDue": "5451.14"
+    },
+    "workingPaper": [
+      {
+        "section": "ACCOUNTS",
+        "key": "INCOME",
+        "ref": null,
+        "formCode": "0100",
+        "formRow": "1",
+        "name": {
+          "bg": "Общо приходи",
+          "en": "Total income"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "500000.00",
+        "entered": true,
+        "difference": null,
+        "explanation": {
+          "bg": "От отчета за приходите и разходите.",
+          "en": "From the profit and loss account."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "ACCOUNTS",
+        "key": "NET_SALES",
+        "ref": null,
+        "formCode": "0110",
+        "formRow": "1.1",
+        "name": {
+          "bg": "Нетни приходи от продажби",
+          "en": "Net sales"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "490000.00",
+        "entered": true,
+        "difference": null,
+        "explanation": {
+          "bg": "Част от общите приходи; от тях зависят авансовите вноски след две години.",
+          "en": "A part of the total income; the advance instalments two years later depend on it."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "ACCOUNTS",
+        "key": "EXPENSES",
+        "ref": null,
+        "formCode": "0200",
+        "formRow": "2",
+        "name": {
+          "bg": "Общо разходи",
+          "en": "Total expenses"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "380000.00",
+        "entered": true,
+        "difference": null,
+        "explanation": {
+          "bg": "От отчета за приходите и разходите.",
+          "en": "From the profit and loss account."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "ACCOUNTS",
+        "key": "ACCOUNTING_PROFIT",
+        "ref": null,
+        "formCode": "0310",
+        "formRow": "3.1",
+        "name": {
+          "bg": "Счетоводна печалба",
+          "en": "Accounting profit"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "120000.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Общо приходи минус общо разходи.",
+          "en": "Total income less total expenses."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "ACCOUNTS",
+        "key": "BASE_PROFIT",
+        "ref": null,
+        "formCode": "0610",
+        "formRow": "6.1",
+        "name": {
+          "bg": "Печалба за преобразуване",
+          "en": "Profit for adjustment"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "120000.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "(ред 1 минус ред 4) минус (ред 2 минус ред 5).",
+          "en": "(row 1 less row 4) less (row 2 less row 5)."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "INCREASES",
+        "key": "FINES",
+        "ref": null,
+        "formCode": null,
+        "formRow": "9.3",
+        "name": {
+          "bg": "Глоби, конфискации и лихви към държавата",
+          "en": "Fines, confiscations and interest to the state"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "1000.00",
+        "entered": true,
+        "difference": "PERMANENT",
+        "explanation": {
+          "bg": "Не се признават; приходът от върната глоба не се облага.",
+          "en": "Not recognised; income from a fine paid back is not taxed."
+        },
+        "legalRef": "ЗКПО чл. 26, т. 6",
+        "verify": false
+      },
+      {
+        "section": "INCREASES",
+        "key": "UNPAID_INCOME",
+        "ref": null,
+        "formCode": null,
+        "formRow": "5",
+        "name": {
+          "bg": "Неизплатени доходи на физически лица",
+          "en": "Income of individuals not paid"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "4000.00",
+        "entered": true,
+        "difference": "TEMPORARY",
+        "explanation": {
+          "bg": "Доходи, неизплатени към 31 декември, и осигуровките върху тях. Признават се в годината на плащането. Основната заплата не влиза тук.",
+          "en": "Income not paid by 31 December and its contributions. Recognised in the year of payment. Basic pay does not belong here."
+        },
+        "legalRef": "ЗКПО чл. 42",
+        "verify": false
+      },
+      {
+        "section": "DECREASES",
+        "key": "UNPAID_INCOME",
+        "ref": null,
+        "formCode": null,
+        "formRow": "5, 6",
+        "name": {
+          "bg": "Неизплатени доходи на физически лица",
+          "en": "Income of individuals not paid"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "1500.00",
+        "entered": true,
+        "difference": "TEMPORARY",
+        "explanation": {
+          "bg": "Доходи, неизплатени към 31 декември, и осигуровките върху тях. Признават се в годината на плащането. Основната заплата не влиза тук.",
+          "en": "Income not paid by 31 December and its contributions. Recognised in the year of payment. Basic pay does not belong here."
+        },
+        "legalRef": "ЗКПО чл. 42",
+        "verify": false
+      },
+      {
+        "section": "INCREASES",
+        "key": "DEPRECIATION",
+        "ref": null,
+        "formCode": null,
+        "formRow": "1",
+        "name": {
+          "bg": "Амортизации",
+          "en": "Depreciation"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "10000.00",
+        "entered": true,
+        "difference": "RECALCULATED",
+        "explanation": {
+          "bg": "Счетоводните амортизации се прибавят, данъчните се приспадат.",
+          "en": "The accounting depreciation is added, the tax depreciation is deducted."
+        },
+        "legalRef": "ЗКПО чл. 54",
+        "verify": false
+      },
+      {
+        "section": "DECREASES",
+        "key": "DEPRECIATION",
+        "ref": null,
+        "formCode": null,
+        "formRow": "1",
+        "name": {
+          "bg": "Амортизации",
+          "en": "Depreciation"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "6750.00",
+        "entered": false,
+        "difference": "RECALCULATED",
+        "explanation": {
+          "bg": "Счетоводните амортизации се прибавят, данъчните се приспадат.",
+          "en": "The accounting depreciation is added, the tax depreciation is deducted."
+        },
+        "legalRef": "ЗКПО чл. 54",
+        "verify": false
+      },
+      {
+        "section": "INCREASES",
+        "key": "DONATIONS",
+        "ref": null,
+        "formCode": null,
+        "formRow": "9.6",
+        "name": {
+          "bg": "Дарения над признатия размер",
+          "en": "Donations above the recognised amount"
+        },
+        "source": "15000.00",
+        "percent": null,
+        "amount": "3000.00",
+        "entered": false,
+        "difference": "PERMANENT",
+        "explanation": {
+          "bg": "Признават се до 10 на сто от счетоводната печалба за изброените лица, 50 на сто за здравната каса, 15 на сто за меценатство и общо до 65 на сто.",
+          "en": "Recognised up to 10 percent of the accounting profit for listed recipients, 50 percent for the health fund, 15 percent for culture and 65 percent in total."
+        },
+        "legalRef": "ЗКПО чл. 26 и 31",
+        "verify": false
+      },
+      {
+        "section": "DECREASES",
+        "key": "LOSS",
+        "ref": null,
+        "formCode": null,
+        "formRow": "22",
+        "name": {
+          "bg": "Приспадната загуба от минали години",
+          "en": "Loss of earlier years deducted"
+        },
+        "source": "129750.00",
+        "percent": "100",
+        "amount": "18000.00",
+        "entered": false,
+        "difference": "LOSS",
+        "explanation": {
+          "bg": "Първо най-старата загуба, до размера на печалбата, последователно в следващите 5 години.",
+          "en": "The oldest loss first, up to the profit, one after another in the next 5 years."
+        },
+        "legalRef": "ЗКПО чл. 70 до 74",
+        "verify": false
+      },
+      {
+        "section": "RESULT",
+        "key": "INCREASES",
+        "ref": null,
+        "formCode": "0700",
+        "formRow": "7",
+        "name": {
+          "bg": "Общо увеличения",
+          "en": "Total increases"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "18000.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Сборът на увеличенията от колона А.",
+          "en": "The sum of the increases in column А."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "RESULT",
+        "key": "DECREASES",
+        "ref": null,
+        "formCode": "0800",
+        "formRow": "8",
+        "name": {
+          "bg": "Общо намаления",
+          "en": "Total decreases"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "26250.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Сборът на намаленията от колона Б, с приспаднатите загуби.",
+          "en": "The sum of the decreases in column Б, with the losses deducted."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "RESULT",
+        "key": "TAX_PROFIT",
+        "ref": null,
+        "formCode": null,
+        "formRow": "12.1",
+        "name": {
+          "bg": "Данъчна печалба",
+          "en": "Tax profit"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "111750.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Резултатът за преобразуване плюс увеличенията минус намаленията.",
+          "en": "The result for adjustment plus the increases less the decreases."
+        },
+        "legalRef": null,
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "TAX",
+        "ref": null,
+        "formCode": "1400",
+        "formRow": "14",
+        "name": {
+          "bg": "Данък върху печалбата",
+          "en": "Tax on the profit"
+        },
+        "source": "111750.00",
+        "percent": "10",
+        "amount": "11175.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Данъчната печалба по данъчната ставка.",
+          "en": "The tax profit times the rate."
+        },
+        "legalRef": "ЗКПО чл. 20",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "ANNUAL_TAX",
+        "ref": null,
+        "formCode": "1700",
+        "formRow": "17",
+        "name": {
+          "bg": "Годишен корпоративен данък",
+          "en": "Yearly company tax"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "11175.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Данъкът минус облекчението.",
+          "en": "The tax less the relief."
+        },
+        "legalRef": "ЗКПО чл. 92",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "ADVANCES_PAID",
+        "ref": null,
+        "formCode": "1800",
+        "formRow": "18",
+        "name": {
+          "bg": "Направени авансови вноски",
+          "en": "Advance instalments made"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "6000.00",
+        "entered": true,
+        "difference": null,
+        "explanation": {
+          "bg": "По данъчната сметка в НАП, не по декларацията.",
+          "en": "By the tax account at the tax authority, not by the declaration."
+        },
+        "legalRef": "ЗКПО чл. 93",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "TO_PAY",
+        "ref": null,
+        "formCode": "1910",
+        "formRow": "19.1",
+        "name": {
+          "bg": "Данък за внасяне",
+          "en": "Tax to pay"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "5175.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Годишният данък минус направените вноски.",
+          "en": "The yearly tax less the instalments made."
+        },
+        "legalRef": "ЗКПО чл. 93",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "INTEREST",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Лихва за занижени авансови вноски",
+          "en": "Interest for a forecast that was too low"
+        },
+        "source": "881.25",
+        "percent": null,
+        "amount": "0.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Законната лихва върху разликата за дните от 16 април до 31 декември.",
+          "en": "The legal interest on the difference for the days from 16 April to 31 December."
+        },
+        "legalRef": "ЗКПО чл. 89",
+        "verify": false
+      },
+      {
+        "section": "EXPENSE_TAX",
+        "key": "REPRESENTATIVE",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Представителни разходи",
+          "en": "Representation"
+        },
+        "source": "2000.00",
+        "percent": "10",
+        "amount": "200.00",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Данък върху целия разход.",
+          "en": "Tax on the whole expense."
+        },
+        "legalRef": "ЗКПО чл. 204, ал. 1, т. 1",
+        "verify": false
+      },
+      {
+        "section": "EXPENSE_TAX",
+        "key": "insurance",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Вноски за допълнително осигуряване и застраховки",
+          "en": "Voluntary insurance"
+        },
+        "source": "1000.00",
+        "percent": "10",
+        "amount": "38.64",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Без данък до 30,68 евро месечно за всяко лице, ако дружеството няма подлежащи на принудително изпълнение публични задължения.",
+          "en": "Free of tax up to 30.68 euro a month for each person, when the company has no enforceable public debts."
+        },
+        "legalRef": "ЗКПО чл. 204, ал. 1, т. 2; ЗКПО чл. 208",
+        "verify": false
+      },
+      {
+        "section": "EXPENSE_TAX",
+        "key": "vehicle",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Лично ползване на автомобил",
+          "en": "Private use of a vehicle"
+        },
+        "source": "5000.00",
+        "percent": "3",
+        "amount": "37.50",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Основата е делът на личните километри или часове, или 50 на сто от разходите.",
+          "en": "The base is the share of private kilometres or hours, or 50 percent of the cost."
+        },
+        "legalRef": "ЗКПО чл. 204, ал. 1, т. 4; ЗКПО чл. 215а",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "EXPENSE_TAX",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Данък върху разходите",
+          "en": "Tax on expenses"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "276.14",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Част VIII на декларацията. Дължи се и при загуба.",
+          "en": "Part VIII of the return. Owed with a loss too."
+        },
+        "legalRef": "ЗКПО чл. 204 и 217",
+        "verify": false
+      },
+      {
+        "section": "TAX",
+        "key": "TOTAL_DUE",
+        "ref": null,
+        "formCode": null,
+        "formRow": null,
+        "name": {
+          "bg": "Общо за внасяне",
+          "en": "Total to pay"
+        },
+        "source": null,
+        "percent": null,
+        "amount": "5451.14",
+        "entered": false,
+        "difference": null,
+        "explanation": {
+          "bg": "Данък за внасяне, данък върху разходите и лихва.",
+          "en": "Tax to pay, tax on expenses and interest."
+        },
+        "legalRef": null,
+        "verify": false
+      }
+    ],
+    "assets": [
+      {
+        "ref": "Сървър",
+        "category": "IV",
+        "taxValue": "3000.00",
+        "highestPercent": "50",
+        "percent": "50",
+        "months": 6,
+        "depreciation": "750.00",
+        "accumulated": "750.00",
+        "left": "2250.00"
+      },
+      {
+        "ref": "Машина",
+        "category": "II",
+        "taxValue": "20000.00",
+        "highestPercent": "30",
+        "percent": "30",
+        "months": 12,
+        "depreciation": "6000.00",
+        "accumulated": "12000.00",
+        "left": "8000.00"
+      }
+    ],
+    "losses": [
+      {
+        "year": 2021,
+        "foreign": false,
+        "open": "3000.00",
+        "used": "3000.00",
+        "left": "0.00",
+        "expired": false,
+        "usableUntil": null
+      },
+      {
+        "year": 2023,
+        "foreign": false,
+        "open": "15000.00",
+        "used": "15000.00",
+        "left": "0.00",
+        "expired": false,
+        "usableUntil": null
+      }
+    ],
+    "differences": [
+      {
+        "code": "UNPAID_INCOME",
+        "name": {
+          "bg": "Неизплатени доходи на физически лица",
+          "en": "Income of individuals not paid"
+        },
+        "opening": "2000.00",
+        "added": "4000.00",
+        "reversed": "1500.00",
+        "closing": "4500.00"
+      }
+    ],
+    "interest": {
+      "base": "881.25",
+      "from": "2026-04-16",
+      "to": "2026-12-31",
+      "days": 260,
+      "percent": null,
+      "amount": null,
+      "explanation": {
+        "bg": "Декларираните вноски са по-малки от дължимото с повече от допустимото. Лихва се дължи върху разликата от 16 април до 31 декември.",
+        "en": "The declared instalments are lower than what is owed by more than is allowed. Interest is owed on the difference from 16 April to 31 December."
+      },
+      "legalRef": "ЗКПО чл. 89"
+    },
+    "due": [
+      {
+        "ruleKey": "annual_corporate_return",
+        "title": {
+          "bg": "Годишна данъчна декларация по чл. 92 ЗКПО",
+          "en": "Annual corporate tax return (Art. 92)"
+        },
+        "period": "2026",
+        "due": "2027-06-30",
+        "effectiveDue": "2027-06-30",
+        "legalRef": "ЗКПО чл. 92, ал. 2"
+      },
+      {
+        "ruleKey": "annual_corporate_tax_payment",
+        "title": {
+          "bg": "Плащане на годишния корпоративен данък",
+          "en": "Payment of the annual corporate tax"
+        },
+        "period": "2026",
+        "due": "2027-06-30",
+        "effectiveDue": "2027-06-30",
+        "legalRef": "ЗКПО чл. 93"
+      },
+      {
+        "ruleKey": "expense_tax_annual",
+        "title": {
+          "bg": "Данък върху разходите",
+          "en": "Tax on expenses"
+        },
+        "period": "2026",
+        "due": "2027-06-30",
+        "effectiveDue": "2027-06-30",
+        "legalRef": "ЗКПО чл. 217"
+      }
+    ],
+    "findings": [
+      {
+        "code": "corporate.donation_not_recognised",
+        "severity": "WARNING",
+        "ref": null,
+        "field": "donations",
+        "text": {
+          "bg": "Част от даренията не се признава и увеличава резултата.",
+          "en": "A part of the donations is not recognised and increases the result."
+        },
+        "legalRef": "ЗКПО чл. 31"
+      },
+      {
+        "code": "corporate.interest_rate_missing",
+        "severity": "WARNING",
+        "ref": null,
+        "field": "advances",
+        "text": {
+          "bg": "Дължи се лихва за занижени авансови вноски, но липсва годишният процент на законната лихва. Сумата не е включена.",
+          "en": "Interest is owed for a low forecast but the yearly legal interest rate is missing. The amount is not included."
+        },
+        "legalRef": "ЗКПО чл. 89"
+      }
+    ],
+    "blocked": false
+  }
+}

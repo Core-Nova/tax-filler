@@ -1923,6 +1923,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/corporate/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List company tax years
+         * @description The newest tax year first. `counts` (first page) holds years per status.
+         */
+        get: operations["listCorporateYears"];
+        put?: never;
+        /**
+         * Open a tax year of a company
+         * @description Needs an active accounting profile (400 `no_profile` on `entityId`). One record per entity and tax year (409 `duplicate`). When the
+         *     year before is closed, its registers are carried here: losses still to be used, open temporary differences and the tax plan.
+         */
+        post: operations["openCorporateYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one tax year */
+        get: operations["getCorporateYear"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a year opened by mistake
+         * @description Only an open year that was never closed (409 `delete_not_allowed`, `was_closed`).
+         */
+        delete: operations["deleteCorporateYear"];
+        options?: never;
+        head?: never;
+        /**
+         * Enter the figures of the year
+         * @description Only while the year is `open`. A merge patch: a list or a part that is sent replaces the one that is there. The codes, kinds and
+         *     categories are the rule pack's (tax-engine's `corporate/layout`); the shape is checked here, the rules when the year is computed.
+         *     What was computed before is `stale` afterwards.
+         */
+        patch: operations["updateCorporateYear"];
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check, approve, close, file or reopen a year
+         * @description `to` is one of the year's `actions`, the same steps as a VAT month:
+         *     - `checked` (from `open`): the year is computed again; 422 `period_incomplete` with `missing` (`statements`) while the statements are
+         *       not entered, 422 `return_blocked` with `findings` (the codes) when tax-engine finds something that blocks filing.
+         *     - `open` (from `checked` or `approved`): back to work; from `closed` or `filed` a reopening that needs `input.reason`.
+         *     - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+         *     - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps what was entered and
+         *       the approved result as they are, and carries the registers to the next tax year when that one is open and nobody changed them there.
+         *     - `filed` (from `closed`): a person filed the return on the tax authority's portal; needs `input.incomingNumber` and `input.filedOn`
+         *       (a day that has come).
+         *
+         *     `approved`, `closed`, `filed` and a reopening also need `accounting.close`. 422 with tax-engine's own code when it refuses the year
+         *     (`corporate_not_defined`: the rule pack has no company tax for it). 503 `engine_unavailable` when tax-engine does not answer.
+         */
+        post: operations["transitionCorporateYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one tax year */
+        get: operations["listCorporateYearHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The working paper, the findings and what is missing
+         * @description From what is stored; tax-engine is not asked. An open year shows its last computation (`data.computed.stale`: something was entered since), a closed one its last close.
+         */
+        get: operations["getCorporateYearView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute the year with tax-engine
+         * @description Only while the year is `open`. A result with findings that block filing is stored too. 422 as for the move to `checked`, but never `return_blocked`.
+         */
+        post: operations["computeCorporateYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/carry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the registers of the year before again
+         * @description Only while the year is `open`. Losses and open differences become those the year before was last closed with; assets get their
+         *     accumulated tax depreciation from there, and assets entered here stay. 409 `previous_year_open` when the year before is not closed or not here.
+         */
+        post: operations["carryCorporateYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every close of the year, newest first */
+        get: operations["listCorporateSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/corporate/years/{id}/snapshots/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What one close kept */
+        get: operations["getCorporateSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2002,11 +2197,11 @@ export interface components {
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
          * @enum {string}
          */
-        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected" | "vat_period_checked" | "vat_period_closed" | "payroll_run_checked" | "payroll_run_closed" | "journal_entry_posted" | "books_checked" | "books_closed";
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected" | "vat_period_checked" | "vat_period_closed" | "payroll_run_checked" | "payroll_run_closed" | "journal_entry_posted" | "books_checked" | "books_closed" | "corporate_year_checked" | "corporate_year_closed";
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "duplicate_entry" | "entries_changed" | "retention_running" | "payroll_month_locked" | "payroll_not_computed" | "account_has_balance" | "entry_settled" | "entry_reversed" | "later_period_closed";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "duplicate_entry" | "entries_changed" | "retention_running" | "payroll_month_locked" | "payroll_not_computed" | "account_has_balance" | "entry_settled" | "entry_reversed" | "later_period_closed" | "previous_year_open";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`not_draft`) */
             reason?: string;
@@ -2285,6 +2480,8 @@ export interface components {
             payroll?: components["schemas"]["PayrollErasure"] | null;
             /** @description Null when the entity has no double-entry books */
             bookkeeping?: components["schemas"]["BookkeepingErasure"] | null;
+            /** @description Company tax years; kept as long as the other books */
+            corporateYears?: number;
         };
         AccountingSettings: {
             version: number;
@@ -4157,6 +4354,359 @@ export interface components {
             /** @description Months and years */
             periods: number;
         };
+        /** @description The yearly figures of the statements. The separate ones are exempt or taxed in another way */
+        CorporateStatements: {
+            income: components["schemas"]["Decimal"];
+            expenses: components["schemas"]["Decimal"];
+            netSales?: components["schemas"]["Decimal"] | null;
+            separateIncome?: components["schemas"]["Decimal"];
+            separateExpenses?: components["schemas"]["Decimal"];
+        };
+        /** @description A tax adjustment by the code of the rule pack; `ref` is what the person calls it (never a persons name) */
+        CorporateAdjustment: {
+            code: string;
+            /** @enum {string} */
+            direction: "INCREASE" | "DECREASE";
+            amount: components["schemas"]["Decimal"];
+            ref?: string | null;
+        };
+        /** @description An asset of the tax plan, named by `ref` (once per year). `accumulated`: tax depreciation of earlier years. `accounting`: depreciation of the year in the books. `percent`: a chosen rate, the highest one when left out */
+        CorporateAsset: {
+            ref: string;
+            category: string;
+            taxValue: components["schemas"]["Decimal"];
+            accumulated?: components["schemas"]["Decimal"];
+            accounting?: components["schemas"]["Decimal"];
+            /** @default 12 */
+            months: number;
+            /** @description Percent as decimal text */
+            percent?: string | null;
+            option?: string | null;
+            /** Format: date */
+            acquiredOn?: string | null;
+            limitedYears?: number | null;
+        };
+        CorporateDonation: {
+            kind: string;
+            amount: components["schemas"]["Decimal"];
+            ref?: string | null;
+        };
+        /** @description Interest that counts for thin capitalisation; the equity can be negative */
+        CorporateInterest: {
+            expense: components["schemas"]["Decimal"];
+            income?: components["schemas"]["Decimal"];
+            averageDebt?: components["schemas"]["Decimal"] | null;
+            averageEquity?: components["schemas"]["Decimal"] | null;
+        };
+        /** @description A tax loss of `year`; `used` in the years since. Once per year and kind */
+        CorporateLoss: {
+            year: number;
+            amount: components["schemas"]["Decimal"];
+            used?: components["schemas"]["Decimal"];
+            foreign?: boolean;
+        };
+        /** @description Untaxed temporary differences of earlier years that are still open */
+        CorporateOpenDifference: {
+            code: string;
+            amount: components["schemas"]["Decimal"];
+        };
+        /** @description Social expenses in kind; `personMonths` is people times months */
+        CorporateSocialExpense: {
+            kind: string;
+            amount: components["schemas"]["Decimal"];
+            personMonths?: number;
+            ref?: string | null;
+        };
+        /** @description The yearly cost of an asset that is used privately as well */
+        CorporatePersonalUse: {
+            kind: string;
+            cost: components["schemas"]["Decimal"];
+            /**
+             * @default FLAT
+             * @enum {string}
+             */
+            method: "FLAT" | "UNITS";
+            privateUnits?: number | null;
+            totalUnits?: number | null;
+            ref?: string | null;
+        };
+        /** @description The expenses under the tax on expenses. `publicDebts` and `taxedByCompany`: null while nobody answered */
+        CorporateExpenseTax: {
+            representative?: components["schemas"]["Decimal"];
+            social?: components["schemas"]["CorporateSocialExpense"][];
+            personalUse?: components["schemas"]["CorporatePersonalUse"][];
+            publicDebts?: boolean | null;
+            taxedByCompany?: boolean | null;
+        };
+        /** @description The advance instalments of the year as declared and paid. `yearlyInterestPercent`: the legal interest rate, which the rule pack does not hold */
+        CorporateAdvances: {
+            /** @enum {string} */
+            kind: "NONE" | "QUARTERLY" | "MONTHLY";
+            declared: components["schemas"]["Decimal"];
+            paid: components["schemas"]["Decimal"];
+            voluntary?: boolean;
+            /** @description Percent as decimal text */
+            yearlyInterestPercent?: string | null;
+        };
+        CorporateYearCreate: {
+            /** Format: uuid */
+            entityId: string;
+            taxYear: number;
+        };
+        /** @description JSON merge patch. `otherDepreciation`: depreciation in the books of assets that are not in `assets`. `relief`: a tax relief the person worked out */
+        CorporateYearPatch: {
+            /** @description The rule packs kind of entity: `company`, `sole_trader` */
+            entityKind?: string;
+            statements?: components["schemas"]["CorporateStatements"] | null;
+            adjustments?: components["schemas"]["CorporateAdjustment"][];
+            assets?: components["schemas"]["CorporateAsset"][];
+            otherDepreciation?: components["schemas"]["Decimal"];
+            donations?: components["schemas"]["CorporateDonation"][];
+            interest?: components["schemas"]["CorporateInterest"] | null;
+            losses?: components["schemas"]["CorporateLoss"][];
+            openDifferences?: components["schemas"]["CorporateOpenDifference"][];
+            expenseTax?: components["schemas"]["CorporateExpenseTax"] | null;
+            advances?: components["schemas"]["CorporateAdvances"] | null;
+            relief?: components["schemas"]["Decimal"];
+        };
+        /** @description What was entered for a year */
+        CorporateInputs: {
+            /** @description The rule packs kind of entity: `company`, `sole_trader` */
+            entityKind: string;
+            statements: components["schemas"]["CorporateStatements"] | null;
+            adjustments: components["schemas"]["CorporateAdjustment"][];
+            assets: components["schemas"]["CorporateAsset"][];
+            otherDepreciation: components["schemas"]["Decimal"];
+            donations: components["schemas"]["CorporateDonation"][];
+            interest: components["schemas"]["CorporateInterest"] | null;
+            losses: components["schemas"]["CorporateLoss"][];
+            openDifferences: components["schemas"]["CorporateOpenDifference"][];
+            expenseTax: components["schemas"]["CorporateExpenseTax"] | null;
+            advances: components["schemas"]["CorporateAdvances"] | null;
+            relief: components["schemas"]["Decimal"];
+        };
+        /** @description The last computation. `stale`: something was entered since */
+        CorporateComputed: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            currency: string;
+            blocked: boolean;
+            totalDue: components["schemas"]["Decimal"];
+            taxLoss: components["schemas"]["Decimal"];
+            stale: boolean;
+        };
+        /** @description One tax year of a client company; the fields up to `relief` are what a person enters */
+        CorporateYearData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            taxYear: number;
+            /** @description The rule packs kind of entity: `company`, `sole_trader` */
+            entityKind: string;
+            statements: components["schemas"]["CorporateStatements"] | null;
+            adjustments: components["schemas"]["CorporateAdjustment"][];
+            assets: components["schemas"]["CorporateAsset"][];
+            otherDepreciation: components["schemas"]["Decimal"];
+            donations: components["schemas"]["CorporateDonation"][];
+            interest: components["schemas"]["CorporateInterest"] | null;
+            losses: components["schemas"]["CorporateLoss"][];
+            openDifferences: components["schemas"]["CorporateOpenDifference"][];
+            expenseTax: components["schemas"]["CorporateExpenseTax"] | null;
+            advances: components["schemas"]["CorporateAdvances"] | null;
+            relief: components["schemas"]["Decimal"];
+            computed: components["schemas"]["CorporateComputed"] | null;
+            checked: components["schemas"]["VatStep"] | null;
+            approved: components["schemas"]["VatStep"] | null;
+            closed: components["schemas"]["VatStep"] | null;
+            filed: components["schemas"]["VatFiling"] | null;
+            reopenReason: string | null;
+            closes: number;
+            /** @description The next filing is a correction */
+            filedBefore: boolean;
+        };
+        CorporateYear: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["CorporateYearData"];
+        };
+        CorporateYearPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["CorporateYear"][];
+        };
+        /** @description The rule pack a year was computed with, and what a person still has to check */
+        CorporateBasis: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            verify: components["schemas"]["EngineNote"][];
+            notChecked: components["schemas"]["EngineNote"][];
+        };
+        /** @description One line of the working paper: `source` is the figure it starts from, `percent` what was applied, `amount` the result. `entered`: a person gave the amount. `verify`: the rule or its row is not confirmed */
+        CorporateLine: {
+            /** @enum {string} */
+            section: "ACCOUNTS" | "INCREASES" | "DECREASES" | "RESULT" | "TAX" | "EXPENSE_TAX";
+            key: string;
+            ref: string | null;
+            formCode: string | null;
+            formRow: string | null;
+            name: components["schemas"]["BgEn"];
+            source: components["schemas"]["Decimal"] | null;
+            /** @description Percent as decimal text */
+            percent: string | null;
+            amount: components["schemas"]["Decimal"];
+            entered: boolean;
+            difference: string | null;
+            explanation: components["schemas"]["BgEn"];
+            legalRef: string | null;
+            verify: boolean;
+        };
+        /** @description An asset after the year */
+        CorporateAssetYear: {
+            ref: string;
+            category: string;
+            taxValue: components["schemas"]["Decimal"];
+            /** @description Percent as decimal text */
+            highestPercent: string;
+            /** @description Percent as decimal text */
+            percent: string;
+            months: number;
+            depreciation: components["schemas"]["Decimal"];
+            accumulated: components["schemas"]["Decimal"];
+            left: components["schemas"]["Decimal"];
+        };
+        /** @description A loss after the year; `usableUntil` is the last tax year for what is `left` */
+        CorporateLossYear: {
+            year: number;
+            foreign: boolean;
+            open: components["schemas"]["Decimal"];
+            used: components["schemas"]["Decimal"];
+            left: components["schemas"]["Decimal"];
+            expired: boolean;
+            usableUntil: number | null;
+        };
+        /** @description A temporary difference over the year: opening + added - reversed = closing */
+        CorporateDifference: {
+            code: string;
+            name: components["schemas"]["BgEn"];
+            opening: components["schemas"]["Decimal"];
+            added: components["schemas"]["Decimal"];
+            reversed: components["schemas"]["Decimal"];
+            closing: components["schemas"]["Decimal"];
+        };
+        /** @description Interest for a forecast that was too low; `percent` and `amount` are null while the legal rate is not entered */
+        CorporateForecastInterest: {
+            base: components["schemas"]["Decimal"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: number;
+            /** @description Percent as decimal text */
+            percent: string | null;
+            amount: components["schemas"]["Decimal"] | null;
+            explanation: components["schemas"]["BgEn"];
+            legalRef: string;
+        };
+        /** @description Something to file or pay; `effectiveDue` is moved past days off */
+        CorporateDue: {
+            ruleKey: string;
+            title: components["schemas"]["BgEn"];
+            period: string;
+            /** Format: date */
+            due: string;
+            /** Format: date */
+            effectiveDue: string | null;
+            legalRef: string;
+        };
+        /** @description A rule the year breaks or comes near to; never an amount */
+        CorporateFinding: {
+            code: string;
+            /** @enum {string} */
+            severity: "blocks_filing" | "warning";
+            ref: string | null;
+            field: string | null;
+            text: components["schemas"]["BgEn"];
+            legalRef: string | null;
+        };
+        /** @description The year in one place */
+        CorporateSummary: {
+            accountingResult: components["schemas"]["Decimal"];
+            increases: components["schemas"]["Decimal"];
+            decreases: components["schemas"]["Decimal"];
+            taxResult: components["schemas"]["Decimal"];
+            taxProfit: components["schemas"]["Decimal"];
+            taxLoss: components["schemas"]["Decimal"];
+            lossUsed: components["schemas"]["Decimal"];
+            /** @description Percent as decimal text */
+            taxPercent: string;
+            tax: components["schemas"]["Decimal"];
+            relief: components["schemas"]["Decimal"];
+            annualTax: components["schemas"]["Decimal"];
+            advancesPaid: components["schemas"]["Decimal"];
+            toPay: components["schemas"]["Decimal"];
+            overpaid: components["schemas"]["Decimal"];
+            expenseTax: components["schemas"]["Decimal"];
+            interest: components["schemas"]["Decimal"];
+            totalDue: components["schemas"]["Decimal"];
+        };
+        /** @description The working paper, the registers after the year and what the rules say about it */
+        CorporateYearResult: {
+            summary: components["schemas"]["CorporateSummary"];
+            workingPaper: components["schemas"]["CorporateLine"][];
+            assets: components["schemas"]["CorporateAssetYear"][];
+            losses: components["schemas"]["CorporateLossYear"][];
+            differences: components["schemas"]["CorporateDifference"][];
+            interest: components["schemas"]["CorporateForecastInterest"] | null;
+            due: components["schemas"]["CorporateDue"][];
+            findings: components["schemas"]["CorporateFinding"][];
+            blocked: boolean;
+        };
+        /** @description tax-engine's answer as it was. `fileAvailable` is always false: no file for the tax authority is made, and `fileNote` says why */
+        CorporateResult: {
+            basis: components["schemas"]["CorporateBasis"];
+            entityKind: string;
+            returnForm: string;
+            fileAvailable: boolean;
+            fileNote: components["schemas"]["BgEn"];
+            result: components["schemas"]["CorporateYearResult"];
+        };
+        /** @description `previous_year_open`: the year before is here and not closed. `opening_differs`: losses, open differences or assets are not those it was closed with */
+        CorporateMissingItem: {
+            /** @enum {string} */
+            code: "statements" | "previous_year_open" | "opening_differs";
+            count: number;
+            blocking: boolean;
+        };
+        /** @description Everything the year's screen shows */
+        CorporateYearView: {
+            year: components["schemas"]["CorporateYear"];
+            missing: components["schemas"]["CorporateMissingItem"][];
+            result: components["schemas"]["CorporateResult"] | null;
+            /** @description The close shown; null: the last computation */
+            snapshotRevision: number | null;
+        };
+        /** @description One close of a year */
+        CorporateSnapshot: {
+            revision: number;
+            packVersion: string;
+            packChecksum: string;
+            currency: string;
+            totalDue: components["schemas"]["Decimal"];
+            /** @description SHA-256 of the kept JSON */
+            checksum: string;
+            /** Format: date-time */
+            closedAt: string;
+            closedBy: string;
+        };
+        CorporateSnapshotList: {
+            items: components["schemas"]["CorporateSnapshot"][];
+        };
+        /** @description A close with what was entered and what it was computed to */
+        CorporateSnapshotDetail: {
+            snapshot: components["schemas"]["CorporateSnapshot"];
+            inputs: components["schemas"]["CorporateInputs"];
+            result: components["schemas"]["CorporateResult"];
+        };
     };
     responses: {
         /** @description Try again shortly: `audit_unavailable` (the decision record could not be written), `practice_unavailable` or `engine_unavailable` */
@@ -4190,8 +4740,8 @@ export interface components {
          * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
          *     `delete_not_allowed` (with `reason`), `duplicate`, `duplicate_entry` (the same document, or the same partner, type
          *     and number), `entries_changed` (the month changed while it was computed), `payroll_month_locked` (with
-         *     `months`), `payroll_not_computed`, `account_has_balance`, `entry_settled`, `entry_reversed`, `later_period_closed` or
-         *     `retention_running` (with `keepUntil`)
+         *     `months`), `payroll_not_computed`, `account_has_balance`, `entry_settled`, `entry_reversed`, `later_period_closed`,
+         *     `previous_year_open` (the registers of a year that is not closed) or `retention_running` (with `keepUntil`)
          */
         Conflict: {
             headers: {
@@ -8406,6 +8956,381 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listCorporateYears: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "open" | "checked" | "approved" | "closed" | "filed";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of years */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYearPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    openCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateYearCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCorporateYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["CorporateYearPatch"];
+            };
+        };
+        responses: {
+            /** @description The updated year */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    transitionCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The year in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCorporateYearHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCorporateYearView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYearView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    computeCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The computed year */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    carryCorporateYear: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year with its new opening figures */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateYear"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCorporateSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateSnapshotList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCorporateSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateSnapshotDetail"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

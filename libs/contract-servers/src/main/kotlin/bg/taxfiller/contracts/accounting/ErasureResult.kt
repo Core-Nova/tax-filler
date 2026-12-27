@@ -15,4 +15,5 @@ data class ErasureResult(
     val keepUntil: LocalDate?,
     val payroll: PayrollErasure? = null,
     val bookkeeping: BookkeepingErasure? = null,
+    val corporateYears: Int? = null,
 )

@@ -3,7 +3,7 @@ package bg.taxfiller.accounting.entity
 import java.time.Instant
 import java.util.UUID
 
-/** A row of `accounting_profile`, `vat_period` or a payroll table: [data] is the JSON of the record without its sealed fields. */
+/** A row of `accounting_profile`, `vat_period`, `corporate_year` or a payroll table: [data] is the JSON of the record without its sealed fields. */
 data class EntityRecordRow(
     val id: UUID,
     val firmId: UUID,

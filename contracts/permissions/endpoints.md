@@ -145,6 +145,18 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
 | GET | `/version` | none (build identity only; no data) | framework (no controller) |
 | GET | `/v1/record-kinds` | `firm.read` | @Requires |
+| GET | `/v1/corporate/years` | `accounting.read` | @Requires |
+| POST | `/v1/corporate/years` | `accounting.write` | @Requires |
+| GET | `/v1/corporate/years/{id}` | `accounting.read` | @Requires |
+| DELETE | `/v1/corporate/years/{id}` | `accounting.write` | @Requires |
+| PATCH | `/v1/corporate/years/{id}` | `accounting.write` | @Requires |
+| POST | `/v1/corporate/years/{id}/transitions` | `accounting.write` | @Requires |
+| GET | `/v1/corporate/years/{id}/history` | `accounting.read` | @Requires |
+| GET | `/v1/corporate/years/{id}/view` | `accounting.read` | @Requires |
+| POST | `/v1/corporate/years/{id}/compute` | `accounting.write` | @Requires |
+| POST | `/v1/corporate/years/{id}/carry` | `accounting.write` | @Requires |
+| GET | `/v1/corporate/years/{id}/snapshots` | `accounting.read` | @Requires |
+| GET | `/v1/corporate/years/{id}/snapshots/{revision}` | `accounting.read` | @Requires |
 
 ## admin-service ([admin.yaml](../openapi/admin.yaml))
 
@@ -509,6 +521,22 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/payroll/runs/{id}/payslips/{ref}` | `accounting.payroll.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.payroll` (or `firm.accounting`) is off. | not compared |
 | GET | `/api/firm/v1/payroll/runs/{id}/declarations` | `accounting.payroll.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.payroll` (or `firm.accounting`) is off. | not compared |
 | GET | `/api/firm/v1/payroll/runs/{id}/snapshots` | `accounting.payroll.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.payroll` (or `firm.accounting`) is off. | not compared |
+| GET | `/api/firm/v1/corporate/years` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| POST | `/api/firm/v1/corporate/years` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/years/{id}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| DELETE | `/api/firm/v1/corporate/years/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| PATCH | `/api/firm/v1/corporate/years/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| POST | `/api/firm/v1/corporate/years/{id}/transitions` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/years/{id}/history` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/years/{id}/view` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| POST | `/api/firm/v1/corporate/years/{id}/compute` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| POST | `/api/firm/v1/corporate/years/{id}/carry` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/years/{id}/snapshots` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/years/{id}/snapshots/{revision}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.corporate_tax` is off. | not compared |
+| GET | `/api/firm/v1/corporate/layout` | `firm.read`; Rule pack data, no firm data; every member of a firm. | not compared |
+| POST | `/api/firm/v1/corporate/advances` | `firm.read`; A calculation on figures the member sends; no firm data is read and nothing is stored. | not compared |
+| POST | `/api/firm/v1/corporate/withholding` | `firm.read`; A calculation on figures the member sends; no firm data is read and nothing is stored. | not compared |
+| POST | `/api/firm/v1/corporate/size` | `firm.read`; A calculation on figures the member sends; no firm data is read and nothing is stored. | not compared |
 
 ## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
 

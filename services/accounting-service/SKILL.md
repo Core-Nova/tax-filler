@@ -1,6 +1,6 @@
 ---
 name: svc-accounting-service
-description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents; and payroll (TX12) — people of client employers, contracts with dated terms, absences, civil payments, payroll months, payslips, declarations 1 and 6 as data, corrections, sealed personal data; and the double-entry books (TX24) — chart of accounts, journal, posting rules and proposals, bank matching, fixed assets, trial balance, ledgers, open items, month and year close. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT or payroll months, people, accounts, journal entries, bank movements, fixed assets, accounting profiles or their events.
+description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents; and payroll (TX12) — people of client employers, contracts with dated terms, absences, civil payments, payroll months, payslips, declarations 1 and 6 as data, corrections, sealed personal data; and the double-entry books (TX24) — chart of accounts, journal, posting rules and proposals, bank matching, fixed assets, trial balance, ledgers, open items, month and year close; and company tax (TX13, TX19) — the tax years of a company with the registers carried from year to year and the working paper of every close. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT or payroll months, people, accounts, journal entries, bank movements, fixed assets, company tax years, accounting profiles or their events.
 ---
 
 # accounting-service
@@ -19,7 +19,7 @@ springdoc sees with it). Events: `accounting.*` in [asyncapi/events.yaml](../../
 
 It owns the bookkeeping data an accounting firm keeps for its client companies; no other service has it. It **never
 computes tax**: rates, columns, formulas, file formats and checks come from tax-engine's rule pack through the ports
-`VatEngine` and `PayrollEngine`. No column number, rate, minimum, threshold or deadline may appear in this service's code.
+`VatEngine`, `PayrollEngine` and `CorporateEngine`. No column number, rate, minimum, threshold or deadline may appear in this service's code.
 The only arithmetic is the plain sum of a ledger's columns and of the payslips' amounts, counting days by the pack's
 calendar, the average basic pay of a month with a raise in it (see Payroll), and the sums and equal monthly parts of the books
 (see Books).
@@ -181,8 +181,34 @@ company with one employee that sum is their pay, so the proposal itself needs `a
 - **Erasure** takes the books with the VAT months (`bookkeeping` in the answer), after the same years, counted from the last month
   with anything in it.
 
+## Company tax
+
+Behind `firm.corporate_tax` as well (off: `/v1/corporate/**` is 404 and `record-kinds` does not name `corporate_year`).
+
+One record, `corporate_year` (table `corporate_year`, one per company and tax year), with the states, moves, second person and
+permissions of the VAT month, by the same machine (`month`). A year needs an active profile and a rule pack with company tax
+(422 `corporate_not_defined`).
+
+- **What is stored:** the input of tax-engine's `corporate/return/compute` as a person entered it (statements, adjustments,
+  assets, donations, interest, losses, open differences, expense tax, advances, relief), and the last answer as it came. Codes,
+  rates, rows, articles and dates are the pack's; a code the pack does not know is refused by the engine, not here.
+- **Compute** (`open`, `If-Match`) asks outside a transaction and stores the answer only if the version is unchanged. Any later
+  edit marks it `stale`. `check` computes again; `approve` and `close` never ask. `return_blocked`: the answer has a finding that
+  blocks. A close keeps year, result, checksum and the pack's version as revision n; a reopening keeps every revision.
+- **Registers.** A close hands losses, temporary differences and the depreciation so far to the next year: only when that year is
+  open and still has exactly what it was opened with. Otherwise it is left alone and its view says `opening_differs`; a person
+  takes the figures over with `POST /{id}/carry` (409 `previous_year_open` while the year before is not closed). A year opened
+  after a closed one starts with what that one left. A loss past its last year is not carried; a foreign loss is carried with its
+  mark. Accounting depreciation is entered per asset, that of all others in `otherDepreciation`.
+- **`previous_year_open`** in a view only warns.
+- **Not here:** instalments, withholding tax and the size category. They are answers to a question, nobody stores them, and the BFF
+  asks tax-engine itself.
+- **No file.** `fileAvailable: false` and the note are passed on; `filed` is a person's statement with the number they got.
+- **No event.** Nobody consumes the state of a tax year yet; add one with its first consumer.
+- **Free text** (`ref` of a row) may name a contract or an asset. It is never logged and is in no history line, event or metric.
+- **Erasure** goes with the books (10 years `[verify]`; `corporateYears` in the answer), export reads the list with `client`.
+
 ## Next
 
-Company tax papers (TX13) go into `corporate`, inside every layer, with their own migration and port to
-tax-engine. Lists of a pack's columns, document types and grounds are not served here: the BFF reads
+Lists of a pack's columns, document types and grounds are not served here: the BFF reads
 `GET /v1/{country}/{year}/vat/layout` and `payroll/layout` of tax-engine.

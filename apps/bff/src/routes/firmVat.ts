@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { MemoryRateLimiter, type RateLimiter } from '../rateLimit.js';
 import {
+  TaxYearQuery,
   VatBulkBody,
   VatEntryListQuery,
   VatFilesBody,
   VatFirmMonthParams,
-  VatLayoutQuery,
   VatMonthsQuery,
   VatPeriodListQuery,
   VatSnapshotFileParams,
@@ -68,7 +68,7 @@ function registerMonthLists(app: FastifyInstance, records: RecordProxy) {
   });
 
   app.get('/api/firm/v1/vat/layout', async (req, reply) => {
-    const query = VatLayoutQuery.safeParse(req.query);
+    const query = TaxYearQuery.safeParse(req.query);
     if (!query.success) return invalid(req, reply);
     return upstreamOr502(req, reply, () =>
       passCall(records, 'taxengine', callerOf(req).token, layoutCall(query.data.year)),

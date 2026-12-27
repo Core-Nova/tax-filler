@@ -54,7 +54,7 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-document-rules, filing-correction-windows, filing-jurisdictions, filing-engine
         - podSelector: { matchLabels: { app: work-service } } # work-deadlines, work-deadlines-service
-        - podSelector: { matchLabels: { app: accounting-service } } # accounting-vat-rules, accounting-payroll-rules
+        - podSelector: { matchLabels: { app: accounting-service } } # accounting-vat-rules, accounting-payroll-rules, accounting-corporate-rules
         - podSelector: { matchLabels: { app: bff } } # bff-tax-engine
       ports:
         - { protocol: TCP, port: 8083 }

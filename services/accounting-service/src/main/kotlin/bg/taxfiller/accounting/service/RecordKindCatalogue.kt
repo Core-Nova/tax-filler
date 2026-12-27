@@ -6,6 +6,7 @@ import bg.taxfiller.accounting.model.books.AssetStatus
 import bg.taxfiller.accounting.model.books.BookPeriodKind
 import bg.taxfiller.accounting.model.books.JournalStatus
 import bg.taxfiller.accounting.model.books.MovementStatus
+import bg.taxfiller.accounting.model.corporate.CorporateYearStatus
 import bg.taxfiller.accounting.model.month.MonthStatus
 import bg.taxfiller.accounting.model.payroll.PersonStatus
 import bg.taxfiller.accounting.model.payroll.RecordedStatus
@@ -17,11 +18,14 @@ import bg.taxfiller.records.RecordLifecycle
 
 /** The lifecycles of the record types this service owns (`GET /v1/record-kinds`), from the machines it enforces. */
 class RecordKindCatalogue {
-    /** With [payroll] and with [books] also their records: a firm without the flag hears nothing of them. */
+    /** With [payroll], [books] and [corporate] also their records: a firm without the flag hears nothing of them. */
     fun lifecycles(
         payroll: Boolean,
         books: Boolean,
-    ): List<RecordLifecycle> = VAT + (if (payroll) PAYROLL else emptyList()) + (if (books) BOOKS else emptyList())
+        corporate: Boolean,
+    ): List<RecordLifecycle> =
+        VAT + (if (payroll) PAYROLL else emptyList()) + (if (books) BOOKS else emptyList()) +
+            (if (corporate) CORPORATE else emptyList())
 
     private companion object {
         val VAT =
@@ -42,5 +46,7 @@ class RecordKindCatalogue {
                 MovementStatus.MACHINE.lifecycle(MovementStatus.OPEN),
                 AssetStatus.MACHINE.lifecycle(AssetStatus.ACTIVE),
             ) + BookPeriodKind.entries.map { it.machine.lifecycle(MonthStatus.OPEN) }
+
+        val CORPORATE = listOf(CorporateYearStatus.MACHINE.lifecycle(MonthStatus.OPEN))
     }
 }

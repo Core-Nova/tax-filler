@@ -72,6 +72,9 @@ class PayrollMonthLockedException(
 /** 409 `entries_changed`: somebody changed the ledgers (or the payroll records) while the month was being computed. */
 class EntriesChangedException : ProblemException(HttpStatus.CONFLICT, "entries_changed", "The records changed meanwhile; try again")
 
+/** 409 `previous_year_open`: the tax year before is not there or not closed, so it has no registers to carry on. */
+class PreviousYearOpenException : ProblemException(HttpStatus.CONFLICT, "previous_year_open", "Close the year before first")
+
 /** 409 `duplicate_entry`: the same partner, type and number is in the ledger already; `acceptDuplicate` overrides. */
 class DuplicateEntryException : ProblemException(HttpStatus.CONFLICT, "duplicate_entry", "This document is in the ledger already")
 

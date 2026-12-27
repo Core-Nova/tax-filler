@@ -4,7 +4,7 @@ import { can } from '../../model/more';
 export type MonthStatus = 'open' | 'checked' | 'approved' | 'closed' | 'filed';
 export type MoveKey = 'check' | 'back_to_open' | 'approve' | 'close' | 'file' | 'reopen';
 
-/** A month that is checked, approved, closed and filed: a VAT month or a payroll month. */
+/** A month that is checked, approved, closed and filed: a VAT month, a payroll month or a company's tax year. */
 export interface MovableMonth {
   status: { key: MonthStatus };
   actions: RecordAction[];

@@ -107,6 +107,7 @@ class RequestMapper(
                 RecordTypes.FIXED_ASSET to "books/assets",
                 RecordTypes.BOOK_MONTH to "books/months",
                 RecordTypes.BOOK_YEAR to "books/years",
+                RecordTypes.CORPORATE_YEAR to "corporate/years",
             )
     }
 }

@@ -1633,10 +1633,10 @@ with the flag and `accounting.read` (`model/access.ts`); a page opened by its ad
 Tests: `test/vatModels.test.ts`, `test/vatMonth.test.tsx`, `test/vatClient.test.tsx` (fixtures `test/vatFixtures.tsx`); browser:
 `packages/e2e/tests/firm/vat-month.spec.ts`.
 
-What is not about VAT is in `features/firm/accounting/` and used by payroll as well: the month's states and moves
+What is not about VAT is in `features/firm/accounting/` and used by payroll and company tax as well: the month's states and moves
 (`model/monthMoves.ts`, `MonthMovesCard`), its head, history and the list across the firm (`FirmMonth`), the gate
 (`WorkspaceGate`), amounts, days and months as text, refusals (`model/notices.ts`), table cells and `SimpleTable`. A part takes a
-`scope` (`vat` or `payroll`): its texts are `firm.<scope>.*` and its test ids `<scope>-*`.
+`scope` (`vat`, `payroll` or `corp`): its texts are `firm.<scope>.*` and its test ids `<scope>-*`.
 
 ## Payroll workspace (TX18, flag `firm.payroll` with `firm.accounting`, `client: true`)
 
@@ -1663,6 +1663,28 @@ What is not about VAT is in `features/firm/accounting/` and used by payroll as w
 
 Tests: `test/payrollModels.test.ts`, `test/payrollMonth.test.tsx`, `test/payrollClient.test.tsx` (fixtures
 `test/payrollFixtures.ts`); browser: `packages/e2e/tests/firm/payroll-month.spec.ts`.
+
+## Company tax (TX19, flag `firm.corporate_tax`, `client: true`; needs `firm.accounting`)
+
+`features/firm/corporate/` (`api`, `hooks`, `model`, `components`), text `i18n/corporateMessages.ts`. The state, the moves,
+refusals, amounts and days are those of `features/firm/accounting` with the scope `corp`. Permissions `accounting.write|close`
+(`model/access.ts`).
+
+- **Client page, tab Accounting** (`CorporateYearsCard`): the tax years of the company with state and tax owed, and a field that opens
+  one (the year whose return is next is filled in).
+- **`/firm/corporate/<id>?section=`** (`CorporateYearScreen`): overview (tax, what is missing, steps, last days, what a person files by
+  hand, moves), figures, adjustments, assets, losses and differences, tax on expenses, instalments, dividends, size and audit, working
+  paper, history with the paper of each close. A year whose pack has no company tax shows the overview and the history only.
+- **Forms are data**: `model/forms.ts` lists the fields of each part, `DraftForm` draws them, `model/drafts.ts` reads them. A new field of
+  the contract is one line there plus its label (`test/corporateModels.test.ts` fails without either). What is typed survives a change
+  of section (`DraftMemory`), and a set nobody filled in is sent as null.
+- **Nothing of the law is here.** Codes, names, percents, explanations, articles, rows and last days come from `corporate/layout` and the
+  answers. The one computation is the subtraction of tax from accounting depreciation, in cents (`assetLines`).
+- **Checks nobody stores** (forecast, dividends, size) say so above the form. Payments are numbered, never named.
+- **No file**: the note of the engine stands on the overview and on the paper, which prints (`src/web/print`).
+
+Tests: `test/corporateModels.test.ts`, `test/corporateYear.test.tsx` (fixtures `test/corporateFixtures.ts`); browser:
+`packages/e2e/tests/firm/corporate-year.spec.ts`.
 
 ## Bank matches (AF41d, flag `billing.statement_matching`, `client: true`)
 

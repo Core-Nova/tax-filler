@@ -664,6 +664,16 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (TX13, TX19): the yearly company tax in accounting-service (off: every `/v1/corporate` route answers 404)
+  # and its screens in the client. Needs `firm.accounting`. Targeting key is the firm (token `ws`).
+  firm.corporate_tax:
+    description: the yearly company tax of client companies as a stored working paper (statements, adjustments, assets, losses, tax on expenses, second-person approval, registers carried on), and the checks of instalments, withholding tax and size; no file for the tax authority
+    owner: firm
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX10): billing-service's firm invoicing as a whole; off, every /v1 route of the service answers 404.
   # Targeting key is the firm (token `ws`).
   firm.billing:

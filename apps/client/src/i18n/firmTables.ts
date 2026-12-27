@@ -31,6 +31,7 @@ import { quickCreateMessages } from './quickCreateMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
 import { rolesMessages } from './rolesMessages';
+import { corporateMessages } from './corporateMessages';
 import { conditionalDeadlineMessages } from './conditionalDeadlineMessages';
 import { registrationMessages } from './registrationMessages';
 import { serviceCatalogueMessages } from './serviceCatalogueMessages';
@@ -74,6 +75,7 @@ export const firmTables = {
     ...vatMessages.bg,
     ...payrollMessages.bg,
     ...firmDocTypeMessages.bg,
+    ...corporateMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -110,6 +112,7 @@ export const firmTables = {
     ...vatMessages.en,
     ...payrollMessages.en,
     ...firmDocTypeMessages.en,
+    ...corporateMessages.en,
   },
 } as const;
 

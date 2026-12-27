@@ -82,6 +82,12 @@ enum class LockReason(
 
     /** A closed month or year of the books, or a later one; reopening it needs a reason. */
     BOOKS_CLOSED("books_closed"),
+
+    /** A company's tax year that was checked: it changes again after `back_to_open` (accounting-service). */
+    CORPORATE_YEAR_CHECKED("corporate_year_checked"),
+
+    /** A closed or filed tax year; reopening it needs a reason. */
+    CORPORATE_YEAR_CLOSED("corporate_year_closed"),
 }
 
 data class RecordLock(

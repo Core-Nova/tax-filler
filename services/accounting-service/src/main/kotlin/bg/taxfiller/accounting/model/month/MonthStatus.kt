@@ -29,7 +29,7 @@ data class MonthPermissions(
 /**
  * The life of a month the firm works on for a client: `open` (its records change), `checked` (complete, nothing blocks
  * filing), `approved` (by a second person), `closed` (kept as a snapshot), `filed`. Reopening needs a reason and keeps
- * every snapshot. VAT months and payroll months are two machines of this one shape.
+ * every snapshot. VAT months, payroll months and a company's tax years are machines of this one shape.
  */
 object MonthStatus {
     const val OPEN = "open"

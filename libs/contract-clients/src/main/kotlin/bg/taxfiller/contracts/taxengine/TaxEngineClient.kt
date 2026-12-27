@@ -60,6 +60,19 @@ interface ComputeCivilContractApi {
 }
 
 /**
+ * `POST /v1/{country}/{year}/corporate/return/compute` of tax-engine (`computeCorporateReturn`).
+ * Call map: accounting-corporate-rules.
+ */
+interface ComputeCorporateReturnApi {
+    fun computeCorporateReturn(
+        country: String,
+        year: Int,
+        request: CorporateReturnInput,
+        bearer: String,
+    ): CorporateReturnResult
+}
+
+/**
  * `POST /v1/{country}/{year}/payroll/compute` of tax-engine (`computePayroll`).
  * Call map: accounting-payroll-rules.
  */
@@ -218,6 +231,7 @@ class TaxEngineRestClient(
     BuildVatFilesApi,
     ComputeApi,
     ComputeCivilContractApi,
+    ComputeCorporateReturnApi,
     ComputePayrollApi,
     ComputeVatReturnApi,
     DocumentFieldsApi,
@@ -293,6 +307,22 @@ class TaxEngineRestClient(
             .retrieve()
             .body(CivilContractResult::class.java)
             ?: throw RestClientException("tax-engine computeCivilContract: empty answer")
+
+    override fun computeCorporateReturn(
+        country: String,
+        year: Int,
+        request: CorporateReturnInput,
+        bearer: String,
+    ): CorporateReturnResult =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/corporate/return/compute", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(CorporateReturnResult::class.java)
+            ?: throw RestClientException("tax-engine computeCorporateReturn: empty answer")
 
     override fun computePayroll(
         country: String,

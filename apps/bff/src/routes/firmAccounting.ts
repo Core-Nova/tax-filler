@@ -27,7 +27,8 @@ export type AccountingCopy =
   | 'payroll-contracts'
   | 'payroll-absences'
   | 'payroll-civil-payments'
-  | 'payroll-runs';
+  | 'payroll-runs'
+  | 'corporate-years';
 
 /** One record list of accounting-service: the path under `/v1`, its labels and what the service lets a member do. */
 export interface AccountingRecords {

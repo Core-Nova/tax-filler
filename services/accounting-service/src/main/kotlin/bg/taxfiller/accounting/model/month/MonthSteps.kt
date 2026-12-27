@@ -16,7 +16,7 @@ data class Filing(
     val by: String,
 )
 
-/** What a month (VAT or payroll) went through. [closes] counts its snapshots; [filedBefore]: the next filing is a correction. */
+/** What a month (VAT or payroll) or a tax year went through. [closes] counts its snapshots; [filedBefore]: the next filing is a correction. */
 data class MonthSteps(
     val checked: Step? = null,
     val approved: Step? = null,

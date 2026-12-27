@@ -11,6 +11,8 @@ data class ErasureResult(
     val keepUntil: LocalDate?,
     /** Payroll has its own, longer term; null when the entity has none. */
     val payroll: PayrollErasure? = null,
+    /** The company tax years; kept as long as the other books. */
+    val corporateYears: Int = 0,
     /** The double-entry books, removed with the VAT months; null when the entity has none. */
     val bookkeeping: BookkeepingErasure? = null,
 )

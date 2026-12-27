@@ -10,6 +10,7 @@ data class ErasureCounts(
     val periods: Int,
     val entries: Int,
     val snapshots: Int,
+    val corporateYears: Int,
 )
 
 /** How much payroll an entity has, and the latest month (`YYYY-MM`) of it: opened, paid to, or worked in. */
@@ -35,7 +36,10 @@ interface ErasureStore {
         entityId: UUID,
     ): BookkeepingErasure
 
-    /** The latest month (`YYYY-MM`) the entity has books for: a VAT month, an entry, a bank movement, a closed period, an asset. */
+    /**
+     * The latest month (`YYYY-MM`) the entity has books for: a VAT month, an entry, a bank movement, a closed period, an
+     * asset, or the last month of a company tax year.
+     */
     fun lastMonth(
         firmId: UUID,
         entityId: UUID,
@@ -47,8 +51,8 @@ interface ErasureStore {
     ): PayrollCounts
 
     /**
-     * Removes the VAT months with their entries, imports, snapshots and files, the double-entry books with everything in
-     * them, and the history of them all.
+     * Removes the VAT months with their entries, imports, snapshots and files, the company tax years, the double-entry books
+     * with everything in them, and the history of them all.
      */
     fun eraseBooks(
         firmId: UUID,
@@ -80,10 +84,11 @@ class JdbcErasureRepository(
                 "select (select count(*) from vat_period where firm_id = :firm and entity_id = :entity) as periods, " +
                     "(select count(*) from vat_entry where firm_id = :firm and entity_id = :entity) as entries, " +
                     "(select count(*) from vat_snapshot s join vat_period p on p.id = s.period_id " +
-                    "where s.firm_id = :firm and p.entity_id = :entity) as snapshots",
+                    "where s.firm_id = :firm and p.entity_id = :entity) as snapshots, " +
+                    "(select count(*) from corporate_year where firm_id = :firm and entity_id = :entity) as years",
             ).param("firm", firmId)
             .param("entity", entityId)
-            .query { rs, _ -> ErasureCounts(rs.getInt("periods"), rs.getInt("entries"), rs.getInt("snapshots")) }
+            .query { rs, _ -> ErasureCounts(rs.getInt("periods"), rs.getInt("entries"), rs.getInt("snapshots"), rs.getInt("years")) }
             .single()
 
     override fun lastMonth(
@@ -140,13 +145,14 @@ class JdbcErasureRepository(
         entityId: UUID,
     ) {
         run(
-            ofEntity(listOf("vat_period", "vat_entry")) {
+            ofEntity(listOf("vat_period", "vat_entry", "corporate_year")) {
                 "delete from record_activity where firm_id = :firm and record_id in ($it)"
             },
             firmId,
             entityId,
         )
         run("delete from vat_period where firm_id = :firm and entity_id = :entity", firmId, entityId)
+        run("delete from corporate_year where firm_id = :firm and entity_id = :entity", firmId, entityId)
         eraseJournal(firmId, entityId)
     }
 
@@ -221,6 +227,7 @@ class JdbcErasureRepository(
                 "fixed_asset" to "left(coalesce(data -> 'disposal' ->> 'on', data ->> 'acquiredOn'), 7)",
                 "book_month" to "period",
                 "book_year" to "period",
+                "corporate_year" to "tax_year || '-12'",
             ).joinToString { (table, month) -> "(select max($month) from $table where firm_id = :firm and entity_id = :entity)" }
     }
 }

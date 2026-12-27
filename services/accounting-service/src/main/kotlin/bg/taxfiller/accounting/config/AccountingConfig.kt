@@ -15,6 +15,7 @@ import bg.taxfiller.accounting.repository.JdbcClientStatusRepository
 import bg.taxfiller.accounting.repository.JdbcErasureRepository
 import bg.taxfiller.accounting.repository.JdbcMemberRepository
 import bg.taxfiller.accounting.repository.JdbcSettingRepository
+import bg.taxfiller.accounting.repository.corporate.CorporateYearStore
 import bg.taxfiller.accounting.repository.profile.JdbcProfileRepository
 import bg.taxfiller.accounting.repository.profile.ProfileStore
 import bg.taxfiller.accounting.repository.vat.EntryStore
@@ -71,11 +72,13 @@ class AccountingConfig {
         entries: EntryStore,
         payroll: PayrollTablesOf,
         books: BookTablesOf,
+        corporate: CorporateYearStore,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
     ): ResourceOwnerLoader =
         RecordAccessService(
-            vat(profiles, periods, entries) + tables(payroll.byType() + books.byType()),
+            vat(profiles, periods, entries) + tables(payroll.byType() + books.byType()) +
+                (RecordTypes.CORPORATE_YEAR to lookup(corporate)),
             transactions,
             activeFirm,
         )

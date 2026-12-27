@@ -40,6 +40,7 @@ class FlagOffTest {
         mvc.put("/v1/accounting-settings") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/v1/vat/entries") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/v1/payroll/runs") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/corporate/years") { header("Authorization", "Bearer $partner") }.andExpect { status { isNotFound() } }
         mvc.get("/version").andExpect { status { isOk() } }
         mvc.get("/actuator/health/liveness").andExpect { status { isOk() } }
     }

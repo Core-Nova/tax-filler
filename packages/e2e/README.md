@@ -514,6 +514,16 @@ uses codes of the 2026 rule pack (kind of insured, row of the minimum income tab
 
 Status: passes on the local stack, desktop and phone (2026-12-27).
 
+## The company tax year (TX13, TX19)
+
+`tests/firm/corporate-year.spec.ts` (desktop and phone projects) makes a firm, a client, a company and its accounting profile through the
+services' APIs, switches the second person's approval off and signs the partner in. The partner opens the tax year 2026 on the client's
+Accounting tab, enters income and expenses, picks an adjustment, computes the tax and reads the working paper, sends the year to review,
+closes it, opens the paper of that close, and checks the tax on a dividend. The service is read after each step and axe runs on each
+screen. Needs `firm.accounting` and `firm.corporate_tax` (both set by `pnpm dev:stack -- --e2e`), else it skips itself.
+
+**Status (2026-12-27): written, not run yet.**
+
 ## Bookkeeping bridges of a client file (AF41)
 
 `tests/firm/bookkeeping-bridges.spec.ts` (desktop and phone projects; helpers of `tests/firm/world.ts` and `files-world.ts`) makes a firm,

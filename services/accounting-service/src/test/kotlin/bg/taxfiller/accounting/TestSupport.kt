@@ -48,7 +48,8 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 /** The test application: NATS consumers and the relay off (tests drive them), the service's flags on. */
 const val CONSUMERS_OFF = "taxfiller.accounting.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.accounting.outbox.relay-enabled=false"
-const val ACCOUNTING_ON = "taxfiller.accounting.flags.enabled=firm.accounting,firm.payroll,firm.bookkeeping"
+const val ACCOUNTING_ON =
+    "taxfiller.accounting.flags.enabled=firm.accounting,firm.payroll,firm.bookkeeping,firm.corporate_tax"
 const val PAYROLL_OFF = "taxfiller.accounting.flags.enabled=firm.accounting"
 const val BOOKKEEPING_OFF = "taxfiller.accounting.flags.enabled=firm.accounting,firm.payroll"
 const val RESEAL_OFF = "taxfiller.accounting.crypto.reseal-enabled=false"
@@ -68,6 +69,10 @@ class TestBeans {
     @Bean
     @Primary
     fun fakePayrollEngine(): FakePayrollEngine = FakePayrollEngine()
+
+    @Bean
+    @Primary
+    fun fakeCorporateEngine(): FakeCorporateEngine = FakeCorporateEngine()
 
     @Bean
     @Primary

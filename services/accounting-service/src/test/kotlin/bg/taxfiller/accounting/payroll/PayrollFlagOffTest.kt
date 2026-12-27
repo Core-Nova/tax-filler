@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 
-/** `firm.accounting` on and `firm.payroll` off: VAT works as before and nothing says that payroll exists. */
+/** `firm.accounting` alone: VAT works as before and nothing says that payroll or company tax exists. */
 @SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, RESEAL_OFF, PAYROLL_OFF])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
@@ -44,6 +44,7 @@ class PayrollFlagOffTest {
             }
         }
         mvc.post("/v1/payroll/runs") { header("Authorization", bearer) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/corporate/years") { header("Authorization", bearer) }.andExpect { status { isNotFound() } }
         mvc.get("/v1/vat/periods") { header("Authorization", bearer) }.andExpect { status { isOk() } }
         mvc.get("/v1/record-kinds") { header("Authorization", bearer) }.andExpect {
             status { isOk() }

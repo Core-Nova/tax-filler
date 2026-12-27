@@ -160,6 +160,13 @@ export const FLAG_DEFINITIONS = {
       'payroll records of client employers in accounting-service (people, contracts, absences, payroll months, payslips, declarations 1 and 6 as data) for firm members',
     removeBy: '2027-12-31',
   },
+  'firm.corporate_tax': {
+    default: false,
+    owner: 'firm',
+    description:
+      'the yearly company tax of client companies as a stored working paper (statements, adjustments, assets, losses, tax on expenses, second-person approval, registers carried on), and the checks of instalments, withholding tax and size; no file for the tax authority',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',

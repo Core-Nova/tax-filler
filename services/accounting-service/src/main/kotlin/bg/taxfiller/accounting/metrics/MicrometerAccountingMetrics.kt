@@ -7,6 +7,7 @@ import io.micrometer.core.instrument.MeterRegistry
  * `accounting.vat.entries{source}`: ledger entries made; `accounting.vat.periods{status}`: months moved to a status;
  * `accounting.payroll.runs{status}`: payroll months moved to a status;
  * `accounting.books.posted{source}`: journal entries posted; `accounting.books.periods{kind,status}`: book months and years moved;
+ * `accounting.corporate.years{status}`: company tax years moved to a status;
  * `accounting.engine.calls{operation,outcome}`: calls to tax-engine. Tags are codes only, never an id or an amount.
  */
 class MicrometerAccountingMetrics(
@@ -27,6 +28,8 @@ class MicrometerAccountingMetrics(
         kind: String,
         status: String,
     ) = registry.counter("accounting.books.periods", "kind", kind, "status", status).increment()
+
+    override fun corporateMoved(status: String) = registry.counter("accounting.corporate.years", "status", status).increment()
 
     override fun engineCall(
         operation: String,

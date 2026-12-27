@@ -71,6 +71,7 @@ object RecordTypes {
     const val FIXED_ASSET = "fixed_asset"
     const val BOOK_MONTH = "book_month"
     const val BOOK_YEAR = "book_year"
+    const val CORPORATE_YEAR = "corporate_year"
 }
 
 /** One stored record of a client entity: [data] is the type's own fields. */

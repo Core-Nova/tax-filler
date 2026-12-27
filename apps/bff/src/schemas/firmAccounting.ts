@@ -76,7 +76,13 @@ export const VatSnapshotFileParams = z.object({
   name: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/),
 });
 
-export const VatLayoutQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
+/** One close of a company's tax year. */
+export const CorporateSnapshotParams = z.object({
+  id: Uuid,
+  revision: z.coerce.number().int().min(1).max(100_000),
+});
+
+export const TaxYearQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 
 /** The months of one entity with their result: each is computed, so a page is at most a year. */
 export const VatMonthsQuery = z.object({

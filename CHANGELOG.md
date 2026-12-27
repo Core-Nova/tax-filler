@@ -24,6 +24,8 @@ All notable changes to this project are documented here. The format follows
 - Double-entry books of a client company in accounting-service: chart of accounts, journal, posting proposals from VAT, payroll,
   bank and depreciation, bank matching, fixed assets, trial balance, ledgers, open items, month and year close (TX24, flag
   `firm.bookkeeping`; no screens yet).
+- Yearly company tax of a client company: a tax year with its figures, adjustments, assets, losses and instalments, computed as a working
+  paper, checked, approved, closed and handed on to the next year; no file is made (TX13, TX19, flag `firm.corporate_tax`).
 - Quarterly advance tax of a person: what is owed for a quarter and by when, how it was computed and the amounts to copy into form 4001;
   nothing is saved (TX23, flag `portal.advance_tax`).
 - Document types in the app: a searchable picker for "Other documents" of a return and for a firm's files, sorting and document

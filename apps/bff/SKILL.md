@@ -65,6 +65,7 @@ POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 alwa
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
 /api/firm/v1/accounting-profiles|accounting-settings|vat/... → accounting-service, tax-engine for names and dates (section "Accounting and VAT months")
 /api/firm/v1/payroll/...     → accounting-service, tax-engine for names and dates (section "Payroll")
+/api/firm/v1/corporate/... → accounting-service for the years, tax-engine for the layout and the checks (section "Company tax")
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
@@ -866,6 +867,17 @@ hide its links.
 - **`payroll/months/{YYYY-MM}`**: the month across the firm, state only; an employer without a month is `runId: null`.
 - **Privacy**: every answer is `no-store`; payslips, declarations, names and numbers are never logged or kept.
 - Tests: `firmPayroll.test.ts` (answers checked against bff-firm.yaml). `deadlineDays.ts` and `entityNames.ts` are shared with VAT.
+
+## Company tax (TX19, flag `firm.corporate_tax`)
+
+`routes/firmCorporate.ts`, calls in `services/vatCalls.ts`, tests `firmCorporate.test.ts`.
+
+- **Passed on** to accounting-service, which decides and answers 404 while a flag is off: `corporate/years` (list, open, read,
+  edit, delete, `transitions`, `history`, `view`, `compute`, `carry`, `snapshots`). `If-Match` and `Idempotency-Key` go along.
+- **From tax-engine, stored nowhere**: `corporate/layout?year=` (codes, names, articles, explanations) and `POST
+corporate/{advances,withholding,size}?year=`. They need `firm.read` only and no flag: rule data and plain computations over what
+  the member typed. A body may name no person; `ref` is a number the screen gives.
+- A stored result spells a severity in lower case (accounting-service), a check in upper case (tax-engine).
 
 ## Firm event stream (AX13 slice B)
 

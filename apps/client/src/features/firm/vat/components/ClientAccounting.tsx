@@ -12,6 +12,7 @@ import { titleOf } from '../../model/rows';
 import { envelopesOf } from '../../model/screens';
 import { ClientPayroll } from '../../payroll/components/ClientPayroll';
 import { seesPayroll } from '../../payroll/model/access';
+import { CorporateYearsCard } from '../../corporate/components/CorporateYearsCard';
 import { useAccountingApi } from '../hooks/useAccountingApi';
 import { seesAccounting } from '../model/access';
 import { AccountingCardGate } from './AccountingGate';
@@ -19,8 +20,8 @@ import { ProfileCard } from './ProfileCard';
 import { VatMonthsCard } from './VatMonthsCard';
 
 /**
- * The books of one company: its accounting profile, its VAT months once it is registered, and its payroll. The profile is
- * read once for both, so a change in one part is never a surprise to the other.
+ * The books of one company: its accounting profile, its VAT months and company tax years once it has one, and its
+ * payroll. The profile is read once for all, so a change in one part is never a surprise to the others.
  */
 function EntityAccounting({ entityId, payroll }: Readonly<{ entityId: string; payroll: boolean }>) {
   const api = useAccountingApi();
@@ -31,6 +32,9 @@ function EntityAccounting({ entityId, payroll }: Readonly<{ entityId: string; pa
     <>
       <ProfileCard entityId={entityId} load={profile.state} onReload={profile.reload} />
       {registered ? <VatMonthsCard key={known.version} entityId={entityId} /> : null}
+      {known ? (
+        <CorporateYearsCard key={`tax-${String(known.version)}`} entityId={entityId} />
+      ) : null}
       {payroll ? <ClientPayroll entityId={entityId} profile={profile} /> : null}
     </>
   );

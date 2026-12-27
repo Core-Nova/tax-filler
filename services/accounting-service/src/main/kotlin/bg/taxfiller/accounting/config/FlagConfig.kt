@@ -81,7 +81,8 @@ class FlagGate(
 
 /**
  * The flags: the configured snapshot, the OpenFeature client over it and the gates: `firm.accounting` before every `/v1`
- * route, `firm.payroll` before `/v1/payroll` and `firm.bookkeeping` before `/v1/books` as well.
+ * route, `firm.payroll` before `/v1/payroll`, `firm.bookkeeping` before `/v1/books` and `firm.corporate_tax` before
+ * `/v1/corporate` as well.
  */
 @Configuration
 class FlagConfig {
@@ -116,6 +117,10 @@ class FlagConfig {
                 registry
                     .addInterceptor(FlagGate(flags, FeatureFlags.BOOKKEEPING))
                     .addPathPatterns("/v1/books/**")
+                    .order(Ordered.HIGHEST_PRECEDENCE)
+                registry
+                    .addInterceptor(FlagGate(flags, FeatureFlags.CORPORATE))
+                    .addPathPatterns("/v1/corporate/**")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }

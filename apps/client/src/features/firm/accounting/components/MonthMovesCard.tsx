@@ -166,6 +166,7 @@ export function MonthMovesCard({
   month,
   permissions,
   busy,
+  quiet = false,
   notice,
   wordOf,
   onMove,
@@ -175,6 +176,8 @@ export function MonthMovesCard({
   month: MovableMonth;
   permissions: MonthPermissions;
   busy: boolean;
+  /** Something else comes first (a computation), so no move is the main button. */
+  quiet?: boolean;
   notice: CallNotice | null;
   /** A code behind a refusal in words. */
   wordOf: (code: string, notice: CallNotice) => string;
@@ -186,7 +189,7 @@ export function MonthMovesCard({
   const { me } = useFirm();
   const [started, setStarted] = useState<OfferedMove | null>(null);
   const moves = movesOf(month, me, permissions);
-  const main = moves.find((m) => !m.backwards && m.blocked === null)?.key;
+  const main = quiet ? undefined : moves.find((m) => !m.backwards && m.blocked === null)?.key;
   const open = started && moves.some((m) => m.key === started.key && !m.blocked) ? started : null;
   return (
     <Section id={`${scope}-moves`} title={copyOf(`firm.${scope}.move.title`)}>

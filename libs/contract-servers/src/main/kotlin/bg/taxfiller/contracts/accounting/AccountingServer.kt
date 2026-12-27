@@ -53,6 +53,15 @@ interface BulkVatEntriesEndpoint {
     ): VatBulkResult
 }
 
+/** `POST /v1/corporate/years/{id}/carry` of accounting-service (`carryCorporateYear`). */
+interface CarryCorporateYearEndpoint {
+    @PostMapping("/corporate/years/{id}/carry")
+    fun carryCorporateYear(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<CorporateYear>
+}
+
 /** `PUT /v1/accounting-settings` of accounting-service (`changeAccountingSettings`). */
 interface ChangeAccountingSettingsEndpoint {
     @PutMapping("/accounting-settings")
@@ -68,6 +77,15 @@ interface ChangePostingRuleEndpoint {
         @PathVariable("rule") rule: String,
         @RequestBody request: PostingRuleChange,
     ): PostingRule
+}
+
+/** `POST /v1/corporate/years/{id}/compute` of accounting-service (`computeCorporateYear`). */
+interface ComputeCorporateYearEndpoint {
+    @PostMapping("/corporate/years/{id}/compute")
+    fun computeCorporateYear(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<CorporateYear>
 }
 
 /** `POST /v1/payroll/runs/{id}/compute` of accounting-service (`computePayrollRun`). */
@@ -195,6 +213,16 @@ interface DeleteBookYearEndpoint {
     @DeleteMapping("/books/years/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteBookYear(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/corporate/years/{id}` of accounting-service (`deleteCorporateYear`). */
+interface DeleteCorporateYearEndpoint {
+    @DeleteMapping("/corporate/years/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteCorporateYear(
         @PathVariable("id") id: UUID,
         @RequestHeader("If-Match") ifMatch: String,
     )
@@ -380,6 +408,31 @@ interface GetBookYearViewEndpoint {
     fun getBookYearView(
         @PathVariable("id") id: UUID,
     ): BookPeriodView
+}
+
+/** `GET /v1/corporate/years/{id}/snapshots/{revision}` of accounting-service (`getCorporateSnapshot`). */
+interface GetCorporateSnapshotEndpoint {
+    @GetMapping("/corporate/years/{id}/snapshots/{revision}")
+    fun getCorporateSnapshot(
+        @PathVariable("id") id: UUID,
+        @PathVariable("revision") revision: Int,
+    ): CorporateSnapshotDetail
+}
+
+/** `GET /v1/corporate/years/{id}` of accounting-service (`getCorporateYear`). */
+interface GetCorporateYearEndpoint {
+    @GetMapping("/corporate/years/{id}")
+    fun getCorporateYear(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<CorporateYear>
+}
+
+/** `GET /v1/corporate/years/{id}/view` of accounting-service (`getCorporateYearView`). */
+interface GetCorporateYearViewEndpoint {
+    @GetMapping("/corporate/years/{id}/view")
+    fun getCorporateYearView(
+        @PathVariable("id") id: UUID,
+    ): CorporateYearView
 }
 
 /** `GET /v1/books/assets/{id}` of accounting-service (`getFixedAsset`). */
@@ -679,6 +732,36 @@ interface ListBookYearSnapshotsEndpoint {
     ): BookSnapshotList
 }
 
+/** `GET /v1/corporate/years/{id}/snapshots` of accounting-service (`listCorporateSnapshots`). */
+interface ListCorporateSnapshotsEndpoint {
+    @GetMapping("/corporate/years/{id}/snapshots")
+    fun listCorporateSnapshots(
+        @PathVariable("id") id: UUID,
+    ): CorporateSnapshotList
+}
+
+/** `GET /v1/corporate/years/{id}/history` of accounting-service (`listCorporateYearHistory`). */
+interface ListCorporateYearHistoryEndpoint {
+    @GetMapping("/corporate/years/{id}/history")
+    fun listCorporateYearHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/corporate/years` of accounting-service (`listCorporateYears`). */
+interface ListCorporateYearsEndpoint {
+    @GetMapping("/corporate/years")
+    fun listCorporateYears(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): CorporateYearPage
+}
+
 /** `GET /v1/books/assets/{id}/history` of accounting-service (`listFixedAssetHistory`). */
 interface ListFixedAssetHistoryEndpoint {
     @GetMapping("/books/assets/{id}/history")
@@ -972,6 +1055,15 @@ interface OpenBookYearEndpoint {
     ): ResponseEntity<BookPeriod>
 }
 
+/** `POST /v1/corporate/years` of accounting-service (`openCorporateYear`). */
+interface OpenCorporateYearEndpoint {
+    @PostMapping("/corporate/years")
+    fun openCorporateYear(
+        @RequestBody request: CorporateYearCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<CorporateYear>
+}
+
 /** `POST /v1/payroll/runs` of accounting-service (`openPayrollRun`). */
 interface OpenPayrollRunEndpoint {
     @PostMapping("/payroll/runs")
@@ -1088,6 +1180,16 @@ interface TransitionBookYearEndpoint {
     ): ResponseEntity<BookPeriod>
 }
 
+/** `POST /v1/corporate/years/{id}/transitions` of accounting-service (`transitionCorporateYear`). */
+interface TransitionCorporateYearEndpoint {
+    @PostMapping("/corporate/years/{id}/transitions")
+    fun transitionCorporateYear(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<CorporateYear>
+}
+
 /** `POST /v1/books/assets/{id}/transitions` of accounting-service (`transitionFixedAsset`). */
 interface TransitionFixedAssetEndpoint {
     @PostMapping("/books/assets/{id}/transitions")
@@ -1186,6 +1288,16 @@ interface UpdateBookYearEndpoint {
         @RequestBody request: BookYearPatch,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<BookPeriod>
+}
+
+/** `PATCH /v1/corporate/years/{id}` of accounting-service (`updateCorporateYear`). */
+interface UpdateCorporateYearEndpoint {
+    @PatchMapping("/corporate/years/{id}")
+    fun updateCorporateYear(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: CorporateYearPatch,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<CorporateYear>
 }
 
 /** `PATCH /v1/books/assets/{id}` of accounting-service (`updateFixedAsset`). */

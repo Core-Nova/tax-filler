@@ -29,6 +29,9 @@ fun interface FeatureFlags {
 
         /** Double entry (`/v1/books`); needs [ACCOUNTING]. */
         const val BOOKKEEPING = "firm.bookkeeping"
+
+        /** The yearly company tax (`/v1/corporate`); needs [ACCOUNTING]. */
+        const val CORPORATE = "firm.corporate_tax"
     }
 }
 
@@ -70,6 +73,9 @@ interface AccountingMetrics {
         kind: String,
         status: String,
     )
+
+    /** A company's tax year moved to [status]. */
+    fun corporateMoved(status: String)
 
     /** One call to tax-engine: [operation] and how it ended (`ok`, `blocked`, `refused`, `unavailable`). */
     fun engineCall(
