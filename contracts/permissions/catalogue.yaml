@@ -251,6 +251,15 @@ permissions:
   accounting.close:
     description: Approve, close, file and reopen a VAT month
     audience: firm
+  accounting.payroll.read:
+    description: Read clients' employees, contracts, absences and payroll months
+    audience: firm
+  accounting.payroll.write:
+    description: Edit employees, contracts and absences and compute a payroll month
+    audience: firm
+  accounting.payroll.close:
+    description: Approve, close, file and reopen a payroll month
+    audience: firm
   mail.read:
     description: Read shared mailboxes, threads and client messages
     audience: firm
@@ -370,6 +379,9 @@ firmRoles:
       - accounting.read
       - accounting.write
       - accounting.close
+      - accounting.payroll.read
+      - accounting.payroll.write
+      - accounting.payroll.close
       - mail.read
       - mail.send
       - triage.manage
@@ -396,6 +408,9 @@ firmRoles:
       - accounting.read
       - accounting.write
       - accounting.close
+      - accounting.payroll.read
+      - accounting.payroll.write
+      - accounting.payroll.close
       - mail.read
       - mail.send
       - triage.manage

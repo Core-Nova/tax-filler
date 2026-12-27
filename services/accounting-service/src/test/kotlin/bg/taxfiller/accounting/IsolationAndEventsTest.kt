@@ -3,32 +3,24 @@ package bg.taxfiller.accounting
 import bg.taxfiller.accounting.config.TemplateTransactionRunner
 import bg.taxfiller.messaging.AccountingEvents
 import bg.taxfiller.messaging.AuditEvents
-import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.OutboxRelay
 import bg.taxfiller.messaging.OutboxStore
-import bg.taxfiller.messaging.PracticeEvents
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Row-level security, restricted clients, identity's and practice's events, erasure and the outbox relay. */
 class IsolationAndEventsTest : AccountingTestBase() {
     @Autowired lateinit var outbox: OutboxStore
-
-    private fun count(
-        table: String,
-        firm: String?,
-    ): Int = inFirm(firm) { jdbc.sql("select count(*) from $table").query(Int::class.java).single() }
 
     /** A closed month of a new firm with one entry; the partner needs no second person. */
     private fun closedMonth(who: Member): Answer {
@@ -110,19 +102,6 @@ class IsolationAndEventsTest : AccountingTestBase() {
             )
         memberEvents.onDeactivated(Event(FirmEvents.MEMBER_DEACTIVATED, json.writeValueAsBytes(off), off.eventId.toString(), 1))
         get("accounting-profiles/${profile.id}", who).code shouldBe "member_inactive"
-    }
-
-    private fun clientStatus(
-        firm: String,
-        client: String,
-        to: String,
-        at: String,
-    ) {
-        val event =
-            ClientStatusChanged(UUID.randomUUID(), Instant.parse(at), UUID.fromString(firm), null, UUID.fromString(client), "client", to)
-        practice.onClientStatusChanged(
-            Event(PracticeEvents.CLIENT_STATUS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
-        )
     }
 
     @Test

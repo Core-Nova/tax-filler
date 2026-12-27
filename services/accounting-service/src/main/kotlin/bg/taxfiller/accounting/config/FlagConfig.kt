@@ -60,11 +60,12 @@ class OpenFeatureFlags(
 }
 
 /**
- * `firm.accounting` off: every `/v1` route answers 404, as if the service had no such endpoint. Runs before the
+ * [flag] off: every route the gate stands before answers 404, as if the service had no such endpoint. Runs before the
  * access check.
  */
-class AccountingFlagGate(
+class FlagGate(
     private val flags: FeatureFlags,
+    private val flag: String,
 ) : HandlerInterceptor {
     override fun preHandle(
         request: HttpServletRequest,
@@ -73,12 +74,15 @@ class AccountingFlagGate(
     ): Boolean {
         val principal = request.getAttribute(BearerAuthFilter.PRINCIPAL) as? Principal
         val firm = principal?.let { FirmClaims.firmClaim(it) }
-        if (!flags.enabled(FeatureFlags.ACCOUNTING, firm, principal?.wsRoles.orEmpty())) throw NotFoundException()
+        if (!flags.enabled(flag, firm, principal?.wsRoles.orEmpty())) throw NotFoundException()
         return true
     }
 }
 
-/** The flag `firm.accounting`: the configured snapshot, the OpenFeature client over it and the gate on every `/v1` route. */
+/**
+ * The flags: the configured snapshot, the OpenFeature client over it and the gates: `firm.accounting` before every `/v1`
+ * route, `firm.payroll` before `/v1/payroll` as well.
+ */
 @Configuration
 class FlagConfig {
     @Bean
@@ -102,8 +106,12 @@ class FlagConfig {
         object : WebMvcConfigurer {
             override fun addInterceptors(registry: InterceptorRegistry) {
                 registry
-                    .addInterceptor(AccountingFlagGate(flags))
+                    .addInterceptor(FlagGate(flags, FeatureFlags.ACCOUNTING))
                     .addPathPatterns("/v1/**")
+                    .order(Ordered.HIGHEST_PRECEDENCE)
+                registry
+                    .addInterceptor(FlagGate(flags, FeatureFlags.PAYROLL))
+                    .addPathPatterns("/v1/payroll/**")
                     .order(Ordered.HIGHEST_PRECEDENCE)
             }
         }

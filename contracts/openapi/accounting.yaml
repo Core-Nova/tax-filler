@@ -7,7 +7,8 @@ info:
     identifier: LicenseRef-Proprietary
   description: |
     Built (TX09), behind the flag `firm.accounting` (off: every `/v1` route answers 404): the accounting profile of each client
-    entity, its VAT ledgers, months, closes and files. Payroll records (TX12) and company tax papers (TX13) come next.
+    entity, its VAT ledgers, months, closes and files. Behind `firm.payroll` as well (TX12): the people of client employers, their
+    contracts, absences and civil payments, payroll months, payslips and declarations 1 and 6 as data. Company tax papers (TX13) come next.
 
     **Why it exists.** It owns the bookkeeping data an accounting firm keeps for its client companies; no other service has it. It
     never computes tax: rates, columns, formulas, file formats and checks come from tax-engine's rule pack. The codes and column
@@ -39,6 +40,16 @@ tags:
     description: VAT months, their view, closes and files
   - name: vat-entries
     description: Sales and purchase ledger entries
+  - name: payroll-people
+    description: The people who work for client employers (personal data; `accounting.payroll.*`)
+  - name: payroll-contracts
+    description: Employment contracts with their terms by date
+  - name: payroll-absences
+    description: Days not worked, by the kinds of the rule pack
+  - name: payroll-civil-payments
+    description: Payments under civil contracts
+  - name: payroll-runs
+    description: Payroll months, payslips, declarations 1 and 6, closes
   - name: ops
     description: Health and build
   - name: record-kinds
@@ -227,6 +238,7 @@ paths:
       description: |
         A dry run unless `dryRun` is false. Removes the profile, its VAT months, entries, closes and files for good. Refused with 409
         `retention_running` until the client is `former` and the retention is over (10 years from the end of the year `[verify]`).
+        Payroll and the people in it are kept for 50 years `[verify]`: until then the VAT books go, payroll and the profile stay (`payroll.erased`).
       x-permission: client.offboard
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -790,6 +802,1009 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/people:
+    get:
+      tags: [payroll-people]
+      operationId: listPayrollPeople
+      summary: List people
+      description: |
+        The people of client employers. A list holds names and the birth group only: never an identifier, a health or pension fact or a note.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, archived] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of people
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollPersonPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [payroll-people]
+      operationId: createPayrollPerson
+      summary: Add a person
+      description: |
+        Needs an active accounting profile of the entity (400 `no_profile` on `entityId`). The same identifier once per employer (409 `duplicate`).
+        The identifier is stored sealed and is never answered in full again.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollPersonCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/people/{id}:
+    get:
+      tags: [payroll-people]
+      operationId: getPayrollPerson
+      summary: Read a person
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollPerson' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [payroll-people]
+      operationId: updatePayrollPerson
+      summary: Edit a person
+      description: |
+        Only an active person. Send `identifier` to replace it; left out, it stays. An open month then has to be computed again.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PayrollPersonPatch' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [payroll-people]
+      operationId: deletePayrollPerson
+      summary: Delete a person entered by mistake
+      description: |
+        Only without contracts and payments (409 `delete_not_allowed`, `in_use`); archive a person who left.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/people/{id}/transitions:
+    post:
+      tags: [payroll-people]
+      operationId: transitionPayrollPerson
+      summary: Archive or restore a person
+      description: |
+        An archived person gets no new contract or payment. Months are computed from contracts and payments, not from this status.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The person in the new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollPerson' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/people/{id}/history:
+    get:
+      tags: [payroll-people]
+      operationId: listPayrollPersonHistory
+      summary: History of a person
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/contracts:
+    get:
+      tags: [payroll-contracts]
+      operationId: listPayrollContracts
+      summary: List employment contracts
+      description: |
+        Contracts with their terms by date, newest first.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: person, in: query, required: false, description: "Person id", schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: false, description: "Only what touches this month, `YYYY-MM`", schema: { $ref: '#/components/schemas/Month' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [recorded] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of employment contracts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollContractPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [payroll-contracts]
+      operationId: createPayrollContract
+      summary: Add an employment contract
+      description: |
+        The person must be active (400 `archived` on `personId`). `terms` starts on or before `startedOn`. 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollContractCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollContract' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/contracts/{id}:
+    get:
+      tags: [payroll-contracts]
+      operationId: getPayrollContract
+      summary: Read an employment contract
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollContract' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [payroll-contracts]
+      operationId: updatePayrollContract
+      summary: Edit an employment contract
+      description: |
+        The person cannot be changed (400 `fixed`). 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PayrollContractPatch' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollContract' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [payroll-contracts]
+      operationId: deletePayrollContract
+      summary: Delete an employment contract entered by mistake
+      description: |
+        Only without absences (409 `delete_not_allowed`, `in_use`). 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/contracts/{id}/amendments:
+    post:
+      tags: [payroll-contracts]
+      operationId: amendPayrollContract
+      summary: Add an agreement that changes the contract from a day on
+      description: |
+        `changes` is a JSON merge patch over the terms valid the day before `from`; what is not named stays as it was. 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+        Inside one month only the basic pay may change; any other change on a day in the middle of a month leaves that month
+        with `terms_changed_mid_month`: end the contract and enter a second one.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollAmendment' }
+      responses:
+        '200':
+          description: The contract with its new terms
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollContract' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/contracts/{id}/history:
+    get:
+      tags: [payroll-contracts]
+      operationId: listPayrollContractHistory
+      summary: History of an employment contract
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/absences:
+    get:
+      tags: [payroll-absences]
+      operationId: listPayrollAbsences
+      summary: List absences
+      description: |
+        Absences, newest first. `kind` is a code of tax-engine's payroll layout (`absences`).
+      x-permission: accounting.payroll.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: person, in: query, required: false, description: "Person id", schema: { type: string, format: uuid } }
+        - { name: contract, in: query, required: false, description: "Contract id", schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: false, description: "Only what touches this month, `YYYY-MM`", schema: { $ref: '#/components/schemas/Month' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [recorded] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of absences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollAbsencePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [payroll-absences]
+      operationId: createPayrollAbsence
+      summary: Add an absence
+      description: |
+        Inside its contract (400 `outside_contract`) and never over another one (400 `overlaps`). There is no field for a diagnosis,
+        the number of a sick note or a reason, and none may be written anywhere else. 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollAbsenceCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollAbsence' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/absences/{id}:
+    get:
+      tags: [payroll-absences]
+      operationId: getPayrollAbsence
+      summary: Read an absence
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollAbsence' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [payroll-absences]
+      operationId: updatePayrollAbsence
+      summary: Edit an absence
+      description: |
+        409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PayrollAbsencePatch' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollAbsence' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [payroll-absences]
+      operationId: deletePayrollAbsence
+      summary: Delete an absence entered by mistake
+      description: |
+        409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/absences/{id}/history:
+    get:
+      tags: [payroll-absences]
+      operationId: listPayrollAbsenceHistory
+      summary: History of an absence
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/civil-payments:
+    get:
+      tags: [payroll-civil-payments]
+      operationId: listPayrollCivilPayments
+      summary: List payments under civil contracts
+      description: |
+        Payments, newest first. Each belongs to the month it was paid in.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: person, in: query, required: false, description: "Person id", schema: { type: string, format: uuid } }
+        - { name: month, in: query, required: false, description: "Only what touches this month, `YYYY-MM`", schema: { $ref: '#/components/schemas/Month' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [recorded] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of payments under civil contracts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollCivilPaymentPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [payroll-civil-payments]
+      operationId: createPayrollCivilPayment
+      summary: Add a payment under a civil contract
+      description: |
+        `kind` is a code of tax-engine's payroll layout (`civilKinds`). 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollCivilPaymentCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollCivilPayment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/civil-payments/{id}:
+    get:
+      tags: [payroll-civil-payments]
+      operationId: getPayrollCivilPayment
+      summary: Read a payment under a civil contract
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollCivilPayment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [payroll-civil-payments]
+      operationId: updatePayrollCivilPayment
+      summary: Edit a payment under a civil contract
+      description: |
+        The person cannot be changed (400 `fixed`). 409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PayrollCivilPaymentPatch' }
+      responses:
+        '200':
+          description: The updated record
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollCivilPayment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [payroll-civil-payments]
+      operationId: deletePayrollCivilPayment
+      summary: Delete a payment under a civil contract entered by mistake
+      description: |
+        409 `payroll_month_locked` (with `months`) when it says something else of a month that is checked or closed: reopen that month first.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/civil-payments/{id}/history:
+    get:
+      tags: [payroll-civil-payments]
+      operationId: listPayrollCivilPaymentHistory
+      summary: History of a payment under a civil contract
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs:
+    get:
+      tags: [payroll-runs]
+      operationId: listPayrollRuns
+      summary: List payroll months
+      x-permission: accounting.payroll.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, checked, approved, closed, filed] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of months
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRunPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [payroll-runs]
+      operationId: openPayrollRun
+      summary: Open a payroll month of an employer
+      description: |
+        Needs an active accounting profile (400 `no_profile` on `entityId`). One month per entity (409 `duplicate`).
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollRunCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}:
+    get:
+      tags: [payroll-runs]
+      operationId: getPayrollRun
+      summary: Read one payroll month
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [payroll-runs]
+      operationId: updatePayrollRun
+      summary: Enter what holds for the month as a whole
+      description: |
+        Only while the month is `open`: the month of payment and the tax paid in, for declaration 6.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/PayrollRunPatch' }
+      responses:
+        '200':
+          description: The updated month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [payroll-runs]
+      operationId: deletePayrollRun
+      summary: Delete a month opened by mistake
+      description: |
+        Only an open month that was never closed (409 `delete_not_allowed`, `was_closed`).
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/transitions:
+    post:
+      tags: [payroll-runs]
+      operationId: transitionPayrollRun
+      summary: Check, approve, close, file or reopen a month
+      description: |
+        `to` is one of the month's `actions`:
+        - `checked` (from `open`): the month is computed again; 422 `period_incomplete` (with `missing`) while something it needs is not there,
+          422 `payroll_blocked` (with `findings`, the codes) when tax-engine finds something that blocks filing.
+        - `open` (from `checked` or `approved`): back to work; from `closed` or `filed` a reopening that needs `input.reason`.
+        - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+        - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps the approved result as it
+          is; tax-engine is not asked again.
+        - `filed` (from `closed`): needs `input.incomingNumber` and `input.filedOn` (a day that has come).
+
+        `approved`, `closed`, `filed` and a reopening also need `accounting.payroll.close`. 409 `entries_changed` when something the month is made
+        from is no longer as it was computed: reopen or go back to `open` and check again. 503 `engine_unavailable` when tax-engine does not answer.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The month in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/history:
+    get:
+      tags: [payroll-runs]
+      operationId: listPayrollRunHistory
+      summary: History of one month
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/view:
+    get:
+      tags: [payroll-runs]
+      operationId: getPayrollRunView
+      summary: Payroll sheet, findings and what is missing
+      description: |
+        From what is stored; tax-engine is not asked. `stale`: something changed since the month was computed, so compute it again.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRunView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/compute:
+    post:
+      tags: [payroll-runs]
+      operationId: computePayrollRun
+      summary: Compute the month with tax-engine
+      description: |
+        Only while the month is `open`. A result with findings that block filing is stored too. The first computation of a month that was
+        filed before also says what corrects it (`correction` of the declarations). 422 `period_incomplete` with `missing`: `no_people`,
+        `person_identifier`, `employer_identifier`, `terms_changed_mid_month`, `too_many_people`.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: The computed month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/inputs:
+    get:
+      tags: [payroll-runs]
+      operationId: listPayrollInputs
+      summary: What was entered per contract
+      description: |
+        Every contract in force in the month, also those nothing was entered for.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The contracts with their numbers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollInputList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/inputs/{contractId}:
+    put:
+      tags: [payroll-runs]
+      operationId: putPayrollInput
+      summary: Enter the numbers of one contract in the month
+      description: |
+        Replaces what was entered. `If-Match` is the version of the month, which must be `open`.
+      x-permission: accounting.payroll.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: contractId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayrollInputValues' }
+      responses:
+        '200':
+          description: The month at its next version
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollRun' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/payslips:
+    get:
+      tags: [payroll-runs]
+      operationId: listPayslips
+      summary: The payroll sheet
+      description: |
+        409 `payroll_not_computed` before the first computation.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: revision, in: query, required: false, description: "The close to read; without it a closed month's last close, else the last computation", schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: One line per ground
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayslipList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/payslips/{ref}:
+    get:
+      tags: [payroll-runs]
+      operationId: getPayslip
+      summary: One person's payslip as data
+      description: |
+        `ref` is the contract or the payment. The access record names the person whose pay was read.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: ref, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: revision, in: query, required: false, description: "The close to read; without it a closed month's last close, else the last computation", schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The payslip
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayslipDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/declarations:
+    get:
+      tags: [payroll-runs]
+      operationId: getPayrollDeclarations
+      summary: Declarations 1 and 6 as checked data
+      description: |
+        Rows and sums to check and enter, not a file: `fileAvailable` and `fileNote` are tax-engine's own words, and it makes no file for the
+        tax authority. Every identifier is masked. `correction` is there when the month was filed before.
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: revision, in: query, required: false, description: "The close to read; without it a closed month's last close, else the last computation", schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The declarations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollDeclarationData' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/payroll/runs/{id}/snapshots:
+    get:
+      tags: [payroll-runs]
+      operationId: listPayrollSnapshots
+      summary: Every close of the month, newest first
+      x-permission: accounting.payroll.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The closes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayrollSnapshotList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -903,7 +1918,8 @@ components:
       description: |
         `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
         `delete_not_allowed` (with `reason`), `duplicate`, `duplicate_entry` (the same document, or the same partner, type
-        and number), `entries_changed` (the month changed while its return was computed) or `retention_running` (with `keepUntil`)
+        and number), `entries_changed` (the month changed while it was computed), `payroll_month_locked` (with
+        `months`), `payroll_not_computed` or `retention_running` (with `keepUntil`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ConflictProblem' }
@@ -1024,17 +2040,18 @@ components:
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
-      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected, vat_period_checked, vat_period_closed]
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected, vat_period_checked, vat_period_closed, payroll_run_checked, payroll_run_closed]
     ConflictProblem:
       description: A 409
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, payroll_month_locked, payroll_not_computed] }
             lockReason: { $ref: '#/components/schemas/LockReason' }
             reason: { type: string, description: 'Why a delete is not allowed (`not_draft`)' }
             currentVersion: { type: integer, description: With `record_changed` }
+            months: { type: array, items: { type: string }, description: With `payroll_month_locked` }
     Status:
       type: object
       description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
@@ -1222,6 +2239,7 @@ components:
       properties:
         hasEmployees: { type: boolean }
         activityCode: { type: [string, 'null'] }
+        guaranteeFund: { type: boolean, default: false, description: 'The guarantee fund covers the employer (field 29 of declaration 1)' }
         from: { type: string, format: date }
         to: { type: [string, 'null'], format: date }
     CompanyYear:
@@ -1312,6 +2330,9 @@ components:
         entries: { type: integer }
         snapshots: { type: integer }
         keepUntil: { type: [string, 'null'], format: date, description: The last day of the retention; null while the client is active }
+        payroll:
+          description: Null when the entity has no payroll records
+          oneOf: [{ $ref: '#/components/schemas/PayrollErasure' }, { type: 'null' }]
     AccountingSettings:
       type: object
       required: [version, requireApproval]
@@ -1710,3 +2731,683 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/VatSnapshot' } }
+    PayrollPersonData:
+      type: object
+      description: "One person who works for a client employer; the identifier is masked"
+      required: [entityId, clientId, firstName, middleName, lastName, birthGroup, identifierKind, identifierMasked, reducedCapacity, pensioner, pensionByChoice, notes]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        firstName: { type: string, maxLength: 100 }
+        middleName: { type: [string, 'null'], maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960 or later: decides the pension fund contribution' }
+        identifierKind: { type: [string, 'null'], enum: [personal_number, foreigner_number, revenue_number, null], description: 'The number of a citizen, of a foreigner, or one the tax authority issued' }
+        identifierMasked: { type: [string, 'null'], example: '******0000' }
+        reducedCapacity: { type: boolean, description: '50 percent or more reduced working capacity; only yes or no, never why' }
+        pensioner: { type: boolean }
+        pensionByChoice: { type: boolean, description: 'A pensioner who chose to be insured for pension' }
+        notes: { type: [string, 'null'], maxLength: 1000, description: 'Never a diagnosis or another medical detail' }
+    PayrollPersonCreate:
+      type: object
+      required: [entityId, firstName, lastName, birthGroup]
+      properties:
+        entityId: { type: string, format: uuid }
+        firstName: { type: string, maxLength: 100 }
+        middleName: { type: [string, 'null'], maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960 or later: decides the pension fund contribution' }
+        identifierKind: { type: [string, 'null'], enum: [personal_number, foreigner_number, revenue_number, null], description: 'The number of a citizen, of a foreigner, or one the tax authority issued' }
+        identifier: { type: [string, 'null'], pattern: '^[0-9]{10}$', writeOnly: true, description: 'Stored sealed; answered masked' }
+        reducedCapacity: { type: boolean, description: '50 percent or more reduced working capacity; only yes or no, never why' }
+        pensioner: { type: boolean }
+        pensionByChoice: { type: boolean, description: 'A pensioner who chose to be insured for pension' }
+        notes: { type: [string, 'null'], maxLength: 1000, description: 'Never a diagnosis or another medical detail' }
+    PayrollPersonPatch:
+      type: object
+      description: "JSON merge patch: only what changes"
+      properties:
+        firstName: { type: string, maxLength: 100 }
+        middleName: { type: [string, 'null'], maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960 or later: decides the pension fund contribution' }
+        identifierKind: { type: [string, 'null'], enum: [personal_number, foreigner_number, revenue_number, null], description: 'The number of a citizen, of a foreigner, or one the tax authority issued' }
+        identifier: { type: [string, 'null'], pattern: '^[0-9]{10}$', writeOnly: true, description: 'Stored sealed; answered masked' }
+        reducedCapacity: { type: boolean, description: '50 percent or more reduced working capacity; only yes or no, never why' }
+        pensioner: { type: boolean }
+        pensionByChoice: { type: boolean, description: 'A pensioner who chose to be insured for pension' }
+        notes: { type: [string, 'null'], maxLength: 1000, description: 'Never a diagnosis or another medical detail' }
+    PayrollPerson:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollPersonData' }
+    PayrollPersonSummary:
+      type: object
+      description: "A person in a list: no identifier, no health or pension fact, no note"
+      required: [entityId, clientId, firstName, middleName, lastName, birthGroup]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        firstName: { type: string, maxLength: 100 }
+        middleName: { type: [string, 'null'], maxLength: 100 }
+        lastName: { type: string, maxLength: 100 }
+        birthGroup: { type: string, enum: [BEFORE_1960, AFTER_1959], description: 'Born before 1 January 1960 or later: decides the pension fund contribution' }
+    PayrollPersonListed:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollPersonSummary' }
+    PayrollPersonPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PayrollPersonListed' } }
+    PayrollContractTerms:
+      type: object
+      description: "What a contract says from a day on. Codes are those of tax-engine's payroll layout"
+      required: [from, basicPay, insuredKind]
+      properties:
+        from: { type: string, format: date, description: 'The first day these terms hold' }
+        agreementNumber: { type: [string, 'null'], maxLength: 40 }
+        basicPay: { oneOf: [{ $ref: '#/components/schemas/Decimal' }], description: 'Agreed basic pay of a full month' }
+        statutoryDailyHours: { type: string, default: '8', description: 'Decimal hours' }
+        agreedDailyHours: { type: string, default: '8', description: 'Less than the statutory hours: part time' }
+        insuredKind: { type: string, description: '`insuredKinds` of the layout' }
+        category: { type: integer, minimum: 1, maximum: 3, default: 3 }
+        floorRow: { type: [integer, 'null'], description: 'Row of the minimum insurable income table' }
+        professionGroup: { type: [integer, 'null'], description: 'Column of the same table' }
+        accidentActivity: { type: [string, 'null'], pattern: '^[0-9]{2}$', description: 'Only when it is not the main activity of the profile' }
+        positionCode: { type: [string, 'null'], pattern: '^[0-9]{4,8}$', description: 'National classification of occupations' }
+        positionName: { type: [string, 'null'], maxLength: 200 }
+        personActivity: { type: [string, 'null'], pattern: '^[0-9]{4}$', description: 'Field 12.2 of declaration 1' }
+        disabilityEnterprise: { type: boolean }
+        seniorityFrom: { type: [string, 'null'], format: date, description: 'The day recognised service is counted from; null: no supplement for seniority' }
+        seniorityPercent: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Percent a year; the legal minimum when left out' }
+    PayrollContractData:
+      type: object
+      description: "An employment contract with every agreement that changed it"
+      required: [entityId, clientId, personId, number, signedOn, startedOn, endedOn, main, registerStartedOn, registerEndedOn, terms]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        personId: { type: string, format: uuid }
+        number: { type: string, maxLength: 40 }
+        signedOn: { type: [string, 'null'], format: date }
+        startedOn: { type: string, format: date }
+        endedOn: { type: [string, 'null'], format: date }
+        main: { type: boolean, description: 'The main employment contract of the person' }
+        registerStartedOn: { type: [string, 'null'], format: date, description: 'The start as the employment register has it' }
+        registerEndedOn: { type: [string, 'null'], format: date }
+        terms: { type: array, items: { $ref: '#/components/schemas/PayrollContractTerms' } }
+    PayrollContractCreate:
+      type: object
+      required: [personId, number, startedOn, terms]
+      properties:
+        personId: { type: string, format: uuid }
+        number: { type: string, maxLength: 40 }
+        signedOn: { type: [string, 'null'], format: date }
+        startedOn: { type: string, format: date }
+        endedOn: { type: [string, 'null'], format: date }
+        main: { type: boolean, description: 'The main employment contract of the person' }
+        registerStartedOn: { type: [string, 'null'], format: date, description: 'The start as the employment register has it' }
+        registerEndedOn: { type: [string, 'null'], format: date }
+        terms: { type: array, items: { $ref: '#/components/schemas/PayrollContractTerms' } }
+    PayrollContractPatch:
+      type: object
+      description: "JSON merge patch: only what changes"
+      properties:
+        personId: { type: string, format: uuid }
+        number: { type: string, maxLength: 40 }
+        signedOn: { type: [string, 'null'], format: date }
+        startedOn: { type: string, format: date }
+        endedOn: { type: [string, 'null'], format: date }
+        main: { type: boolean, description: 'The main employment contract of the person' }
+        registerStartedOn: { type: [string, 'null'], format: date, description: 'The start as the employment register has it' }
+        registerEndedOn: { type: [string, 'null'], format: date }
+        terms: { type: array, items: { $ref: '#/components/schemas/PayrollContractTerms' } }
+    PayrollContract:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollContractData' }
+    PayrollContractPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PayrollContract' } }
+    PayrollAmendment:
+      type: object
+      required: [from, changes]
+      properties:
+        from: { type: string, format: date }
+        changes: { type: object, description: 'JSON merge patch over `PayrollContractTerms`', additionalProperties: true }
+    PayrollAbsenceData:
+      type: object
+      description: "Days not worked under one contract; no diagnosis, no sick note number, no reason"
+      required: [entityId, clientId, contractId, kind, from, to, continuation, insuredElsewhere, dailyPay]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        contractId: { type: string, format: uuid }
+        kind: { type: string, description: '`absences` of the layout' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        continuation: { type: boolean, description: 'The sick note continues an earlier one' }
+        insuredElsewhere: { type: boolean, description: 'Health insurance is paid on another ground' }
+        dailyPay: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Average daily pay of a leave, or what the employer pays for a sick day' }
+    PayrollAbsenceCreate:
+      type: object
+      required: [contractId, kind, from, to]
+      properties:
+        contractId: { type: string, format: uuid }
+        kind: { type: string, description: '`absences` of the layout' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        continuation: { type: boolean, description: 'The sick note continues an earlier one' }
+        insuredElsewhere: { type: boolean, description: 'Health insurance is paid on another ground' }
+        dailyPay: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Average daily pay of a leave, or what the employer pays for a sick day' }
+    PayrollAbsencePatch:
+      type: object
+      description: "JSON merge patch: only what changes"
+      properties:
+        contractId: { type: string, format: uuid }
+        kind: { type: string, description: '`absences` of the layout' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        continuation: { type: boolean, description: 'The sick note continues an earlier one' }
+        insuredElsewhere: { type: boolean, description: 'Health insurance is paid on another ground' }
+        dailyPay: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Average daily pay of a leave, or what the employer pays for a sick day' }
+    PayrollAbsence:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollAbsenceData' }
+    PayrollAbsencePage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PayrollAbsence' } }
+    PayrollCivilPaymentData:
+      type: object
+      description: "One payment under a civil contract"
+      required: [entityId, clientId, personId, kind, contractNumber, contractDate, amount, paidOn, days, insuredElsewhere, selfInsured, withholdInFourthQuarter]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        personId: { type: string, format: uuid }
+        kind: { type: string, description: '`civilKinds` of the layout' }
+        contractNumber: { type: [string, 'null'], maxLength: 40 }
+        contractDate: { type: [string, 'null'], format: date }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        paidOn: { type: string, format: date, description: 'Decides the month' }
+        days: { type: [integer, 'null'], minimum: 0, maximum: 31, description: 'Days of work (declaration 1)' }
+        insuredElsewhere: { type: boolean, description: 'With another payer; a contract with this employer is known' }
+        selfInsured: { type: boolean, description: 'The person declared that they insure themselves' }
+        withholdInFourthQuarter: { type: boolean }
+    PayrollCivilPaymentCreate:
+      type: object
+      required: [personId, kind, amount, paidOn]
+      properties:
+        personId: { type: string, format: uuid }
+        kind: { type: string, description: '`civilKinds` of the layout' }
+        contractNumber: { type: [string, 'null'], maxLength: 40 }
+        contractDate: { type: [string, 'null'], format: date }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        paidOn: { type: string, format: date, description: 'Decides the month' }
+        days: { type: [integer, 'null'], minimum: 0, maximum: 31, description: 'Days of work (declaration 1)' }
+        insuredElsewhere: { type: boolean, description: 'With another payer; a contract with this employer is known' }
+        selfInsured: { type: boolean, description: 'The person declared that they insure themselves' }
+        withholdInFourthQuarter: { type: boolean }
+    PayrollCivilPaymentPatch:
+      type: object
+      description: "JSON merge patch: only what changes"
+      properties:
+        personId: { type: string, format: uuid }
+        kind: { type: string, description: '`civilKinds` of the layout' }
+        contractNumber: { type: [string, 'null'], maxLength: 40 }
+        contractDate: { type: [string, 'null'], format: date }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        paidOn: { type: string, format: date, description: 'Decides the month' }
+        days: { type: [integer, 'null'], minimum: 0, maximum: 31, description: 'Days of work (declaration 1)' }
+        insuredElsewhere: { type: boolean, description: 'With another payer; a contract with this employer is known' }
+        selfInsured: { type: boolean, description: 'The person declared that they insure themselves' }
+        withholdInFourthQuarter: { type: boolean }
+    PayrollCivilPayment:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollCivilPaymentData' }
+    PayrollCivilPaymentPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PayrollCivilPayment' } }
+    PayrollTaxPaid:
+      type: object
+      description: "Tax withheld by the day of the final payment, by month of payment"
+      required: [month, withheld]
+      properties:
+        month: { $ref: '#/components/schemas/Month' }
+        withheld: { $ref: '#/components/schemas/Decimal' }
+        advance: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+    PayrollAccountSum:
+      type: object
+      description: "What one account of the tax authority is owed; the product never starts a payment"
+      required: [account, amount]
+      properties:
+        account: { type: string, enum: [social, pension_funds, health, tax] }
+        amount: { $ref: '#/components/schemas/Decimal' }
+    PayrollRunTotals:
+      type: object
+      description: "Sums over everyone of the amounts tax-engine computed"
+      required: [people, gross, nonTaxable, employeeContributions, tax, deductions, net, employerContributions, employerCost, accounts]
+      properties:
+        people: { type: integer }
+        gross: { $ref: '#/components/schemas/Decimal' }
+        nonTaxable: { $ref: '#/components/schemas/Decimal' }
+        employeeContributions: { $ref: '#/components/schemas/Decimal' }
+        tax: { $ref: '#/components/schemas/Decimal' }
+        deductions: { $ref: '#/components/schemas/Decimal' }
+        net: { $ref: '#/components/schemas/Decimal' }
+        employerContributions: { $ref: '#/components/schemas/Decimal' }
+        employerCost: { $ref: '#/components/schemas/Decimal' }
+        accounts: { type: array, items: { $ref: '#/components/schemas/PayrollAccountSum' } }
+    PayrollComputed:
+      type: object
+      description: "The last computation"
+      required: [at, by, currency, blocked, totals]
+      properties:
+        at: { type: string, format: date-time }
+        by: { type: string }
+        currency: { type: string }
+        blocked: { type: boolean, description: 'A finding keeps the month from being filed' }
+        totals: { $ref: '#/components/schemas/PayrollRunTotals' }
+    PayrollRunData:
+      type: object
+      description: "One payroll month of an employer"
+      required: [entityId, clientId, period, paidIn, notAccrued, taxPaid, computed, checked, approved, closed, filed, reopenReason, closes, filedBefore, filedRevision]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Month' }
+        paidIn: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }], description: 'The month the pay was paid in; the same month when left out' }
+        notAccrued: { type: boolean, description: 'Pay that was accrued but not paid' }
+        taxPaid: { type: array, items: { $ref: '#/components/schemas/PayrollTaxPaid' } }
+        computed: { oneOf: [{ $ref: '#/components/schemas/PayrollComputed' }, { type: 'null' }] }
+        checked: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        approved: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        closed: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        filed: { oneOf: [{ $ref: '#/components/schemas/VatFiling' }, { type: 'null' }] }
+        reopenReason: { type: [string, 'null'] }
+        closes: { type: integer }
+        filedBefore: { type: boolean, description: 'The next filing is a correction' }
+        filedRevision: { type: [integer, 'null'], description: 'The close the last filing was made from' }
+    PayrollRunCreate:
+      type: object
+      required: [entityId, period]
+      properties:
+        entityId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Month' }
+    PayrollRunPatch:
+      type: object
+      description: "JSON merge patch"
+      properties:
+        paidIn: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }], description: 'The month the pay was paid in; the same month when left out' }
+        notAccrued: { type: boolean, description: 'Pay that was accrued but not paid' }
+        taxPaid: { type: array, items: { $ref: '#/components/schemas/PayrollTaxPaid' } }
+    PayrollRun:
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/PayrollRunData' }
+    PayrollRunPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PayrollRun' } }
+    PayrollKindAmount:
+      type: object
+      required: [kind, amount]
+      properties:
+        kind: { type: string }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        consent: { type: boolean, description: 'A deduction the worker agreed to in writing' }
+    PayrollInputValues:
+      type: object
+      description: "What a person enters for one contract in one month; the rest comes from the contract and the absences"
+      properties:
+        items: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/PayrollKindAmount' }, description: '`payItems` of the layout' }
+        deductions: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/PayrollKindAmount' }, description: '`deductions` of the layout' }
+        daysWorked: { type: [integer, 'null'], minimum: 0, maximum: 31, description: 'Only when they are not those of the calendar' }
+        hoursWorked: { type: [integer, 'null'] }
+        overtimeHours: { type: [integer, 'null'] }
+        averagingMonths: { type: [integer, 'null'], minimum: 1, maximum: 12 }
+        averagingOrder: { type: [integer, 'null'] }
+        insurableElsewhere: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Insurable income of the month with another employer, before this one' }
+        garnishmentLimit: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        leaveBalance: { type: [integer, 'null'] }
+        unpaidDaysBefore: { type: integer, minimum: 0, description: 'Unpaid leave earlier in the year, in working days' }
+        changeExplained: { type: boolean, description: 'A large change of the gross is explained' }
+    PayrollContractInput:
+      type: object
+      required: [contractId, personId, personName, contractNumber, entered, input]
+      properties:
+        contractId: { type: string, format: uuid }
+        personId: { type: string, format: uuid }
+        personName: { type: string }
+        contractNumber: { type: string }
+        entered: { type: boolean, description: 'False: nothing was entered yet' }
+        input: { $ref: '#/components/schemas/PayrollInputValues' }
+    PayrollInputList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PayrollContractInput' } }
+    PayslipSummary:
+      type: object
+      description: "One line of the payroll sheet"
+      required: [ref, kind, personId, personName, contractNumber, gross, employeeContributions, tax, net, employerCost, blocked]
+      properties:
+        ref: { type: string, format: uuid }
+        kind: { type: string, enum: [employment, civil] }
+        personId: { type: string, format: uuid }
+        personName: { type: string }
+        contractNumber: { type: [string, 'null'] }
+        gross: { $ref: '#/components/schemas/Decimal' }
+        employeeContributions: { $ref: '#/components/schemas/Decimal' }
+        tax: { $ref: '#/components/schemas/Decimal' }
+        net: { $ref: '#/components/schemas/Decimal' }
+        employerCost: { $ref: '#/components/schemas/Decimal' }
+        blocked: { type: boolean }
+    PayslipList:
+      type: object
+      required: [revision, currency, items, totals]
+      properties:
+        revision: { type: [integer, 'null'], description: 'The close these are of; null: the last computation' }
+        currency: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/PayslipSummary' } }
+        totals: { $ref: '#/components/schemas/PayrollRunTotals' }
+    PayrollPackInfo:
+      type: object
+      description: "The rule pack an answer was computed with"
+      required: [currency, packVersion, packChecksum]
+      properties:
+        currency: { type: string }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+    PayrollPayPart:
+      type: object
+      description: "A part of the month one basic pay holds in"
+      required: [from, to, basicPay, workedDays]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        basicPay: { $ref: '#/components/schemas/Decimal' }
+        workedDays: { type: integer }
+    PayrollAbsenceDays:
+      type: object
+      required: [kind, days, continuation, insuredElsewhere, dailyPay]
+      properties:
+        kind: { type: string }
+        days: { type: integer, description: 'Working days' }
+        continuation: { type: boolean }
+        insuredElsewhere: { type: boolean }
+        dailyPay: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+    PayrollPayDays:
+      type: object
+      required: [working, contract, worked, insured]
+      properties:
+        working: { type: integer }
+        contract: { type: integer }
+        worked: { type: integer }
+        insured: { type: integer }
+    PayrollPayLine:
+      type: object
+      description: "One amount of pay with how it was made"
+      required: [kind, name, days, base, percent, amount, insurable, taxable, paid, explanation, legalRef]
+      properties:
+        kind: { type: string }
+        name: { $ref: '#/components/schemas/BgEn' }
+        days: { type: [integer, 'null'] }
+        base: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        percent: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        insurable: { type: boolean }
+        taxable: { type: boolean }
+        paid: { type: boolean }
+        explanation: { oneOf: [{ $ref: '#/components/schemas/BgEn' }, { type: 'null' }] }
+        legalRef: { type: [string, 'null'] }
+    PayrollContributionLine:
+      type: object
+      required: [kind, name, base, employerPercent, employeePercent, employer, employee, explanation, legalRef]
+      properties:
+        kind: { type: string }
+        name: { $ref: '#/components/schemas/BgEn' }
+        base: { $ref: '#/components/schemas/Decimal' }
+        employerPercent: { $ref: '#/components/schemas/Decimal' }
+        employeePercent: { $ref: '#/components/schemas/Decimal' }
+        employer: { $ref: '#/components/schemas/Decimal' }
+        employee: { $ref: '#/components/schemas/Decimal' }
+        explanation: { $ref: '#/components/schemas/BgEn' }
+        legalRef: { type: [string, 'null'] }
+    PayrollInsurableIncome:
+      type: object
+      required: [pay, floorFullMonth, floor, cap, capLeft, amount, reason]
+      properties:
+        pay: { $ref: '#/components/schemas/Decimal' }
+        floorFullMonth: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        floor: { $ref: '#/components/schemas/Decimal' }
+        cap: { $ref: '#/components/schemas/Decimal' }
+        capLeft: { type: string, description: 'What earlier grounds left of the cap' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        reason: { type: string }
+    PayrollIncomeTax:
+      type: object
+      required: [taxable, contributions, relief, base, percent, amount, withheld, explanation, legalRef]
+      properties:
+        taxable: { $ref: '#/components/schemas/Decimal' }
+        contributions: { $ref: '#/components/schemas/Decimal' }
+        relief: { $ref: '#/components/schemas/Decimal' }
+        base: { $ref: '#/components/schemas/Decimal' }
+        percent: { $ref: '#/components/schemas/Decimal' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        withheld: { $ref: '#/components/schemas/Decimal' }
+        explanation: { $ref: '#/components/schemas/BgEn' }
+        legalRef: { type: [string, 'null'] }
+    PayrollPayTotals:
+      type: object
+      required: [gross, nonTaxable, employeeContributions, tax, deductions, net, employerContributions, employerCost]
+      properties:
+        gross: { $ref: '#/components/schemas/Decimal' }
+        nonTaxable: { $ref: '#/components/schemas/Decimal' }
+        employeeContributions: { $ref: '#/components/schemas/Decimal' }
+        tax: { $ref: '#/components/schemas/Decimal' }
+        deductions: { $ref: '#/components/schemas/Decimal' }
+        net: { $ref: '#/components/schemas/Decimal' }
+        employerContributions: { $ref: '#/components/schemas/Decimal' }
+        employerCost: { $ref: '#/components/schemas/Decimal' }
+    PayrollFinding:
+      type: object
+      description: "A rule the month breaks; never a name, an identifier or an amount"
+      required: [code, severity, ref, field, column, text, legalRef]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [blocks_filing, warning] }
+        ref: { type: [string, 'null'], description: 'The contract or payment' }
+        field: { type: [string, 'null'], description: 'Field of declaration 1' }
+        column: { type: [integer, 'null'], description: 'Column of declaration 6' }
+        text: { $ref: '#/components/schemas/BgEn' }
+        legalRef: { type: [string, 'null'] }
+    PayrollComputedPay:
+      type: object
+      description: "From gross to net for one employment contract"
+      required: [pack, blocked, days, lines, insurable, contributions, tax, totals, findings, verify, notChecked]
+      properties:
+        pack: { $ref: '#/components/schemas/PayrollPackInfo' }
+        blocked: { type: boolean }
+        days: { $ref: '#/components/schemas/PayrollPayDays' }
+        lines: { type: array, items: { $ref: '#/components/schemas/PayrollPayLine' } }
+        insurable: { $ref: '#/components/schemas/PayrollInsurableIncome' }
+        contributions: { type: array, items: { $ref: '#/components/schemas/PayrollContributionLine' } }
+        tax: { $ref: '#/components/schemas/PayrollIncomeTax' }
+        totals: { $ref: '#/components/schemas/PayrollPayTotals' }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' } }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    PayrollComputedCivil:
+      type: object
+      description: "A payment under a civil contract"
+      required: [pack, income, expensePercent, expenses, base, insurance, insurable, contributions, tax, employeeContributions, payerContributions, paidOut, payerCost, verify, notChecked]
+      properties:
+        pack: { $ref: '#/components/schemas/PayrollPackInfo' }
+        income: { $ref: '#/components/schemas/Decimal' }
+        expensePercent: { $ref: '#/components/schemas/Decimal' }
+        expenses: { $ref: '#/components/schemas/Decimal' }
+        base: { $ref: '#/components/schemas/Decimal' }
+        insurance: { type: string }
+        insurable: { $ref: '#/components/schemas/Decimal' }
+        contributions: { type: array, items: { $ref: '#/components/schemas/PayrollContributionLine' } }
+        tax: { $ref: '#/components/schemas/PayrollIncomeTax' }
+        employeeContributions: { $ref: '#/components/schemas/Decimal' }
+        payerContributions: { $ref: '#/components/schemas/Decimal' }
+        paidOut: { $ref: '#/components/schemas/Decimal' }
+        payerCost: { $ref: '#/components/schemas/Decimal' }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    Payslip:
+      type: object
+      description: "One person's pay on one ground: exactly one of `pay` and `civil`"
+      required: [ref, kind, personId, personName, contractNumber, positionName, parts, absences, pay, civil]
+      properties:
+        ref: { type: string, format: uuid }
+        kind: { type: string, enum: [employment, civil] }
+        personId: { type: string, format: uuid }
+        personName: { type: string }
+        contractNumber: { type: [string, 'null'] }
+        positionName: { type: [string, 'null'] }
+        parts: { type: array, items: { $ref: '#/components/schemas/PayrollPayPart' }, description: 'More than one when the pay changed inside the month' }
+        absences: { type: array, items: { $ref: '#/components/schemas/PayrollAbsenceDays' } }
+        pay: { oneOf: [{ $ref: '#/components/schemas/PayrollComputedPay' }, { type: 'null' }] }
+        civil: { oneOf: [{ $ref: '#/components/schemas/PayrollComputedCivil' }, { type: 'null' }] }
+    PayslipDetail:
+      type: object
+      required: [revision, currency, packVersion, payslip]
+      properties:
+        revision: { type: [integer, 'null'] }
+        currency: { type: string }
+        packVersion: { type: string }
+        payslip: { $ref: '#/components/schemas/Payslip' }
+    PayrollDeclaration1Row:
+      type: object
+      required: [ref, fields]
+      properties:
+        ref: { type: string, description: 'The contract or payment; `<id>:deleted` for a row that deletes an earlier one' }
+        fields: { type: object, description: 'By field number of the form; identifiers masked', additionalProperties: { type: string } }
+    PayrollDeclaration6Column:
+      type: object
+      required: [paymentKind, period, amounts, date, correction]
+      properties:
+        paymentKind: { type: string }
+        period: { $ref: '#/components/schemas/Month' }
+        amounts: { $ref: '#/components/schemas/DecimalMap' }
+        date: { type: string, format: date }
+        correction: { type: [string, 'null'] }
+    PayrollComputedDeclarations:
+      type: object
+      required: [pack, blocked, declaration1, declaration6, accounts, fileAvailable, fileNote, findings, verify, notChecked]
+      properties:
+        pack: { $ref: '#/components/schemas/PayrollPackInfo' }
+        blocked: { type: boolean }
+        declaration1: { type: array, items: { $ref: '#/components/schemas/PayrollDeclaration1Row' } }
+        declaration6: { type: array, items: { $ref: '#/components/schemas/PayrollDeclaration6Column' } }
+        accounts: { type: array, items: { $ref: '#/components/schemas/PayrollAccountSum' } }
+        fileAvailable: { type: boolean, description: 'False: tax-engine makes no file for the tax authority' }
+        fileNote: { $ref: '#/components/schemas/BgEn' }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' } }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    PayrollAccountChange:
+      type: object
+      required: [account, filed, now, difference]
+      properties:
+        account: { type: string }
+        filed: { $ref: '#/components/schemas/Decimal' }
+        now: { $ref: '#/components/schemas/Decimal' }
+        difference: { $ref: '#/components/schemas/Decimal' }
+    PayrollCorrection:
+      type: object
+      description: "What follows a filed month that changed. Which column of declaration 6 takes the difference, and whether the term for a correction has passed, a person decides"
+      required: [ofRevision, declaration1, accounts, findings, verify]
+      properties:
+        ofRevision: { type: integer, description: 'The close that was filed' }
+        declaration1: { type: array, items: { $ref: '#/components/schemas/PayrollDeclaration1Row' }, description: 'Only what must be sent: corrected (К), deleted (З) and new rows' }
+        accounts: { type: array, items: { $ref: '#/components/schemas/PayrollAccountChange' } }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' } }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    PayrollDeclarationData:
+      type: object
+      required: [revision, declarations, correction]
+      properties:
+        revision: { type: [integer, 'null'] }
+        declarations: { $ref: '#/components/schemas/PayrollComputedDeclarations' }
+        correction: { oneOf: [{ $ref: '#/components/schemas/PayrollCorrection' }, { type: 'null' }] }
+    PayrollMissingItem:
+      type: object
+      required: [code, count, blocking]
+      properties:
+        code: { type: string, enum: [no_people, person_identifier, terms_changed_mid_month, too_many_people, previous_month_open] }
+        count: { type: integer }
+        blocking: { type: boolean }
+    PayrollRunView:
+      type: object
+      description: "Everything the payroll month's screen shows"
+      required: [run, missing, stale, snapshotRevision, payslips, findings, verify, notChecked, hasCorrection]
+      properties:
+        run: { $ref: '#/components/schemas/PayrollRun' }
+        missing: { type: array, items: { $ref: '#/components/schemas/PayrollMissingItem' } }
+        stale: { type: boolean }
+        snapshotRevision: { type: [integer, 'null'], description: 'The close shown; null: the last computation' }
+        payslips: { type: array, items: { $ref: '#/components/schemas/PayslipSummary' } }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' } }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        hasCorrection: { type: boolean, description: 'The declarations also say what corrects the filed month' }
+    PayrollSnapshot:
+      type: object
+      required: [revision, packVersion, packChecksum, currency, totals, checksum, closedAt, closedBy]
+      properties:
+        revision: { type: integer }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        currency: { type: string }
+        totals: { $ref: '#/components/schemas/PayrollRunTotals' }
+        checksum: { type: string, description: 'SHA-256 of the kept result' }
+        closedAt: { type: string, format: date-time }
+        closedBy: { type: string }
+    PayrollSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PayrollSnapshot' } }
+    PayrollErasure:
+      type: object
+      description: "Payroll has its own, longer term; while it runs the accounting profile stays too"
+      required: [people, runs, snapshots, keepUntil, erased]
+      properties:
+        people: { type: integer }
+        runs: { type: integer }
+        snapshots: { type: integer }
+        keepUntil: { type: [string, 'null'], format: date }
+        erased: { type: boolean, description: 'This request removed them' }

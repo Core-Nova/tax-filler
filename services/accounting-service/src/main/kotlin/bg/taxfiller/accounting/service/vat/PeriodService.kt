@@ -16,7 +16,6 @@ import bg.taxfiller.accounting.model.profile.ProfileData
 import bg.taxfiller.accounting.model.profile.ProfileStatus
 import bg.taxfiller.accounting.model.profile.VatRegistration
 import bg.taxfiller.accounting.model.vat.PeriodFigures
-import bg.taxfiller.accounting.model.vat.PeriodMove
 import bg.taxfiller.accounting.model.vat.PeriodStatus
 import bg.taxfiller.accounting.model.vat.VatPeriod
 import bg.taxfiller.accounting.repository.profile.ProfileStore
@@ -215,7 +214,7 @@ class PeriodService(
     fun moveOf(
         caller: Caller,
         record: Stored<VatPeriod>,
-    ) = PeriodMove(caller, record, settings.approvalRequired(caller)) { settings.soleMember(caller) }
+    ) = settings.monthMove(caller, record.status, record.data.checked)
 
     fun view(
         caller: Caller,

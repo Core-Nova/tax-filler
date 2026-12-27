@@ -1,12 +1,12 @@
 package bg.taxfiller.accounting.service.vat
 
+import bg.taxfiller.accounting.model.MissingItem
 import bg.taxfiller.accounting.model.Stored
 import bg.taxfiller.accounting.model.profile.ProfileData
 import bg.taxfiller.accounting.model.vat.EntryStatus
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.LedgerSummary
 import bg.taxfiller.accounting.model.vat.MissingCodes
-import bg.taxfiller.accounting.model.vat.MissingItem
 import bg.taxfiller.accounting.model.vat.PeriodStatus
 import bg.taxfiller.accounting.model.vat.VatPeriod
 import bg.taxfiller.accounting.repository.vat.LedgerStore

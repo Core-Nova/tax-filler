@@ -10,6 +10,7 @@ import java.time.LocalDate
 data class PayrollFacts(
     val hasEmployees: Boolean,
     val activityCode: String? = null,
+    val guaranteeFund: Boolean? = null,
     val from: LocalDate,
     val to: LocalDate? = null,
 )

@@ -58,6 +58,12 @@ spec:
                 { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_ACCOUNTING_SERVICE } }
             - name: ACCOUNTING_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+            # people and payroll (TX12) are sealed with these keys; the service refuses to start with the development key behind https
+            - name: ACCOUNTING_FIELD_KEYS
+              valueFrom: { secretKeyRef: { name: app-credentials, key: ACCOUNTING_FIELD_KEYS } }
+            - name: ACCOUNTING_FIELD_KEY_ACTIVE
+              valueFrom:
+                { secretKeyRef: { name: app-credentials, key: ACCOUNTING_FIELD_KEY_ACTIVE } }
           # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
           lifecycle:
             preStop:

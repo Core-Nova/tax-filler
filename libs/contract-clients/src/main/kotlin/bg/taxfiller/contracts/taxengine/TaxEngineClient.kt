@@ -8,6 +8,19 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 
 /**
+ * `POST /v1/{country}/{year}/payroll/declarations` of tax-engine (`buildPayrollDeclarations`).
+ * Call map: accounting-payroll-rules.
+ */
+interface BuildPayrollDeclarationsApi {
+    fun buildPayrollDeclarations(
+        country: String,
+        year: Int,
+        request: PayrollDeclarationsInput,
+        bearer: String,
+    ): PayrollDeclarations
+}
+
+/**
  * `POST /v1/{country}/{year}/vat/returns/files` of tax-engine (`buildVatFiles`).
  * Call map: accounting-vat-rules.
  */
@@ -31,6 +44,32 @@ interface ComputeApi {
         request: CaseInput,
         bearer: String,
     ): Computation
+}
+
+/**
+ * `POST /v1/{country}/{year}/payroll/civil-contracts/compute` of tax-engine (`computeCivilContract`).
+ * Call map: accounting-payroll-rules.
+ */
+interface ComputeCivilContractApi {
+    fun computeCivilContract(
+        country: String,
+        year: Int,
+        request: CivilContractInput,
+        bearer: String,
+    ): CivilContractResult
+}
+
+/**
+ * `POST /v1/{country}/{year}/payroll/compute` of tax-engine (`computePayroll`).
+ * Call map: accounting-payroll-rules.
+ */
+interface ComputePayrollApi {
+    fun computePayroll(
+        country: String,
+        year: Int,
+        request: PayrollInput,
+        bearer: String,
+    ): PayrollResult
 }
 
 /**
@@ -69,6 +108,18 @@ interface GetDeadlinesApi {
         year: Int,
         bearer: String,
     ): Deadlines
+}
+
+/**
+ * `GET /v1/{country}/{year}/payroll/layout` of tax-engine (`getPayrollLayout`).
+ * Call map: accounting-payroll-rules.
+ */
+interface GetPayrollLayoutApi {
+    fun getPayrollLayout(
+        country: String,
+        year: Int,
+        bearer: String,
+    ): PayrollLayout
 }
 
 /**
@@ -163,11 +214,15 @@ interface ValidateAnswerApi {
  */
 class TaxEngineRestClient(
     private val http: RestClient,
-) : BuildVatFilesApi,
+) : BuildPayrollDeclarationsApi,
+    BuildVatFilesApi,
     ComputeApi,
+    ComputeCivilContractApi,
+    ComputePayrollApi,
     ComputeVatReturnApi,
     DocumentFieldsApi,
     GetDeadlinesApi,
+    GetPayrollLayoutApi,
     ListJurisdictionsApi,
     MissingApi,
     NextStepApi,
@@ -175,6 +230,22 @@ class TaxEngineRestClient(
     ReadVatFilesApi,
     RequiredDocumentsApi,
     ValidateAnswerApi {
+    override fun buildPayrollDeclarations(
+        country: String,
+        year: Int,
+        request: PayrollDeclarationsInput,
+        bearer: String,
+    ): PayrollDeclarations =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/payroll/declarations", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(PayrollDeclarations::class.java)
+            ?: throw RestClientException("tax-engine buildPayrollDeclarations: empty answer")
+
     override fun buildVatFiles(
         country: String,
         year: Int,
@@ -206,6 +277,38 @@ class TaxEngineRestClient(
             .retrieve()
             .body(Computation::class.java)
             ?: throw RestClientException("tax-engine compute: empty answer")
+
+    override fun computeCivilContract(
+        country: String,
+        year: Int,
+        request: CivilContractInput,
+        bearer: String,
+    ): CivilContractResult =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/payroll/civil-contracts/compute", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(CivilContractResult::class.java)
+            ?: throw RestClientException("tax-engine computeCivilContract: empty answer")
+
+    override fun computePayroll(
+        country: String,
+        year: Int,
+        request: PayrollInput,
+        bearer: String,
+    ): PayrollResult =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/payroll/compute", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(PayrollResult::class.java)
+            ?: throw RestClientException("tax-engine computePayroll: empty answer")
 
     override fun computeVatReturn(
         country: String,
@@ -249,6 +352,19 @@ class TaxEngineRestClient(
             .retrieve()
             .body(Deadlines::class.java)
             ?: throw RestClientException("tax-engine getDeadlines: empty answer")
+
+    override fun getPayrollLayout(
+        country: String,
+        year: Int,
+        bearer: String,
+    ): PayrollLayout =
+        http
+            .get()
+            .uri("/v1/{country}/{year}/payroll/layout", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .retrieve()
+            .body(PayrollLayout::class.java)
+            ?: throw RestClientException("tax-engine getPayrollLayout: empty answer")
 
     override fun listJurisdictions(bearer: String): Jurisdictions =
         http

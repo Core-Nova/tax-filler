@@ -4,6 +4,7 @@ import bg.taxfiller.accounting.event.OutboxAccountingEventRecorder
 import bg.taxfiller.accounting.event.PeriodFacts
 import bg.taxfiller.accounting.event.ProfileChange
 import bg.taxfiller.accounting.event.ProfileFacts
+import bg.taxfiller.accounting.model.payroll.RunStatus
 import bg.taxfiller.accounting.model.vat.PeriodStatus
 import bg.taxfiller.messaging.AccountingEvents
 import bg.taxfiller.messaging.OutboxWriter
@@ -56,6 +57,15 @@ class EventContractTest {
             statuses.forEach { to -> recorder.periodMoved(actor, PeriodFacts(firm, id(), id(), id(), YearMonth.of(2026, 3), from, to)) }
         }
         assertAllValid(AccountingEvents.VAT_PERIOD_STATUS_CHANGED)
+    }
+
+    @Test
+    fun `the payroll month events match the catalogue for every pair of statuses`() {
+        val statuses = RunStatus.MACHINE.statuses
+        statuses.forEach { from ->
+            statuses.forEach { to -> recorder.payrollRunMoved(actor, PeriodFacts(firm, id(), id(), id(), YearMonth.of(2026, 3), from, to)) }
+        }
+        assertAllValid(AccountingEvents.PAYROLL_RUN_STATUS_CHANGED)
     }
 
     @Test

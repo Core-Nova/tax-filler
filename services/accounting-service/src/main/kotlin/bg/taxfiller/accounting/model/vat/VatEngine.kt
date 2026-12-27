@@ -1,21 +1,11 @@
 package bg.taxfiller.accounting.model.vat
 
-import com.fasterxml.jackson.annotation.JsonValue
+import bg.taxfiller.accounting.model.BgEn
+import bg.taxfiller.accounting.model.EngineNote
+import bg.taxfiller.accounting.model.Severity
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
-
-/** A text of the rule pack in both languages. */
-data class BgEn(
-    val bg: String,
-    val en: String,
-)
-
-/** Something the engine wants said, by its key: an unconfirmed rule, a check it could not make, a question for a person. */
-data class EngineNote(
-    val key: String,
-    val text: BgEn,
-)
 
 /** A ledger row as tax-engine takes it; [ref] is the entry's id, returned in the findings. */
 data class LedgerRow(
@@ -76,13 +66,6 @@ data class ReturnRequest(
     val alreadyFiled: Boolean,
     val earlierDocuments: List<EarlierDocument>,
 )
-
-enum class Severity(
-    @get:JsonValue val key: String,
-) {
-    BLOCKS_FILING("blocks_filing"),
-    WARNING("warning"),
-}
 
 /** One rule of the pack the month breaks; codes and places only, never a name or an amount. */
 data class Finding(

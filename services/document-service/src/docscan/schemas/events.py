@@ -96,6 +96,7 @@ EVENT_VERSIONS: dict[str, int] = {
     "billing.firm_invoice.credited.v1": 1,
     "billing.plan.purchased.v1": 1,
     "billing.plan.withdrawn.v1": 1,
+    "accounting.payroll_run.status_changed.v1": 1,
     "accounting.profile.changed.v1": 1,
     "accounting.vat_period.status_changed.v1": 1,
     "document.received": 1,

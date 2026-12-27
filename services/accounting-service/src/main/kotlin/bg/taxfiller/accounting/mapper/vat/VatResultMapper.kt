@@ -1,8 +1,9 @@
 package bg.taxfiller.accounting.mapper.vat
 
-import bg.taxfiller.accounting.model.vat.BgEn
+import bg.taxfiller.accounting.model.BgEn
+import bg.taxfiller.accounting.model.EngineNote
+import bg.taxfiller.accounting.model.Severity
 import bg.taxfiller.accounting.model.vat.ComputedReturn
-import bg.taxfiller.accounting.model.vat.EngineNote
 import bg.taxfiller.accounting.model.vat.EntryFields
 import bg.taxfiller.accounting.model.vat.Finding
 import bg.taxfiller.accounting.model.vat.Ledger
@@ -15,7 +16,6 @@ import bg.taxfiller.accounting.model.vat.ReturnCell
 import bg.taxfiller.accounting.model.vat.ReturnFile
 import bg.taxfiller.accounting.model.vat.ReturnFiles
 import bg.taxfiller.accounting.model.vat.ReturnOutcome
-import bg.taxfiller.accounting.model.vat.Severity
 import bg.taxfiller.accounting.model.vat.ViesLine
 import bg.taxfiller.contracts.taxengine.VatCell
 import bg.taxfiller.contracts.taxengine.VatFiles

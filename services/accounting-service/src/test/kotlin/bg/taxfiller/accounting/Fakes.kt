@@ -1,9 +1,10 @@
 package bg.taxfiller.accounting
 
+import bg.taxfiller.accounting.model.BgEn
 import bg.taxfiller.accounting.model.EntityDirectory
 import bg.taxfiller.accounting.model.EntityFacts
 import bg.taxfiller.accounting.model.ReturnBlockedException
-import bg.taxfiller.accounting.model.vat.BgEn
+import bg.taxfiller.accounting.model.Severity
 import bg.taxfiller.accounting.model.vat.ComputedReturn
 import bg.taxfiller.accounting.model.vat.Finding
 import bg.taxfiller.accounting.model.vat.Ledger
@@ -16,7 +17,6 @@ import bg.taxfiller.accounting.model.vat.ReturnFile
 import bg.taxfiller.accounting.model.vat.ReturnFiles
 import bg.taxfiller.accounting.model.vat.ReturnOutcome
 import bg.taxfiller.accounting.model.vat.ReturnRequest
-import bg.taxfiller.accounting.model.vat.Severity
 import bg.taxfiller.accounting.model.vat.SourceFile
 import bg.taxfiller.accounting.model.vat.VatEngine
 import java.math.BigDecimal

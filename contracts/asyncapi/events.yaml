@@ -620,6 +620,12 @@ channels:
       A VAT month of an entity moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX09). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/AccountingVatPeriodStatusChanged' }
+  accountingPayrollRunStatusChanged:
+    address: accounting.payroll_run.status_changed.v1
+    description: |
+      A payroll month of an employer moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX12). Firm workspace event; payload carries ids and codes only, never people, how many there are, or amounts. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/AccountingPayrollRunStatusChanged' }
   complianceAmlSubmitted:
     address: compliance.aml.submitted.v1
     description: |
@@ -1825,6 +1831,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/accountingVatPeriodStatusChanged' }
     title: accounting-service publishes accounting.vat_period.status_changed.v1 (TX09, outbox; Nats-Msg-Id = eventId)
+  accounting-service_publishAccountingPayrollRunStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/accountingPayrollRunStatusChanged' }
+    title: accounting-service publishes accounting.payroll_run.status_changed.v1 (TX12, outbox; Nats-Msg-Id = eventId)
   compliance-service_publishComplianceAmlSubmitted:
     action: send
     channel: { $ref: '#/channels/complianceAmlSubmitted' }
@@ -2630,6 +2640,11 @@ components:
       name: accounting.vat_period.status_changed.v1
       summary: "A VAT month of an entity moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX09)."
       payload: { $ref: '#/components/schemas/AccountingVatPeriodStatusChanged' }
+    AccountingPayrollRunStatusChanged:
+      x-schema-version: 1
+      name: accounting.payroll_run.status_changed.v1
+      summary: "A payroll month of an employer moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX12)."
+      payload: { $ref: '#/components/schemas/AccountingPayrollRunStatusChanged' }
     ComplianceAmlSubmitted:
       x-schema-version: 1
       name: compliance.aml.submitted.v1
@@ -3837,6 +3852,22 @@ components:
         firmId: { type: string, format: uuid }
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the system' }
         vatPeriodId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: The month }
+        from: { type: string, enum: [open, checked, approved, closed, filed] }
+        to: { type: string, enum: [open, checked, approved, closed, filed] }
+    AccountingPayrollRunStatusChanged:
+      type: object
+      description: "A payroll month of an employer moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX12)."
+      required: [eventId, occurredAt, firmId, payrollRunId, clientId, entityId, period, from, to]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the system' }
+        payrollRunId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         entityId: { type: string, format: uuid }
         period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: The month }

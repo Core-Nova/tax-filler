@@ -631,6 +631,16 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (TX12): payroll in accounting-service; off, every `/v1/payroll` route answers 404. Needs
+  # `firm.accounting`. Targeting key is the firm (token `ws`).
+  firm.payroll:
+    description: payroll records of client employers in accounting-service (people, contracts, absences, payroll months, payslips, declarations 1 and 6 as data) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX10): billing-service's firm invoicing as a whole; off, every /v1 route of the service answers 404.
   # Targeting key is the firm (token `ws`).
   firm.billing:

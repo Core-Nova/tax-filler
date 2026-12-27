@@ -1,7 +1,7 @@
 package bg.taxfiller.accounting.dto.vat
 
+import bg.taxfiller.accounting.model.EngineNote
 import bg.taxfiller.accounting.model.vat.BulkResult
-import bg.taxfiller.accounting.model.vat.EngineNote
 import bg.taxfiller.accounting.model.vat.EntrySource
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.PostingLine

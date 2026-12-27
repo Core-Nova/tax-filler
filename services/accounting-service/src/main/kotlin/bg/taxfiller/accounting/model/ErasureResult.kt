@@ -9,4 +9,15 @@ data class ErasureResult(
     val entries: Int,
     val snapshots: Int,
     val keepUntil: LocalDate?,
+    /** Payroll has its own, longer term; null when the entity has none. */
+    val payroll: PayrollErasure? = null,
+)
+
+/** The payroll records of the entity. [erased] says whether this request removed them. */
+data class PayrollErasure(
+    val people: Int,
+    val runs: Int,
+    val snapshots: Int,
+    val keepUntil: LocalDate?,
+    val erased: Boolean,
 )

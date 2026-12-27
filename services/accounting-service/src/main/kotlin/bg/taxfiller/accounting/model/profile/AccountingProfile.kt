@@ -81,9 +81,18 @@ data class Representative(
 data class PayrollFacts(
     val hasEmployees: Boolean,
     val activityCode: String? = null,
+    /** The guarantee fund covers the employer (field 29 of declaration 1). */
+    val guaranteeFund: Boolean = false,
     override val from: LocalDate,
     override val to: LocalDate? = null,
-) : Dated
+) : Dated {
+    /** The two digits of the main activity the accident fund's rate goes by: `62` of `62.01`. */
+    fun accidentActivity(): String? = activityCode?.substringBefore('.')?.padStart(DIVISION, '0')?.take(DIVISION)
+
+    private companion object {
+        const val DIVISION = 2
+    }
+}
 
 /** The facts of one financial year that size, audit and publication duties depend on (rules: tax-engine). */
 data class CompanyYear(
@@ -110,6 +119,8 @@ data class ProfileData(
     fun settingsIn(month: YearMonth): VatSettings? = vatSettings.filter { it.during(month) }.maxByOrNull { it.from }
 
     fun representativeIn(month: YearMonth): Representative? = representatives.filter { it.during(month) }.maxByOrNull { it.from }
+
+    fun payrollIn(month: YearMonth): PayrollFacts? = payroll.filter { it.during(month) }.maxByOrNull { it.from }
 
     /** The coefficient of [year]: the final one when both were entered. */
     fun coefficientOf(year: Int): BigDecimal? = creditCoefficients.filter { it.year == year }.maxByOrNull { it.final }?.value

@@ -1,0 +1,240 @@
+{
+  "taxYear": 2026,
+  "currency": "EUR",
+  "packVersion": "2026.3.0",
+  "packChecksum": "c",
+  "periods": [],
+  "months": [
+    {
+      "month": "2026-01",
+      "workingDays": 20
+    },
+    {
+      "month": "2026-02",
+      "workingDays": 20
+    },
+    {
+      "month": "2026-03",
+      "workingDays": 21
+    },
+    {
+      "month": "2026-04",
+      "workingDays": 20
+    },
+    {
+      "month": "2026-05",
+      "workingDays": 18
+    },
+    {
+      "month": "2026-06",
+      "workingDays": 22
+    },
+    {
+      "month": "2026-07",
+      "workingDays": 23
+    },
+    {
+      "month": "2026-08",
+      "workingDays": 21
+    },
+    {
+      "month": "2026-09",
+      "workingDays": 20
+    },
+    {
+      "month": "2026-10",
+      "workingDays": 22
+    },
+    {
+      "month": "2026-11",
+      "workingDays": 21
+    },
+    {
+      "month": "2026-12",
+      "workingDays": 20
+    }
+  ],
+  "daysOff": [
+    {
+      "date": "2026-01-01",
+      "name": {
+        "bg": "Нова година",
+        "en": "New Year"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-01-02",
+      "name": {
+        "bg": "Неприсъствен ден, обявен от Министерския съвет",
+        "en": "Day off declared by the Council of Ministers"
+      },
+      "substitute": false,
+      "verify": true
+    },
+    {
+      "date": "2026-03-03",
+      "name": {
+        "bg": "Ден на Освобождението",
+        "en": "Liberation Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-04-10",
+      "name": {
+        "bg": "Велики петък",
+        "en": "Good Friday"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-04-11",
+      "name": {
+        "bg": "Велика събота",
+        "en": "Holy Saturday"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-04-12",
+      "name": {
+        "bg": "Великден",
+        "en": "Easter Sunday"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-04-13",
+      "name": {
+        "bg": "Великден, понеделник",
+        "en": "Easter Monday"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-05-01",
+      "name": {
+        "bg": "Ден на труда",
+        "en": "Labour Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-05-06",
+      "name": {
+        "bg": "Гергьовден",
+        "en": "Saint George Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-05-24",
+      "name": {
+        "bg": "Ден на светите братя Кирил и Методий",
+        "en": "Saints Cyril and Methodius Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-05-25",
+      "name": {
+        "bg": "Почивен ден за 24 май",
+        "en": "Day off for 24 May"
+      },
+      "substitute": true,
+      "verify": false
+    },
+    {
+      "date": "2026-09-06",
+      "name": {
+        "bg": "Ден на Съединението",
+        "en": "Unification Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-09-07",
+      "name": {
+        "bg": "Почивен ден за 6 септември",
+        "en": "Day off for 6 September"
+      },
+      "substitute": true,
+      "verify": false
+    },
+    {
+      "date": "2026-09-22",
+      "name": {
+        "bg": "Ден на Независимостта",
+        "en": "Independence Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-12-24",
+      "name": {
+        "bg": "Бъдни вечер",
+        "en": "Christmas Eve"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-12-25",
+      "name": {
+        "bg": "Рождество Христово",
+        "en": "Christmas Day"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-12-26",
+      "name": {
+        "bg": "Рождество Христово, втори ден",
+        "en": "Second day of Christmas"
+      },
+      "substitute": false,
+      "verify": false
+    },
+    {
+      "date": "2026-12-28",
+      "name": {
+        "bg": "Почивен ден за 26 декември",
+        "en": "Day off for 26 December"
+      },
+      "substitute": true,
+      "verify": false
+    }
+  ],
+  "rates": [],
+  "insuredKinds": [],
+  "professionGroups": [],
+  "floors": [],
+  "activities": [],
+  "payItems": [],
+  "absences": [],
+  "deductions": [],
+  "civilKinds": [],
+  "declaration1": [],
+  "declaration6": [],
+  "paymentKinds": [],
+  "rules": [],
+  "fileNote": {
+    "bg": "Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Данните са за проверка и за въвеждане в софтуера на НАП.",
+    "en": "No file for the tax authority is made: the specification of its format is not available to the product. The data is for checking and for entry in the software of the tax authority."
+  },
+  "verify": [],
+  "notChecked": []
+}

@@ -93,7 +93,21 @@ class RecordSupport(
         permission: String,
         clientId: UUID,
     ) {
-        val resource = Resource(CLIENT, clientId.toString(), owner = null, firm = caller.firmId.toString(), client = clientId.toString())
+        requireOn(caller, permission, CLIENT, clientId, clientId)
+    }
+
+    /**
+     * Fails unless [caller] holds [permission] on the record [id] of [type] of client group [clientId]. The decision
+     * record names that record: reading one person's pay out of a month leaves a trace of whose it was.
+     */
+    fun requireOn(
+        caller: Caller,
+        permission: String,
+        type: String,
+        id: UUID,
+        clientId: UUID,
+    ) {
+        val resource = Resource(type, id.toString(), owner = null, firm = caller.firmId.toString(), client = clientId.toString())
         caller.principal?.let { guard.require(it, Permission.fromKey(permission)!!, resource) }
     }
 

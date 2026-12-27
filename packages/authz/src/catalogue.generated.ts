@@ -73,6 +73,9 @@ export type Permission =
   | 'accounting.read'
   | 'accounting.write'
   | 'accounting.close'
+  | 'accounting.payroll.read'
+  | 'accounting.payroll.write'
+  | 'accounting.payroll.close'
   | 'mail.read'
   | 'mail.send'
   | 'triage.manage'
@@ -502,6 +505,21 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'firm',
     inPerson: false,
   },
+  'accounting.payroll.read': {
+    description: "Read clients' employees, contracts, absences and payroll months",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'accounting.payroll.write': {
+    description: 'Edit employees, contracts and absences and compute a payroll month',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'accounting.payroll.close': {
+    description: 'Approve, close, file and reopen a payroll month',
+    audience: 'firm',
+    inPerson: false,
+  },
   'mail.read': {
     description: 'Read shared mailboxes, threads and client messages',
     audience: 'firm',
@@ -659,6 +677,9 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'accounting.read',
       'accounting.write',
       'accounting.close',
+      'accounting.payroll.read',
+      'accounting.payroll.write',
+      'accounting.payroll.close',
       'mail.read',
       'mail.send',
       'triage.manage',
@@ -688,6 +709,9 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'accounting.read',
       'accounting.write',
       'accounting.close',
+      'accounting.payroll.read',
+      'accounting.payroll.write',
+      'accounting.payroll.close',
       'mail.read',
       'mail.send',
       'triage.manage',

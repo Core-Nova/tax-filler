@@ -10,6 +10,16 @@ data class ErasureCounts(
     val snapshots: Int,
 )
 
+/** How much payroll an entity has, and the latest month (`YYYY-MM`) of it: opened, paid to, or worked in. */
+data class PayrollCounts(
+    val people: Int,
+    val runs: Int,
+    val snapshots: Int,
+    val lastMonth: String?,
+) {
+    val any: Boolean get() = people + runs > 0
+}
+
 /** Counts and removes everything this service holds of one entity, in the firm's transaction. */
 interface ErasureStore {
     fun count(
@@ -17,17 +27,33 @@ interface ErasureStore {
         entityId: UUID,
     ): ErasureCounts
 
-    /** The latest month (`YYYY-MM`) the entity has books for. */
+    /** The latest month (`YYYY-MM`) the entity has VAT books for. */
     fun lastMonth(
         firmId: UUID,
         entityId: UUID,
     ): String?
 
-    /** Removes the months with their entries, imports, snapshots and files, the profile, and the history of them all. */
-    fun erase(
+    fun countPayroll(
+        firmId: UUID,
+        entityId: UUID,
+    ): PayrollCounts
+
+    /** Removes the VAT months with their entries, imports, snapshots and files, and the history of them all. */
+    fun eraseBooks(
+        firmId: UUID,
+        entityId: UUID,
+    )
+
+    /** Removes the people, contracts, absences, payments and payroll months, what is sealed for them and their history. */
+    fun erasePayroll(
+        firmId: UUID,
+        entityId: UUID,
+    )
+
+    /** Removes the accounting profile and its history. */
+    fun eraseProfile(
         firmId: UUID,
         profileId: UUID,
-        entityId: UUID,
     )
 }
 
@@ -60,24 +86,79 @@ class JdbcErasureRepository(
             .optional()
             .orElse(null)
 
-    override fun erase(
+    override fun countPayroll(
         firmId: UUID,
-        profileId: UUID,
+        entityId: UUID,
+    ): PayrollCounts =
+        jdbc
+            .sql(
+                "select (select count(*) from payroll_person where firm_id = :firm and entity_id = :entity) as people, " +
+                    "(select count(*) from payroll_run where firm_id = :firm and entity_id = :entity) as runs, " +
+                    "(select count(*) from payroll_snapshot s join payroll_run r on r.id = s.run_id " +
+                    "where s.firm_id = :firm and r.entity_id = :entity) as snapshots, " +
+                    "greatest((select max(period) from payroll_run where firm_id = :firm and entity_id = :entity), " +
+                    "(select max(left(coalesce(ended_on, started_on), 7)) from payroll_contract " +
+                    "where firm_id = :firm and entity_id = :entity), " +
+                    "(select max(left(paid_on, 7)) from payroll_civil_payment where firm_id = :firm and entity_id = :entity)) as last",
+            ).param("firm", firmId)
+            .param("entity", entityId)
+            .query { rs, _ -> PayrollCounts(rs.getInt("people"), rs.getInt("runs"), rs.getInt("snapshots"), rs.getString("last")) }
+            .single()
+
+    override fun eraseBooks(
+        firmId: UUID,
         entityId: UUID,
     ) {
-        listOf(
-            "delete from record_activity where firm_id = :firm and (record_id = :profile " +
-                "or record_id in (select id from vat_period where firm_id = :firm and entity_id = :entity) " +
-                "or record_id in (select id from vat_entry where firm_id = :firm and entity_id = :entity))",
-            "delete from vat_period where firm_id = :firm and entity_id = :entity",
-            "delete from accounting_profile where firm_id = :firm and id = :profile",
-        ).forEach { statement ->
-            jdbc
-                .sql(statement)
-                .param("firm", firmId)
-                .param("profile", profileId)
-                .param("entity", entityId)
-                .update()
+        run(
+            ofEntity(listOf("vat_period", "vat_entry")) {
+                "delete from record_activity where firm_id = :firm and record_id in ($it)"
+            },
+            firmId,
+            entityId,
+        )
+        run("delete from vat_period where firm_id = :firm and entity_id = :entity", firmId, entityId)
+    }
+
+    override fun erasePayroll(
+        firmId: UUID,
+        entityId: UUID,
+    ) {
+        run(ofEntity(PAYROLL) { "delete from record_activity where firm_id = :firm and record_id in ($it)" }, firmId, entityId)
+        run(ofEntity(PAYROLL) { "delete from sealed_content where firm_id = :firm and record_id in ($it)" }, firmId, entityId)
+        listOf("payroll_run_input", "payroll_snapshot").forEach { table ->
+            val ids = "select t.id from $table t join payroll_run r on r.id = t.run_id where t.firm_id = :firm and r.entity_id = :entity"
+            run("delete from sealed_content where firm_id = :firm and record_id in ($ids)", firmId, entityId)
         }
+        PAYROLL.forEach { run("delete from $it where firm_id = :firm and entity_id = :entity", firmId, entityId) }
+    }
+
+    override fun eraseProfile(
+        firmId: UUID,
+        profileId: UUID,
+    ) {
+        jdbc.sql("delete from record_activity where firm_id = ? and record_id = ?").params(firmId, profileId).update()
+        jdbc.sql("delete from accounting_profile where firm_id = ? and id = ?").params(firmId, profileId).update()
+    }
+
+    private fun ofEntity(
+        tables: List<String>,
+        statement: (String) -> String,
+    ): String = statement(tables.joinToString(" union all ") { "select id from $it where firm_id = :firm and entity_id = :entity" })
+
+    private fun run(
+        statement: String,
+        firmId: UUID,
+        entityId: UUID,
+    ) {
+        jdbc
+            .sql(statement)
+            .param("firm", firmId)
+            .param("entity", entityId)
+            .update()
+    }
+
+    private companion object {
+        /** The payroll records of an entity, each before what it refers to. */
+        val PAYROLL = listOf("payroll_run", "payroll_absence", "payroll_civil_payment", "payroll_contract", "payroll_person")
     }
 }

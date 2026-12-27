@@ -41,7 +41,7 @@ member, score 1 to 5; never the comment); ids and channel codes only, never an a
 `.high_risk.v1`, `.approved.v1` and `.rereview_due.v1` (`AmlFileEvent`: file, client group, rating); ids and the
 rating code only, never an answer or an owner.
 `AccountingEvents` (TX09): stream `ACCOUNTING` (`accounting.>`, 30 days), `accounting.profile.changed.v1` and
-`accounting.vat_period.status_changed.v1`; ids, codes and the month only, never a partner or an amount.
+`accounting.vat_period.status_changed.v1`, `accounting.payroll_run.status_changed.v1` (TX12); ids, codes and the month only, never a partner or an amount.
 `SearchEvents` (AX12): stream `SEARCH` (`search.>`, 30 days), `search.doc.upserted.v1` / `.removed.v1`
 (`SearchDocChanged`: type, id, client group, state, `label`): the search feed of insights-service, the one firm channel
 that carries names (only as the source shows them unsealed); published by practice, work, billing and document-service. `FirmInvoiceEvent` (billing) names the

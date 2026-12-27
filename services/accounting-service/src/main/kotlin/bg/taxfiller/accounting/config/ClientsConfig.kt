@@ -1,12 +1,16 @@
 package bg.taxfiller.accounting.config
 
+import bg.taxfiller.accounting.client.EngineCalls
 import bg.taxfiller.accounting.client.HttpEntityDirectory
+import bg.taxfiller.accounting.client.HttpPayrollEngine
 import bg.taxfiller.accounting.client.HttpVatEngine
+import bg.taxfiller.accounting.client.PayrollOperations
 import bg.taxfiller.accounting.client.VatOperations
 import bg.taxfiller.accounting.metrics.MicrometerAccountingMetrics
 import bg.taxfiller.accounting.model.AccountingMetrics
 import bg.taxfiller.accounting.model.BearerTokenSource
 import bg.taxfiller.accounting.model.EntityDirectory
+import bg.taxfiller.accounting.model.payroll.PayrollEngine
 import bg.taxfiller.accounting.model.vat.VatEngine
 import bg.taxfiller.contracts.practice.PracticeRestClient
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
@@ -25,7 +29,20 @@ class ClientsConfig {
     fun entityDirectory(
         props: AccountingProperties,
         tokens: BearerTokenSource,
-    ): EntityDirectory = HttpEntityDirectory(PracticeRestClient(timedRestClient(props.practiceUrl, props.callTimeout)), tokens)
+        json: ObjectMapper,
+    ): EntityDirectory = HttpEntityDirectory(PracticeRestClient(timedRestClient(props.practiceUrl, props.callTimeout, json)), tokens)
+
+    @Bean
+    fun payrollEngine(
+        props: AccountingProperties,
+        tokens: BearerTokenSource,
+        json: ObjectMapper,
+        metrics: AccountingMetrics,
+    ): PayrollEngine {
+        val engine = TaxEngineRestClient(timedRestClient(props.engineUrl, props.callTimeout, json))
+        val calls = EngineCalls(tokens, json, metrics)
+        return HttpPayrollEngine(PayrollOperations(engine, engine, engine, engine), calls, props.country)
+    }
 
     @Bean
     fun vatEngine(
@@ -34,7 +51,7 @@ class ClientsConfig {
         json: ObjectMapper,
         metrics: AccountingMetrics,
     ): VatEngine {
-        val engine = TaxEngineRestClient(timedRestClient(props.engineUrl, props.callTimeout))
+        val engine = TaxEngineRestClient(timedRestClient(props.engineUrl, props.callTimeout, json))
         return HttpVatEngine(VatOperations(engine, engine, engine, engine), tokens, props.country, json, metrics)
     }
 }

@@ -1,0 +1,209 @@
+{
+  "period": "2026-06",
+  "currency": "EUR",
+  "packVersion": "2026.3.0",
+  "packChecksum": "c",
+  "blocked": true,
+  "declaration1": [
+    {
+      "ref": "contract-1",
+      "fields": {
+        "2": "06",
+        "3": "2026",
+        "4": "000000000",
+        "5": "0000000001",
+        "5.1": "0",
+        "6": "Личност",
+        "7": "ПП",
+        "12": "01",
+        "12.1": "2",
+        "12.2": "6201",
+        "12.3": "58",
+        "16-days": "22",
+        "16-statutory": "8",
+        "16-agreed": "4",
+        "16.1": "20",
+        "16.5": "2",
+        "16.7": "80",
+        "21": "1488.19",
+        "22-insurer": "10.92",
+        "22-insured": "8.38",
+        "22.1-insurer": "4.8",
+        "22.1-insured": "3.2",
+        "22.2": "0.4",
+        "26-insurer": "2.8",
+        "26-insured": "2.2",
+        "27": "25.03",
+        "28": "8",
+        "29": "1488.19",
+        "31": "1488.19",
+        "31a": "128.11",
+        "34": "1153.01"
+      }
+    },
+    {
+      "ref": "payment-1",
+      "fields": {
+        "2": "06",
+        "3": "2026",
+        "4": "000000000",
+        "5": "0000000002",
+        "5.1": "2",
+        "6": "Друга",
+        "7": "П",
+        "12": "14",
+        "16-days": "5",
+        "16-statutory": "0",
+        "16-agreed": "0",
+        "16.1": "5",
+        "21": "750.00",
+        "22-insurer": "8.22",
+        "22-insured": "6.58",
+        "22.1-insurer": "4.8",
+        "22.1-insured": "3.2",
+        "26-insurer": "2.8",
+        "26-insured": "2.2"
+      }
+    }
+  ],
+  "declaration6": [
+    {
+      "paymentKind": "4",
+      "period": "2026-06",
+      "amounts": {
+        "10": "111.00",
+        "12": "37.50",
+        "14": "60.00"
+      },
+      "date": "2026-07-31",
+      "correction": null,
+      "accepted": null
+    },
+    {
+      "paymentKind": "5",
+      "period": "2026-06",
+      "amounts": {
+        "10": "293.17",
+        "12": "74.41",
+        "14": "121.05"
+      },
+      "date": "2026-07-31",
+      "correction": null,
+      "accepted": null
+    },
+    {
+      "paymentKind": "8",
+      "period": "2026-07",
+      "amounts": {
+        "16": "90.00"
+      },
+      "date": "2026-07-31",
+      "correction": null,
+      "accepted": null
+    }
+  ],
+  "accounts": [
+    {
+      "account": "SOCIAL",
+      "amount": "404.17"
+    },
+    {
+      "account": "PENSION_FUNDS",
+      "amount": "111.91"
+    },
+    {
+      "account": "HEALTH",
+      "amount": "181.05"
+    },
+    {
+      "account": "TAX",
+      "amount": "90.00"
+    }
+  ],
+  "fileAvailable": false,
+  "fileNote": {
+    "bg": "Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Данните са за проверка и за въвеждане в софтуера на НАП.",
+    "en": "No file for the tax authority is made: the specification of its format is not available to the product. The data is for checking and for entry in the software of the tax authority."
+  },
+  "findings": [
+    {
+      "code": "D1-01",
+      "severity": "BLOCKS_FILING",
+      "ref": "contract-1",
+      "field": "5.1",
+      "column": null,
+      "text": {
+        "bg": "Задължително поле е празно, идентификатор е невалиден или стойност има грешен вид.",
+        "en": "A required field is empty, an identifier is not valid, or a value has the wrong shape."
+      },
+      "legalRef": "Н-13, приложение № 1"
+    }
+  ],
+  "verify": [
+    {
+      "key": "tax_rounding",
+      "text": {
+        "bg": "За месечния данък не е намерено правило за закръгляне; приема се закръгляне до цент.",
+        "en": "No rounding rule was found for the monthly tax; rounding to the cent is assumed."
+      }
+    },
+    {
+      "key": "minimum_wage_source",
+      "text": {
+        "bg": "Минималната заплата и часовата ставка са от вторичен източник.",
+        "en": "The minimum wage and the hourly rate come from a secondary source."
+      }
+    },
+    {
+      "key": "health_proration",
+      "text": {
+        "bg": "Законът не казва как се дели здравната вноска за част от месеца; използват се работните дни.",
+        "en": "The act does not say how to divide the health contribution for a part of a month; working days are used."
+      }
+    },
+    {
+      "key": "insured_kind_order",
+      "text": {
+        "bg": "Кой код за вид осигурен се избира, когато подхождат няколко, не е уредено изрично.",
+        "en": "Which kind of insured to choose when several fit is not stated in the ordinance."
+      }
+    },
+    {
+      "key": "person_activity_codes",
+      "text": {
+        "bg": "За поле 12.2 наредбата още сочи КИД 2008, а таблиците са по КИД-2025.",
+        "en": "For field 12.2 the ordinance still names КИД 2008, while the tables use КИД-2025."
+      }
+    }
+  ],
+  "notChecked": [
+    {
+      "key": "benefit",
+      "text": {
+        "bg": "Обезщетенията от НОИ не се изчисляват: НОИ ги плаща направо на лицето.",
+        "en": "Benefits of the social security institute are not computed: it pays the person directly."
+      }
+    },
+    {
+      "key": "other_pay_minimums",
+      "text": {
+        "bg": "Минималните доплащания за нощен, извънреден и празничен труд не се проверяват.",
+        "en": "The minimum supplements for night, overtime and holiday work are not checked."
+      }
+    },
+    {
+      "key": "past_pay",
+      "text": {
+        "bg": "Възнаграждение за минали месеци не се разпределя по месеци.",
+        "en": "Pay for past months is not spread over those months."
+      }
+    },
+    {
+      "key": "several_civil_contracts",
+      "text": {
+        "bg": "Няколко граждански договора на едно лице в месеца не се събират при сравнението с минималната заплата.",
+        "en": "Several civil contracts of one person in a month are not added up when compared with the minimum wage."
+      }
+    }
+  ]
+}

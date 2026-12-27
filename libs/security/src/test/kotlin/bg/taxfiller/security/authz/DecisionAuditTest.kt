@@ -148,6 +148,7 @@ class DecisionAuditTest {
                 "invoice.read",
                 "aml.read",
                 "accounting.read",
+                "accounting.payroll.read",
                 "mail.read",
                 "report.read",
                 "portal.read",

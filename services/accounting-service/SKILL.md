@@ -1,6 +1,6 @@
 ---
 name: svc-accounting-service
-description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT months, accounting profiles or their events.
+description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents; and payroll (TX12) — people of client employers, contracts with dated terms, absences, civil payments, payroll months, payslips, declarations 1 and 6 as data, corrections, sealed personal data. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT or payroll months, people, accounting profiles or their events.
 ---
 
 # accounting-service
@@ -12,14 +12,16 @@ description: Contract and rules for accounting-service, the bookkeeping data a f
 Contract: [openapi/accounting.yaml](../../contracts/openapi/accounting.yaml) (the spec; `ServedContractTest` compares what
 springdoc sees with it). Events: `accounting.*` in [asyncapi/events.yaml](../../contracts/asyncapi/events.yaml). Tax law:
 [vat-and-ledgers](../../skills/tax-law/bg/vat-and-ledgers/SKILL.md),
+[payroll-and-insurance](../../skills/tax-law/bg/payroll-and-insurance/SKILL.md),
 [corporate-tax-and-accounts](../../skills/tax-law/bg/corporate-tax-and-accounts/SKILL.md).
 
 ## Why it exists, and what it must never do
 
 It owns the bookkeeping data an accounting firm keeps for its client companies; no other service has it. It **never
-computes tax**: rates, columns, formulas, file formats and checks come from tax-engine's rule pack through the port
-`VatEngine`. No column number, rate, threshold or deadline may appear in this service's code. The only arithmetic is the
-plain sum of a ledger's columns for the month view.
+computes tax**: rates, columns, formulas, file formats and checks come from tax-engine's rule pack through the ports
+`VatEngine` and `PayrollEngine`. No column number, rate, minimum, threshold or deadline may appear in this service's code.
+The only arithmetic is the plain sum of a ledger's columns and of the payslips' amounts, counting days by the pack's
+calendar, and the average basic pay of a month with a raise in it (see Payroll).
 
 **Which fact wins.** The dated `vatRegistrations` of the profile win wherever VAT is computed or filed. practice-service's
 `vatRegistered` is a simple flag for lists; it is not read here and nothing keeps the two in step.
@@ -66,8 +68,71 @@ reception and portal contacts nothing. Settings need `firm.manage`, an erasure `
   known only to document-service. An export reads the list endpoints with `client` and the snapshots' files.
 - **Flag** `firm.accounting` (default off, targeting key = firm id): off, every `/v1` route is 404.
 
+## Payroll
+
+Behind `firm.payroll` as well (off: `/v1/payroll/**` is 404 and `record-kinds` does not name its types).
+
+| Record (`type`)                                                                             | Statuses                                                                | Write permission                                                                            |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Person (`payroll_person`)                                                                   | active, archived                                                        | `accounting.payroll.write`                                                                  |
+| Contract, absence, payment (`payroll_contract`, `payroll_absence`, `payroll_civil_payment`) | recorded                                                                | `accounting.payroll.write`                                                                  |
+| Payroll month (`payroll_run`)                                                               | those of the VAT month, by the same machine and second person (`month`) | `accounting.payroll.write`; approve, close, file and reopen also `accounting.payroll.close` |
+
+**Permissions.** `accounting.payroll.read`, `.write`, `.close`: partner and accountant only. Salaries, ill health and
+personal numbers are more sensitive than ledgers, so an assistant or a read-only member who has `accounting.read` sees
+none of it. The accountant keeps `close`, because the second-person rule needs two people who may approve.
+
+### Personal data
+
+| What                                                                   | Why                                           | How it is stored                  | Who sees it                                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| Names, birth group (before 1960 or later)                              | payslip and declaration 1; which pension fund | plain, row level security by firm | payroll roles                                                             |
+| Personal number and its kind                                           | declaration 1, field 5                        | sealed                            | nobody in full: absent from lists, else the last four digits              |
+| Reduced capacity (yes or no), pensioner, pension by choice, notes      | tax relief; insurance of civil contracts      | sealed                            | payroll roles, one person at a time                                       |
+| Kind of an absence, its daily pay                                      | pay and insurance of the month                | sealed                            | payroll roles                                                             |
+| Contract terms, amounts of civil payments                              | the month is computed from them               | plain, row level security by firm | payroll roles                                                             |
+| Bonuses and deductions of a month, payslips, declarations, every close | what was computed, approved and filed         | sealed                            | payroll roles; a payslip and the declarations are read with an audit line |
+| Totals of a month for the company                                      | list and view                                 | plain, row level security by firm | payroll roles                                                             |
+
+- **Never stored:** a diagnosis, the number or reason of a sick note, the kind of a disability, a date of birth, an
+  address, a bank account. There is no field for them; do not add one.
+- **How long:** 50 years from the end of the year `[verify]` (`ACCOUNTING_PAYROLL_RETENTION_YEARS`), then an erasure by hand.
+- **Sealed** means AES-256-GCM with a key id in `sealed_content` (one row per record, bound to firm, type and id);
+  `KeyRotationConfig` moves old values to the active key (runbook 5.2). `toString` of a person says nothing.
+- **Audit.** Every read is a decision record; reading one payslip also names the person it is about (`payroll_person`).
+
+### Rules
+
+- **Terms by date.** A contract holds `terms`, each valid from a day until the next; an amendment is a merge patch over the
+  terms of the day before. A month uses the terms valid in it. A **raise inside a month** is sent as the average basic pay by
+  days worked, rounded to cents, so it may differ by a cent from two parts rounded apart; the payslip keeps the parts. Any
+  other term that changes inside a month (hours, kind of insurance, floor row) stops the month with `terms_changed_mid_month`:
+  end the contract and enter a second one `[verify]`.
+- **Order of one person's grounds:** main contract, other contracts, civil payments. What one used of the insurable cap goes to
+  the next as `earlierInsurable`; what a person entered as `insurableElsewhere` comes first.
+- **Absences** are counted in working days of the pack's calendar and never overlap inside a contract. The days of a sick
+  note the employer pays and those the state pays are two absences, entered by a person; so is `unpaidDaysBefore`.
+- **Seniority** counts full years on the first day of the month `[verify]`.
+- **Compute** (`open`, `If-Match`) reads everything, asks tax-engine outside a transaction and stores the whole result only if
+  the stamp (ids and versions of all it was made from) is still the same. `check` computes again; `approve` and `close` need the
+  same stamp (409 `entries_changed`) and never ask tax-engine. A close keeps the approved result as revision n.
+- **Late changes.** A contract, an absence or a payment that would say something else of a month that is not `open` is refused
+  (409 `payroll_month_locked`, `months`): reopen the month first. Edits of a person are allowed and show as `stale`.
+- **Correction, not overwrite.** A filed month that is reopened keeps every close. The next result is compared with the close
+  that was filed: rows to correct (`К`), to delete (`З`) and new ones, and the difference per account. Which column of
+  declaration 6 takes the difference, and whether the term has passed, is a person's decision.
+- **No file.** tax-engine makes none for declarations 1 and 6 (`fileAvailable: false` and its note are passed on as they are).
+  Never call a payroll month "sent": `filed` is a person's statement with the number they got.
+- **Order of months.** `previous_month_open` only warns. The gross of the last close of the month before goes along, for the
+  engine's check of a large change.
+- **Limits.** One call to tax-engine per ground, one after the other; at most 1000 grounds a month (`too_many_people`).
+- **Event** `accounting.payroll_run.status_changed.v1`: ids, month and status; never a person, a count or an amount.
+- **Erasure.** The same endpoint: after 10 years the books go, after 50 payroll and the profile (`payroll` in the answer).
+- **Export** reads the lists with `client`, then each person, the payslips and declarations. It holds masked identifiers: there is
+  no endpoint that gives a personal number back.
+
 ## Next
 
-Payroll records (TX12) go into `payroll`, company tax papers (TX13) into `corporate`, inside every layer, with their own
-migrations and port to tax-engine. Lists of a pack's columns, document types and grounds are not served here: the BFF reads
-`GET /v1/{country}/{year}/vat/layout` of tax-engine.
+Company tax papers (TX13) go into `corporate`, inside every layer, with their own migration and port to
+tax-engine. Lists of a pack's columns, document types and grounds are not served here: the BFF reads
+`GET /v1/{country}/{year}/vat/layout` and `payroll/layout` of tax-engine.

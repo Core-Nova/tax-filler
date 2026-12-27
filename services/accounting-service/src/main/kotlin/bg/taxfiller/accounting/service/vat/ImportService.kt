@@ -17,6 +17,7 @@ import bg.taxfiller.accounting.model.vat.VatPeriod
 import bg.taxfiller.accounting.repository.vat.ImportStore
 import bg.taxfiller.accounting.repository.vat.LedgerStore
 import bg.taxfiller.accounting.service.RecordSupport
+import bg.taxfiller.accounting.service.month.sha256
 import bg.taxfiller.records.DuplicateRecordException
 import java.util.UUID
 
@@ -43,7 +44,7 @@ class ImportService(
         if (files.isEmpty() || names.size != names.toSet().size) throw ValidationFailedException("files", "invalid")
         if (files.sumOf { it.contentBase64.length } > MAX_CHARS) throw ValidationFailedException("files", "too_long")
         val checksum =
-            Checksums.sha256(
+            sha256(
                 files
                     .sortedBy {
                         it.name.uppercase()

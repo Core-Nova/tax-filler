@@ -10,11 +10,13 @@ import org.junit.jupiter.api.Test
 /** `GET /v1/record-kinds` serves each kind's lifecycle as the code enforces it. */
 class RecordKindsTest : AccountingTestBase() {
     @Test
-    fun `any member reads the statuses and moves of the three kinds`() {
+    fun `any member reads the statuses and moves of the record kinds`() {
         val answer = get("record-kinds", member(newFirm(), "read-only"))
         answer.status shouldBe 200
         val kinds = answer.body!!["kinds"]
-        kinds.map { it["type"].asText() } shouldContainExactly listOf("accounting_profile", "vat_period", "vat_entry")
+        kinds.map { it["type"].asText() } shouldContainExactly
+            listOf("accounting_profile", "vat_period", "vat_entry", "payroll_person", "payroll_contract", "payroll_absence") +
+            listOf("payroll_civil_payment", "payroll_run")
         val period = kinds.first { it["type"].asText() == "vat_period" }
         period["initialStatus"].asText() shouldBe "open"
         period["transitions"].map { it["key"].asText() } shouldContainExactly
@@ -24,7 +26,7 @@ class RecordKindsTest : AccountingTestBase() {
 
     @Test
     fun `every status is reached from the initial one`() {
-        RecordKindCatalogue().lifecycles().forEach { life ->
+        RecordKindCatalogue().lifecycles(payroll = true).forEach { life ->
             val seen = mutableSetOf(life.initialStatus)
             do {
                 val grew = seen.addAll(life.transitions.filter { move -> move.from.any { it in seen } }.map { it.to })

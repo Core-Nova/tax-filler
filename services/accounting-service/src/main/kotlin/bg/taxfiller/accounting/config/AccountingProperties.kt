@@ -5,10 +5,11 @@ import java.time.Duration
 
 private const val DEFAULT_TIMEOUT_SECONDS = 10L
 private const val DEFAULT_RETENTION_YEARS = 10L
+private const val DEFAULT_PAYROLL_RETENTION_YEARS = 50L
 
 /**
  * `taxfiller.accounting`: NATS, the consumers, the outbox relay, the flags this environment switches on, the country
- * whose rule pack is asked, the services that are asked, and the retention of the books.
+ * whose rule pack is asked, the services that are asked, the field keys, and the retention of the books and payroll.
  */
 @ConfigurationProperties("taxfiller.accounting")
 data class AccountingProperties(
@@ -23,12 +24,26 @@ data class AccountingProperties(
     /** The connect and read timeout of one call to them. */
     val callTimeout: Duration = Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS),
     val retention: Retention = Retention(),
+    val crypto: Crypto = Crypto(),
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),
 ) {
-    /** `[verify]`: how many years after their last year the books are kept (accounting registers, ЗСч чл. 12). */
+    /**
+     * `[verify]`: how many years after their last year the books are kept (accounting registers, ЗСч чл. 12), and
+     * payroll with the people it is about (payroll sheets, the same article).
+     */
     data class Retention(
         val years: Long = DEFAULT_RETENTION_YEARS,
+        val payrollYears: Long = DEFAULT_PAYROLL_RETENTION_YEARS,
+    )
+
+    /** The keys that seal the personal data of payroll, and the job that moves sealed rows to the active one. */
+    data class Crypto(
+        val fieldKeys: String = "",
+        val activeKey: String = "",
+        val resealEnabled: Boolean = true,
+        val resealIntervalMs: Long = 300_000,
+        val resealBatch: Int = 200,
     )
 
     /** The relay that publishes the outbox (the access decision records) to NATS. */

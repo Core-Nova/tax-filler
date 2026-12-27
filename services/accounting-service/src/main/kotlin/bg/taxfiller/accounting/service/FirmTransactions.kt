@@ -24,7 +24,7 @@ class FirmTransactions(
 
     /**
      * A transaction with no firm bound: row-level security shows it nothing, except what a policy opens on purpose
-     * (none today). Bind the firm with [inFirm] before touching records.
+     * (the re-seal job over `sealed_content`). Bind the firm with [inFirm] before touching records.
      */
     @Suppress("UNCHECKED_CAST")
     fun <T> withoutFirm(work: () -> T): T = tx.execute { work() } as T

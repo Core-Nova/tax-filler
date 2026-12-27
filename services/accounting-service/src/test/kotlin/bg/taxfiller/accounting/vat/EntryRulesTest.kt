@@ -70,7 +70,7 @@ class EntryRulesTest {
 
     @Test
     fun `only a close or a filing leaves a month closed, and nothing leaves it but a reopening`() {
-        val month = RecordKindCatalogue().lifecycles().first { it.type == RecordTypes.VAT_PERIOD }
+        val month = RecordKindCatalogue().lifecycles(payroll = false).first { it.type == RecordTypes.VAT_PERIOD }
         val closed = setOf("closed", "filed")
         month.transitions.filter { move -> move.from.any { it in closed } && move.to !in closed }.map { it.key } shouldBe listOf("reopen")
     }

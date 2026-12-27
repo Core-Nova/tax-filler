@@ -48,6 +48,9 @@ object AccountingPermissions {
     const val READ = "accounting.read"
     const val WRITE = "accounting.write"
     const val CLOSE = "accounting.close"
+    const val PAYROLL_READ = "accounting.payroll.read"
+    const val PAYROLL_WRITE = "accounting.payroll.write"
+    const val PAYROLL_CLOSE = "accounting.payroll.close"
     const val CLIENT_OFFBOARD = "client.offboard"
     const val CLIENT_RESTRICTED_READ = "client.restricted.read"
 }
@@ -57,6 +60,11 @@ object RecordTypes {
     const val PROFILE = "accounting_profile"
     const val VAT_PERIOD = "vat_period"
     const val VAT_ENTRY = "vat_entry"
+    const val PAYROLL_PERSON = "payroll_person"
+    const val PAYROLL_CONTRACT = "payroll_contract"
+    const val PAYROLL_ABSENCE = "payroll_absence"
+    const val PAYROLL_CIVIL_PAYMENT = "payroll_civil_payment"
+    const val PAYROLL_RUN = "payroll_run"
 }
 
 /** One stored record of a client entity: [data] is the type's own fields. */

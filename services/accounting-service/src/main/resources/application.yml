@@ -48,6 +48,17 @@ taxfiller:
     retention:
       # [verify] years the books are kept after their last year (accounting registers, ЗСч чл. 12)
       years: ${ACCOUNTING_RETENTION_YEARS:10}
+      # [verify] payroll sheets and the people they are about are kept much longer
+      payroll-years: ${ACCOUNTING_PAYROLL_RETENTION_YEARS:50}
+    crypto:
+      # Seals the personal data of payroll (TX12). ACCOUNTING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each);
+      # empty = development key, refused behind https
+      field-keys: ${ACCOUNTING_FIELD_KEYS:}
+      active-key: ${ACCOUNTING_FIELD_KEY_ACTIVE:}
+      # P07: moves sealed values to the active key, a batch per tick; reports rows per key id
+      reseal-enabled: ${ACCOUNTING_RESEAL_ENABLED:true}
+      reseal-interval-ms: ${ACCOUNTING_RESEAL_INTERVAL_MS:300000}
+      reseal-batch: ${ACCOUNTING_RESEAL_BATCH:200}
     outbox:
       # publishes the accounting events and the audit.decision.v1 records of access decisions; tests switch it off
       relay-enabled: ${ACCOUNTING_OUTBOX_RELAY_ENABLED:true}

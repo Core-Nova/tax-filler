@@ -233,6 +233,15 @@ enum class Permission(
     /** Approve, close, file and reopen a VAT month */
     ACCOUNTING_CLOSE("accounting.close", Audience.FIRM, false),
 
+    /** Read clients' employees, contracts, absences and payroll months */
+    ACCOUNTING_PAYROLL_READ("accounting.payroll.read", Audience.FIRM, false),
+
+    /** Edit employees, contracts and absences and compute a payroll month */
+    ACCOUNTING_PAYROLL_WRITE("accounting.payroll.write", Audience.FIRM, false),
+
+    /** Approve, close, file and reopen a payroll month */
+    ACCOUNTING_PAYROLL_CLOSE("accounting.payroll.close", Audience.FIRM, false),
+
     /** Read shared mailboxes, threads and client messages */
     MAIL_READ("mail.read", Audience.FIRM, false),
 
@@ -401,6 +410,9 @@ object FirmRoleBundles {
                     Permission.ACCOUNTING_READ,
                     Permission.ACCOUNTING_WRITE,
                     Permission.ACCOUNTING_CLOSE,
+                    Permission.ACCOUNTING_PAYROLL_READ,
+                    Permission.ACCOUNTING_PAYROLL_WRITE,
+                    Permission.ACCOUNTING_PAYROLL_CLOSE,
                     Permission.MAIL_READ,
                     Permission.MAIL_SEND,
                     Permission.TRIAGE_MANAGE,
@@ -434,6 +446,9 @@ object FirmRoleBundles {
                     Permission.ACCOUNTING_READ,
                     Permission.ACCOUNTING_WRITE,
                     Permission.ACCOUNTING_CLOSE,
+                    Permission.ACCOUNTING_PAYROLL_READ,
+                    Permission.ACCOUNTING_PAYROLL_WRITE,
+                    Permission.ACCOUNTING_PAYROLL_CLOSE,
                     Permission.MAIL_READ,
                     Permission.MAIL_SEND,
                     Permission.TRIAGE_MANAGE,

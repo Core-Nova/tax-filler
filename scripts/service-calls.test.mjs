@@ -168,12 +168,12 @@ function serviceSources() {
     .flatMap(kotlinFiles);
 }
 
-/** Kotlin files of the services under a `client` package that make HTTP calls. */
+/** Kotlin files of the services under a `client` package that make HTTP calls (one that only names a client's exceptions does not). */
 function httpClients() {
   return serviceSources().filter(
     (rel) =>
       rel.includes('/client/') &&
-      /RestClient|HttpClient|HttpRequest|import bg\.taxfiller\.contracts\./.test(read(rel)),
+      /\bRestClient\b|\bHttpClient\b|HttpRequest|import bg\.taxfiller\.contracts\./.test(read(rel)),
   );
 }
 

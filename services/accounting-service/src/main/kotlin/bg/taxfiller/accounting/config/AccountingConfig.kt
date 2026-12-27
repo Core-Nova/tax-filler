@@ -7,8 +7,10 @@ import bg.taxfiller.accounting.mapper.TypedPatch
 import bg.taxfiller.accounting.mapper.profile.ProfileDtoMapper
 import bg.taxfiller.accounting.model.ActiveFirmSource
 import bg.taxfiller.accounting.model.EntityDirectory
+import bg.taxfiller.accounting.model.RecordTypes
 import bg.taxfiller.accounting.model.profile.ProfileData
 import bg.taxfiller.accounting.repository.ClientStatusStore
+import bg.taxfiller.accounting.repository.EntityRecordStore
 import bg.taxfiller.accounting.repository.JdbcClientStatusRepository
 import bg.taxfiller.accounting.repository.JdbcErasureRepository
 import bg.taxfiller.accounting.repository.JdbcMemberRepository
@@ -17,6 +19,7 @@ import bg.taxfiller.accounting.repository.profile.JdbcProfileRepository
 import bg.taxfiller.accounting.repository.profile.ProfileStore
 import bg.taxfiller.accounting.repository.vat.EntryStore
 import bg.taxfiller.accounting.repository.vat.PeriodStore
+import bg.taxfiller.accounting.service.ClientLookup
 import bg.taxfiller.accounting.service.FirmTransactions
 import bg.taxfiller.accounting.service.IdempotentCreates
 import bg.taxfiller.accounting.service.RecordAccessService
@@ -26,6 +29,7 @@ import bg.taxfiller.accounting.service.SettingService
 import bg.taxfiller.accounting.service.profile.ErasureService
 import bg.taxfiller.accounting.service.profile.ErasureSources
 import bg.taxfiller.accounting.service.profile.ProfileService
+import bg.taxfiller.accounting.service.profile.RetentionYears
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
@@ -60,13 +64,30 @@ class AccountingConfig {
     fun recordKindCatalogue(): RecordKindCatalogue = RecordKindCatalogue()
 
     @Bean
+    @Suppress("LongParameterList") // wiring only
     fun recordAccessService(
         profiles: ProfileStore,
         periods: PeriodStore,
         entries: EntryStore,
+        payroll: PayrollTablesOf,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
-    ): ResourceOwnerLoader = RecordAccessService(profiles, periods, entries, transactions, activeFirm)
+    ): ResourceOwnerLoader = RecordAccessService(books(profiles, periods, entries) + tables(payroll), transactions, activeFirm)
+
+    private fun books(
+        profiles: ProfileStore,
+        periods: PeriodStore,
+        entries: EntryStore,
+    ): Map<String, ClientLookup> =
+        mapOf(
+            RecordTypes.PROFILE to lookup(profiles),
+            RecordTypes.VAT_PERIOD to lookup(periods),
+            RecordTypes.VAT_ENTRY to ClientLookup { firm, id -> entries.find(firm, id)?.clientId },
+        )
+
+    private fun tables(payroll: PayrollTablesOf) = payroll.byType().mapValues { lookup(it.value) }
+
+    private fun lookup(store: EntityRecordStore) = ClientLookup { firm, id -> store.find(firm, id)?.clientId }
 
     @Bean
     @Suppress("LongParameterList") // wiring only
@@ -90,5 +111,10 @@ class AccountingConfig {
         events: AccountingEventRecorder,
         props: AccountingProperties,
     ): ErasureService =
-        ErasureService(ErasureSources(profiles, statuses, JdbcErasureRepository(jdbc)), support, events, props.retention.years)
+        ErasureService(
+            ErasureSources(profiles, statuses, JdbcErasureRepository(jdbc)),
+            support,
+            events,
+            RetentionYears(props.retention.years, props.retention.payrollYears),
+        )
 }

@@ -23,6 +23,9 @@ fun interface FeatureFlags {
     companion object {
         /** The flag the whole service sits behind; off, every `/v1` route answers 404. */
         const val ACCOUNTING = "firm.accounting"
+
+        /** Payroll (`/v1/payroll`); needs [ACCOUNTING]. */
+        const val PAYROLL = "firm.payroll"
     }
 }
 
@@ -52,6 +55,9 @@ interface AccountingMetrics {
 
     /** A VAT month moved to [status]. */
     fun periodMoved(status: String)
+
+    /** A payroll month moved to [status]. */
+    fun payrollMoved(status: String)
 
     /** One call to tax-engine: [operation] and how it ended (`ok`, `blocked`, `refused`, `unavailable`). */
     fun engineCall(

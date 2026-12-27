@@ -86,13 +86,19 @@ abstract class JdbcEntityRecordRepository(
     override fun list(
         viewer: Viewer,
         query: ListQuery,
+    ): Slice<EntityRecordRow> = page(query, Filter(viewer))
+
+    /** One page of the records [filter] and the filters every list has let through. */
+    protected fun page(
+        query: ListQuery,
+        filter: Filter,
     ): Slice<EntityRecordRow> {
-        val filter = Filter(viewer).common(query).add("t.status = :status", "status", query.status)
+        val all = filter.common(query).add("t.status = :status", "status", query.status)
         val offset = Cursors.offset(query.cursor)
         val rows =
             jdbc
-                .sql("select t.* from $table t where ${filter.where} order by $order limit :size offset :offset")
-                .params(filter.params + mapOf("size" to query.limit + 1, "offset" to offset))
+                .sql("select t.* from $table t where ${all.where} order by $order limit :size offset :offset")
+                .params(all.params + mapOf("size" to query.limit + 1, "offset" to offset))
                 .query(::row)
                 .list()
         return Slice.byOffset(rows, query.limit, offset)

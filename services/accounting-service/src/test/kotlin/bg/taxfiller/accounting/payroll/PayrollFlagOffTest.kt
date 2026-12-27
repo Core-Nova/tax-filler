@@ -1,0 +1,53 @@
+package bg.taxfiller.accounting.payroll
+
+import bg.taxfiller.accounting.CONSUMERS_OFF
+import bg.taxfiller.accounting.PAYROLL_OFF
+import bg.taxfiller.accounting.RELAY_OFF
+import bg.taxfiller.accounting.RESEAL_OFF
+import bg.taxfiller.accounting.TestBeans
+import bg.taxfiller.accounting.databaseProperties
+import bg.taxfiller.accounting.someone
+import bg.taxfiller.security.TestTokens
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+
+/** `firm.accounting` on and `firm.payroll` off: VAT works as before and nothing says that payroll exists. */
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, RESEAL_OFF, PAYROLL_OFF])
+@AutoConfigureMockMvc
+@Import(TestBeans::class)
+class PayrollFlagOffTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
+    }
+
+    @Autowired lateinit var mvc: MockMvc
+
+    @Autowired lateinit var tokens: TestTokens
+
+    @Test
+    fun `payroll answers 404 beside a working VAT`() {
+        val bearer = "Bearer ${tokens.member(someone(), someone(), listOf("partner"))}"
+        listOf("people", "contracts", "absences", "civil-payments", "runs", "runs/${someone()}/view").forEach { path ->
+            mvc.get("/v1/payroll/$path") { header("Authorization", bearer) }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("not_found") }
+            }
+        }
+        mvc.post("/v1/payroll/runs") { header("Authorization", bearer) }.andExpect { status { isNotFound() } }
+        mvc.get("/v1/vat/periods") { header("Authorization", bearer) }.andExpect { status { isOk() } }
+        mvc.get("/v1/record-kinds") { header("Authorization", bearer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.kinds.length()") { value(3) }
+        }
+    }
+}

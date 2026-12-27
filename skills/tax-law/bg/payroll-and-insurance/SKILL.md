@@ -848,8 +848,9 @@ M is the month worked. The firm's own dates (F) are a proposal; statutory dates 
 
 1. Built (TX11, `payroll*.yaml` of BG/2026): rates by fund and payer, МОД and ТЗПБ tables, minimum wage and working calendar by date range.
    The 2027 pack is still to do. 2 January 2026 was a day off by decision of the Council of Ministers (КТ чл. 154, ал. 3) `[verify]`.
-2. Employer, person, contract, pay item, absence and payroll-run records, with versions and approval. The person's health data
-   (sick notes) needs the same protection as other health data in the product.
+2. Built (TX12, accounting-service, `firm.payroll`): person, contract with dated terms, civil payment, absence and payroll-month
+   records with approval, closes and corrections. Personal numbers, health and pension facts, kinds of absence and payslips are
+   sealed; no diagnosis or sick note number is stored. Still by hand: which column of № 6 takes the difference of a correction.
 3. Built (TX11): the calculation of 1.5 and of civil contracts, with the official test vector as a test.
 4. Built (TX11): rows and checks for № 1 and № 6 as data. A file exporter only after the NRA specification is in the repository.
 5. ЕТЗ records with event deadlines: the present deadline rules know months, quarters and years, not "3 days after an event".

@@ -94,6 +94,7 @@ events:
   conversation.mention.created.v1: 1
   accounting.profile.changed.v1: 1
   accounting.vat_period.status_changed.v1: 1
+  accounting.payroll_run.status_changed.v1: 1
   compliance.aml.submitted.v1: 1
   compliance.aml.high_risk.v1: 1
   compliance.aml.approved.v1: 1

@@ -67,6 +67,12 @@ enum class LockReason(
 
     /** A closed or filed VAT month; reopening it needs a reason. */
     VAT_PERIOD_CLOSED("vat_period_closed"),
+
+    /** A payroll month that was checked: it changes again after `back_to_open` (accounting-service). */
+    PAYROLL_RUN_CHECKED("payroll_run_checked"),
+
+    /** A closed or filed payroll month; reopening it needs a reason. */
+    PAYROLL_RUN_CLOSED("payroll_run_closed"),
 }
 
 data class RecordLock(

@@ -1,9 +1,11 @@
 package bg.taxfiller.accounting.client
 
+import bg.taxfiller.accounting.config.timedRestClient
 import bg.taxfiller.accounting.metrics.MicrometerAccountingMetrics
 import bg.taxfiller.accounting.model.EngineRefusedException
 import bg.taxfiller.accounting.model.EngineUnavailableException
 import bg.taxfiller.accounting.model.ReturnBlockedException
+import bg.taxfiller.accounting.model.Severity
 import bg.taxfiller.accounting.model.vat.Declarant
 import bg.taxfiller.accounting.model.vat.EntryFields
 import bg.taxfiller.accounting.model.vat.Ledger
@@ -13,32 +15,38 @@ import bg.taxfiller.accounting.model.vat.PostingPartner
 import bg.taxfiller.accounting.model.vat.PostingRequest
 import bg.taxfiller.accounting.model.vat.Registrant
 import bg.taxfiller.accounting.model.vat.ReturnRequest
-import bg.taxfiller.accounting.model.vat.Severity
 import bg.taxfiller.accounting.model.vat.SourceFile
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
-import org.springframework.web.client.RestClient
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.LocalDate
 import java.time.YearMonth
 
 /** tax-engine over HTTP: what is asked in the contract's codes, answers as decimals, and refusals told from outages. */
 class HttpVatEngineTest {
     private val server = StubServer()
-    private val json = jacksonObjectMapper()
+    private val json =
+        Jackson2ObjectMapperBuilder
+            .json()
+            .featuresToDisable(
+                SerializationFeature.WRITE_DATES_AS_TIMESTAMPS,
+            ).build<ObjectMapper>()
     private val registry = SimpleMeterRegistry()
 
     @AfterEach
     fun stop() = server.stop()
 
     private fun engine(token: String? = "token-1"): HttpVatEngine {
-        val client = TaxEngineRestClient(RestClient.builder().baseUrl("http://127.0.0.1:${server.port}").build())
+        val client = TaxEngineRestClient(timedRestClient("http://127.0.0.1:${server.port}", Duration.ofSeconds(10), json))
         val operations = VatOperations(client, client, client, client)
         return HttpVatEngine(operations, { token }, "BG", json, MicrometerAccountingMetrics(registry))
     }

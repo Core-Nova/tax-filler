@@ -1,7 +1,10 @@
 package bg.taxfiller.accounting.controller
 
+import bg.taxfiller.accounting.model.FeatureFlags
 import bg.taxfiller.accounting.service.RecordKindCatalogue
 import bg.taxfiller.records.RecordKindsPage
+import bg.taxfiller.security.FirmClaims
+import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
 import org.springframework.web.bind.annotation.GetMapping
@@ -11,8 +14,12 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class RecordKindController(
     private val catalogue: RecordKindCatalogue,
+    private val flags: FeatureFlags,
 ) {
     @GetMapping("/record-kinds")
     @Requires("firm.read", resource = ResourceTypes.ACTIVE_FIRM)
-    fun kinds(): RecordKindsPage = RecordKindsPage(catalogue.lifecycles())
+    fun kinds(principal: Principal): RecordKindsPage {
+        val payroll = flags.enabled(FeatureFlags.PAYROLL, FirmClaims.firmClaim(principal), principal.wsRoles)
+        return RecordKindsPage(catalogue.lifecycles(payroll))
+    }
 }

@@ -3,6 +3,7 @@ package bg.taxfiller.accounting
 import bg.taxfiller.accounting.event.MemberEventsListener
 import bg.taxfiller.accounting.event.PracticeEventsListener
 import bg.taxfiller.messaging.ClientAccessChanged
+import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.MemberJoined
@@ -53,12 +54,12 @@ data class Answer(
 }
 
 /**
- * Shared set-up of the accounting-service tests: one application (consumers and relay off, `firm.accounting` on),
+ * Shared set-up of the accounting-service tests: one application (consumers and relay off, `firm.accounting` and `firm.payroll` on),
  * firm members with tokens from [TestTokens] and short helpers for the record calls. Client groups live in
  * practice-service, so a client here is a random id; a restricted one is announced through the practice event
  * listener. Synthetic data only: made-up names, random UUIDs and identifiers of zeros.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, ACCOUNTING_ON])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, RESEAL_OFF, ACCOUNTING_ON])
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
 abstract class AccountingTestBase {
@@ -86,8 +87,13 @@ abstract class AccountingTestBase {
 
     @Autowired lateinit var entities: FakeEntities
 
+    @Autowired lateinit var payrollEngine: FakePayrollEngine
+
     @BeforeEach
-    fun engineAnswers() = engine.reset()
+    fun engineAnswers() {
+        engine.reset()
+        payrollEngine.reset()
+    }
 
     protected fun newFirm(): String = someone()
 
@@ -188,11 +194,13 @@ abstract class AccountingTestBase {
         path: String,
         who: Member,
         body: Any,
+        ifMatch: String? = null,
     ): Answer =
         read(
             mvc
                 .post("/v1/$path") {
                     header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
                     contentType = MediaType.APPLICATION_JSON
                     content = json.writeValueAsString(body)
                 }.andReturn()
@@ -258,11 +266,13 @@ abstract class AccountingTestBase {
         path: String,
         who: Member,
         body: Any,
+        ifMatch: String? = null,
     ): Answer =
         read(
             mvc
                 .put("/v1/$path") {
                     header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
                     contentType = MediaType.APPLICATION_JSON
                     content = json.writeValueAsString(body)
                 }.andReturn()
@@ -287,6 +297,20 @@ abstract class AccountingTestBase {
             )
         practice.onClientAccessChanged(
             Event(PracticeEvents.CLIENT_ACCESS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
+        )
+    }
+
+    /** practice-service announces that [client] moved to status [to] at [at]. */
+    protected fun clientStatus(
+        firm: String,
+        client: String,
+        to: String,
+        at: String,
+    ) {
+        val event =
+            ClientStatusChanged(UUID.randomUUID(), Instant.parse(at), UUID.fromString(firm), null, UUID.fromString(client), "client", to)
+        practice.onClientStatusChanged(
+            Event(PracticeEvents.CLIENT_STATUS_CHANGED, json.writeValueAsBytes(event), event.eventId.toString(), 1),
         )
     }
 
@@ -347,6 +371,12 @@ abstract class AccountingTestBase {
             work()
         } as T
     }
+
+    /** The rows of [table] a query sees with [firm] bound (null: none). */
+    protected fun count(
+        table: String,
+        firm: String?,
+    ): Int = inFirm(firm) { jdbc.sql("select count(*) from $table").query(Int::class.java).single() }
 
     /** Outbox payloads of [subject] whose [field] is [value], oldest first. */
     protected fun outboxWhere(

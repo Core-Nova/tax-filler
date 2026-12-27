@@ -17,7 +17,7 @@ import java.util.Locale
  * The API accounting-service serves (springdoc, on the test classpath only) matches contracts/openapi/accounting.yaml.
  * List parameters are bound into one object per list, so springdoc is told to list its fields as query parameters.
  */
-@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, ACCOUNTING_ON, "springdoc.default-flat-param-object=true"])
+@SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, RESEAL_OFF, ACCOUNTING_ON, "springdoc.default-flat-param-object=true"])
 @Import(TestBeans::class)
 class ServedContractTest {
     companion object {

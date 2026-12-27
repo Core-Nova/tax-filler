@@ -46,6 +46,20 @@ keys:
   # [verify] years the books are kept after their last year (accounting registers)
   ACCOUNTING_RETENTION_YEARS:
     { property: taxfiller.accounting.retention.years, type: int, default: '10' }
+  # [verify] years payroll and the people it is about are kept after their last year (payroll sheets)
+  ACCOUNTING_PAYROLL_RETENTION_YEARS:
+    { property: taxfiller.accounting.retention.payroll-years, type: int, default: '50' }
+  # field encryption keys (id:key pairs) and the id of the key that seals new values; empty = a development key
+  ACCOUNTING_FIELD_KEYS:
+    { property: taxfiller.accounting.crypto.field-keys, type: string, default: '', secret: true }
+  ACCOUNTING_FIELD_KEY_ACTIVE:
+    { property: taxfiller.accounting.crypto.active-key, type: string, default: '' }
+  ACCOUNTING_RESEAL_ENABLED:
+    { property: taxfiller.accounting.crypto.reseal-enabled, type: boolean, default: 'true' }
+  ACCOUNTING_RESEAL_INTERVAL_MS:
+    { property: taxfiller.accounting.crypto.reseal-interval-ms, type: int, default: '300000' }
+  ACCOUNTING_RESEAL_BATCH:
+    { property: taxfiller.accounting.crypto.reseal-batch, type: int, default: '200' }
   ACCOUNTING_OUTBOX_RELAY_ENABLED:
     { property: taxfiller.accounting.outbox.relay-enabled, type: boolean, default: 'true' }
   ACCOUNTING_FLAGS_ENABLED:

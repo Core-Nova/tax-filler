@@ -4,8 +4,8 @@ import bg.taxfiller.accounting.AccountingTestBase
 import bg.taxfiller.accounting.Answer
 import bg.taxfiller.accounting.FakeVatEngine
 import bg.taxfiller.accounting.Member
+import bg.taxfiller.accounting.model.EngineNote
 import bg.taxfiller.accounting.model.EngineRefusedException
-import bg.taxfiller.accounting.model.vat.EngineNote
 import bg.taxfiller.accounting.model.vat.EntryFields
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.LedgerRow

@@ -1,11 +1,11 @@
 package bg.taxfiller.accounting.dto.vat
 
+import bg.taxfiller.accounting.model.MissingItem
+import bg.taxfiller.accounting.model.month.Filing
+import bg.taxfiller.accounting.model.month.Step
 import bg.taxfiller.accounting.model.vat.ComputedReturn
-import bg.taxfiller.accounting.model.vat.Filing
-import bg.taxfiller.accounting.model.vat.MissingItem
 import bg.taxfiller.accounting.model.vat.SnapshotFile
 import bg.taxfiller.accounting.model.vat.SourceFile
-import bg.taxfiller.accounting.model.vat.Step
 import bg.taxfiller.records.RecordEnvelope
 import com.fasterxml.jackson.annotation.JsonProperty
 import jakarta.validation.constraints.NotEmpty

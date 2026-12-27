@@ -34,7 +34,14 @@ export const PERMISSION_GROUPS: readonly { key: string; permissions: readonly Pe
   { key: 'aml', permissions: ['aml.read', 'aml.write', 'aml.approve'] },
   {
     key: 'accounting',
-    permissions: ['accounting.read', 'accounting.write', 'accounting.close'],
+    permissions: [
+      'accounting.read',
+      'accounting.write',
+      'accounting.close',
+      'accounting.payroll.read',
+      'accounting.payroll.write',
+      'accounting.payroll.close',
+    ],
   },
   { key: 'mail', permissions: ['mail.read', 'mail.send', 'triage.manage', 'comment.write'] },
   { key: 'automations', permissions: ['automation.manage'] },
@@ -92,7 +99,7 @@ export const GROUP_COPY: Record<string, Copy> = {
   time: { bg: 'Отчитане на време', en: 'Time' },
   invoices: { bg: 'Фактури', en: 'Invoices' },
   aml: { bg: 'Мерки срещу изпирането на пари', en: 'Anti-money laundering' },
-  accounting: { bg: 'Счетоводство и ДДС', en: 'Accounting and VAT' },
+  accounting: { bg: 'Счетоводство, ДДС и заплати', en: 'Accounting, VAT and payroll' },
   mail: { bg: 'Поща и съобщения', en: 'Mail and messages' },
   automations: { bg: 'Автоматизации', en: 'Automations' },
   reports: { bg: 'Справки', en: 'Reports' },
@@ -147,6 +154,18 @@ export const PERMISSION_COPY: Partial<Record<Permission, Copy>> = {
   'accounting.close': {
     bg: 'Одобрява, приключва и отваря отново месец по ДДС',
     en: 'Approve, close and reopen a VAT month',
+  },
+  'accounting.payroll.read': {
+    bg: 'Вижда служителите, заплатите и фишовете на клиентите',
+    en: "See clients' employees, salaries and payslips",
+  },
+  'accounting.payroll.write': {
+    bg: 'Въвежда служители, договори, отсъствия и данни за месеца',
+    en: 'Enter employees, contracts, absences and the data of a month',
+  },
+  'accounting.payroll.close': {
+    bg: 'Одобрява, приключва и отваря отново месец по заплати',
+    en: 'Approve, close and reopen a payroll month',
   },
   'mail.read': { bg: 'Чете общите пощи', en: 'Read shared inboxes' },
   'mail.send': { bg: 'Пише на клиенти от името на кантората', en: 'Write to clients for the firm' },

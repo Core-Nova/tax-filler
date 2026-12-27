@@ -13,6 +13,7 @@ import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.time.YearMonth
 import java.util.UUID
 
 /** What every endpoint reads from and writes to HTTP the same way: the caller, list queries and record envelopes. */
@@ -34,6 +35,10 @@ class RequestMapper(
         status: String?,
         known: Set<String>,
     ): String? = status?.also { if (it !in known) throw ValidationFailedException("status", "invalid") }
+
+    /** A month filter, `YYYY-MM`. */
+    fun month(text: String?): YearMonth? =
+        text?.let { runCatching { YearMonth.parse(it) }.getOrNull() ?: throw ValidationFailedException("month", "invalid") }
 
     fun limit(
         limit: Int?,
@@ -84,6 +89,11 @@ class RequestMapper(
                 RecordTypes.PROFILE to "accounting-profiles",
                 RecordTypes.VAT_PERIOD to "vat/periods",
                 RecordTypes.VAT_ENTRY to "vat/entries",
+                RecordTypes.PAYROLL_PERSON to "payroll/people",
+                RecordTypes.PAYROLL_CONTRACT to "payroll/contracts",
+                RecordTypes.PAYROLL_ABSENCE to "payroll/absences",
+                RecordTypes.PAYROLL_CIVIL_PAYMENT to "payroll/civil-payments",
+                RecordTypes.PAYROLL_RUN to "payroll/runs",
             )
     }
 }

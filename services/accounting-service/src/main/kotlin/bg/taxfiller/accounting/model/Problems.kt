@@ -2,6 +2,7 @@ package bg.taxfiller.accounting.model
 
 import bg.taxfiller.web.ProblemException
 import org.springframework.http.HttpStatus
+import java.time.YearMonth
 
 /** One refused field: its name and a stable code (`required`, `not_found`, `overlaps`, ...). Never its value. */
 data class FieldProblem(
@@ -45,8 +46,31 @@ class ReturnBlockedException(
         extensions = mapOf("findings" to codes.distinct().sorted()),
     )
 
-/** 409 `entries_changed`: somebody changed the ledgers while the return was being computed. */
-class EntriesChangedException : ProblemException(HttpStatus.CONFLICT, "entries_changed", "The ledgers changed meanwhile; try again")
+/** 422 `payroll_blocked`: tax-engine's rules refuse the payroll month; [codes] are the rules, never a person or an amount. */
+class PayrollBlockedException(
+    codes: List<String>,
+) : ProblemException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "payroll_blocked",
+        "The payroll month cannot be filed as it is",
+        extensions = mapOf("findings" to codes.distinct().sorted()),
+    )
+
+/** 409 `payroll_not_computed`: the payroll month has no result to show yet. */
+class PayrollNotComputedException : ProblemException(HttpStatus.CONFLICT, "payroll_not_computed", "Compute the payroll month first")
+
+/** 409 `payroll_month_locked`: the change touches [months] that are checked or closed; reopen them first. */
+class PayrollMonthLockedException(
+    months: List<YearMonth>,
+) : ProblemException(
+        HttpStatus.CONFLICT,
+        "payroll_month_locked",
+        "Reopen the payroll months this changes first",
+        extensions = mapOf("months" to months.distinct().sorted().map { it.toString() }),
+    )
+
+/** 409 `entries_changed`: somebody changed the ledgers (or the payroll records) while the month was being computed. */
+class EntriesChangedException : ProblemException(HttpStatus.CONFLICT, "entries_changed", "The records changed meanwhile; try again")
 
 /** 409 `duplicate_entry`: the same partner, type and number is in the ledger already; `acceptDuplicate` overrides. */
 class DuplicateEntryException : ProblemException(HttpStatus.CONFLICT, "duplicate_entry", "This document is in the ledger already")

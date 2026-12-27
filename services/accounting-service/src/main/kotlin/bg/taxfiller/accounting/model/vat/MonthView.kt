@@ -1,16 +1,10 @@
 package bg.taxfiller.accounting.model.vat
 
+import bg.taxfiller.accounting.model.MissingItem
 import bg.taxfiller.accounting.model.RecordView
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
-
-/** Something the month still needs: a stable [code], how many of it, and whether the month cannot be checked without it. */
-data class MissingItem(
-    val code: String,
-    val count: Int = 1,
-    val blocking: Boolean = true,
-)
 
 object MissingCodes {
     const val DRAFT_ENTRIES = "draft_entries"

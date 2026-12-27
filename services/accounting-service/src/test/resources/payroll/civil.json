@@ -1,0 +1,145 @@
+{
+  "period": "2026-06",
+  "currency": "EUR",
+  "packVersion": "2026.3.0",
+  "packChecksum": "c",
+  "result": {
+    "income": "1000.00",
+    "expensePercent": "25",
+    "expenses": "250.00",
+    "base": "750.00",
+    "insurance": "INSURED",
+    "insurable": "750.00",
+    "contributions": [
+      {
+        "kind": "SOCIAL",
+        "name": {
+          "bg": "Държавно обществено осигуряване (ДОО)",
+          "en": "State social insurance"
+        },
+        "base": "750.00",
+        "employerPercent": "8.22",
+        "employeePercent": "6.58",
+        "employer": "61.65",
+        "employee": "49.35",
+        "explanation": {
+          "bg": "Осигурителният доход по сбора от процентите за фондовете на ДОО, без трудова злополука.",
+          "en": "The insurable income times the sum of the rates of the state funds, without the accident fund."
+        },
+        "legalRef": "КСО чл. 6"
+      },
+      {
+        "kind": "UNIVERSAL",
+        "name": {
+          "bg": "Универсален пенсионен фонд (УПФ)",
+          "en": "Universal pension fund"
+        },
+        "base": "750.00",
+        "employerPercent": "2.8",
+        "employeePercent": "2.2",
+        "employer": "21.00",
+        "employee": "16.50",
+        "explanation": {
+          "bg": "Дължи се за родените след 31 декември 1959 г.",
+          "en": "Due for people born after 31 December 1959."
+        },
+        "legalRef": "КСО чл. 157"
+      },
+      {
+        "kind": "HEALTH",
+        "name": {
+          "bg": "Здравно осигуряване",
+          "en": "Health insurance"
+        },
+        "base": "750.00",
+        "employerPercent": "4.8",
+        "employeePercent": "3.2",
+        "employer": "36.00",
+        "employee": "24.00",
+        "explanation": {
+          "bg": "Осигурителният доход по процента за здравно осигуряване.",
+          "en": "The insurable income times the health insurance rate."
+        },
+        "legalRef": "ЗЗО чл. 40"
+      }
+    ],
+    "tax": {
+      "taxable": "750.00",
+      "contributions": "89.85",
+      "relief": "0.00",
+      "base": "660.15",
+      "percent": "10",
+      "amount": "66.02",
+      "withheld": "66.02",
+      "explanation": {
+        "bg": "Доходът минус нормативно признатите разходи и личните вноски, по 10 на сто.",
+        "en": "The income less the statutory expenses and the personal contributions, times 10 percent."
+      },
+      "legalRef": "ЗДДФЛ чл. 43"
+    },
+    "employeeContributions": "89.85",
+    "payerContributions": "118.65",
+    "paidOut": "844.13",
+    "payerCost": "1118.65"
+  },
+  "verify": [
+    {
+      "key": "tax_rounding",
+      "text": {
+        "bg": "За месечния данък не е намерено правило за закръгляне; приема се закръгляне до цент.",
+        "en": "No rounding rule was found for the monthly tax; rounding to the cent is assumed."
+      }
+    },
+    {
+      "key": "minimum_wage_source",
+      "text": {
+        "bg": "Минималната заплата и часовата ставка са от вторичен източник.",
+        "en": "The minimum wage and the hourly rate come from a secondary source."
+      }
+    },
+    {
+      "key": "insured_kind_order",
+      "text": {
+        "bg": "Кой код за вид осигурен се избира, когато подхождат няколко, не е уредено изрично.",
+        "en": "Which kind of insured to choose when several fit is not stated in the ordinance."
+      }
+    },
+    {
+      "key": "person_activity_codes",
+      "text": {
+        "bg": "За поле 12.2 наредбата още сочи КИД 2008, а таблиците са по КИД-2025.",
+        "en": "For field 12.2 the ordinance still names КИД 2008, while the tables use КИД-2025."
+      }
+    }
+  ],
+  "notChecked": [
+    {
+      "key": "benefit",
+      "text": {
+        "bg": "Обезщетенията от НОИ не се изчисляват: НОИ ги плаща направо на лицето.",
+        "en": "Benefits of the social security institute are not computed: it pays the person directly."
+      }
+    },
+    {
+      "key": "other_pay_minimums",
+      "text": {
+        "bg": "Минималните доплащания за нощен, извънреден и празничен труд не се проверяват.",
+        "en": "The minimum supplements for night, overtime and holiday work are not checked."
+      }
+    },
+    {
+      "key": "past_pay",
+      "text": {
+        "bg": "Възнаграждение за минали месеци не се разпределя по месеци.",
+        "en": "Pay for past months is not spread over those months."
+      }
+    },
+    {
+      "key": "several_civil_contracts",
+      "text": {
+        "bg": "Няколко граждански договора на едно лице в месеца не се събират при сравнението с минималната заплата.",
+        "en": "Several civil contracts of one person in a month are not added up when compared with the minimum wage."
+      }
+    }
+  ]
+}
