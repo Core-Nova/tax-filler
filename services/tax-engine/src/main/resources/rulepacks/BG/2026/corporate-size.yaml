@@ -13,6 +13,6 @@ audit:
   small: { assets: '2050000', netSales: '4100000', staff: 50, passes: 2 }
   publicBenefitKind: association
   publicBenefit: { assets: '510000', netSales: '1020000', financing: '510000', passes: 1 } # netSales: all income of the year
-  requiredText: { bg: 'Отчетът подлежи на задължителен одит. Изберете одитор до края на годината.', en: 'The statements need a compulsory audit. Choose the auditor before the end of the year.' }
+  requiredText: { bg: 'Отчетът подлежи на задължителен одит. Избери одитор до края на годината.', en: 'The statements need a compulsory audit. Choose the auditor before the end of the year.' }
   notRequiredText: { bg: 'По въведените данни отчетът не подлежи на задължителен одит.', en: 'By the data entered, the statements need no compulsory audit.' }
   legalRef: 'ЗСч чл. 37'

@@ -4,8 +4,12 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
-## Unreleased
+## 2026.5.1
 
+- Bulgarian texts only: every sentence for a person or an accountant says "ти", as the app does (apps/client/SKILL.md, "Copy"), and avoids
+  gendered forms. Before, the obligations, the advance tax and some findings said "Вие" beside screens that say "ти". Files:
+  `obligations.yaml`, `advance-tax.yaml`, `messages.yaml`, `corporate*.yaml`, `payroll-findings.yaml`, `vat-findings.yaml`,
+  `vat-postings.yaml`. No question, condition, number, date, form row or golden result changed.
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
 ## 2026.5.0

@@ -1,0 +1,71 @@
+# Company tax of the year (TX13): who is taxed, losses, donations, interest and the fixed lines of the working paper. Source:
+# skills/tax-law/bg/corporate-tax-and-accounts/SKILL.md. Rows and codes are those of part V of form 1010 for 2024 (ДВ бр. 16/2025):
+# the form for 2026 is not published, so a row number is a hint and the key of a line is what a program uses.
+schemaVersion: 1
+taxYear: 2026 # must be the year of the pack: a pack that extends this one has to bring its own files
+currency: EUR
+# entityKinds   the rate, the return and the rules of deadlines.yaml with its dates
+entityKinds:
+  - { kind: company, name: { bg: 'Търговско дружество', en: 'Company' }, taxPercent: '10', returnForm: '1010', deadlines: [annual_corporate_return, annual_corporate_tax_payment], legalRef: 'ЗКПО чл. 20' }
+  - { kind: sole_trader, name: { bg: 'Едноличен търговец', en: 'Sole trader' }, taxPercent: '15', returnForm: '2001', deadlines: [annual_return_sole_trader], legalRef: 'ЗДДФЛ чл. 26 и чл. 48, ал. 2' }
+  - { kind: association, name: { bg: 'Сдружение или фондация със стопанска дейност', en: 'Association or foundation with trade' }, taxPercent: '10', returnForm: '1010', deadlines: [annual_corporate_return, annual_corporate_tax_payment], legalRef: 'ЗКПО чл. 1, т. 2 и чл. 20' }
+  - { kind: civil_partnership, name: { bg: 'Гражданско дружество (ДЗЗД)', en: 'Civil partnership' }, taxPercent: '10', returnForm: '1010', deadlines: [annual_corporate_return, annual_corporate_tax_payment], legalRef: 'ЗКПО чл. 2, ал. 2 и чл. 20' }
+# losses        thisYear: deduction in this tax year. left: what is still open after it, by the rules from 2027 (§ 48, ДВ бр. 110/2026)
+losses:
+  thisYear: { years: 5, capPercent: '100', legalRef: 'ЗКПО чл. 70 до 74' }
+  left: { years: 10, capPercent: '70', legalRef: 'ЗИД на ЗКПО § 48, ДВ бр. 110/2026' }
+# donations     limits in percent of the accounting profit; without capPercent never recognised
+donations:
+  totalCapPercent: '65'
+  kinds:
+    - { kind: listed, name: { bg: 'Лица, изброени в чл. 31, ал. 1 от ЗКПО', en: 'Recipients listed in Art. 31(1)' }, capPercent: '10', legalRef: 'ЗКПО чл. 31' }
+    - { kind: health_fund, name: { bg: 'Здравна каса, за лечение', en: 'Health fund, for treatment' }, capPercent: '50', legalRef: 'ЗКПО чл. 31' }
+    - { kind: culture, name: { bg: 'Меценатство', en: 'Patronage of culture' }, capPercent: '15', legalRef: 'ЗКПО чл. 31' }
+    - { kind: other, name: { bg: 'Друг получател', en: 'Another recipient' }, legalRef: 'ЗКПО чл. 26' }
+# interest      чл. 43: interest above resultPercent of the result before interest, unless debt <= debtToEquity x equity.
+#               чл. 43а matters only above limitNetCost
+interest: { resultPercent: '75', debtToEquity: '3', limitNetCost: '3000000.00' }
+lines:
+  - { key: INCOME, section: ACCOUNTS, formCode: '0100', formRow: '1', name: { bg: 'Общо приходи', en: 'Total income' }, explanation: { bg: 'От отчета за приходите и разходите.', en: 'From the profit and loss account.' } }
+  - { key: NET_SALES, section: ACCOUNTS, formCode: '0110', formRow: '1.1', name: { bg: 'Нетни приходи от продажби', en: 'Net sales' }, explanation: { bg: 'Част от общите приходи; от тях зависят авансовите вноски след две години.', en: 'A part of the total income; the advance instalments two years later depend on it.' } }
+  - { key: EXPENSES, section: ACCOUNTS, formCode: '0200', formRow: '2', name: { bg: 'Общо разходи', en: 'Total expenses' }, explanation: { bg: 'От отчета за приходите и разходите.', en: 'From the profit and loss account.' } }
+  - { key: ACCOUNTING_PROFIT, section: ACCOUNTS, formCode: '0310', formRow: '3.1', name: { bg: 'Счетоводна печалба', en: 'Accounting profit' }, explanation: { bg: 'Общо приходи минус общо разходи.', en: 'Total income less total expenses.' } }
+  - { key: ACCOUNTING_LOSS, section: ACCOUNTS, formCode: '0320', formRow: '3.2', name: { bg: 'Счетоводна загуба', en: 'Accounting loss' }, explanation: { bg: 'Общо разходи минус общо приходи.', en: 'Total expenses less total income.' } }
+  - { key: SEPARATE_INCOME, section: ACCOUNTS, formCode: '0400', formRow: '4', name: { bg: 'Приходи, облагани по друг ред или освободени', en: 'Income taxed otherwise or exempt' }, explanation: { bg: 'Не участват в резултата за преобразуване.', en: 'Not part of the result for adjustment.' } }
+  - { key: SEPARATE_EXPENSES, section: ACCOUNTS, formCode: '0500', formRow: '5', name: { bg: 'Разходи за дейности, облагани по друг ред или освободени', en: 'Expenses of activities taxed otherwise or exempt' }, explanation: { bg: 'Не участват в резултата за преобразуване.', en: 'Not part of the result for adjustment.' } }
+  - { key: BASE_PROFIT, section: ACCOUNTS, formCode: '0610', formRow: '6.1', name: { bg: 'Печалба за преобразуване', en: 'Profit for adjustment' }, explanation: { bg: '(ред 1 минус ред 4) минус (ред 2 минус ред 5).', en: '(row 1 less row 4) less (row 2 less row 5).' } }
+  - { key: BASE_LOSS, section: ACCOUNTS, formCode: '0620', formRow: '6.2', name: { bg: 'Загуба за преобразуване', en: 'Loss for adjustment' }, explanation: { bg: '(ред 1 минус ред 4) минус (ред 2 минус ред 5).', en: '(row 1 less row 4) less (row 2 less row 5).' } }
+  - { key: INCREASES, section: RESULT, formCode: '0700', formRow: '7', name: { bg: 'Общо увеличения', en: 'Total increases' }, explanation: { bg: 'Сборът на увеличенията от колона А.', en: 'The sum of the increases in column А.' } }
+  - { key: DECREASES, section: RESULT, formCode: '0800', formRow: '8', name: { bg: 'Общо намаления', en: 'Total decreases' }, explanation: { bg: 'Сборът на намаленията от колона Б, с приспаднатите загуби.', en: 'The sum of the decreases in column Б, with the losses deducted.' } }
+  - { key: TAX_PROFIT, section: RESULT, formRow: '12.1', name: { bg: 'Данъчна печалба', en: 'Tax profit' }, explanation: { bg: 'Резултатът за преобразуване плюс увеличенията минус намаленията.', en: 'The result for adjustment plus the increases less the decreases.' } }
+  - { key: TAX_LOSS, section: RESULT, formCode: '1220', formRow: '12.2', name: { bg: 'Данъчна загуба', en: 'Tax loss' }, explanation: { bg: 'Може да се приспада в следващите години.', en: 'May be deducted in the next years.' } }
+  - { key: TAX, section: TAX, formCode: '1400', formRow: '14', name: { bg: 'Данък върху печалбата', en: 'Tax on the profit' }, explanation: { bg: 'Данъчната печалба по данъчната ставка.', en: 'The tax profit times the rate.' } }
+  - { key: RELIEF, section: TAX, formCode: '1600', formRow: '16', name: { bg: 'Данъчно облекчение (преотстъпен данък)', en: 'Tax relief' }, explanation: { bg: 'Въведената сума, най-много колкото данъка. Условията не се проверяват.', en: 'The amount entered, at most the tax. Its conditions are not checked.' } }
+  - { key: ANNUAL_TAX, section: TAX, formCode: '1700', formRow: '17', name: { bg: 'Годишен корпоративен данък', en: 'Yearly company tax' }, explanation: { bg: 'Данъкът минус облекчението.', en: 'The tax less the relief.' }, legalRef: 'ЗКПО чл. 92' }
+  - { key: ADVANCES_PAID, section: TAX, formCode: '1800', formRow: '18', name: { bg: 'Направени авансови вноски', en: 'Advance instalments made' }, explanation: { bg: 'По данъчната сметка в НАП, не по декларацията.', en: 'By the tax account at the tax authority, not by the declaration.' }, legalRef: 'ЗКПО чл. 93' }
+  - { key: TO_PAY, section: TAX, formCode: '1910', formRow: '19.1', name: { bg: 'Данък за внасяне', en: 'Tax to pay' }, explanation: { bg: 'Годишният данък минус направените вноски.', en: 'The yearly tax less the instalments made.' }, legalRef: 'ЗКПО чл. 93' }
+  - { key: OVERPAID, section: TAX, formCode: '1920', formRow: '19.2', name: { bg: 'Надвнесен данък', en: 'Tax overpaid' }, explanation: { bg: 'Иска се връщане или се прихваща от следващи вноски.', en: 'Refunded on request or set off against the next instalments.' }, verify: true }
+  - { key: INTEREST, section: TAX, name: { bg: 'Лихва за занижени авансови вноски', en: 'Interest for a forecast that was too low' }, explanation: { bg: 'Законната лихва върху разликата за дните от 16 април до 31 декември.', en: 'The legal interest on the difference for the days from 16 April to 31 December.' }, legalRef: 'ЗКПО чл. 89' }
+  - { key: EXPENSE_TAX, section: TAX, name: { bg: 'Данък върху разходите', en: 'Tax on expenses' }, explanation: { bg: 'Част VIII на декларацията. Дължи се и при загуба.', en: 'Part VIII of the return. Owed with a loss too.' }, legalRef: 'ЗКПО чл. 204 и 217' }
+  - { key: TOTAL_DUE, section: TAX, name: { bg: 'Общо за внасяне', en: 'Total to pay' }, explanation: { bg: 'Данък за внасяне, данък върху разходите и лихва.', en: 'Tax to pay, tax on expenses and interest.' } }
+fileNote: { bg: 'Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Това е работен лист за проверка и за въвеждане в портала на НАП.', en: 'No file for the tax authority is made: the specification of its format is not available to the product. This is a working paper for checking and for entry in the portal of the tax authority.' }
+# verify        what is not confirmed; `topic` says when it matters (left out: always; an entity kind is a topic too)
+verify:
+  - { key: form_rows, topic: RETURN, text: { bg: 'Редовете и кодовете са от образец 1010 за 2024 г. Формулярът за 2026 г. още не е публикуван и част от редовете ще са с други номера.', en: 'Rows and codes are those of form 1010 for 2024. The form for 2026 is not published yet and some rows will have other numbers.' } }
+  - { key: asset_threshold, topic: DEPRECIATION, text: { bg: 'Прагът от 700 лв. (357,90 евро) за данъчен дълготраен актив преди 2027 г. не е проверен в текста на закона.', en: 'The threshold of 700 leva (357.90 euro) for a tax fixed asset before 2027 was not checked in the text of the act.' } }
+  - { key: audit_limits, topic: SIZE, text: { bg: 'Не е потвърдено, че новите прагове за одит важат за отчетите за 2026 г.', en: 'It is not confirmed that the new audit limits apply to the statements for 2026.' } }
+notChecked:
+  - { key: sole_trader_person, topic: sole_trader, text: { bg: 'Личните осигурителни вноски и данъчните облекчения на едноличния търговец не са приспаднати; те се отчитат в личната му годишна декларация.', en: 'The own contributions and tax reliefs of the sole trader are not deducted; the yearly return of the person counts them.' } }
+  - { key: association_scope, topic: association, text: { bg: 'Облагат се само стопанската дейност и отдаването на имущество. Въведи само техните приходи и разходи.', en: 'Only trade and letting property are taxed. Enter only their income and expenses.' } }
+  - { key: alternative_taxes, topic: RETURN, text: { bg: 'Алтернативните данъци и данъкът на бюджетните предприятия не се изчисляват.', en: 'The alternative taxes and the tax of budget enterprises are not computed.' } }
+  - { key: foreign_profits, topic: RETURN, text: { bg: 'Печалби от чужбина и контролирани чуждестранни дружества не се изчисляват.', en: 'Profits from abroad and controlled foreign companies are not computed.' } }
+  - { key: relief_conditions, topic: RELIEF, text: { bg: 'Условията за данъчното облекчение не се проверяват.', en: 'The conditions of the tax relief are not checked.' } }
+  - { key: thin_cap_loans, topic: THIN_CAPITALISATION, text: { bg: 'Лихвите по банкови заеми и лизинг участват само когато заемът е от свързано лице или е гарантиран от него. Въведи само тези лихви.', en: 'Interest on bank loans and leases counts only when the loan is from a related party or guaranteed by one. Enter only that interest.' } }
+  - { key: asset_disposals, topic: DEPRECIATION, text: { bg: 'Отписаните активи не се преобразуват автоматично; въведи ги като корекция.', en: 'Assets disposed of are not adjusted by themselves; enter them as an adjustment.' } }
+  - { key: loss_rule_change, topic: LOSS_LEFT, text: { bg: 'От 2027 г. загубите се приспадат до 70 на сто от печалбата за 10 години. Посочената последна година е по новото правило.', en: 'From 2027 losses are deducted up to 70 percent of the profit for 10 years. The last year shown follows the new rule.' } }
+  - { key: expense_cash, topic: EXPENSE_TAX, text: { bg: 'Социални разходи, дадени в пари, са доход на лицето и не влизат тук. Условията за освобождаване на осигуровките и ваучерите се проверяват от човек.', en: 'Social benefits in cash are income of the person and do not belong here. A person checks the other conditions of the exemptions for insurance and vouchers.' } }
+  - { key: forecast_rate, topic: FORECAST_INTEREST, text: { bg: 'Законната лихва не е в пакета с правила; използван е въведеният процент, еднакъв за целия период.', en: 'The legal interest rate is not in the rule pack; the percentage entered is used, the same for the whole period.' } }
+  - { key: expected_monthly, topic: ADVANCES, text: { bg: 'Промяна на прогнозата важи само за вноските след подаването ѝ.', en: 'A change of the forecast works only for the instalments after it is filed.' } }
+  - { key: treaties, topic: WITHHOLDING, text: { bg: 'Ставките по спогодбите за двойно данъчно облагане не са в пакета с правила. Провери текста на спогодбата.', en: 'The rates of the tax treaties are not in the rule pack. Check the text of the treaty.' } }
+  - { key: exchange_data, topic: WITHHOLDING, text: { bg: 'Годишните данни за автоматичен обмен в декларацията за четвъртото тримесечие не се подготвят.', en: 'The yearly data for automatic exchange in the declaration of the fourth quarter are not prepared.' } }
+  - { key: group_audit, topic: SIZE, text: { bg: 'Групи предприятия и други закони, които изискват одит, не се проверяват.', en: 'Groups of enterprises and other acts that require an audit are not checked.' } }

@@ -1,0 +1,90 @@
+# Import declaration (митническа декларация за внос): it takes the place of an invoice in the purchase ledger; the VAT
+# base is the customs value, the duty and the costs to the place of import. Anchors are the labels such papers usually
+# print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: customs_import_declaration
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "МИТНИЧЕСКА ДЕКЛАРАЦИЯ"
+    - "Митническа стойност"
+  negative_phrases:
+    - "ФАКТУРА"
+    - "ТОВАРИТЕЛНИЦА"
+  anchors:
+    - { text: "MRN", zone: top }
+    - { text: "Вносител", zone: top }
+    - { text: "ДДС при внос", zone: middle }
+
+fields:
+  mrn:
+    anchor: "MRN"
+    region: right_of
+    pattern: '\b\d{2} ?[A-ZА-Я]{2}[A-ZА-Я0-9]{14}\b'
+    type: text
+    required: true
+  accepted_on:
+    anchor: "Дата на приемане"
+    region: right_of
+    type: date
+    required: true
+  importer_name:
+    anchor: "Вносител"
+    region: right_of
+    type: text
+    required: true
+  importer_eik:
+    anchor: "ЕИК на вносителя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  customs_value:
+    anchor: "Митническа стойност"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  duty:
+    anchor: ["Мито"]
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  tax_base:
+    anchor: "Данъчна основа за ДДС"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount:
+    anchor: "ДДС при внос"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: base_covers_value_and_duty
+    expr: "tax_base >= customs_value + duty"
+    tolerance: 0.01
+    on_fail: flag
+  - name: vat_is_a_rate_of_the_base
+    any_of:
+      - "vat_amount == tax_base * {vat_standard}"
+      - "vat_amount == tax_base * {vat_reduced}"
+      - "vat_amount == 0"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

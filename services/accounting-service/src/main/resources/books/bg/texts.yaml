@@ -3,7 +3,7 @@
 reasons:
   rule_unconfirmed:
     {
-      bg: 'Правилото е по обичайна практика; проверете сметките.',
+      bg: 'Правилото е по обичайна практика; провери сметките.',
       en: 'The rule follows common practice; check the accounts.',
     }
   account_chosen:

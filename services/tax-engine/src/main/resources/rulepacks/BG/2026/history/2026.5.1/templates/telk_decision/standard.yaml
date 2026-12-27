@@ -1,0 +1,84 @@
+# Decision of a medical board about reduced working capacity (експертно решение на ТЕЛК or НЕЛК). The diagnosis, the
+# reasons and everything medical are never read: no field here names them, and `recognised_text: fields_only` keeps
+# only the words of the fields below. Do not add a medical field. Anchors are the labels such papers usually print;
+# the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: telk_decision
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+recognised_text: fields_only
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ЕКСПЕРТНО РЕШЕНИЕ"
+    - "ТЕЛК"
+  negative_phrases:
+    - "БОЛНИЧЕН ЛИСТ"
+    - "РЕШЕНИЕ НА ЕДНОЛИЧНИЯ СОБСТВЕНИК"
+  anchors:
+    - { text: "Име на освидетелстваното лице", zone: top }
+    - { text: "Дата на решението", zone: top }
+    - { text: "Намалена работоспособност в проценти", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "Решение номер"
+    region: right_of
+    pattern: '\d{2,8}'
+    type: text
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на решението"
+    region: right_of
+    type: date
+    required: true
+  person_name:
+    anchor: "Име на освидетелстваното лице"
+    region: right_of
+    pattern: '[А-Яа-яA-Za-z -]{5,}'
+    type: text
+    required: true
+  person_id:
+    anchor: ["ЕГН", "ЕГН/ЛНЧ"]
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  percent:
+    anchor: ["Намалена работоспособност в проценти"]
+    region: right_of
+    pattern: '\d{1,3}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  onset:
+    anchor: "Дата на инвалидизиране"
+    region: right_of
+    type: date
+  valid_to:
+    anchor: "Срок на решението до"
+    region: right_of
+    type: date
+  for_life:
+    anchor: "Пожизнен срок"
+    region: same_line
+    type: checkbox
+
+checks:
+  - name: percent_within_a_hundred
+    expr: "percent <= 100"
+    tolerance: 0
+    on_fail: flag
+  - name: valid_after_the_decision
+    expr: "valid_to >= doc_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

@@ -46,7 +46,7 @@ kinds:
   - { code: '402', group: rent, name: { bg: 'Наем на движимо имущество', en: 'Rent of movable property' }, expensePercent: '10', legalRef: 'ЗДДФЛ чл. 31' }
   - { code: '403', group: rent, name: { bg: 'Франчайз, факторинг и други права', en: 'Franchise, factoring and other rights' }, expensePercent: '10', legalRef: 'ЗДДФЛ чл. 31' }
 lineExplanation: { bg: 'Полученият доход, намален с нормативно признатите разходи.', en: 'The income received less the statutory expenses.' }
-withheldExplanation: { bg: 'Платецът удържа и декларира данъка, затова доходът не влиза в Вашия авансов данък.', en: 'The payer withholds and declares the tax, so the income is not part of your own advance tax.' }
+withheldExplanation: { bg: 'Платецът удържа и декларира данъка, затова доходът не влиза в твоя авансов данък.', en: 'The payer withholds and declares the tax, so the income is not part of your own advance tax.' }
 statuses:
   OWED: { bg: 'За тримесечието се дължи авансов данък. Декларира се и се внася в един и същ срок.', en: 'Advance tax is owed for the quarter. It is declared and paid by the same day.' }
   NOTHING_OWED: { bg: 'За тримесечието не се дължи авансов данък и декларация не се подава.', en: 'No advance tax is owed for the quarter and no declaration is filed.' }
@@ -57,7 +57,7 @@ rules:
     text: { bg: 'Липсват данни за по-ранно тримесечие, затова сборът от началото на годината не е пълен.', en: 'An earlier quarter is missing, so the sums of the year are not complete.' }
   - code: advance_tax.contributions_missing
     severity: WARNING
-    text: { bg: 'Не са посочени лични осигурителни вноски за тримесечието. Изчислено е без тях; ако сте внасяли, данъкът е по-малък.', en: 'No own contributions were given for the quarter. It is computed without them; if you owe any, the tax is lower.' }
+    text: { bg: 'Не са посочени лични осигурителни вноски за тримесечието. Изчислено е без тях; ако имаше такива, данъкът е по-малък.', en: 'No own contributions were given for the quarter. It is computed without them; if you owe any, the tax is lower.' }
     legalRef: 'ЗДДФЛ чл. 43, ал. 1 и чл. 44, ал. 1'
   - code: advance_tax.contributions_unused
     severity: WARNING
@@ -69,7 +69,7 @@ rules:
     legalRef: 'ДОПК чл. 175, ал. 2, т. 2'
   - code: advance_tax.overpaid
     severity: WARNING
-    text: { bg: 'За тримесечието е внесено повече от дължимото. Проверете данните; надвнесеното се отчита в годишната декларация.', en: 'More was paid for the quarter than is owed. Check the data; the yearly return counts what was paid too much.' }
+    text: { bg: 'За тримесечието е внесено повече от дължимото. Провери данните; надвнесеното се отчита в годишната декларация.', en: 'More was paid for the quarter than is owed. Check the data; the yearly return counts what was paid too much.' }
   - code: advance_tax.paid_without_duty
     severity: WARNING
     text: { bg: 'Внесен е авансов данък за тримесечие, за което не се дължи.', en: 'Advance tax was paid for a quarter that has none.' }
@@ -79,11 +79,11 @@ rules:
     text: { bg: 'Посочен е удържан данък, а доходът е отбелязан като изплатен без удържане.', en: 'Tax withheld was given for an income marked as paid without withholding.' }
   - code: advance_tax.withheld_missing
     severity: WARNING
-    text: { bg: 'Платецът удържа данък, но сумата му не е посочена. Вземете я от сметката за изплатени суми.', en: 'The payer withholds the tax but its amount is missing. Take it from the payment slip.' }
+    text: { bg: 'Платецът удържа данък, но сумата му не е посочена. Вземи я от сметката за изплатени суми.', en: 'The payer withholds the tax but its amount is missing. Take it from the payment slip.' }
     legalRef: 'ЗДДФЛ чл. 45, ал. 4'
   - code: advance_tax.withheld_too_high
     severity: WARNING
-    text: { bg: 'Удържаният данък е повече от 10 на сто от дохода след разходите. Проверете сумата или вида на дохода.', en: 'The tax withheld is above 10 percent of the income after expenses. Check the amount or the kind of income.' }
+    text: { bg: 'Удържаният данък е повече от 10 на сто от дохода след разходите. Провери сумата или вида на дохода.', en: 'The tax withheld is above 10 percent of the income after expenses. Check the amount or the kind of income.' }
     legalRef: 'ЗДДФЛ чл. 43, ал. 4 и чл. 44, ал. 4'
 # verify     what is not confirmed; `topic` says when it matters (left out: always)
 verify:
@@ -94,7 +94,7 @@ verify:
     text: { bg: 'При доходи и от дейност, и от наем вноските намаляват първо доходите от дейност. Законът не казва реда.', en: 'With income from both work and rent, the contributions reduce the income from work first. The act does not state the order.' }
   - key: form_cells
     topic: FORM
-    text: { bg: 'Мястото на сумите във формуляра е по описание от 2017 г. и номерата на редовете не са известни. Проверете ги в действащия образец 4001.', en: 'The place of the amounts on the form follows a description of 2017 and the row numbers are not known. Check them against the form 4001 in force.' }
+    text: { bg: 'Мястото на сумите във формуляра е по описание от 2017 г. и номерата на редовете не са известни. Провери ги в действащия образец 4001.', en: 'The place of the amounts on the form follows a description of 2017 and the row numbers are not known. Check them against the form 4001 in force.' }
 notChecked:
   - key: reduced_capacity
     text: { bg: 'За хора с намалена работоспособност 50 и над 50 на сто авансът започва от по-висок годишен доход. Не питаме за здравни данни и не го изчисляваме.', en: 'For people with 50 percent or more reduced working capacity the advance tax starts above a yearly income. We do not ask for health data and do not compute it.' }

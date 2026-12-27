@@ -1,0 +1,79 @@
+# Declarations № 1 and № 6 of Наредба Н-13 as data (TX11). No file of the NRA is made from them: its layout is set by order and is not
+# in the repository. Source: skills/tax-law/bg/payroll-and-insurance/SKILL.md, sections 4.2, 4.4, 4.6 and 5.1.
+schemaVersion: 1
+legalRef: Наредба Н-13, приложения № 1 и № 4
+fileNote: { bg: 'Файл за НАП не се създава: спецификацията на формата му не е налична в продукта. Данните са за проверка и за въвеждане в софтуера на НАП.', en: 'No file for the tax authority is made: the specification of its format is not available to the product. The data is for checking and for entry in the software of the tax authority.' }
+# personScheme  the identifier scheme that code 0 of field 5.1 stands for.
+personScheme: egn
+# declaration1  fields in the order of the form. key is the field number, with a part after a dash where one field holds several values.
+#              Keys are Latin: 16.A and 31a are printed 16.А and 31а on the form.
+#              pattern: the shape of a filled value (amounts and rates always with a dot); deletion: also in a row that deletes (З);
+#              identity: a correction (К) may not change it; required: always filled.
+declaration1:
+  - { key: '1', name: { bg: 'Код за корекция', en: 'Correction code' }, pattern: '^[КЗ]$', deletion: true }
+  - { key: '2', name: { bg: 'Месец', en: 'Month' }, pattern: '^(0[1-9]|1[0-2])$', required: true, deletion: true, identity: true }
+  - { key: '3', name: { bg: 'Година', en: 'Year' }, pattern: '^[0-9]{4}$', required: true, deletion: true, identity: true }
+  - { key: '4', name: { bg: 'Код на задълженото лице', en: 'Code of the liable person' }, pattern: '^[0-9]{9,13}$', required: true, deletion: true, identity: true }
+  - { key: '5', name: { bg: 'Идентификатор на лицето', en: 'Identifier of the person' }, pattern: '^[0-9]{10}$', required: true, deletion: true, identity: true }
+  - { key: '5.1', name: { bg: 'Код за идентификатора', en: 'Identifier code' }, pattern: '^[02]$', required: true, deletion: true, identity: true }
+  - { key: '6', name: { bg: 'Фамилно име', en: 'Last name' }, pattern: '^.{1,60}$', required: true, deletion: true }
+  - { key: '7', name: { bg: 'Инициали', en: 'Initials' }, pattern: '^.{1,4}$', required: true, deletion: true }
+  - { key: '12', name: { bg: 'Вид осигурен', en: 'Kind of insured' }, pattern: '^[0-9]{2}$', required: true, deletion: true, identity: true }
+  - { key: '12.1', name: { bg: 'Квалификационна група професии', en: 'Profession group' }, pattern: '^[1-9]$' }
+  - { key: '12.2', name: { bg: 'Икономическа дейност на лицето', en: 'Activity of the person' }, pattern: '^[0-9]{4}$' }
+  - { key: '12.3', name: { bg: 'Основна икономическа дейност на осигурителя', en: 'Main activity of the insurer' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '13-months', name: { bg: 'Месеци в периода на сумираното отчитане', en: 'Months in the averaging period' }, pattern: '^(0[2-9]|1[0-2])$' }
+  - { key: '13-order', name: { bg: 'Пореден месец в периода', en: 'Which month of the averaging period' }, pattern: '^(0[1-9]|1[0-2])$' }
+  - { key: '14', name: { bg: 'Ден, от който е възникнало осигуряването', en: 'Day the insurance began' }, pattern: '^([1-9]|[12][0-9]|3[01])$' }
+  - { key: '15', name: { bg: 'Последен ден в осигуряване', en: 'Last day in insurance' }, pattern: '^([1-9]|[12][0-9]|3[01])$' }
+  - { key: '16-days', name: { bg: 'Дни в осигуряване, общо', en: 'Days in insurance, total' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16-statutory', name: { bg: 'Законоустановени дневни часове', en: 'Statutory daily hours' }, pattern: '^[0-9]$' }
+  - { key: '16-agreed', name: { bg: 'Договорени дневни часове', en: 'Agreed daily hours' }, pattern: '^[0-9]$' }
+  - { key: '16.1', name: { bg: 'Отработени и други дни с вноски', en: 'Days worked and other days with contributions' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.2', name: { bg: 'Дни с обезщетение', en: 'Days with benefit' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.3', name: { bg: 'Дни за отглеждане на дете', en: 'Days of child care' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.4', name: { bg: 'Дни без вноски, зачетени за стаж', en: 'Days without contributions that count as service' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.5', name: { bg: 'Неплатен отпуск, зачетен за стаж', en: 'Unpaid leave that counts as service' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.A', name: { bg: 'Болнични дни, платени от работодателя', en: 'Sick days paid by the employer' }, pattern: '^[0-9]{1,2}$' }
+  - { key: '16.7', name: { bg: 'Отработени часове, общо', en: 'Hours worked, total' }, pattern: '^[0-9]{1,3}$' }
+  - { key: '16.8', name: { bg: 'Часове извънреден труд', en: 'Overtime hours' }, pattern: '^[0-9]{1,3}$' }
+  - { key: '17', name: { bg: 'Доход за здравно осигуряване при болнични, майчинство и отглеждане на дете', en: 'Income for health insurance during sick, maternity or child leave' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '18', name: { bg: 'Процент здравна вноска върху поле 17', en: 'Health rate on field 17' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '21', name: { bg: 'Осигурителен доход', en: 'Insurable income' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '22-insurer', name: { bg: 'ДОО, процент за осигурителя', en: 'State insurance, rate of the insurer' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '22-insured', name: { bg: 'ДОО, процент за лицето', en: 'State insurance, rate of the insured' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '22.1-insurer', name: { bg: 'Здравно осигуряване, процент за осигурителя', en: 'Health insurance, rate of the insurer' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '22.1-insured', name: { bg: 'Здравно осигуряване, процент за лицето', en: 'Health insurance, rate of the insured' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '22.2', name: { bg: 'ТЗПБ, процент', en: 'Accident fund, rate' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '23', name: { bg: 'Учителски пенсионен фонд, процент', en: 'Teachers fund, rate' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '25', name: { bg: 'ППФ, процент', en: 'Professional pension fund, rate' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '26-insurer', name: { bg: 'УПФ, процент за осигурителя', en: 'Universal pension fund, rate of the insurer' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '26-insured', name: { bg: 'УПФ, процент за лицето', en: 'Universal pension fund, rate of the insured' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '27', name: { bg: 'Доход само за здравно осигуряване', en: 'Income for health insurance only' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '28', name: { bg: 'Процент здравна вноска върху поле 27', en: 'Health rate on field 27' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '29', name: { bg: 'Брутно трудово възнаграждение', en: 'Gross pay' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '30', name: { bg: 'ГВРС, процент', en: 'Guarantee fund, rate' }, pattern: '^[0-9]{1,2}([.][0-9]{1,2})?$' }
+  - { key: '31', name: { bg: 'Облагаем доход за месеца', en: 'Taxable income of the month' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '31a', name: { bg: 'Данък за месеца', en: 'Tax of the month' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+  - { key: '34', name: { bg: 'Нетно възнаграждение', en: 'Net pay' }, pattern: '^[0-9]{1,9}[.][0-9]{2}$' }
+# declaration6  sums of the kinds of contribution. account: which account of the NRA they are paid to.
+declaration6:
+  - { field: '10', name: { bg: 'ДОО с ТЗПБ', en: 'State insurance with the accident fund' }, account: SOCIAL }
+  - { field: '11', name: { bg: 'Учителски пенсионен фонд', en: 'Teachers pension fund' }, account: SOCIAL }
+  - { field: '12', name: { bg: 'УПФ', en: 'Universal pension fund' }, account: PENSION_FUNDS }
+  - { field: '13', name: { bg: 'ППФ', en: 'Professional pension fund' }, account: PENSION_FUNDS }
+  - { field: '14', name: { bg: 'Здравно осигуряване', en: 'Health insurance' }, account: HEALTH }
+  - { field: '15', name: { bg: 'ГВРС', en: 'Guarantee fund' }, account: SOCIAL }
+  - { field: '16', name: { bg: 'Удържан данък', en: 'Tax withheld' }, account: TAX }
+  - { field: '17', name: { bg: 'Авансов данък при частични плащания', en: 'Advance tax on part payments' }, account: TAX }
+# paymentKinds  field 8. fields: what a column of this kind may fill; date: LAST_DAY_OF_PAYMENT_MONTH, DAY or LAST_DAY_OF_FIELD_9
+#               (what field 18 holds); role: how the product uses it.
+paymentKinds:
+  - { code: '4', name: { bg: 'Извънтрудови правоотношения', en: 'Civil contracts' }, fields: ['10', '12', '14'], date: LAST_DAY_OF_PAYMENT_MONTH, role: CIVIL }
+  - { code: '5', name: { bg: 'Възнаграждения за месеца', en: 'Pay for the month' }, fields: ['10', '11', '12', '13', '14', '15'], date: LAST_DAY_OF_PAYMENT_MONTH, role: PAY }
+  - { code: '6', name: { bg: 'Допълнителни доходи, начислени или изплатени по-късно', en: 'Additional income accrued or paid later' }, fields: ['10', '11', '12', '13', '14', '15'], date: DAY, role: LATE_PAY }
+  - { code: '7', name: { bg: 'Събиране на диворастящи гъби и плодове', en: 'Picking wild mushrooms and fruit' }, fields: ['10', '12', '14', '16'], date: LAST_DAY_OF_FIELD_9 }
+  - { code: '8', name: { bg: 'Данък по чл. 42 ЗДДФЛ', en: 'Tax under чл. 42 ЗДДФЛ' }, fields: ['16', '17'], date: LAST_DAY_OF_FIELD_9, role: TAX }
+  - { code: '9', name: { bg: 'Данък по чл. 49, ал. 5 ЗДДФЛ', en: 'Tax under чл. 49, ал. 5 ЗДДФЛ' }, fields: ['16'], date: DAY, role: ANNUAL_TAX }
+# contributionsCorrectionMonths  contributions in № 6 may be corrected until the end of this month after the one of filing (чл. 9, ал. 8)
+contributionsCorrectionMonths: 2

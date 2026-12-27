@@ -1,0 +1,232 @@
+# Rules of the monthly VAT check (TX10): skills/tax-law/bg/vat-and-ledgers/SKILL.md, section 7. BLOCKS_FILING: the tax authority refuses
+# such a file or the arithmetic is wrong; WARNING: a person looks. No legalRef: our own check. Texts carry no amounts, names
+# or numbers. The code of each rule is stable; the checks are in rules/vat.
+rules:
+  - code: file.record_length
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Записът няма точната дължина за този файл.'
+      en: 'The record does not have the exact length of this file.'
+  - code: file.charset
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Има знак, който не може да се запише във файла. Заменете го.'
+      en: 'There is a character that cannot be written to the file. Replace it.'
+  - code: file.field_length
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Стойността е по-дълга от полето във файла.'
+      en: 'The value is longer than its field in the file.'
+  - code: file.field_format
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Стойността в полето не може да се прочете.'
+      en: 'The value in the field cannot be read.'
+  - code: file.text_cut
+    severity: WARNING
+    text:
+      bg: 'Текстът е по-дълъг от полето и ще бъде отрязан в края.'
+      en: 'The text is longer than its field and will be cut at the end.'
+  - code: file.package
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС чл. 114'
+    text:
+      bg: 'Файловете не са за един месец и един номер по ДДС, или липсва някой от трите.'
+      en: 'The files are not for one month and one VAT number, or one of the three is missing.'
+  - code: file.required
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Задължително поле не е попълнено.'
+      en: 'An obligatory field is empty.'
+  - code: period.valid
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Месецът е в бъдещето, извън регистрацията или извън периода на тези правила.'
+      en: 'The month is in the future, outside the registration or outside the period of these rules.'
+  - code: period.already_filed
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 126'
+    text:
+      bg: 'Справката за този месец вече е приета. Това е корекция: след срока важат други правила.'
+      en: 'The return of this month was already accepted. This is a correction: other rules apply after the deadline.'
+  - code: row.serial
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Поредните номера трябва да са 1, 2, 3 и така нататък, без пропуск и повторение.'
+      en: 'The serial numbers must be 1, 2, 3 and so on, with no gap or duplicate.'
+  - code: row.branch_order
+    severity: WARNING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Документите на клоновете трябва да са подредени по номер на клона.'
+      en: 'The documents of the branches must be ordered by the branch number.'
+  - code: row.branch_unknown
+    severity: WARNING
+    text:
+      bg: 'Клонът не е сред клоновете на лицето.'
+      en: 'The branch is not among the branches of the person.'
+  - code: row.type_ledger
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Този вид документ не се вписва в този дневник или вече не се използва.'
+      en: 'This document type does not belong in this ledger or is no longer used.'
+  - code: row.operation_kind
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Кодът в колона 8а не е валиден за този дневник.'
+      en: 'The code in column 8а is not valid for this ledger.'
+  - code: row.amount_column
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Сума в колона, която този дневник няма.'
+      en: 'An amount in a column this ledger does not have.'
+  - code: row.registration_columns
+    severity: WARNING
+    legalRef: 'ППЗДДС чл. 113, ал. 2 и 3'
+    text:
+      bg: 'При този вид регистрация колоната не се попълва и няма право на данъчен кредит.'
+      en: 'With this kind of registration the column is not filled and there is no right to credit.'
+  - code: row.same_sign
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Всички суми на един ред трябва да са с еднакъв знак.'
+      en: 'All amounts of one row must have the same sign.'
+  - code: row.cash_scheme
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Документ за касова отчетност, а лицето не е в този режим за месеца.'
+      en: 'A cash accounting document, but the person is not in that scheme this month.'
+  - code: row.sales_sums
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 10'
+    text:
+      bg: 'Общата сума не е равна на сбора от колоните на реда.'
+      en: 'The total is not equal to the sum of the columns of the row.'
+  - code: row.name_with_id
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Има номер на контрагента, но няма име.'
+      en: 'The counterparty has a number but no name.'
+  - code: row.call_off
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Регистърът на стоки до поискване иска всички свои колони и своя код в колона 8а.'
+      en: 'The register of call-off stock needs all its columns and its own code in column 8а.'
+  - code: return.ledger_sums
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Клетката не е равна на сбора от дневника.'
+      en: 'The cell is not equal to the sum of the ledger.'
+  - code: return.counts
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 12'
+    text:
+      bg: 'Броят на документите не отговаря на записите в дневника.'
+      en: 'The number of documents does not match the records of the ledger.'
+  - code: return.totals
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 13'
+    text:
+      bg: 'Клетките за резултата не си отговарят: провери 50, 60, 70, 71, 80, 81 и 82.'
+      en: 'The cells of the result do not agree: check 50, 60, 70, 71, 80, 81 and 82.'
+  - code: return.coefficient
+    severity: BLOCKS_FILING
+    legalRef: 'ЗДДС чл. 73'
+    text:
+      bg: 'Коефициентът трябва да е между 0 и 1 и е задължителен при частичен данъчен кредит.'
+      en: 'The coefficient must be between 0 and 1 and is obligatory with partial credit.'
+  - code: vies.required
+    severity: BLOCKS_FILING
+    legalRef: 'ЗДДС чл. 125, ал. 2'
+    text:
+      bg: 'За този месец се подава и VIES декларация.'
+      en: 'This month needs a VIES declaration too.'
+  - code: vies.partner_prefix
+    severity: BLOCKS_FILING
+    legalRef: 'ППЗДДС, приложение № 15'
+    text:
+      bg: 'Номерът на контрагента трябва да започва с код на друга държава членка.'
+      en: 'The number of the counterparty must start with the code of another member state.'
+  - code: vies.totals
+    severity: WARNING
+    text:
+      bg: 'Сборът във VIES декларацията се различава от справката.'
+      en: 'The sum of the VIES declaration differs from the return.'
+  - code: row.vat_rate
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 66 и 66а'
+    text:
+      bg: 'Данъкът не отговаря на основата и ставката.'
+      en: 'The tax does not match the base and the rate.'
+  - code: row.counterparty_id
+    severity: WARNING
+    text:
+      bg: 'Номерът на контрагента не минава проверката.'
+      en: 'The number of the counterparty does not pass the check.'
+  - code: row.invoice_number
+    severity: WARNING
+    legalRef: 'ППЗДДС чл. 78'
+    text:
+      bg: 'Номерът на издадения документ не е от 10 цифри, повтаря се или има пропуск преди него.'
+      en: 'The number of the issued document is not 10 digits, is repeated or follows a gap.'
+  - code: row.duplicate
+    severity: WARNING
+    text:
+      bg: 'Същият документ от същия доставчик е вписан и друг път.'
+      en: 'The same document of the same supplier is entered another time.'
+  - code: row.credit_period
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 72 и 124'
+    text:
+      bg: 'Документът е от следващ месец или е по-стар от срока за данъчен кредит.'
+      en: 'The document is from a later month or older than the time for the credit.'
+  - code: row.credit_note_sign
+    severity: WARNING
+    text:
+      bg: 'Кредитното известие намалява сумите, а дебитното ги увеличава. Провери знака.'
+      en: 'A credit note lowers the amounts and a debit note raises them. Check the sign.'
+  - code: row.no_credit
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 70'
+    text:
+      bg: 'За този разход обикновено няма право на данъчен кредит. Посочете изключението или преместете сумата в колона 9.'
+      en: 'This expense usually gives no credit. State the exception or move the amount to column 9.'
+  - code: reverse.both_ledgers
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 117'
+    text:
+      bg: 'Протоколът е в дневника за продажбите, но не и в дневника за покупките.'
+      en: 'The protocol is in the sales ledger but not in the purchase ledger.'
+  - code: reverse.missing
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 117'
+    text:
+      bg: 'Фактура от чуждестранен доставчик е вписана без протокол.'
+      en: 'An invoice of a foreign supplier is entered without a protocol.'
+  - code: doc.issue_time
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 113 и 117'
+    text:
+      bg: 'Документът е издаден след срока.'
+      en: 'The document was issued after its time limit.'
+  - code: refund.cells
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 92'
+    text:
+      bg: 'Има ДДС за възстановяване или клетка, която вече не се използва. Избери дали да се приспадне, или да се поиска обратно.'
+      en: 'There is VAT to recover, or a cell that is no longer used. Choose whether to deduct it or ask for it back.'

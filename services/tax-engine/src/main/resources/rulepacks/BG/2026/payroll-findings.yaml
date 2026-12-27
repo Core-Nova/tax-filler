@@ -34,7 +34,7 @@ rules:
     legalRef: 'КТ чл. 272'
   - code: P09
     severity: WARNING
-    text: { bg: 'Запорът е над посочения лимит или няма посочен лимит. Проверете границата по ГПК.', en: 'The garnishment is above the given limit, or no limit was given. Check the limit of the civil procedure code.' }
+    text: { bg: 'Запорът е над посочения лимит или няма посочен лимит. Провери границата по ГПК.', en: 'The garnishment is above the given limit, or no limit was given. Check the limit of the civil procedure code.' }
     legalRef: 'КТ чл. 272, ал. 2'
   - code: P10
     severity: WARNING

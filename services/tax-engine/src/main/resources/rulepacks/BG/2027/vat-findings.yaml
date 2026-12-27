@@ -142,7 +142,7 @@ rules:
     severity: BLOCKS_FILING
     legalRef: 'ППЗДДС, приложение № 13'
     text:
-      bg: 'Клетките за резултата не си отговарят: проверете 50, 60, 70, 71, 80, 81 и 82.'
+      bg: 'Клетките за резултата не си отговарят: провери 50, 60, 70, 71, 80, 81 и 82.'
       en: 'The cells of the result do not agree: check 50, 60, 70, 71, 80, 81 and 82.'
   - code: return.coefficient
     severity: BLOCKS_FILING
@@ -198,7 +198,7 @@ rules:
   - code: row.credit_note_sign
     severity: WARNING
     text:
-      bg: 'Кредитното известие намалява сумите, а дебитното ги увеличава. Проверете знака.'
+      bg: 'Кредитното известие намалява сумите, а дебитното ги увеличава. Провери знака.'
       en: 'A credit note lowers the amounts and a debit note raises them. Check the sign.'
   - code: row.no_credit
     severity: WARNING
@@ -228,5 +228,5 @@ rules:
     severity: WARNING
     legalRef: 'ЗДДС чл. 92'
     text:
-      bg: 'Има ДДС за възстановяване или клетка, която вече не се използва. Изберете дали да се приспадне, или да се поиска обратно.'
+      bg: 'Има ДДС за възстановяване или клетка, която вече не се използва. Избери дали да се приспадне, или да се поиска обратно.'
       en: 'There is VAT to recover, or a cell that is no longer used. Choose whether to deduct it or ask for it back.'

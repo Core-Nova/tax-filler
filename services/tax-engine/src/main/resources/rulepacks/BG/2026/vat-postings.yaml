@@ -229,13 +229,13 @@ undecided:
   - { when: { side: BUYER, partner: [THIRD], supply: GOODS }, person: customs_document_needed }
 personReasons:
   no_rule:
-    bg: 'За този случай няма правило. Изберете колоните сами.'
+    bg: 'За този случай няма правило. Избери колоните.'
     en: 'There is no rule for this case. Choose the columns yourself.'
   partner_country_missing:
     bg: 'Не е ясно от коя държава е контрагентът.'
     en: 'The country of the counterparty is not known.'
   partner_place:
-    bg: 'Посочен е износ, но контрагентът не е извън ЕС. Проверете документите за износа.'
+    bg: 'Посочен е износ, но контрагентът не е извън ЕС. Провери документите за износа.'
     en: 'Export is stated, but the counterparty is not outside the EU. Check the export documents.'
   no_vat_reason_missing:
     bg: 'В документа няма ДДС и няма посочено основание. Потвърдете защо.'
@@ -250,16 +250,16 @@ personReasons:
     bg: 'Стоки от държава извън ЕС се вписват с митническия документ, не с фактурата.'
     en: 'Goods from outside the EU are entered with the customs document, not with the invoice.'
   customs_vat_paid:
-    bg: 'Проверете, че данъкът на митницата е платен и че вие сте вносителят.'
+    bg: 'Провери, че данъкът на митницата е платен и че вносителят е фирмата.'
     en: 'Check that the VAT at customs was paid and that you are the importer.'
   credit_decision:
     bg: 'Потвърдете дали има право на пълен, частичен или никакъв данъчен кредит.'
     en: 'Confirm whether the credit is full, partial or none.'
   credit_exception:
-    bg: 'За този разход обикновено няма данъчен кредит. Проверете дали има изключение.'
+    bg: 'За този разход обикновено няма данъчен кредит. Провери дали има изключение.'
     en: 'This expense usually gives no credit. Check whether an exception applies.'
   protocol_needed:
-    bg: 'Издайте протокол и попълнете номера и датата му.'
+    bg: 'Издай протокол и попълни номера и датата му.'
     en: 'Issue a protocol and fill in its number and date.'
   partner_id_missing:
     bg: 'Липсва номер на контрагента.'

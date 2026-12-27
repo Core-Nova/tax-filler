@@ -1,0 +1,81 @@
+# Certificate of a tax valuation (ДОПК чл. 264, ал. 1): the property, its valuation and until when it is valid.
+# Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: property_valuation_certificate
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "УДОСТОВЕРЕНИЕ ЗА ДАНЪЧНА ОЦЕНКА"
+    - "чл. 264"
+  negative_phrases:
+    - "Такса битови отпадъци"
+    - "за актуално състояние"
+    - "за платени лихви"
+  anchors:
+    - { text: "Идентификатор на имота", zone: middle }
+    - { text: "Данъчна оценка на имота", zone: middle }
+    - { text: "Валидно до", zone: middle }
+
+fields:
+  doc_number:
+    anchor: ["Изх. номер", "Изх. №"]
+    region: right_of
+    pattern: '\d{2,10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  owner_name:
+    anchor: "Собственик"
+    region: right_of
+    type: text
+  property_id:
+    anchor: "Идентификатор на имота"
+    region: right_of
+    pattern: '\d{5}\.\d{1,5}(?:\.\d{1,5}){0,3}'
+    type: text
+  property_address:
+    anchor: "Адрес на имота"
+    region: right_of
+    type: text
+    max_gap: 0.2
+  valuation:
+    anchor: ["Данъчна оценка на имота"]
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  has_debts:
+    anchor: "Има непогасени данъчни задължения"
+    region: same_line
+    type: checkbox
+  valid_to:
+    anchor: "Валидно до"
+    region: right_of
+    type: date
+    required: true
+
+checks:
+  - name: valuation_is_positive
+    expr: "valuation > 0"
+    tolerance: 0
+    on_fail: flag
+  - name: valid_after_issue
+    expr: "valid_to >= doc_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

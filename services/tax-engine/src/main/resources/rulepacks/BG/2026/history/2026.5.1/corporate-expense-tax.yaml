@@ -1,0 +1,15 @@
+# Tax on expenses (TX13), ЗКПО чл. 204 to 217, rates of 2026: personal use is 7 percent from 2027 and the food voucher limit is 200 euro then.
+schemaVersion: 1
+deadline: expense_tax_annual
+representative: { percent: '10', legalRef: 'ЗКПО чл. 204, ал. 1, т. 1' }
+social: { percent: '10', legalRef: 'ЗКПО чл. 204, ал. 1, т. 2' }
+personalUse: { percent: '3', legalRef: 'ЗКПО чл. 204, ал. 1, т. 4' }
+representativeName: { bg: 'Представителни разходи', en: 'Representation' }
+representativeExplanation: { bg: 'Данък върху целия разход.', en: 'Tax on the whole expense.' }
+socialKinds:
+  - { kind: insurance, name: { bg: 'Вноски за допълнително осигуряване и застраховки', en: 'Voluntary insurance' }, freePerPersonMonth: '30.68', needsNoDebts: true, explanation: { bg: 'Без данък до 30,68 евро месечно за всяко лице, ако дружеството няма подлежащи на принудително изпълнение публични задължения.', en: 'Free of tax up to 30.68 euro a month for each person, when the company has no enforceable public debts.' }, legalRef: 'ЗКПО чл. 208' }
+  - { kind: food_vouchers, name: { bg: 'Ваучери за храна', en: 'Food vouchers' }, freePerPersonMonth: '102.26', explanation: { bg: 'Без данък до 102,26 евро месечно за всяко лице.', en: 'Free of tax up to 102.26 euro a month for each person.' }, legalRef: 'ЗКПО чл. 209а' }
+  - { kind: other, name: { bg: 'Други социални разходи в натура', en: 'Other social expenses in kind' }, explanation: { bg: 'Данък върху целия разход.', en: 'Tax on the whole expense.' }, legalRef: 'ЗКПО чл. 204, ал. 1, т. 2' }
+useKinds:
+  - { kind: vehicle, name: { bg: 'Лично ползване на автомобил', en: 'Private use of a vehicle' }, flatPercent: '50', units: true, explanation: { bg: 'Основата е делът на личните километри или часове, или 50 на сто от разходите.', en: 'The base is the share of private kilometres or hours, or 50 percent of the cost.' }, legalRef: 'ЗКПО чл. 215а' }
+  - { kind: other_asset, name: { bg: 'Лично ползване на друг актив', en: 'Private use of another asset' }, flatPercent: '20', explanation: { bg: 'Основата е 20 на сто от разходите.', en: 'The base is 20 percent of the cost.' }, legalRef: 'ЗКПО чл. 215а' }
