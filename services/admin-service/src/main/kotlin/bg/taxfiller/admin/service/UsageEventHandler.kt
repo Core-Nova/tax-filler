@@ -10,15 +10,16 @@ class UsageEventHandler(
 ) {
     private val log = LoggerFactory.getLogger(UsageEventHandler::class.java)
 
-    /** Throws only when storing failed, so the message is redelivered; an unusable message is dropped. */
+    /** Throws only when storing failed, so the message is redelivered. Another event of the stream passes in silence, a malformed one is dropped with a warning. */
     fun handle(
         subject: String,
         messageId: String?,
         data: ByteArray,
     ) {
+        if (!mapper.counts(subject)) return
         val event = mapper.map(subject, messageId, data)
         if (event == null) {
-            log.warn("usage event ignored, subject={} (unknown or malformed)", subject)
+            log.warn("usage event ignored, subject={} (malformed)", subject)
             return
         }
         if (!recorder.record(event)) log.debug("usage event seen before, subject={}", subject)

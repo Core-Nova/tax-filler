@@ -190,10 +190,10 @@ describe('rows, fields and overview', () => {
       rowOf(record({ data: { title: 'ДДС', serviceKey: 'vat_monthly' } }), 'bg').subtitle,
     ).toBe('Месечно ДДС обслужване');
     // the kind of client is said in words; a kind without words is left out, never shown as a code
-    const kindOf = (kind: string) => rowOf(record({ data: { name: 'Алфа', kind } }), 'bg').subtitle;
-    expect(kindOf('company')).toBe('дружество');
-    expect(kindOf('family')).toBe('семейство');
-    expect(kindOf('a_new_kind')).toBeUndefined();
+    const kinds = ['company', 'family', 'a_new_kind'].map(
+      (kind) => rowOf(record({ data: { name: 'Алфа', kind } }), 'bg').subtitle,
+    );
+    expect(kinds).toEqual(['дружество', 'семейство', undefined]);
     expect(titleOf(record({ data: { subject: 'Question', fromAddress: 'a@example.test' } }))).toBe(
       'Question',
     );

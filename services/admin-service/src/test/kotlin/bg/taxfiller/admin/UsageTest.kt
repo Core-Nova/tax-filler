@@ -139,6 +139,12 @@ class UsageEventMapperTest {
     }
 
     @Test
+    fun `only the subjects that are counted are read, the other events of the streams are not a fault`() {
+        listOf("user.registered", "case.created", "document.extracted").all(mapper::counts) shouldBe true
+        mapper.counts("case.answers_changed") shouldBe false
+    }
+
+    @Test
     fun `unknown subjects and malformed payloads give nothing`() {
         mapper.map("case.something_else", null, caseJson(UUID.randomUUID(), at).toByteArray()) shouldBe null
         mapper.map("user.deleted", null, userJson(UUID.randomUUID(), at).toByteArray()) shouldBe null

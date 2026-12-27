@@ -29,6 +29,9 @@ class UsageEventMapper(
     private val clock: Clock,
     private val readConfidence: Double = READ_CONFIDENCE,
 ) {
+    /** Whether events of [subject] are counted at all; the streams carry others too (`case.answers_changed`). */
+    fun counts(subject: String): Boolean = subject in SUBJECTS
+
     /** Null when the subject is not a usage subject or the payload is malformed; the caller logs it without the payload. */
     fun map(
         subject: String,
@@ -118,5 +121,16 @@ class UsageEventMapper(
                 CaseEvents.REVIEW_OPENED to UsageMetric.REVIEW_OPENED,
                 CaseEvents.PREPARED to UsageMetric.PREPARED,
             )
+        private val SUBJECTS =
+            CASE_METRICS.keys +
+                setOf(
+                    IdentityEvents.REGISTERED,
+                    IdentityEvents.VERIFIED,
+                    CaseEvents.PROPOSAL_CONFIRMED,
+                    NotifyEvents.SENT,
+                    NotifyEvents.FAILED,
+                    DOCUMENT_EXTRACTED,
+                    DOCUMENT_FAILED,
+                )
     }
 }
