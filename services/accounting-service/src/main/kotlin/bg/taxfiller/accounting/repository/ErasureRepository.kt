@@ -1,6 +1,8 @@
 package bg.taxfiller.accounting.repository
 
+import bg.taxfiller.accounting.model.BookkeepingErasure
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.util.Optional
 import java.util.UUID
 
 /** How many records an entity's bookkeeping holds. */
@@ -27,7 +29,13 @@ interface ErasureStore {
         entityId: UUID,
     ): ErasureCounts
 
-    /** The latest month (`YYYY-MM`) the entity has VAT books for. */
+    /** How much the double-entry books of the entity hold (TX24). */
+    fun countJournal(
+        firmId: UUID,
+        entityId: UUID,
+    ): BookkeepingErasure
+
+    /** The latest month (`YYYY-MM`) the entity has books for: a VAT month, an entry, a bank movement, a closed period, an asset. */
     fun lastMonth(
         firmId: UUID,
         entityId: UUID,
@@ -38,7 +46,10 @@ interface ErasureStore {
         entityId: UUID,
     ): PayrollCounts
 
-    /** Removes the VAT months with their entries, imports, snapshots and files, and the history of them all. */
+    /**
+     * Removes the VAT months with their entries, imports, snapshots and files, the double-entry books with everything in
+     * them, and the history of them all.
+     */
     fun eraseBooks(
         firmId: UUID,
         entityId: UUID,
@@ -80,11 +91,30 @@ class JdbcErasureRepository(
         entityId: UUID,
     ): String? =
         jdbc
-            .sql("select period from vat_period where firm_id = ? and entity_id = ? order by period desc limit 1")
-            .params(firmId, entityId)
-            .query(String::class.java)
-            .optional()
+            .sql("select greatest($LAST_MONTHS) as last")
+            .param("firm", firmId)
+            .param("entity", entityId)
+            .query { rs, _ -> Optional.ofNullable(rs.getString("last")) }
+            .single()
             .orElse(null)
+
+    override fun countJournal(
+        firmId: UUID,
+        entityId: UUID,
+    ): BookkeepingErasure =
+        jdbc
+            .sql("select " + JOURNAL.joinToString { "(select count(*) from $it where firm_id = :firm and entity_id = :entity) as $it" })
+            .param("firm", firmId)
+            .param("entity", entityId)
+            .query { rs, _ ->
+                BookkeepingErasure(
+                    accounts = rs.getInt("book_account"),
+                    entries = rs.getInt("journal_entry"),
+                    movements = rs.getInt("bank_movement"),
+                    assets = rs.getInt("fixed_asset"),
+                    periods = rs.getInt("book_month") + rs.getInt("book_year"),
+                )
+            }.single()
 
     override fun countPayroll(
         firmId: UUID,
@@ -117,6 +147,23 @@ class JdbcErasureRepository(
             entityId,
         )
         run("delete from vat_period where firm_id = :firm and entity_id = :entity", firmId, entityId)
+        eraseJournal(firmId, entityId)
+    }
+
+    /** Posted entries never change; the database lets them go only in a transaction that says it is an erasure. */
+    private fun eraseJournal(
+        firmId: UUID,
+        entityId: UUID,
+    ) {
+        jdbc.sql("select set_config('app.erasure', 'on', true)").query(String::class.java).single()
+        run(ofEntity(JOURNAL) { "delete from record_activity where firm_id = :firm and record_id in ($it)" }, firmId, entityId)
+        run(
+            ofEntity(listOf("bank_movement")) { "delete from sealed_content where firm_id = :firm and record_id in ($it)" },
+            firmId,
+            entityId,
+        )
+        (JOURNAL_PARTS + JOURNAL).forEach { run("delete from $it where firm_id = :firm and entity_id = :entity", firmId, entityId) }
+        jdbc.sql("select set_config('app.erasure', '', true)").query(String::class.java).single()
     }
 
     override fun erasePayroll(
@@ -160,5 +207,20 @@ class JdbcErasureRepository(
     private companion object {
         /** The payroll records of an entity, each before what it refers to. */
         val PAYROLL = listOf("payroll_run", "payroll_absence", "payroll_civil_payment", "payroll_contract", "payroll_person")
+
+        /** What hangs on the records of the double-entry books, then the records, each before what it refers to. */
+        val JOURNAL_PARTS =
+            listOf("bank_match", "item_settlement", "asset_depreciation", "journal_line", "posting_rule_override", "book_snapshot")
+        val JOURNAL = listOf("journal_entry", "bank_movement", "fixed_asset", "book_account", "book_month", "book_year")
+
+        val LAST_MONTHS =
+            listOf(
+                "vat_period" to "period",
+                "journal_entry" to "left(entry_date, 7)",
+                "bank_movement" to "left(booked_on, 7)",
+                "fixed_asset" to "left(coalesce(data -> 'disposal' ->> 'on', data ->> 'acquiredOn'), 7)",
+                "book_month" to "period",
+                "book_year" to "period",
+            ).joinToString { (table, month) -> "(select max($month) from $table where firm_id = :firm and entity_id = :entity)" }
     }
 }

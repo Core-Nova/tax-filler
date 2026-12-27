@@ -1,6 +1,6 @@
 ---
 name: svc-accounting-service
-description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents; and payroll (TX12) — people of client employers, contracts with dated terms, absences, civil payments, payroll months, payslips, declarations 1 and 6 as data, corrections, sealed personal data. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT or payroll months, people, accounting profiles or their events.
+description: Contract and rules for accounting-service, the bookkeeping data a firm keeps for its client companies (TX09) — accounting profiles with their history by date (VAT registration, period kind, partial credit, branches, representative, payroll and company facts), VAT ledgers, months with check, approval, close, filing and reopening, close snapshots with files, imports and postings from confirmed documents; and payroll (TX12) — people of client employers, contracts with dated terms, absences, civil payments, payroll months, payslips, declarations 1 and 6 as data, corrections, sealed personal data; and the double-entry books (TX24) — chart of accounts, journal, posting rules and proposals, bank matching, fixed assets, trial balance, ledgers, open items, month and year close. It never computes tax, tax-engine's rule pack does. Read before touching ledgers, VAT or payroll months, people, accounts, journal entries, bank movements, fixed assets, accounting profiles or their events.
 ---
 
 # accounting-service
@@ -21,7 +21,8 @@ It owns the bookkeeping data an accounting firm keeps for its client companies; 
 computes tax**: rates, columns, formulas, file formats and checks come from tax-engine's rule pack through the ports
 `VatEngine` and `PayrollEngine`. No column number, rate, minimum, threshold or deadline may appear in this service's code.
 The only arithmetic is the plain sum of a ledger's columns and of the payslips' amounts, counting days by the pack's
-calendar, and the average basic pay of a month with a raise in it (see Payroll).
+calendar, the average basic pay of a month with a raise in it (see Payroll), and the sums and equal monthly parts of the books
+(see Books).
 
 **Which fact wins.** The dated `vatRegistrations` of the profile win wherever VAT is computed or filed. practice-service's
 `vatRegistered` is a simple flag for lists; it is not read here and nothing keeps the two in step.
@@ -130,6 +131,55 @@ none of it. The accountant keeps `close`, because the second-person rule needs t
 - **Erasure.** The same endpoint: after 10 years the books go, after 50 payroll and the profile (`payroll` in the answer).
 - **Export** reads the lists with `client`, then each person, the payslips and declarations. It holds masked identifiers: there is
   no endpoint that gives a personal number back.
+
+## Books
+
+Behind `firm.bookkeeping` as well (off: `/v1/books/**` is 404 and `record-kinds` does not name its types). Importing journals of
+other programs, exporting to them and reading statements stay in document-service (`firm.bookkeeping_bridges`,
+`firm.journal_import`); a caller passes the movements it read.
+
+| Record (`type`)                         | Statuses and moves                                                                              | Write permission                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Account (`book_account`)                | active, closed (only with a balance of nothing)                                                 | `accounting.write`                                                     |
+| Entry (`journal_entry`)                 | draft → posted, never back                                                                      | `accounting.write`                                                     |
+| Bank movement (`bank_movement`)         | open, ignored by a person; partly, matched follow from the matches                              | `accounting.write`                                                     |
+| Fixed asset (`fixed_asset`)             | active, disposed                                                                                | `accounting.write`                                                     |
+| Month, year (`book_month`, `book_year`) | those of the VAT month, by the same machine and second person (`month`); only a year is `filed` | `accounting.write`; approve, close, file and reopen `accounting.close` |
+
+The permissions are those of the VAT books: the journal is their next step and the same people keep both. One thing to know: once a
+payroll month is posted, its **sums over everyone** are in the journal for everyone with `accounting.read`; never a person. In a
+company with one employee that sum is their pay, so the proposal itself needs `accounting.payroll.read` on the client.
+
+- **Double entry.** Debits equal credits to the cent, in the currency of the year (`currency-since`; not the tax pack, which has no
+  years before the first one kept here). A read sums one currency only (400 `other_currency`); carrying balances into a new currency
+  takes an opening entry by a person.
+- **Posted is final.** Number and content never change; database triggers refuse it too, except inside an erasure. A mistake is
+  taken back by a reversing entry. Numbers run 1, 2, 3 ... per company and year under a lock, so there are no gaps.
+- **One writer at a time per company.** Every write to the books takes `BookLocks` first, then the row; keep that order.
+- **Locked days.** From `checked` on nothing dated in or before the month or year is written (`books_checked`, `books_closed`);
+  later ones are reopened first (409 `later_period_closed`).
+- **The chart** starts from `chart.yaml`. The law asks for each company's own chart, approved by its manager (ЗСч чл. 11), and
+  names no compulsory one, so every account comes with `verify` until a person clears it. `role` and `taxTag` drive the reads.
+- **Proposals are drafts.** A rule is lines with a side, an account number and the amounts it takes; a company may put its own
+  numbers in or switch it off. Nothing is posted by itself. What no rule covers is skipped with a reason, never guessed (for
+  example VAT with partial credit: its column has no role). A credit note gets the sides exchanged. Every rule is common practice, `verify` in the data.
+- **VAT columns** get a meaning in `posting-rules.yaml` (`ledgers`, by the first year they hold for) until tax-engine's `vat/layout`
+  serves one. That file is the only place with column numbers.
+- **Payroll** is posted from the kept result of a closed month; the tax is that of the month of payment, as declaration 6 has it.
+- **Matching.** Score up to 100: amount 45 (a part 10), document number 30, partner 20, date 5. It is a hint with reasons, and a
+  person accepts it. A match makes a draft entry; undoing deletes the draft or reverses the posted entry. Only `undo` takes a bank
+  entry back.
+- **Assets.** The accounting plan is equal monthly parts from the month entered to the last month of use. The tax plan is kept
+  beside it and never posted. The highest tax rate comes through `AssetTaxRules`; `RecordedAssetTaxRules` answers "not known" until
+  tax-engine serves the categories, and the plan says so in `notChecked`. No rate or category stands in the code.
+- **Checklist.** Blocking: drafts, a trial balance that does not balance, negative cash, an earlier period open (year: a month
+  open). The rest are reminders; a year also has points only a person can tick (`confirm_*`).
+- **Year.** `year_close` proposes to carry income and expense to the account of the result; until it is posted they keep their
+  balance. `year-figures` leaves that entry out and sums what a person tagged for the return. No tax is computed.
+- **Personal data.** Who paid and why (name, IBAN, reference of a movement) is sealed like payroll. A partner's name stands in the
+  journal in plain, as in the VAT ledgers. No event is sent; logs, history and metrics hold codes only.
+- **Erasure** takes the books with the VAT months (`bookkeeping` in the answer), after the same years, counted from the last month
+  with anything in it.
 
 ## Next
 

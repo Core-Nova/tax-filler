@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
   jobs made on a schedule (TX04), and registrations and certificates as records with their deadlines (TX14).
 - "My obligations" for a person: a short profile and what to file, pay and register, by when and why, on the phone and the web;
   the answers are kept in memory only (TX20, flag `portal.obligations`).
+- Double-entry books of a client company in accounting-service: chart of accounts, journal, posting proposals from VAT, payroll,
+  bank and depreciation, bank matching, fixed assets, trial balance, ledgers, open items, month and year close (TX24, flag
+  `firm.bookkeeping`; no screens yet).
 - Data export across services and an account and privacy screen (M13, M14).
 
 ### Changed

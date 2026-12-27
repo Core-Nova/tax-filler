@@ -32,6 +32,9 @@ import java.math.RoundingMode
 class FakePayrollEngine : PayrollEngine {
     @Volatile var failWith: RuntimeException? = null
 
+    /** What is owed per account, when a test needs sums that agree with the payslips. */
+    @Volatile var accounts: List<AccountSum>? = null
+
     @Volatile var beforeAnswer: () -> Unit = {}
 
     @Volatile var checksum: String = CHECKSUM
@@ -43,6 +46,7 @@ class FakePayrollEngine : PayrollEngine {
 
     fun reset() {
         failWith = null
+        accounts = null
         beforeAnswer = {}
         checksum = CHECKSUM
         pays.clear()
@@ -127,7 +131,7 @@ class FakePayrollEngine : PayrollEngine {
             blocked = false,
             declaration1 = rows,
             declaration6 = listOf(Declaration6("5", request.month.toString(), mapOf("10" to total), request.month.atEndOfMonth(), null)),
-            accounts = listOf(AccountSum("social", total)),
+            accounts = accounts ?: listOf(AccountSum("social", total)),
             fileAvailable = false,
             fileNote = TEXT,
             findings = emptyList(),

@@ -54,7 +54,7 @@ data class Answer(
 }
 
 /**
- * Shared set-up of the accounting-service tests: one application (consumers and relay off, `firm.accounting` and `firm.payroll` on),
+ * Shared set-up of the accounting-service tests: one application (consumers and relay off, the service's flags on),
  * firm members with tokens from [TestTokens] and short helpers for the record calls. Client groups live in
  * practice-service, so a client here is a random id; a restricted one is announced through the practice event
  * listener. Synthetic data only: made-up names, random UUIDs and identifiers of zeros.
@@ -178,12 +178,14 @@ abstract class AccountingTestBase {
         who: Member,
         body: Any,
         key: String = someone(),
+        ifMatch: String? = null,
     ): Answer =
         read(
             mvc
                 .post("/v1/$path") {
                     header("Authorization", "Bearer ${who.token}")
                     header("Idempotency-Key", key)
+                    if (ifMatch != null) header("If-Match", ifMatch)
                     contentType = MediaType.APPLICATION_JSON
                     content = json.writeValueAsString(body)
                 }.andReturn()

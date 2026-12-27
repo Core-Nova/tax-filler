@@ -652,6 +652,16 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (TX24): the double-entry books in accounting-service; off, every `/v1/books` route answers 404. Needs
+  # `firm.accounting`. Targeting key is the firm (token `ws`).
+  firm.bookkeeping:
+    description: double-entry books of client companies in accounting-service (chart of accounts, journal, posting proposals, bank matching, fixed assets, month and year close) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX10): billing-service's firm invoicing as a whole; off, every /v1 route of the service answers 404.
   # Targeting key is the firm (token `ws`).
   firm.billing:

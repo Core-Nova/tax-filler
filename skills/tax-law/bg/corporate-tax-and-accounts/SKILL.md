@@ -424,6 +424,7 @@ existing `quarters`, and conditions on the entity (net sales of Y−2, audit, fi
 | Deadline records, jobs, checklists, templates, recurring work, penalty-risk sort                                                         | work-service (generation behind `firm.deadline_generation`)       |
 | `sizeClass` with its date, entered by a person; entity kind; VAT flag; year end                                                          | practice-service entity                                           |
 | Powers of attorney and КЕП registers                                                                                                     | practice-service                                                  |
+| Double-entry books with tags for the return, the figures of a year, both depreciation plans, month and year checklists (TX24)            | accounting-service (`firm.bookkeeping`)                           |
 
 ## What is missing
 

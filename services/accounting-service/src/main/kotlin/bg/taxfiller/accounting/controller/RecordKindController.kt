@@ -19,7 +19,9 @@ class RecordKindController(
     @GetMapping("/record-kinds")
     @Requires("firm.read", resource = ResourceTypes.ACTIVE_FIRM)
     fun kinds(principal: Principal): RecordKindsPage {
-        val payroll = flags.enabled(FeatureFlags.PAYROLL, FirmClaims.firmClaim(principal), principal.wsRoles)
-        return RecordKindsPage(catalogue.lifecycles(payroll))
+        val firm = FirmClaims.firmClaim(principal)
+        val payroll = flags.enabled(FeatureFlags.PAYROLL, firm, principal.wsRoles)
+        val books = flags.enabled(FeatureFlags.BOOKKEEPING, firm, principal.wsRoles)
+        return RecordKindsPage(catalogue.lifecycles(payroll, books))
     }
 }

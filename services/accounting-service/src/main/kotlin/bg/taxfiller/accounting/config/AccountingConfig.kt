@@ -70,11 +70,17 @@ class AccountingConfig {
         periods: PeriodStore,
         entries: EntryStore,
         payroll: PayrollTablesOf,
+        books: BookTablesOf,
         transactions: FirmTransactions,
         activeFirm: ActiveFirmSource,
-    ): ResourceOwnerLoader = RecordAccessService(books(profiles, periods, entries) + tables(payroll), transactions, activeFirm)
+    ): ResourceOwnerLoader =
+        RecordAccessService(
+            vat(profiles, periods, entries) + tables(payroll.byType() + books.byType()),
+            transactions,
+            activeFirm,
+        )
 
-    private fun books(
+    private fun vat(
         profiles: ProfileStore,
         periods: PeriodStore,
         entries: EntryStore,
@@ -85,7 +91,7 @@ class AccountingConfig {
             RecordTypes.VAT_ENTRY to ClientLookup { firm, id -> entries.find(firm, id)?.clientId },
         )
 
-    private fun tables(payroll: PayrollTablesOf) = payroll.byType().mapValues { lookup(it.value) }
+    private fun tables(byType: Map<String, EntityRecordStore>) = byType.mapValues { lookup(it.value) }
 
     private fun lookup(store: EntityRecordStore) = ClientLookup { firm, id -> store.find(firm, id)?.clientId }
 

@@ -13,6 +13,7 @@ import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.ObjectMapper
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 
@@ -39,6 +40,12 @@ class RequestMapper(
     /** A month filter, `YYYY-MM`. */
     fun month(text: String?): YearMonth? =
         text?.let { runCatching { YearMonth.parse(it) }.getOrNull() ?: throw ValidationFailedException("month", "invalid") }
+
+    /** A day filter, `YYYY-MM-DD`; 400 on [field] otherwise. */
+    fun day(
+        text: String?,
+        field: String,
+    ): LocalDate? = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() ?: throw ValidationFailedException(field, "invalid") }
 
     fun limit(
         limit: Int?,
@@ -94,6 +101,12 @@ class RequestMapper(
                 RecordTypes.PAYROLL_ABSENCE to "payroll/absences",
                 RecordTypes.PAYROLL_CIVIL_PAYMENT to "payroll/civil-payments",
                 RecordTypes.PAYROLL_RUN to "payroll/runs",
+                RecordTypes.BOOK_ACCOUNT to "books/accounts",
+                RecordTypes.JOURNAL_ENTRY to "books/entries",
+                RecordTypes.BANK_MOVEMENT to "books/bank-movements",
+                RecordTypes.FIXED_ASSET to "books/assets",
+                RecordTypes.BOOK_MONTH to "books/months",
+                RecordTypes.BOOK_YEAR to "books/years",
             )
     }
 }

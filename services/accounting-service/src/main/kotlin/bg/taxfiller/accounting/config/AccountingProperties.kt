@@ -24,6 +24,8 @@ data class AccountingProperties(
     /** The connect and read timeout of one call to them. */
     val callTimeout: Duration = Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS),
     val retention: Retention = Retention(),
+    /** First year of each currency the books are kept in, from the country's packs' `pack.yaml` (CY06). */
+    val currencySince: Map<Int, String> = emptyMap(),
     val crypto: Crypto = Crypto(),
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),

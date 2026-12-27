@@ -50,8 +50,12 @@ taxfiller:
       years: ${ACCOUNTING_RETENTION_YEARS:10}
       # [verify] payroll sheets and the people they are about are kept much longer
       payroll-years: ${ACCOUNTING_PAYROLL_RETENTION_YEARS:50}
+    # the currency the books of a year are kept in, first year of each: written from the country's packs (CY06, TX24)
+    currency-since:
+      '1999': BGN
+      '2026': EUR
     crypto:
-      # Seals the personal data of payroll (TX12). ACCOUNTING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each);
+      # Seals the personal data of payroll (TX12) and who a bank movement is with (TX24). ACCOUNTING_FIELD_KEYS = kid1:base64key,kid2:base64key (32 bytes each);
       # empty = development key, refused behind https
       field-keys: ${ACCOUNTING_FIELD_KEYS:}
       active-key: ${ACCOUNTING_FIELD_KEY_ACTIVE:}

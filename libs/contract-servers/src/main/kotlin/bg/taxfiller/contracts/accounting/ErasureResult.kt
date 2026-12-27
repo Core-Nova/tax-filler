@@ -14,4 +14,5 @@ data class ErasureResult(
     val snapshots: Int,
     val keepUntil: LocalDate?,
     val payroll: PayrollErasure? = null,
+    val bookkeeping: BookkeepingErasure? = null,
 )

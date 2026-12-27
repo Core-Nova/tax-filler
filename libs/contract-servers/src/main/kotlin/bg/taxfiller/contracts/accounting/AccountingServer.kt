@@ -23,6 +23,17 @@ import java.util.UUID
 //   GET /actuator/health/liveness (healthLive): outside /v1 (framework or @Unversioned)
 //   GET /version (version): outside /v1 (framework or @Unversioned)
 
+/** `POST /v1/books/bank-movements/{id}/matches` of accounting-service (`acceptBankMatch`). */
+interface AcceptBankMatchEndpoint {
+    @PostMapping("/books/bank-movements/{id}/matches")
+    fun acceptBankMatch(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: BankMatchAccept,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BankMovementView>
+}
+
 /** `POST /v1/payroll/contracts/{id}/amendments` of accounting-service (`amendPayrollContract`). */
 interface AmendPayrollContractEndpoint {
     @PostMapping("/payroll/contracts/{id}/amendments")
@@ -50,6 +61,15 @@ interface ChangeAccountingSettingsEndpoint {
     ): AccountingSettings
 }
 
+/** `PUT /v1/books/posting-rules/{rule}` of accounting-service (`changePostingRule`). */
+interface ChangePostingRuleEndpoint {
+    @PutMapping("/books/posting-rules/{rule}")
+    fun changePostingRule(
+        @PathVariable("rule") rule: String,
+        @RequestBody request: PostingRuleChange,
+    ): PostingRule
+}
+
 /** `POST /v1/payroll/runs/{id}/compute` of accounting-service (`computePayrollRun`). */
 interface ComputePayrollRunEndpoint {
     @PostMapping("/payroll/runs/{id}/compute")
@@ -66,6 +86,33 @@ interface CreateAccountingProfileEndpoint {
         @RequestBody request: AccountingProfileCreate,
         @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
     ): ResponseEntity<AccountingProfile>
+}
+
+/** `POST /v1/books/accounts` of accounting-service (`createBookAccount`). */
+interface CreateBookAccountEndpoint {
+    @PostMapping("/books/accounts")
+    fun createBookAccount(
+        @RequestBody request: BookAccountCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<BookAccount>
+}
+
+/** `POST /v1/books/assets` of accounting-service (`createFixedAsset`). */
+interface CreateFixedAssetEndpoint {
+    @PostMapping("/books/assets")
+    fun createFixedAsset(
+        @RequestBody request: FixedAssetCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<FixedAsset>
+}
+
+/** `POST /v1/books/entries` of accounting-service (`createJournalEntry`). */
+interface CreateJournalEntryEndpoint {
+    @PostMapping("/books/entries")
+    fun createJournalEntry(
+        @RequestBody request: JournalEntryCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<JournalEntry>
 }
 
 /** `POST /v1/payroll/absences` of accounting-service (`createPayrollAbsence`). */
@@ -111,6 +158,66 @@ interface CreateVatEntryEndpoint {
         @RequestBody request: VatEntryCreate,
         @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
     ): ResponseEntity<VatEntry>
+}
+
+/** `DELETE /v1/books/bank-movements/{id}` of accounting-service (`deleteBankMovement`). */
+interface DeleteBankMovementEndpoint {
+    @DeleteMapping("/books/bank-movements/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteBankMovement(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/books/accounts/{id}` of accounting-service (`deleteBookAccount`). */
+interface DeleteBookAccountEndpoint {
+    @DeleteMapping("/books/accounts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteBookAccount(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/books/months/{id}` of accounting-service (`deleteBookMonth`). */
+interface DeleteBookMonthEndpoint {
+    @DeleteMapping("/books/months/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteBookMonth(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/books/years/{id}` of accounting-service (`deleteBookYear`). */
+interface DeleteBookYearEndpoint {
+    @DeleteMapping("/books/years/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteBookYear(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/books/assets/{id}` of accounting-service (`deleteFixedAsset`). */
+interface DeleteFixedAssetEndpoint {
+    @DeleteMapping("/books/assets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteFixedAsset(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/books/entries/{id}` of accounting-service (`deleteJournalEntry`). */
+interface DeleteJournalEntryEndpoint {
+    @DeleteMapping("/books/entries/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteJournalEntry(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
 }
 
 /** `DELETE /v1/payroll/absences/{id}` of accounting-service (`deletePayrollAbsence`). */
@@ -215,6 +322,99 @@ interface GetAccountingSettingsEndpoint {
     fun getAccountingSettings(): AccountingSettings
 }
 
+/** `GET /v1/books/ledger` of accounting-service (`getAccountLedger`). */
+interface GetAccountLedgerEndpoint {
+    @GetMapping("/books/ledger")
+    fun getAccountLedger(
+        @RequestParam("accountId") accountId: UUID,
+        @RequestParam("from", required = false) from: String?,
+        @RequestParam("to", required = false) to: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): AccountLedger
+}
+
+/** `GET /v1/books/bank-movements/{id}` of accounting-service (`getBankMovement`). */
+interface GetBankMovementEndpoint {
+    @GetMapping("/books/bank-movements/{id}")
+    fun getBankMovement(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<BankMovementView>
+}
+
+/** `GET /v1/books/accounts/{id}` of accounting-service (`getBookAccount`). */
+interface GetBookAccountEndpoint {
+    @GetMapping("/books/accounts/{id}")
+    fun getBookAccount(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<BookAccount>
+}
+
+/** `GET /v1/books/months/{id}` of accounting-service (`getBookMonth`). */
+interface GetBookMonthEndpoint {
+    @GetMapping("/books/months/{id}")
+    fun getBookMonth(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `GET /v1/books/months/{id}/view` of accounting-service (`getBookMonthView`). */
+interface GetBookMonthViewEndpoint {
+    @GetMapping("/books/months/{id}/view")
+    fun getBookMonthView(
+        @PathVariable("id") id: UUID,
+    ): BookPeriodView
+}
+
+/** `GET /v1/books/years/{id}` of accounting-service (`getBookYear`). */
+interface GetBookYearEndpoint {
+    @GetMapping("/books/years/{id}")
+    fun getBookYear(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `GET /v1/books/years/{id}/view` of accounting-service (`getBookYearView`). */
+interface GetBookYearViewEndpoint {
+    @GetMapping("/books/years/{id}/view")
+    fun getBookYearView(
+        @PathVariable("id") id: UUID,
+    ): BookPeriodView
+}
+
+/** `GET /v1/books/assets/{id}` of accounting-service (`getFixedAsset`). */
+interface GetFixedAssetEndpoint {
+    @GetMapping("/books/assets/{id}")
+    fun getFixedAsset(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<FixedAsset>
+}
+
+/** `GET /v1/books/assets/{id}/plan` of accounting-service (`getFixedAssetPlan`). */
+interface GetFixedAssetPlanEndpoint {
+    @GetMapping("/books/assets/{id}/plan")
+    fun getFixedAssetPlan(
+        @PathVariable("id") id: UUID,
+    ): FixedAssetPlans
+}
+
+/** `GET /v1/books/entries/{id}` of accounting-service (`getJournalEntry`). */
+interface GetJournalEntryEndpoint {
+    @GetMapping("/books/entries/{id}")
+    fun getJournalEntry(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<JournalEntry>
+}
+
+/** `GET /v1/books/open-items` of accounting-service (`getOpenItems`). */
+interface GetOpenItemsEndpoint {
+    @GetMapping("/books/open-items")
+    fun getOpenItems(
+        @RequestParam("entityId") entityId: UUID,
+        @RequestParam("asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) asOf: LocalDate?,
+    ): OpenItems
+}
+
 /** `GET /v1/payroll/absences/{id}` of accounting-service (`getPayrollAbsence`). */
 interface GetPayrollAbsenceEndpoint {
     @GetMapping("/payroll/absences/{id}")
@@ -282,6 +482,16 @@ interface GetPayslipEndpoint {
     ): PayslipDetail
 }
 
+/** `GET /v1/books/trial-balance` of accounting-service (`getTrialBalance`). */
+interface GetTrialBalanceEndpoint {
+    @GetMapping("/books/trial-balance")
+    fun getTrialBalance(
+        @RequestParam("entityId") entityId: UUID,
+        @RequestParam("from", required = false) from: String?,
+        @RequestParam("to", required = false) to: String?,
+    ): TrialBalance
+}
+
 /** `GET /v1/vat/entries/{id}` of accounting-service (`getVatEntry`). */
 interface GetVatEntryEndpoint {
     @GetMapping("/vat/entries/{id}")
@@ -304,6 +514,24 @@ interface GetVatPeriodEndpoint {
     fun getVatPeriod(
         @PathVariable("id") id: UUID,
     ): ResponseEntity<VatPeriod>
+}
+
+/** `GET /v1/books/year-figures` of accounting-service (`getYearFigures`). */
+interface GetYearFiguresEndpoint {
+    @GetMapping("/books/year-figures")
+    fun getYearFigures(
+        @RequestParam("entityId") entityId: UUID,
+        @RequestParam("year") year: Int,
+    ): YearFigures
+}
+
+/** `POST /v1/books/bank-movements` of accounting-service (`importBankMovements`). */
+interface ImportBankMovementsEndpoint {
+    @PostMapping("/books/bank-movements")
+    fun importBankMovements(
+        @RequestBody request: BankStatementImport,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): BankStatementImported
 }
 
 /** `POST /v1/vat/periods/{id}/imports` of accounting-service (`importVatFiles`). */
@@ -336,6 +564,177 @@ interface ListAccountingProfilesEndpoint {
         @RequestParam("limit", required = false) limit: Int?,
         @RequestParam("cursor", required = false) cursor: String?,
     ): AccountingProfilePage
+}
+
+/** `GET /v1/books/bank-movements/{id}/history` of accounting-service (`listBankMovementHistory`). */
+interface ListBankMovementHistoryEndpoint {
+    @GetMapping("/books/bank-movements/{id}/history")
+    fun listBankMovementHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/bank-movements` of accounting-service (`listBankMovements`). */
+interface ListBankMovementsEndpoint {
+    @Suppress("LongParameterList") // the contract has this many parameters
+    @GetMapping("/books/bank-movements")
+    fun listBankMovements(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("account", required = false) account: UUID?,
+        @RequestParam("statement", required = false) statement: UUID?,
+        @RequestParam("from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam("to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): BankMovementPage
+}
+
+/** `GET /v1/books/accounts/{id}/history` of accounting-service (`listBookAccountHistory`). */
+interface ListBookAccountHistoryEndpoint {
+    @GetMapping("/books/accounts/{id}/history")
+    fun listBookAccountHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/accounts` of accounting-service (`listBookAccounts`). */
+interface ListBookAccountsEndpoint {
+    @Suppress("LongParameterList") // the contract has this many parameters
+    @GetMapping("/books/accounts")
+    fun listBookAccounts(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("type", required = false) type: String?,
+        @RequestParam("role", required = false) role: String?,
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): BookAccountPage
+}
+
+/** `GET /v1/books/months/{id}/history` of accounting-service (`listBookMonthHistory`). */
+interface ListBookMonthHistoryEndpoint {
+    @GetMapping("/books/months/{id}/history")
+    fun listBookMonthHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/months` of accounting-service (`listBookMonths`). */
+interface ListBookMonthsEndpoint {
+    @GetMapping("/books/months")
+    fun listBookMonths(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): BookPeriodPage
+}
+
+/** `GET /v1/books/months/{id}/snapshots` of accounting-service (`listBookMonthSnapshots`). */
+interface ListBookMonthSnapshotsEndpoint {
+    @GetMapping("/books/months/{id}/snapshots")
+    fun listBookMonthSnapshots(
+        @PathVariable("id") id: UUID,
+    ): BookSnapshotList
+}
+
+/** `GET /v1/books/years/{id}/history` of accounting-service (`listBookYearHistory`). */
+interface ListBookYearHistoryEndpoint {
+    @GetMapping("/books/years/{id}/history")
+    fun listBookYearHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/years` of accounting-service (`listBookYears`). */
+interface ListBookYearsEndpoint {
+    @GetMapping("/books/years")
+    fun listBookYears(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): BookPeriodPage
+}
+
+/** `GET /v1/books/years/{id}/snapshots` of accounting-service (`listBookYearSnapshots`). */
+interface ListBookYearSnapshotsEndpoint {
+    @GetMapping("/books/years/{id}/snapshots")
+    fun listBookYearSnapshots(
+        @PathVariable("id") id: UUID,
+    ): BookSnapshotList
+}
+
+/** `GET /v1/books/assets/{id}/history` of accounting-service (`listFixedAssetHistory`). */
+interface ListFixedAssetHistoryEndpoint {
+    @GetMapping("/books/assets/{id}/history")
+    fun listFixedAssetHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/assets` of accounting-service (`listFixedAssets`). */
+interface ListFixedAssetsEndpoint {
+    @GetMapping("/books/assets")
+    fun listFixedAssets(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): FixedAssetPage
+}
+
+/** `GET /v1/books/entries` of accounting-service (`listJournalEntries`). */
+interface ListJournalEntriesEndpoint {
+    @Suppress("LongParameterList") // the contract has this many parameters
+    @GetMapping("/books/entries")
+    fun listJournalEntries(
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("source", required = false) source: String?,
+        @RequestParam("account", required = false) account: UUID?,
+        @RequestParam("from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
+        @RequestParam("to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): JournalEntryPage
+}
+
+/** `GET /v1/books/entries/{id}/history` of accounting-service (`listJournalEntryHistory`). */
+interface ListJournalEntryHistoryEndpoint {
+    @GetMapping("/books/entries/{id}/history")
+    fun listJournalEntryHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
+}
+
+/** `GET /v1/books/bank-movements/{id}/suggestions` of accounting-service (`listMatchSuggestions`). */
+interface ListMatchSuggestionsEndpoint {
+    @GetMapping("/books/bank-movements/{id}/suggestions")
+    fun listMatchSuggestions(
+        @PathVariable("id") id: UUID,
+    ): MatchSuggestionList
 }
 
 /** `GET /v1/payroll/absences/{id}/history` of accounting-service (`listPayrollAbsenceHistory`). */
@@ -483,6 +882,14 @@ interface ListPayslipsEndpoint {
     ): PayslipList
 }
 
+/** `GET /v1/books/posting-rules` of accounting-service (`listPostingRules`). */
+interface ListPostingRulesEndpoint {
+    @GetMapping("/books/posting-rules")
+    fun listPostingRules(
+        @RequestParam("entityId") entityId: UUID,
+    ): PostingRuleList
+}
+
 /** `GET /v1/record-kinds` of accounting-service (`listRecordKinds`). */
 interface ListRecordKindsEndpoint {
     @GetMapping("/record-kinds")
@@ -547,6 +954,24 @@ interface ListVatSnapshotsEndpoint {
     ): VatSnapshotList
 }
 
+/** `POST /v1/books/months` of accounting-service (`openBookMonth`). */
+interface OpenBookMonthEndpoint {
+    @PostMapping("/books/months")
+    fun openBookMonth(
+        @RequestBody request: BookMonthCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `POST /v1/books/years` of accounting-service (`openBookYear`). */
+interface OpenBookYearEndpoint {
+    @PostMapping("/books/years")
+    fun openBookYear(
+        @RequestBody request: BookYearCreate,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<BookPeriod>
+}
+
 /** `POST /v1/payroll/runs` of accounting-service (`openPayrollRun`). */
 interface OpenPayrollRunEndpoint {
     @PostMapping("/payroll/runs")
@@ -575,6 +1000,15 @@ interface PostVatDocumentEndpoint {
     ): VatPostedDocument
 }
 
+/** `POST /v1/books/proposals` of accounting-service (`proposeJournalEntries`). */
+interface ProposeJournalEntriesEndpoint {
+    @PostMapping("/books/proposals")
+    fun proposeJournalEntries(
+        @RequestBody request: BookProposalRequest,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): BookProposalResult
+}
+
 /** `PUT /v1/payroll/runs/{id}/inputs/{contractId}` of accounting-service (`putPayrollInput`). */
 interface PutPayrollInputEndpoint {
     @PutMapping("/payroll/runs/{id}/inputs/{contractId}")
@@ -586,6 +1020,24 @@ interface PutPayrollInputEndpoint {
     ): ResponseEntity<PayrollRun>
 }
 
+/** `POST /v1/books/entries/{id}/reversal` of accounting-service (`reverseJournalEntry`). */
+interface ReverseJournalEntryEndpoint {
+    @PostMapping("/books/entries/{id}/reversal")
+    fun reverseJournalEntry(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: JournalEntryReversal,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<JournalEntry>
+}
+
+/** `POST /v1/books/accounts/start` of accounting-service (`startBookAccounts`). */
+interface StartBookAccountsEndpoint {
+    @PostMapping("/books/accounts/start")
+    fun startBookAccounts(
+        @RequestBody request: BookChartStart,
+    ): BookChartStarted
+}
+
 /** `POST /v1/accounting-profiles/{id}/transitions` of accounting-service (`transitionAccountingProfile`). */
 interface TransitionAccountingProfileEndpoint {
     @PostMapping("/accounting-profiles/{id}/transitions")
@@ -594,6 +1046,66 @@ interface TransitionAccountingProfileEndpoint {
         @RequestBody request: TransitionRequest,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<AccountingProfile>
+}
+
+/** `POST /v1/books/bank-movements/{id}/transitions` of accounting-service (`transitionBankMovement`). */
+interface TransitionBankMovementEndpoint {
+    @PostMapping("/books/bank-movements/{id}/transitions")
+    fun transitionBankMovement(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BankMovementView>
+}
+
+/** `POST /v1/books/accounts/{id}/transitions` of accounting-service (`transitionBookAccount`). */
+interface TransitionBookAccountEndpoint {
+    @PostMapping("/books/accounts/{id}/transitions")
+    fun transitionBookAccount(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BookAccount>
+}
+
+/** `POST /v1/books/months/{id}/transitions` of accounting-service (`transitionBookMonth`). */
+interface TransitionBookMonthEndpoint {
+    @PostMapping("/books/months/{id}/transitions")
+    fun transitionBookMonth(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `POST /v1/books/years/{id}/transitions` of accounting-service (`transitionBookYear`). */
+interface TransitionBookYearEndpoint {
+    @PostMapping("/books/years/{id}/transitions")
+    fun transitionBookYear(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `POST /v1/books/assets/{id}/transitions` of accounting-service (`transitionFixedAsset`). */
+interface TransitionFixedAssetEndpoint {
+    @PostMapping("/books/assets/{id}/transitions")
+    fun transitionFixedAsset(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<FixedAsset>
+}
+
+/** `POST /v1/books/entries/{id}/transitions` of accounting-service (`transitionJournalEntry`). */
+interface TransitionJournalEntryEndpoint {
+    @PostMapping("/books/entries/{id}/transitions")
+    fun transitionJournalEntry(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<JournalEntry>
 }
 
 /** `POST /v1/payroll/people/{id}/transitions` of accounting-service (`transitionPayrollPerson`). */
@@ -636,6 +1148,16 @@ interface TransitionVatPeriodEndpoint {
     ): ResponseEntity<VatPeriod>
 }
 
+/** `POST /v1/books/bank-movements/{id}/undo` of accounting-service (`undoBankMatch`). */
+interface UndoBankMatchEndpoint {
+    @PostMapping("/books/bank-movements/{id}/undo")
+    fun undoBankMatch(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: BankMatchUndo,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BankMovementView>
+}
+
 /** `PATCH /v1/accounting-profiles/{id}` of accounting-service (`updateAccountingProfile`). */
 interface UpdateAccountingProfileEndpoint {
     @PatchMapping("/accounting-profiles/{id}")
@@ -644,6 +1166,46 @@ interface UpdateAccountingProfileEndpoint {
         @RequestBody request: AccountingProfilePatch,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<AccountingProfile>
+}
+
+/** `PATCH /v1/books/accounts/{id}` of accounting-service (`updateBookAccount`). */
+interface UpdateBookAccountEndpoint {
+    @PatchMapping("/books/accounts/{id}")
+    fun updateBookAccount(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: BookAccountPatch,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BookAccount>
+}
+
+/** `PATCH /v1/books/years/{id}` of accounting-service (`updateBookYear`). */
+interface UpdateBookYearEndpoint {
+    @PatchMapping("/books/years/{id}")
+    fun updateBookYear(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: BookYearPatch,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<BookPeriod>
+}
+
+/** `PATCH /v1/books/assets/{id}` of accounting-service (`updateFixedAsset`). */
+interface UpdateFixedAssetEndpoint {
+    @PatchMapping("/books/assets/{id}")
+    fun updateFixedAsset(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: FixedAssetPatch,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<FixedAsset>
+}
+
+/** `PATCH /v1/books/entries/{id}` of accounting-service (`updateJournalEntry`). */
+interface UpdateJournalEntryEndpoint {
+    @PatchMapping("/books/entries/{id}")
+    fun updateJournalEntry(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: JournalEntryPatch,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<JournalEntry>
 }
 
 /** `PATCH /v1/payroll/absences/{id}` of accounting-service (`updatePayrollAbsence`). */

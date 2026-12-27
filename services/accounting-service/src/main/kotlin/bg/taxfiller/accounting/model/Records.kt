@@ -65,6 +65,12 @@ object RecordTypes {
     const val PAYROLL_ABSENCE = "payroll_absence"
     const val PAYROLL_CIVIL_PAYMENT = "payroll_civil_payment"
     const val PAYROLL_RUN = "payroll_run"
+    const val BOOK_ACCOUNT = "book_account"
+    const val JOURNAL_ENTRY = "journal_entry"
+    const val BANK_MOVEMENT = "bank_movement"
+    const val FIXED_ASSET = "fixed_asset"
+    const val BOOK_MONTH = "book_month"
+    const val BOOK_YEAR = "book_year"
 }
 
 /** One stored record of a client entity: [data] is the type's own fields. */

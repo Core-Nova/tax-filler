@@ -107,3 +107,28 @@ class EngineUnavailableException(
 class EngineRefusedException(
     code: String,
 ) : ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, code, "The rule pack does not take this request")
+
+/** 409 `account_has_balance`: an account is closed only when nothing is left in it. */
+class AccountHasBalanceException : ProblemException(HttpStatus.CONFLICT, "account_has_balance", "Clear the balance of the account first")
+
+/** 409 `entry_settled`: another entry settles a line of this one; undo that first. */
+class EntrySettledException : ProblemException(HttpStatus.CONFLICT, "entry_settled", "Undo what settles this entry first")
+
+/** 409 `entry_reversed`: the entry was taken back already. */
+class EntryReversedException : ProblemException(HttpStatus.CONFLICT, "entry_reversed", "The entry was taken back already")
+
+/** 409 `later_period_closed`: a later month or year of the books is not open, and its balances start from this one. */
+class LaterPeriodClosedException : ProblemException(HttpStatus.CONFLICT, "later_period_closed", "Reopen the later periods first")
+
+/** 422 `posting_account_missing`: the rule names account [code], which the company's chart has not, or has closed. */
+class PostingAccountMissingException(
+    code: String,
+) : ProblemException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "posting_account_missing",
+        "The chart has no such active account",
+        extensions = mapOf("account" to code),
+    )
+
+/** 422 `nothing_to_post`: no rule applies, or everything it would propose is in the books already. */
+class NothingToPostException : ProblemException(HttpStatus.UNPROCESSABLE_ENTITY, "nothing_to_post", "There is nothing to propose")

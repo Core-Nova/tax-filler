@@ -73,6 +73,15 @@ enum class LockReason(
 
     /** A closed or filed payroll month; reopening it needs a reason. */
     PAYROLL_RUN_CLOSED("payroll_run_closed"),
+
+    /** A posted journal entry; a mistake is taken back with a reversing entry (accounting-service). */
+    JOURNAL_ENTRY_POSTED("journal_entry_posted"),
+
+    /** A month or year of the books, or a later one, that was checked: nothing dated in it is written until `back_to_open`. */
+    BOOKS_CHECKED("books_checked"),
+
+    /** A closed month or year of the books, or a later one; reopening it needs a reason. */
+    BOOKS_CLOSED("books_closed"),
 }
 
 data class RecordLock(

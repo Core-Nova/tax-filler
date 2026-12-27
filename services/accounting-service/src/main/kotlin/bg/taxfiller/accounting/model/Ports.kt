@@ -26,6 +26,9 @@ fun interface FeatureFlags {
 
         /** Payroll (`/v1/payroll`); needs [ACCOUNTING]. */
         const val PAYROLL = "firm.payroll"
+
+        /** Double entry (`/v1/books`); needs [ACCOUNTING]. */
+        const val BOOKKEEPING = "firm.bookkeeping"
     }
 }
 
@@ -58,6 +61,15 @@ interface AccountingMetrics {
 
     /** A payroll month moved to [status]. */
     fun payrollMoved(status: String)
+
+    /** Journal entries posted, by where they came from. */
+    fun journalPosted(source: String)
+
+    /** A month or a year of the books ([kind]) moved to [status]. */
+    fun booksMoved(
+        kind: String,
+        status: String,
+    )
 
     /** One call to tax-engine: [operation] and how it ended (`ok`, `blocked`, `refused`, `unavailable`). */
     fun engineCall(

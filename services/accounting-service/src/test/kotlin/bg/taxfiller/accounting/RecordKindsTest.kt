@@ -16,7 +16,8 @@ class RecordKindsTest : AccountingTestBase() {
         val kinds = answer.body!!["kinds"]
         kinds.map { it["type"].asText() } shouldContainExactly
             listOf("accounting_profile", "vat_period", "vat_entry", "payroll_person", "payroll_contract", "payroll_absence") +
-            listOf("payroll_civil_payment", "payroll_run")
+            listOf("payroll_civil_payment", "payroll_run", "book_account", "journal_entry", "bank_movement", "fixed_asset") +
+            listOf("book_month", "book_year")
         val period = kinds.first { it["type"].asText() == "vat_period" }
         period["initialStatus"].asText() shouldBe "open"
         period["transitions"].map { it["key"].asText() } shouldContainExactly
@@ -26,7 +27,7 @@ class RecordKindsTest : AccountingTestBase() {
 
     @Test
     fun `every status is reached from the initial one`() {
-        RecordKindCatalogue().lifecycles(payroll = true).forEach { life ->
+        RecordKindCatalogue().lifecycles(payroll = true, books = true).forEach { life ->
             val seen = mutableSetOf(life.initialStatus)
             do {
                 val grew = seen.addAll(life.transitions.filter { move -> move.from.any { it in seen } }.map { it.to })

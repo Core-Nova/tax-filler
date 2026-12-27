@@ -13,6 +13,8 @@ dependencies {
     // F02: practice-service (entities) and tax-engine (VAT rules) through the generated clients
     implementation(project(":libs:contract-clients"))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    // TX24: the starting chart of accounts, the posting rules and their texts are YAML in the module (already used by libs/flags)
+    implementation("org.yaml:snakeyaml")
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
     // C18: /actuator/prometheus for the ServiceMonitor in deploy/platform/monitoring/monitors.yaml (version from the Spring Boot BOM)

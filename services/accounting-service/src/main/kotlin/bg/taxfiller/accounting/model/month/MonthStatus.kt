@@ -51,28 +51,29 @@ object MonthStatus {
     /** The statuses of a month that was closed: its snapshot speaks for it. */
     val DONE = setOf(CLOSED, FILED)
 
-    /** The machine of record type [type]; [closeInputs] are the fields closing may ask for. */
+    /** The machine of record type [type]; [closeInputs] are the fields closing may ask for, [files] whether it is filed after. */
     fun machine(
         type: String,
         permissions: MonthPermissions,
         closeInputs: List<String> = emptyList(),
+        files: Boolean = true,
     ): StateMachine<MonthMove> =
         StateMachine(
             type,
-            mapOf(
+            listOfNotNull(
                 OPEN to Tone.INFO,
                 CHECKED to Tone.WARNING,
                 APPROVED to Tone.WARNING,
                 CLOSED to Tone.SUCCESS,
-                FILED to Tone.SUCCESS,
-            ),
-            listOf(
+                (FILED to Tone.SUCCESS).takeIf { files },
+            ).toMap(),
+            listOfNotNull(
                 Transition(CHECK, setOf(OPEN), CHECKED, permissions.write),
                 Transition("back_to_open", setOf(CHECKED, APPROVED), OPEN, permissions.write),
                 Transition(APPROVE, setOf(CHECKED), APPROVED, permissions.close, guard = ::reviewerRefused),
                 Transition(CLOSE, setOf(CHECKED, APPROVED), CLOSED, permissions.close, closeInputs, guard = ::closeRefused),
-                Transition(FILE, setOf(CLOSED), FILED, permissions.close, listOf(INCOMING_NUMBER, FILED_ON)),
-                Transition(REOPEN, setOf(CLOSED, FILED), OPEN, permissions.close, listOf(REASON)),
+                Transition<MonthMove>(FILE, setOf(CLOSED), FILED, permissions.close, listOf(INCOMING_NUMBER, FILED_ON)).takeIf { files },
+                Transition(REOPEN, if (files) DONE else setOf(CLOSED), OPEN, permissions.close, listOf(REASON)),
             ),
         )
 

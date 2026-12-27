@@ -42,7 +42,7 @@ data class RetentionYears(
  * Erases an entity's bookkeeping when its retention is over: a partner asks for it, nothing is deleted by itself (a
  * legal hold lives in document-service, not here). Refused while the client group is not a former one or the years have
  * not passed since the end of the last year the records cover. Payroll is kept longer: while its term runs an erasure
- * removes the VAT books only, and the profile stays with the payroll records.
+ * removes the VAT and double-entry books only, and the profile stays with the payroll records.
  */
 class ErasureService(
     private val sources: ErasureSources,
@@ -59,6 +59,7 @@ class ErasureService(
         support.transactions.inFirm(caller.firmId) {
             val profile = sources.profiles.lock(caller.firmId, profileId) ?: throw NotFoundException()
             val counts = sources.erasure.count(caller.firmId, profile.entityId)
+            val journal = sources.erasure.countJournal(caller.firmId, profile.entityId)
             val payroll = sources.erasure.countPayroll(caller.firmId, profile.entityId)
             val since =
                 sources.statuses
@@ -81,6 +82,7 @@ class ErasureService(
                 payroll =
                     PayrollErasure(payroll.people, payroll.runs, payroll.snapshots, people, erased = !dryRun && withPayroll)
                         .takeIf { payroll.any },
+                bookkeeping = journal.takeIf { it.accounts > 0 },
             )
         }
 

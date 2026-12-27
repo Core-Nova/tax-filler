@@ -92,7 +92,7 @@ const E2E_FLAGS = {
     [...FIRM, ...ACCOUNTANT, 'billing.saved_methods', 'billing.withdrawal', ...JOURNEY.billing],
   ],
   compliance: ['COMPLIANCE_FLAGS_ENABLED', ['firm.compliance']],
-  accounting: ['ACCOUNTING_FLAGS_ENABLED', ['firm.accounting', 'firm.payroll']],
+  accounting: ['ACCOUNTING_FLAGS_ENABLED', ['firm.accounting', 'firm.payroll', 'firm.bookkeeping']],
   insights: ['INSIGHTS_FLAGS_ENABLED', ['firm.insights']],
   // document-service (Python): dev-stack asks for the name 'document' for both the API and the worker
   // AF41 (tests/firm/bookkeeping-bridges.spec.ts): the SAF-T readiness check and the journal import need all three firm.* flags

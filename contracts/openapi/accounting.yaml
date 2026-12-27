@@ -8,7 +8,9 @@ info:
   description: |
     Built (TX09), behind the flag `firm.accounting` (off: every `/v1` route answers 404): the accounting profile of each client
     entity, its VAT ledgers, months, closes and files. Behind `firm.payroll` as well (TX12): the people of client employers, their
-    contracts, absences and civil payments, payroll months, payslips and declarations 1 and 6 as data. Company tax papers (TX13) come next.
+    contracts, absences and civil payments, payroll months, payslips and declarations 1 and 6 as data. Behind
+    `firm.bookkeeping` as well (TX24): the double-entry books: chart of accounts, journal, posting proposals, bank matching, fixed assets,
+    month and year close. Company tax papers (TX13) come next.
 
     **Why it exists.** It owns the bookkeeping data an accounting firm keeps for its client companies; no other service has it. It
     never computes tax: rates, columns, formulas, file formats and checks come from tax-engine's rule pack. The codes and column
@@ -50,6 +52,20 @@ tags:
     description: Payments under civil contracts
   - name: payroll-runs
     description: Payroll months, payslips, declarations 1 and 6, closes
+  - name: book-accounts
+    description: The chart of accounts of each client company
+  - name: book-entries
+    description: The journal, by double entry
+  - name: book-posting
+    description: Posting rules and the drafts they make; nothing is posted by itself
+  - name: book-bank
+    description: Bank movements matched with open receivables and payables
+  - name: book-assets
+    description: Fixed assets with an accounting and a tax plan
+  - name: book-periods
+    description: Months and years of the books, their checklist, closes and snapshots
+  - name: book-reads
+    description: Trial balance, general ledger, open items, figures of a year
   - name: ops
     description: Health and build
   - name: record-kinds
@@ -1809,6 +1825,1423 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/accounts:
+    get:
+      tags: [book-accounts]
+      operationId: listBookAccounts
+      summary: List the accounts of a chart, by number
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, closed] } }
+        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/BookAccountType' } }
+        - { name: role, in: query, required: false, schema: { $ref: '#/components/schemas/BookAccountRole' } }
+        - { name: q, in: query, required: false, description: "The beginning of the number, or part of the name", schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of accounts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookAccountPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-accounts]
+      operationId: createBookAccount
+      summary: Add an own account
+      description: |
+        Needs an active accounting profile (400 `no_profile` on `entityId`). A number exists once per company (409 `duplicate`). An analytic
+        account names the one it breaks down in `parentCode` and has its type.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookAccountCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookAccount' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/accounts/start:
+    post:
+      tags: [book-accounts]
+      operationId: startBookAccounts
+      summary: Start a company's chart from the neutral list
+      description: |
+        Adds the accounts of the module's list the company has not yet; asking again adds only what is missing. The law names no compulsory
+        chart (each company's own, approved by its manager), so every account comes with `verify: true` until a person sets it to false.
+      x-permission: accounting.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookChartStart' }
+      responses:
+        '200':
+          description: How many were added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookChartStarted' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/accounts/{id}:
+    get:
+      tags: [book-accounts]
+      operationId: getBookAccount
+      summary: Read one account
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The account
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookAccount' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [book-accounts]
+      operationId: updateBookAccount
+      summary: Change one account
+      description: |
+        Only while it is `active`. Once the account has lines, its number, type, role and currency stay (400 `in_use`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/BookAccountPatch' }
+      responses:
+        '200':
+          description: The changed account
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookAccount' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-accounts]
+      operationId: deleteBookAccount
+      summary: Delete one account
+      description: |
+        Only an account nothing uses (409 `delete_not_allowed`, `in_use`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/accounts/{id}/transitions:
+    post:
+      tags: [book-accounts]
+      operationId: transitionBookAccount
+      summary: Move one account to another status
+      description: |
+        `closed`: nothing more is entered in it; only with a balance of nothing (409 `account_has_balance`). `active`: back in use.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The account in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookAccount' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/accounts/{id}/history:
+    get:
+      tags: [book-accounts]
+      operationId: listBookAccountHistory
+      summary: History of one account
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/entries:
+    get:
+      tags: [book-entries]
+      operationId: listJournalEntries
+      summary: List journal entries, newest first
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, posted] } }
+        - { name: source, in: query, required: false, schema: { $ref: '#/components/schemas/JournalSource' } }
+        - { name: account, in: query, required: false, description: "Entries with a line in this account", schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: q, in: query, required: false, description: "Part of the description or of a document number", schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-entries]
+      operationId: createJournalEntry
+      summary: Enter a draft
+      description: |
+        Debits equal credits to the cent in the currency of the year (400 `unbalanced` on `lines`); each line stands on one side. A draft
+        changes nothing in the books. 409 `record_locked` when the day lies in or before a month or year that is not open.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalEntryCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/entries/{id}:
+    get:
+      tags: [book-entries]
+      operationId: getJournalEntry
+      summary: Read one entry
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The entry
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [book-entries]
+      operationId: updateJournalEntry
+      summary: Change one entry
+      description: |
+        Only a draft (409 `record_locked`, `journal_entry_posted`). The lines of a bank match change by undoing the match (400 `matched`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/JournalEntryPatch' }
+      responses:
+        '200':
+          description: The changed entry
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-entries]
+      operationId: deleteJournalEntry
+      summary: Delete one entry
+      description: |
+        Only a draft; the draft of a bank match goes by undoing the match (409 `delete_not_allowed`, `matched`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/entries/{id}/transitions:
+    post:
+      tags: [book-entries]
+      operationId: transitionJournalEntry
+      summary: Move one entry to another status
+      description: |
+        `posted` (from `draft`): a person's decision, whatever made the draft. The entry gets the next number of its year, without gaps, and
+        never changes again; a mistake is taken back with a reversal.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The entry in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/entries/{id}/history:
+    get:
+      tags: [book-entries]
+      operationId: listJournalEntryHistory
+      summary: History of one entry
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/entries/{id}/reversal:
+    post:
+      tags: [book-entries]
+      operationId: reverseJournalEntry
+      summary: Take a posted entry back
+      description: |
+        Posts a new entry with the sides exchanged, on `date` (the day of the entry when left out; never before it). 409 `entry_reversed` when
+        it was taken back already or is itself a reversal, 409 `entry_settled` while something is settled with it (undo that first; the entry of
+        a bank movement always goes back by undoing its match).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalEntryReversal' }
+      responses:
+        '201':
+          description: The reversing entry
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/posting-rules:
+    get:
+      tags: [book-posting]
+      operationId: listPostingRules
+      summary: The posting rules as they hold for a company
+      description: |
+        The rules are data of the service; `verify` says that a rule is common practice without a primary source.
+      x-permission: accounting.read
+      parameters:
+        - { name: entityId, in: query, required: true, description: "The company: an entity id of practice-service", schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The rules
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingRuleList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/posting-rules/{rule}:
+    put:
+      tags: [book-posting]
+      operationId: changePostingRule
+      summary: Put the company's own accounts in a rule, or switch it off
+      description: |
+        `version` is the one last read (0: never changed); 409 `record_changed` otherwise. `accounts` replaces the earlier choice.
+      x-permission: accounting.write
+      parameters:
+        - { name: rule, in: path, required: true, description: The rule's `key`, schema: { type: string, maxLength: 40 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostingRuleChange' }
+      responses:
+        '200':
+          description: The rule as it holds now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostingRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/proposals:
+    post:
+      tags: [book-posting]
+      operationId: proposeJournalEntries
+      summary: Make draft entries from records
+      description: |
+        Nothing is posted: every answer is a draft with its rule and reasons, for a person to post, change or delete. By `source`:
+        - `vat_entry`: ready entries of the VAT ledgers, by `refs` or a whole month by `vatPeriodId`;
+        - `payroll_run`: closed payroll months by `refs`, as sums over everyone; also needs `accounting.payroll.read` on the client;
+        - `bank`: bank movements by `refs` that no open item was found for; `rule: bank_fee` for a fee;
+        - `depreciation`: one draft for `month` with everything the accounting plans have that the books lack;
+        - `asset_disposal`: disposed assets by `refs`, once their depreciation is in the books;
+        - `year_close`: income and expense of `year` to the account of the result.
+        
+        A record already in the books, or one no rule covers, is named in `skipped` with the reason. 422 `posting_account_missing` (with
+        `account`) when the chart lacks a number the rule names; 422 `nothing_to_post`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookProposalRequest' }
+      responses:
+        '200':
+          description: The drafts and what was left out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookProposalResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements:
+    get:
+      tags: [book-bank]
+      operationId: listBankMovements
+      summary: List bank movements, newest first
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, partly, matched, ignored] } }
+        - { name: account, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: statement, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of movements
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMovementPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-bank]
+      operationId: importBankMovements
+      summary: Store the movements of a statement
+      description: |
+        In the shape document-service reads statements in; the caller passes them, this service reads no file. A movement is known by its
+        statement and position, so sending a statement again adds nothing. `bookAmount` is needed when the currency is not that of the books.
+        Who paid and why is kept sealed.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankStatementImport' }
+      responses:
+        '200':
+          description: How many were stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankStatementImported' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}:
+    get:
+      tags: [book-bank]
+      operationId: getBankMovement
+      summary: Read one movement
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The movement
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMovementView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-bank]
+      operationId: deleteBankMovement
+      summary: Delete one movement
+      description: |
+        Only a movement nothing was matched with (409 `delete_not_allowed`, `matched`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}/transitions:
+    post:
+      tags: [book-bank]
+      operationId: transitionBankMovement
+      summary: Move one movement to another status
+      description: |
+        `ignored`: the books do not need it. `open`: they do. `partly` and `matched` follow from the matches and are never asked for.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The movement in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMovementView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}/history:
+    get:
+      tags: [book-bank]
+      operationId: listBankMovementHistory
+      summary: History of one movement
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}/suggestions:
+    get:
+      tags: [book-bank]
+      operationId: listMatchSuggestions
+      summary: Open items the movement may pay
+      description: |
+        Best first, with a score from 0 to 100 and why (amount, document number in the reference, partner, date). Only a hint: nothing is
+        accepted by itself.
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchSuggestionList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}/matches:
+    post:
+      tags: [book-bank]
+      operationId: acceptBankMatch
+      summary: Settle open items with the movement
+      description: |
+        In full or in part, also several items at once; the sum is at most what is left of the movement (400 `more_than_movement`). Makes a
+        draft entry of the bank account against the items.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankMatchAccept' }
+      responses:
+        '200':
+          description: The movement with its matches
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMovementView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/bank-movements/{id}/undo:
+    post:
+      tags: [book-bank]
+      operationId: undoBankMatch
+      summary: Take a match back
+      description: |
+        Its draft is deleted; its posted entry is reversed on `date` (the day of the entry when left out). The items and that part of the
+        movement are open again.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankMatchUndo' }
+      responses:
+        '200':
+          description: The movement
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankMovementView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/assets:
+    get:
+      tags: [book-assets]
+      operationId: listFixedAssets
+      summary: List fixed assets, by inventory number
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, disposed] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of assets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAssetPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-assets]
+      operationId: createFixedAsset
+      summary: Enter a fixed asset
+      description: |
+        The accounting and the tax plan are separate. The yearly tax rate is the one entered; until tax-engine serves the categories the plan says
+        `tax_rate_cap` in `notChecked`. An inventory number exists once per company (409 `duplicate`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FixedAssetCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAsset' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/assets/{id}:
+    get:
+      tags: [book-assets]
+      operationId: getFixedAsset
+      summary: Read one asset
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The asset
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAsset' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [book-assets]
+      operationId: updateFixedAsset
+      summary: Change one asset
+      description: |
+        Only while it is `active`. Once depreciation is in the books, the cost, the accounts and the accounting plan stay (400 `in_use`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/FixedAssetPatch' }
+      responses:
+        '200':
+          description: The changed asset
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAsset' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-assets]
+      operationId: deleteFixedAsset
+      summary: Delete one asset
+      description: |
+        Only an asset nothing was entered for (409 `delete_not_allowed`, `in_use`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/assets/{id}/transitions:
+    post:
+      tags: [book-assets]
+      operationId: transitionFixedAsset
+      summary: Move one asset to another status
+      description: |
+        `disposed`: needs `input.disposedOn` and `input.reason`; that month is the last with accounting depreciation. `active`: undoes it, unless
+        the disposal is in the books.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The asset in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAsset' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/assets/{id}/history:
+    get:
+      tags: [book-assets]
+      operationId: listFixedAssetHistory
+      summary: History of one asset
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/assets/{id}/plan:
+    get:
+      tags: [book-assets]
+      operationId: getFixedAssetPlan
+      summary: Both plans of an asset by year
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The plans
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedAssetPlans' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months:
+    get:
+      tags: [book-periods]
+      operationId: listBookMonths
+      summary: List the months of the books
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, checked, approved, closed] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of months
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriodPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-periods]
+      operationId: openBookMonth
+      summary: Open a month of the books
+      description: |
+        Entries need no open month; it is what a month is checked and closed by. 409 `duplicate`; 409 `later_period_closed` when a later one is
+        not open.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookMonthCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months/{id}:
+    get:
+      tags: [book-periods]
+      operationId: getBookMonth
+      summary: Read one month
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-periods]
+      operationId: deleteBookMonth
+      summary: Delete one month
+      description: |
+        Only an open month that was never closed (409 `delete_not_allowed`, `was_closed`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months/{id}/transitions:
+    post:
+      tags: [book-periods]
+      operationId: transitionBookMonth
+      summary: Move one month to another status
+      description: |
+        `to` is one of the month's `actions`:
+        - `checked` (from `open`): 422 `period_incomplete` (with `missing`) while a blocking point of the checklist is there. From here on nothing
+          dated in or before the month is written (409 `record_locked`).
+        - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+        - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps the trial balance as a
+          snapshot with a checksum.
+        - `open`: back to work; from `closed` a reopening that needs `input.reason`. 409 `later_period_closed` under a later month, or a year, that
+          is not open.
+        
+        `approved`, `closed` and a reopening also need `accounting.close`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The month in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months/{id}/history:
+    get:
+      tags: [book-periods]
+      operationId: listBookMonthHistory
+      summary: History of one month
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months/{id}/view:
+    get:
+      tags: [book-periods]
+      operationId: getBookMonthView
+      summary: The checklist and the trial balance of a month
+      description: |
+        As the books are now; of the last close while the period is closed (`snapshotRevision`, and no checklist).
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriodView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/months/{id}/snapshots:
+    get:
+      tags: [book-periods]
+      operationId: listBookMonthSnapshots
+      summary: What a month was closed with, newest first
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The snapshots
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookSnapshotList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years:
+    get:
+      tags: [book-periods]
+      operationId: listBookYears
+      summary: List the years of the books
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: "Client group id", schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: "Entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, checked, approved, closed, filed] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of years
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriodPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [book-periods]
+      operationId: openBookYear
+      summary: Open a year of the books
+      description: |
+        Entries need no open year; it is what a year is checked and closed by. 409 `duplicate`; 409 `later_period_closed` when a later one is
+        not open.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookYearCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years/{id}:
+    get:
+      tags: [book-periods]
+      operationId: getBookYear
+      summary: Read one year
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The year
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [book-periods]
+      operationId: updateBookYear
+      summary: Change one year
+      description: |
+        Ticks the points of the checklist only a person can say (`confirm_*`); `confirmed` names all that are ticked. Only while the year is
+        `open`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/BookYearPatch' }
+      responses:
+        '200':
+          description: The changed year
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [book-periods]
+      operationId: deleteBookYear
+      summary: Delete one year
+      description: |
+        Only an open year that was never closed (409 `delete_not_allowed`, `was_closed`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years/{id}/transitions:
+    post:
+      tags: [book-periods]
+      operationId: transitionBookYear
+      summary: Move one year to another status
+      description: |
+        `to` is one of the year's `actions`:
+        - `checked` (from `open`): 422 `period_incomplete` (with `missing`) while a blocking point of the checklist is there. From here on nothing
+          dated in or before the year is written (409 `record_locked`).
+        - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+        - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): keeps the trial balance as a
+          snapshot with a checksum.
+        - `filed` (from `closed`): the yearly reports were filed; needs `input.incomingNumber` and `input.filedOn`.
+        - `open`: back to work; from `closed` or `filed` a reopening that needs `input.reason`. 409 `later_period_closed` under a later year that
+          is not open.
+        
+        `approved`, `closed`, `filed` and a reopening also need `accounting.close`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The year in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years/{id}/history:
+    get:
+      tags: [book-periods]
+      operationId: listBookYearHistory
+      summary: History of one year
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years/{id}/view:
+    get:
+      tags: [book-periods]
+      operationId: getBookYearView
+      summary: The checklist and the trial balance of a year
+      description: |
+        As the books are now; of the last close while the period is closed (`snapshotRevision`, and no checklist).
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookPeriodView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/years/{id}/snapshots:
+    get:
+      tags: [book-periods]
+      operationId: listBookYearSnapshots
+      summary: What a year was closed with, newest first
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The snapshots
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookSnapshotList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/trial-balance:
+    get:
+      tags: [book-reads]
+      operationId: getTrialBalance
+      summary: Trial balance of posted entries
+      description: |
+        Opening balance, turnover and closing balance per account. The months are of years with one currency (400 `other_currency`).
+      x-permission: accounting.read
+      parameters:
+        - { name: entityId, in: query, required: true, description: "The company: an entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, description: "First month; the last one when left out", schema: { $ref: '#/components/schemas/Month' } }
+        - { name: to, in: query, required: false, description: "Last month; the first one when left out", schema: { $ref: '#/components/schemas/Month' } }
+      responses:
+        '200':
+          description: The trial balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialBalance' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/ledger:
+    get:
+      tags: [book-reads]
+      operationId: getAccountLedger
+      summary: General ledger of one account
+      x-permission: accounting.read
+      parameters:
+        - { name: accountId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, description: "First month; the last one when left out", schema: { $ref: '#/components/schemas/Month' } }
+        - { name: to, in: query, required: false, description: "Last month; the first one when left out", schema: { $ref: '#/components/schemas/Month' } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of lines with a running balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountLedger' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/open-items:
+    get:
+      tags: [book-reads]
+      operationId: getOpenItems
+      summary: Open receivables and payables by partner and age
+      description: |
+        As the books stood at the end of `asOf` (today when left out).
+      x-permission: accounting.read
+      parameters:
+        - { name: entityId, in: query, required: true, description: "The company: an entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: asOf, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The open items
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenItems' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/books/year-figures:
+    get:
+      tags: [book-reads]
+      operationId: getYearFigures
+      summary: What the yearly closing and the corporate return start from
+      description: |
+        Entries that only carry the result over are left out. `tags` sum the accounts a person marked for the return (fines, donations ...); no
+        tax is computed here.
+      x-permission: accounting.read
+      parameters:
+        - { name: entityId, in: query, required: true, description: "The company: an entity id of practice-service", schema: { type: string, format: uuid } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 1990, maximum: 2999 } }
+      responses:
+        '200':
+          description: The figures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/YearFigures' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /actuator/health/liveness:
     get:
       tags: [ops]
@@ -1923,7 +3356,8 @@ components:
         `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
         `delete_not_allowed` (with `reason`), `duplicate`, `duplicate_entry` (the same document, or the same partner, type
         and number), `entries_changed` (the month changed while it was computed), `payroll_month_locked` (with
-        `months`), `payroll_not_computed` or `retention_running` (with `keepUntil`)
+        `months`), `payroll_not_computed`, `account_has_balance`, `entry_settled`, `entry_reversed`, `later_period_closed` or
+        `retention_running` (with `keepUntil`)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ConflictProblem' }
@@ -2044,14 +3478,14 @@ components:
     LockReason:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
-      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected, vat_period_checked, vat_period_closed, payroll_run_checked, payroll_run_closed]
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected, vat_period_checked, vat_period_closed, payroll_run_checked, payroll_run_closed, journal_entry_posted, books_checked, books_closed]
     ConflictProblem:
       description: A 409
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, duplicate_entry, entries_changed, retention_running, payroll_month_locked, payroll_not_computed] }
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, duplicate_entry, entries_changed, retention_running, payroll_month_locked, payroll_not_computed, account_has_balance, entry_settled, entry_reversed, later_period_closed] }
             lockReason: { $ref: '#/components/schemas/LockReason' }
             reason: { type: string, description: 'Why a delete is not allowed (`not_draft`)' }
             currentVersion: { type: integer, description: With `record_changed` }
@@ -2337,6 +3771,9 @@ components:
         payroll:
           description: Null when the entity has no payroll records
           oneOf: [{ $ref: '#/components/schemas/PayrollErasure' }, { type: 'null' }]
+        bookkeeping:
+          description: Null when the entity has no double-entry books
+          oneOf: [{ $ref: '#/components/schemas/BookkeepingErasure' }, { type: 'null' }]
     AccountingSettings:
       type: object
       required: [version, requireApproval]
@@ -3415,3 +4852,701 @@ components:
         snapshots: { type: integer }
         keepUntil: { type: [string, 'null'], format: date }
         erased: { type: boolean, description: 'This request removed them' }
+    BookAccountType:
+      type: string
+      description: "Where an account stands: in the balance, or in the result of the year"
+      enum: [asset, liability, equity, income, expense]
+    BookAccountRole:
+      type: string
+      description: "What the service does with an account beside summing it: open items are kept for receivable and payable ones, movements for bank and cash ones, the result of a year goes to result"
+      enum: [cash, bank, receivable, payable, result]
+    BookAccountTag:
+      type: string
+      description: "What the yearly closing asks about an account"
+      enum: [representative, social_in_kind, fine, donation, undocumented, private_use, related_party, depreciation, income_tax]
+    BookAccountData:
+      type: object
+      description: "One account of a company"
+      required: [entityId, clientId, code, name, nameEn, type, role, taxTag, currency, parentCode, verify, origin]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$' }
+        name: { type: string, maxLength: 200 }
+        nameEn: { type: [string, 'null'] }
+        type: { $ref: '#/components/schemas/BookAccountType' }
+        role: { oneOf: [{ $ref: '#/components/schemas/BookAccountRole' }, { type: 'null' }] }
+        taxTag: { oneOf: [{ $ref: '#/components/schemas/BookAccountTag' }, { type: 'null' }] }
+        currency: { type: [string, 'null'], description: "Null: the currency of the books" }
+        parentCode: { type: [string, 'null'], description: "The account this one breaks down" }
+        verify: { type: boolean, description: "Nobody confirmed the account for this company yet" }
+        origin: { type: string, enum: [list, own] }
+    BookAccountCreate:
+      type: object
+      required: [entityId, code, name, type]
+      properties:
+        entityId: { type: string, format: uuid }
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$' }
+        name: { type: string, maxLength: 200 }
+        nameEn: { type: [string, 'null'] }
+        type: { $ref: '#/components/schemas/BookAccountType' }
+        role: { oneOf: [{ $ref: '#/components/schemas/BookAccountRole' }, { type: 'null' }] }
+        taxTag: { oneOf: [{ $ref: '#/components/schemas/BookAccountTag' }, { type: 'null' }] }
+        currency: { type: [string, 'null'], description: "Null: the currency of the books" }
+        parentCode: { type: [string, 'null'], description: "The account this one breaks down" }
+        verify: { type: boolean, description: "Nobody confirmed the account for this company yet" }
+    BookAccountPatch:
+      type: object
+      description: "A merge patch of the fields to change"
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$' }
+        name: { type: string, maxLength: 200 }
+        nameEn: { type: [string, 'null'] }
+        type: { $ref: '#/components/schemas/BookAccountType' }
+        role: { oneOf: [{ $ref: '#/components/schemas/BookAccountRole' }, { type: 'null' }] }
+        taxTag: { oneOf: [{ $ref: '#/components/schemas/BookAccountTag' }, { type: 'null' }] }
+        currency: { type: [string, 'null'], description: "Null: the currency of the books" }
+        parentCode: { type: [string, 'null'], description: "The account this one breaks down" }
+        verify: { type: boolean, description: "Nobody confirmed the account for this company yet" }
+    BookAccount:
+      description: "An account as a record (`active`, `closed`)"
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/BookAccountData' }
+    BookAccountPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/BookAccount' } }
+    BookChartStart:
+      type: object
+      required: [entityId]
+      properties:
+        entityId: { type: string, format: uuid }
+    BookChartStarted:
+      type: object
+      required: [added]
+      properties:
+        added: { type: integer }
+    JournalSource:
+      type: string
+      description: "What an entry was made from"
+      enum: [manual, import, vat_entry, payroll_run, bank, depreciation, asset_disposal, year_close]
+    BookDocument:
+      type: object
+      description: "The paper behind an entry or asset"
+      properties:
+        type: { type: [string, 'null'] }
+        number: { type: [string, 'null'] }
+        date: { type: [string, 'null'], format: date }
+        id: { type: [string, 'null'], format: uuid, description: "document-service's id, when the paper is there" }
+    JournalLineInput:
+      type: object
+      description: "An amount on one side of one account; the other side is left out or 0"
+      required: [accountId]
+      properties:
+        accountId: { type: string, format: uuid }
+        debit: { $ref: '#/components/schemas/Decimal' }
+        credit: { $ref: '#/components/schemas/Decimal' }
+        partnerId: { type: [string, 'null'], description: "An identifier of the partner; a name alone serves too" }
+        partnerName: { type: [string, 'null'] }
+        dueOn: { type: [string, 'null'], format: date }
+        note: { type: [string, 'null'] }
+        currency: { type: [string, 'null'], description: "The other currency of the amount, only noted" }
+        currencyAmount: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+    JournalLine:
+      type: object
+      required: [accountId, accountCode, debit, credit, partnerId, partnerName, dueOn, note, currency, currencyAmount]
+      properties:
+        accountId: { type: string, format: uuid }
+        accountCode: { type: string, description: "The number of the account" }
+        debit: { $ref: '#/components/schemas/Decimal' }
+        credit: { $ref: '#/components/schemas/Decimal' }
+        partnerId: { type: [string, 'null'], description: "An identifier of the partner; a name alone serves too" }
+        partnerName: { type: [string, 'null'] }
+        dueOn: { type: [string, 'null'], format: date }
+        note: { type: [string, 'null'] }
+        currency: { type: [string, 'null'], description: "The other currency of the amount, only noted" }
+        currencyAmount: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+    JournalOrigin:
+      type: object
+      description: "What a draft was made from, by which rule and why"
+      required: [ref, rule, ruleName, reasons]
+      properties:
+        ref: { type: string, description: "An id, a month or a year" }
+        rule: { type: [string, 'null'] }
+        ruleName: { oneOf: [{ $ref: '#/components/schemas/BgEn' }, { type: 'null' }] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    JournalEntryData:
+      type: object
+      description: "One entry of the journal"
+      required: [entityId, clientId, entryDate, description, document, source, origin, currency, number, total, lines, reversalOf, reversedBy, createdBy, postedBy, postedAt]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entryDate: { type: string, format: date }
+        description: { type: string, maxLength: 500 }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+        source: { $ref: '#/components/schemas/JournalSource' }
+        origin: { oneOf: [{ $ref: '#/components/schemas/JournalOrigin' }, { type: 'null' }] }
+        currency: { type: string }
+        number: { type: [integer, 'null'], description: "Given when it is posted: 1, 2, 3 ... within the year, without gaps" }
+        total: { $ref: '#/components/schemas/Decimal' }
+        lines: { type: array, items: { $ref: '#/components/schemas/JournalLine' } }
+        reversalOf: { type: [string, 'null'], format: uuid, description: "The entry this one takes back" }
+        reversedBy: { type: [string, 'null'], format: uuid, description: "The entry that took this one back" }
+        createdBy: { type: string }
+        postedBy: { type: [string, 'null'] }
+        postedAt: { type: [string, 'null'], format: date-time }
+    JournalEntryCreate:
+      type: object
+      required: [entityId, entryDate, description, lines]
+      properties:
+        entityId: { type: string, format: uuid }
+        entryDate: { type: string, format: date }
+        description: { type: string, maxLength: 500 }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+        source: { type: string, enum: [manual, import], default: manual }
+        lines: { type: array, items: { $ref: '#/components/schemas/JournalLineInput' }, minItems: 2, maxItems: 500 }
+    JournalEntryPatch:
+      type: object
+      description: "A merge patch; `lines` are replaced as a whole"
+      properties:
+        entryDate: { type: string, format: date }
+        description: { type: string, maxLength: 500 }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+        lines: { type: array, items: { $ref: '#/components/schemas/JournalLineInput' }, minItems: 2, maxItems: 500 }
+    JournalEntry:
+      description: "An entry as a record (`draft`, `posted`)"
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/JournalEntryData' }
+    JournalEntryPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/JournalEntry' } }
+    JournalEntryReversal:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        date: { type: [string, 'null'], format: date }
+    PostingRuleLine:
+      type: object
+      description: "One line of a rule: the sum of `amounts` on a side of an account; without `account` the record names it"
+      required: [key, side, amounts, account, partner]
+      properties:
+        key: { type: string }
+        side: { type: string, enum: [debit, credit] }
+        amounts: { type: array, items: { type: string } }
+        account: { type: [string, 'null'], description: "The usual number" }
+        partner: { type: boolean, description: "The line carries the document's partner" }
+    PostingRule:
+      type: object
+      description: "A rule as it holds for one company"
+      required: [key, source, selector, optional, verify, name, description, lines, enabled, version, accounts]
+      properties:
+        key: { type: string }
+        source: { $ref: '#/components/schemas/JournalSource' }
+        selector: { type: [string, 'null'], description: "Which records of the source: a ledger, or money in or out" }
+        optional: { type: boolean, description: "Used only when a proposal names it" }
+        verify: { type: boolean, description: "Common practice without a primary source" }
+        name: { $ref: '#/components/schemas/BgEn' }
+        description: { $ref: '#/components/schemas/BgEn' }
+        lines: { type: array, items: { $ref: '#/components/schemas/PostingRuleLine' } }
+        enabled: { type: boolean }
+        version: { type: integer, description: "0: the company never changed it" }
+        accounts: { type: object, description: 'The account numbers in force, by line key', additionalProperties: { type: string } }
+    PostingRuleList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PostingRule' } }
+    PostingRuleChange:
+      type: object
+      required: [entityId, version]
+      properties:
+        entityId: { type: string, format: uuid }
+        version: { type: integer }
+        enabled: { type: boolean, default: true }
+        accounts: { type: object, description: 'Account numbers of the chart by line key; the usual ones for the rest', additionalProperties: { type: string } }
+    BookProposalRequest:
+      type: object
+      required: [entityId, source]
+      properties:
+        entityId: { type: string, format: uuid }
+        source: { type: string, enum: [vat_entry, payroll_run, bank, depreciation, asset_disposal, year_close] }
+        refs: { type: array, maxItems: 500, items: { type: string, format: uuid } }
+        vatPeriodId: { type: [string, 'null'], format: uuid }
+        month: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }] }
+        year: { type: [integer, 'null'] }
+        rule: { type: [string, 'null'] }
+        accounts: { type: object, description: 'Accounts for this time only, by line key', additionalProperties: { type: string, format: uuid } }
+        entryDate: { type: [string, 'null'], format: date }
+    BookProposalSkipped:
+      type: object
+      required: [ref, reason]
+      properties:
+        ref: { type: string }
+        reason: { $ref: '#/components/schemas/EngineNote' }
+    BookProposalResult:
+      type: object
+      description: "`skipped` is said once: a retry with the same key answers with the drafts only"
+      required: [entries, skipped]
+      properties:
+        entries: { type: array, items: { $ref: '#/components/schemas/JournalEntry' } }
+        skipped: { type: array, items: { $ref: '#/components/schemas/BookProposalSkipped' } }
+    BankMovementInput:
+      type: object
+      required: [position, bookingDate, amount, currency]
+      properties:
+        position: { type: integer, minimum: 0, description: "The place in the statement" }
+        bookingDate: { type: string, format: date }
+        valueDate: { type: [string, 'null'], format: date }
+        amount: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Over zero came in, under zero went out" }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        bookAmount: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'The amount in the currency of the books, when it is another one' }
+        counterpartyName: { type: [string, 'null'] }
+        counterpartyIban: { type: [string, 'null'] }
+        reference: { type: [string, 'null'] }
+        entryKey: { type: [string, 'null'], description: "The same movement in another file has the same key" }
+    BankStatementImport:
+      type: object
+      required: [entityId, accountId, statementId, movements]
+      properties:
+        entityId: { type: string, format: uuid }
+        accountId: { type: string, format: uuid, description: "An account with the role bank or cash" }
+        statementId: { type: string, format: uuid, description: "The document id of the statement" }
+        movements: { type: array, items: { $ref: '#/components/schemas/BankMovementInput' }, minItems: 1, maxItems: 1000 }
+    BankStatementImported:
+      type: object
+      required: [created, known]
+      properties:
+        created: { type: integer }
+        known: { type: integer, description: "Of the statement, there already" }
+    BankMovementData:
+      type: object
+      description: "One movement of a statement; it never changes"
+      required: [entityId, clientId, accountId, statementId, position, bookingDate, valueDate, amount, currency, bookAmount, counterpartyName, counterpartyIban, reference, entryKey]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        statementId: { type: string, format: uuid }
+        position: { type: integer, minimum: 0, description: "The place in the statement" }
+        bookingDate: { type: string, format: date }
+        valueDate: { type: [string, 'null'], format: date }
+        amount: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Over zero came in, under zero went out" }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        bookAmount: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'The amount in the currency of the books, when it is another one' }
+        counterpartyName: { type: [string, 'null'] }
+        counterpartyIban: { type: [string, 'null'] }
+        reference: { type: [string, 'null'] }
+        entryKey: { type: [string, 'null'], description: "The same movement in another file has the same key" }
+    BankMovement:
+      description: "A movement as a record (`open`, `partly`, `matched`, `ignored`)"
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/BankMovementData' }
+    BankMovementPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/BankMovement' } }
+    BankMatch:
+      type: object
+      description: "What was accepted for a movement"
+      required: [id, entryId, amount, score, reasons, matchedBy, matchedAt]
+      properties:
+        id: { type: string, format: uuid }
+        entryId: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        score: { type: [integer, 'null'], description: "Null when the entry came from a posting rule" }
+        reasons: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        matchedBy: { type: string }
+        matchedAt: { type: string, format: date-time }
+    BankMovementView:
+      type: object
+      required: [movement, matches, left, seenBefore]
+      properties:
+        movement: { $ref: '#/components/schemas/BankMovement' }
+        matches: { type: array, items: { $ref: '#/components/schemas/BankMatch' } }
+        left: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Not covered yet, without a sign" }
+        seenBefore: { type: boolean, description: "Another statement holds a movement with the same key" }
+    OpenItem:
+      type: object
+      description: "A line of a receivable or payable account that is not settled in full; amounts are debit less credit"
+      required: [entryId, lineNo, accountId, accountCode, partnerId, partnerName, documentNumber, date, dueOn, amount, remaining, days, band]
+      properties:
+        entryId: { type: string, format: uuid }
+        lineNo: { type: integer }
+        accountId: { type: string, format: uuid }
+        accountCode: { type: string }
+        partnerId: { type: [string, 'null'] }
+        partnerName: { type: [string, 'null'] }
+        documentNumber: { type: [string, 'null'] }
+        date: { type: string, format: date }
+        dueOn: { type: [string, 'null'], format: date }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        remaining: { $ref: '#/components/schemas/Decimal' }
+        days: { type: [integer, 'null'], description: "After the day it was due; null in a suggestion" }
+        band: { oneOf: [{ $ref: '#/components/schemas/AgeBand' }, { type: 'null' }] }
+    AgeBand:
+      type: string
+      description: "How old an open item is, in days after it was due"
+      enum: [not_due, to_30, to_60, to_90, to_365, over_365]
+    MatchSuggestion:
+      type: object
+      required: [item, amount, score, reasons]
+      properties:
+        item: { $ref: '#/components/schemas/OpenItem' }
+        amount: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "What the movement would settle of it" }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        reasons: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    MatchSuggestionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MatchSuggestion' } }
+    BankMatchItem:
+      type: object
+      required: [entryId, lineNo, amount]
+      properties:
+        entryId: { type: string, format: uuid }
+        lineNo: { type: integer, minimum: 1 }
+        amount: { $ref: '#/components/schemas/Decimal' }
+    BankMatchAccept:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BankMatchItem' }, minItems: 1 }
+    BankMatchUndo:
+      type: object
+      required: [matchId]
+      properties:
+        matchId: { type: string, format: uuid }
+        date: { type: [string, 'null'], format: date }
+    AccountingPlan:
+      type: object
+      description: "Equal parts over the months"
+      required: [from, months]
+      properties:
+        from: { $ref: '#/components/schemas/Month' }
+        months: { type: integer, minimum: 1, maximum: 1200 }
+        residual: { $ref: '#/components/schemas/Decimal' }
+    TaxPlan:
+      type: object
+      description: "For the corporate return"
+      required: [category, value, yearlyRate, from]
+      properties:
+        category: { type: string, description: "The rule pack's code of the category" }
+        value: { $ref: '#/components/schemas/Decimal' }
+        yearlyRate: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Percent a year, as a person entered it" }
+        from: { $ref: '#/components/schemas/Month' }
+        before: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Depreciated for tax before the books were kept here" }
+    AssetDisposal:
+      type: object
+      required: [on, reason]
+      properties:
+        on: { type: string, format: date }
+        reason: { type: string }
+    FixedAssetData:
+      type: object
+      required: [entityId, clientId, inventoryNumber, name, acquiredOn, inUseFrom, cost, assetAccountId, depreciationAccountId, expenseAccountId, accounting, tax, depreciatedBefore, document, disposal]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        inventoryNumber: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+        acquiredOn: { type: string, format: date }
+        inUseFrom: { type: [string, 'null'], format: date }
+        cost: { $ref: '#/components/schemas/Decimal' }
+        assetAccountId: { type: string, format: uuid }
+        depreciationAccountId: { type: string, format: uuid }
+        expenseAccountId: { type: string, format: uuid }
+        accounting: { oneOf: [{ $ref: '#/components/schemas/AccountingPlan' }, { type: 'null' }], description: 'Null for what is not depreciated' }
+        tax: { oneOf: [{ $ref: '#/components/schemas/TaxPlan' }, { type: 'null' }] }
+        depreciatedBefore: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Depreciated in the accounts before the books were kept here" }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+        disposal: { oneOf: [{ $ref: '#/components/schemas/AssetDisposal' }, { type: 'null' }] }
+    FixedAssetCreate:
+      type: object
+      required: [entityId, inventoryNumber, name, acquiredOn, cost, assetAccountId, depreciationAccountId, expenseAccountId]
+      properties:
+        entityId: { type: string, format: uuid }
+        inventoryNumber: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+        acquiredOn: { type: string, format: date }
+        inUseFrom: { type: [string, 'null'], format: date }
+        cost: { $ref: '#/components/schemas/Decimal' }
+        assetAccountId: { type: string, format: uuid }
+        depreciationAccountId: { type: string, format: uuid }
+        expenseAccountId: { type: string, format: uuid }
+        accounting: { oneOf: [{ $ref: '#/components/schemas/AccountingPlan' }, { type: 'null' }], description: 'Null for what is not depreciated' }
+        tax: { oneOf: [{ $ref: '#/components/schemas/TaxPlan' }, { type: 'null' }] }
+        depreciatedBefore: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Depreciated in the accounts before the books were kept here" }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+    FixedAssetPatch:
+      type: object
+      description: "A merge patch of the fields to change"
+      properties:
+        inventoryNumber: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+        acquiredOn: { type: string, format: date }
+        inUseFrom: { type: [string, 'null'], format: date }
+        cost: { $ref: '#/components/schemas/Decimal' }
+        assetAccountId: { type: string, format: uuid }
+        depreciationAccountId: { type: string, format: uuid }
+        expenseAccountId: { type: string, format: uuid }
+        accounting: { oneOf: [{ $ref: '#/components/schemas/AccountingPlan' }, { type: 'null' }], description: 'Null for what is not depreciated' }
+        tax: { oneOf: [{ $ref: '#/components/schemas/TaxPlan' }, { type: 'null' }] }
+        depreciatedBefore: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Depreciated in the accounts before the books were kept here" }
+        document: { oneOf: [{ $ref: '#/components/schemas/BookDocument' }, { type: 'null' }] }
+    FixedAsset:
+      description: "A fixed asset as a record (`active`, `disposed`)"
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/FixedAssetData' }
+    FixedAssetPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/FixedAsset' } }
+    PlanYear:
+      type: object
+      required: [year, months, amount, accumulated, left, aboveCap]
+      properties:
+        year: { type: integer }
+        months: { type: integer }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        accumulated: { $ref: '#/components/schemas/Decimal' }
+        left: { $ref: '#/components/schemas/Decimal' }
+        aboveCap: { type: boolean, description: "The rate is over the pack's highest for the category (tax plan)" }
+    FixedAssetPlans:
+      type: object
+      required: [accounting, tax, monthly, booked, carrying, notChecked]
+      properties:
+        accounting: { type: array, items: { $ref: '#/components/schemas/PlanYear' } }
+        tax: { type: array, items: { $ref: '#/components/schemas/PlanYear' } }
+        monthly: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "A usual month of the accounting plan" }
+        booked: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "In the books, drafts too, with what was depreciated before" }
+        carrying: { $ref: '#/components/schemas/Decimal' }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    BookFiling:
+      type: object
+      required: [incomingNumber, date, by]
+      properties:
+        incomingNumber: { type: string }
+        date: { type: string, format: date }
+        by: { type: string }
+    BookPeriodData:
+      type: object
+      description: "A month (`YYYY-MM`) or a year (`YYYY`) of the books"
+      required: [entityId, clientId, period, checked, approved, closed, filed, reopenReason, closes, confirmed]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        period: { type: string, pattern: '^[0-9]{4}(-(0[1-9]|1[0-2]))?$' }
+        checked: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        approved: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        closed: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        filed: { oneOf: [{ $ref: '#/components/schemas/BookFiling' }, { type: 'null' }] }
+        reopenReason: { type: [string, 'null'] }
+        closes: { type: integer, description: "How often it was closed" }
+        confirmed: { type: array, items: { type: string }, description: "The points of the yearly checklist a person ticked" }
+    BookPeriod:
+      description: "A month or year as a record (`open`, `checked`, `approved`, `closed`; a year also `filed`)"
+      allOf:
+        - { $ref: '#/components/schemas/RecordEnvelope' }
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/BookPeriodData' }
+    BookPeriodPage:
+      allOf:
+        - { $ref: '#/components/schemas/RecordPage' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/BookPeriod' } }
+    BookMonthCreate:
+      type: object
+      required: [entityId, period]
+      properties:
+        entityId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Month' }
+    BookYearCreate:
+      type: object
+      required: [entityId, year]
+      properties:
+        entityId: { type: string, format: uuid }
+        year: { type: integer, minimum: 1990, maximum: 2999 }
+    BookYearPatch:
+      type: object
+      required: [confirmed]
+      properties:
+        confirmed: { type: array, uniqueItems: true, items: { type: string, enum: [confirm_inventory, confirm_balances, confirm_receivables, confirm_provisions, confirm_currency, confirm_cut_off, confirm_unpaid_fees, confirm_private_use, confirm_tax_plan, confirm_losses] } }
+    ChecklistItem:
+      type: object
+      required: [point, count, blocking]
+      properties:
+        point: { $ref: '#/components/schemas/EngineNote' }
+        count: { type: integer }
+        blocking: { type: boolean, description: "The period cannot be checked while it is there" }
+    Sides:
+      type: object
+      description: "An amount on the side it stands on; the other is zero"
+      required: [debit, credit]
+      properties:
+        debit: { $ref: '#/components/schemas/Decimal' }
+        credit: { $ref: '#/components/schemas/Decimal' }
+    TrialBalanceRow:
+      type: object
+      required: [accountId, code, name, type, role, taxTag, opening, turnover, closing]
+      properties:
+        accountId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/BookAccountType' }
+        role: { oneOf: [{ $ref: '#/components/schemas/BookAccountRole' }, { type: 'null' }] }
+        taxTag: { oneOf: [{ $ref: '#/components/schemas/BookAccountTag' }, { type: 'null' }] }
+        opening: { $ref: '#/components/schemas/Sides' }
+        turnover: { $ref: '#/components/schemas/Sides' }
+        closing: { $ref: '#/components/schemas/Sides' }
+    TrialBalance:
+      type: object
+      required: [from, to, currency, rows, opening, turnover, closing, balanced]
+      properties:
+        from: { $ref: '#/components/schemas/Month' }
+        to: { $ref: '#/components/schemas/Month' }
+        currency: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/TrialBalanceRow' } }
+        opening: { $ref: '#/components/schemas/Sides' }
+        turnover: { $ref: '#/components/schemas/Sides' }
+        closing: { $ref: '#/components/schemas/Sides' }
+        balanced: { type: boolean }
+    BookPeriodView:
+      type: object
+      required: [period, checklist, balance, snapshotRevision]
+      properties:
+        period: { $ref: '#/components/schemas/BookPeriod' }
+        checklist: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
+        balance: { $ref: '#/components/schemas/TrialBalance' }
+        snapshotRevision: { type: [integer, 'null'], description: "Null: as the books are now" }
+    BookSnapshot:
+      type: object
+      description: "What a period was closed with"
+      required: [revision, checksum, closedAt, closedBy, balance]
+      properties:
+        revision: { type: integer }
+        checksum: { type: string, description: "SHA-256 of the kept trial balance" }
+        closedAt: { type: string, format: date-time }
+        closedBy: { type: string }
+        balance: { $ref: '#/components/schemas/TrialBalance' }
+    BookSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BookSnapshot' } }
+    AccountLedgerRow:
+      type: object
+      required: [entryId, lineNo, number, date, description, documentNumber, source, partnerId, partnerName, against, debit, credit, balance]
+      properties:
+        entryId: { type: string, format: uuid }
+        lineNo: { type: integer }
+        number: { type: integer }
+        date: { type: string, format: date }
+        description: { type: string }
+        documentNumber: { type: [string, 'null'] }
+        source: { $ref: '#/components/schemas/JournalSource' }
+        partnerId: { type: [string, 'null'] }
+        partnerName: { type: [string, 'null'] }
+        against: { type: array, items: { type: string }, description: "The account numbers on the other side of the entry" }
+        debit: { $ref: '#/components/schemas/Decimal' }
+        credit: { $ref: '#/components/schemas/Decimal' }
+        balance: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "Of the account after the line, debit less credit" }
+    AccountLedger:
+      type: object
+      required: [accountId, code, name, from, to, currency, opening, turnover, closing, items, nextCursor]
+      properties:
+        accountId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        from: { $ref: '#/components/schemas/Month' }
+        to: { $ref: '#/components/schemas/Month' }
+        currency: { type: string }
+        opening: { $ref: '#/components/schemas/Sides' }
+        turnover: { $ref: '#/components/schemas/Sides' }
+        closing: { $ref: '#/components/schemas/Sides' }
+        items: { type: array, items: { $ref: '#/components/schemas/AccountLedgerRow' } }
+        nextCursor: { type: [string, 'null'] }
+    PartnerItems:
+      type: object
+      description: "What a partner owes (over zero) or is owed (under zero)"
+      required: [partnerId, partnerName, total, bands, items]
+      properties:
+        partnerId: { type: [string, 'null'] }
+        partnerName: { type: [string, 'null'] }
+        total: { $ref: '#/components/schemas/Decimal' }
+        bands: { type: object, description: 'Sums by `AgeBand`', additionalProperties: { $ref: '#/components/schemas/Decimal' } }
+        items: { type: array, items: { $ref: '#/components/schemas/OpenItem' } }
+    OpenItems:
+      type: object
+      required: [asOf, currency, receivable, payable, partners]
+      properties:
+        asOf: { type: string, format: date }
+        currency: { type: string }
+        receivable: { $ref: '#/components/schemas/Decimal' }
+        payable: { $ref: '#/components/schemas/Decimal' }
+        partners: { type: array, items: { $ref: '#/components/schemas/PartnerItems' } }
+    TagAmount:
+      type: object
+      required: [tag, amount, accounts]
+      properties:
+        tag: { $ref: '#/components/schemas/BookAccountTag' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        accounts: { type: array, items: { type: string }, description: "The numbers of the accounts summed" }
+    YearDepreciation:
+      type: object
+      required: [accounting, tax, notChecked]
+      properties:
+        accounting: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "In the books" }
+        tax: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: "By the tax plans" }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    YearFigures:
+      type: object
+      required: [year, currency, income, expense, result, resultCarried, assets, liabilities, equity, tags, depreciation, accounts]
+      properties:
+        year: { type: integer }
+        currency: { type: string }
+        income: { $ref: '#/components/schemas/Decimal' }
+        expense: { $ref: '#/components/schemas/Decimal' }
+        result: { $ref: '#/components/schemas/Decimal' }
+        resultCarried: { type: boolean, description: "Income and expense were carried to the account of the result" }
+        assets: { $ref: '#/components/schemas/Decimal' }
+        liabilities: { $ref: '#/components/schemas/Decimal' }
+        equity: { $ref: '#/components/schemas/Decimal' }
+        tags: { type: array, items: { $ref: '#/components/schemas/TagAmount' } }
+        depreciation: { $ref: '#/components/schemas/YearDepreciation' }
+        accounts: { type: array, items: { $ref: '#/components/schemas/TrialBalanceRow' } }
+    BookkeepingErasure:
+      type: object
+      description: "The double-entry books go with the VAT months"
+      required: [accounts, entries, movements, assets, periods]
+      properties:
+        accounts: { type: integer }
+        entries: { type: integer }
+        movements: { type: integer }
+        assets: { type: integer }
+        periods: { type: integer, description: "Months and years" }

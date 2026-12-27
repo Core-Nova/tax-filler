@@ -1,0 +1,115 @@
+# How entries are proposed (TX24). Data, not code: a rule names the accounts of the starting chart by number, and every
+# company can put its own numbers in their place (`PUT /v1/books/posting-rules/{rule}`) or switch the rule off. The treatment
+# is common practice without a primary source, so every rule is `verify: true` and its drafts say so. Nothing is posted by
+# itself: a person posts each draft.
+#
+# `ledgers` says what the printed columns of the VAT ledgers mean in the books, by the first year it holds for. The columns are
+# the rule pack's (tax-engine `vat/layout`, ППЗДДС приложения № 10 and 11); once the pack serves this meaning itself, this
+# part goes. Tax with partial credit (purchases column 13) has no meaning here on purpose: how much of it is a credit follows
+# from the year's coefficient, so such an entry is posted by hand. `totals` repeat other columns, `noted` are bases of a tax the company charges itself.
+ledgers:
+  - from: 2026
+    sales:
+      base: ['11', '17', '19', '20', '21', '22', '23', '24', '25']
+      output_vat: ['12', '18']
+      own_use_vat: ['16']
+      self_vat: ['15']
+      noted: ['13', '14']
+      totals: ['9', '10']
+    purchases:
+      base: ['9', '10', '12', '15']
+      credit_vat: ['11']
+
+# `amounts` are added up; a line whose sum is under zero (a credit note) goes on the other side. `account` is the number in the
+# starting chart; without one the caller or the record names the account. `partner`: the line carries the document's partner.
+rules:
+  - key: vat_sale
+    source: vat_entry
+    selector: sales
+    verify: true
+    name: { bg: 'Продажба по дневника за ДДС', en: 'Sale from the VAT ledger' }
+    description: { bg: 'Клиентът дължи основата и данъка; данъкът е задължение към бюджета.', en: 'The customer owes the base and the tax; the tax is owed to the budget.' }
+    lines:
+      - { key: customer, side: debit, amounts: [base, output_vat], account: '411', partner: true }
+      - { key: income, side: credit, amounts: [base], account: '703' }
+      - { key: output_vat, side: credit, amounts: [output_vat], account: '4532' }
+      - { key: own_use, side: debit, amounts: [own_use_vat], account: '609' }
+      - { key: own_use_vat, side: credit, amounts: [own_use_vat], account: '4532' }
+      - { key: supplier, side: debit, amounts: [self_vat], account: '401', partner: true }
+      - { key: self_vat, side: credit, amounts: [self_vat], account: '4532' }
+  - key: vat_purchase
+    source: vat_entry
+    selector: purchases
+    verify: true
+    name: { bg: 'Покупка по дневника за ДДС', en: 'Purchase from the VAT ledger' }
+    description: { bg: 'Разходът е основата (и данъкът без право на кредит); кредитът се отделя.', en: 'The cost is the base (and tax without credit); the credit stands apart.' }
+    lines:
+      - { key: cost, side: debit, amounts: [base], account: '602' }
+      - { key: credit_vat, side: debit, amounts: [credit_vat], account: '4531' }
+      - { key: supplier, side: credit, amounts: [base, credit_vat], account: '401', partner: true }
+  - key: payroll_month
+    source: payroll_run
+    verify: true
+    name: { bg: 'Заплати и осигуровки за месеца', en: 'Salaries and contributions of the month' }
+    description: { bg: 'Сборно за всички хора: брутно, осигуровки, данък, удръжки и чисто за получаване.', en: 'Sums over everyone: gross, contributions, tax, deductions and net to be paid.' }
+    lines:
+      - { key: salaries, side: debit, amounts: [gross, non_taxable], account: '604' }
+      - { key: employer, side: debit, amounts: [employer_contributions], account: '605' }
+      - { key: net, side: credit, amounts: [net], account: '421' }
+      - { key: deductions, side: credit, amounts: [deductions], account: '499' }
+      - { key: social, side: credit, amounts: [account_social], account: '461' }
+      - { key: pension_funds, side: credit, amounts: [account_pension_funds], account: '462' }
+      - { key: health, side: credit, amounts: [account_health], account: '463' }
+      - { key: income_tax, side: credit, amounts: [tax], account: '454' }
+  - key: bank_in
+    source: bank
+    selector: in
+    verify: true
+    name: { bg: 'Постъпление без избран документ', en: 'Money received, no document chosen' }
+    description: { bg: 'Плащане от клиент, което остава отворено за приспадане.', en: 'A payment of a customer that stays open to be set off.' }
+    lines:
+      - { key: bank, side: debit, amounts: [amount] }
+      - { key: other, side: credit, amounts: [amount], account: '411', partner: true }
+  - key: bank_out
+    source: bank
+    selector: out
+    verify: true
+    name: { bg: 'Плащане без избран документ', en: 'Money paid, no document chosen' }
+    description: { bg: 'Плащане към доставчик, което остава отворено за приспадане.', en: 'A payment to a supplier that stays open to be set off.' }
+    lines:
+      - { key: other, side: debit, amounts: [amount], account: '401', partner: true }
+      - { key: bank, side: credit, amounts: [amount] }
+  - key: bank_fee
+    source: bank
+    selector: out
+    optional: true
+    verify: true
+    name: { bg: 'Банкова такса', en: 'Bank fee' }
+    description: { bg: 'Такса или комисиона на банката.', en: 'A fee or commission of the bank.' }
+    lines:
+      - { key: other, side: debit, amounts: [amount], account: '629' }
+      - { key: bank, side: credit, amounts: [amount] }
+  - key: depreciation
+    source: depreciation
+    verify: true
+    name: { bg: 'Амортизация за месеца', en: 'Depreciation of the month' }
+    description: { bg: 'По счетоводния план на всеки актив, с пропуснатото от минали месеци.', en: "By each asset's accounting plan, with what earlier months missed." }
+    lines:
+      - { key: expense, side: debit, amounts: [amount] }
+      - { key: accumulated, side: credit, amounts: [amount] }
+  - key: asset_disposal
+    source: asset_disposal
+    verify: true
+    name: { bg: 'Отписване на дълготраен актив', en: 'Disposal of a fixed asset' }
+    description: { bg: 'Отчетната стойност се отписва срещу амортизацията; остатъкът е разход.', en: 'The cost is written off against the depreciation; what remains is an expense.' }
+    lines:
+      - { key: accumulated, side: debit, amounts: [accumulated] }
+      - { key: carrying, side: debit, amounts: [carrying], account: '609' }
+      - { key: asset, side: credit, amounts: [cost] }
+  - key: year_result
+    source: year_close
+    verify: true
+    name: { bg: 'Приключване на приходите и разходите', en: 'Closing income and expense' }
+    description: { bg: 'Салдата на приходните и разходните сметки минават в резултата за годината.', en: 'The balances of income and expense go to the result of the year.' }
+    lines:
+      - { key: result, side: credit, amounts: [result], account: '123' }
