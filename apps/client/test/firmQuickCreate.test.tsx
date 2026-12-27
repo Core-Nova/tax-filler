@@ -84,6 +84,13 @@ const reader = me({ permissions: ['firm.read', 'job.read', 'client.read'] });
 beforeEach(() => router.push.mockReset());
 afterEach(() => vi.restoreAllMocks());
 
+/** The action the editor sends back for a rule that names [eventKey]. */
+function savedAction(eventKey: string) {
+  const params = { eventKey, recipients: 'job_members' };
+  const stored = rule({}, { action: { command: 'notify.requested', params } });
+  return ruleBody(formOfRule(stored), true).action;
+}
+
 describe('automation rules (model)', () => {
   it('checks the name, the days, the condition and the command parameters', () => {
     const ok = { ...EMPTY_RULE, name: 'Remind' };
@@ -94,7 +101,6 @@ describe('automation rules (model)', () => {
     expect(ruleProblem({ ...ok, conditionField: 'bad field', conditionValue: 'x' })).toBe(
       'condition',
     );
-    expect(ruleProblem({ ...ok, eventKey: 'Bad Key' })).toBe('eventKey');
     const template = { ...ok, command: 'work.create_from_template' as const };
     expect(ruleProblem(template)).toBe('serviceKey');
     expect(ruleProblem({ ...template, serviceKey: 'vat', period: '2026-13' })).toBe('period');
@@ -117,12 +123,23 @@ describe('automation rules (model)', () => {
       conditions: [{ field: 'to', op: 'eq', value: 'filed' }],
       action: {
         command: 'notify.requested',
-        params: { eventKey: 'work.automation', recipients: 'client_contacts', right: 'upload' },
+        params: { recipients: 'client_contacts', right: 'upload' },
       },
     });
     const edit = ruleBody({ ...form, afterDays: '3' }, true);
     expect(edit.trigger).toEqual({ event: 'job.status_changed', afterDays: 3 });
     expect(edit.repeatEveryDays).toBeNull();
+  });
+
+  it('leaves the notice to the service, and keeps one that was set outside the editor', () => {
+    expect(savedAction('work.automation')).toEqual({
+      command: 'notify.requested',
+      params: { recipients: 'job_members' },
+    });
+    expect(savedAction('work.budget.warning')).toEqual({
+      command: 'notify.requested',
+      params: { eventKey: 'work.budget.warning', recipients: 'job_members' },
+    });
   });
 
   it('reads a rule back into the form and keeps the conditions it cannot show', () => {
@@ -255,7 +272,7 @@ describe('Settings → Automations', () => {
       conditions: [],
       action: {
         command: 'notify.requested',
-        params: { eventKey: 'work.automation', recipients: 'job_members' },
+        params: { recipients: 'job_members' },
       },
     });
     await waitFor(() => {

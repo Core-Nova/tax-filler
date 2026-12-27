@@ -174,6 +174,17 @@ export const AUTOMATION_EVENTS: Record<string, { text: Copy; kinds: RecordType[]
     text: ['Седмичен график е одобрен', 'A timesheet is approved'],
     kinds: ['timesheets'],
   },
+  'deadline.due_soon': {
+    text: [
+      'Наближава срок (7 дни и 1 ден преди датата)',
+      'A deadline is near (7 days and 1 day before)',
+    ],
+    kinds: ['deadlines'],
+  },
+  'deadline.missed': {
+    text: ['Срок мина, без да е спазен', 'A deadline has passed and is not met'],
+    kinds: ['deadlines'],
+  },
   'proposal.signed': {
     text: ['Оферта е подписана', 'A proposal is signed'],
     kinds: ['proposals', 'job-templates'],

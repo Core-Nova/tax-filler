@@ -91,30 +91,17 @@ function WhenFields({
   );
 }
 
-/** The parameters of "notify": a notice key and who gets it (the client's contacts with a portal right). */
+/** The parameters of "notify": who gets it (the client's contacts with a portal right). */
 function NotifyFields({
   form,
   set,
-  problem,
 }: Readonly<{
   form: RuleForm;
   set: SetRule;
-  problem: RuleProblem;
 }>) {
   const copyOf = useCopy();
   return (
     <>
-      <Field
-        testID="rule-event-key"
-        label={copyOf('firm.auto.eventKey')}
-        hint={copyOf('firm.auto.eventKeyHint')}
-        value={form.eventKey}
-        onChangeText={(eventKey) => {
-          set({ eventKey });
-        }}
-        autoCapitalize="none"
-        {...errorOf(problem, 'eventKey', copyOf('firm.auto.eventKeyInvalid'))}
-      />
       <Caption text={copyOf('firm.auto.recipients')} />
       <ChoiceRow
         id="rule-recipients"
@@ -206,7 +193,7 @@ function ThenFields({
         }}
       />
       {form.command === 'notify.requested' ? (
-        <NotifyFields form={form} set={set} problem={problem} />
+        <NotifyFields form={form} set={set} />
       ) : (
         <TemplateFields form={form} set={set} problem={problem} />
       )}

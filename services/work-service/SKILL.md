@@ -206,11 +206,13 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `work.deadline.closed.v1` (a moved one is told about again; one marked missed stays missed).
 - **Automations.** The rule language (`AutomationRules`, kept small): `trigger.event` is one of `job.status_changed`,
   `job.assigned`, `request.sent`, `request.completed`, `approval.requested`, `approval.answered`,
-  `timesheet.submitted`, `timesheet.approved`, `proposal.signed`; `trigger.afterDays` waits that many days;
+  `timesheet.submitted`, `timesheet.approved`, `deadline.due_soon`, `deadline.missed` (both only with `firm.deadline_reminders`),
+  `proposal.signed`; `trigger.afterDays` waits that many days;
   `conditions` (all must hold) compare a fact of the event (`eq`, `ne`, `in` a list, `gte`/`lte` numbers else text);
   facts are the event payload's ids and codes, plus for an event naming a job the job's current `jobStatus`,
-  `entityId` and `clientId`; a missing fact fails. `action.command` is `notify.requested` (`eventKey`, `recipients`
-  `job_members` or `client_contacts` with a portal `right`) or `work.create_from_template` (`serviceKey`, optional
+  `entityId` and `clientId`, and for one naming a deadline its current `deadlineStatus`; a missing fact fails.
+  `action.command` is `notify.requested` (`recipients` `job_members` or `client_contacts` with a portal `right`; the notice is
+  `work.automation` or `work.automation_contact` by the recipients, `noticeKey`, unless `eventKey` names another of the catalogue) or `work.create_from_template` (`serviceKey`, optional
   `templateId`, default the rule id, and `period`). `repeatEveryDays` checks again after an issued run. The
   `OutboxWorkEventRecorder` hands every `work.*.v1` event to `AutomationEngine` in the transaction of the change (a
   signed proposal through `JobFactory`, once); every run is a row of `automation_run` (`issued`, `skipped`,

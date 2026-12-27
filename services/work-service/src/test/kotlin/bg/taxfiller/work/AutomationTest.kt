@@ -5,17 +5,23 @@ import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.ProposalSigned
 import bg.taxfiller.messaging.WorkEvents
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.work.service.AutomationEngine
+import bg.taxfiller.work.service.AutomationRules
+import bg.taxfiller.work.service.DeadlineReminders
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.LocalDate
 import java.util.UUID
 
 /** Automation rules: the record pattern, the rule language's checks, and runs at once, later and again. */
 class AutomationTest : WorkTestBase() {
     @Autowired lateinit var engine: AutomationEngine
+
+    @Autowired lateinit var reminders: DeadlineReminders
 
     private fun rule(
         event: String,
@@ -118,6 +124,65 @@ class AutomationTest : WorkTestBase() {
         sent[0]["refs"]["automationId"].asText() shouldBe automation.id
         sent[0].toString().contains("Example Secret Title") shouldBe false
         runs(automation.id).size shouldBe 0
+    }
+
+    private fun notify(vararg params: Pair<String, Any?>) = mapOf("command" to "notify.requested", "params" to mapOf(*params))
+
+    private fun sentBy(automation: Answer) =
+        listOf(AutomationRules.MEMBER_NOTICE, AutomationRules.CONTACT_NOTICE)
+            .flatMap { outboxWhere(NotifyContract.REQUESTED, "eventKey", it) }
+            .filter { it["refs"]["automationId"]?.asText() == automation.id }
+
+    @Test
+    fun `a rule names no notice, its recipients decide which one is sent`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val contact = contact(firm, client, listOf("upload"))
+        val team = create("automations", partner, rule("job.assigned", action = notify("recipients" to "job_members")))
+        team.body!!["data"]["action"]["params"]["eventKey"].asText() shouldBe "work.automation"
+        val contacts = notify("eventKey" to "work.automation", "recipients" to "client_contacts", "right" to "upload")
+        val outside = create("automations", partner, rule("job.assigned", action = contacts))
+        outside.body!!["data"]["action"]["params"]["eventKey"].asText() shouldBe "work.automation_contact"
+        newJob(partner, extra = mapOf("clientId" to client, "preparerId" to partner.sub))
+        sentBy(team).single()["recipientIds"].map { it.asText() } shouldContainExactly listOf(partner.sub)
+        sentBy(outside).single()["recipientIds"].map { it.asText() } shouldContainExactly listOf(contact.sub)
+    }
+
+    @Test
+    fun `a near deadline starts a rule, and one that waited sees that the deadline is met`() {
+        val firm = newFirm()
+        val me = partner(firm).also { joined(it) }
+        val today = LocalDate.ofInstant(TEST_NOW, AbsenceCover.FIRM_ZONE)
+        val dayBefore = listOf(mapOf("field" to "days", "op" to "lte", "value" to 1))
+        val soon = create("automations", me, rule("deadline.due_soon", dayBefore, notify("recipients" to "job_members")))
+        val stillOpen = listOf(mapOf("field" to "deadlineStatus", "op" to "ne", "value" to "met"))
+        val waits = mapOf("trigger" to mapOf("event" to "deadline.missed", "afterDays" to 2))
+        val missed = create("automations", me, rule("deadline.missed", stillOpen, notify("recipients" to "job_members"), waits))
+        val job = newJob(me, extra = mapOf("preparerId" to me.sub))
+        val passed =
+            listOf(1L, 5L, -1L)
+                .map { days ->
+                    val body =
+                        mapOf(
+                            "entityId" to someone(),
+                            "ruleKey" to "example-return",
+                            "title" to "Example",
+                            "due" to today.plusDays(days).toString(),
+                            "jobId" to job.id,
+                        )
+                    create("deadlines", me, body).also { it.status shouldBe 201 }
+                }.last()
+        reminders.sweep()
+        runsIn(firm, soon.id).map { it.first } shouldContainExactlyInAnyOrder listOf("issued", "skipped")
+        sentBy(soon).single()["recipientIds"].map { it.asText() } shouldContainExactly listOf(me.sub)
+        runsIn(firm, missed.id) shouldContainExactly listOf(null to true)
+        move("deadlines/${passed.id}", me, passed.ifMatch(), "met").status shouldBe 200
+        makeDue(firm, missed.id)
+        while (engine.sweep(100) > 0) {
+            // fire every due run, other tests' included
+        }
+        runsIn(firm, missed.id).map { it.first } shouldContainExactly listOf("skipped")
     }
 
     @Test

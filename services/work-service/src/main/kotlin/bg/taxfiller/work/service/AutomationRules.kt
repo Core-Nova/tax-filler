@@ -16,8 +16,9 @@ import java.util.UUID
  * - `conditions`: every one must hold; `field` is a fact of the event (its ids and codes, e.g. `to`, `answer`, and when
  *   the event names a job, the job's current `jobStatus`), `op` is `eq`, `ne`, `gte`, `lte` (numbers, else text such
  *   as ISO dates) or `in` (a list). A fact the event lacks fails the condition.
- * - `action.command`: `notify.requested` (params `eventKey`, `recipients` `job_members` or `client_contacts` with a
- *   portal `right`) or `work.create_from_template` (params `serviceKey`, optional `templateId`, `period`).
+ * - `action.command`: `notify.requested` (params `recipients` `job_members` or `client_contacts` with a portal `right`;
+ *   the notice follows from them, [noticeKey], unless `eventKey` names another one of notification-service's catalogue) or
+ *   `work.create_from_template` (params `serviceKey`, optional `templateId`, `period`).
  * - `repeatEveryDays`: after the command was issued, check again (and issue again) every that many days, until a
  *   condition fails or the rule is paused.
  */
@@ -55,9 +56,10 @@ class AutomationRules : RecordRules {
 
     private fun notifyParams(params: JsonNode): ObjectNode {
         val out = (params as ObjectNode).objectNode()
-        out.put(EVENT_KEY, text(params, EVENT_KEY, EVENT_KEY_PATTERN))
+        val given = params.path(EVENT_KEY).takeUnless { it.isMissingNode || it.isNull }?.let { text(params, EVENT_KEY, EVENT_KEY_PATTERN) }
         val recipients = text(params, RECIPIENTS, null)
         if (recipients !in RECIPIENT_KINDS) throw ValidationFailedException(param(RECIPIENTS), "unknown")
+        out.put(EVENT_KEY, noticeKey(given, recipients))
         out.put(RECIPIENTS, recipients)
         if (recipients == CLIENT_CONTACTS) {
             val right = text(params, RIGHT, null)
@@ -112,6 +114,8 @@ class AutomationRules : RecordRules {
                 "approval.answered",
                 "timesheet.submitted",
                 "timesheet.approved",
+                "deadline.due_soon",
+                "deadline.missed",
                 "proposal.signed",
             )
 
@@ -135,6 +139,22 @@ class AutomationRules : RecordRules {
         const val PERIOD = "period"
         const val JOB_MEMBERS = "job_members"
         const val CLIENT_CONTACTS = "client_contacts"
+
+        /** The notices of a rule in notification-service's catalogue: a key is for one audience only. */
+        const val MEMBER_NOTICE = "work.automation"
+        const val CONTACT_NOTICE = "work.automation_contact"
+
+        /** The notice a rule sends: [given], or the one for [recipients] when it names none or only "a rule's notice". */
+        fun noticeKey(
+            given: String?,
+            recipients: String,
+        ): String =
+            when {
+                given != null && given != MEMBER_NOTICE && given != CONTACT_NOTICE -> given
+                recipients == CLIENT_CONTACTS -> CONTACT_NOTICE
+                else -> MEMBER_NOTICE
+            }
+
         val RECIPIENT_KINDS = setOf(JOB_MEMBERS, CLIENT_CONTACTS)
         val PORTAL_RIGHTS = setOf("sign", "pay", "upload", "approve")
         private val EVENT_KEY_PATTERN = Regex("^[a-z][a-z0-9_.]{0,79}$")

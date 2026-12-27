@@ -37,8 +37,8 @@ data class AutomationPorts(
  * proposal) is offered to the firm's rules that are on and wait for it, in the transaction of the change: a rule
  * without `afterDays` runs at once, one with it waits in `automation_run` until [sweep] finds it due. A run checks the
  * conditions against the event's facts (plus the current `jobStatus`, `entityId` and `clientId` of a job the event
- * names) and issues the rule's command through the outbox (never a direct call), or is `skipped`. An issued run of a
- * rule with `repeatEveryDays` waits again. Commands carry ids and codes only; the rule id is in their refs.
+ * names, and the current `deadlineStatus` and `entityId` of a deadline) and issues the rule's command through the
+ * outbox (never a direct call), or is `skipped`. An issued run of a rule with `repeatEveryDays` waits again. Commands carry ids and codes only; the rule id is in their refs.
  */
 class AutomationEngine(
     private val ports: AutomationPorts,
@@ -116,26 +116,37 @@ class AutomationEngine(
         }
     }
 
-    /** The event's facts plus, for a job it names, the job's current status, entity and client group. */
+    /** The event's facts plus what a job or a deadline it names says now: a rule that waited sees what changed since. */
     private fun enriched(
         firmId: UUID,
         facts: Map<String, String>,
     ): Map<String, String> {
-        val jobId = facts[JOB_ID]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return facts
-        val job =
-            ports.records.reader
-                .find(RecordTables.JOB, firmId, jobId)
-                ?.let(ports.records.rows::toModel) ?: return facts
-        val known =
-            listOfNotNull(
-                job.data
-                    .path(ENTITY_ID)
-                    .asText(null)
-                    ?.let { ENTITY_ID to it },
-                job.clientId?.let { CLIENT_ID to it.toString() },
-            ).toMap()
-        return known + facts + (JOB_STATUS to job.status)
+        val deadline = named(firmId, RecordTables.DEADLINE, facts[DEADLINE_ID])
+        val job = named(firmId, RecordTables.JOB, facts[JOB_ID])
+        val now =
+            listOfNotNull(deadline?.let { DEADLINE_STATUS to it.status }, job?.let { JOB_STATUS to it.status }).toMap()
+        return ofRecord(deadline) + ofRecord(job) + facts + now
     }
+
+    private fun named(
+        firmId: UUID,
+        table: String,
+        id: String?,
+    ): StoredRecord? =
+        id
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?.let { ports.records.reader.find(table, firmId, it) }
+            ?.let(ports.records.rows::toModel)
+
+    private fun ofRecord(record: StoredRecord?): Map<String, String> =
+        listOfNotNull(
+            record
+                ?.data
+                ?.path(ENTITY_ID)
+                ?.asText(null)
+                ?.let { ENTITY_ID to it },
+            record?.clientId?.let { CLIENT_ID to it.toString() },
+        ).toMap()
 
     private fun holds(
         conditions: JsonNode,
@@ -194,7 +205,8 @@ class AutomationEngine(
         if (recipients.isEmpty()) return false
         val refs = facts.filterKeys { it.endsWith(ID_SUFFIX) && it != ACTOR_ID } + (AUTOMATION_ID to rule.id.toString())
         val id = UUID.randomUUID()
-        val key = params.path(AutomationRules.EVENT_KEY).asText()
+        val given = params.path(AutomationRules.EVENT_KEY).asText(null)
+        val key = AutomationRules.noticeKey(given, params.path(AutomationRules.RECIPIENTS).asText())
         val command = NotifyRequested(id, now, rule.firmId, null, key, recipients, refs, audienceOf(params))
         ports.outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(command), now)
         return true
@@ -268,6 +280,8 @@ class AutomationEngine(
         const val CANCELLED = "cancelled"
         const val SOURCE = "automation"
         const val JOB_ID = "jobId"
+        const val DEADLINE_ID = "deadlineId"
+        const val DEADLINE_STATUS = "deadlineStatus"
         const val JOB_STATUS = "jobStatus"
         const val ENTITY_ID = "entityId"
         const val CLIENT_ID = "clientId"

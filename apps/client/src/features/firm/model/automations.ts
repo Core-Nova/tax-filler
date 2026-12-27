@@ -16,6 +16,8 @@ export const RULE_EVENTS = [
   'approval.answered',
   'timesheet.submitted',
   'timesheet.approved',
+  'deadline.due_soon',
+  'deadline.missed',
   'proposal.signed',
 ] as const;
 
@@ -23,6 +25,9 @@ export const RULE_EVENTS = [
 export const RULE_COMMANDS = ['notify.requested', 'work.create_from_template'] as const;
 export const RULE_RECIPIENTS = ['job_members', 'client_contacts'] as const;
 export const PORTAL_RIGHTS = ['sign', 'pay', 'upload', 'approve'] as const;
+
+/** The notices the service picks itself, one per kind of recipient (`AutomationRules.noticeKey`). */
+const RULE_NOTICES = ['work.automation', 'work.automation_contact'];
 
 export type RuleCommand = (typeof RULE_COMMANDS)[number];
 
@@ -42,6 +47,7 @@ export interface RuleForm {
   conditionField: string;
   conditionValue: string;
   command: RuleCommand;
+  /** A notice other than the usual one, set outside this editor; '' lets the service pick by the recipients. */
   eventKey: string;
   recipients: string;
   right: string;
@@ -60,7 +66,7 @@ export const EMPTY_RULE: RuleForm = {
   conditionField: '',
   conditionValue: '',
   command: 'notify.requested',
-  eventKey: 'work.automation',
+  eventKey: '',
   recipients: 'job_members',
   right: 'upload',
   serviceKey: '',
@@ -70,10 +76,9 @@ export const EMPTY_RULE: RuleForm = {
 };
 
 export type RuleProblem =
-  'name' | 'afterDays' | 'condition' | 'eventKey' | 'serviceKey' | 'period' | 'repeat' | null;
+  'name' | 'afterDays' | 'condition' | 'serviceKey' | 'period' | 'repeat' | null;
 
 const FACT = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
-const EVENT_KEY = /^[a-z][a-z0-9_.]{0,79}$/;
 const SERVICE_KEY = /^[a-z][a-z0-9_-]{0,39}$/;
 const PERIOD = /^\d{4}(-(0[1-9]|1[0-2]|Q[1-4]|W[0-5]\d))?$/;
 
@@ -93,9 +98,7 @@ function conditionOk(f: RuleForm): boolean {
 }
 
 function actionProblem(f: RuleForm): RuleProblem {
-  if (f.command === 'notify.requested') {
-    return EVENT_KEY.test(f.eventKey.trim()) ? null : 'eventKey';
-  }
+  if (f.command === 'notify.requested') return null;
   if (!SERVICE_KEY.test(f.serviceKey.trim())) return 'serviceKey';
   return f.period.trim() === '' || PERIOD.test(f.period.trim()) ? null : 'period';
 }
@@ -117,7 +120,7 @@ function actionOf(f: RuleForm) {
     return {
       command: f.command,
       params: {
-        eventKey: f.eventKey.trim(),
+        ...(f.eventKey ? { eventKey: f.eventKey } : {}),
         recipients: f.recipients,
         ...(f.recipients === 'client_contacts' ? { right: f.right } : {}),
       },
@@ -192,7 +195,7 @@ export function formOfRule(rule: RecordEnvelope): RuleForm {
     conditionValue: editable ? textOf(first.value) : '',
     otherConditions: editable ? rest : (data.conditions ?? []),
     command,
-    eventKey: textOf(params.eventKey) || EMPTY_RULE.eventKey,
+    eventKey: RULE_NOTICES.includes(textOf(params.eventKey)) ? '' : textOf(params.eventKey),
     recipients: textOf(params.recipients) || EMPTY_RULE.recipients,
     right: textOf(params.right) || EMPTY_RULE.right,
     serviceKey: textOf(params.serviceKey),

@@ -652,6 +652,41 @@ notices:
         body: 'At least one deadline you look after passed without being marked as met. If the work is done, mark it.',
       }
 
+  # AX07: the firm's own automation rules (work-service, AutomationRules.noticeKey); what it is about stays behind the link.
+
+  work.automation:
+    audience: member
+    updates: team
+    label: { bg: 'Напомняне от правило на кантората', en: "A reminder from the firm's rules" }
+    channels: { in_app: true, push: true, email: false }
+    link: /firm/jobs/{jobId}
+    bg:
+      {
+        title: 'Напомняне за задача',
+        body: 'Правило на кантората ви напомня за задача. Отворете я, за да видите какво следва.',
+      }
+    en:
+      {
+        title: 'A reminder about a job',
+        body: 'A rule of the firm reminds you about a job. Open it to see what is next.',
+      }
+
+  work.automation_contact:
+    audience: contact
+    label: { bg: 'Напомняне от кантората', en: 'A reminder from your accountant' }
+    channels: { in_app: true, push: true, email: true }
+    link: /portal
+    bg:
+      {
+        title: 'Напомняне от вашата кантора',
+        body: 'Кантората ви напомня, че има нещо за вас. Отворете портала, за да го видите.',
+      }
+    en:
+      {
+        title: 'A reminder from your accountant',
+        body: 'Your accounting firm reminds you that something waits for you. Open the portal to see it.',
+      }
+
   work.budget.warning:
     audience: member
     updates: team

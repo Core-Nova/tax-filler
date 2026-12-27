@@ -38,7 +38,7 @@ class CatalogueTest {
     fun `every key the firm services send today is in the catalogue for the right audience`() {
         // work-service RequestItemService.REMINDER_KEY, conversation-service CommentService.MENTION_EVENT and
         // MessageService.CHAT_MESSAGE, billing-service PaymentService.REMINDER_EVENT and OverdueSweepService's two keys;
-        // automations may use any key below (work-service checks only the shape)
+        // a rule set through the API may name any key below (work-service checks only the shape)
         mapOf(
             "work.request.reminder" to Audience.CONTACT,
             "conversation.mention" to Audience.MEMBER,
@@ -60,6 +60,9 @@ class CatalogueTest {
             // TX30: work-service DeadlineReminders
             "work.deadline.due_soon" to Audience.MEMBER,
             "work.deadline.overdue" to Audience.MEMBER,
+            // AX07: work-service AutomationRules.noticeKey, by the recipients of the rule
+            "work.automation" to Audience.MEMBER,
+            "work.automation_contact" to Audience.CONTACT,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 
