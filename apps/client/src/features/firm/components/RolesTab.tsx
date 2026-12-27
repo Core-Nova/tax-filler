@@ -35,6 +35,7 @@ function Cell({
   return (
     <View
       style={{ width: ROLE_COLUMN, alignItems: 'center', justifyContent: 'center' }}
+      role="cell"
       accessible
       accessibilityLabel={label}
       testID={testID}
@@ -60,8 +61,8 @@ function GroupRows({
       style={{ borderTopWidth: stroke.hairline, borderColor: colors.border }}
       testID={`roles-group-${group.key}`}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: LABEL_COLUMN }}>
+      <View role="row" style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View role="rowheader" style={{ width: LABEL_COLUMN }}>
           <LinkButton
             align="flex-start"
             testID={`roles-group-open-${group.key}`}
@@ -108,16 +109,19 @@ function PermissionRow({
   const colors = useColors();
   return (
     <View
+      role="row"
       style={{ flexDirection: 'row', paddingVertical: space.xs }}
       testID={`roles-perm-${permission.key}`}
     >
-      <Text
-        variant="caption"
-        color={colors.textSecondary}
-        style={{ width: LABEL_COLUMN, paddingLeft: space.lg }}
-      >
-        {permission.label}
-      </Text>
+      <View role="rowheader">
+        <Text
+          variant="caption"
+          color={colors.textSecondary}
+          style={{ width: LABEL_COLUMN, paddingLeft: space.lg }}
+        >
+          {permission.label}
+        </Text>
+      </View>
       {matrix.roles.map((role) => {
         const held = holds(matrix, role.key, permission.key);
         return (
@@ -151,20 +155,23 @@ function RoleMatrixCard({ matrix }: Readonly<{ matrix: FirmRoleMatrix }>) {
         {copyOf('firm.roles.legend')}
       </Text>
       <ScrollView horizontal>
-        <View accessibilityRole="list">
-          <View style={{ flexDirection: 'row', paddingBottom: space.xs }}>
-            <Text variant="label" color={colors.textSecondary} style={{ width: LABEL_COLUMN }}>
-              {copyOf('firm.roles.group')}
-            </Text>
-            {matrix.roles.map((role) => (
-              <Text
-                key={role.key}
-                variant="label"
-                testID={`roles-head-${role.key}`}
-                style={{ width: ROLE_COLUMN, textAlign: 'center' }}
-              >
-                {role.label}
+        <View role="table" aria-label={copyOf('firm.roles.matrix')}>
+          <View role="row" style={{ flexDirection: 'row', paddingBottom: space.xs }}>
+            <View role="columnheader">
+              <Text variant="label" color={colors.textSecondary} style={{ width: LABEL_COLUMN }}>
+                {copyOf('firm.roles.group')}
               </Text>
+            </View>
+            {matrix.roles.map((role) => (
+              <View key={role.key} role="columnheader">
+                <Text
+                  variant="label"
+                  testID={`roles-head-${role.key}`}
+                  style={{ width: ROLE_COLUMN, textAlign: 'center' }}
+                >
+                  {role.label}
+                </Text>
+              </View>
             ))}
           </View>
           {matrix.groups.map((group) => (

@@ -1146,6 +1146,9 @@ Firm-wide export of every client's files (AF27, `FirmExportCard` in Settings, Po
 
 Large text and screen reader, after the keyboard and layout work of Q04 and Z02. Two guards run in `pnpm --filter @taxfiller/client test`:
 
+- `test/support/listGuard.ts` (switched on in `test/setup.ts`) looks at every `role="list"` any component test draws, in every
+  state it draws: a list holds only `role="listitem"` elements (plain boxes between are fine). A row that is a link, a button or a
+  group stands inside its list item. The browser scan sees a list only when it has rows, so it missed the empty ones.
 - `test/a11yAudit.test.ts` (engine `test/support/a11yAudit.ts`, reads the TypeScript syntax trees of `src/app`, `src/components`,
   `src/interview`, `src/documents` and every `src/features/*/components`). It fails on: a pressable (`Tap`, `Pressable`, `Touchable*`)
   without a name (label or text child) or role; a `TextInput` or `AnswerTile` without a name; an image without `alt`, a label or

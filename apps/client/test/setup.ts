@@ -4,6 +4,7 @@ import { setRemoteFlags } from '../src/features/flags/model/flagStore';
 // Screens of the firm workspace are rendered here without the firm shell, which loads their text in the app (MB07).
 // test/firmCatalog.test.ts checks the split itself on fresh modules.
 import '../src/i18n/firmCatalog';
+import { guardLists } from './support/listGuard';
 
 /**
  * A failed read is retried with a random back-off before the screen shows its error, so on a busy machine the error can
@@ -34,3 +35,5 @@ globalThis.fetch = noNetwork;
 beforeEach(() => {
   setRemoteFlags({});
 });
+
+guardLists();

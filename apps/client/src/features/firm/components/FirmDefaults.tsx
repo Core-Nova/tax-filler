@@ -57,36 +57,37 @@ export function FirmDefaults() {
             {defaultsRows(data, edits)
               .filter((row) => !row.locked)
               .map((row) => (
-                <View
-                  key={row.eventKey}
-                  style={{ gap: space.xs }}
-                  testID={`default-${row.eventKey}`}
-                  accessibilityRole="group"
-                  accessibilityLabel={row.label}
-                >
-                  <Text variant="answer">{row.label}</Text>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                    {CHANNELS.map((channel) => {
-                      const cell = row.cells[channel];
-                      if (!cell) return null;
-                      const state = copyOf(cell.enabled ? 'firm.notif.on' : 'firm.notif.off');
-                      const name = copyOf(`firm.notif.channel.${channel}`);
-                      return (
-                        <ChipButton
-                          key={channel}
-                          testID={`default-${row.eventKey}-${channel}`}
-                          label={`${name}: ${state}${cell.overridden ? ' *' : ''}`}
-                          accessibilityLabel={`${row.label}, ${name}: ${state}${cell.overridden ? `, ${copyOf('firm.notif.defaultChanged')}` : ''}`}
-                          selected={cell.enabled}
-                          onPress={() =>
-                            setEdits((e) => ({
-                              ...e,
-                              [editKey(row.eventKey, channel)]: !cell.enabled,
-                            }))
-                          }
-                        />
-                      );
-                    })}
+                <View key={row.eventKey} role="listitem">
+                  <View
+                    style={{ gap: space.xs }}
+                    testID={`default-${row.eventKey}`}
+                    accessibilityRole="group"
+                    accessibilityLabel={row.label}
+                  >
+                    <Text variant="answer">{row.label}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                      {CHANNELS.map((channel) => {
+                        const cell = row.cells[channel];
+                        if (!cell) return null;
+                        const state = copyOf(cell.enabled ? 'firm.notif.on' : 'firm.notif.off');
+                        const name = copyOf(`firm.notif.channel.${channel}`);
+                        return (
+                          <ChipButton
+                            key={channel}
+                            testID={`default-${row.eventKey}-${channel}`}
+                            label={`${name}: ${state}${cell.overridden ? ' *' : ''}`}
+                            accessibilityLabel={`${row.label}, ${name}: ${state}${cell.overridden ? `, ${copyOf('firm.notif.defaultChanged')}` : ''}`}
+                            selected={cell.enabled}
+                            onPress={() =>
+                              setEdits((e) => ({
+                                ...e,
+                                [editKey(row.eventKey, channel)]: !cell.enabled,
+                              }))
+                            }
+                          />
+                        );
+                      })}
+                    </View>
                   </View>
                 </View>
               ))}

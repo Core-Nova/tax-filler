@@ -337,24 +337,25 @@ export function CountryField({
           {results.map((c) => {
             const selected = c.code === value;
             return (
-              <Tap
-                key={c.code}
-                testID={`country-${c.code}`}
-                accessibilityRole="button"
-                accessibilityLabel={countryName(c.code, lang)}
-                {...selectedProps(selected, false, 'button')}
-                onPress={() => onChange(c.code)}
-                style={{
-                  minHeight: size.touchTarget,
-                  justifyContent: 'center',
-                  paddingHorizontal: space.md,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
-                  backgroundColor: selected ? colors.brandTint : 'transparent',
-                }}
-              >
-                <Text variant="body">{selected ? `✓ ${c[lang]}` : c[lang]}</Text>
-              </Tap>
+              <View key={c.code} role="listitem">
+                <Tap
+                  testID={`country-${c.code}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={countryName(c.code, lang)}
+                  {...selectedProps(selected, false, 'button')}
+                  onPress={() => onChange(c.code)}
+                  style={{
+                    minHeight: size.touchTarget,
+                    justifyContent: 'center',
+                    paddingHorizontal: space.md,
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
+                    backgroundColor: selected ? colors.brandTint : 'transparent',
+                  }}
+                >
+                  <Text variant="body">{selected ? `✓ ${c[lang]}` : c[lang]}</Text>
+                </Tap>
+              </View>
             );
           })}
         </View>

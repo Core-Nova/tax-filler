@@ -32,35 +32,36 @@ function Grid({
   return (
     <View style={{ gap: space.md }} testID="notif-grid" accessibilityRole="list">
       {gridRows(prefs, audiences, edits).map((row) => (
-        <View
-          key={row.eventKey}
-          style={{ gap: space.xs }}
-          testID={`notif-${row.eventKey}`}
-          accessibilityRole="group"
-          accessibilityLabel={row.label}
-        >
-          <Text variant="answer">{row.label}</Text>
-          {row.locked ? (
-            <Text variant="caption" color={colors.textSecondary}>
-              {t('notif.locked')}
-            </Text>
-          ) : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-            {CHANNELS.map((channel) => {
-              const cell = row.cells[channel];
-              if (!cell) return null;
-              return (
-                <ChipButton
-                  key={channel}
-                  testID={`notif-${row.eventKey}-${channel}`}
-                  label={`${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
-                  accessibilityLabel={`${row.label}, ${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
-                  selected={cell.enabled}
-                  disabled={row.locked}
-                  onPress={() => onToggle(row.eventKey, channel, !cell.enabled)}
-                />
-              );
-            })}
+        <View key={row.eventKey} role="listitem">
+          <View
+            style={{ gap: space.xs }}
+            testID={`notif-${row.eventKey}`}
+            accessibilityRole="group"
+            accessibilityLabel={row.label}
+          >
+            <Text variant="answer">{row.label}</Text>
+            {row.locked ? (
+              <Text variant="caption" color={colors.textSecondary}>
+                {t('notif.locked')}
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {CHANNELS.map((channel) => {
+                const cell = row.cells[channel];
+                if (!cell) return null;
+                return (
+                  <ChipButton
+                    key={channel}
+                    testID={`notif-${row.eventKey}-${channel}`}
+                    label={`${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
+                    accessibilityLabel={`${row.label}, ${t(`notif.channel.${channel}`)}: ${t(cell.enabled ? 'notif.on' : 'notif.off')}`}
+                    selected={cell.enabled}
+                    disabled={row.locked}
+                    onPress={() => onToggle(row.eventKey, channel, !cell.enabled)}
+                  />
+                );
+              })}
+            </View>
           </View>
         </View>
       ))}

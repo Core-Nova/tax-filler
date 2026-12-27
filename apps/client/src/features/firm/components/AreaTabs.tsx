@@ -66,7 +66,7 @@ function TabStrip({ area, tab }: { area: Area; tab: string }) {
  * The phone's list of pages of an area: a row each, with a one-line note, that opens the page. The row has no label of its
  * own: its name is the visible title and note, so the name contains the visible text (WCAG 2.5.3).
  */
-function PageList({ area, children }: { area: Area; children?: ReactNode }) {
+function PageList({ area }: { area: Area }) {
   const colors = useColors();
   const copyOf = useCopy();
   const router = useRouter();
@@ -74,21 +74,21 @@ function PageList({ area, children }: { area: Area; children?: ReactNode }) {
   return (
     <View style={{ gap: space.sm }} accessibilityRole="list" testID={`area-list-${area}`}>
       {tabs.map((key) => (
-        <Tap
-          key={key}
-          testID={`area-row-${key}`}
-          accessibilityRole="link"
-          onPress={() => router.push(toHref(tabHref(area, key)))}
-        >
-          <Card>
-            <Text variant="answer">{copyOf(`firm.area.${area}.${key}`)}</Text>
-            <Text variant="caption" color={colors.textSecondary}>
-              {copyOf(`firm.area.${area}.${key}.note`)}
-            </Text>
-          </Card>
-        </Tap>
+        <View key={key} role="listitem">
+          <Tap
+            testID={`area-row-${key}`}
+            accessibilityRole="link"
+            onPress={() => router.push(toHref(tabHref(area, key)))}
+          >
+            <Card>
+              <Text variant="answer">{copyOf(`firm.area.${area}.${key}`)}</Text>
+              <Text variant="caption" color={colors.textSecondary}>
+                {copyOf(`firm.area.${area}.${key}.note`)}
+              </Text>
+            </Card>
+          </Tap>
+        </View>
       ))}
-      {children}
     </View>
   );
 }

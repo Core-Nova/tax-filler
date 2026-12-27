@@ -14,6 +14,7 @@ export const LATIN_ALLOWED = new Set(
     'EUR',
     'IBAN',
     'PDF',
+    'CSV',
     'JPG',
     'PNG',
     'MB',

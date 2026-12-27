@@ -1,6 +1,6 @@
 {
   "seeded": true,
-  "ceiling": 248,
+  "ceiling": 238,
   "entries": [
     {
       "screen": "desktop:/details",
@@ -143,26 +143,6 @@
       "selector": "div[data-testid=\"nav-clients\"]"
     },
     {
-      "screen": "desktop:/firm/billing/rules",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Кантора\"]"
-    },
-    {
-      "screen": "desktop:/firm/billing/rules",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Клиенти\"]"
-    },
-    {
-      "screen": "desktop:/firm/billing/rules",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Пари\"]"
-    },
-    {
-      "screen": "desktop:/firm/billing/rules",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Работа\"]"
-    },
-    {
       "screen": "desktop:/firm/clients",
       "rule": "label-content-name-mismatch",
       "selector": "#palette-opt-palette-page-billing"
@@ -288,26 +268,6 @@
       "selector": "div[data-testid=\"nav-clients\"]"
     },
     {
-      "screen": "desktop:/firm/workflows",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Кантора\"]"
-    },
-    {
-      "screen": "desktop:/firm/workflows",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Клиенти\"]"
-    },
-    {
-      "screen": "desktop:/firm/workflows",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Пари\"]"
-    },
-    {
-      "screen": "desktop:/firm/workflows",
-      "rule": "aria-required-children",
-      "selector": "ul[aria-label=\"Работа\"]"
-    },
-    {
       "screen": "desktop:/interview/F5",
       "rule": "aria-progressbar-name",
       "selector": ".r-bottom-1p0dtai.r-left-1d2f490.r-position-u8s1d:nth-child(8) > .r-flex-13awgt0.css-view-g5y9jx > .r-flex-13awgt0.css-view-g5y9jx > .css-view-g5y9jx > .css-view-g5y9jx:nth-child(2) > .css-view-g5y9jx > .css-view-g5y9jx[data-testid=\"question-column\"] > .css-view-g5y9jx:nth-child(4) > .css-view-g5y9jx:nth-child(2) > .r-pointerEvents-12vffkv[data-testid=\"continue\"][data-variant=\"primary\"] > .r-alignItems-1awozwy.r-justifyContent-1777fci[aria-valuemax=\"1\"]"
@@ -386,11 +346,6 @@
       "screen": "mobile:/details",
       "rule": "label-content-name-mismatch",
       "selector": "div[aria-label=\"Свий Дете 1: Мила Тестов\"]"
-    },
-    {
-      "screen": "mobile:/firm/billing",
-      "rule": "aria-required-children",
-      "selector": "ul"
     },
     {
       "screen": "mobile:/firm/billing",
@@ -1011,11 +966,6 @@
       "screen": "mobile:/firm/record/triage-items/:id",
       "rule": "aria-allowed-attr",
       "selector": "div[data-testid=\"thread-entities\"] > .css-view-g5y9jx > button[data-variant=\"secondary\"]:nth-child(6)"
-    },
-    {
-      "screen": "mobile:/firm/settings",
-      "rule": "aria-required-children",
-      "selector": "ul"
     },
     {
       "screen": "mobile:/firm/settings",

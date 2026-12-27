@@ -201,7 +201,7 @@ function LogRow({
   const colors = useColors();
   const directory = useDirectory();
   return (
-    <View testID={`log-${row.id}`} accessibilityRole="listitem" style={{ gap: space.xs }}>
+    <View testID={`log-${row.id}`} style={{ gap: space.xs }}>
       <Text variant="answer">
         {`${copyOf(`firm.log.who.${row.who}`)}${row.who === 'member' ? ` · ${directory.memberName(row.actorId)}` : ''}`}
       </Text>
@@ -329,7 +329,6 @@ export function AccessLogScreen({
     <FirmFrame title={copyOf('firm.log.title')}>
       <FlatList
         testID="log-list"
-        accessibilityRole="list"
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
         data={rows}

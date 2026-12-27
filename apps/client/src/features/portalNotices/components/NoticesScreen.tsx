@@ -41,17 +41,18 @@ function NoticeRow({
         </Text>
         <View accessibilityRole="list" style={{ gap: 2 }}>
           {notice.channels.map((c) => (
-            <Text
-              key={c.channel}
-              variant="caption"
-              color={colors.textSecondary}
-              testID={`notice-channel-${notice.eventId}-${c.channel}`}
-            >
-              {copyOf('portal.notices.channelLine', {
-                channel: copyOf(`portal.notices.channel.${c.channel}`),
-                status: copyOf(`portal.notices.status.${c.status}`),
-              })}
-            </Text>
+            <View key={c.channel} role="listitem">
+              <Text
+                variant="caption"
+                color={colors.textSecondary}
+                testID={`notice-channel-${notice.eventId}-${c.channel}`}
+              >
+                {copyOf('portal.notices.channelLine', {
+                  channel: copyOf(`portal.notices.channel.${c.channel}`),
+                  status: copyOf(`portal.notices.status.${c.status}`),
+                })}
+              </Text>
+            </View>
           ))}
         </View>
         {notice.read ? null : (
@@ -98,10 +99,14 @@ function NoticeList({
     );
   }
   return (
-    <View style={{ gap: space.md }} testID="notices-list" accessibilityRole="list">
-      {data.items.map((n) => (
-        <NoticeRow key={n.eventId} notice={n} catalogue={data.catalogue} onRead={onRead} />
-      ))}
+    <View style={{ gap: space.md }}>
+      <View style={{ gap: space.md }} testID="notices-list" accessibilityRole="list">
+        {data.items.map((n) => (
+          <View key={n.eventId} role="listitem">
+            <NoticeRow notice={n} catalogue={data.catalogue} onRead={onRead} />
+          </View>
+        ))}
+      </View>
       {readFailed ? (
         <Text testID="notices-read-error" accessibilityRole="alert" color={colors.error}>
           {copyOf('portal.notices.readFailed')}
