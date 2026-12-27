@@ -24,7 +24,6 @@ import bg.taxfiller.work.service.ApprovalAnswerService
 import bg.taxfiller.work.service.ApprovalLinkService
 import bg.taxfiller.work.service.ApprovalLinks
 import bg.taxfiller.work.service.ApprovalRules
-import bg.taxfiller.work.service.AutomationEngine
 import bg.taxfiller.work.service.BulkService
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.ClientReferences
@@ -68,6 +67,7 @@ import bg.taxfiller.work.service.SlotRules
 import bg.taxfiller.work.service.TaskFactory
 import bg.taxfiller.work.service.TaskFactoryPorts
 import bg.taxfiller.work.service.TaskRules
+import bg.taxfiller.work.service.WorkEventObservers
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.validation.Validator
 import org.springframework.beans.factory.ObjectProvider
@@ -294,17 +294,17 @@ class WorkConfig {
         checklists: ChecklistStore,
     ): ChecklistService = ChecklistService(core, checklists)
 
-    /** Handled events, flags and the automations a signed proposal is offered to. */
+    /** Handled events, flags and who a signed proposal is offered to: the notices and the automations. */
     @Bean
     @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun jobFactoryPorts(
         consumed: ConsumedEvents,
         flags: FeatureFlags,
         json: ObjectMapper,
-        automations: AutomationEngine,
+        observers: WorkEventObservers,
         routing: AbsenceRouting,
         returns: ReturnJobPlanner,
-    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, automations, routing, returns)
+    ): JobFactoryPorts = JobFactoryPorts(consumed, flags, json, observers, routing, returns)
 
     /** Sends what the system assigns to a member who is away to their cover (AF05). */
     @Bean

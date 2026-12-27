@@ -2,7 +2,6 @@ package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.RecipientAudience
 import bg.taxfiller.records.AbsenceCover
-import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.work.event.NotifyCommand
 import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.AlertedDeadline
@@ -11,18 +10,9 @@ import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.JobKind
 import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.model.StoredRecord
-import bg.taxfiller.work.repository.BookingStore
 import bg.taxfiller.work.repository.DeadlineAlertStore
-import bg.taxfiller.work.repository.MemberCalendar
 import java.time.LocalDate
 import java.util.UUID
-
-/** Who may be told about a deadline: the client's team, the firm's active members and who covers for whom today. */
-data class DeadlinePeople(
-    val teams: BookingStore,
-    val members: MemberCalendar,
-    val absences: AbsenceProjection,
-)
 
 /**
  * Tells a firm about its open deadlines (TX30, flag `firm.deadline_reminders`, read per firm). [sweep] publishes
@@ -37,7 +27,7 @@ data class DeadlinePeople(
 class DeadlineReminders(
     core: RecordCore,
     private val alerts: DeadlineAlertStore,
-    private val people: DeadlinePeople,
+    private val responsible: ResponsibleMember,
     private val events: WorkEventRecorder,
     private val flags: FeatureFlags,
     private val steps: DeadlineSteps,
@@ -85,24 +75,11 @@ class DeadlineReminders(
         deadlines: List<Open>,
     ) {
         if (deadlines.isEmpty()) return
-        val active = people.members.activeMembers(firmId).toSet()
-        val recipients = deadlines.mapNotNull { responsible(firmId, it, active) }.distinct()
+        val active = responsible.active(firmId)
+        val recipients = deadlines.mapNotNull { responsible.of(firmId, it.preparer, it.deadline.clientId, active) }.distinct()
         if (recipients.isNotEmpty()) {
             events.notifyRequested(null, NotifyCommand(firmId, key, recipients, emptyMap(), RecipientAudience.MEMBER))
         }
-    }
-
-    private fun responsible(
-        firmId: UUID,
-        open: Open,
-        active: Set<String>,
-    ): String? {
-        val team = open.deadline.clientId?.let { people.teams.team(firmId, it) }
-        val person =
-            listOfNotNull(open.preparer, team?.leadId, team?.backupId).firstOrNull { active.isEmpty() || it in active }
-                ?: active.singleOrNull()
-                ?: return null
-        return people.absences.coverFor(firmId, person, open.deadline.clientId, clock.instant()) ?: person
     }
 
     /** An open deadline with what its job says: who prepares it, and whether the work is done already. */

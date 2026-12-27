@@ -324,13 +324,13 @@ class JobRulesTest {
         row.value.version shouldBe 1
         row.value.items shouldBe "[]"
         verify(events).jobPlanned(anyK(), anyK())
-        verify(events).jobAssigned(anyK(), anyK())
+        verify(events).jobAssigned(anyK(), anyK(), anyK())
     }
 
     @Test
     fun `a new job with nobody on it announces no assignment`() {
         rules.saved(RecordChange(caller, null, created(jobData())))
-        verify(events, never()).jobAssigned(anyK(), anyK())
+        verify(events, never()).jobAssigned(anyK(), anyK(), anyK())
         verify(events).jobPlanned(anyK(), anyK())
     }
 
@@ -370,10 +370,10 @@ class JobRulesTest {
         val due = before.copy(version = 2, data = before.data.deepCopy().put("due", "2027-03-01"))
         rules.saved(RecordChange(caller, before, due))
         verify(events).jobPlanned(anyK(), anyK())
-        verify(events, never()).jobAssigned(anyK(), anyK())
+        verify(events, never()).jobAssigned(anyK(), anyK(), anyK())
         val moved = before.copy(version = 2, data = before.data.deepCopy().put("preparerId", UUID.randomUUID().toString()))
         rules.saved(RecordChange(caller, before, moved))
-        verify(events).jobAssigned(anyK(), anyK())
+        verify(events).jobAssigned(anyK(), anyK(), anyK())
     }
 
     @Test
@@ -381,7 +381,7 @@ class JobRulesTest {
         val before = created()
         rules.saved(RecordChange(caller, before, before.copy(version = 2, data = before.data.deepCopy().put("title", "Other"))))
         verify(events, never()).jobPlanned(anyK(), anyK())
-        verify(events, never()).jobAssigned(anyK(), anyK())
+        verify(events, never()).jobAssigned(anyK(), anyK(), anyK())
         verify(events, never()).jobStatusChanged(anyK(), anyK(), anyK(), anyK())
     }
 

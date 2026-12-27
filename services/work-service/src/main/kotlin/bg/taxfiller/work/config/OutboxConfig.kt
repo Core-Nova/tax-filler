@@ -17,7 +17,13 @@ import bg.taxfiller.work.event.AutomationScheduler
 import bg.taxfiller.work.event.OutboxScheduler
 import bg.taxfiller.work.event.OutboxWorkEventRecorder
 import bg.taxfiller.work.event.WorkEventRecorder
+import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.service.AutomationEngine
+import bg.taxfiller.work.service.RecordStore
+import bg.taxfiller.work.service.ResponsibleMember
+import bg.taxfiller.work.service.WorkEventObservers
+import bg.taxfiller.work.service.WorkNoticePorts
+import bg.taxfiller.work.service.WorkNotices
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -42,21 +48,43 @@ class TemplateTransactionRunner(
 /**
  * The transactional outbox (`outbox_event`): work events and the access decision records (`audit.decision.v1`) are
  * written in the transaction of the change and published by the relay to the WORK and AUDIT streams, and the command
- * `notify.requested` (request reminders, automations) to NOTIFY.
+ * `notify.requested` (reminders, notices, automations) to NOTIFY.
  */
 @Configuration
 class OutboxConfig {
     @Bean
     fun outboxStore(dataSource: DataSource): OutboxStore = JdbcOutboxStore(TransactionAwareDataSourceProxy(dataSource))
 
-    /** Every work event is also offered to the automations, in the transaction of the change. */
+    /** The notices that follow from a work event itself (AX11). */
+    @Bean
+    fun workNotices(
+        ports: WorkNoticePorts,
+        json: ObjectMapper,
+        clock: Clock,
+    ): WorkNotices = WorkNotices(ports, json, clock)
+
+    @Bean
+    fun workNoticePorts(
+        store: RecordStore,
+        portal: PortalDirectory,
+        responsible: ResponsibleMember,
+        outbox: OutboxStore,
+    ): WorkNoticePorts = WorkNoticePorts(store, portal, responsible, outbox)
+
+    /** Every work event is also offered to the notices and the automations, in the transaction of the change. */
+    @Bean
+    fun workEventObservers(
+        notices: WorkNotices,
+        automations: AutomationEngine,
+    ): WorkEventObservers = WorkEventObservers(listOf(notices, automations))
+
     @Bean
     fun workEventRecorder(
         outbox: OutboxStore,
         json: ObjectMapper,
         clock: Clock,
-        automations: AutomationEngine,
-    ): WorkEventRecorder = OutboxWorkEventRecorder(outbox, json, clock, automations)
+        observers: WorkEventObservers,
+    ): WorkEventRecorder = OutboxWorkEventRecorder(outbox, json, clock, observers)
 
     /** Every access decision through the same outbox; a refusal in a transaction of its own (no business change to join). */
     @Bean

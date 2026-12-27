@@ -197,6 +197,9 @@ The firm services (work, conversation; later practice, billing, compliance) publ
   `contact`), the allowed channels (`email`, `push`, `sms`, `viber`, `in_app`) with their default, `locked`, the app
   path (`{ref}` parts filled from `refs`; a missing ref sends the person to the audience home) and fixed text in
   bg and en. Texts have no placeholders and no names, amounts or quoted content (`CatalogueLinter` in the build test).
+- **The notices of the firm's work** (`work.job.*`, `work.request.sent|completed`, `work.approval.*`, `work.timesheet.approved`,
+  `work.proposal.signed`) come as `notify.requested` from work-service (`WorkNotices`, AX11), which knows the people; this service does
+  not read the `work.*` events. A key nobody sends must not be in the catalogue: people would set a switch that does nothing.
 - **Unknown key: refused and counted** (`notification.refused{reason=unknown_key}`), nothing stored or sent. Also
   refused: refs that are not ids, the flag `firm.notifications` off for the firm (`flag_off`); bad recipient ids are
   counted one each.

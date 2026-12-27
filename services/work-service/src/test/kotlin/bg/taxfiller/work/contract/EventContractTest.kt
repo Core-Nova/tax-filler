@@ -66,7 +66,7 @@ class EventContractTest {
     fun `the job events match the catalogue`() {
         recorder.jobStatusChanged(actor, job, "in_progress", "in_review")
         recorder.jobStatusChanged(null, job.copy(status = null, preparerId = null, reviewerId = null, due = null), "new", "in_progress")
-        recorder.jobAssigned(actor, job)
+        recorder.jobAssigned(actor, job, listOf(id().toString()))
         recorder.jobPlanned(actor, job)
         recorder.jobPlanned(null, job.copy(due = null, budgetHours = null))
         assertAllValid(WorkEvents.JOB_STATUS_CHANGED, WorkEvents.JOB_ASSIGNED, WorkEvents.JOB_PLANNED)

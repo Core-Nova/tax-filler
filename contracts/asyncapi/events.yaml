@@ -1465,10 +1465,6 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practiceProposalSigned' }
     title: work-service consumes practice.proposal.signed.v1 (AX07; durable `work-practice-proposal-signed`)
-  notification-service_receivePracticeProposalSigned:
-    action: receive
-    channel: { $ref: '#/channels/practiceProposalSigned' }
-    title: notification-service consumes practice.proposal.signed.v1 (design, AX01, not built; durable `notification-practice-proposal-signed`)
   insights-service_receivePracticeProposalSigned:
     action: receive
     channel: { $ref: '#/channels/practiceProposalSigned' }
@@ -1565,10 +1561,6 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
     title: billing-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `billing-work-job-status-changed`)
-  notification-service_receiveWorkJobStatusChanged:
-    action: receive
-    channel: { $ref: '#/channels/workJobStatusChanged' }
-    title: notification-service consumes work.job.status_changed.v1 (design, AX01, not built; durable `notification-work-job-status-changed`)
   insights-service_receiveWorkJobStatusChanged:
     action: receive
     channel: { $ref: '#/channels/workJobStatusChanged' }
@@ -1593,10 +1585,6 @@ operations:
     action: receive
     channel: { $ref: '#/channels/workJobAssigned' }
     title: billing-service consumes work.job.assigned.v1 (design, AX01, not built; durable `billing-work-job-assigned`)
-  notification-service_receiveWorkJobAssigned:
-    action: receive
-    channel: { $ref: '#/channels/workJobAssigned' }
-    title: notification-service consumes work.job.assigned.v1 (design, AX01, not built; durable `notification-work-job-assigned`)
   insights-service_receiveWorkJobAssigned:
     action: receive
     channel: { $ref: '#/channels/workJobAssigned' }
@@ -1609,10 +1597,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workRequestSent' }
     title: work-service publishes work.request.sent.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkRequestSent:
-    action: receive
-    channel: { $ref: '#/channels/workRequestSent' }
-    title: notification-service consumes work.request.sent.v1 (design, AX01, not built; durable `notification-work-request-sent`)
   insights-service_receiveWorkRequestSent:
     action: receive
     channel: { $ref: '#/channels/workRequestSent' }
@@ -1625,10 +1609,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workRequestCompleted' }
     title: work-service publishes work.request.completed.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkRequestCompleted:
-    action: receive
-    channel: { $ref: '#/channels/workRequestCompleted' }
-    title: notification-service consumes work.request.completed.v1 (design, AX01, not built; durable `notification-work-request-completed`)
   insights-service_receiveWorkRequestCompleted:
     action: receive
     channel: { $ref: '#/channels/workRequestCompleted' }
@@ -1645,10 +1625,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workApprovalRequested' }
     title: work-service publishes work.approval.requested.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkApprovalRequested:
-    action: receive
-    channel: { $ref: '#/channels/workApprovalRequested' }
-    title: notification-service consumes work.approval.requested.v1 (design, AX01, not built; durable `notification-work-approval-requested`)
   insights-service_receiveWorkApprovalRequested:
     action: receive
     channel: { $ref: '#/channels/workApprovalRequested' }
@@ -1661,10 +1637,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workApprovalAnswered' }
     title: work-service publishes work.approval.answered.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkApprovalAnswered:
-    action: receive
-    channel: { $ref: '#/channels/workApprovalAnswered' }
-    title: notification-service consumes work.approval.answered.v1 (design, AX01, not built; durable `notification-work-approval-answered`)
   insights-service_receiveWorkApprovalAnswered:
     action: receive
     channel: { $ref: '#/channels/workApprovalAnswered' }
@@ -1701,10 +1673,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
     title: work-service publishes work.timesheet.submitted.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkTimesheetSubmitted:
-    action: receive
-    channel: { $ref: '#/channels/workTimesheetSubmitted' }
-    title: notification-service consumes work.timesheet.submitted.v1 (design, AX01, not built; durable `notification-work-timesheet-submitted`)
   billing-service_receiveWorkTimesheetSubmitted:
     action: receive
     channel: { $ref: '#/channels/workTimesheetSubmitted' }
@@ -1717,10 +1685,6 @@ operations:
     action: send
     channel: { $ref: '#/channels/workTimesheetApproved' }
     title: work-service publishes work.timesheet.approved.v1 (AX07, outbox; Nats-Msg-Id = eventId)
-  notification-service_receiveWorkTimesheetApproved:
-    action: receive
-    channel: { $ref: '#/channels/workTimesheetApproved' }
-    title: notification-service consumes work.timesheet.approved.v1 (design, AX01, not built; durable `notification-work-timesheet-approved`)
   billing-service_receiveWorkTimesheetApproved:
     action: receive
     channel: { $ref: '#/channels/workTimesheetApproved' }

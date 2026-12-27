@@ -94,23 +94,6 @@ notices:
       }
     en: { title: 'A client answered an approval', body: 'Open the approval to see the answer.' }
 
-  work.timesheet.submitted:
-    audience: member
-    updates: team
-    label: { bg: 'Подаден седмичен отчет за време', en: 'Timesheet submitted' }
-    channels: { in_app: true, push: false, email: false }
-    link: /firm/time
-    bg:
-      {
-        title: 'Подаден е отчет за време',
-        body: 'Има седмичен отчет, който чака вашето одобрение.',
-      }
-    en:
-      {
-        title: 'A timesheet was submitted',
-        body: 'A weekly timesheet is waiting for your approval.',
-      }
-
   work.timesheet.approved:
     audience: member
     updates: team

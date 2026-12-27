@@ -525,6 +525,14 @@ screen. Needs `firm.accounting` and `firm.corporate_tax` (both set by `pnpm dev:
 
 Status: passes on the local stack, desktop and phone (2026-12-27).
 
+## The notice of an automation rule (AX07)
+
+`tests/firm/automation-notice.spec.ts` (desktop and phone projects) makes a firm and a client through the services' APIs. The partner makes
+a rule in Settings, Automations; a colleague is given a job; the rule's notice is then in that colleague's inbox and links to the job.
+The notice every new job brings (AX11) must be there too. work-service holds the rule and notification-service the catalogue, so the spec fails when a rule names a notice the catalogue refuses.
+
+Status: passes on the local stack, desktop and phone (2026-12-27).
+
 ## The books of a company (TX29)
 
 `tests/firm/bookkeeping-month.spec.ts` (desktop and phone projects) makes a firm, a client and a company with an accounting profile

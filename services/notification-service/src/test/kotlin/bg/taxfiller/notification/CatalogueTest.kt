@@ -63,6 +63,15 @@ class CatalogueTest {
             // AX07: work-service AutomationRules.noticeKey, by the recipients of the rule
             "work.automation" to Audience.MEMBER,
             "work.automation_contact" to Audience.CONTACT,
+            // AX11: work-service WorkNotices (key = work.<event>)
+            "work.job.assigned" to Audience.MEMBER,
+            "work.job.status_changed" to Audience.MEMBER,
+            "work.request.sent" to Audience.CONTACT,
+            "work.request.completed" to Audience.MEMBER,
+            "work.approval.requested" to Audience.CONTACT,
+            "work.approval.answered" to Audience.MEMBER,
+            "work.timesheet.approved" to Audience.MEMBER,
+            "work.proposal.signed" to Audience.MEMBER,
         ).forEach { (key, audience) -> catalogue.find(key)?.audience shouldBe audience }
     }
 

@@ -220,6 +220,16 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   minute) through the RLS policy `automation_run_sweep` (reads due runs' firm and id only), each in its own firm
   transaction. Commands go through the outbox, never a direct call, with ids and codes only (`automationId` in
   `refs`).
+- **Notices of the work itself (AX11, `WorkNotices`).** The second observer of the work events (`WorkEventObservers`: notices,
+  then automations) writes `notify.requested` with the key `work.<event>` in the same transaction. Whoever made the change is
+  never told. `job.assigned`: only the members newly put on the job (a job the system makes ahead tells nobody);
+  `job.status_changed`: preparer and reviewer, except the client's approval, which `approval.answered` tells;
+  `approval.answered`: the people of the job; `request.completed`: the preparer of the request's job, else the client's lead or
+  backup, or their cover (`ResponsibleMember`, shared with the deadline reminders); `timesheet.approved`: the member;
+  `proposal.signed`: the client's lead. To the client's contacts who hold the right for that company: `request.sent` (`upload`)
+  and `approval.requested` (`approve`), both silent for a personal return (`caseId`), where filing-service and the weekly
+  `work.request.missing` tell the person. A submitted timesheet has no notice: this service does not know which members may
+  approve; the approval list shows it. Tests: `WorkNoticesTest`.
 
 ## Templates library (AF38)
 

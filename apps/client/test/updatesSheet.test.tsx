@@ -257,7 +257,7 @@ describe('Updates model', () => {
     expect(audienceOf('document.read', 'all')).toBeNull();
     const items = [
       notice('1', 'practice.poa.expiring_7', null, { audience: 'clients' }),
-      notice('2', 'work.timesheet.submitted', null, { audience: 'team' }),
+      notice('2', 'work.timesheet.approved', null, { audience: 'team' }),
       notice('3', 'security.login'),
       notice('4', 'document.read', null, { audience: 'all' }),
     ];

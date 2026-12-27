@@ -22,6 +22,7 @@ import bg.taxfiller.messaging.TimesheetSubmitted
 import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.work.model.AlertedDeadline
 import bg.taxfiller.work.model.WorkEventObserver
+import bg.taxfiller.work.service.WorkNotices
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -155,6 +156,7 @@ interface WorkEventRecorder {
     fun jobAssigned(
         actorId: String?,
         job: JobFacts,
+        newMembers: List<String>,
     )
 
     /** `work.job.planned.v1` (AX12): the job was made, or its due date or budget changed. */
@@ -305,6 +307,7 @@ class OutboxWorkEventRecorder(
     override fun jobAssigned(
         actorId: String?,
         job: JobFacts,
+        newMembers: List<String>,
     ) {
         val id = UUID.randomUUID()
         val payload =
@@ -321,7 +324,7 @@ class OutboxWorkEventRecorder(
                 job.reviewerId,
                 job.due,
             )
-        add(id, WorkEvents.JOB_ASSIGNED, payload)
+        add(id, WorkEvents.JOB_ASSIGNED, payload, seen = mapOf(WorkNotices.NEW_MEMBERS to newMembers.joinToString(" ")))
     }
 
     override fun jobPlanned(
@@ -547,11 +550,13 @@ class OutboxWorkEventRecorder(
     /** The optional `caseId` (AF58, AF60) of an event whose payload class predates it; nothing when there is none. */
     private fun caseOf(caseId: UUID?): Map<String, String> = caseId?.let { mapOf(CASE_ID to it.toString()) }.orEmpty()
 
+    /** Writes the event with [extra] fields, and hands its facts to the observer together with [seen], which the event does not carry. */
     private fun add(
         id: UUID,
         subject: String,
         payload: Any,
         extra: Map<String, String> = emptyMap(),
+        seen: Map<String, String> = emptyMap(),
     ) {
         val tree = json.valueToTree<JsonNode>(payload)
         extra.forEach { (key, value) -> (tree as ObjectNode).put(key, value) }
@@ -562,7 +567,7 @@ class OutboxWorkEventRecorder(
                 .properties()
                 .filter { (name, value) -> value.isValueNode && !value.isNull && name !in ENVELOPE }
                 .associate { (name, value) -> name to value.asText() }
-        observer.observed(UUID.fromString(tree.path(FIRM_ID).asText()), keyOf(subject), facts)
+        observer.observed(UUID.fromString(tree.path(FIRM_ID).asText()), keyOf(subject), facts + seen)
     }
 
     private companion object {

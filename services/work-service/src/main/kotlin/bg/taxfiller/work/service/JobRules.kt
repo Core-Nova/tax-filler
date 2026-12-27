@@ -127,7 +127,7 @@ class JobRules(
         }
         val members = membersOf(after)
         if (members.isNotEmpty() && (before == null || membersOf(before) != members)) {
-            events.jobAssigned(change.caller.eventActorId, facts(after))
+            events.jobAssigned(change.caller.eventActorId, facts(after), newlyAssigned(change, members))
         }
         if (before == null || PLANNED.any { before.data.path(it) != after.data.path(it) }) {
             events.jobPlanned(change.caller.eventActorId, facts(after))
@@ -213,6 +213,16 @@ class JobRules(
             .path(field)
             .asText("")
             .ifBlank { null }
+
+    /** Who was put on the job by this change; nobody for a job the system makes ahead (the recurring schedule). */
+    private fun newlyAssigned(
+        change: RecordChange,
+        members: List<String>,
+    ): List<String> {
+        val before = change.before
+        if (before == null && change.caller.eventActorId == null) return emptyList()
+        return members - before?.let(::membersOf).orEmpty().toSet()
+    }
 
     private fun membersOf(job: StoredRecord): List<String> =
         listOf(job.data.path(JobKind.PREPARER_ID).asText(""), job.data.path(JobKind.REVIEWER_ID).asText(""))
