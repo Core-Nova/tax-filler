@@ -48,6 +48,13 @@ def test_tessdata_dir_points_at_the_repo_data():
     d = ocr.tessdata_dir()
     assert (d / "bul.traineddata").exists()
     assert (d / "eng.traineddata").exists()
+    assert ocr.missing_languages() == []
+
+
+def test_missing_language_files_are_named(monkeypatch, tmp_path):
+    monkeypatch.setenv("TESSDATA_DIR", str(tmp_path))
+    (tmp_path / "eng.traineddata").write_bytes(b"x")
+    assert ocr.missing_languages() == ["bul", "osd"]
 
 
 @pytest.fixture(scope="module")

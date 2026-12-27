@@ -56,6 +56,13 @@ def tessdata_dir() -> Path:
     return Path(env) if env else Path(__file__).resolve().parents[3] / "tessdata"
 
 
+def missing_languages() -> list[str]:
+    """The language files the scanner reads with that are not in ``tessdata_dir()``: the adapter's
+    languages and ``osd`` (page orientation). They are not versioned (``pnpm ocr:data``)."""
+    wanted = [*current_adapter().ocr_languages.split("+"), "osd"]
+    return [name for name in wanted if not (tessdata_dir() / f"{name}.traineddata").is_file()]
+
+
 def _run(args: list[str], png: bytes) -> str:
     env = dict(os.environ, OMP_THREAD_LIMIT="1")  # deterministic, and safe to run in parallel
     try:

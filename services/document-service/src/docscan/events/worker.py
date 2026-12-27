@@ -216,6 +216,8 @@ class Worker:
     async def run(self) -> None:
         await self.setup()
         log.info("worker started")
+        if missing := ocr.missing_languages():
+            log.error("language data missing: every photo will fail", extra=ctx(missing=missing))
         if self.flag_refresher is not None:
             self.flag_refresher.start()
         cleaner = asyncio.create_task(self._cleanup_loop())

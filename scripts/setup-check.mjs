@@ -5,6 +5,7 @@
 // tool is missing. Checks versions only; it installs nothing.
 import { spawnSync } from 'node:child_process';
 import { dockerArgv, linuxSync, target } from './lib/linux-host.mjs';
+import { problems } from './ocr-data.mjs';
 
 const OS = { darwin: 'mac', linux: 'linux', win32: 'win' }[process.platform] ?? 'linux';
 const withK8s = process.argv.includes('--k8s');
@@ -36,6 +37,7 @@ const HINTS = {
     linux: 'sudo apt install tesseract-ocr',
     win: 'winget install UB-Mannheim.TesseractOCR',
   },
+  ocrData: { mac: 'pnpm ocr:data', linux: 'pnpm ocr:data', win: 'pnpm ocr:data' },
   git: {
     mac: 'xcode-select --install',
     linux: 'sudo apt install git',
@@ -79,6 +81,7 @@ const checks = [
   ['uv', true, () => version('uv', ['--version'], 0)],
   ['docker', true, dockerCheck],
   ['tesseract', false, tesseractCheck],
+  ['ocrData', false, ocrDataCheck],
   ...(withK8s
     ? [
         ['linuxHost', true, linuxHostCheck],
@@ -115,6 +118,17 @@ function tesseractCheck() {
   return {
     ok: r.ok,
     detail: r.ok ? r.out.split('\n')[0] : 'not found (only OCR tests and photo scans need it)',
+  };
+}
+
+function ocrDataCheck() {
+  const found = problems();
+  const ok = found.length === 0;
+  return {
+    ok,
+    detail: ok
+      ? 'language data of the scanner in place'
+      : found.map((p) => `${p.name} ${p.reason}`).join(', '),
   };
 }
 

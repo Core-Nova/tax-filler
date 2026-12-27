@@ -12,8 +12,9 @@ packs (`rulepacks/<CC>/<YYYY>/templates/`, see [Templates from the rule packs](#
 Port **8085** (API) plus a worker process. Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.12),
 Tesseract 5 on the PATH (`brew install tesseract`, `sudo apt install tesseract-ocr`, or the UB Mannheim build on
 Windows; or set `TESSERACT_CMD`) and, from the repository root, `pnpm infra:up` (PostgreSQL database `document`, NATS,
-the S3 store). The Bulgarian, English and orientation language data is in `tessdata/` here and used automatically
-(`TESSDATA_DIR` overrides it). Tokens are checked against identity-service on :8081.
+the S3 store). The Bulgarian, English and orientation language data is not versioned: `pnpm ocr:data`
+(part of `pnpm setup`) fetches it into `tessdata/` here, where it is used automatically (`TESSDATA_DIR` overrides it); the
+worker says at its start when a file is missing. Tokens are checked against identity-service on :8081.
 
 | Goal                                            | Command                                                                                                                                                             |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,8 +126,8 @@ uv run python -m docscan.pipeline.golden          # accuracy report over a gener
 ```
 
 From the repository root: `pnpm lint:python` runs ruff and the code-shape check. Tesseract with Bulgarian
-data is needed for OCR tests; the host copy is in `services/document-service/tessdata` (pass
-`--tessdata-dir`), see CLAUDE.md.
+data is needed for OCR tests; `pnpm ocr:data` puts it in `services/document-service/tessdata` (pass
+`--tessdata-dir` to the program itself), see CLAUDE.md.
 
 ## Container and cluster
 

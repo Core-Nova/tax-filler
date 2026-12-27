@@ -8,7 +8,8 @@
   },
   "scripts": {
     "setup:check": "node scripts/setup-check.mjs",
-    "setup": "node scripts/setup-check.mjs && pnpm infra:up && pnpm infra:test && uv sync --directory services/document-service && pnpm --filter @taxfiller/e2e exec playwright install chromium",
+    "setup": "node scripts/setup-check.mjs && pnpm infra:up && pnpm infra:test && uv sync --directory services/document-service && pnpm ocr:data && pnpm --filter @taxfiller/e2e exec playwright install chromium",
+    "ocr:data": "node scripts/ocr-data.mjs",
     "dev:stack": "node scripts/dev-stack.mjs",
     "mobile:dev": "node scripts/mobile-dev.mjs",
     "mobile:web": "node scripts/mobile-dev.mjs --web",

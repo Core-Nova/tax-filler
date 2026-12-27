@@ -29,8 +29,9 @@ Most people only need **A**. It needs Docker for the data stores and nothing els
 | Tesseract 5         | 5.x     | `brew install tesseract`                                                                    | `sudo apt install tesseract-ocr`                         | `winget install UB-Mannheim.TesseractOCR`       |
 
 Gradle is not installed: `./gradlew` (macOS, Linux) or `.\gradlew.bat` (Windows) downloads it. Python is not installed
-by hand either: `uv` fetches 3.12. Tesseract's Bulgarian and English language data is in the repository
-(`services/document-service/tessdata`), so only the program is needed; it is used by the document scanner and its tests.
+by hand either: `uv` fetches 3.12. Tesseract needs only the program: its Bulgarian, English and orientation data (16 MB, not
+versioned) is fetched by `pnpm setup` or `pnpm ocr:data` into `services/document-service/tessdata`, from a pinned release and
+checked by SHA-256. Without it every scan of a photo fails; the scanner and its tests use it.
 
 **Windows:** Docker runs inside WSL 2, not Docker Desktop: `wsl --install -d Ubuntu-24.04`, then install Docker Engine in
 that Ubuntu. `pnpm infra:*` calls `docker` through `wsl` (distribution name in `TAXFILLER_WSL_DISTRO`, default

@@ -234,8 +234,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: services/document-service/uv.lock
-      - name: Tesseract (the Bulgarian data is in the repository)
+      - name: Tesseract
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      # not versioned: pinned release, checked by SHA-256
+      - name: Language data of the scanner
+        run: node scripts/ocr-data.mjs
       - run: pnpm install --frozen-lockfile
       - run: uv sync --frozen
         working-directory: services/document-service
@@ -307,8 +310,12 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: ${{ matrix.dir }}/uv.lock
-      - name: Tesseract (the Bulgarian data is in the repository)
+      - name: Tesseract
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
+      # not versioned: pinned release, checked by SHA-256
+      - name: Language data of the scanner
+        working-directory: ${{ github.workspace }}
+        run: node scripts/ocr-data.mjs
       - name: Start the containers the tests need
         if: matrix.needs != ''
         working-directory: ${{ github.workspace }}
@@ -547,6 +554,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Language data of the scanner
+        if: startsWith(matrix.name, 'document-')
+        run: node scripts/ocr-data.mjs
       - name: Build the image (not pushed) and scan it with Trivy
         env:
           IMAGE: ${{ matrix.name }}
