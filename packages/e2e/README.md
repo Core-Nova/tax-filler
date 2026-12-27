@@ -149,12 +149,15 @@ screen), `refund` (one child, more tax withheld than due; amounts checked agains
 `tests/individual/firmSide.ts`. The figures per tax year are those of the rule pack (10 percent of the income less
 `relief.children.one`, less what the employer withheld; 2026: 1 400,00 EUR to pay, 906,77 EUR back).
 
-**Status (2026-12-22): green.** Against the running dev stack (`dev:stack -- --e2e`, pack year 2026, EUR), after the last edit of the client: desktop 3 passed (pay, refund, keyboard; 20.6 min), phone 2 passed and 1 skipped (the keyboard walk, by design; 13.2 min), the API spec passed earlier the same day. The first live run had failed only on product findings, now fixed in apps/client with tests (`test/af63Accessibility.test.tsx`, `test/clientQuestionnaire.test.tsx`): the journey stepper and the questionnaire's section list now have `listitem` rows (axe `aria-required-children`); the question page scrolls inside its frame (`Screen scroll`), so its last answer tiles are no longer under the phone's bottom tab bar (axe `target-size`, 375 px); `AckCheckbox` ticks on Space (ARIA check box pattern). Nothing is `fixme` and nothing is added to `tests/a11y-baseline.json`. Not yet proved live: `firm.notifications` and `notifications.account_events` are now in `E2E_FLAGS.notification` of `scripts/lib/dev-stack-env.mjs`, which takes effect at the next start of the stack; the running stack still refuses every notice (`flag_off`), so her notices page was the empty one and the test keeps its `defect` annotation until a run on a restarted stack shows a notice. Notes that are not failures: the return's document lines come about two minutes after her last answer (work-service's sync
+**Status (2026-12-27): green.** On the running dev stack (`dev:stack -- --e2e`, pack year 2026, EUR): 6 passed (the API spec, `pay`
+and `refund` in both sizes, `keyboard` on the desktop), 2 skipped by design, 15.8 min. Her notices page now shows real notices.
+This run found three product faults that the component tests had missed, all fixed with tests: a portal contact was refused the
+list of their own entities, so Home showed no journey; the job of the return was not tied to the case when both were made at the
+same moment; the list of notices held elements that are not list items. Notes that are not failures: the return's document lines come about two minutes after her last answer (work-service's sync
 debounce, 60 s, and its sweep), so the spec waits up to 4 minutes; the employer certificate of the year still running is
 "not available yet" until 31 January of the next year, so the spec puts the line back on the list first (`rd-reopen-*`, her
 own move); the app opens the pack registry's default year (2026), which is also the year the firm side uses; the page's
-service must have the key `personal_return` or work-service makes no job. On a stack started before that change notification-service refuses every
-notice (`flag_off`), so her notices page is the empty one (scanned, and the test is annotated `defect`). A run takes 7 to 8 minutes per test (the firm's
+service must have the key `personal_return` or work-service makes no job. A run takes 7 to 8 minutes per test (the firm's
 partner signs in with a one-time code that ticks every 30 seconds).
 
 Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e` sets all of these (`JOURNEY` in

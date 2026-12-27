@@ -220,23 +220,14 @@ async function approvalStep(run: Run, session: Session): Promise<void> {
   await approveReturn(page, v.mode);
 }
 
-/**
- * Her notices (`/portal/notifications`, AF61) with axe in both themes, whether a notice has come or not. On a stack whose
- * notification-service has `firm.notifications` off (the dev stack's list does not include it: every notice is refused
- * with `flag_off`) the page is the empty one; that is recorded on the test and the empty page is scanned.
- */
+/** Her notices (`/portal/notifications`, AF61) hold what the firm did, with axe in both themes. A notice travels by event. */
 async function noticesScreen(run: Run): Promise<void> {
   const { page } = run;
-  await page.goto('/portal/notifications');
-  await expect(page.getByTestId(/^notices-(list|empty)$/).first()).toBeVisible(LOADED);
-  const empty = await page.getByTestId('notices-empty').isVisible();
-  if (empty)
-    test.info().annotations.push({
-      type: 'defect',
-      description:
-        'no notice reached her: notification-service refuses them (flag_off, firm.notifications is not in dev-stack-env E2E_FLAGS.notification)',
-    });
-  await axe(run, 'notifications', empty ? 'notices-empty' : 'notices-list');
+  await expect(async () => {
+    await page.goto('/portal/notifications');
+    await expect(page.getByTestId('notices-list')).toBeVisible({ timeout: 20_000 });
+  }).toPass({ timeout: 90_000 });
+  await axe(run, 'notifications', 'notices-list');
 }
 
 /** Step 6: the firm files; she sees the receipt number and what to pay or her refund, and notes her payment. */
