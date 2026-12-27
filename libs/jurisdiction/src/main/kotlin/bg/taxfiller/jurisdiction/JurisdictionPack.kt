@@ -3,6 +3,33 @@ package bg.taxfiller.jurisdiction
 import java.time.LocalDate
 import java.util.Currency
 
+/** What a pack holds (`scope:` of pack.yaml, TX26). */
+enum class PackScope(
+    /** The value in pack.yaml. */
+    val id: String,
+) {
+    /** A complete pack: the annual return and everything around it. */
+    FULL("full"),
+
+    /**
+     * Only the rules of a month (deadlines, VAT, payroll) of a year whose return is not written yet: no questions, no
+     * form, no adapter. It is a draft until the complete pack of the year replaces it.
+     */
+    MONTHLY("monthly"),
+    ;
+
+    /** Reads the value of pack.yaml. */
+    companion object {
+        /** The scope called [id]; a pack without the field is complete. */
+        fun of(id: String?): PackScope =
+            if (id == null) {
+                FULL
+            } else {
+                requireNotNull(entries.firstOrNull { it.id == id }) { "pack.yaml: scope is full or monthly, not '$id'" }
+            }
+    }
+}
+
 /**
  * The header of a jurisdiction pack (pack.yaml): which jurisdiction and version it is, its money and languages, its
  * filing deadline and the adapter it needs. Money in every computation of the pack is in [currency]; no adapter or
@@ -19,6 +46,8 @@ data class PackHeader(
     val filingDeadline: LocalDate?,
     /** The adapter the pack needs, for example `bg@^3` (see [AdapterRequirement]). */
     val adapter: AdapterRequirement,
+    /** What the pack holds; [PackScope.MONTHLY] has no annual return. */
+    val scope: PackScope = PackScope.FULL,
 ) {
     init {
         require(version.isNotBlank()) { "a pack needs a version" }

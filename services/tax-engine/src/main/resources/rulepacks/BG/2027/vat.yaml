@@ -1,0 +1,194 @@
+# VAT of one month of 2027 (TX10, TX26): what tax-engine's rules/vat needs besides the ledgers (vat-ledgers.yaml), the return
+# (vat-return.yaml), the files (vat-files.yaml), the findings (vat-findings.yaml) and the posting rules
+# (vat-postings.yaml). Source, article by article: skills/tax-law/bg/vat-and-ledgers/SKILL.md (sections 2, 3 and 7).
+# Everything the skill marks [verify] or [derived] is `verify: true` here or an entry of `verify`.
+schemaVersion: 1
+currency: EUR
+# A month is computed only in the pack of its own year. Files are read back to 2026, whose rules are the same but for the ground
+# of cell 82. What ДВ бр. 110/2026 (ЗИД на ЗДДС, § 106) changes from 1.07.2028: the ledgers of чл. 124 end (June 2028 is the last
+# month), e-invoices, ten days instead of five for an invoice. From 1.01.2027: cell 82 has no ground (чл. 92, ал. 4 repealed), the tax
+# is paid to the central account of the NRA (чл. 89), registration from 60 000 euro (чл. 96, ал. 7).
+firstPeriod: '2026-01'
+lastPeriod: '2028-06'
+# Files of earlier periods are read with the same layout; their amounts are in BGN. [verify]
+earlier: { until: '2025-12', currency: BGN, firstPeriod: '2007-01', verify: true }
+standardRate: '20'
+rates:
+  - { rate: '20', name: { bg: 'Стандартна ставка', en: 'Standard rate' }, legalRef: 'ЗДДС чл. 66' }
+  - { rate: '9', name: { bg: 'Намалена ставка', en: 'Reduced rate' }, legalRef: 'ЗДДС чл. 66а' }
+  - { rate: '0', name: { bg: 'Нулева ставка', en: 'Zero rate' }, legalRef: 'ЗДДС глава трета, чл. 53 и др.' }
+# Ours, not the law's: how far a printed VAT may be from base x rate. A summary row (report of sales) holds many roundings.
+tolerance: { document: '0.01', summary: '1.00' }
+# Months back a credit may be used (ЗДДС чл. 72), and days for issuing a document (ЗДДС чл. 113, ал. 4; чл. 117, ал. 3).
+creditMonths: 12
+issueDays: { invoice: 5, protocol: 15 }
+partnerIds:
+  # ППЗДДС, приложение № 12: a foreign person without any number, and an individual whose number need not be stated.
+  anonymous: '999999999999999'
+  homePrefix: BG
+  homePattern: '^BG[0-9]{9,10}$'
+  # Own invoices: 10 digits, no gap or duplicate (ППЗДДС чл. 78).
+  invoiceNumberPattern: '^[0-9]{10}$'
+# ISO country and VAT prefix of the other member states (Greece writes EL).
+memberStates:
+  - { country: AT, prefix: AT }
+  - { country: BE, prefix: BE }
+  - { country: CY, prefix: CY }
+  - { country: CZ, prefix: CZ }
+  - { country: DE, prefix: DE }
+  - { country: DK, prefix: DK }
+  - { country: EE, prefix: EE }
+  - { country: ES, prefix: ES }
+  - { country: FI, prefix: FI }
+  - { country: FR, prefix: FR }
+  - { country: GR, prefix: EL }
+  - { country: HR, prefix: HR }
+  - { country: HU, prefix: HU }
+  - { country: IE, prefix: IE }
+  - { country: IT, prefix: IT }
+  - { country: LT, prefix: LT }
+  - { country: LU, prefix: LU }
+  - { country: LV, prefix: LV }
+  - { country: MT, prefix: MT }
+  - { country: NL, prefix: NL }
+  - { country: PL, prefix: PL }
+  - { country: PT, prefix: PT }
+  - { country: RO, prefix: RO }
+  - { country: SE, prefix: SE }
+  - { country: SI, prefix: SI }
+  - { country: SK, prefix: SK }
+# Prefixes VIES takes that are not a member state (приложение № 15): Northern Ireland for goods from 2021, GB until 2020.
+otherPrefixes:
+  - { prefix: XI, from: '2021-01', services: false }
+  - { prefix: GB, until: '2020-12', services: true }
+registrationKinds:
+  - code: full
+    name: { bg: 'Обща регистрация', en: 'Full registration' }
+    legalRef: 'ЗДДС чл. 96, чл. 100, ал. 1'
+    credit: true
+  # ППЗДДС чл. 113, ал. 2 and 3: reduced ledgers; the purchase ledger may be left out and its file then has one empty record.
+  - code: services_eu
+    name: { bg: 'Регистрация за услуги с друга държава членка', en: 'Registration for services with another member state' }
+    legalRef: 'ЗДДС чл. 97а'
+    credit: false
+    salesColumns: ['9', '10', '13', '14', '15', '22']
+    purchasesOptional: true
+  - code: acquisitions
+    name: { bg: 'Регистрация за вътреобщностни придобивания', en: 'Registration for intra-Community acquisitions' }
+    legalRef: 'ЗДДС чл. 99'
+    credit: false
+    salesColumns: ['9', '10', '13', '14', '15', '22']
+    purchasesOptional: true
+  - code: acquisitions_voluntary
+    name:
+      {
+        bg: 'Регистрация по избор за вътреобщностни придобивания',
+        en: 'Voluntary registration for intra-Community acquisitions',
+      }
+    legalRef: 'ЗДДС чл. 100, ал. 2'
+    credit: false
+    salesColumns: ['9', '10', '13', '14', '15', '22']
+    purchasesOptional: true
+documentTypes:
+  - { code: '01', name: { bg: 'Фактура', en: 'Invoice' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: INVOICE }
+  - { code: '02', name: { bg: 'Дебитно известие', en: 'Debit note' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: INVOICE, sign: 1 }
+  - { code: '03', name: { bg: 'Кредитно известие', en: 'Credit note' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: INVOICE, sign: -1 }
+  - { code: '04', name: { bg: 'Регистър на стоки до поискване, изпратени към друга държава членка', en: 'Register of call-off stock sent to another member state' }, ledgers: [SALES], returnLedgers: [], role: CALL_OFF, freeTotal: true }
+  - { code: '05', name: { bg: 'Регистър на стоки до поискване, получени в страната', en: 'Register of call-off stock received in Bulgaria' }, ledgers: [PURCHASES], returnLedgers: [], role: CALL_OFF }
+  - { code: '07', name: { bg: 'Митническа декларация', en: 'Customs declaration' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: CUSTOMS }
+  - { code: '09', name: { bg: 'Протокол или друг документ', en: 'Protocol or other document' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: PROTOCOL }
+  - { code: '11', name: { bg: 'Фактура, касова отчетност', en: 'Invoice, cash accounting' }, ledgers: [SALES, PURCHASES], returnLedgers: [], role: CASH }
+  - { code: '12', name: { bg: 'Дебитно известие, касова отчетност', en: 'Debit note, cash accounting' }, ledgers: [SALES, PURCHASES], returnLedgers: [], role: CASH, sign: 1 }
+  - { code: '13', name: { bg: 'Кредитно известие, касова отчетност', en: 'Credit note, cash accounting' }, ledgers: [SALES, PURCHASES], returnLedgers: [], role: CASH, sign: -1 }
+  - { code: '23', name: { bg: 'Кредитно известие по чл. 126б, ал. 1 от ЗДДС', en: 'Credit note under Art. 126b(1) of the VAT Act' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: OTHER, sign: -1, verify: true }
+  - { code: '29', name: { bg: 'Протокол по чл. 126б, ал. 2 и 7 от ЗДДС', en: 'Protocol under Art. 126b(2) and (7) of the VAT Act' }, ledgers: [SALES], returnLedgers: [SALES], role: OTHER, verify: true }
+  - { code: '50', name: { bg: 'Протокол за ДДС при компенсации за горива', en: 'VAT protocol for fuel compensation' }, ledgers: [SALES], returnLedgers: [SALES], role: OTHER, until: '2023-12' }
+  - { code: '81', name: { bg: 'Отчет за извършените продажби', en: 'Report of sales' }, ledgers: [SALES], returnLedgers: [SALES], role: SUMMARY }
+  - { code: '82', name: { bg: 'Отчет за продажбите при специален ред на облагане', en: 'Report of sales under a special scheme' }, ledgers: [SALES], returnLedgers: [SALES], role: SUMMARY }
+  - { code: '83', name: { bg: 'Отчет за продажбите при компенсации за горива', en: 'Report of sales with fuel compensation' }, ledgers: [SALES], returnLedgers: [SALES], role: SUMMARY, until: '2023-12' }
+  - { code: '84', name: { bg: 'Отчет за продажбите на хляб', en: 'Report of bread sales' }, ledgers: [SALES], returnLedgers: [SALES], role: SUMMARY, until: '2023-12' }
+  - { code: '85', name: { bg: 'Отчет за продажбите на брашно', en: 'Report of flour sales' }, ledgers: [SALES], returnLedgers: [SALES], role: SUMMARY, until: '2023-12' }
+  - { code: '91', name: { bg: 'Протокол по чл. 151в, ал. 3 от ЗДДС', en: 'Protocol under Art. 151v(3) of the VAT Act' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: OTHER }
+  - { code: '92', name: { bg: 'Протокол по чл. 151г, ал. 8 от ЗДДС или отчет по чл. 104ж от ППЗДДС', en: 'Protocol under Art. 151g(8) of the VAT Act or report under Art. 104zh of its Rules' }, ledgers: [PURCHASES], returnLedgers: [PURCHASES], role: OTHER }
+  - { code: '93', name: { bg: 'Протокол по чл. 151в, ал. 7, получател извън режима', en: 'Protocol under Art. 151v(7), recipient outside the scheme' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES, PURCHASES], role: OTHER }
+  - { code: '94', name: { bg: 'Протокол по чл. 151в, ал. 7, получател в режима', en: 'Protocol under Art. 151v(7), recipient in the scheme' }, ledgers: [SALES, PURCHASES], returnLedgers: [SALES], role: OTHER }
+  - { code: '95', name: { bg: 'Протокол за безвъзмездно предоставени храни', en: 'Protocol for food given free of charge' }, ledgers: [SALES], returnLedgers: [SALES], role: OTHER, freeTotal: true, verify: true }
+operationKinds:
+  - { code: '01', name: { bg: 'Доставка по приложение № 2, част I (отпадъци)', en: 'Supply under Annex 2, part I (waste)' }, ledgers: [SALES, PURCHASES] }
+  - { code: '02', name: { bg: 'Доставка по приложение № 2, част II (зърно и технически култури)', en: 'Supply under Annex 2, part II (grain and industrial crops)' }, ledgers: [SALES, PURCHASES] }
+  - { code: '03', name: { bg: 'Внос на стоки по приложение № 3', en: 'Import of goods under Annex 3' }, ledgers: [SALES, PURCHASES] }
+  - { code: '07', name: { bg: 'Хляб', en: 'Bread' }, ledgers: [SALES, PURCHASES], until: '2023-12' }
+  - { code: '08', name: { bg: 'Брашно', en: 'Flour' }, ledgers: [SALES, PURCHASES], until: '2023-12' }
+  - { code: '41', name: { bg: 'Изпращане на стоки до поискване', en: 'Call-off stock sent' }, ledgers: [SALES], callOff: true }
+  - { code: '43', name: { bg: 'Замяна на лицето, за което са стоките', en: 'Partner replaced' }, ledgers: [SALES], callOff: true, noSubjectText: true }
+  - { code: '46', name: { bg: 'Корекция на грешен идентификационен номер по ДДС', en: 'Wrong VAT number corrected' }, ledgers: [SALES], callOff: true, noSubjectText: true }
+  - { code: '48', name: { bg: 'Връщане на стоки до поискване', en: 'Call-off stock returned' }, ledgers: [SALES], callOff: true }
+  - { code: '51', name: { bg: 'Пристигане на стоки до поискване', en: 'Call-off stock arrived' }, ledgers: [PURCHASES], callOff: true }
+  - { code: '53', name: { bg: 'Замяна на лицето, за което са стоките', en: 'Partner replaced' }, ledgers: [PURCHASES], callOff: true }
+  - { code: '54', name: { bg: 'Брак, липса, унищожаване или загуба на стоки', en: 'Scrap, shortage, destruction or loss of goods' }, ledgers: [PURCHASES], callOff: true }
+  - { code: '58', name: { bg: 'Прекратяване на договора', en: 'Contract ended' }, ledgers: [PURCHASES], callOff: true }
+# ЗДДС чл. 70, ал. 1: no credit unless an exception of ал. 2 applies (the person states it by choosing another credit).
+expenseKinds:
+  - { code: car, name: { bg: 'Лек автомобил или мотоциклет', en: 'Car or motorcycle' } }
+  - { code: car_costs, name: { bg: 'Гориво и разходи за лек автомобил или мотоциклет', en: 'Fuel and running costs of a car or motorcycle' } }
+  - { code: representation, name: { bg: 'Представителни и развлекателни цели', en: 'Representation and entertainment' } }
+  - { code: not_business, name: { bg: 'Цели извън икономическата дейност', en: 'Purposes outside the business' } }
+  - { code: exempt_supplies, name: { bg: 'За освободени доставки', en: 'For exempt supplies' } }
+noVatReasons:
+  - { code: export, name: { bg: 'Износ или друга доставка по глава трета', en: 'Export or another supply under Chapter 3' } }
+  - { code: intra_community_supply, name: { bg: 'Вътреобщностна доставка на стоки', en: 'Intra-Community supply of goods' } }
+  - { code: other_zero_rate, name: { bg: 'Доставка по чл. 140, чл. 146 или чл. 173', en: 'Supply under Art. 140, 146 or 173' } }
+  - { code: service_other_member_state, name: { bg: 'Услуга по чл. 21, ал. 2 с място в друга държава членка', en: 'Service under Art. 21(2) placed in another member state' } }
+  - { code: outside_country, name: { bg: 'Доставка по чл. 69, ал. 2 с място извън страната', en: 'Supply under Art. 69(2) placed outside the country' } }
+  - { code: exempt, name: { bg: 'Освободена доставка', en: 'Exempt supply' } }
+  - { code: triangular, name: { bg: 'Тристранна операция, ние сме посредник', en: 'Triangular operation, we are the middle party' } }
+  - { code: reverse_charge, name: { bg: 'Обратно начисляване', en: 'Reverse charge' } }
+  - { code: supplier_not_registered, name: { bg: 'Доставчикът не е регистриран по ДДС', en: 'The supplier is not registered for VAT' } }
+verify:
+  - key: cell_60_sign
+    cell: '60'
+    text:
+      bg: 'Клетка 60 се записва без знак минус. Знакът не е потвърден в първичен източник.'
+      en: 'Cell 60 is written without a minus. The sign was not confirmed in a primary source.'
+  - key: cells_70_71
+    cell: '50'
+    text:
+      bg: 'Клетки 70 и 71 заедно дават клетка 50. Това е извод от формуляра, не текст от наредбата.'
+      en: 'Cells 70 and 71 together give cell 50. This is a conclusion from the form, not a text of the rules.'
+  - key: type_95_cell_01
+    documentType: '95'
+    text:
+      bg: 'Документ вид 95 не влиза в клетка 01, защото клетката е сума на клетки 11 до 16. Не е потвърдено.'
+      en: 'A document of type 95 does not go into cell 01, because that cell is the sum of cells 11 to 16. Not confirmed.'
+  - key: types_23_29_in_return
+    documentType: '23'
+    text:
+      bg: 'Документ вид 23 влиза в сумите на справката. Това е извод, не изричен текст.'
+      en: 'A document of type 23 goes into the sums of the return. This is a conclusion, not an explicit text.'
+  - key: type_29_in_return
+    documentType: '29'
+    text:
+      bg: 'Документ вид 29 влиза в сумите на справката. Това е извод, не изричен текст.'
+      en: 'A document of type 29 goes into the sums of the return. This is a conclusion, not an explicit text.'
+  - key: customs_number
+    documentType: '07'
+    text:
+      bg: 'Как се записва 18-знаков MRN на митническа декларация, не е потвърдено.'
+      en: 'How an 18-character MRN of a customs declaration is written was not confirmed.'
+  - key: negative_amounts
+    text:
+      bg: 'Отрицателните суми се записват без интервал след минуса. Примерът в приложение № 12 е с интервал.'
+      en: 'Negative amounts are written without a space after the minus. The example in Annex 12 has a space.'
+  - key: form_effective_date
+    text:
+      bg: 'Датата, от която важи изменението на ППЗДДС в ДВ бр. 116 от 2026 г., не е потвърдена.'
+      en: 'The date from which the amendment of the Rules in State Gazette 116 of 2026 applies was not confirmed.'
+notChecked:
+  - key: cash.z_reports
+    text:
+      bg: 'Отчетите от касовите апарати не са сверени с отчета за продажбите: те не се подават тук.'
+      en: 'The cash register reports were not compared with the report of sales: they are not sent here.'
+  - key: turnover.threshold
+    text:
+      bg: 'Оборотът за задължителна регистрация не е проверен: месецът е на вече регистрирано лице.'
+      en: 'The turnover for obligatory registration was not checked: the month belongs to a person already registered.'

@@ -1,0 +1,16 @@
+# Rule pack BG/2027: changelog
+
+One entry per released version, newest first (rules: services/tax-engine/README.md, "Released versions").
+
+## 2027.0.1 (draft, not released)
+
+- TX26: the rules of the months of 2027 (`scope: monthly` in `pack.yaml`), authored as a copy of BG/2026 2026.4.0. There is no
+  annual return: no questions, documents, form, texts or calculator, and nobody can open the year.
+- `payroll*.yaml`: cap 2 400.00, minimum of the self-insured and minimum wage 660.00, hourly 3.98, the 86 rows of the minimum
+  insurable incomes and the 87 accident fund rates of ЗБДОО 2027 (ДВ бр. 115/2026), days off of 2027, and the civil servants on the
+  split of an employment contract. Not computed, and said so: the monthly relief for children, the tax on food vouchers.
+- `vat*.yaml`: the rules of 2026; the ground of cell 82 ended in December 2026.
+- `deadlines.yaml`: the property tax discount until 31 May 2027, the cash declaration from 25 000.00, VAT registration under чл. 97г
+  (new), fines in euro; the amounts of breaches before 2027 are left out.
+- `holidays.yaml`: no declared day for 2027. `obligations.yaml`: years and amounts of 2027, checked at start, not served yet.
+- `parameters.yaml`: the published numbers of the return for 2027, for whoever writes it; nothing reads them.

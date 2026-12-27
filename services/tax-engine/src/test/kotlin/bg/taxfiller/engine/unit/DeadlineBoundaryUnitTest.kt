@@ -186,7 +186,7 @@ class DeadlineServiceUnitTest {
 
     init {
         `when`(packs.deadlines(key)).thenReturn(DeadlinePack.parse(DeadlineCalendarUnitTest.BASE))
-        `when`(packs.pack(key)).thenReturn(UnitFixtures.pack())
+        `when`(packs.header(key)).thenReturn(UnitFixtures.header())
         `when`(packs.checksum(key)).thenReturn("sum-1")
     }
 

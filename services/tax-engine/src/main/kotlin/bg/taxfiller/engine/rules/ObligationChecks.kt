@@ -2,12 +2,13 @@ package bg.taxfiller.engine.rules
 
 /**
  * The load-time checks of an [ObligationPack] against the same pack's [deadlines] and the document types of its
- * `documents.yaml` ([docTypes]): every name leads somewhere, every question is used, texts are plain.
+ * `documents.yaml` ([docTypes]; null for a pack without one, TX26: then they are not checked): every name leads
+ * somewhere, every question is used, texts are plain.
  */
 internal class ObligationChecks(
     private val pack: ObligationPack,
     private val deadlines: DeadlinePack,
-    private val docTypes: Set<String>,
+    private val docTypes: Set<String>?,
 ) {
     private val amountKeys = pack.amounts.map { it.key }.toSet()
     private val groupKeys = pack.groups.map { it.key }.toSet()
@@ -104,7 +105,7 @@ internal class ObligationChecks(
     ) {
         require(documents.distinctBy { it.type }.size == documents.size) { "$what: a document is there twice" }
         documents.forEach { d ->
-            require(d.type in docTypes || d.type in pack.documents) { "$what: unknown document '${d.type}'" }
+            require(docTypes == null || d.type in docTypes || d.type in pack.documents) { "$what: unknown document '${d.type}'" }
             d.`when`.forEach { checkCondition("$what document ${d.type}", it) }
         }
     }

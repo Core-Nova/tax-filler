@@ -26,7 +26,9 @@ info:
 
     **Pack registry (CY07).** A pack is served only while its version is `open` or `closed` in the registry
     (`jurisdiction_pack`); a `draft`, `retired` or not yet open pack answers 409 `jurisdiction_not_open` on every
-    pack path except the deadline calendar. A closed year is still served (existing cases, late and corrective returns,
+    pack path except the deadline calendar. A draft that has only the rules of the months (`scope: monthly` in
+    `pack.yaml`, TX26: BG/2027) also answers `/vat/...` and `/payroll/...`; it cannot be opened (409
+    `pack_status_transition_invalid`) and is not listed. A closed year is still served (existing cases, late and corrective returns,
     reprints); only new cases are refused, by filing-service. `GET /v1/jurisdictions` lists what users may see (country
     flags `jurisdiction.<cc>_enabled`). The `/v1/admin/packs` endpoints are staff work (`admin.rulepacks.publish`):
     a publication or status change takes effect only when a second, different admin approves it; every call is an

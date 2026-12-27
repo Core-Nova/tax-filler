@@ -12,12 +12,12 @@ source, `[derived]` = my conclusion from the text, not printed there. Check both
 **Which text applies to which year.** lex.bg already shows amendments that start later. The rules differ by period, so
 they belong in a rule pack with an effective date, never in service code.
 
-| Period         | What to use                                                                                                                                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| up to 12.2025  | amounts in BGN `[verify]`; not covered here                                                                                                                |
-| 2026           | ЗДДС as after ДВ 115/2025 (many amounts in the act still in лева; 1 EUR = 1.95583 BGN)                                                                     |
-| from 1.01.2027 | ДВ 110/2026: new registration thresholds, fines in euro, cell 82 loses its ground                                                                          |
-| from 1.07.2028 | ДВ 110/2026: **чл. 124 is repealed, the ledgers end**; structured e-invoices (чл. 120а) and an NRA draft return replace them. June 2028 is still old rules |
+| Period         | What to use                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| up to 12.2025  | amounts in BGN `[verify]`; not covered here                                                                                                                  |
+| 2026           | ЗДДС as after ДВ 115/2025 (many amounts in the act still in лева; 1 EUR = 1.95583 BGN)                                                                       |
+| from 1.01.2027 | ДВ 110/2026 (§ 106): new registration thresholds, чл. 97г, fines in euro, cell 82 loses its ground. An invoice stays due in 5 days until 1.07.2028 (then 10) |
+| from 1.07.2028 | ДВ 110/2026: **чл. 124 is repealed, the ledgers end**; structured e-invoices (чл. 120а) and an NRA draft return replace them. June 2028 is still old rules   |
 
 ППЗДДС was last amended in ДВ 116 of 23.12.2026. That amendment put the forms into euro and changed note `***` to cell
 19; the file layout did not change. Its effective date is not printed on lex.bg `[verify]`.
@@ -42,6 +42,9 @@ payments and excludes sales of fixed assets and incidental financial, insurance 
 - The registration date in the turnover case is the day after the threshold was exceeded (чл. 103). In the other cases
   it is the day the act is served. The NRA issues the act in 7 days (чл. 101, ал. 6), or in 3 days for чл. 96, ал. 3
   and 4, чл. 97а and чл. 99 (ал. 8).
+- **New from 1.01.2027: чл. 97г** (ДВ 110/2026, ЗИД на ЗДДС, § 25). Registration, whatever the turnover, for taxable supplies in the
+  country of new buildings with the land attached, and of building plots under ЗУТ; the application is due at least 7 days before the tax
+  becomes chargeable. A person counts only when acting as a business. Pack BG/2027: event `vat_registration_buildings`.
 - чл. 97 was repealed on 1.01.2026.
 - чл. 97а, чл. 99 and чл. 100, ал. 2 registrations give no right to deduct VAT (чл. 70, ал. 4; for чл. 99
   only ал. 1–6); their ledgers are reduced (section 2.2).
@@ -516,15 +519,15 @@ IDs can be personal data (sole traders, individuals): not in logs, events or fix
 
 ## 8. What the product has and what is missing (2026-12-27)
 
-| Area               | Today                                                                                                                                                  | Missing                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Deadlines          | rule pack `deadlines.yaml`: `vat_return_monthly` on the 14th, fine `vat_return_late` (right for 2026, still `verify: true`), service key `vat_monthly` | VIES, Intrastat, OSS, payment, quarterly cash declaration; the 2027 edition needs the euro fines; the pack does not move non-working days |
-| Invoice extraction | template `invoice/standard`: number, date, parties, base, VAT, total; checks VAT = 20% of base and total = base + VAT                                  | 9%, 0% and mixed rates; tax event date; lines; ground for no tax; currency                                                                |
-| Other documents    | `bank_statement`, payroll; fiscal receipt QR; sorting rules for invoice, credit note, debit note, bank statement, payroll, contract, NRA letter        | templates for credit and debit note, протокол, customs document, Z report, fiscal memory report, expense report, stock note               |
-| Purchase or sale   | sorting waits with `direction_unknown`                                                                                                                 | the client's own ЕИК and VAT number in document-service                                                                                   |
-| Ledgers and files  | journal import and SAF-T readiness check                                                                                                               | the ledger model, credit decision, return calculation, writers and readers for the four files, the rules of section 7                     |
-| Client data        | practice-service client record: `vatRegistered` (yes or no)                                                                                            | VAT number, ground and dates of registration, cash scheme, coefficient, branches, Intrastat and OSS flags                                 |
-| SAF-T              | `saft/tables/BG/2026.yaml` with the stages 2026 to 2030 and the monthly due date                                                                       | the file itself; the month in which the stages after 2026 start `[verify]`                                                                |
+| Area               | Today                                                                                                                                                  | Missing                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Deadlines          | rule pack `deadlines.yaml`: `vat_return_monthly` on the 14th, fine `vat_return_late` (right for 2026, still `verify: true`), service key `vat_monthly` | VIES, Intrastat, OSS, payment, quarterly cash declaration; built in TX02 (2026) and TX26 (2027, fines in euro)              |
+| Invoice extraction | template `invoice/standard`: number, date, parties, base, VAT, total; checks VAT = 20% of base and total = base + VAT                                  | 9%, 0% and mixed rates; tax event date; lines; ground for no tax; currency                                                  |
+| Other documents    | `bank_statement`, payroll; fiscal receipt QR; sorting rules for invoice, credit note, debit note, bank statement, payroll, contract, NRA letter        | templates for credit and debit note, протокол, customs document, Z report, fiscal memory report, expense report, stock note |
+| Purchase or sale   | sorting waits with `direction_unknown`                                                                                                                 | the client's own ЕИК and VAT number in document-service                                                                     |
+| Ledgers and files  | journal import and SAF-T readiness check                                                                                                               | the ledger model, credit decision, return calculation, writers and readers for the four files, the rules of section 7       |
+| Client data        | practice-service client record: `vatRegistered` (yes or no)                                                                                            | VAT number, ground and dates of registration, cash scheme, coefficient, branches, Intrastat and OSS flags                   |
+| SAF-T              | `saft/tables/BG/2026.yaml` with the stages 2026 to 2030 and the monthly due date                                                                       | the file itself; the month in which the stages after 2026 start `[verify]`                                                  |
 
 Suggested order: client VAT profile; ledger rows from confirmed documents; return calculation as a pure function in the
 rule engine; file writer with the B rules; then a reader for files made by other software, which gives history and test

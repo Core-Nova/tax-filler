@@ -1,0 +1,165 @@
+# Layout of the four VAT files (TX10): DEKLAR.TXT, PRODAGBI.TXT and POKUPKI.TXT (ППЗДДС, приложение № 12) and VIES.TXT
+# (приложение № 15). cp-1251, no separators, every record ends with CR LF. Lengths and order are the ordinance's; start
+# positions follow from them. `type`: TEXT (left), NUMBER and AMOUNT (right, spaces before), DATE (dd/mm/yyyy), PERIOD
+# (yyyymm), PERIOD_SLASH (mm/yyyy). `value`: where the field comes from; `amount:<column>` and `cell:<cell>` are amounts. `cut`: a longer text is
+# cut at the end with a warning (the ordinance is silent); without it a longer value blocks the file.
+charset: windows-1251
+files:
+  - name: DEKLAR.TXT
+    content: RETURN
+    records:
+      - record: RETURN
+        length: 590
+        fields:
+          - { field: '00-01', length: 15, type: TEXT, value: 'vatNumber', required: true }
+          - { field: '00-02', length: 50, type: TEXT, value: 'registrantName', required: true, cut: true }
+          - { field: '00-03', length: 6, type: PERIOD, value: 'period', required: true }
+          - { field: '00-04', length: 50, type: TEXT, value: 'declarantName', required: true, cut: true }
+          - { field: '00-05', length: 15, type: NUMBER, value: 'count:SALES', required: true }
+          - { field: '00-06', length: 15, type: NUMBER, value: 'count:PURCHASES', required: true }
+          - { field: '01-01', length: 15, type: AMOUNT, value: 'cell:01' }
+          - { field: '01-20', length: 15, type: AMOUNT, value: 'cell:20' }
+          - { field: '01-11', length: 15, type: AMOUNT, value: 'cell:11' }
+          - { field: '01-21', length: 15, type: AMOUNT, value: 'cell:21' }
+          - { field: '01-12', length: 15, type: AMOUNT, value: 'cell:12' }
+          - { field: '01-22', length: 15, type: AMOUNT, value: 'cell:22' }
+          - { field: '01-23', length: 15, type: AMOUNT, value: 'cell:23' }
+          - { field: '01-13', length: 15, type: AMOUNT, value: 'cell:13' }
+          - { field: '01-24', length: 15, type: AMOUNT, value: 'cell:24' }
+          - { field: '01-14', length: 15, type: AMOUNT, value: 'cell:14' }
+          - { field: '01-15', length: 15, type: AMOUNT, value: 'cell:15' }
+          - { field: '01-16', length: 15, type: AMOUNT, value: 'cell:16' }
+          - { field: '01-17', length: 15, type: AMOUNT, value: 'cell:17' }
+          - { field: '01-18', length: 15, type: AMOUNT, value: 'cell:18' }
+          - { field: '01-19', length: 15, type: AMOUNT, value: 'cell:19' }
+          - { field: '01-30', length: 15, type: AMOUNT, value: 'cell:30' }
+          - { field: '01-31', length: 15, type: AMOUNT, value: 'cell:31' }
+          - { field: '01-41', length: 15, type: AMOUNT, value: 'cell:41' }
+          - { field: '01-32', length: 15, type: AMOUNT, value: 'cell:32' }
+          - { field: '01-42', length: 15, type: AMOUNT, value: 'cell:42' }
+          - { field: '01-43', length: 15, type: AMOUNT, value: 'cell:43' }
+          - { field: '01-33', length: 4, type: AMOUNT, value: 'cell:33' }
+          - { field: '01-40', length: 15, type: AMOUNT, value: 'cell:40' }
+          - { field: '01-50', length: 15, type: AMOUNT, value: 'cell:50' }
+          - { field: '01-60', length: 15, type: AMOUNT, value: 'cell:60' }
+          - { field: '01-70', length: 15, type: AMOUNT, value: 'cell:70' }
+          - { field: '01-71', length: 15, type: AMOUNT, value: 'cell:71' }
+          - { field: '01-80', length: 15, type: AMOUNT, value: 'cell:80' }
+          - { field: '01-81', length: 15, type: AMOUNT, value: 'cell:81' }
+          - { field: '01-82', length: 15, type: AMOUNT, value: 'cell:82' }
+  - name: PRODAGBI.TXT
+    content: SALES
+    records:
+      - record: ROW
+        length: 424
+        fields:
+          - { field: '02-00', length: 15, type: TEXT, value: 'vatNumber', required: true }
+          - { field: '02-01', length: 6, type: PERIOD, value: 'period', required: true }
+          - { field: '02-02', length: 4, type: NUMBER, value: 'branch' }
+          - { field: '02-03', length: 15, type: NUMBER, value: 'number', required: true }
+          - { field: '02-04', length: 2, type: TEXT, value: 'documentType', required: true }
+          - { field: '02-05', length: 20, type: TEXT, value: 'documentNumber', required: true }
+          - { field: '02-06', length: 10, type: DATE, value: 'documentDate', required: true }
+          - { field: '02-07', length: 15, type: TEXT, value: 'partnerId' }
+          - { field: '02-08', length: 50, type: TEXT, value: 'partnerName', cut: true }
+          - { field: '02-09', length: 30, type: TEXT, value: 'subject', cut: true }
+          - { field: '02-10', length: 15, type: AMOUNT, value: 'amount:9' }
+          - { field: '02-20', length: 15, type: AMOUNT, value: 'amount:10' }
+          - { field: '02-11', length: 15, type: AMOUNT, value: 'amount:11' }
+          - { field: '02-21', length: 15, type: AMOUNT, value: 'amount:12' }
+          - { field: '02-12', length: 15, type: AMOUNT, value: 'amount:13' }
+          - { field: '02-26', length: 15, type: AMOUNT, value: 'amount:14' }
+          - { field: '02-22', length: 15, type: AMOUNT, value: 'amount:15' }
+          - { field: '02-23', length: 15, type: AMOUNT, value: 'amount:16' }
+          - { field: '02-13', length: 15, type: AMOUNT, value: 'amount:17' }
+          - { field: '02-24', length: 15, type: AMOUNT, value: 'amount:18' }
+          - { field: '02-14', length: 15, type: AMOUNT, value: 'amount:19' }
+          - { field: '02-15', length: 15, type: AMOUNT, value: 'amount:20' }
+          - { field: '02-16', length: 15, type: AMOUNT, value: 'amount:21' }
+          - { field: '02-17', length: 15, type: AMOUNT, value: 'amount:22' }
+          - { field: '02-18', length: 15, type: AMOUNT, value: 'amount:23' }
+          - { field: '02-19', length: 15, type: AMOUNT, value: 'amount:24' }
+          - { field: '02-25', length: 15, type: AMOUNT, value: 'amount:25' }
+          - { field: '02-27', length: 2, type: TEXT, value: 'operationKind' }
+  - name: POKUPKI.TXT
+    content: PURCHASES
+    records:
+      - record: ROW
+        length: 274
+        fields:
+          - { field: '03-02', length: 15, type: TEXT, value: 'vatNumber', required: true }
+          - { field: '03-01', length: 6, type: PERIOD, value: 'period', required: true }
+          - { field: '03-03', length: 4, type: NUMBER, value: 'branch' }
+          - { field: '03-04', length: 15, type: NUMBER, value: 'number', required: true }
+          - { field: '03-05', length: 2, type: TEXT, value: 'documentType', required: true }
+          - { field: '03-06', length: 20, type: TEXT, value: 'documentNumber', required: true }
+          - { field: '03-07', length: 10, type: DATE, value: 'documentDate', required: true }
+          - { field: '03-08', length: 15, type: TEXT, value: 'partnerId' }
+          - { field: '03-09', length: 50, type: TEXT, value: 'partnerName', cut: true }
+          - { field: '03-10', length: 30, type: TEXT, value: 'subject', cut: true }
+          - { field: '03-30', length: 15, type: AMOUNT, value: 'amount:9' }
+          - { field: '03-31', length: 15, type: AMOUNT, value: 'amount:10' }
+          - { field: '03-41', length: 15, type: AMOUNT, value: 'amount:11' }
+          - { field: '03-32', length: 15, type: AMOUNT, value: 'amount:12' }
+          - { field: '03-42', length: 15, type: AMOUNT, value: 'amount:13' }
+          - { field: '03-43', length: 15, type: AMOUNT, value: 'amount:14' }
+          - { field: '03-44', length: 15, type: AMOUNT, value: 'amount:15' }
+          - { field: '03-45', length: 2, type: TEXT, value: 'operationKind' }
+  - name: VIES.TXT
+    content: VIES
+    records:
+      - record: VHR
+        length: 15
+        fields:
+          - { field: 'VHR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'VHR-2', length: 7, type: PERIOD_SLASH, value: 'period', required: true }
+          - { field: 'VHR-3', length: 5, type: NUMBER, value: 'count:VIR', required: true }
+      - record: VDR
+        length: 373
+        fields:
+          - { field: 'VDR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'VDR-2', length: 15, type: TEXT, value: 'declarantId', required: true }
+          - { field: 'VDR-3', length: 150, type: TEXT, value: 'declarantName', required: true, cut: true }
+          - { field: 'VDR-4', length: 50, type: TEXT, value: 'declarantTown', required: true, cut: true }
+          - { field: 'VDR-5', length: 4, type: NUMBER, value: 'declarantPostCode', required: true }
+          - { field: 'VDR-6', length: 150, type: TEXT, value: 'declarantAddress', required: true, cut: true }
+          - { field: 'VDR-7', length: 1, type: TEXT, value: 'declarantCapacity', required: true }
+      - record: VTR
+        length: 368
+        fields:
+          - { field: 'VTR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'VTR-2', length: 15, type: TEXT, value: 'vatNumber', required: true }
+          - { field: 'VTR-3', length: 150, type: TEXT, value: 'registrantName', required: true, cut: true }
+          - { field: 'VTR-4', length: 200, type: TEXT, value: 'registrantAddress', required: true, cut: true }
+      - record: TTR
+        length: 27
+        fields:
+          - { field: 'TTR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'TTR-2', length: 12, type: AMOUNT, value: 'vies:total', required: true }
+          - { field: 'TTR-3', length: 12, type: AMOUNT, value: 'vies:goods', required: true }
+      - record: VIR
+        length: 66
+        fields:
+          - { field: 'VIR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'VIR-2', length: 5, type: NUMBER, value: 'number', required: true }
+          - { field: 'VIR-3', length: 15, type: TEXT, value: 'partnerVatNumber', required: true }
+          - { field: 'VIR-4', length: 12, type: AMOUNT, value: 'vies:goods' }
+          - { field: 'VIR-5', length: 12, type: AMOUNT, value: 'vies:triangular' }
+          - { field: 'VIR-6', length: 12, type: AMOUNT, value: 'vies:services' }
+          - { field: 'VIR-7', length: 7, type: PERIOD_SLASH, value: 'rowPeriod' }
+      - record: CHR
+        length: 8
+        fields:
+          - { field: 'CHR-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'CHR-2', length: 5, type: NUMBER, value: 'count:COS', required: true }
+      - record: COS
+        length: 46
+        fields:
+          - { field: 'COS-1', length: 3, type: TEXT, value: 'record', required: true }
+          - { field: 'COS-2', length: 5, type: NUMBER, value: 'number', required: true }
+          - { field: 'COS-3', length: 15, type: TEXT, value: 'partnerVatNumber', required: true }
+          - { field: 'COS-4', length: 1, type: NUMBER, value: 'operation', required: true }
+          - { field: 'COS-5', length: 15, type: TEXT, value: 'replacedVatNumber' }
+          - { field: 'COS-6', length: 7, type: PERIOD_SLASH, value: 'rowPeriod' }
+# Letters of the declarant's capacity in VIES.TXT (Latin).
+capacities: { AUTHORISED: A, REPRESENTATIVE: R }

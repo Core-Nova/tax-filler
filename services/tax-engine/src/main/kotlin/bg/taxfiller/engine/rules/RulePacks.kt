@@ -9,6 +9,7 @@ import bg.taxfiller.jurisdiction.JurisdictionErrorCodes
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.JurisdictionPack
 import bg.taxfiller.jurisdiction.PackHeader
+import bg.taxfiller.jurisdiction.PackScope
 import bg.taxfiller.web.NotFoundException
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
@@ -58,7 +59,7 @@ class RulePacks {
         return JurisdictionKey(code, year)
     }
 
-    /** Whether the classpath has a pack for [key] (`rulepacks/<country>/<year>/questions.yaml`). */
+    /** Whether the classpath has a pack for [key] (`rulepacks/<country>/<year>/`). */
     fun has(key: JurisdictionKey): Boolean = key in keySet
 
     private val keySet: Set<JurisdictionKey> by lazy { keys().toSet() }
@@ -74,13 +75,21 @@ class RulePacks {
             }
         }
 
-    /** The header of a pack (`pack.yaml`, CY02), checked against its `questions.yaml`; a pack without one fails like [pack]. */
+    /**
+     * The header of a pack (`pack.yaml`, CY02), checked against its `questions.yaml`, which only a pack with the rules of a
+     * month (TX26) does not have; a pack without a header fails like [pack].
+     */
     fun header(key: JurisdictionKey): PackHeader =
         headers.computeIfAbsent(key) {
-            val questions = pack(it)
             if (!PackHeaders.exists(it)) throw NotFoundException("tax_year_not_supported")
-            PackHeaders.load(it).also { h -> PackHeaders.requireMatches(h, it, questions) }
+            val header = PackHeaders.load(it)
+            PackHeaders.requireFolder(header, it)
+            if (header.scope == PackScope.FULL) PackHeaders.requireMatches(header, it, pack(it))
+            header
         }
+
+    /** Whether [key] has only the rules of a month (TX26): deadlines, VAT and payroll, but no annual return. */
+    fun monthlyOnly(key: JurisdictionKey): Boolean = header(key).scope == PackScope.MONTHLY
 
     /**
      * The pack of [key] as a country adapter reads it (CY04): its header, checksum and files. Adapters read
@@ -90,14 +99,16 @@ class RulePacks {
         jurisdictionPacks.computeIfAbsent(key) { ClasspathPack(header(it), checksum(it)) }
 
     /**
-     * Every pack key on the classpath (`rulepacks/<country>/<year>/questions.yaml`), in country and year order. Every
-     * classpath root is searched (`classpath*:`, CY21): with `classpath:` only the first root holding `rulepacks/` was,
-     * so a pack in another jar (a country's own module) was never found.
+     * Every pack key on the classpath (`rulepacks/<country>/<year>/` with a `pack.yaml` or a `questions.yaml`: a folder
+     * that lacks the first is found so that the start-up check can refuse it), in country and year order. Every classpath
+     * root is searched (`classpath*:`, CY21): with `classpath:` only the first root holding `rulepacks/` was, so a pack in
+     * another jar (a country's own module) was never found.
      */
     fun keys(): List<JurisdictionKey> =
-        PathMatchingResourcePatternResolver()
-            .getResources("classpath*:${PackPaths.ROOT}/*/*/questions.yaml")
-            .mapNotNull { PackPaths.fromUrl(it.url.toString()) }
+        listOf(PackHeaders.FILE, "questions.yaml")
+            .flatMap {
+                PathMatchingResourcePatternResolver().getResources("classpath*:${PackPaths.ROOT}/*/*/$it").toList()
+            }.mapNotNull { PackPaths.fromUrl(it.url.toString()) }
             .distinct()
             .sortedWith(compareBy({ it.country.value }, { it.taxYear }))
 
@@ -105,7 +116,7 @@ class RulePacks {
     fun checksum(year: Int): String = checksum(PackPaths.of(year))
 
     fun checksum(key: JurisdictionKey): String {
-        pack(key)
+        header(key)
         return checksums.computeIfAbsent(key) { PackChecksum.of(it) }
     }
 
@@ -116,11 +127,11 @@ class RulePacks {
     fun deadlines(year: Int): DeadlinePack = deadlines(PackPaths.of(year))
 
     fun deadlines(key: JurisdictionKey): DeadlinePack {
-        pack(key)
+        header(key)
         if (!DeadlinePack.exists(key)) throw NotFoundException("deadlines_not_defined")
         return deadlinePacks.computeIfAbsent(key) {
             DeadlinePack.load(it).also { d ->
-                require(d.currency == pack(it).currency) { "deadlines.yaml of $it says currency ${d.currency}" }
+                require(d.currency == currency(it)) { "deadlines.yaml of $it says currency ${d.currency}" }
                 require(HolidayCalendar.exists(it) || d.events.none { e -> e.term.workingDays != null }) {
                     "deadlines.yaml of $it counts working days without a ${HolidayCalendar.FILE}"
                 }
@@ -142,7 +153,7 @@ class RulePacks {
      * without a pack is 404 `tax_year_not_supported`; a pack without the file is 404 `payment_not_defined`.
      */
     fun payment(key: JurisdictionKey): PaymentPack {
-        pack(key)
+        header(key)
         if (!PaymentPack.exists(key)) throw NotFoundException("payment_not_defined")
         return paymentPacks.computeIfAbsent(key) {
             require(DeadlinePack.exists(it)) { "payment.yaml of $it needs the pack's deadlines.yaml" }
@@ -156,11 +167,11 @@ class RulePacks {
      * `obligations_not_defined`.
      */
     fun obligations(key: JurisdictionKey): ObligationPack {
-        pack(key)
+        header(key)
         if (!ObligationPack.exists(key)) throw NotFoundException("obligations_not_defined")
         return obligationPacks.computeIfAbsent(key) {
             require(DeadlinePack.exists(it)) { "${ObligationPack.FILE} of $it needs the pack's deadlines.yaml" }
-            val docTypes = documents(it).documents.map { d -> d.docType }.toSet()
+            val docTypes = if (monthlyOnly(it)) null else documents(it).documents.map { d -> d.docType }.toSet()
             ObligationPack.load(it).also { o -> ObligationChecks(o, deadlines(it), docTypes).run() }
         }
     }
@@ -170,11 +181,11 @@ class RulePacks {
      * the files is 404 `vat_not_defined`.
      */
     fun vat(key: JurisdictionKey): VatPack {
-        pack(key)
+        header(key)
         if (!VatPack.exists(key)) throw NotFoundException("vat_not_defined")
         return vatPacks.computeIfAbsent(key) {
             VatPack.load(it).also { v ->
-                require(v.main.currency == pack(it).currency) { "vat.yaml of $it says currency ${v.main.currency}" }
+                require(v.main.currency == currency(it)) { "vat.yaml of $it says currency ${v.main.currency}" }
             }
         }
     }
@@ -184,11 +195,11 @@ class RulePacks {
      * without the files is 404 `payroll_not_defined`.
      */
     fun payroll(key: JurisdictionKey): PayrollPack {
-        pack(key)
+        header(key)
         if (!PayrollPack.exists(key)) throw NotFoundException("payroll_not_defined")
         return payrollPacks.computeIfAbsent(key) {
             PayrollPack.load(it).also { p ->
-                require(p.main.currency == pack(it).currency) { "payroll.yaml of $it says currency ${p.main.currency}" }
+                require(p.main.currency == currency(it)) { "payroll.yaml of $it says currency ${p.main.currency}" }
             }
         }
     }
@@ -198,11 +209,11 @@ class RulePacks {
      * is 404 `tax_year_not_supported`; a pack without the files is 404 `corporate_not_defined`.
      */
     fun corporate(key: JurisdictionKey): CorporatePack {
-        pack(key)
+        header(key)
         if (!CorporatePack.exists(key)) throw NotFoundException("corporate_not_defined")
         return corporatePacks.computeIfAbsent(key) {
             CorporatePack.load(it).also { c ->
-                require(c.main.currency == pack(it).currency) { "corporate.yaml of $it says currency ${c.main.currency}" }
+                require(c.main.currency == currency(it)) { "corporate.yaml of $it says currency ${c.main.currency}" }
                 requireDeadlines(CorporatePack.FILE, it, c.deadlineRules)
             }
         }
@@ -213,11 +224,11 @@ class RulePacks {
      * pack is 404 `tax_year_not_supported`; a pack without the file is 404 `advance_tax_not_defined`.
      */
     fun advanceTax(key: JurisdictionKey): AdvanceTaxPack {
-        pack(key)
+        header(key)
         if (!AdvanceTaxPack.exists(key)) throw NotFoundException("advance_tax_not_defined")
         return advanceTaxPacks.computeIfAbsent(key) {
             AdvanceTaxPack.load(it).also { a ->
-                require(a.main.currency == pack(it).currency) { "${AdvanceTaxPack.FILE} of $it says currency ${a.main.currency}" }
+                require(a.main.currency == currency(it)) { "${AdvanceTaxPack.FILE} of $it says currency ${a.main.currency}" }
                 requireDeadlines(AdvanceTaxPack.FILE, it, setOf(a.main.deadline))
             }
         }
@@ -243,6 +254,8 @@ class RulePacks {
         return carryOverMaps.computeIfAbsent(key) { CarryOverMap.load(it, questions) }
     }
 
+    private fun currency(key: JurisdictionKey): String = header(key).currency.currencyCode
+
     fun interview(year: Int): Interview = interview(PackPaths.of(year))
 
     fun interview(key: JurisdictionKey): Interview = cache.computeIfAbsent(key) { Interview(pack(it), checksum(it)) }
@@ -259,9 +272,10 @@ class RulePacks {
         }
 
     /**
-     * Every rule pack on the classpath (`rulepacks/<country>/<year>/questions.yaml`) is loaded and checked at startup,
-     * header included, so a bad file stops the service. A pack folder without `pack.yaml` is an error. The files only an
-     * adapter reads (parameters, messages, form) are checked by the adapter at start (config/JurisdictionConfig).
+     * Every rule pack on the classpath ([keys]) is loaded and checked at startup, header included, so a bad file stops the
+     * service. A pack folder without `pack.yaml` is an error. The files only an adapter reads (parameters, messages, form)
+     * are checked by the adapter at start (config/JurisdictionConfig). A pack with the rules of a month (TX26) has no
+     * questions, documents or messages to check, and must not hold a `questions.yaml`.
      */
     @PostConstruct
     fun validateAtStart() {
@@ -270,23 +284,42 @@ class RulePacks {
 
     private fun validate(key: JurisdictionKey) {
         require(PackHeaders.exists(key)) { "rule pack $key has no ${PackHeaders.FILE}" }
-        val languages = header(key).languages
+        val header = header(key)
+        if (header.scope == PackScope.FULL) validateReturn(key, header.languages) else requireNoReturn(key)
+        validateMonths(key, header.languages)
+        log.info("rule pack {} version {} ({}) checksum {}", key, header.version, header.scope.id, checksum(key))
+    }
+
+    /** What the annual return needs. */
+    private fun validateReturn(
+        key: JurisdictionKey,
+        languages: List<String>,
+    ) {
         interview(key)
         PackLanguages.require("documents.yaml of $key", languages, documents(key).texts())
-        if (DeadlinePack.exists(key)) {
-            PackLanguages.require("deadlines.yaml of $key", languages, deadlines(key).texts())
-        }
-        holidays(key)
         val messages = RulePacks::class.java.getResourceAsStream(key.file(PackUi.FILE))?.use { it.readBytes() }
         PackLanguages.require("${PackUi.FILE} of $key", languages, PackLanguages.messageTexts(messages))
         if (CarryOverMap.exists(key)) carryOver(key)
+        PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
+    }
+
+    private fun requireNoReturn(key: JurisdictionKey) =
+        require(RulePacks::class.java.getResource(key.file("questions.yaml")) == null) {
+            "rule pack $key says scope ${PackScope.MONTHLY.id} but has a questions.yaml"
+        }
+
+    /** What a month or a date needs: the calendar, the deadlines, VAT and payroll. Every file is optional. */
+    private fun validateMonths(
+        key: JurisdictionKey,
+        languages: List<String>,
+    ) {
+        if (DeadlinePack.exists(key)) PackLanguages.require("deadlines.yaml of $key", languages, deadlines(key).texts())
+        holidays(key)
         if (PaymentPack.exists(key)) PackLanguages.require("${PaymentPack.FILE} of $key", languages, payment(key).texts())
         if (ObligationPack.exists(key)) PackLanguages.require("${ObligationPack.FILE} of $key", languages, obligations(key).texts())
         if (VatPack.exists(key)) PackLanguages.require("${VatPack.FILE} of $key", languages, vat(key).texts())
         if (PayrollPack.exists(key)) PackLanguages.require("${PayrollPack.FILE} of $key", languages, payroll(key).texts())
         if (CorporatePack.exists(key)) PackLanguages.require("${CorporatePack.FILE} of $key", languages, corporate(key).texts())
         if (AdvanceTaxPack.exists(key)) PackLanguages.require("${AdvanceTaxPack.FILE} of $key", languages, advanceTax(key).texts())
-        PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
-        log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }
 }

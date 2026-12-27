@@ -27,10 +27,12 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * - [registerImagePacks]: at start, every pack built into the image (`rulepacks/<country>/<year>/`) that an adapter
  *   serves is registered when its version is not registered yet, with [RegistrySettings.seedStatus] (`open` by default,
- *   so an empty registry serves exactly what the image holds). A registered version keeps the status admins gave it.
+ *   so an empty registry serves exactly what the image holds). A registered version keeps the status admins gave it. A
+ *   pack with only the rules of a month (`scope: monthly`, TX26) is always registered as a draft.
  * - [requireServed]: the engine serves a jurisdiction's pack only while its version is open or closed; draft, retired,
  *   unregistered or not yet open answers 409 `jurisdiction_not_open`. The status is cached per instance for
  *   [RegistrySettings.cacheFor]; an approval on this instance clears it at once.
+ * - [requireMonthServed]: the same for the VAT and payroll of a month, which a monthly draft may already answer.
  * - [jurisdictions]: the served packs whose country flag is on for the caller, with the default.
  */
 @Service
@@ -50,8 +52,12 @@ class JurisdictionService(
         val until: Instant,
     )
 
-    /** The image's packs this engine serves (an adapter for the country and year). */
-    fun imageKeys(): List<JurisdictionKey> = packs.keys().filter { adapters.supports(it) }
+    /** The image's packs this engine serves (an adapter for the country and year) or holds as a monthly draft (TX26). */
+    fun imageKeys(): List<JurisdictionKey> = packs.keys().filter(::registrable)
+
+    private fun registrable(key: JurisdictionKey): Boolean = adapters.supports(key) || monthlyDraft(key)
+
+    private fun monthlyDraft(key: JurisdictionKey): Boolean = packs.monthlyOnly(key) && key.country in adapters.countries()
 
     fun registerImagePacks() {
         val now = clock.instant()
@@ -69,11 +75,22 @@ class JurisdictionService(
      * adapter serves is never registered and is left to the endpoint (its own 404 where it needs the adapter).
      */
     fun requireServed(key: JurisdictionKey) {
-        if (!adapters.supports(key)) return
-        val version = packs.header(key).version
+        if (registrable(key)) requireStatus(key) { it.served }
+    }
+
+    /** As [requireServed], for the rules of a month: a monthly draft serves them until it is retired (TX26). */
+    fun requireMonthServed(key: JurisdictionKey) {
+        if (!packs.monthlyOnly(key)) return requireServed(key)
+        if (registrable(key)) requireStatus(key) { it != PackStatus.RETIRED }
+    }
+
+    private fun requireStatus(
+        key: JurisdictionKey,
+        allowed: (PackStatus) -> Boolean,
+    ) {
         val now = clock.instant()
-        val pack = cached(key, version, now)
-        if (pack == null || !pack.effectiveStatus(now).served) {
+        val pack = cached(key, packs.header(key).version, now)
+        if (pack == null || !allowed(pack.effectiveStatus(now))) {
             throw ConflictException(RegistryErrors.NOT_OPEN, "The tax year is not open")
         }
     }
@@ -131,7 +148,7 @@ class JurisdictionService(
         key = key,
         packVersion = version,
         checksum = packs.checksum(key),
-        status = settings.seedStatus,
+        status = if (packs.monthlyOnly(key)) PackStatus.DRAFT else settings.seedStatus,
         opensAt = null,
         closesAt = null,
         source = PackSource.IMAGE,

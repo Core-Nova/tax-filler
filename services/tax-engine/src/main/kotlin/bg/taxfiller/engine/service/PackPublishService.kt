@@ -95,7 +95,10 @@ class PackPublishService(
         dates: StatusRequest,
     ): PackChange = publish(caller, PackBundles.unzip(zip), dates)
 
-    /** Asks for [request]'s status for a registered pack; a second admin approves it. */
+    /**
+     * Asks for [request]'s status for a registered pack; a second admin approves it. A pack with only the rules of a month
+     * (TX26) has no annual return to open, so it can only be retired.
+     */
     fun requestStatus(
         caller: String,
         packId: UUID,
@@ -104,6 +107,9 @@ class PackPublishService(
         val pack = repository.find(packId) ?: throw NotFoundException(RegistryErrors.PACK_NOT_FOUND)
         if (request.status !in pack.status.next()) {
             throw ConflictException(RegistryErrors.TRANSITION, "${pack.status.code} cannot become ${request.status.code}")
+        }
+        if (request.status == PackStatus.OPEN && packs.has(pack.key) && packs.monthlyOnly(pack.key)) {
+            throw ConflictException(RegistryErrors.TRANSITION, "The pack has only the rules of a month, no annual return to open")
         }
         requireDates(request)
         val kind = if (pack.status == PackStatus.DRAFT && request.status == PackStatus.OPEN) ChangeKind.PUBLISH else ChangeKind.STATUS

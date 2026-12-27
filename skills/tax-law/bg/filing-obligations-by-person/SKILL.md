@@ -225,7 +225,8 @@ One row = one rule. Evaluate all rows and merge the results. `Y` is the income y
 30 April 2027 is Good Friday, 1 May a Saturday, 3 May Easter Monday, and 4 May replaces 1 May (КТ чл. 154, ал. 1 and 2; the
 working-day calendar for 2027 counts 21 working days in April and 17 in May, which agrees). So the statutory 30 April 2027 becomes
 **Wednesday, 5 May 2027** for A1, A3 and Q2 of the first quarter. It is our computation: `[verify against the НАП announcement]`. Municipal
-terms of 30 April (L4, L10 discount) `[verify per municipality]`. 31 March 2027, the discount date, is a Wednesday and does
+terms of 30 April (L4) `[verify per municipality]`; the 5% discount for **property tax** (L10) holds until **31 May 2027** (ЗИД на ЗМДТ, ДВ
+бр. 110/2026, § 18), the one for vehicles stays 30 April. 31 March 2027, the discount date, is a Wednesday and does
 not move. 31 January 2027 is a Sunday (next working day 1 February), 28 February a Sunday (1 March), 31 July a Saturday (2 August),
 31 October a Sunday (1 November is a holiday only for schools).
 
@@ -238,7 +239,7 @@ not move. 31 January 2027 is a Sunday (next working day 1 February), 28 February
 | Minimum insurable income, SI, per month                      | 933 to 31 March; 1 077 from 1 April                              | 550.66 to 31 July; 620.20 from 1 August      | 660                                    | ЗБДОО чл. 9: ДВ 25/2025, 68/2026, 115/2026                   |
 | Maximum insurable income, per month                          | 3 750 to 31 March; 4 130 from 1 April                            | 2 111.64 to 31 July; 2 300 from 1 August     | 2 400                                  | The same                                                     |
 | Minimum for registered farmers and tobacco growers           | As SI                                                            | As SI                                        | As SI (660)                            | No separate figure in чл. 9 of the three acts                |
-| Minimum monthly wage                                         | 1 077 `[verify decree]`                                          | 620.20 `[verify decree]`                     | 660 (ПМС № 235 of 29.10.2026)          | kik-info.com, 2026 and 22.12.2026; decrees not read          |
+| Minimum monthly wage                                         | 1 077 `[verify decree]`                                          | 620.20 `[verify decree]`                     | 660 (ПМС № 235 of 29.10.2026)          | ДВ бр. 100/2026 (2027, read); kik-info.com (2026)            |
 | Pension contribution, SI                                     | 19.8% (born before 1960), or 14.8% + 5% universal fund           | Same                                         | Same                                   | КСО чл. 6, ал. 1 and 3; чл. 157, ал. 1 and 5                 |
 | Sickness and maternity, by choice                            | 3.5%                                                             | Same                                         | Same                                   | КСО чл. 6, ал. 1, т. 5                                       |
 | Health contribution                                          | 8% `[verify act 2025]`                                           | 8%                                           | 8%                                     | ЗБНЗОК чл. 2: ДВ 68/2026, 115/2026                           |

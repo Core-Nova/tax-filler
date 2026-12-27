@@ -1,10 +1,12 @@
 package bg.taxfiller.engine.unit
 
 import bg.taxfiller.engine.rules.RulePack
+import bg.taxfiller.jurisdiction.AdapterRequirement
 import bg.taxfiller.jurisdiction.Computation
 import bg.taxfiller.jurisdiction.ComputationIssue
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.LocalText
+import bg.taxfiller.jurisdiction.PackHeader
 import bg.taxfiller.jurisdiction.TaxSummary
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -53,6 +55,17 @@ questions:
 """
 
     fun pack(): RulePack = RulePack.parse(PACK_YAML.byteInputStream())
+
+    /** The header of [pack]. */
+    fun header(): PackHeader =
+        PackHeader(
+            key = key2031,
+            version = "2031.0.1",
+            currency = Currency.getInstance("EUR"),
+            languages = listOf("bg", "en"),
+            filingDeadline = null,
+            adapter = AdapterRequirement.parse("bg@^1"),
+        )
 
     fun tree(text: String): JsonNode = json.readTree(text)
 

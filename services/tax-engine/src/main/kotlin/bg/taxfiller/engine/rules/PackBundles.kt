@@ -4,6 +4,7 @@ import bg.taxfiller.engine.model.PackFiles
 import bg.taxfiller.engine.model.RegistryErrors
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.PackHeader
+import bg.taxfiller.jurisdiction.PackScope
 import bg.taxfiller.web.ProblemException
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
@@ -101,6 +102,7 @@ object PackBundles {
             val header = PackHeaders.parse(headerYaml.toString(Charsets.UTF_8))
             val pack = RulePack.parse(ByteArrayInputStream(questions))
             PackHeaders.requireMatches(header, header.key, pack)
+            require(header.scope == PackScope.FULL) { "a pack with the rules of a month only is not published" }
             header
         } catch (e: IllegalArgumentException) {
             throw InvalidBundleException(e.message ?: "pack.yaml and questions.yaml disagree")

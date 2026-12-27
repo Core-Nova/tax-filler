@@ -35,19 +35,19 @@ security), УПФ and ППФ (universal and occupational pension funds), УчП�
 All amounts in EUR. **2026 has two halves**: ЗБДОО 2026 (ДВ бр. 68 от 28.07.2026) changed the figures from 1 August.
 Key every lookup by the month the work was done, never by the year alone.
 
-| Parameter                                         | 1 Jan to 31 Jul 2026 | 1 Aug to 31 Dec 2026 | From 1 Jan 2027 | Basis                                                      |
-| ------------------------------------------------- | -------------------- | -------------------- | --------------- | ---------------------------------------------------------- |
-| Maximum monthly insurable income                  | 2 111.64             | 2 300.00             | 2 400.00        | КСО чл. 6, ал. 2, т. 1; ЗБДОО 2026 чл. 9; ЗБДОО 2027 чл. 9 |
-| Minimum monthly insurable income, self-insured    | 550.66               | 620.20               | 660.00          | same; also the base for health insurance in 1.6            |
-| Minimum monthly wage                              | 620.20               | 620.20               | 660.00          | ПМС № 243/13.11.2025 (2nd); ПМС № 235/29.10.2026 (2nd)     |
-| Minimum hourly wage                               | 3.74                 | 3.74                 | `[verify]`      | ПМС № 243/13.11.2025 (2nd)                                 |
-| МОД table                                         | annex 1              | annex 1А             | annex 1         | ЗБДОО of the year                                          |
-| ТЗПБ table                                        | annex 2              | annex 2А             | annex 2         | ЗБДОО of the year                                          |
-| ГВРС contribution                                 | 0                    | 0                    | 0               | ЗБДОО чл. 15                                               |
-| Child care benefit to age 2, per month            | 398.81               | 398.81               | 450.00          | ЗБДОО                                                      |
-| Unemployment benefit per day, minimum and maximum | 9.21 / 54.78         | 9.21 / 54.78         | 13.00 / 60.76   | ЗБДОО                                                      |
-| Food vouchers free of tax, per month              | 102.26               | 102.26               | see 1.5         | ЗДДФЛ чл. 24, ал. 2                                        |
-| Income tax on employment                          | 10 %                 | 10 %                 | 10 %            | ЗДДФЛ чл. 42, ал. 4 (1 % for seafarers)                    |
+| Parameter                                         | 1 Jan to 31 Jul 2026 | 1 Aug to 31 Dec 2026 | From 1 Jan 2027 | Basis                                                             |
+| ------------------------------------------------- | -------------------- | -------------------- | --------------- | ----------------------------------------------------------------- |
+| Maximum monthly insurable income                  | 2 111.64             | 2 300.00             | 2 400.00        | КСО чл. 6, ал. 2, т. 1; ЗБДОО 2026 чл. 9; ЗБДОО 2027 чл. 9        |
+| Minimum monthly insurable income, self-insured    | 550.66               | 620.20               | 660.00          | same; also the base for health insurance in 1.6                   |
+| Minimum monthly wage                              | 620.20               | 620.20               | 660.00          | ПМС № 243/13.11.2025 (2nd); ПМС № 235/29.10.2026, ДВ бр. 100/2026 |
+| Minimum hourly wage                               | 3.74                 | 3.74                 | 3.98            | ПМС № 243/13.11.2025 (2nd); ПМС № 235/29.10.2026                  |
+| МОД table                                         | annex 1              | annex 1А             | annex 1         | ЗБДОО of the year                                                 |
+| ТЗПБ table                                        | annex 2              | annex 2А             | annex 2         | ЗБДОО of the year                                                 |
+| ГВРС contribution                                 | 0                    | 0                    | 0               | ЗБДОО чл. 15                                                      |
+| Child care benefit to age 2, per month            | 398.81               | 398.81               | 450.00          | ЗБДОО                                                             |
+| Unemployment benefit per day, minimum and maximum | 9.21 / 54.78         | 9.21 / 54.78         | 13.00 / 60.76   | ЗБДОО                                                             |
+| Food vouchers free of tax, per month              | 102.26               | 102.26               | see 1.5         | ЗДДФЛ чл. 24, ал. 2                                               |
+| Income tax on employment                          | 10 %                 | 10 %                 | 10 %            | ЗДДФЛ чл. 42, ал. 4 (1 % for seafarers)                           |
 
 The 2027 figures are enacted: ЗБДОО 2027 is in ДВ бр. 115 от 22.12.2026.
 
@@ -136,7 +136,8 @@ Rows that differ (columns 1 and 2 only; other columns as above):
 | 76  | 86.1                                            | 683.09            | 1 161.00            | 1 235.00            |
 
 Special rows with fewer columns: 81 (93.12, professional footballers only), 84 and 85 (86.1, heads of clinics; nurses and
-similar staff), 86 (94.91, religious organisations). Load the whole annex into the pack: field 12.3 of declaration 1 is the
+similar staff), 86 (94.91, religious organisations). Values for August 2026 and for 2027: 81: 771 and 820; 84: 959 and 1 020;
+85 (groups 1 to 3): 936, 826, 771 and 996, 879, 820; 86: 826 and 879. Load the whole annex into the pack: field 12.3 of declaration 1 is the
 **row number**, so the common rows cannot be merged there.
 
 Rules (notes to the annex):
@@ -188,10 +189,12 @@ employer_cost    = gross + employer_sick_pay + employer_share
   чл. 222, ал. 2 and 3 КТ, food vouchers up to 102.26 a month, travel allowances up to twice the statutory amount.
 - **Not insurable**: compensation under чл. 220, 221, 222, ал. 2 to 4, 224 and 225 КТ. **Insurable but not taxable**: employer
   sick pay. Model the two flags separately on each pay item; they are independent.
-- From 2027 (2nd, ДВ бр. 110/2026): children's reliefs of 5 000, 10 000 and 15 000 a year, 12 000 for a child with a
+- From 2027 (ДВ бр. 110/2026, ЗИД на ЗДДФЛ, read on 27 December 2026; the voucher limit is 2nd): children's reliefs of 5 000, 10 000 and 15 000 a year, 12 000 for a child with a
   disability, 5 280 for reduced working capacity (440 a month), and monthly use of the child relief by the employer
-  (416.66, 833.33, 1 250 or 1 000 a month); a new relief under чл. 22ж; food vouchers up to 200 with 7 % final tax on the
-  part above 102.26. `[verify]` before coding.
+  (чл. 22г¹: 416.66, 833.33, 1 250 or 1 000 a month, up to the monthly base, on a written declaration that the other parent does not
+  use it in advance and that no other employer applies it); a new relief under чл. 22ж; food vouchers up to 200 with 7 % final tax on the
+  part above 102.26. The engine does not compute the monthly child relief or the voucher tax yet and says so in every month of 2027
+  (`notChecked` keys `monthly_child_relief`, `food_voucher_tax`).
 
 **Seniority supplement (ДТВ).** A percentage of the basic pay in the individual contract (НСОРЗ чл. 12, ал. 1). The minimum
 is 0.6 % for each year (ПМС № 147/29.06.2007 (2nd)); a higher rate may come from a collective agreement or the internal pay
@@ -847,7 +850,7 @@ M is the month worked. The firm's own dates (F) are a proposal; statutory dates 
 **Missing**
 
 1. Built (TX11, `payroll*.yaml` of BG/2026): rates by fund and payer, МОД and ТЗПБ tables, minimum wage and working calendar by date range.
-   The 2027 pack is still to do. 2 January 2026 was a day off by decision of the Council of Ministers (КТ чл. 154, ал. 3) `[verify]`.
+   Built for 2027 (TX26, draft pack BG/2027, months only; no declared day off was found for 2027). 2 January 2026 was a day off by decision of the Council of Ministers (КТ чл. 154, ал. 3) `[verify]`.
 2. Built (TX12, accounting-service, `firm.payroll`): person, contract with dated terms, civil payment, absence and payroll-month
    records with approval, closes and corrections. Personal numbers, health and pension facts, kinds of absence and payslips are
    sealed; no diagnosis or sick note number is stored. Still by hand: which column of № 6 takes the difference of a correction.

@@ -4,6 +4,7 @@ import bg.taxfiller.jurisdiction.AdapterRequirement
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.JurisdictionPack
 import bg.taxfiller.jurisdiction.PackHeader
+import bg.taxfiller.jurisdiction.PackScope
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.yaml.snakeyaml.Yaml
 import java.time.LocalDate
@@ -30,6 +31,7 @@ class BundledPacks(
         val dir = "$root/${key.country.value}/${key.taxYear}"
         val header = header(requireNotNull(resource("$dir/pack.yaml")) { "no pack for $key" })
         require(header.key == key) { "the pack in $dir is ${header.key}" }
+        require(header.scope == PackScope.FULL) { "no annual return for $key yet" }
         return BundledPack(header, checksum(dir, header.version) ?: "$UNRELEASED:$key:${header.version}", dir)
     }
 
@@ -43,6 +45,7 @@ class BundledPacks(
             languages = (yaml["languages"] as? List<*>).orEmpty().map { it.toString() },
             filingDeadline = yaml["deadline"]?.let { LocalDate.parse(it.toString()) },
             adapter = AdapterRequirement.parse("${adapter["id"]}@${adapter["range"]}"),
+            scope = PackScope.of(yaml["scope"]?.toString()),
         )
     }
 

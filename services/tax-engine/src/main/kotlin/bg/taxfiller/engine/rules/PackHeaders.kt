@@ -4,6 +4,7 @@ import bg.taxfiller.jurisdiction.AdapterRequirement
 import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.LocalText
 import bg.taxfiller.jurisdiction.PackHeader
+import bg.taxfiller.jurisdiction.PackScope
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import java.time.LocalDate
@@ -14,7 +15,8 @@ import java.util.Currency
  * this is the only place that knows the file's shape). `version` and `currency` repeat what `questions.yaml` says (that
  * file stays the one the client reads) and must agree with it; `deadline` is the filing deadline of the annual return;
  * `adapter` the country adapter and versions the pack needs; `extends` names the pack this one builds on (CY08 flattens
- * it at build time, so it is checked here but the runtime never resolves it and the header does not carry it).
+ * it at build time, so it is checked here but the runtime never resolves it and the header does not carry it). `scope`
+ * is `full` when left out; a `monthly` pack (TX26) has no `questions.yaml` to agree with.
  */
 object PackHeaders {
     const val FILE = "pack.yaml"
@@ -47,13 +49,19 @@ object PackHeaders {
         return file.toHeader()
     }
 
+    /** Fails unless [header] belongs in the folder of [key]. */
+    fun requireFolder(
+        header: PackHeader,
+        key: JurisdictionKey,
+    ) = require(header.key == key) { "pack.yaml in $key says ${header.key}" }
+
     /** Fails unless [header] belongs in the folder of [key] and agrees with the pack's `questions.yaml`. */
     fun requireMatches(
         header: PackHeader,
         key: JurisdictionKey,
         pack: RulePack,
     ) {
-        require(header.key == key) { "pack.yaml in $key says ${header.key}" }
+        requireFolder(header, key)
         require(pack.taxYear == key.taxYear) { "questions.yaml of $key says tax year ${pack.taxYear}" }
         require(pack.version == header.version) { "pack.yaml of $key says version ${header.version}, questions.yaml ${pack.version}" }
         require(pack.currency == header.currency.currencyCode) {
@@ -84,6 +92,7 @@ private data class PackHeaderFile(
     val deadline: String,
     val adapter: AdapterField,
     val extends: String? = null,
+    val scope: String? = null,
 ) {
     init {
         require(Regex("[A-Z]{2}").matches(country)) { "pack.yaml: country must be ISO 3166-1 alpha-2: '$country'" }
@@ -113,5 +122,6 @@ private data class PackHeaderFile(
             languages = languages,
             filingDeadline = LocalDate.parse(deadline),
             adapter = AdapterRequirement.parse("${adapter.id}@${adapter.range}"),
+            scope = PackScope.of(scope),
         )
 }

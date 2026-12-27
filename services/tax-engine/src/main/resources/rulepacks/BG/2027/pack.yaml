@@ -1,0 +1,17 @@
+# Header of the rule pack BG/2027 (TX26): a DRAFT with the rules of the months only. Fields: see BG/2026/pack.yaml.
+#
+# scope      `monthly`: deadlines, VAT and payroll, so that the months of 2027 can be worked on while they happen. There is no
+#            questions.yaml, documents.yaml, form.yaml, messages.yaml or calculator for tax year 2027: the annual return stays
+#            closed (409 `jurisdiction_not_open`), the year is not listed for people, and the registry holds it as a draft that
+#            nobody can open. Leave the field out (or say `full`) only when the whole pack is written
+#            (docs/engineering/adding-a-tax-year.md).
+country: BG
+year: 2027
+version: '2027.0.1'
+currency: EUR
+languages: [bg, en]
+scope: monthly
+# the statutory day; 30 April 2028 is a Sunday
+deadline: '2028-04-30'
+adapter: { id: bg, range: '^1' }
+extends: null

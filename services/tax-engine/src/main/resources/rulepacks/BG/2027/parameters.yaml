@@ -1,0 +1,27 @@
+# Numbers of the annual return for tax year 2027 that are already in the State Gazette (TX26). A DRAFT: the year has no form, no
+# questions and no calculator, so NOTHING reads this file yet; a test keeps it readable. Same fields as BG/2026/parameters.yaml.
+# When the return is written: start from the parameters of the year before and take these over. What is not here is not known.
+#
+# Read on 27 December 2026: ДВ бр. 110 от 8.12.2026 (ЗИД на ЗДДФЛ, in force from 1 January 2027) and ДВ бр. 115 от 22.12.2026
+# (ЗБДОО 2027), on https://kik-info.com/normativna-baza/darzhaven-vestnik/2026/110/ and /115/ .
+taxYear: 2027
+currency: EUR
+parameters:
+  - { key: rate.annual, value: '10', unit: percent, article: 'ЗДДФЛ чл. 48, ал. 1', provisional: false }
+
+  # 6 660 for 2028 and 8 100 from 2029; for an employee 440 a month at the employer (ал. 2)
+  - { key: relief.working_capacity.amount, value: '5280.00', unit: EUR, article: 'ЗДДФЛ чл. 18, ал. 1', provisional: false }
+  # may also be used every month at the employer, or in the advance tax of a quarter (чл. 22г1)
+  - { key: relief.children.one, value: '5000.00', unit: EUR, article: 'ЗДДФЛ чл. 22в, ал. 1, т. 1', provisional: false }
+  - { key: relief.children.two, value: '10000.00', unit: EUR, article: 'ЗДДФЛ чл. 22в, ал. 1, т. 2', provisional: false }
+  - { key: relief.children.three_plus, value: '15000.00', unit: EUR, article: 'ЗДДФЛ чл. 22в, ал. 1, т. 3', provisional: false }
+  - { key: relief.children_disabled.amount, value: '12000.00', unit: EUR, article: 'ЗДДФЛ чл. 22г, ал. 1', provisional: false }
+  # new relief for the development of children: documented spending on health, education, culture and sport, up to
+  - { key: relief.child_development.one, value: '2000.00', unit: EUR, article: 'ЗДДФЛ чл. 22ж', provisional: false }
+  - { key: relief.child_development.two, value: '4000.00', unit: EUR, article: 'ЗДДФЛ чл. 22ж', provisional: false }
+  - { key: relief.child_development.three_plus, value: '6000.00', unit: EUR, article: 'ЗДДФЛ чл. 22ж', provisional: false }
+
+  - { key: selfinsured.income.min, value: '660.00', unit: EUR, article: 'ЗБДОО 2027 чл. 9, т. 2', provisional: false }
+  - { key: selfinsured.income.max, value: '2400.00', unit: EUR, article: 'ЗБДОО 2027 чл. 9, т. 3', provisional: false }
+  - { key: selfinsured.rate.pension, value: '19.8', unit: percent, article: 'КСО чл. 6, ал. 1 и 8; чл. 157', provisional: true }
+  - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗБНЗОК 2027 чл. 2', provisional: true }

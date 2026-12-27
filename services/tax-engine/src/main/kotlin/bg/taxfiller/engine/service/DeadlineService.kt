@@ -25,7 +25,7 @@ class DeadlineService(
         return DeadlinesResponse(
             taxYear = pack.taxYear,
             currency = pack.currency,
-            packVersion = packs.pack(key).version,
+            packVersion = packs.header(key).version,
             packChecksum = packs.checksum(key),
             nonWorkingDaysApplied = false,
             deadlines = DeadlineCalendar.occurrences(pack).map(mapper::deadline),

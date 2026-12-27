@@ -222,16 +222,16 @@ taking on a client: check that access works, store the scope and the end date, a
 Municipal councils set rates within the law, so **rates are data per municipality and year**. The product should store amounts from the
 municipality's notice, not compute them.
 
-| Tax                      | Who                          | Basis and range                                                                                               | Pay                                       | Discount                                   |
-| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------ |
-| Property                 | owner of buildings, plots    | companies: the **higher** of book value and tax valuation, homes by tax valuation (чл. 21); 0.1–4.5‰ (чл. 22) | 30 June, 31 October (чл. 28)              | 5% when the whole year is paid by 30 April |
-| Waste fee                | same                         | council's basis and rates (чл. 62 to 71)                                                                      | dates of the council (чл. 69)             | council                                    |
-| Vehicle                  | owner                        | power, age, eco class; from the police register (чл. 54)                                                      | 30 June, 31 October (чл. 60)              | 5% by 30 April                             |
-| Patent                   | persons, ЕТ in listed trades | fixed amount per object (annex 4)                                                                             | 31 January, 30 April, 31 July, 31 October | 5% when all is paid by 31 January          |
-| Tourist                  | accommodation providers      | 0.20–3.00 лв (€0.10–1.53) a night (чл. 61с)                                                                   | the 15th of the next month                | —                                          |
-| Acquisition, for payment | buyer                        | 0.1–3% of the price or tax valuation                                                                          | at the transfer                           | —                                          |
-| Acquisition, gift        | receiver                     | siblings and their children 0.4–0.8%; others 3.3–6.6%                                                         | at the transfer; movables within 2 months | —                                          |
-| Taxi                     | licensed carrier             | 300–1 000 лв (€153.39–511.29) a car                                                                           | before the permit is received (чл. 61х)   | —                                          |
+| Tax                      | Who                          | Basis and range                                                                                               | Pay                                       | Discount                                                                |
+| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------- |
+| Property                 | owner of buildings, plots    | companies: the **higher** of book value and tax valuation, homes by tax valuation (чл. 21); 0.1–4.5‰ (чл. 22) | 30 June, 31 October (чл. 28)              | 5% when the whole year is paid by 30 April; **for 2027 by 31 May 2027** |
+| Waste fee                | same                         | council's basis and rates (чл. 62 to 71)                                                                      | dates of the council (чл. 69)             | council                                                                 |
+| Vehicle                  | owner                        | power, age, eco class; from the police register (чл. 54)                                                      | 30 June, 31 October (чл. 60)              | 5% by 30 April                                                          |
+| Patent                   | persons, ЕТ in listed trades | fixed amount per object (annex 4)                                                                             | 31 January, 30 April, 31 July, 31 October | 5% when all is paid by 31 January                                       |
+| Tourist                  | accommodation providers      | 0.20–3.00 лв (€0.10–1.53) a night (чл. 61с)                                                                   | the 15th of the next month                | —                                                                       |
+| Acquisition, for payment | buyer                        | 0.1–3% of the price or tax valuation                                                                          | at the transfer                           | —                                                                       |
+| Acquisition, gift        | receiver                     | siblings and their children 0.4–0.8%; others 3.3–6.6%                                                         | at the transfer; movables within 2 months | —                                                                       |
+| Taxi                     | licensed carrier             | 300–1 000 лв (€153.39–511.29) a car                                                                           | before the permit is received (чл. 61х)   | —                                                                       |
 
 ### Property tax and waste fee
 
@@ -241,6 +241,11 @@ municipality's notice, not compute them.
 - Bought after the payment dates: tax within 2 months.
 - **By 31 October** a separate declaration can stop the waste-collection part for next year: property unused all year, or an own contractor
   (чл. 71, т. 2 and 3). A yearly offer to each client with empty premises.
+- **2027 to 2029** (ДВ бр. 110/2026, ЗИД на ЗМДТ, § 14 to 19, read on 27 December 2026): the waste fee is set in the order of § 15, which takes the
+  declaration of an unused property **until the end of the year before**; the same act moves the start of the new system from 2026 to 2029
+  (§ 17). Which date a municipality applies `[verify]`: until then the pack keeps the earlier one, 31 October, marked `verify`.
+- **Property tax for 2027** (same act, § 18): the notice comes by 30 April 2027 and the 5% discount holds for payment of the whole year by
+  **31 May 2027**. The two instalments and the vehicle tax do not change.
 - The waste fee by quantity ("the polluter pays") is in the law; its start was put off more than once `[verify current date]`.
 
 ### Vehicle tax

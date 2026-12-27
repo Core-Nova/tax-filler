@@ -90,6 +90,24 @@ class JurisdictionRegistryTest {
     }
 
     @Test
+    fun `the identifier schemes of a country do not depend on the year`() {
+        val registry = JurisdictionRegistry.load()
+        val xt = CountryCode.of("XT")
+
+        IdentifierKind.entries.forEach { kind ->
+            registry.identifierValidators(xt, kind) shouldBe registry.identifierValidators(JurisdictionKey.of("XT", 2026), kind)
+            registry.identifierValidators(CountryCode.of("DE"), kind) shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `a pack is complete unless its header says it has only the rules of a month`() {
+        PackScope.of(null) shouldBe PackScope.FULL
+        PackScope.of("monthly") shouldBe PackScope.MONTHLY
+        shouldThrow<IllegalArgumentException> { PackScope.of("half") }.message shouldContain "full or monthly"
+    }
+
+    @Test
     fun `two adapters for one country and year are refused`() {
         val error =
             shouldThrow<JurisdictionConfigurationException> {

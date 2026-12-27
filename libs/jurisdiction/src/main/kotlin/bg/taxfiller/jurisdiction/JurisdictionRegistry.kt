@@ -81,6 +81,21 @@ class JurisdictionRegistry private constructor(
         kind: IdentifierKind,
     ): List<IdentifierValidator> = module(key).identifierValidators().filter { it.kind == kind }
 
+    /**
+     * The identifier schemes of [country] for [kind], from its newest adapter: what a valid number looks like does not
+     * depend on the tax year, so a month of a year whose return no adapter computes yet can still check numbers (TX26).
+     * Empty when no adapter serves the country.
+     */
+    fun identifierValidators(
+        country: CountryCode,
+        kind: IdentifierKind,
+    ): List<IdentifierValidator> =
+        byCountry[country]
+            ?.last()
+            ?.identifierValidators()
+            .orEmpty()
+            .filter { it.kind == kind }
+
     /** Builds registries. */
     companion object {
         private val ADAPTER_ID = Regex("[a-z][a-z0-9_-]*")

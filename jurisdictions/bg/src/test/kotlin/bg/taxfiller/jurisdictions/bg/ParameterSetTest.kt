@@ -39,6 +39,15 @@ class ParameterSetTest {
     }
 
     @Test
+    fun `the numbers of the draft for 2027 are read the same way (TX26)`() {
+        val next = ParameterSet.parse(requireNotNull(TestPack(2027).read(ParameterSet.FILE)))
+        next.currency shouldBe "EUR"
+        next.taxYear shouldBe 2027
+        next.parameters.all { it.article.isNotBlank() } shouldBe true
+        next.get("relief.children.one").value shouldBe BigDecimal("5000.00")
+    }
+
+    @Test
     fun `amounts converted from BGN, the discount and the relief order are provisional`() {
         val provisional =
             listOf(

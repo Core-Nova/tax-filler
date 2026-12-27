@@ -167,10 +167,9 @@ class PayrollService(
         key: JurisdictionKey,
         pack: PayrollPack,
     ): PayrollIdentifiers {
-        val supported = registry.supports(key)
-        val people = if (supported) registry.identifierValidators(key, IdentifierKind.PERSONAL_ID) else emptyList()
+        val people = registry.identifierValidators(key.country, IdentifierKind.PERSONAL_ID)
         val home = people.filter { it.scheme == pack.declarations.personScheme }
-        val companies = if (supported) registry.identifierValidators(key, IdentifierKind.COMPANY_ID) else emptyList()
+        val companies = registry.identifierValidators(key.country, IdentifierKind.COMPANY_ID)
         return object : PayrollIdentifiers {
             override fun homePerson(number: String): Boolean = home.any { it.check(number) is IdentifierCheck.Valid }
 

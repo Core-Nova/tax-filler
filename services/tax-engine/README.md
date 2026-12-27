@@ -80,6 +80,12 @@ the files and entries that change. The files beside `overlay/` are its **flat bu
 - The test pack XT/2027 (`src/test/resources/rulepacks/XT/2027`, tests only) extends XT/2026 and proves it:
   `FlatBundleTest`, `scripts/packflatten.test.mjs`.
 
+**A year that has only its months (TX26).** BG/2027 is a draft with `scope: monthly` in `pack.yaml`: deadlines, holidays, VAT and
+payroll of 2027, without the annual return. The year stays closed for people (409 `jurisdiction_not_open`, not in
+`GET /v1/jurisdictions`), while `/v1/BG/2027/deadlines`, `/vat/...` and `/payroll/...` answer. What is known, what is not and how it
+becomes a full pack: [adding a tax year](../../docs/engineering/adding-a-tax-year.md#the-months-before-the-return-tx26) and the
+pack's `CHANGELOG.md`.
+
 **Carry-over (`carryover.yaml`).** Which answers of the year before may prefill this year's: `from: <country>/<year - 1>`
 and `answers: { <last year's key>: <this year's key> | null | { to: <key>, transform: copy } }` (copy under the same key,
 a rename, or written down as not carried; a key not listed is not carried; `copy` is the only transform). Checked at

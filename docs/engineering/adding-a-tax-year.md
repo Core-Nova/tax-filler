@@ -24,6 +24,20 @@ A year usually starts from the one before. Two ways:
   the year: BG is BGN up to 2025 and EUR from 2026), the deadline, and update every number in `parameters.yaml` from
   the new law (keep `provisional: true` until verified).
 
+### The months before the return (TX26)
+
+VAT, payroll and most deadlines of a year are needed from its first January, a year before its return is filed and long
+before the forms are published. So a year may start as a **monthly pack**: a copy (not an overlay: an overlay would
+silently take last year's amounts) with `scope: monthly` in `pack.yaml` and only `deadlines.yaml`, `holidays.yaml`, `vat*.yaml`,
+`payroll*.yaml` and `obligations.yaml`; `parameters.yaml` may collect the published numbers of the return, which nothing reads.
+It has no `questions.yaml` and needs no adapter for the year. The registry holds it as a `draft` that nobody can open, the year
+is not listed for people, and only `/deadlines`, `/vat/...` and `/payroll/...` answer. BG/2027 is the example. Leave out a value
+you cannot confirm unless the law makes last year's continue, and say in `notChecked` or `verify` what is not computed.
+
+When the return is written, add the missing files, remove `scope`, raise the version (`<year>.1.0`) and go on with step 3.
+**Mind the seed status:** the new version is no longer a monthly draft, so it is registered with `ENGINE_SEED_STATUS`, `open`
+by default. Set `draft` where it must wait for the admins.
+
 Add a `CHANGELOG.md` entry. Pack versions are never edited after release: a correction is a new version.
 
 ## 3. Adapter

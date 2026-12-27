@@ -1,0 +1,24 @@
+# Working calendar of 2027 (TX26): the days off besides Saturdays and Sundays. A working day is any other day.
+# `substitute`: the day off that КТ чл. 154, ал. 2 gives for a holiday on a weekend (not for Easter). Computed from the rules of
+# holidays.yaml; a test compares both files, and the working days per month equal the published calendar
+# (https://kik-info.com/spravochnik/calendar/2027/). No day declared by the Council of Ministers for 2027 was found on
+# 27 December 2026. 1 November is a day off for schools only and is not here.
+schemaVersion: 1
+legalRef: КТ чл. 154
+daysOff:
+  - { date: '2027-01-01', name: { bg: 'Нова година', en: 'New Year' } }
+  - { date: '2027-03-03', name: { bg: 'Ден на Освобождението', en: 'Liberation Day' } }
+  - { date: '2027-04-30', name: { bg: 'Велики петък', en: 'Good Friday' } }
+  - { date: '2027-05-01', name: { bg: 'Ден на труда и Велика събота', en: 'Labour Day and Holy Saturday' } }
+  - { date: '2027-05-02', name: { bg: 'Великден', en: 'Easter Sunday' } }
+  - { date: '2027-05-03', name: { bg: 'Великден, понеделник', en: 'Easter Monday' } }
+  - { date: '2027-05-04', name: { bg: 'Почивен ден за 1 май', en: 'Day off for 1 May' }, substitute: true }
+  - { date: '2027-05-06', name: { bg: 'Гергьовден', en: 'Saint George Day' } }
+  - { date: '2027-05-24', name: { bg: 'Ден на светите братя Кирил и Методий', en: 'Saints Cyril and Methodius Day' } }
+  - { date: '2027-09-06', name: { bg: 'Ден на Съединението', en: 'Unification Day' } }
+  - { date: '2027-09-22', name: { bg: 'Ден на Независимостта', en: 'Independence Day' } }
+  - { date: '2027-12-24', name: { bg: 'Бъдни вечер', en: 'Christmas Eve' } }
+  - { date: '2027-12-25', name: { bg: 'Рождество Христово', en: 'Christmas Day' } }
+  - { date: '2027-12-26', name: { bg: 'Рождество Христово, втори ден', en: 'Second day of Christmas' } }
+  - { date: '2027-12-27', name: { bg: 'Почивен ден за 25 декември', en: 'Day off for 25 December' }, substitute: true }
+  - { date: '2027-12-28', name: { bg: 'Почивен ден за 26 декември', en: 'Day off for 26 December' }, substitute: true }

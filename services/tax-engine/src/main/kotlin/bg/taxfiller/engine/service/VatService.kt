@@ -155,8 +155,9 @@ class VatService(
 
     /** The country's own schemes for a person or a company; a country without an adapter here has none to check with. */
     private fun identifiers(key: JurisdictionKey): HomeIdentifierCheck {
-        if (!registry.supports(key)) return HomeIdentifierCheck { true }
-        val schemes = listOf(IdentifierKind.COMPANY_ID, IdentifierKind.PERSONAL_ID).flatMap { registry.identifierValidators(key, it) }
+        val kinds = listOf(IdentifierKind.COMPANY_ID, IdentifierKind.PERSONAL_ID)
+        val schemes = kinds.flatMap { registry.identifierValidators(key.country, it) }
+        if (schemes.isEmpty()) return HomeIdentifierCheck { true }
         return HomeIdentifierCheck { number -> schemes.any { it.check(number) is IdentifierCheck.Valid } }
     }
 

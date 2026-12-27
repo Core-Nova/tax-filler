@@ -112,11 +112,20 @@ export function topScalar(text, name) {
   return match ? match[1].trim() : undefined;
 }
 
-/** The `version:` of the questions.yaml in a folder. */
+/**
+ * True for a pack with only the rules of a month (TX26: `scope: monthly` in pack.yaml): deadlines, VAT and payroll of a
+ * year whose return is not written yet, so it has no questions.yaml and its header is the only place with the version.
+ */
+export function isMonthlyDir(dir) {
+  const file = join(dir, HEADER_FILE);
+  return existsSync(file) && topScalar(readFileSync(file, 'utf8'), 'scope') === 'monthly';
+}
+
+/** The `version:` of the questions.yaml in a folder; of the pack.yaml of a monthly pack (TX26). */
 export function versionOfDir(dir) {
-  const version = topScalar(readFileSync(join(dir, 'questions.yaml'), 'utf8'), 'version');
-  if (!version || !/^[0-9A-Za-z.-]+$/.test(version))
-    throw new Error(`no version in ${join(dir, 'questions.yaml')}`);
+  const file = join(dir, isMonthlyDir(dir) ? HEADER_FILE : 'questions.yaml');
+  const version = topScalar(readFileSync(file, 'utf8'), 'version');
+  if (!version || !/^[0-9A-Za-z.-]+$/.test(version)) throw new Error(`no version in ${file}`);
   return version;
 }
 
@@ -433,7 +442,8 @@ const HEADER_FIELDS = [
 
 /**
  * The header (`pack.yaml`, CY02) exists, has every field, and agrees with its folder and with questions.yaml (the
- * same check tax-engine makes at start, `PackHeader.requireMatches`; field formats are checked there).
+ * same check tax-engine makes at start, `PackHeader.requireMatches`; field formats are checked there). A monthly pack
+ * (TX26) must not have a questions.yaml.
  */
 export function headerProblems(root, key) {
   const dir = packDir(root, key);
@@ -441,7 +451,10 @@ export function headerProblems(root, key) {
   const file = join(dir, HEADER_FILE);
   if (!existsSync(file)) return [`${label}: ${HEADER_FILE} is missing`];
   const header = readFileSync(file, 'utf8');
-  const questions = readFileSync(join(dir, 'questions.yaml'), 'utf8');
+  const monthly = isMonthlyDir(dir);
+  if (monthly && existsSync(join(dir, 'questions.yaml')))
+    return [`${label}: ${HEADER_FILE} says scope monthly but the pack has a questions.yaml`];
+  const questions = monthly ? header : readFileSync(join(dir, 'questions.yaml'), 'utf8');
   const problems = HEADER_FIELDS.filter((name) => !new RegExp(`^${name}:`, 'm').test(header)).map(
     (name) => `${label}: ${HEADER_FILE} has no ${name}`,
   );

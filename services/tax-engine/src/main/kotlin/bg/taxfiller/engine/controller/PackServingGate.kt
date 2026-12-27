@@ -13,7 +13,9 @@ import org.springframework.web.servlet.HandlerMapping
  * tax year (`/v1/{country}/{year}/...` and the deprecated `/v1/{year}/...`, which means BG) answers 409
  * `jurisdiction_not_open` for a draft, retired or not yet open pack. Closed packs are still served: existing cases of a
  * closed year are recomputed and reprinted (only new cases are refused, by filing-service with the registry). The
- * deadline calendar (`.../deadlines` and the event terms under it) is calendar data for firms and is not gated. An unknown country stays 404
+ * deadline calendar (`.../deadlines` and the event terms under it) is calendar data for firms and is not gated. The VAT
+ * and payroll of a month (`.../vat/...`, `.../payroll/...`) are also served by a draft that has only the rules of a month
+ * (TX26): January is worked on long before the annual return of its year exists. An unknown country stays 404
  * `jurisdiction_not_supported` and a year without a pack keeps the endpoint's own 404.
  */
 class PackServingGate(
@@ -30,11 +32,14 @@ class PackServingGate(
         val year = variables?.get("year")?.toIntOrNull() ?: return true
         if (request.requestURI.endsWith(DEADLINES) || request.requestURI.contains("$DEADLINES/")) return true
         val key = packs.key(variables["country"] ?: PackPaths.DEFAULT_COUNTRY, year)
-        if (packs.has(key)) jurisdictions.requireServed(key)
+        if (packs.has(key)) {
+            if (MONTHLY.any { request.requestURI.contains(it) }) jurisdictions.requireMonthServed(key) else jurisdictions.requireServed(key)
+        }
         return true
     }
 
     private companion object {
         const val DEADLINES = "/deadlines"
+        val MONTHLY = listOf("/vat/", "/payroll/")
     }
 }

@@ -463,3 +463,30 @@ test('the repository: every pack text is in its pack languages (CY19)', () => {
   );
   assert.deepEqual(problems, []);
 });
+
+test('a pack with only the rules of a month (TX26) has no questions.yaml and takes its version from the header', () => {
+  const { root, dir, done } = fixture();
+  try {
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1', { scope: 'monthly' }));
+    assert.deepEqual(verify(root), [
+      'XT/2031: pack.yaml says scope monthly but the pack has a questions.yaml',
+    ]);
+    rmSync(join(dir, 'questions.yaml'));
+    assert.deepEqual(verify(root), []);
+    assert.equal(release(root, KEY).version, '2031.0.1');
+    writeFileSync(join(dir, 'parameters.yaml'), 'rate: 0.2\n');
+    assert.match(verify(root).join('\n'), /differs from the released 2031\.0\.1/);
+    writeFileSync(join(dir, 'pack.yaml'), header('2031.0.1'));
+    assert.throws(() => verify(root), /questions\.yaml/);
+  } finally {
+    done();
+  }
+});
+
+test('the repository: BG/2027 is a monthly draft without an annual return (TX26)', () => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const names = packFileNames(packDir(repo, packKey('BG', 2027)));
+  assert.ok(names.includes('deadlines.yaml') && names.includes('payroll.yaml'));
+  for (const name of ['questions.yaml', 'documents.yaml', 'form.yaml', 'messages.yaml'])
+    assert.ok(!names.includes(name), name);
+});

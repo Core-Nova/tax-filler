@@ -168,6 +168,12 @@ work), `controller/PackServingGate`, `controller/JurisdictionController`, `contr
 - **Registration at start.** Every image pack an adapter serves is registered when its version is not registered yet,
   with `ENGINE_SEED_STATUS` (default `open`), so an empty registry serves exactly what the image holds. A registered
   version keeps the status admins gave it (a retired version stays retired after a restart).
+- **Monthly packs (TX26, BG/2027).** `scope: monthly` in `pack.yaml` (`PackScope`, `RulePacks.monthlyOnly`): only the rules of
+  the months of a year whose return is not written: deadlines, holidays, VAT, payroll. No `questions.yaml`, documents, form, texts
+  or adapter for the year. Always registered as `draft` whatever the seed status, only `retired` can be asked for (`open` is 409
+  `pack_status_transition_invalid`), never listed. `/vat/...` and `/payroll/...` answer like `/deadlines`; every other path is
+  409 `jurisdiction_not_open`. Numbers of people and companies are checked with the country's newest adapter
+  (`JurisdictionRegistry.identifierValidators(country, kind)`). How to write one: docs/engineering/adding-a-tax-year.md.
 - **Serving.** Every path that names a year (`/v1/{country}/{year}/...` and the deprecated `/v1/{year}/...`) is
   served only while the image's version of that year is `open` or `closed` (and an open one has reached `opens_at`;
   past `closes_at` it counts as closed): otherwise 409 `jurisdiction_not_open`. Closed years stay served so existing
