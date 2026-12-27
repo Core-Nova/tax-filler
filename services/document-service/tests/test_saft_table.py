@@ -42,8 +42,26 @@ def test_every_shipped_table_parses_and_every_phase_names_a_source():
 
 def test_only_the_two_source_wave_is_unmarked_every_other_date_is_verify(table):
     marks = {p.key: p.verify for p in table.phases}
-    assert marks == {"wave_1": False, "final_vat_registered": True, "final_remaining": True}
+    assert marks == {
+        "wave_1": False, "wave_2": True, "wave_3": True, "wave_4": True,
+        "final_vat_registered": True,
+    }  # fmt: skip
     assert table.currency == "BGN"
+
+
+def test_the_stages_and_their_cut_off_dates_follow_the_act(table):
+    stages = [(p.first_period, p.cut_off) for p in table.phases]
+    assert stages == [
+        ("2026-01", "2023-12-31"), ("2027-01", "2024-12-31"), ("2028-01", "2025-12-31"),
+        ("2029-01", "2026-12-31"), ("2030-01", None),
+    ]  # fmt: skip
+
+
+def test_a_monthly_file_is_due_by_the_end_of_the_following_month(table):
+    assert table.due_date("2026-01") == date(2026, 2, 28)
+    assert table.due_date("2027-12") == date(2028, 1, 31)
+    assert table.due_date("2028-01") == date(2028, 2, 29)
+    assert parse("currency: BGN\nphases: []").due_date("2026-01") is None
 
 
 @pytest.mark.parametrize(
@@ -53,8 +71,15 @@ def test_only_the_two_source_wave_is_unmarked_every_other_date_is_verify(table):
          PHASE_FOUND, "wave_1"),
         (EntityFacts("large", None, {"taxesAndContributions": Decimal("3500001")}),
          PHASE_FOUND, "wave_1"),
+        (EntityFacts("medium", None, {"netSalesRevenue": Decimal("300000000.01")}),
+         PHASE_FOUND, "wave_2"),
+        (EntityFacts("small", None, {"taxesAndContributions": Decimal("1500000.01"),
+                                     "netSalesRevenue": Decimal("15000000")}),
+         PHASE_FOUND, "wave_3"),
+        (EntityFacts("small", None, {"taxesAndContributions": Decimal("1500000"),
+                                     "netSalesRevenue": Decimal("15000000")}),
+         PHASE_FOUND, "wave_4"),
         (EntityFacts("micro", True), PHASE_FOUND, "final_vat_registered"),
-        (EntityFacts("micro", False), PHASE_FOUND, "final_remaining"),
     ],
 )  # fmt: skip
 def test_a_phase_is_found_from_the_facts(table, facts, status, key):
@@ -67,7 +92,7 @@ def test_a_phase_is_found_from_the_facts(table, facts, status, key):
 def test_the_threshold_is_strictly_above(table):
     at = {"netSalesRevenue": Decimal("300000000"), "taxesAndContributions": Decimal("3500000")}
     result = assess(table, EntityFacts("large", None, at))
-    assert result["status"] == UNDETERMINED
+    assert result["phase"]["key"] == "wave_3"  # not above the first two stages' lines
 
 
 def test_missing_facts_are_named_and_never_guessed(table):
@@ -83,14 +108,24 @@ def test_missing_facts_are_named_and_never_guessed(table):
 
 
 @pytest.mark.parametrize("size", ["small", "medium"])
-def test_middle_waves_are_not_encoded_the_candidates_are_shown(table, size):
+def test_a_middle_stage_needs_the_figures(table, size):
     result = assess(table, EntityFacts(size, True))
+    assert result["status"] == FACTS_MISSING
+    assert result["missing"] == ["netSalesRevenue", "taxesAndContributions"]
+    assert result["couldBe"]["key"] == "wave_2"
+
+
+def test_a_micro_enterprise_without_vat_gets_no_phase(table):
+    """The act leaves it out: no obligation is shown, only the last stage with its exception."""
+    result = assess(table, EntityFacts("micro", False))
     assert result["status"] == UNDETERMINED
     assert "phase" not in result
     assert result["noLaterThan"] == "2030-01"
     assert result["verify"] is True
-    assert {c["firstPeriod"] for c in result["candidates"]} == {"2028-01", "2029-01"}
-    assert all(c["verify"] and c["source"].startswith("https://") for c in result["candidates"])
+    (rest,) = result["candidates"]
+    assert "без регистрация по ЗДДС" in rest["says"]["bg"]
+    assert rest["verify"]
+    assert rest["source"].startswith("https://")
 
 
 def test_the_edition_is_the_latest_year_not_after_the_date():
@@ -110,6 +145,8 @@ BAD_TABLES = [
     " anyOf: [{fact: profit, above: '1'}]}]",
     HEAD + "firstPeriod: '2026-01', sizeClasses: [large], sources: [x],"
     " anyOf: [{fact: netSalesRevenue, above: '-1'}]}]",
+    "currency: BGN\nmonthlyDue: {monthsAfterPeriod: 0}\nphases: []",
+    "currency: BGN\nmonthlyDue: soon\nphases: []",
 ]
 
 

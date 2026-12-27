@@ -18,6 +18,7 @@ from docscan.pipeline import barcodes
 from docscan.pipeline import engine as pipeline
 from docscan_bg.adapter import BulgarianScannerAdapter
 from docscan_bg.fiscal import parse_fiscal_receipt
+from docscan_bg.samples import make_document, render_image
 
 RECEIPT = "DT123456*0001234*2026-03-14*10:25:30*24.50"
 OTHER = "synthetic-payload-0001"
@@ -239,6 +240,21 @@ def test_a_photo_with_a_receipt_qr_code_gives_barcode_fields():
     assert RECEIPT not in json.dumps(out)  # a known payload is not kept raw
 
 
+@pytest.mark.parametrize(("coded", "status"), [("same", "passed"), ("99999.99", "failed")])
+def test_the_qr_code_of_a_receipt_is_compared_with_the_print(coded, status):
+    doc = make_document("fiscal_receipt", "strip", 3, 0)
+    page = render_image(doc.pdf)
+    amount = doc.expected["amount"] if coded == "same" else coded
+    code = qr_gray(f"DT123456*0001234*2026-03-14*10:25:30*{amount}", 5)
+    below = np.full((code.shape[0] + 40, page.shape[1]), 255, np.uint8)
+    below[20 : 20 + code.shape[0], 40 : 40 + code.shape[1]] = code
+    result = scan_on(png(np.vstack([page, below])))
+    assert result.doc_type == "fiscal_receipt"
+    field = result.fields["barcode.fiscal_receipt.amount"]
+    assert field.checks == [{"name": "printed_value", "status": status}]
+    assert field.value == amount
+
+
 def test_an_unknown_payload_is_kept_raw_in_the_result_only(caplog):
     result = scan_on(png(on_page(qr_gray(OTHER))))
     assert not any(k.startswith("barcode.") for k in result.fields)
@@ -284,9 +300,9 @@ def test_the_flag_is_off_by_default():
 
 
 def test_the_scan_child_passes_the_option_only_when_it_is_on():
-    from docscan.pipeline.sandbox_child import _answer
+    from docscan.pipeline.sandbox_child import _answer, _options
 
     SEEN.clear()
-    assert _answer(fake_scan, b"", "", 2025, False) == ("ok", "scanned")
-    assert _answer(fake_scan, b"", "", None, True) == ("ok", "scanned")
+    assert _answer(fake_scan, b"", "", _options(2025, False)) == ("ok", "scanned")
+    assert _answer(fake_scan, b"", "", _options(None, True)) == ("ok", "scanned")
     assert SEEN == [{"tax_year": 2025}, {"barcodes_enabled": True}]

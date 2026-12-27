@@ -55,12 +55,16 @@ class XtScannerAdapter:
     identifiers = MappingProxyType({"xtin": IdentifierRule(_SIX_DIGITS, (6,), is_valid_xtin)})
     date_pattern = _DATE_RE
     iban_fold_variants = (("raw", None),)
+    health_cues = ("MEDICAL REPORT",)
 
     def fold_text(self, value: str) -> str:
         return value
 
     def is_known_letter(self, ch: str) -> bool:
         return ch.isascii() or "À" <= ch <= "ɏ"
+
+    def tidy_text(self, value: str) -> str:
+        return value
 
     def parse_date(self, value: str) -> tuple[str | None, bool]:
         return _parse_date(value)

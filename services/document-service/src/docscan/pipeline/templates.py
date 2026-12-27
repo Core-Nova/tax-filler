@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import yaml
@@ -13,17 +15,23 @@ import yaml
 from docscan.pipeline.adapters import current_adapter
 from docscan.pipeline.expr import Expr, ExprError, parse_expr
 
-REGIONS = ("right_of", "below", "same_line", "table_cell", "grid")
+REGIONS = ("right_of", "below", "above", "same_line", "table_cell", "grid")
 # Country-neutral field types; identifier types (BG: egn, personal_id, eik) come from the adapter.
 CORE_TYPES = ("text", "money", "iban", "year", "date", "checkbox")
-NUMERIC_TYPES = ("money", "year")
+# Usable in a check: amounts and years as they are, a date as its day number (two dates subtract to
+# days) and a text field read as digits only (``ocr.whitelist`` of the ten digits), a count.
+NUMERIC_TYPES = ("money", "year", "date")
+DIGITS = "0123456789"
 ZONES = ("top", "middle", "bottom")
 ON_FAIL = ("flag", "reject")
+# What of the page's recognised text is kept beside the images (readtext.py): every line, or only
+# the words of the fields read, for a paper that also says what nobody may keep (a diagnosis).
+TEXT_FULL, TEXT_FIELDS_ONLY = "full", "fields_only"
 ANY_YEAR = "any"  # validYears of a layout that serves every tax year (not a dated tax form)
 
 _TOP_KEYS = {
     "doc_type", "layout", "version", "locale", "languages", "validYears", "classify", "fields",
-    "checks", "maps_to",
+    "checks", "maps_to", "recognised_text",
 }  # fmt: skip
 _CLASSIFY_KEYS = {
     "threshold", "margin", "form_number", "title_phrases", "negative_phrases", "anchors",
@@ -31,10 +39,19 @@ _CLASSIFY_KEYS = {
 }  # fmt: skip
 _FIELD_KEYS = {
     "anchor", "region", "pattern", "type", "required", "ocr", "occurrence", "max_gap", "row",
-    "column",
+    "column", "until",
 }  # fmt: skip
-_CHECK_KEYS = {"name", "expr", "tolerance", "on_fail", "when"}
+_CHECK_KEYS = {"name", "expr", "any_of", "tolerance", "on_fail", "when"}
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+# ``{vat_standard}`` in a check: a number of the pack's templates/constants.yaml
+_CONSTANT_RE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
+# ``{vat_standard%}`` in a printed label: the same number as papers print it, "20%"
+_PERCENT_RE = re.compile(r"\{([a-z][a-z0-9_]*)%\}")
+CONSTANTS_FILE = "constants.yaml"
+_CONSTANT_KEYS = {"key", "value", "unit", "article", "verify"}
+_DECIMAL_RE = re.compile(r"^\d+(?:\.\d+)?$")
+type Constants = Mapping[str, Decimal]
+NO_CONSTANTS: Constants = MappingProxyType({})
 
 
 class TemplateError(ValueError):
@@ -50,6 +67,9 @@ class TemplateError(ValueError):
 class OcrHints:
     psm: int = 7
     whitelist: str | None = None
+    # (misread, meant) pairs of equal length at the start of a word, for a text field whose
+    # pattern does not match as read: "ВС" for the BG of a VAT number, "ВСМ" for BGN
+    confusions: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,6 +105,9 @@ class FieldSpec:
     # the words whose centre is within max_gap of the header's centre; the first header above
     # the row in reading order is used.
     column: tuple[str, ...] = ()
+    # region below or table_cell: a line with one of these phrases ends the table, so the totals
+    # under a short table are not read as its next rows
+    until: tuple[str, ...] = ()
 
     @property
     def regex(self) -> re.Pattern[str] | None:
@@ -94,10 +117,16 @@ class FieldSpec:
 @dataclass(frozen=True)
 class CheckSpec:
     name: str
-    expr: Expr
+    # One comparison, or several under ``any_of``: the check passes when one of them holds; those
+    # whose fields have no value are left out.
+    exprs: tuple[Expr, ...]
     tolerance: Decimal
     on_fail: str
     when: str | None = None  # a checkbox field: the check runs only when it is ticked
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(n for e in self.exprs for n in e.names))
 
 
 @dataclass(frozen=True)
@@ -114,6 +143,7 @@ class Template:
     source: str = ""
     # Tax years the layout serves (``validYears``, CY13); empty: the year of the pack it is in.
     valid_years: tuple[int, ...] = ()
+    recognised_text: str = TEXT_FULL
     any_year: bool = False  # ``validYears: any``: a layout that does not change with the tax year
     pack_year: int = (
         0  # the year of the pack it was loaded from (pipeline.packs); 0 when not from a pack
@@ -130,7 +160,8 @@ def load_templates(directory: Path | str) -> list[Template]:
     The templates of a country and year: ``docscan.pipeline.packs.templates_for``."""
     root = Path(directory)
     found = sorted(p for p in root.glob("*/*.yaml") if not p.name.endswith(".example.yaml"))
-    templates = [load_template(p) for p in found]
+    constants = load_constants(root / CONSTANTS_FILE)
+    templates = [load_template(p, constants) for p in found]
     seen: dict[tuple[str, str], str] = {}
     for t in templates:
         key = (t.doc_type, t.layout)
@@ -140,20 +171,58 @@ def load_templates(directory: Path | str) -> list[Template]:
     return templates
 
 
-def load_template(path: Path | str) -> Template:
+def load_template(path: Path | str, constants: Constants = NO_CONSTANTS) -> Template:
     p = Path(path)
+    return parse_template(_read_yaml(p), source=str(p), constants=constants)
+
+
+def _read_yaml(p: Path) -> Any:
     try:
-        data = yaml.safe_load(p.read_text(encoding="utf-8"))
+        return yaml.safe_load(p.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         raise TemplateError(str(p), [f"not valid YAML: {exc}"]) from exc
-    return parse_template(data, source=str(p))
 
 
-def parse_template(data: Any, source: str = "<memory>") -> Template:
+def load_constants(path: Path) -> Constants:
+    """The numbers of a pack that its templates' checks use (tax rates), by key. Values are quoted
+    decimals: a YAML float would already have lost digits."""
+    if not path.is_file():
+        return NO_CONSTANTS
+    data = _read_yaml(path)
+    rows = data.get("constants") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise TemplateError(str(path), ["constants: must be a list"])
+    problems: list[str] = []
+    out: dict[str, Decimal] = {}
+    for i, row in enumerate(rows):
+        _parse_constant(row, f"constants[{i}]", out, problems)
+    if problems:
+        raise TemplateError(str(path), problems)
+    return MappingProxyType(out)
+
+
+def _parse_constant(row: Any, where: str, out: dict[str, Decimal], problems: list[str]) -> None:
+    if not isinstance(row, dict):
+        problems.append(f"{where}: must be a mapping")
+        return
+    _unknown(row, _CONSTANT_KEYS, f"{where}.", problems)
+    key = _str(row, "key", f"{where}.", problems, pattern=_KEY_RE)
+    value = _str(row, "value", f"{where}.", problems, pattern=_DECIMAL_RE)
+    _str(row, "article", f"{where}.", problems)
+    if key in out:
+        problems.append(f"{where}.key: duplicate {key!r}")
+    if _DECIMAL_RE.match(value):
+        out[key] = Decimal(value)
+
+
+def parse_template(
+    data: Any, source: str = "<memory>", constants: Constants = NO_CONSTANTS
+) -> Template:
     problems: list[str] = []
     if not isinstance(data, dict):
         raise TemplateError(source, ["top level must be a mapping"])
     _unknown(data, _TOP_KEYS, "", problems)
+    data = _with_percents(data, constants, problems)
 
     doc_type = _str(data, "doc_type", "", problems, pattern=_KEY_RE)
     layout = _str(data, "layout", "", problems, pattern=_KEY_RE)
@@ -172,12 +241,16 @@ def parse_template(data: Any, source: str = "<memory>") -> Template:
 
     classify = _parse_classify(data.get("classify"), problems)
     fields = _parse_fields(data.get("fields"), problems)
-    checks = _parse_checks(data.get("checks", []), fields, problems)
+    checks = _parse_checks(data.get("checks", []), fields, constants, problems)
 
     maps_to = data.get("maps_to", {})
     if not isinstance(maps_to, dict):
         problems.append("maps_to: must be a mapping")
         maps_to = {}
+
+    recognised_text = data.get("recognised_text", TEXT_FULL)
+    if recognised_text not in (TEXT_FULL, TEXT_FIELDS_ONLY):
+        problems.append(f"recognised_text: must be {TEXT_FULL} or {TEXT_FIELDS_ONLY}")
 
     if problems:
         raise TemplateError(source, problems)
@@ -195,7 +268,30 @@ def parse_template(data: Any, source: str = "<memory>") -> Template:
         source=source,
         valid_years=valid_years,
         any_year=any_year,
+        recognised_text=recognised_text,
     )
+
+
+def _with_percents(node: Any, constants: Constants, problems: list[str]) -> Any:
+    """The template with every ``{key%}`` in its texts replaced by the pack's rate in percent."""
+    if isinstance(node, dict):
+        return {k: _with_percents(v, constants, problems) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_with_percents(v, constants, problems) for v in node]
+    if not isinstance(node, str) or "%}" not in node:
+        return node
+    problems.extend(
+        f"{node!r}: unknown constant {key!r} (see {CONSTANTS_FILE})"
+        for key in _PERCENT_RE.findall(node)
+        if key not in constants
+    )
+    return _PERCENT_RE.sub(lambda m: _percent(constants.get(m.group(1), Decimal(1))), node)
+
+
+def _percent(share: Decimal) -> str:
+    """0.20 as "20%", 0.025 as "2.5%"."""
+    text = f"{share * 100:f}"
+    return (text.rstrip("0").rstrip(".") if "." in text else text) + "%"
 
 
 def _valid_years(v: Any, problems: list[str]) -> tuple[int, ...]:
@@ -373,6 +469,7 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
         max_gap = _number(max_gap, f"{where}.max_gap", 0.0, 1.0, problems)
         row = _positive_int(spec, "row", where, problems)
         column = _parse_column(spec.get("column"), region, where, problems)
+        until = _parse_until(spec.get("until"), region, where, problems)
         out[key] = FieldSpec(
             key=key,
             anchors=tuple(anchors),
@@ -385,8 +482,22 @@ def _parse_fields(f: Any, problems: list[str]) -> dict[str, FieldSpec]:
             max_gap=max_gap,
             row=row,
             column=column,
+            until=until,
         )
     return out
+
+
+def _parse_until(u: Any, region: str, where: str, problems: list[str]) -> tuple[str, ...]:
+    if u is None:
+        return ()
+    if region not in ("below", "table_cell"):
+        problems.append(f"{where}.until: only a field with region below or table_cell has it")
+        return ()
+    phrases = [u] if isinstance(u, str) else u
+    if not isinstance(phrases, list) or not all(isinstance(p, str) and p.strip() for p in phrases):
+        problems.append(f"{where}.until: must be a string or a list of strings")
+        return ()
+    return tuple(phrases)
 
 
 def _parse_column(c: Any, region: str, where: str, problems: list[str]) -> tuple[str, ...]:
@@ -412,8 +523,8 @@ def _parse_column(c: Any, region: str, where: str, problems: list[str]) -> tuple
 def _parse_ocr(o: Any, where: str, problems: list[str]) -> OcrHints | None:
     if o is None:
         return None
-    if not isinstance(o, dict) or set(o) - {"psm", "whitelist"}:
-        problems.append(f"{where}.ocr: must be a mapping with optional 'psm' and 'whitelist'")
+    if not isinstance(o, dict) or set(o) - {"psm", "whitelist", "confusions"}:
+        problems.append(f"{where}.ocr: a mapping of optional psm, whitelist and confusions")
         return None
     psm = o.get("psm", 7)
     if isinstance(psm, bool) or not isinstance(psm, int) or not 0 <= psm <= 13:
@@ -423,7 +534,16 @@ def _parse_ocr(o: Any, where: str, problems: list[str]) -> OcrHints | None:
     if wl is not None and not isinstance(wl, str):
         problems.append(f"{where}.ocr.whitelist: must be a string")
         wl = None
-    return OcrHints(psm=psm, whitelist=wl)
+    return OcrHints(psm, wl, _parse_confusions(o.get("confusions", {}), where, problems))
+
+
+def _parse_confusions(c: Any, where: str, problems: list[str]) -> tuple[tuple[str, str], ...]:
+    if isinstance(c, dict) and all(
+        isinstance(k, str) and isinstance(v, str) and k and len(k) == len(v) for k, v in c.items()
+    ):
+        return tuple(c.items())
+    problems.append(f"{where}.ocr.confusions: a mapping of misread to meant, of equal length")
+    return ()
 
 
 def _tolerance(chk: dict[str, Any]) -> Decimal:
@@ -451,14 +571,52 @@ def _check_expr_fields(
     for n in expr.names:
         if n not in fields:
             problems.append(f"{where}.expr: unknown field {n!r}")
-        elif fields[n].type not in NUMERIC_TYPES:
+        elif not _is_numeric(fields[n]):
             problems.append(
                 f"{where}.expr: field {n!r} has type {fields[n].type}; only "
-                f"{', '.join(NUMERIC_TYPES)} can be used in arithmetic"
+                f"{', '.join(NUMERIC_TYPES)} and digits-only text can be used in arithmetic"
             )
 
 
-def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> list[CheckSpec]:
+def _is_numeric(spec: FieldSpec) -> bool:
+    digits = spec.type == "text" and spec.ocr is not None and spec.ocr.whitelist == DIGITS
+    return digits or spec.type in NUMERIC_TYPES
+
+
+def _with_constants(source: str, constants: Constants, where: str, problems: list[str]) -> str:
+    """``source`` with every ``{key}`` replaced by the pack's number."""
+    problems.extend(
+        f"{where}.expr: unknown constant {key!r} (see {CONSTANTS_FILE})"
+        for key in sorted(set(_CONSTANT_RE.findall(source)) - set(constants))
+    )
+    return _CONSTANT_RE.sub(lambda m: f"{constants.get(m.group(1), Decimal(1)):f}", source)
+
+
+def _check_exprs(
+    chk: dict[str, Any], constants: Constants, where: str, problems: list[str]
+) -> tuple[Expr, ...]:
+    """The comparisons of a check: ``expr``, or the list ``any_of``; empty when one is wrong."""
+    sources = chk.get("any_of")
+    if sources is None:
+        sources = [chk.get("expr")]
+    elif "expr" in chk or not isinstance(sources, list) or len(sources) < 2:
+        problems.append(f"{where}.any_of: a list of two or more comparisons, instead of expr")
+        return ()
+    out: list[Expr] = []
+    for source in sources:
+        try:
+            # not a string: parsed as the empty expression, which is refused the same way
+            text = source if isinstance(source, str) else ""
+            out.append(parse_expr(_with_constants(text, constants, where, problems)))
+        except ExprError as exc:
+            problems.append(f"{where}.expr: {exc}")
+            return ()
+    return tuple(out)
+
+
+def _parse_checks(
+    c: Any, fields: dict[str, FieldSpec], constants: Constants, problems: list[str]
+) -> list[CheckSpec]:
     if not isinstance(c, list):
         problems.append("checks: must be a list")
         return []
@@ -471,14 +629,11 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
             continue
         _unknown(chk, _CHECK_KEYS, f"{where}.", problems)
         name = _check_name(chk, where, names, problems)
-        try:
-            source = chk.get("expr")
-            # not a string: parsed as the empty expression, which is refused the same way
-            expr = parse_expr(source if isinstance(source, str) else "")
-        except ExprError as exc:
-            problems.append(f"{where}.expr: {exc}")
+        exprs = _check_exprs(chk, constants, where, problems)
+        if not exprs:
             continue
-        _check_expr_fields(expr, fields, where, problems)
+        for expr in exprs:
+            _check_expr_fields(expr, fields, where, problems)
         try:
             tol = _tolerance(chk)
         except InvalidOperation:
@@ -488,7 +643,7 @@ def _parse_checks(c: Any, fields: dict[str, FieldSpec], problems: list[str]) -> 
         if on_fail not in ON_FAIL:
             problems.append(f"{where}.on_fail: {on_fail!r} not one of {', '.join(ON_FAIL)}")
         when = _check_when(chk.get("when"), fields, where, problems)
-        out.append(CheckSpec(name, expr, tol, on_fail, when))
+        out.append(CheckSpec(name, exprs, tol, on_fail, when))
     return out
 
 

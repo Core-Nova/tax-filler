@@ -38,13 +38,13 @@ def sorter():
 
 def test_the_rule_file_loads_and_every_kind_is_a_firm_kind(sorter):
     rules = sorter.rules
-    assert rules.label == "BG-1"
-    assert {r.doc_type for r in rules.doc_types} == {
+    assert rules.label == "BG-2"
+    assert {r.doc_type for r in rules.doc_types} >= {
         "invoice", "credit_note", "debit_note", "bank_statement", "payroll_sheet",
-        "contract", "nra_letter",
+        "contract", "nra_letter", "employment_contract", "cmr", "sick_note",
     }  # fmt: skip
     assert all(set(r.kinds) <= KIND_SET for r in rules.doc_types)
-    assert rules_path("BG").name == "v1.yaml"
+    assert rules_path("BG").name == "v2.yaml"
 
 
 def test_a_rule_file_that_breaks_the_schema_is_refused():

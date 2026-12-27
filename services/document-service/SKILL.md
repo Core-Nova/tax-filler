@@ -90,8 +90,8 @@ filing-service / tax-engine mapping.
 
 Order: `api > events > services > repositories | clients > schemas | models`; a layer imports only the ones below it.
 Feature packages keep their own layering and contracts: `firm/` (controller > service > repository per feature),
-`authz/` (permission decisions; `catalogue.py` is generated), `bankstatement/`, `firmsort/`, `firmretention/`, `saft/`
-(pure, no layer). Logger names did not change with the move (`docscan.service`, `docscan.revoked`, ...).
+`authz/` (permission decisions; `catalogue.py` is generated), `bankstatement/`, `firmsort/`, `firmretention/`, `saft/`,
+`doctypes/` (pure, no layer). Logger names did not change with the move (`docscan.service`, `docscan.revoked`, ...).
 
 ## Pipeline
 
@@ -181,6 +181,13 @@ upload → validate → [has text layer?] ─yes→ words+boxes ─┐
 8. **Publish:** `document.extracted` with `doc_type`, `template_version`,
    `fields[{key, value, raw, confidence, page, bbox, checks[]}]`.
 
+**Which types a person's upload may become (TX06 to TX08), flag `documents.more_types`, off.** The packs have templates for
+43 types, but the worker offers only the first seven to a person's upload until the flag is on for the taxpayer
+(`events/scan_types.py` → `scan_upload(skip_types=...)`): the type read takes a document off the tile it was added to, and the
+app does not know the newer types yet. With the flag on, every scanned type counts except those the registry marks
+`special` (sick note, decision of a medical board, penalty act); these are never recognised in a person's upload. A skipped
+type ends `unknown`. The firm sorter does not use this flag, and the accuracy tool and the golden sets measure all types.
+
 ### Recognised text (K27, flag `documents.recognized_text`, default on)
 
 Every scan, also one that ends `unknown`, gives its text: `pipeline/readtext.py` turns the words into lines with boxes and
@@ -189,7 +196,12 @@ each with the words left of it or right above it as a label. A wide gap separate
 into an amount ("5 600,00" is 600.00). It never says what a value means; the person picks it in the app.
 
 The worker keeps it as the object part `text` (`text.json` beside the page images, sealed with the taxpayer's data key like
-them and deleted with them). It is never in the extraction row, an event or a log. `GET /v1/documents/{id}/text` serves it
+them and deleted with them). **Medical papers (TX07)**: a template with `recognised_text: fields_only` (sick note, decision of a
+medical board) keeps only the words its fields came from, and any other page that names itself a medical paper or prints the
+caption of a diagnosis (`health_cues` of the adapter) keeps no text at all. No field, sort rule or event names an illness;
+`tests/test_health_papers.py` proves it with a dummy diagnosis on PDFs, a clean image and a photo. What is left: the page image
+itself still shows it (who may open an image is the sensitivity rule of the design), and a page whose title and captions are
+all misread is not recognised as medical. The text is never in the extraction row, an event or a log. `GET /v1/documents/{id}/text` serves it
 under the same decision as the page images; 404 `text_not_found` when none is kept. Tests: `tests/test_readtext.py`,
 `tests/service/test_flow.py`.
 
@@ -210,6 +222,24 @@ Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepa
 - A check may carry `when: <checkbox field>`: it runs only when that box is ticked, otherwise it is `skipped`
   (the `sb_45_1` base check runs only on a main employer's certificate). Row values cut to whole units need a
   `tolerance: 1`.
+- **Rates and other numbers of the law** (TX06) are in the pack's `templates/constants.yaml`, not in a template: `{vat_standard}`
+  in a check is the number, `{vat_standard%}` in a label or phrase the printed form ("20%"). A name the file does not have
+  refuses the template.
+- `any_of: [<comparison>, <comparison>]` instead of `expr`: the check passes when one holds (the VAT of an invoice is one of
+  the rates of the base, or 0). Dates count as days and digit-only texts (`ocr.whitelist: "0123456789"`) as numbers, so
+  `days == period_to - period_from + 1` works.
+- Region `above` (`row`: how many lines over the label): the name in a letterhead that has no label of its own.
+- `until` (regions `below`, `table_cell`): a phrase that ends the table, so the totals under a short table are never read as its
+  next rows. Give it to every table with totals under it.
+- `ocr.confusions` (`{ "misread": meant }`, equal length, start of a word): tried only when the field's pattern does not match,
+  and the value then counts as repaired (never high confidence).
+- `recognised_text: fields_only`: see "Recognised text". Use it for every health paper.
+- A label that is, letter for letter, the label of another field of the template is not taken for a near one ("ЕИК на
+  наемодателя" is two letters from "ЕИК на наемателя").
+- Classification: up to three `negative_phrases` found take the whole penalty of 0.5. A template with no title phrase on the page
+  is scored on its anchors only when that could change the answer, so 47 templates cost about 45 ms a page (8 cost 14 ms; OCR
+  takes one to two seconds). Give a new template two title phrases, three anchors, `threshold: 0.7`, and as negatives the titles
+  of the types that share its words.
 - Region `grid` (a table of row labels × column headers, as on образец № 3): `anchor` is the row label, `column` the
   column header (a string or a list); the value is the words on the row label's line whose centre is within `max_gap`
   of the header's centre, the first header above the row in reading order being used. An empty cell is simply missing.
@@ -229,7 +259,8 @@ Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepa
   `documents.yaml` still has `scanned: false` for the type (typed, one item per row); the mapping of `row_<n>_*` to
   items is open. Test: `tests/test_nra_income_statement.py`.
 - Firm documents (AX11, what firms receive most): `invoice` (number, date, supplier and recipient name and EIK, supplier
-  VAT number, base, VAT, total; checks VAT = 20% of base `[verify]` other rates, total = base + VAT; one template for sales
+  VAT number, base, VAT, total; checks VAT = a rate of `constants.yaml` times the base, or 0, total = base + VAT; layouts
+  `mixed_rates` (a base and VAT per rate) and `no_vat` (the reason for not charging it must be printed); one template for sales
   and purchase invoices: the side is chosen when the file is sorted), `bank_statement` (holder, IBAN, period, opening,
   debit, credit, closing; check closing = opening + credit − debit; movements are not read) and `payroll` (employer,
   EIK, month, head count, gross, contributions, tax, net; check net = gross − contributions − tax). Each is one
@@ -237,11 +268,29 @@ Templates live in the rule packs, `services/tax-engine/src/main/resources/rulepa
   layout needs its own template and samples. Name labels are "Наименование на …" so they never fuzzy-match the
   "ЕИК на …" lines.
 
+- More firm and personal papers (TX06 to TX08; every layout is synthetic and `[verify]` against a real, consented document):
+  - trade: `credit_note`, `debit_note`, `utility_bill`, `vat_protocol`, `foreign_invoice` (english), `customs_import_declaration`,
+    `cmr`; till and cash desk: `fiscal_receipt` and `cash_register_daily_report` (80 mm strip), `cash_receipt_order`,
+    `cash_payment_order`; bank: `payment_order` (transfer, budget), `loan_schedule` and `lease_schedule` (twelve rows and the
+    totals), `mortgage_bank_certificate`; books: `trial_balance` (the totals row only);
+  - employment: `employment_contract`, `employment_amendment`, `termination_order`, `sick_note`, `telk_decision`;
+  - authorities: `nra_document_request`, `nra_mismatch_notice`, `declaration_receipt_protocol`, `nra_obligations_statement`,
+    `vat_registration_act`, `penalty_act`, `local_tax_notice`, `property_valuation_certificate`, `company_status_certificate`;
+  - other: `rental_contract`, `civil_contract`, `owner_decision`, `broker_dividend_report` (english, twelve rows),
+    `broker_statement` (annual_summary: the keys start with `total_`, because one `broker_statement` item of a return is one
+    trade), `foreign_wage_certificate` (german; read with the `bul+eng` data, so its anchors avoid umlauts).
+  - A receipt's QR code (K09) gives the same keys; the barcode field gets the check `printed_value`, passed or failed against
+    the print.
+
 Adding a layout:
 
-1. Collect ≥ 5 samples (synthetic or consented, anonymised).
-2. Write the YAML; run `make golden doc_type=... layout=...`.
-3. The pull request must not lower accuracy on any existing golden set.
+1. Collect ≥ 5 samples (synthetic or consented, anonymised). The synthetic page is a pair of functions (values, drawing) in the
+   module of its group under `src/docscan_bg/samples/`, registered in that module's `BUILDERS`; `LAYOUTS` and the golden sets
+   follow. A test fails when a template has no sample.
+2. Write the YAML; run the accuracy tool (README) over all layouts, old ones included.
+3. Add the narrow sort rule (`firmsort/rules/<CC>/v<N>.yaml`, a new version) and set `state: scanned` in the type registry;
+   `tests/test_firmsort_templates.py` and `tests/test_doctypes.py` fail until both agree.
+4. The pull request must not lower accuracy on any existing golden set.
 
 ## API
 
@@ -253,6 +302,7 @@ Adding a layout:
 - `GET /v1/documents/{id}/pages/{n}.png` → rendered page for the confirm screen
 - `GET /v1/documents/{id}/text` → the lines and values read, for any document type (K27)
 - `DELETE /v1/documents/{id}`
+- `GET /v1/document-types?group=&kind=` (TX05, flag `documents.type_registry`) → every document type of the country; next section.
 - `POST /v1/imports/broker-csv?caseId=&taxYear=` (K19, flag `documents.broker_csv`) → a trade list (`text/csv`, our own neutral
   layout) becomes one `broker_statement` document per row, no OCR; `GET /v1/imports/broker-csv/template` → the header-only
   template (no token). Section "Broker CSV" below.
@@ -295,6 +345,27 @@ there was no existing merge to copy; this is the rule that never turns off what 
 `tests/test_flag_refresh.py` (fake HTTP transport and clock). Where the snapshot is not configured, or admin-service has
 not answered yet, nothing else feeds the store, so the registry default (off) holds there. Sorting firm files by template rules is AF12 (below). The document store (restore, versions, views, retention, the bin
 purge) is AF11 ("Document store", below). E-mail attachments: see "E-mail attachments (AF14a)" below. Tests: `tests/service/test_firm_files.py`, `tests/test_flags.py`.
+
+## Document types (TX05, flag `documents.type_registry`)
+
+`src/docscan/doctypes/registry/<CC>/v<N>.yaml` lists every document type of the country, not per tax year (BG: the 212 types of
+[bg-document-catalogue](../../skills/tax-law/bg/document-catalogue/SKILL.md) that are not retired). The yearly documents of a
+person's return stay in the rule pack's `documents.yaml`. Per type: title and short help (bg, en), `group`, `use` (data or
+evidence), `sensitivity` (business, personal, third_party, special), `retention` (a class: years, basis, verify), `kinds` (the
+firm-file folders, the usual one first), `feeds` (service catalogue keys, form appendices), `state` and `verify`. `payroll_sheet`
+(sorter) is an alias of `payroll` (template).
+
+- `load_registry` runs in `build_components`: a wrong file (`RegistryError`, the entry is named) stops the service at start; a
+  country without a file has an empty registry and the route is 404.
+- `GET /v1/document-types` (`api/document_types.py`, `services/document_types.py`): anyone signed in (taxpayer, member, portal
+  contact), no permission and no decision record: it is reference text. Flag off: 404. Targeting key: the firm, else `sub`.
+- `state` is `scanned` exactly when a template of the packs reads the type, and the sorter's types have the same kinds as here
+  (`tests/test_doctypes.py`, which also compares types, marks, use and sensitivity with the skill). Adding a template or a sort
+  rule means changing `state` here.
+- Retention, all `[verify]`: employment papers take 50 years (insurance code) and the kind `payroll`, whose rule keeps 50, not
+  `contracts` (11). The registry informs; what holds a file is still the rule of its kind (`firmretention`), and `other` keeps
+  only 3 years, less than the 11 the registry gives most of the types filed there. A sick note's own period is 5 years, the kind
+  `payroll` holds it for 50.
 
 ## Record kinds (AF52)
 
@@ -513,13 +584,14 @@ A firm file that arrives without a kind is sorted by template rules: no LLM, no 
 Needs `firm.files`; targeting key is the firm. Off, a file without a kind waits in `to_sort` as before and the sort routes
 answer 404.
 
-- **Rules** (`src/docscan/firmsort/rules/<CC>/v<N>.yaml`, BG v1): per document type (invoice, credit note, debit note,
-  bank statement, payroll sheet, contract, NRA letter) keywords with weights (`any` phrases, `zone: top` for the title,
+- **Rules** (`src/docscan/firmsort/rules/<CC>/v<N>.yaml`, BG v2; the highest version runs): general rules (invoice, contract,
+  payroll sheet, NRA letter, bank statement) and since v2 one narrow rule per templated type (36 more: employment papers go to
+  `payroll`, not to `contracts`; on a tie a narrow rule wins over one marked `general`): keywords with weights (`any` phrases, `zone: top` for the title,
   `exact`), negatives (a proforma is not an invoice, a credit note is not an invoice), regex fields with checksum
   validation (ЕИК through the adapter's identifier rule with OCR-lookalike repair, IBAN mod 97) and `evidence` weights,
   bank layout cues (UniCredit Bulbank, ДСК, ОББ, Райфайзен, Пощенска; synthetic, `[verify]` against real statements).
   Text is lower-cased and folded with the adapter's `fold_text`, so Latin lookalikes in OCR output still match. Raise
-  `version` on every change: it is stored with each result (`BG-1`). `rules.py` refuses a file that breaks the schema, a
+  `version` on every change: it is stored with each result (`BG-2`). `rules.py` refuses a file that breaks the schema, a
   field filing does not need (`ALLOWED_FIELDS`: number, date, issuer and recipient ЕИК, amount, period, IBAN, balances) or
   a kind that is not a firm kind.
 - **Confidence** = (keyword weight + valid-field evidence + the firm's own keywords - negatives) / the type's target,
@@ -537,7 +609,7 @@ answer 404.
   (`{kind, learn?: {text, weight?}}`, `If-Match`) gives the kind to a file in `to_sort`, or corrects one the rules sorted, and
   keeps the decision as a labelled example (`sort_example`: ids and codes only); `learn` also stores a firm-level keyword
   (`sort_keyword`: 3 to 60 characters, at most 6 words, no run of 6 digits, 200 per firm) that every later arrival counts,
-  so a taught kind with no built-in rule (`filings`, `other`) can be given by the firm's phrase alone. Keywords:
+  so a kind in the rule file's `open_kinds` (`filings`, `other`) can be given by the firm's phrase alone. Keywords:
   `GET/POST /v1/files/sort-keywords`, `DELETE /v1/files/sort-keywords/{id}`.
 - **Events** (ids and codes only): `document.sorted` (`kind`, `docType`, `decidedBy` rules or person, `rulesVersion`) and
   `document.to_sort` (`reason`, `docType`), published straight to the bus; a failed publish is logged and never fails the
@@ -613,8 +685,10 @@ counterpartyIban, reference`). Also needs `firm.bank_import`; reads through `Sta
   year (`saft/tables/BG/2026.yaml`; the check picks the latest edition not after `asOf`). Phases in order, first match wins: size
   class (Accounting Act art. 19), `vatRegistered`, `anyOf` thresholds (fact > above, `Decimal`, the table's currency, never
   converted: other currency is 422 `currency_mismatch`). Answers `phase_found`, `facts_missing` (`missing`, `couldBe`) or
-  `undetermined` (`candidates` from the sources, `noLaterThan`). Only wave 1 (2026-01, two sources) is `verify: false`; the 2030
-  final wave (month not sourced) and every candidate are `verify: true`; the middle waves are not encoded (the sources disagree).
+  `undetermined` (`candidates` from the sources, `noLaterThan`). All stages of 2026 to 2030 are in the table (ДОПК чл. 71з–71к,
+  from `bg-vat-and-ledgers` section 5; BGN thresholds as written), with `monthlyDue` (end of the following month, not served yet).
+  Only wave 1 (2026-01, two sources) is `verify: false`: the skill gives the later stages' year, not their month. A
+  micro-enterprise without VAT registration is left out by the act and stays `undetermined`, with that exception as the candidate.
   The figures are held by no service and practice's entity size class (AF41) is prefilled by the client, so all facts still
   come in the request; nothing is stored. Decision `client.read` on resource `client`.
 - Tests: `tests/test_saft_table.py` (table, check, CSV layouts), `tests/service/test_bookkeeping_bridges.py` (routes, flags,
@@ -775,12 +849,13 @@ Both are generated by `docscan_bg.samples` (never committed; expected values com
 the scanner). People come from a fixed list of obviously fictional names, companies likewise; ЕГН/ЛНЧ and ЕИК are random
 numbers of valid checksum form, IBANs use the reserved `TEST` bank code.
 
-- **Fast set** (default `uv run pytest`, `tests/test_golden.py`): seed 42, 3 documents per layout, each as a text-layer
-  PDF and in the 7 classic variants (`VARIANTS`: clean, rotation ±5° as scan and photo, blur, shadow, noisy JPEG q35,
-  perspective) = **24 pages per layout**, plus 16 unknown pages; about 55 s.
-- **Full set** (`uv run pytest -m golden_full`, `tests/test_golden_full.py`, deselected by default; about 70 s
+- **Fast set** (default `uv run pytest`, `tests/test_golden.py`): seed 42, 3 documents per layout. The first 8 layouts as a
+  text-layer PDF and in the 7 classic variants (`VARIANTS`: clean, rotation ±5° as scan and photo, blur, shadow, noisy JPEG
+  q35, perspective) = **24 pages per layout**; the 39 of TX06 to TX08 as a PDF and one image each (clean, photo, JPEG in turn) =
+  6 pages; plus 16 unknown pages.
+- **Full set** (`uv run pytest -m golden_full`, `tests/test_golden_full.py`, deselected by default; about 7 minutes
   including generation): seed 2026, 8 documents per layout, each as a PDF, a clean image and two capture conditions =
-  **32 pages per layout** (8 layouts, 256 pages, plus 16 unknown pages). Every layout sees each of the 16 capture
+  **32 pages per layout** (47 layouts, 1504 pages, plus 16 unknown pages). Every layout sees each of the 16 capture
   conditions once: the 6 classic ones plus `CAPTURES` (rotation −2° scan and +3° photo, blur σ 1.8, light noise with JPEG
   q60, JPEG q20, scale 0.7 and 1.3 of 150 dpi, strong perspective, strong shadow, and a phone mix of rotation,
   perspective, shadow, blur, noise and JPEG q70). Each document has a random print style: amounts as `12 345,67`,
@@ -804,6 +879,9 @@ match over all pages of the layout, PDFs and images together). Before = the untu
 | `payroll/standard`               | 32    | 100% → 100%                   | 96.1% → 100%                  | 0                            |
 | `nra_income_statement/standard`  | 32    | 96.9% → 100%                  | 94.0% → 97.4%                 | 0                            |
 | unknown (prose, rental)          | 16    | 100% `unknown`                | –                             | 0                            |
+
+The other 39 layouts are in the README, "Accuracy on the synthetic set"; the eight above did not change with them. The unknown
+pages are prose and a power of attorney since rental contracts are read (TX08).
 
 Overall 272 pages after Q11a: classification 99.6% (98.5% before), false identification 0%, fields 98.3% (94.4%), **0
 wrong values with high confidence of 1441 high-confidence fields**. Text-layer PDFs: 100% fields in every print style.

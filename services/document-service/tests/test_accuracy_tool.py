@@ -7,7 +7,7 @@ from docscan_bg.samples import generate_set
 
 
 def test_report_over_a_small_text_layer_set(tmp_path):
-    generate_set(tmp_path, count=1, seed=5, variants=(), unknown_count=1, images=False)
+    generate_set(tmp_path, count=1, seed=5, variants=(), unknown_count=1)
     report = accuracy.evaluate(tmp_path, workers=2)
     assert report["overall"]["classification_accuracy"] == 1.0
     assert report["overall"]["field_accuracy"] >= 0.99

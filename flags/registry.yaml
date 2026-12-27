@@ -57,6 +57,29 @@ flags:
     client: true
     removeBy: '2027-06-30'
 
+  # TX05: document-service's registry of every document type (titles, help, group, sensitivity, retention, firm-file
+  # kind, what it feeds, scanned or not), `GET /v1/document-types`, for anyone signed in. Off, the route is 404.
+  # Targeting key is the active firm, else the taxpayer (token `sub`).
+  documents.type_registry:
+    description: The registry of document types (what each document is, how long it is kept, what it feeds) is served to signed-in users and firms
+    owner: documents
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # TX06 to TX08: a person's upload may be recognised as any document type with a template (contracts, receipts, notices,
+  # certificates, ...), not only the first seven. Off, such a page ends `unknown`, stays on its tile and is typed. Papers with
+  # special data (sick note, decision of a medical board, penalty act) are never recognised here, whatever this says. Turn it on once the
+  # app keeps a document on the tile it was added to when the type read is not one of the return. Targeting key: the taxpayer.
+  documents.more_types:
+    description: Rental contracts, receipts, notices, certificates and the other newer document types are recognised in a person's uploads
+    owner: documents
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Broker CSV import (K19): the documents screen offers a CSV file in our own neutral layout (one row per trade, a
   # header-only template to download); document-service makes one `broker_statement` document per row and filing-service
   # confirms a whole import in one step. Off, the picker is hidden, document-service answers 404 on the import route and

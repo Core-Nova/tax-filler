@@ -1,0 +1,87 @@
+# Penalty decision of an administration (наказателно постановление, ЗАНН): who, for what, how much and when it was
+# served. Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: penalty_act
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "НАКАЗАТЕЛНО ПОСТАНОВЛЕНИЕ"
+    - "Наложена санкция"
+  negative_phrases:
+    - "ПРЕКРАТЯВАМ"
+    - "СЪОБЩЕНИЕ"
+  anchors:
+    - { text: "Издадено от", zone: top }
+    - { text: "Нарушена разпоредба", zone: middle }
+    - { text: "Връчено на дата", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "НАКАЗАТЕЛНО ПОСТАНОВЛЕНИЕ"
+    region: right_of
+    pattern: '\d{2,16}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  issuer_name:
+    anchor: "Издадено от"
+    region: right_of
+    type: text
+    required: true
+  addressee_name:
+    anchor: "Нарушител"
+    region: right_of
+    type: text
+    required: true
+  addressee_eik:
+    anchor: "ЕИК на нарушителя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  law:
+    anchor: "Нарушена разпоредба"
+    region: right_of
+    pattern: '(?i)(?:чл|un|4n)\.? ?\d+.*'
+    type: text
+  penalty:
+    anchor: "Наложена санкция, размер"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: ["Валута", "Banyta"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  served_on:
+    anchor: "Връчено на дата"
+    region: right_of
+    type: date
+
+checks:
+  - name: penalty_is_positive
+    expr: "penalty > 0"
+    tolerance: 0
+    on_fail: flag
+  - name: served_after_issue
+    expr: "served_on >= doc_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

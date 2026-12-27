@@ -152,13 +152,20 @@ def _load_target(target: str) -> Any:
     return getattr(module, attr)
 
 
-def _answer(
-    fn: Any, data: bytes, filename: str, tax_year: int | None, barcodes: bool = False
-) -> tuple[Any, ...]:
+def _options(
+    tax_year: int | None, barcodes: bool = False, skip_types: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """What the worker decided from the flags; the child only obeys."""
+    options: dict[str, Any] = {} if tax_year is None else {"tax_year": tax_year}
+    if barcodes:  # K09, flag document.barcodes
+        options["barcodes_enabled"] = True
+    if skip_types:  # TX06 to TX08, flag documents.more_types
+        options["skip_types"] = skip_types
+    return options
+
+
+def _answer(fn: Any, data: bytes, filename: str, options: dict[str, Any]) -> tuple[Any, ...]:
     try:
-        options: dict[str, Any] = {} if tax_year is None else {"tax_year": tax_year}
-        if barcodes:  # K09, flag document.barcodes: the worker decides, the child only obeys
-            options["barcodes_enabled"] = True
         result = fn(data, filename, **options)
         return ("ok", _slim(result))
     except ScanError as exc:
@@ -197,7 +204,7 @@ def child_main(conn: Connection, target: str, config: ChildConfig) -> None:
             return
         if msg is None:
             return
-        reply = _answer(fn, msg[0], msg[1], msg[2], msg[3] if len(msg) > 3 else False)
+        reply = _answer(fn, msg[0], msg[1], _options(*msg[2:]))
         _empty_scratch(config.scratch)
         try:
             conn.send(reply)

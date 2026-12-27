@@ -39,12 +39,16 @@ class BulgarianScannerAdapter:
     )
     date_pattern = text.DATE_RE
     iban_fold_variants = text.IBAN_FOLD_VARIANTS
+    health_cues = text.HEALTH_CUES
 
     def fold_text(self, value: str) -> str:
         return text.fold_text(value)
 
     def is_known_letter(self, ch: str) -> bool:
         return text.is_known_letter(ch)
+
+    def tidy_text(self, value: str) -> str:
+        return text.tidy_text(value)
 
     def parse_date(self, value: str) -> tuple[str | None, bool]:
         return text.parse_date(value)

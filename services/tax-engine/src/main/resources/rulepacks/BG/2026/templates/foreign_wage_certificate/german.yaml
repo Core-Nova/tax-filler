@@ -1,0 +1,76 @@
+# German wage tax certificate (Ausdruck der elektronischen Lohnsteuerbescheinigung): gross pay, wage tax and the
+# employee's pension contribution. The row numbers are `[verify]` against the official sample. Read with the installed
+# Bulgarian and English OCR data, so anchors avoid umlauts. Anchors are the labels such papers usually print; the
+# geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: foreign_wage_certificate
+layout: german
+version: 1
+locale: bg-BG
+languages: [eng]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "Lohnsteuerbescheinigung"
+    - "Bruttoarbeitslohn"
+  negative_phrases:
+    - "INVOICE"
+    - "ФАКТУРА"
+  anchors:
+    - { text: "Arbeitnehmer", zone: top }
+    - { text: "Name des Arbeitgebers", zone: top }
+    - { text: "Einbehaltene Lohnsteuer", zone: middle }
+
+fields:
+  tax_year:
+    anchor: "Kalenderjahr"
+    region: right_of
+    type: year
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  person_name:
+    anchor: "Arbeitnehmer"
+    region: right_of
+    type: text
+  employer_name:
+    anchor: "Name des Arbeitgebers"
+    region: right_of
+    type: text
+    required: true
+  currency:
+    anchor: ["Alle Betraege in"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  gross_amount:
+    anchor: "Bruttoarbeitslohn"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  tax_paid:
+    anchor: "Einbehaltene Lohnsteuer"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  social_contributions:
+    anchor: "Arbeitnehmeranteil Rentenversicherung"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+
+checks:
+  - name: tax_within_gross
+    expr: "tax_paid <= gross_amount"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

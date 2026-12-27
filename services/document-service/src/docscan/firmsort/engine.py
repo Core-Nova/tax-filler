@@ -203,6 +203,7 @@ class Candidate:
     confidence: float
     extracted: Extracted
     layout: str | None = None
+    general: bool = False
     firm_kind: str | None = None  # a kind the firm's own keywords pointed to
 
 
@@ -226,7 +227,7 @@ class FirmSorter:
         firm = self._firm_hits(view, list(firm_keywords))
         candidates = [self._candidate(r, view, firm) for r in rules.doc_types]
         candidates += self._firm_only(firm)
-        candidates.sort(key=lambda c: (-c.confidence, c.doc_type))
+        candidates.sort(key=lambda c: (-c.confidence, c.general, c.doc_type))
         return self._decide(candidates, set(own_identifiers))
 
     # ---------------------------------------------------------------- scoring
@@ -254,11 +255,17 @@ class FirmSorter:
             weight += rule.layout_weight
         confidence = max(0.0, min(1.0, (weight - negative) / rule.target))
         return Candidate(
-            rule.doc_type, rule.kinds, round(confidence, 3), extracted, layout, firm_kind
+            rule.doc_type,
+            rule.kinds,
+            round(confidence, 3),
+            extracted,
+            layout,
+            rule.general,
+            firm_kind,
         )
 
     def _firm_only(self, firm: dict[str, float]) -> list[Candidate]:
-        covered = {k for r in self.rules.doc_types for k in r.kinds}
+        covered = {k for r in self.rules.doc_types for k in r.kinds} - self.rules.open_kinds
         return [
             Candidate(
                 FIRM_RULE, (kind,), round(min(1.0, w / self.rules.firm_target), 3), Extracted()

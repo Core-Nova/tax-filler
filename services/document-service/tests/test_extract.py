@@ -69,7 +69,7 @@ def test_parse_date():
     assert parse_date("05.03.2024") == ("2024-03-05", True)
     assert parse_date("5/3/2024") == ("2024-03-05", True)
     assert parse_date("31.02.2024") == ("2024-02-31", False)  # shaped like a date, not a date
-    assert parse_date("2024-03-05") == (None, False)
+    assert parse_date("2024/03/05") == (None, False)
 
 
 def test_money_values_with_default_and_custom_patterns():
@@ -247,6 +247,33 @@ def test_region_below_gives_up_when_nothing_is_close():
     assert region_words(spec(region="below"), lines, anchor_match(lines)) == []
 
 
+def test_region_above_takes_the_line_over_the_label():
+    lines = page_lines(
+        [word("Банка", 0.1, 0.10, 0.1), word("Образец", 0.21, 0.10, 0.1), word("7", 0.8, 0.10)],
+        [word("Етикет", 0.1, 0.14, 0.1)],
+    )
+    got = region_words(spec(region="above", row=1), lines, anchor_match(lines))
+    assert [w.text for w in got] == ["Банка", "Образец"]
+    assert region_words(spec(region="above", row=2), lines, anchor_match(lines)) == []
+
+
+@pytest.mark.parametrize("seen", ["20%", "200", "2096"])
+def test_a_percent_label_is_found_when_ocr_reads_the_sign_as_digits(seen):
+    lines = page_lines(
+        [word("ДДС", 0.1, 0.1, 0.05), word(seen, 0.16, 0.1), word("9,00", 0.25, 0.1)]
+    )
+    got = region_words(spec(), lines, anchor_match(lines, "ДДС 20%"))
+    assert [w.text for w in got] == ["9,00"]
+
+
+def test_letters_a_field_never_starts_with_are_read_as_the_ones_meant():
+    device = spec(pattern=r"\bDT\d{6}\b", ocr=OcrHints(confusions=(("OT", "DT"),)))
+    parsed = parse_value(device, words("OT123456"))
+    assert parsed.value == "DT123456"
+    assert parsed.checks == [{"name": "ocr_lookalike_repair", "status": "repaired"}]
+    assert parse_value(device, words("KT123456")) is None
+
+
 def test_region_table_cell_uses_header_column():
     lines = page_lines(
         [word("Сума", 0.6, 0.10, 0.1), word("Име", 0.1, 0.10, 0.1)],
@@ -257,6 +284,35 @@ def test_region_table_cell_uses_header_column():
     assert [w.text for w in region_words(spec(region="table_cell"), lines, m)] == ["100,00"]
     row2 = region_words(spec(region="table_cell", row=2), lines, m)
     assert [w.text for w in row2] == ["200,00"]
+
+
+def test_a_table_ends_at_its_totals():
+    lines = page_lines(
+        [word("Сума", 0.6, 0.10, 0.1)],
+        [word("100,00", 0.62, 0.14, 0.08)],
+        [word("Всичко", 0.1, 0.18, 0.1), word("100,00", 0.62, 0.18, 0.08)],
+    )
+    m = anchor_match(lines, "Сума")
+    second = spec(region="table_cell", row=2)
+    assert [w.text for w in region_words(second, lines, m)] == ["100,00"]
+    ended = spec(region="table_cell", row=2, until=("Всичко",))
+    assert region_words(ended, lines, m) == []
+
+
+def test_a_label_that_is_another_fields_label_is_not_taken():
+    template = parse_template(
+        {
+            **GOOD,
+            "fields": {
+                "tenant_eik": {"anchor": "ЕИК на наемателя", "type": "eik"},
+                "landlord_eik": {"anchor": "ЕИК на наемодателя", "type": "eik"},
+            },
+            "checks": [],
+        }
+    )
+    page = PageWords(0, words("ЕИК", "на", "наемателя", EIK, step=0.12), "text_layer")
+    found = extract(template, [page]).fields
+    assert {k: f.value for k, f in found.items()} == {"tenant_eik": EIK}
 
 
 def test_find_anchor_occurrence_and_alternatives():

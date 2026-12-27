@@ -152,3 +152,35 @@ def test_failed_confidence_is_cut_to_four_decimals():
     run_checks(template(), fields)
     assert fields["a"].confidence == 0.0741  # 0.123457 * 0.6 = 0.0740742
     assert fields["b"].confidence == 0.594
+
+
+def test_any_of_passes_when_one_comparison_holds_and_ignores_those_without_values():
+    fields = GOOD["fields"] | {"d": {"anchor": "Сума Г", "type": "money"}}
+    check = {"name": "chk", "any_of": ["a == d", "a == b", "a == b * 2"], "tolerance": 0}
+    tpl = parse_template(GOOD | {"fields": fields, "checks": [check]})
+    got = {"a": fr("a", "10.00"), "b": fr("b", "5.00")}
+    out = run_checks(tpl, got)
+    assert [(o.status, o.fields, o.right) for o in out] == [("passed", ("a", "b"), "10.00")]
+    got = {"a": fr("a", "10.00"), "b": fr("b", "6.00"), "d": fr("d", "10.00")}
+    assert run_checks(tpl, got)[0].fields == ("a", "d")
+    assert got["b"].checks == []
+    assert run_checks(tpl, {"a": fr("a", "1.00"), "b": fr("b", "6.00")})[0].status == "failed"
+    assert run_checks(tpl, {"a": fr("a", "1.00")})[0].status == "skipped"
+
+
+def test_dates_count_as_days_and_digit_text_as_a_number():
+    fields = {
+        "from": {"anchor": "От", "type": "date"},
+        "to": {"anchor": "До", "type": "date"},
+        "days": {"anchor": "Дни", "type": "text", "ocr": {"psm": 7, "whitelist": "0123456789"}},
+    }
+    check = {"name": "chk", "expr": "days == to - from + 1", "tolerance": 0}
+    tpl = parse_template(GOOD | {"fields": fields, "checks": [check]})
+    got = {
+        "from": fr("from", "2026-02-27", typ="date"),
+        "to": fr("to", "2026-03-02", typ="date"),
+        "days": fr("days", "4", typ="text"),
+    }
+    assert run_checks(tpl, got)[0].status == "passed"
+    got["to"] = fr("to", "2026-02-30", typ="date")  # not a day: nothing to count with
+    assert run_checks(tpl, got)[0].status == "skipped"

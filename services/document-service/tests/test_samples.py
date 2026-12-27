@@ -18,6 +18,7 @@ from docscan_bg.samples import (
     make_iban,
     make_variant,
     render_image,
+    sets,
 )
 
 
@@ -182,7 +183,7 @@ def test_payment_slips_cover_rent_and_business_rates():
 # ------------------------------------------------------------------ full golden set (Q11)
 
 
-@pytest.mark.parametrize("money", sorted(samples._MONEY_FORMATS))
+@pytest.mark.parametrize("money", sorted(samples.MONEY_FORMATS))
 def test_every_money_style_reads_back_as_the_same_amount(money):
     from decimal import Decimal
 
@@ -206,7 +207,7 @@ def test_every_money_style_reads_back_as_the_same_amount(money):
     )  # the default style is back outside the block
 
 
-@pytest.mark.parametrize("style", sorted(samples._DATE_FORMATS))
+@pytest.mark.parametrize("style", sorted(samples.DATE_FORMATS))
 def test_every_date_style_matches_the_date_pattern(style):
     from datetime import date
 
@@ -214,7 +215,7 @@ def test_every_date_style_matches_the_date_pattern(style):
 
     with samples.print_style(samples.PrintStyle(date=style)):
         for d in (date(2025, 1, 5), date(2026, 12, 31)):
-            text = samples._date_text(d)
+            text = samples.date_text(d)
             assert DATE_RE.search(text)
             assert parse_date(text.split()[0]) == (d.isoformat(), True)
 
@@ -266,7 +267,7 @@ def test_generate_full_set_writes_styled_documents(tmp_path, monkeypatch):
     }  # fmt: skip
     assert all("style" in m for m in manifest if m["doc_type"] != "unknown")
     calls = []
-    monkeypatch.setattr(samples, "generate_full_set", lambda out, seed: calls.append(seed) or [])
+    monkeypatch.setattr(sets, "generate_full_set", lambda out, seed: calls.append(seed) or [])
     assert samples.main(["--out", str(tmp_path), "--full"]) == 0
     assert samples.main(["--out", str(tmp_path), "--full", "--seed", "3"]) == 0
     assert calls == [samples.FULL_SEED, 3]

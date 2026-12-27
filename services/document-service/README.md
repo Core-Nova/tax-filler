@@ -72,11 +72,12 @@ distribution (`pyproject.toml` builds `src/docscan` and `src/docscan_bg`):
   `docscan/pipeline/adapters.py` defines the `ScannerAdapter` protocol: `country`, `ocr_languages`, `template_locale`,
   `template_languages`, `min_script_ratio`, `digit_lookalikes`, `identifiers` (template field type to `IdentifierRule`:
   pattern, lengths, validator), `date_pattern`, `iban_fold_variants`, `fold_text`, `is_known_letter`, `parse_date`,
-  `parse_number`, `repair_digits`, `repair_iban` and `generate_samples` (the synthetic golden set). (`template_dir` is
+  `parse_number`, `repair_digits`, `repair_iban`, `health_cues` (what marks a medical paper, whose text is not kept), `tidy_text`
+  (short words OCR reads in the wrong script) and `generate_samples` (the synthetic golden set). (`template_dir` is
   gone since CY13: templates come from the packs, `docscan/pipeline/packs.py`.)
 - `docscan_bg`: ЕГН, ЛНЧ, ЕИК and BG IBAN rules (`identifiers.py`), Cyrillic and Latin lookalike folding, d.m.yyyy
   dates and the Cyrillic/Latin script check (`text.py`), OCR languages `bul+eng`, the synthetic samples
-  (`samples.py`, `uv run python -m docscan_bg.samples --out <dir>`) and `adapter.py` (`BulgarianScannerAdapter`).
+  (the package `samples/`, one module per group of documents, `uv run python -m docscan_bg.samples --out <dir>`) and `adapter.py` (`BulgarianScannerAdapter`).
 
 Adapters are found only through the entry point group `taxfiller.scanner_adapters` (name = country code, value = a
 zero-argument callable returning the adapter; `BG = "docscan_bg.adapter:BulgarianScannerAdapter"`). The registry loads
@@ -289,29 +290,67 @@ shipped `log-patterns.json`, a copy of `deploy/platform/monitoring/log-patterns.
 
 `uv run python -m docscan.tools.accuracy` generates the full synthetic set (seed 2026, 8 documents per layout, each as
 a text-layer PDF, a clean image and two capture conditions, random print styles, fictional people only), runs every page
-through `scan` (the worker's entry point, real Tesseract; the host copy of the language data is found through
+through `scan` with every template of the pack (real Tesseract; a person's upload is offered fewer types while
+`documents.more_types` is off, see SKILL.md; the host copy of the language data is found through
 `TESSDATA_DIR` or `services/document-service/tessdata`) and compares the fields as the `extracted` event carries them
 (`EVENT_FIELD_KEYS`) with the generator's expected values. It writes `build/accuracy.json` and `build/accuracy.md`
 (git-ignored) and exits 1 on a wrong value with high confidence. Options: `--dir`, `--seed`, `--workers`, `--out`.
-Takes about 4 minutes. "Needs review" = pages whose status is not `ok` (the user confirms them in the app).
+Takes about 6 minutes. "Needs review" = pages whose status is not `ok` (the user confirms them in the app).
 
-Measured 2026-12-19 (Windows host, Tesseract 5.4):
+Measured 2026-12-27 (Windows host, Tesseract 5.4). The first seven types read exactly as on 2026-12-19:
 
-| Document type           | Pages | Classification | Fields exact | Needs review | Read exactly | Wrong, high confidence |
-| ----------------------- | ----- | -------------- | ------------ | ------------ | ------------ | ---------------------- |
-| `sb_45_1` (2 layouts)   | 64    | 100%           | 99.4%        | 4            | 60           | 0                      |
-| `sb_45_5`               | 32    | 100%           | 100%         | 0            | 32           | 0                      |
-| `smetka_izplateni_sumi` | 32    | 96.9%          | 96.2%        | 2            | 29           | 0                      |
-| `invoice`               | 32    | 100%           | 98.8%        | 0            | 28           | 0                      |
-| `bank_statement`        | 32    | 100%           | 96.5%        | 6            | 25           | 0                      |
-| `payroll`               | 32    | 100%           | 100%         | 0            | 32           | 0                      |
-| `nra_income_statement`  | 32    | 100%           | 97.4%        | 4            | 28           | 0                      |
-| unknown (prose, rental) | 16    | 100% `unknown` | -            | -            | 16           | 0                      |
-| **All**                 | 272   | 99.6%          | 98.3%        | 16           | 250          | 0                      |
+| Document type                    | Pages | Classification | Fields exact | Needs review | Read exactly | Wrong, high confidence |
+| -------------------------------- | ----- | -------------- | ------------ | ------------ | ------------ | ---------------------- |
+| `sb_45_1` (2 layouts)            | 64    | 100%           | 99.4%        | 4            | 60           | 0                      |
+| `sb_45_5`                        | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `smetka_izplateni_sumi`          | 32    | 96.9%          | 96.2%        | 2            | 29           | 0                      |
+| `invoice` (3 layouts)            | 96    | 100%           | 98.6%        | 1            | 88           | 0                      |
+| `bank_statement`                 | 32    | 100%           | 96.5%        | 6            | 25           | 0                      |
+| `payroll`                        | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `nra_income_statement`           | 32    | 100%           | 97.4%        | 4            | 28           | 0                      |
+| `broker_dividend_report`         | 32    | 96.9%          | 95.6%        | 2            | 18           | 0                      |
+| `broker_statement`               | 32    | 100%           | 99.6%        | 1            | 31           | 0                      |
+| `cash_payment_order`             | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `cash_receipt_order`             | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `cash_register_daily_report`     | 32    | 100%           | 98.0%        | 2            | 26           | 0                      |
+| `civil_contract`                 | 32    | 100%           | 99.7%        | 0            | 31           | 0                      |
+| `cmr`                            | 32    | 100%           | 96.3%        | 0            | 19           | 0                      |
+| `company_status_certificate`     | 32    | 100%           | 99.6%        | 1            | 31           | 0                      |
+| `credit_note`                    | 32    | 100%           | 99.7%        | 1            | 31           | 0                      |
+| `customs_import_declaration`     | 32    | 100%           | 95.7%        | 6            | 23           | 0                      |
+| `debit_note`                     | 32    | 100%           | 99.7%        | 1            | 31           | 0                      |
+| `declaration_receipt_protocol`   | 32    | 100%           | 96.4%        | 4            | 25           | 0                      |
+| `employment_amendment`           | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `employment_contract`            | 32    | 100%           | 99.8%        | 0            | 31           | 0                      |
+| `fiscal_receipt`                 | 32    | 96.9%          | 93.0%        | 5            | 26           | 0                      |
+| `foreign_invoice`                | 32    | 100%           | 98.4%        | 2            | 29           | 0                      |
+| `foreign_wage_certificate`       | 32    | 100%           | 99.1%        | 1            | 31           | 0                      |
+| `lease_schedule`                 | 32    | 100%           | 96.7%        | 0            | 23           | 0                      |
+| `loan_schedule`                  | 32    | 100%           | 96.8%        | 1            | 25           | 0                      |
+| `local_tax_notice`               | 32    | 100%           | 99.3%        | 2            | 30           | 0                      |
+| `mortgage_bank_certificate`      | 32    | 100%           | 98.8%        | 0            | 29           | 0                      |
+| `nra_document_request`           | 32    | 100%           | 99.6%        | 1            | 31           | 0                      |
+| `nra_mismatch_notice`            | 32    | 100%           | 98.8%        | 1            | 29           | 0                      |
+| `nra_obligations_statement`      | 32    | 100%           | 97.1%        | 2            | 28           | 0                      |
+| `owner_decision`                 | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `payment_order` (2 layouts)      | 64    | 100%           | 98.9%        | 2            | 61           | 0                      |
+| `penalty_act`                    | 32    | 100%           | 99.7%        | 1            | 31           | 0                      |
+| `property_valuation_certificate` | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `rental_contract`                | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `sick_note`                      | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `telk_decision`                  | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| `termination_order`              | 32    | 100%           | 98.6%        | 0            | 28           | 0                      |
+| `trial_balance`                  | 32    | 96.9%          | 96.6%        | 2            | 30           | 0                      |
+| `utility_bill`                   | 32    | 96.9%          | 96.6%        | 2            | 30           | 0                      |
+| `vat_protocol`                   | 32    | 96.9%          | 96.6%        | 1            | 30           | 0                      |
+| `vat_registration_act`           | 32    | 100%           | 100%         | 0            | 32           | 0                      |
+| unknown (prose, proxy)           | 16    | 100% `unknown` | -            | -            | 16           | 0                      |
+| **All**                          | 1520  | 99.6%          | 97.9%        | 58           | 1386         | 0                      |
 
-Every type is above 90% of fields; text-layer PDFs are exact (100%). Remaining misses: IBAN (bank statement), supplier
-VAT number (invoice), ЕГН and amount (NRA statement), strong shadow (81.5%, one `smetka_izplateni_sumi` page read as
-`unknown`) and strong blur (84.2%). Only synthetic documents are measured; real-world samples are in
+Every type is above 90% of fields; text-layer PDFs are exact (100%). The lowest are `fiscal_receipt` (a till strip) and
+`broker_dividend_report`, `customs_import_declaration` and `cmr` (small print in narrow columns). By capture condition the
+worst are strong blur (74.1% of fields, 93.6% of pages recognised; the first seven types still 84.2%) and the turned photo
+(94.0%). Only synthetic documents are measured; real-world samples are in
 "Real-world samples". Values reaching a case (filing-service intake of the `extracted` event) are covered by its own
 tests, not here.
 
@@ -346,6 +385,12 @@ left in place because the previous release still reads it (drop it in a later re
 comment). New revision: add `versions/NNNN_name.py` with `down_revision` set to the last one. Releases follow
 expand then contract (code guidelines section 8); `pnpm migrations:check` enforces the marker. Tests:
 `tests/service/test_migrations.py` (empty schema, repeat, stamping), on the local PostgreSQL.
+
+## Document types (TX05)
+
+Flag `documents.more_types` (off): a person's upload may be recognised as any scanned type without special data, not only the first seven. Details in [SKILL.md](SKILL.md).
+
+Flag `documents.type_registry` (off): `GET /v1/document-types` serves what every document type of the country is (title, help, group, sensitivity, retention, firm-file kinds, what it feeds, whether it is scanned) from `src/docscan/doctypes/registry/<CC>/v<N>.yaml`, checked at start. Details in [SKILL.md](SKILL.md#document-types-tx05-flag-documentstype_registry).
 
 ## Bank statement import (AF41)
 

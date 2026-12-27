@@ -22,6 +22,7 @@ from docscan.flags import (
     FIRM_DOCUMENT_SORTING,
     FIRM_FILES,
     FIRM_JOURNAL_IMPORT,
+    TYPE_REGISTRY,
     FlagRule,
 )
 from tests.contract.openapi_check import check_response
@@ -122,6 +123,15 @@ async def test_documents_family(client, comps, worker, token, sample):
     assert (await hit("GET", "/v1/users/me/export", "/v1/users/me/export")).status_code == 200
     gone = await hit("DELETE", f"/v1/documents/{doc_id}", DOC)
     assert gone.status_code in (200, 202, 204)
+    assert hit.found == []
+
+
+async def test_document_types(client, comps, token):
+    comps.flags.set_rule(TYPE_REGISTRY, FlagRule(everyone=True))
+    hit, url = Recorder(client, auth(token("alice")), None), "/v1/document-types"
+    assert (await hit("GET", url, url)).status_code == 200
+    assert (await hit("GET", f"{url}?group=contracts&kind=contracts", url)).status_code == 200
+    assert (await hit("GET", f"{url}?kind=attic", url)).status_code == 400
     assert hit.found == []
 
 

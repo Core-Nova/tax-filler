@@ -5,7 +5,14 @@ import pytest
 import yaml
 
 from docscan.pipeline.packs import repo_packs_root
-from docscan.pipeline.templates import TemplateError, load_template, load_templates, parse_template
+from docscan.pipeline.templates import (
+    TemplateError,
+    load_constants,
+    load_template,
+    load_templates,
+    parse_template,
+)
+from docscan_bg.samples import LAYOUTS
 
 BG_2026 = repo_packs_root() / "BG" / "2026" / "templates"
 
@@ -59,7 +66,7 @@ def test_good_template_parses():
     assert set(t.fields) == {"a", "b", "c"}
     assert t.fields["b"].anchors == ("Сума Б", "Сума Бе")
     assert t.fields["c"].ocr.whitelist == "0123456789."
-    assert t.checks[0].expr.names == ("a", "b")
+    assert t.checks[0].names == ("a", "b")
 
 
 def test_shipped_example_is_valid():
@@ -71,19 +78,13 @@ def test_shipped_example_is_valid():
     assert {c.when for c in t.checks} == {"main_employer", None}
 
 
-def test_shipped_templates_load_and_cover_the_supported_types():
+def test_shipped_templates_load_and_each_has_a_sample():
+    """The *.example.yaml file is not loaded as a live template; a template without a synthetic
+    sample would never be measured."""
     templates = load_templates(BG_2026)
     pairs = {(t.doc_type, t.layout) for t in templates}
-    assert pairs == {
-        ("sb_45_1", "label_value"),
-        ("sb_45_1", "stacked_table"),
-        ("sb_45_5", "standard"),
-        ("smetka_izplateni_sumi", "standard"),
-        ("invoice", "standard"),
-        ("bank_statement", "standard"),
-        ("payroll", "standard"),
-        ("nra_income_statement", "standard"),
-    }  # the *.example.yaml file is not loaded as a live template
+    assert pairs == set(LAYOUTS)
+    assert len(pairs) == len(templates)
 
 
 @pytest.mark.parametrize(
@@ -116,7 +117,10 @@ def test_shipped_templates_load_and_cover_the_supported_types():
         ({"fields__a__region": "grid", "fields__a__column": [""]}, "fields.a.column: must be"),
         ({"fields__Bad-Key": {"anchor": "x"}}, "Bad-Key"),
         ({"checks": [{"name": "c1", "expr": "zzz == 1"}]}, "unknown field 'zzz'"),
-        ({"checks": [{"name": "c1", "expr": "c == 1"}]}, "only money, year"),
+        (
+            {"fields__c__type": "text", "checks": [{"name": "c1", "expr": "c == 1"}]},
+            "only money, year",
+        ),
         ({"checks": [{"name": "c1", "expr": "a + b"}]}, "expected a comparison"),
         ({"checks": [{"name": "c1", "expr": "__import__('os') == 1"}]}, "checks[0].expr"),
         ({"checks": [{"name": "c1", "expr": "a == b", "tolerance": -1}]}, "tolerance"),
@@ -127,6 +131,15 @@ def test_shipped_templates_load_and_cover_the_supported_types():
         (
             {"checks": [{"name": "c1", "expr": "a == b"}, {"name": "c1", "expr": "a == b"}]},
             "duplicate check name",
+        ),
+        ({"recognised_text": "some"}, "recognised_text"),
+        (
+            {"fields": {"a": {"anchor": "А", "region": "right_of", "until": "Б"}}, "checks": []},
+            "until: only a field with region below or table_cell",
+        ),
+        (
+            {"fields": {"a": {"anchor": "А", "region": "below", "until": [1]}}, "checks": []},
+            "until: must be a string",
         ),
     ],
 )
@@ -202,5 +215,56 @@ def test_the_payer_templates_follow_the_official_forms():
         slip.fields
     )
     rows = next(c for c in slip.checks if c.name == "taxable_equals_gross_less_expenses")
-    assert rows.expr.names == ("taxable_income", "gross_amount", "statutory_expenses")
+    assert rows.names == ("taxable_income", "gross_amount", "statutory_expenses")
     assert rows.tolerance == 1
+
+
+def with_check(**check):
+    return GOOD | {"checks": [{"name": "c1", **check}]}
+
+
+def test_a_check_takes_its_rates_from_the_pack_constants(tmp_path):
+    path = tmp_path / "constants.yaml"
+    path.write_text(
+        'constants:\n  - { key: rate, value: "0.20", unit: share, article: "чл. 66" }\n',
+        encoding="utf-8",
+    )
+    constants = load_constants(path)
+    data = with_check(any_of=["a == b * {rate}", "a == 0"])
+    parsed = parse_template(data, constants=constants).checks[0]
+    assert [e.source for e in parsed.exprs] == ["a == b * 0.20", "a == 0"]
+    assert parsed.names == ("a", "b")
+    assert "unknown constant 'rate'" in problems(data)
+    assert load_constants(tmp_path / "none.yaml") == {}
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("constants: 5", "must be a list"),
+        ("constants: [5]", "must be a mapping"),
+        ("constants: [{ key: rate, value: 0.2, article: x }]", "value"),
+        ("constants: [{ key: rate, value: '0.2' }]", "article"),
+        ("constants: [{ key: r, value: '1', article: x }, { key: r, value: '2', article: x }]",
+         "duplicate"),
+    ],
+)  # fmt: skip
+def test_wrong_constants_are_refused(tmp_path, text, said):
+    path = tmp_path / "constants.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(TemplateError, match=said):
+        load_constants(path)
+
+
+def test_any_of_needs_two_comparisons_and_no_expr():
+    assert "any_of" in problems(with_check(any_of=["a == b"]))
+    assert "any_of" in problems(with_check(any_of=["a == b", "a == 0"], expr="a == b"))
+    assert "expected a comparison" in problems(with_check(any_of=["a == b", "a"]))
+
+
+def test_the_vat_rates_of_the_shipped_pack():
+    constants = load_constants(BG_2026 / "constants.yaml")
+    assert {k: str(v) for k, v in constants.items()} == {
+        "vat_standard": "0.20",
+        "vat_reduced": "0.09",
+    }

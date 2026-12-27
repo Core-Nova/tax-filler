@@ -1,14 +1,26 @@
 [
   {
     "rule": "S101",
-    "path": "services/document-service/src/docscan_bg/samples.py",
+    "path": "services/document-service/src/docscan_bg/samples/capture.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S101",
+    "path": "services/document-service/src/docscan_bg/samples/core.py",
+    "count": 1,
+    "reason": "existing when the rule set was added (CE06, 2026-12-18)"
+  },
+  {
+    "rule": "S311",
+    "path": "services/document-service/src/docscan_bg/samples/sets.py",
     "count": 2,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {
     "rule": "S311",
-    "path": "services/document-service/src/docscan_bg/samples.py",
-    "count": 3,
+    "path": "services/document-service/src/docscan_bg/samples/unknown.py",
+    "count": 1,
     "reason": "existing when the rule set was added (CE06, 2026-12-18)"
   },
   {

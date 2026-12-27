@@ -63,7 +63,8 @@ class ObligationApiTest {
             jsonPath("$.obligations[?(@.key == 'annual_return')].reasons[0].questions[1]") { value("work") }
             jsonPath("$.obligations[?(@.key == 'annual_return')].support.level") { value("partly") }
             jsonPath("$.obligations[?(@.key == 'early_filing_discount')].amounts[0].unit") { value("percent") }
-            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'rental_contract')].known") { value(false) }
+            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'rental_contract')].known") { value(true) }
+            jsonPath("$.obligations[?(@.key == 'annual_return')].documents[?(@.docType == 'loan_agreement')].known") { value(false) }
         }
     }
 

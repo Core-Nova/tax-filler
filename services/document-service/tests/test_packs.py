@@ -24,20 +24,12 @@ from docscan.pipeline.packs import (
 from docscan.pipeline.templates import TemplateError, parse_template
 from docscan.services.documents import template_set_version
 from docscan_bg import BulgarianScannerAdapter
-from docscan_bg.samples import make_document
+from docscan_bg.samples import LAYOUTS, make_document
 
 from .test_templates import GOOD
 
-SHIPPED = {
-    ("bank_statement", "standard"),
-    ("invoice", "standard"),
-    ("payroll", "standard"),
-    ("sb_45_1", "label_value"),
-    ("sb_45_1", "stacked_table"),
-    ("sb_45_5", "standard"),
-    ("smetka_izplateni_sumi", "standard"),
-    ("nra_income_statement", "standard"),
-}
+SHIPPED = set(LAYOUTS)  # every layout has a sample generator, and the other way round
+DATED = {"sb_45_1", "sb_45_5", "smetka_izplateni_sumi", "nra_income_statement"}  # forms of a year
 
 
 def write(root: Path, country: str, year: int, layout: str, **extra) -> Path:
@@ -67,7 +59,7 @@ def test_the_packs_root_can_be_configured(monkeypatch, tmp_path: Path):
     assert templates_for("BG", 2026) == ()
 
 
-def test_every_shipped_template_names_its_years_and_bg_2026_is_unchanged():
+def test_every_shipped_template_names_its_years_and_has_a_sample():
     templates = templates_for("BG", 2026)
     assert {(t.doc_type, t.layout) for t in templates} == SHIPPED
     for t in templates:
@@ -83,11 +75,11 @@ def test_every_shipped_template_names_its_years_and_bg_2026_is_unchanged():
 
 
 def test_the_tax_year_picks_the_templates_that_serve_it():
-    # the NRA forms list their years (2025 and 2026); invoice, bank statement and payroll are `any`
+    # the NRA forms list their years (2025 and 2026); contracts, invoices, statements, ... are `any`
     for year in (2025, 2026):
         assert {(t.doc_type, t.layout) for t in templates_for("BG", year)} == SHIPPED
-    firm = {t.doc_type for t in templates_for("BG", 2026) if t.any_year}
-    assert firm == {"invoice", "bank_statement", "payroll"}
+    dated = {t.doc_type for t in templates_for("BG", 2026) if not t.any_year}
+    assert dated == DATED
 
 
 @pytest.mark.parametrize("doc_type", ["invoice", "bank_statement"])

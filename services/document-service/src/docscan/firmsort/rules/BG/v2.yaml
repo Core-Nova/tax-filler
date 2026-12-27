@@ -1,0 +1,938 @@
+# Template rules for the documents a Bulgarian accounting practice receives (AF12). Declarative, versioned:
+# change anything below and raise `version` (it is stored with every result). No model, no cloud: keywords with
+# weights, regular expressions, checksum validation. Text is lower-cased and the Latin lookalike letters are folded to
+# Cyrillic before matching (the adapter's fold_text), so write phrases and patterns in Cyrillic and use no Latin
+# letters in regex syntax ranges. Patterns run on that folded text; a captured value is read from the same span of
+# the unfolded text (Latin letters of an IBAN survive).
+# confidence = clamp((weight of keywords found + weight of fields found and valid - weight of negatives) / target)
+# v2 (TX06 to TX08): one narrow rule per document type that has a template, so a file lands in its own kind; the general
+# rules (invoice, contract, nra_letter, payroll_sheet) give way to them through negatives. Health papers are recognised by
+# title, person and period only: no rule and no field here may name a diagnosis.
+# Bank layout cues are synthetic [verify] against real statements of each bank before the rules are trusted.
+country: BG
+version: 2
+threshold: 0.65 # lowest confidence of an accepted answer
+margin: 0.15 # the best document type must lead the next one by this much
+min_words: 12 # fewer words than this is "no text"
+top_lines: 10 # `zone: top` keywords count only in the first lines
+firm_keyword_weight: 3 # default weight of a keyword a firm taught
+firm_target: 4 # target of a firm keyword on its own (kinds without built-in rules)
+open_kinds: [filings, other] # a firm keyword gives these on its own: no built-in rule covers all of the kind
+months:
+  януари: 1
+  февруари: 2
+  март: 3
+  април: 4
+  май: 5
+  юни: 6
+  юли: 7
+  август: 8
+  септември: 9
+  октомври: 10
+  ноември: 11
+  декември: 12
+
+# Patterns shared by the document types (referenced as {name})
+macros:
+  date: '(\d{1,2}[./-]\d{1,2}[./-]\d{4})'
+  amount: '(-?\d{1,3}(?:[ .]\d{3})*[.,]\d{2}|-?\d+[.,]\d{2})'
+  eik: '(\d{9}(?:\d{4})?)'
+  eik_label: '(?:еик|булстат|ик по булстат|идентификационен код)'
+  iban: '(bg\s?\d{2}(?:[ ]?[^\W_]){18})'
+  noise: '(?:(?!получател|купувач|доставчик|издател|продавач)[\s\S])'
+
+doc_types:
+  invoice:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [фактура, данъчна фактура], weight: 3, zone: top }
+      - { any: [оригинал], weight: 1 }
+      - { any: [данъчна основа], weight: 2 }
+      - { any: [ддс], weight: 2, exact: true }
+      - { any: [ин по здд], weight: 1.5 }
+      - { any: [доставчик, продавач, издател], weight: 1.5 }
+      - { any: [получател, купувач], weight: 1.5 }
+      - { any: [дата на данъчно събитие, дата на издаване], weight: 1 }
+    negatives:
+      - { any: [кредитно известие, дебитно известие], weight: 9 }
+      - { any: [проформа, pro forma], weight: 12 }
+      - { any: [оферта, запитване], weight: 4 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+      - { any: [клиентски номер, абонатен номер, чл. 117, фискален бон], weight: 6 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['(?:фактура)\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - {
+          name: date,
+          type: date,
+          patterns: ['(?:дата на издаване|дата на данъчно събитие|дата)\D{0,6}{date}'],
+        }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 2,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns:
+            ['(?:сума за плащане|общо за плащане|всичко за плащане|за плащане)\D{0,12}{amount}'],
+        }
+  credit_note:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [кредитно известие], weight: 5, zone: top }
+      - { any: [към фактура], weight: 2 }
+      - { any: [данъчна основа], weight: 1 }
+      - { any: [ддс], weight: 1, exact: true }
+      - { any: [доставчик, продавач, издател], weight: 1 }
+      - { any: [получател, купувач], weight: 1 }
+    negatives:
+      - { any: [дебитно известие], weight: 5 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['кредитно известие\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване|дата)\D{0,6}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1.5,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:сума за възстановяване|общо за възстановяване|общо)\D{0,12}{amount}'],
+        }
+  debit_note:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 9
+    keywords:
+      - { any: [дебитно известие], weight: 5, zone: top }
+      - { any: [към фактура], weight: 2 }
+      - { any: [данъчна основа], weight: 1 }
+      - { any: [ддс], weight: 1, exact: true }
+      - { any: [доставчик, продавач, издател], weight: 1 }
+      - { any: [получател, купувач], weight: 1 }
+    negatives:
+      - { any: [кредитно известие], weight: 5 }
+      - { any: [банково извлечение, ведомост за заплати], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['дебитно известие\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*(\d{4,10})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване|дата)\D{0,6}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1.5,
+          patterns: ['(?:доставчик|продавач|издател){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: recipient_eik,
+          type: eik,
+          patterns: ['(?:получател|купувач){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:сума за плащане|общо за плащане|общо)\D{0,12}{amount}'],
+        }
+  bank_statement:
+    kinds: [bank_statements]
+    target: 9
+    keywords:
+      - {
+          any: [банково извлечение, извлечение по сметка, извлечение от банкова сметка, извлечение],
+          weight: 3,
+          zone: top,
+        }
+      - { any: [iban, ибан], weight: 1.5 }
+      - {
+          any:
+            [
+              начално салдо,
+              салдо в началото,
+              начален баланс,
+              начално състояние,
+              наличност в началото,
+            ],
+          weight: 2,
+        }
+      - {
+          any: [крайно салдо, салдо в края, краен баланс, крайно състояние, наличност в края],
+          weight: 2,
+        }
+      - { any: [вальор, дата на вальор], weight: 1 }
+      - { any: [дебит, кредит, обороти], weight: 0.5 }
+    negatives:
+      - { any: [фактура №, данъчна основа, получател на фактурата], weight: 3 }
+      - { any: [ведомост за заплати], weight: 4 }
+    fields:
+      - { name: iban, type: iban, evidence: 2, patterns: ['(?:iban|ибан|сметка)\D{0,12}{iban}'] }
+      - {
+          name: period_range,
+          type: date_range,
+          names: [period_from, period_to],
+          evidence: 1,
+          patterns: ['(?:за периода|период|от дата)\D{0,8}{date}\s*(?:-|–|—|до|по)\s*{date}'],
+        }
+      - {
+          name: opening_balance,
+          type: amount,
+          evidence: 0.5,
+          patterns:
+            [
+              '(?:начално салдо|салдо в началото(?: на периода)?|начален баланс|начално състояние|наличност в началото)\D{0,12}{amount}',
+            ],
+        }
+      - {
+          name: closing_balance,
+          type: amount,
+          evidence: 0.5,
+          patterns:
+            [
+              '(?:крайно салдо|салдо в края(?: на периода)?|краен баланс|крайно състояние|наличност в края)\D{0,12}{amount}',
+            ],
+        }
+    layouts:
+      - { id: unicredit_bulbank, cues: [уникредит булбанк, булбанк] }
+      - { id: dsk, cues: [банка дск, дск банк] }
+      - { id: ubb, cues: [обединена българска банка, убб] }
+      - { id: raiffeisen, cues: [райфайзенбанк] }
+      - { id: postbank, cues: [пощенска банка] }
+      - { id: fibank, cues: [първа инвестиционна банка, fibank] }
+      - { id: investbank, cues: [инвестбанк] }
+      - { id: allianz, cues: [алианц банк] }
+    layout_weight: 1
+  payroll_sheet:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - {
+          any:
+            [
+              ведомост за заплати,
+              ведомост за работни заплати,
+              ведомост за работна заплата,
+              ведомост,
+            ],
+          weight: 4,
+          zone: top,
+        }
+      - { any: [осигуровки, осигурителни вноски], weight: 1.5 }
+      - { any: [нетно възнаграждение, за получаване, нето], weight: 1.5 }
+      - { any: [брутно възнаграждение, бруто], weight: 1.5 }
+      - { any: [данък върху доходите, дзпо, данък общ доход], weight: 1 }
+      - { any: [работодател], weight: 1 }
+    negatives:
+      - { any: [фактура, банково извлечение], weight: 3 }
+      - { any: [оборотна ведомост], weight: 8 }
+    fields:
+      - {
+          name: period,
+          type: month_year,
+          evidence: 1.5,
+          patterns:
+            [
+              '(?:за месец|месец|за периода)\s*(\d{1,2})[./-](\d{4})',
+              '(?:за месец|месец|за)\s*([а-я]{3,10})\s+(\d{4})',
+            ],
+        }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:работодател|предприятие|фирма){noise}{0,240}?{eik_label}\D{0,12}{eik}'],
+        }
+      - {
+          name: amount,
+          type: amount,
+          patterns: ['(?:общо за получаване|общо нетно|общо нето)\D{0,12}{amount}'],
+        }
+  contract:
+    general: true
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [договор, граждански договор], weight: 3, zone: top }
+      - {
+          any: [между долуподписаните, страните по договора, настоящият договор, настоящия договор],
+          weight: 2,
+        }
+      - {
+          any:
+            [
+              възложител,
+              изпълнител,
+              наемодател,
+              наемател,
+              работодател,
+              работник,
+              служител,
+              продавач,
+              купувач,
+              заемодател,
+              заемател,
+            ],
+          weight: 2,
+        }
+      - { any: [предмет на договора, предмет на договор], weight: 2 }
+      - { any: [срок на договора, срок на действие, влиза в сила], weight: 1 }
+      - { any: [подпис, подписи, за възложителя, за изпълнителя], weight: 1 }
+    negatives:
+      # employment papers go to the kind that keeps them 50 years
+      - {
+          any: [трудов договор, трудовото правоотношение, трудово правоотношение, кодекса на труда],
+          weight: 8,
+        }
+      - { any: [фактура №, данъчна основа, дата на данъчно събитие], weight: 4 }
+      - { any: [ведомост за заплати, банково извлечение], weight: 4 }
+    fields:
+      - {
+          name: date,
+          type: date,
+          evidence: 1,
+          patterns: ['(?:днес|дата|сключен на|от дата)\D{0,8}{date}'],
+        }
+      - {
+          name: number,
+          type: text,
+          patterns: ['договор\s*(?:№|номер|n[о0]\.?)\s*[:.]?\s*([0-9][0-9/-]{1,15})'],
+        }
+  nra_letter:
+    general: true
+    kinds: [nra_letters]
+    target: 9
+    keywords:
+      - { any: [национална агенция за приходите], weight: 3, zone: top }
+      - { any: [нап], weight: 1.5, exact: true }
+      - { any: [изх. №, изх.№, изх №, изходящ номер], weight: 2 }
+      - { any: [териториална дирекция, тд на нап, тд на], weight: 2 }
+      - { any: [съгласно чл, на основание чл], weight: 1 }
+      - { any: [задължено лице, данъчно задължено лице, уважаеми], weight: 1 }
+      - { any: [покана, съобщение, решение, акт за установяване], weight: 1 }
+    negatives:
+      - { any: [фактура №, данъчна основа], weight: 4 }
+      - { any: [ведомост за заплати, банково извлечение], weight: 4 }
+      - { any: [за приемане на данни], weight: 6 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 2,
+          patterns: ['(?:изх\.?\s*№|изходящ номер)\s*[:.]?\s*([^\W_][\w/()-]{3,25})'],
+        }
+      - { name: date, type: date, evidence: 1, patterns: ['(?:дата|от)\D{0,8}{date}'] }
+      - { name: recipient_eik, type: eik, patterns: ['{eik_label}\D{0,12}{eik}'] }
+  # An invoice in English from abroad is a purchase of the firm's client
+  foreign_invoice:
+    kinds: [purchase_invoices]
+    target: 8
+    keywords:
+      - { any: [invoice], weight: 3, zone: top }
+      - { any: [invoice number, invoice no], weight: 2 }
+      - { any: [vat id, vat number], weight: 1.5 }
+      - { any: [bill to, customer], weight: 1 }
+      - { any: [total due, amount due], weight: 2 }
+    negatives:
+      - { any: [consignment note, pro forma, proforma], weight: 8 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:invoice number|invoice no)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: amount, type: amount, patterns: ['(?:total due|amount due)\D{0,12}{amount}'] }
+  utility_bill:
+    kinds: [purchase_invoices]
+    target: 8
+    keywords:
+      - { any: [фактура], weight: 2, zone: top }
+      - { any: [клиентски номер, абонатен номер], weight: 3 }
+      - { any: [отчетен период], weight: 2 }
+      - { any: [ново показание, старо показание, консумация], weight: 2 }
+      - { any: [сума за плащане], weight: 1 }
+    negatives:
+      - { any: [кредитно известие], weight: 6 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:номер на фактурата)\s*(?:№)?\s*[:.]?\s*(\d{4,10})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване)\D{0,14}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на доставчика)\D{0,14}{eik}'],
+        }
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:период от)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:период до)\D{0,14}{date}'] }
+      - { name: amount, type: amount, patterns: ['(?:сума за плащане)\D{0,12}{amount}'] }
+  fiscal_receipt:
+    kinds: [purchase_invoices]
+    target: 8
+    keywords:
+      - { any: [фискален бон], weight: 5 }
+      - { any: [обща сума], weight: 2 }
+      - { any: [в брой, с карта], weight: 1 }
+      - { any: [фу №, уникален номер на продажба, унп], weight: 1 }
+      - { any: [касов бон], weight: 1 }
+    negatives:
+      - { any: [дневен финансов отчет, с нулиране], weight: 9 }
+      - { any: [служебен бон], weight: 9 }
+    fields:
+      - { name: number, type: text, patterns: ['(?:касов бон)\s*(?:№)?\s*[:.]?\s*(\d{3,10})'] }
+      - { name: date, type: date, patterns: ['(?:дата)\D{0,14}{date}'] }
+      - { name: issuer_eik, type: eik, evidence: 1, patterns: ['(?:еик)\D{0,14}{eik}'] }
+      - { name: amount, type: amount, patterns: ['(?:обща сума)\D{0,12}{amount}'] }
+  cash_register_daily_report:
+    kinds: [sales_invoices]
+    target: 8
+    keywords:
+      - { any: [дневен финансов отчет], weight: 5 }
+      - { any: [с нулиране], weight: 2 }
+      - { any: [оборот група, общ оборот], weight: 2 }
+      - { any: [сторно операции], weight: 1 }
+    fields:
+      - { name: number, type: text, patterns: ['(?:отчет z)\s*(?:№)?\s*[:.]?\s*(\d{1,6})'] }
+      - { name: date, type: date, patterns: ['(?:дата)\D{0,14}{date}'] }
+      - { name: issuer_eik, type: eik, evidence: 1, patterns: ['(?:еик)\D{0,14}{eik}'] }
+      - { name: amount, type: amount, patterns: ['(?:общ оборот)\D{0,12}{amount}'] }
+  # The buyer issues it: the client is the recipient of the supply, so it is a purchase
+  vat_protocol:
+    kinds: [sales_invoices, purchase_invoices]
+    target: 8
+    keywords:
+      - { any: [протокол], weight: 2, zone: top }
+      - { any: [чл. 117], weight: 4, zone: top }
+      - { any: [основание за начисляване], weight: 2 }
+      - { any: [начислен ддс], weight: 1 }
+    negatives:
+      - { any: [за приемане на данни], weight: 8 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:номер на протокола)\s*(?:№)?\s*[:.]?\s*(\d{4,12})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на издателя)\D{0,14}{eik}'],
+        }
+      - { name: amount, type: amount, patterns: ['(?:начислен ддс)\D{0,12}{amount}'] }
+  payment_order:
+    kinds: [bank_statements]
+    target: 8
+    keywords:
+      - { any: [платежно нареждане], weight: 5, zone: top }
+      - { any: [наредител], weight: 2 }
+      - { any: [основание за плащане, вид плащане], weight: 1 }
+      - { any: [сума на превода, сума], weight: 1 }
+    negatives:
+      - { any: [начално салдо, крайно салдо], weight: 6 }
+    fields:
+      - {
+          name: iban,
+          type: iban,
+          evidence: 1,
+          patterns: ['(?:iban|ибан) на наредителя\D{0,6}{iban}'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на изпълнение)\D{0,14}{date}'] }
+      - { name: amount, type: amount, patterns: ['(?:сума на превода)\D{0,12}{amount}'] }
+  employment_contract:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - { any: [трудов договор], weight: 4, zone: top }
+      - { any: [чл. 67, кодекса на труда], weight: 2 }
+      - { any: [работодател], weight: 1 }
+      - { any: [длъжност], weight: 1 }
+      - { any: [трудово възнаграждение], weight: 2 }
+    negatives:
+      - { any: [допълнително споразумение], weight: 5 }
+      - { any: [прекратявам], weight: 6 }
+    fields:
+      - { name: number, type: text, patterns: ['(?:трудов договор)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'] }
+      - { name: date, type: date, patterns: ['(?:трудов договор\s*№\s*\d{1,8})\D{0,14}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на работодателя)\D{0,14}{eik}'],
+        }
+  employment_amendment:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - { any: [допълнително споразумение], weight: 4, zone: top }
+      - { any: [към трудов договор], weight: 4 }
+      - { any: [чл. 119, кодекса на труда], weight: 2 }
+      - { any: [считано от], weight: 1 }
+    negatives:
+      - { any: [прекратявам], weight: 6 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:допълнително споразумение)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'],
+        }
+      - {
+          name: date,
+          type: date,
+          patterns: ['(?:допълнително споразумение\s*№\s*\d{1,8})\D{0,14}{date}'],
+        }
+  termination_order:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - { any: [заповед], weight: 2, zone: top }
+      - { any: [прекратявам, прекратяване], weight: 2 }
+      - { any: [трудовото правоотношение, трудово правоотношение], weight: 3 }
+      - { any: [кодекса на труда], weight: 2 }
+      - { any: [неизползван платен отпуск, обезщетение], weight: 1 }
+    fields:
+      - { name: number, type: text, patterns: ['(?:заповед)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'] }
+      - { name: date, type: date, patterns: ['(?:заповед\s*№\s*\d{1,8})\D{0,14}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на работодателя)\D{0,14}{eik}'],
+        }
+  # Health data: only the period is kept, never the diagnosis and not the number
+  sick_note:
+    kinds: [payroll]
+    target: 8
+    keywords:
+      - { any: [болничен лист], weight: 5, zone: top }
+      - { any: [временна неработоспособност], weight: 2 }
+      - { any: [отпуск от], weight: 1 }
+      - { any: [еик на осигурителя], weight: 1 }
+    fields:
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:отпуск от)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:отпуск до)\D{0,14}{date}'] }
+  nra_document_request:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [национална агенция за приходите], weight: 2, zone: top }
+      - { any: [искане за представяне на документи], weight: 5 }
+      - { any: [чл. 37, чл. 56], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:изх\.?\s*№)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата)\D{0,14}{date}'] }
+      - { name: recipient_eik, type: eik, evidence: 1, patterns: ['(?:еик/булстат)\D{0,14}{eik}'] }
+  nra_mismatch_notice:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [национална агенция за приходите], weight: 2, zone: top }
+      - { any: [чл. 103], weight: 4 }
+      - { any: [несъответствия], weight: 2 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:изх\.?\s*№)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата)\D{0,14}{date}'] }
+      - { name: recipient_eik, type: eik, evidence: 1, patterns: ['(?:еик/булстат)\D{0,14}{eik}'] }
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:период от)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:период до)\D{0,14}{date}'] }
+  declaration_receipt_protocol:
+    kinds: [filings]
+    target: 8
+    keywords:
+      - { any: [протокол], weight: 1, zone: top }
+      - { any: [за приемане на данни], weight: 5 }
+      - { any: [входящ номер], weight: 1 }
+      - { any: [дата на подаване], weight: 1 }
+      - { any: [вид документ], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:входящ номер)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на подаване)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на задълженото лице)\D{0,14}{eik}'],
+        }
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:период от)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:период до)\D{0,14}{date}'] }
+  nra_obligations_statement:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [справка за задълженията], weight: 5, zone: top }
+      - { any: [публични вземания], weight: 1 }
+      - { any: [всичко главници, всичко лихви], weight: 1 }
+      - { any: [общо дължимо], weight: 1 }
+    fields:
+      - { name: date, type: date, evidence: 1, patterns: ['(?:към дата)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на задълженото лице)\D{0,14}{eik}'],
+        }
+      - { name: amount, type: amount, patterns: ['(?:общо дължимо)\D{0,12}{amount}'] }
+  rental_contract:
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [договор за наем], weight: 5, zone: top }
+      - { any: [наемодател], weight: 1.5 }
+      - { any: [наемател], weight: 1 }
+      - { any: [месечна наемна цена, месечен наем, наемна цена], weight: 2 }
+    fields:
+      - { name: date, type: date, patterns: ['(?:днес|дата)\D{0,14}{date}'] }
+      - {
+          name: period_from,
+          type: date,
+          evidence: 1,
+          patterns: ['(?:начало на наема)\D{0,14}{date}'],
+        }
+      - { name: period_to, type: date, patterns: ['(?:край на наема)\D{0,14}{date}'] }
+  civil_contract:
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [граждански договор], weight: 5, zone: top }
+      - { any: [възложител], weight: 1 }
+      - { any: [изпълнител], weight: 1 }
+      - { any: [предмет на договора], weight: 1 }
+      - { any: [възнаграждение], weight: 1 }
+    negatives:
+      - { any: [трудов договор], weight: 4 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:граждански договор)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'],
+        }
+      - { name: date, type: date, patterns: ['(?:граждански договор\s*№\s*\d{1,8})\D{0,14}{date}'] }
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на възложителя)\D{0,14}{eik}'],
+        }
+  local_tax_notice:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [община], weight: 2, zone: top }
+      - { any: [такса битови отпадъци], weight: 3 }
+      - { any: [данък върху недвижимите имоти, данък върху превозните средства], weight: 3 }
+      - { any: [партиден номер, партида], weight: 1 }
+    fields:
+      - { name: amount, type: amount, patterns: ['(?:общо за годината)\D{0,12}{amount}'] }
+  property_valuation_certificate:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [данъчна оценка], weight: 5, zone: top }
+      - { any: [чл. 264], weight: 2 }
+      - { any: [идентификатор на имота], weight: 1 }
+      - { any: [валидно до], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:изх\. номер|изх\.?\s*№)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване)\D{0,14}{date}'] }
+  mortgage_bank_certificate:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [удостоверение], weight: 2, zone: top }
+      - { any: [платени лихви], weight: 3 }
+      - { any: [ипотечен кредит, жилищен кредит], weight: 2 }
+      - { any: [главница], weight: 1 }
+    negatives:
+      - { any: [погасителен план], weight: 6 }
+    fields:
+      - { name: date, type: date, patterns: ['(?:дата на сключване)\D{0,14}{date}'] }
+  broker_dividend_report:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [dividends report, dividend report, dividends], weight: 4, zone: top }
+      - { any: [withholding tax], weight: 2 }
+      - { any: [isin], weight: 1 }
+      - { any: [gross amount], weight: 1 }
+    fields:
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:period from)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:period to)\D{0,14}{date}'] }
+  broker_statement:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [annual statement, activity statement], weight: 4, zone: top }
+      - { any: [realised, realized], weight: 2 }
+      - { any: [cost basis], weight: 1 }
+      - { any: [proceeds], weight: 1 }
+    fields:
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:period from)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:period to)\D{0,14}{date}'] }
+  foreign_wage_certificate:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [lohnsteuerbescheinigung], weight: 5, zone: top }
+      - { any: [bruttoarbeitslohn], weight: 2 }
+      - { any: [lohnsteuer], weight: 1 }
+      - { any: [arbeitgeber, arbeitgebers], weight: 1 }
+  customs_import_declaration:
+    kinds: [purchase_invoices]
+    target: 8
+    keywords:
+      - { any: [митническа декларация], weight: 4, zone: top }
+      - { any: [mrn], weight: 1, exact: true }
+      - { any: [митническа стойност], weight: 2 }
+      - { any: [ддс при внос], weight: 2 }
+      - { any: [вносител], weight: 1 }
+    negatives:
+      - { any: [износител], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          evidence: 1,
+          patterns: ['(?:mrn)\s*(?:№)?\s*[:.]?\s*(\d{2}[^\W_]{16})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на приемане)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на вносителя)\D{0,14}{eik}'],
+        }
+      - { name: amount, type: amount, patterns: ['(?:ддс при внос)\D{0,12}{amount}'] }
+  cmr:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [международна товарителница, consignment note], weight: 5, zone: top }
+      - { any: [cmr, чмр], weight: 1 }
+      - { any: [изпращач], weight: 1 }
+      - { any: [място на натоварване], weight: 1 }
+      - { any: [бруто тегло], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:номер на товарителницата|товарителница)\s*(?:№)?\s*[:.]?\s*(\d{4,12})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на натоварване)\D{0,14}{date}'] }
+  cash_receipt_order:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [приходен касов ордер], weight: 6, zone: top }
+      - { any: [получено от], weight: 1 }
+      - { any: [касиер], weight: 1 }
+      - { any: [сума с цифри, сума], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:приходен касов ордер)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'],
+        }
+      - {
+          name: date,
+          type: date,
+          patterns: ['(?:приходен касов ордер\s*№\s*\d{1,8})\D{0,14}{date}'],
+        }
+      - { name: issuer_eik, type: eik, evidence: 1, patterns: ['(?:еик на фирмата)\D{0,14}{eik}'] }
+      - { name: amount, type: amount, patterns: ['(?:сума с цифри)\D{0,12}{amount}'] }
+  cash_payment_order:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [разходен касов ордер], weight: 6, zone: top }
+      - { any: [да се брои], weight: 1 }
+      - { any: [касиер], weight: 1 }
+      - { any: [сума с цифри, сума], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:разходен касов ордер)\s*(?:№)?\s*[:.]?\s*(\d{1,8})'],
+        }
+      - {
+          name: date,
+          type: date,
+          patterns: ['(?:разходен касов ордер\s*№\s*\d{1,8})\D{0,14}{date}'],
+        }
+      - { name: issuer_eik, type: eik, evidence: 1, patterns: ['(?:еик на фирмата)\D{0,14}{eik}'] }
+      - { name: amount, type: amount, patterns: ['(?:сума с цифри)\D{0,12}{amount}'] }
+  loan_schedule:
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [погасителен план], weight: 5, zone: top }
+      - { any: [главница], weight: 1 }
+      - { any: [лихва], weight: 1 }
+      - { any: [месечна вноска, вноска], weight: 1 }
+      - { any: [остатък], weight: 1 }
+    negatives:
+      - { any: [лизинг], weight: 3 }
+  lease_schedule:
+    kinds: [contracts]
+    target: 8
+    keywords:
+      - { any: [план на лизинговите вноски, лизингов план], weight: 5, zone: top }
+      - { any: [главница], weight: 1 }
+      - { any: [лихва], weight: 1 }
+      - { any: [вноска], weight: 1 }
+      - { any: [остатък], weight: 1 }
+  company_status_certificate:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [удостоверение], weight: 1, zone: top }
+      - { any: [актуално състояние], weight: 4, zone: top }
+      - { any: [търговски регистър], weight: 1 }
+      - { any: [правна форма], weight: 1 }
+      - { any: [седалище], weight: 1 }
+    fields:
+      - {
+          name: date,
+          type: date,
+          evidence: 1,
+          patterns: ['(?:състояние към дата|към дата)\D{0,14}{date}'],
+        }
+      - { name: recipient_eik, type: eik, evidence: 1, patterns: ['(?:еик/пик)\D{0,14}{eik}'] }
+  vat_registration_act:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [национална агенция за приходите], weight: 2, zone: top }
+      - { any: [акт за регистрация], weight: 4, zone: top }
+      - { any: [ин по здд], weight: 1 }
+      - { any: [дата на регистрация], weight: 1 }
+    negatives:
+      - { any: [дерегистрация], weight: 6 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:номер на акта|акт)\s*(?:№)?\s*[:.]?\s*(\d{4,16})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на лицето)\D{0,14}{eik}'],
+        }
+  penalty_act:
+    kinds: [nra_letters]
+    target: 8
+    keywords:
+      - { any: [наказателно постановление], weight: 6, zone: top }
+      - { any: [нарушител], weight: 1 }
+      - { any: [наложена санкция, глоба, имуществена санкция], weight: 1 }
+      - { any: [административните нарушения], weight: 1 }
+    fields:
+      - {
+          name: number,
+          type: text,
+          patterns: ['(?:наказателно постановление)\s*(?:№)?\s*[:.]?\s*([^\W_][\w/-]{0,24})'],
+        }
+      - { name: date, type: date, patterns: ['(?:дата на издаване)\D{0,14}{date}'] }
+      - {
+          name: recipient_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на нарушителя)\D{0,14}{eik}'],
+        }
+      - { name: amount, type: amount, patterns: ['(?:наложена санкция, размер)\D{0,12}{amount}'] }
+  owner_decision:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [решение на едноличния собственик], weight: 6, zone: top }
+      - { any: [дивидент], weight: 1 }
+      - { any: [печалба], weight: 1 }
+      - { any: [годишния финансов отчет], weight: 1 }
+    fields:
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на дружеството)\D{0,14}{eik}'],
+        }
+  trial_balance:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [оборотна ведомост], weight: 6, zone: top }
+      - { any: [оборот дебит, обороти], weight: 1 }
+      - { any: [крайно кредит, крайно салдо], weight: 1 }
+      - { any: [разчети, доставчици, клиенти], weight: 1 }
+    fields:
+      - {
+          name: issuer_eik,
+          type: eik,
+          evidence: 1,
+          patterns: ['(?:еик на предприятието)\D{0,14}{eik}'],
+        }
+      - { name: period_from, type: date, evidence: 1, patterns: ['(?:период от)\D{0,14}{date}'] }
+      - { name: period_to, type: date, patterns: ['(?:период до)\D{0,14}{date}'] }
+  # Health data: nothing of it is kept as a sorting field
+  telk_decision:
+    kinds: [other]
+    target: 8
+    keywords:
+      - { any: [експертно решение], weight: 5, zone: top }
+      - { any: [телк, нелк], weight: 1 }
+      - { any: [намалена работоспособност], weight: 2 }
+      - { any: [дата на инвалидизиране], weight: 1 }

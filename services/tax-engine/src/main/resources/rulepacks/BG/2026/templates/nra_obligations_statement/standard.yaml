@@ -1,0 +1,322 @@
+# List of obligations to the revenue agency (справка за задълженията): up to eight table rows of kind, period,
+# principal and interest, and the totals. Anchors are the labels such papers usually print; the geometry is the
+# synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: nra_obligations_statement
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "СПРАВКА ЗА ЗАДЪЛЖЕНИЯТА"
+    - "публични вземания"
+  negative_phrases:
+    - "ПОГАСИТЕЛЕН ПЛАН"
+    - "ИСКАНЕ ЗА ПРЕДСТАВЯНЕ НА ДОКУМЕНТИ"
+    - "чл. 103 от ДОПК"
+  anchors:
+    - { text: "Вид задължение", zone: middle }
+    - { text: "Главница", zone: middle }
+    - { text: "Общо дължимо", zone: middle }
+
+fields:
+  addressee_name:
+    anchor: "Задължено лице"
+    region: right_of
+    type: text
+    required: true
+  addressee_eik:
+    anchor: "ЕИК на задълженото лице"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  as_of:
+    anchor: "Към дата"
+    region: right_of
+    type: date
+    required: true
+  row_1_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 1
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_1_period:
+    anchor: "Период"
+    region: table_cell
+    row: 1
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_1_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 1
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_1_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 1
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_2_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 2
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_2_period:
+    anchor: "Период"
+    region: table_cell
+    row: 2
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_2_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 2
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_2_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 2
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_3_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 3
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_3_period:
+    anchor: "Период"
+    region: table_cell
+    row: 3
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_3_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 3
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_3_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 3
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_4_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 4
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_4_period:
+    anchor: "Период"
+    region: table_cell
+    row: 4
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_4_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 4
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_4_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 4
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_5_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 5
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_5_period:
+    anchor: "Период"
+    region: table_cell
+    row: 5
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_5_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 5
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_5_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 5
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_6_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 6
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_6_period:
+    anchor: "Период"
+    region: table_cell
+    row: 6
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_6_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 6
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_6_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 6
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_7_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 7
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_7_period:
+    anchor: "Период"
+    region: table_cell
+    row: 7
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_7_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 7
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_7_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 7
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_8_kind:
+    anchor: "Вид задължение"
+    region: table_cell
+    row: 8
+    until: "Всичко главници"
+    pattern: '^(?!Няма ).+'
+    type: text
+  row_8_period:
+    anchor: "Период"
+    region: table_cell
+    row: 8
+    until: "Всичко главници"
+    pattern: '\d{2}\.\d{4}'
+    type: text
+  row_8_principal:
+    anchor: "Главница"
+    region: table_cell
+    row: 8
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_8_interest:
+    anchor: "Лихва"
+    region: table_cell
+    row: 8
+    until: "Всичко главници"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  principal_total:
+    anchor: "Всичко главници"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  interest_total:
+    anchor: "Всичко лихви"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total:
+    anchor: "Общо дължимо"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: principal_rows_sum
+    any_of:
+      - "principal_total == 0"
+      - "principal_total == row_1_principal"
+      - "principal_total == row_1_principal + row_2_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal + row_4_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal + row_4_principal + row_5_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal + row_4_principal + row_5_principal + row_6_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal + row_4_principal + row_5_principal + row_6_principal + row_7_principal"
+      - "principal_total == row_1_principal + row_2_principal + row_3_principal + row_4_principal + row_5_principal + row_6_principal + row_7_principal + row_8_principal"
+    tolerance: 0.01
+    on_fail: flag
+  - name: interest_rows_sum
+    any_of:
+      - "interest_total == 0"
+      - "interest_total == row_1_interest"
+      - "interest_total == row_1_interest + row_2_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest + row_4_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest + row_4_interest + row_5_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest + row_4_interest + row_5_interest + row_6_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest + row_4_interest + row_5_interest + row_6_interest + row_7_interest"
+      - "interest_total == row_1_interest + row_2_interest + row_3_interest + row_4_interest + row_5_interest + row_6_interest + row_7_interest + row_8_interest"
+    tolerance: 0.01
+    on_fail: flag
+  - name: total_is_principal_and_interest
+    expr: "total == principal_total + interest_total"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

@@ -1,7 +1,7 @@
 [
   {
     "rule": "import-untyped",
-    "path": "services/document-service/src/docscan_bg/samples.py",
+    "path": "services/document-service/src/docscan_bg/samples/core.py",
     "count": 5,
     "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
   },

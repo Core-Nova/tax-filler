@@ -98,7 +98,13 @@ const E2E_FLAGS = {
   // AF41 (tests/firm/bookkeeping-bridges.spec.ts): the SAF-T readiness check and the journal import need all three firm.* flags
   document: [
     'DOCUMENT_FLAGS_ENABLED',
-    ['firm.files', 'firm.bookkeeping_bridges', 'firm.journal_import', 'accountant.taxpayer_access'],
+    [
+      'firm.files',
+      'firm.bookkeeping_bridges',
+      'firm.journal_import',
+      'accountant.taxpayer_access',
+      'documents.type_registry',
+    ],
   ],
   // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer
   // them give it first (children.spec.ts), and health-consent.spec.ts's delegate test needs the refusal

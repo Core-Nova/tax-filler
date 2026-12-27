@@ -43,6 +43,7 @@ from nats.errors import TimeoutError as NatsTimeout
 from docscan.clients.bus import Bus
 from docscan.clients.storage import ObjectMissingError, Storage
 from docscan.config import Settings
+from docscan.doctypes import load_registry
 from docscan.errortracking import (
     ErrorContext,
     ErrorTrackingSettings,
@@ -53,6 +54,7 @@ from docscan.errortracking import (
 from docscan.events.casedeleted import CaseDeletedConsumer
 from docscan.events.flag_refresh import FlagRefresher, build_flag_refresher
 from docscan.events.metrics import record_stop, serve_metrics
+from docscan.events.scan_types import types_to_skip
 from docscan.firm.config import (
     build_access_follower,
     build_bin_purge,
@@ -61,6 +63,7 @@ from docscan.firm.config import (
     build_journal_sweep,
 )
 from docscan.firm.consumer import AccessConsumer
+from docscan.firm.model import KINDS
 from docscan.flags import (
     BARCODES,
     ERROR_REPORTING,
@@ -71,7 +74,7 @@ from docscan.flags import (
 from docscan.logs import configure as configure_logging
 from docscan.logs import ctx
 from docscan.pipeline import ocr
-from docscan.pipeline.engine import ScanError, ScanResult, scan
+from docscan.pipeline.engine import ScanError, ScanResult, scan_upload
 from docscan.pipeline.pagepng import array_to_png
 from docscan.pipeline.sandbox import ScanKilled, ScanSandbox
 from docscan.repositories.db import FINAL_STATUSES, Database, one
@@ -122,7 +125,7 @@ class Worker:
         db: Database,
         storage: Storage,
         bus: Bus,
-        scan_fn: Callable[..., ScanResult] = scan,
+        scan_fn: Callable[..., ScanResult] = scan_upload,
         backoff_base: float = 2.0,
         sandbox: ScanSandbox | None = None,
         flags: FlagClient | None = None,
@@ -135,6 +138,7 @@ class Worker:
             flags = store
             self.flag_refresher = build_flag_refresher(settings, store)
         self.flags = flags
+        self.types = load_registry(settings.scan_country, KINDS)  # checked at start
         # AC09: originals and page images through the taxpayer's data key
         self.keys = build_taxpayer_keys(settings, db)
         self.objects = SealedObjects(storage, self.keys)
@@ -403,11 +407,7 @@ class Worker:
             return "failed"
         t0 = asyncio.get_running_loop().time()
         try:
-            # the templates are those of the case's tax year (CY13: validYears in the packs)
-            options: dict[str, Any] = {"tax_year": doc["tax_year"]}
-            if self.flags.enabled(BARCODES, str(doc["id"])):  # K09: off, the step never runs
-                options["barcodes_enabled"] = True
-            job = functools.partial(self.scan_fn, data, "", **options)
+            job = functools.partial(self.scan_fn, data, "", **self._scan_options(doc))
             result: ScanResult = await to_thread.run_sync(job)
         except ScanError:
             await self._fail(doc, "unreadable", tsv)
@@ -458,6 +458,16 @@ class Worker:
             one(await to_thread.run_sync(self.db.get_document, doc["id"])), payload
         )
         return "scanned"
+
+    def _scan_options(self, doc: dict[str, Any]) -> dict[str, Any]:
+        # the templates are those of the case's tax year (CY13: validYears in the packs)
+        options: dict[str, Any] = {"tax_year": doc["tax_year"]}
+        if self.flags.enabled(BARCODES, str(doc["id"])):  # K09: off, the step never runs
+            options["barcodes_enabled"] = True
+        skip = types_to_skip(self.types, self.flags, taxpayer_of(doc))
+        if skip:
+            options["skip_types"] = skip
+        return options
 
     def _store_pages(self, doc: dict[str, Any], result: ScanResult) -> None:
         pngs = result.page_pngs or [array_to_png(p) for p in result.prepared_pages]

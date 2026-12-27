@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Any
 
 from docscan.pipeline.engine import ScanError
 from docscan.pipeline.ocr import OcrError
@@ -62,9 +63,9 @@ def _once(data: bytes) -> None:
             os._exit(137)
 
 
-def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = None) -> object:
+def scan_or_misbehave(data: bytes, filename: str = "", **options: Any) -> object:
     """The real scan, except for files that carry a marker comment after the PDF."""
-    from docscan.pipeline.engine import scan
+    from docscan.pipeline.engine import scan_upload
 
     if b"% hang-now" in data:
         # test-quality: allow-sleep the child must hang until the parent kills it
@@ -75,7 +76,7 @@ def scan_or_misbehave(data: bytes, filename: str = "", tax_year: int | None = No
     if b"% slow-now" in data:
         # test-quality: allow-sleep a slow scan, proves the timeout is not hit for a short delay
         time.sleep(1.5)
-    return scan(data, filename, tax_year=tax_year)
+    return scan_upload(data, filename, **options)
 
 
 def probe(data: bytes, filename: str = "", tax_year: int | None = None) -> object:

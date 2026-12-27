@@ -1,0 +1,70 @@
+# Protocol of an electronically filed declaration: incoming number, day, what was filed and whether it was accepted.
+# Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: declaration_receipt_protocol
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ПРОТОКОЛ"
+    - "Входящ номер"
+  negative_phrases:
+    - "по чл. 117"
+    - "ПЛАТЕЖНО НАРЕЖДАНЕ"
+    - "ОБЩО СЪБРАНИЕ"
+  anchors:
+    - { text: "Дата на подаване", zone: middle }
+    - { text: "Вид документ", zone: middle }
+    - { text: "Статус", zone: middle }
+
+fields:
+  incoming_number:
+    anchor: ["Входящ номер", "Вх. №"]
+    region: right_of
+    pattern: '\d{2,6} ?[A-ZА-Я] ?\d{5,9}|\d{8,16}'
+    type: text
+    required: true
+  filed_at:
+    anchor: ["Дата на подаване", "Подадена на"]
+    region: right_of
+    type: date
+    required: true
+  form:
+    anchor: ["Вид документ", "Вид на декларацията"]
+    region: right_of
+    type: text
+    required: true
+  filer_eik:
+    anchor: "ЕИК на задълженото лице"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  period_from:
+    anchor: "За период от"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "За период до"
+    region: right_of
+    type: date
+  result:
+    anchor: "Статус"
+    region: right_of
+    pattern: '(?i)приета|отхвърлена|обработва се'
+    type: text
+    required: true
+
+checks:
+  - name: period_in_order
+    expr: "period_from <= period_to"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

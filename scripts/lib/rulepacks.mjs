@@ -102,7 +102,7 @@ export function checksumOfDir(dir) {
  * Pack files of a folder with Windows line endings. Git keeps them with LF, so a checksum made from CRLF bytes holds on
  * the machine that released the pack and in no other checkout or image.
  */
-export function windowsLineEndings(dir) {
+function windowsLineEndings(dir) {
   return packFileNames(dir).filter((name) => readFileSync(join(dir, name)).includes('\r\n'));
 }
 

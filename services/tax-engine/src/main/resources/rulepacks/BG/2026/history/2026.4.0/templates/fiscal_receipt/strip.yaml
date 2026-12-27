@@ -1,0 +1,97 @@
+# Fiscal receipt (касова бележка) of a till: shop, total, payment, number, date and time. The QR code (K09,
+# docscan_bg.fiscal) gives the same keys and, where the flag document.barcodes is on, replaces what the print gave; a
+# difference is noted on the field. The geometry is the synthetic 80 mm strip of docscan_bg.samples `[verify]` against
+# real strips.
+doc_type: fiscal_receipt
+layout: strip
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ФИСКАЛЕН БОН"
+    - "ОБЩА СУМА"
+  negative_phrases:
+    - "ДНЕВЕН ФИНАНСОВ ОТЧЕТ"
+    - "СЛУЖЕБЕН БОН"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "ИН по ЗДДС", zone: top }
+    - { text: "Касов бон", zone: middle }
+    - { text: "Час", zone: middle }
+
+fields:
+  issuer_name:
+    anchor: "ИН по ЗДДС"
+    region: above
+    row: 3
+    type: text
+  issuer_eik:
+    anchor: "ЕИК"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  receipt_number:
+    anchor: "Касов бон"
+    region: right_of
+    pattern: '\d{4,10}'
+    type: text
+    max_gap: 0.8
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  date:
+    anchor: "Дата"
+    region: right_of
+    type: date
+    required: true
+  time:
+    anchor: "Час"
+    region: right_of
+    pattern: '\d{1,2}:\d{2}(?::\d{2})?'
+    type: text
+  amount:
+    anchor: ["ОБЩА СУМА", "OBLUA CYMA"]
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  cash_amount:
+    anchor: "В БРОЙ"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  card_amount:
+    anchor: "С КАРТА"
+    region: right_of
+    pattern: '-?(?:\d{1,3}(?:[ .,]\d{3})+|\d+) ?[.,] ?\d{2}(?!\d)'
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  device_number:
+    anchor: "ФИСКАЛЕН БОН"
+    region: below
+    pattern: '\b[A-Z]{2}\d{6}\b'
+    type: text
+    max_gap: 0.8
+    ocr: { psm: 7, confusions: { "2K": ZK, "OT": DT, "0T": DT, "0У": DY, "OУ": DY, "PУ": DY, "0Y": DY, "OY": DY } }
+
+checks:
+  - name: paid_equals_total
+    any_of:
+      - "amount == cash_amount + card_amount"
+      - "amount == cash_amount"
+      - "amount == card_amount"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

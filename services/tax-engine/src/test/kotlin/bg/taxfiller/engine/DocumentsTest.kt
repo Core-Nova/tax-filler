@@ -169,6 +169,22 @@ class DocumentRulesTest {
     }
 
     @Test
+    fun `the papers that only support the return are optional, scanned and never ask for the other party's number`() {
+        val listed =
+            mapOf(
+                "rental_contract" to docs("S1" to listOf("rent")),
+                "property_valuation_certificate" to docs("S1" to listOf("sale"), "P1" to listOf("realestate")),
+                "foreign_wage_certificate" to docs("A3" to "yes"),
+            )
+        listed.forEach { (type, documents) ->
+            documents.getValue(type).required shouldBe false
+            rules.fieldsOf(type)!!.scanned shouldBe true
+            rules.fieldsOf(type)!!.fields.none { it.type == "egn" } shouldBe true
+            docs("S1" to listOf("employed"), "A3" to "no").containsKey(type) shouldBe false
+        }
+    }
+
+    @Test
     fun `a donation also keeps the recipient EIK and the date`() {
         val keys = rules.fieldsOf("donation")!!.fields.map { it.key }
         keys shouldContainExactly listOf("recipient_name", "recipient_class", "amount", "recipient_eik", "donation_date")

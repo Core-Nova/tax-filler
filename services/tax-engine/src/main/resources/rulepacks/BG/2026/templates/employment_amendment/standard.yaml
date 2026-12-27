@@ -1,0 +1,99 @@
+# Amendment of an employment contract (допълнително споразумение, КТ чл. 119): new salary or position and the day it
+# takes effect. Anchors are the labels such papers usually print; the geometry is the synthetic layout of
+# docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: employment_amendment
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ДОПЪЛНИТЕЛНО СПОРАЗУМЕНИЕ"
+    - "към трудов договор"
+  negative_phrases:
+    - "ПРЕКРАТЯВАМ"
+    - "ГРАЖДАНСКИ ДОГОВОР"
+    - "ДОГОВОР ЗА НАЕМ"
+  anchors:
+    - { text: "Работодател", zone: top }
+    - { text: "чл. 119", zone: top }
+    - { text: "Считано от", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "към трудов договор"
+    region: above
+    row: 1
+    pattern: '\d{1,6}(?= ?/)'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  doc_date:
+    anchor: "към трудов договор"
+    region: above
+    row: 1
+    type: date
+  contract_ref:
+    anchor: "към трудов договор"
+    region: right_of
+    pattern: '\d{1,6}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  contract_date:
+    anchor: "към трудов договор"
+    region: right_of
+    type: date
+  employer_name:
+    anchor: "Работодател"
+    region: right_of
+    type: text
+    required: true
+  person_name:
+    anchor: ["Работник или служител", "Служител"]
+    region: right_of
+    type: text
+    required: true
+  person_id:
+    anchor: ["ЕГН", "ЕГН/ЛНЧ"]
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  new_position:
+    anchor: "Нова длъжност"
+    region: right_of
+    type: text
+  new_salary:
+    anchor: ["Ново основно месечно възнаграждение", "Ново основно възнаграждение"]
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  currency:
+    anchor: ["Ново основно месечно възнаграждение"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  effective_on:
+    anchor: "Считано от"
+    region: right_of
+    type: date
+    required: true
+
+checks:
+  - name: contract_is_older
+    expr: "doc_date >= contract_date"
+    tolerance: 0
+    on_fail: flag
+  - name: effective_after_the_contract
+    expr: "effective_on >= contract_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

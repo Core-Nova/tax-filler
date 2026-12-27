@@ -1,0 +1,81 @@
+# Payment order for a credit transfer (платежно нареждане), as internet banking prints it. Anchors are the labels such
+# papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real,
+# consented document.
+doc_type: payment_order
+layout: transfer
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ПЛАТЕЖНО НАРЕЖДАНЕ"
+    - "за кредитен превод"
+  negative_phrases:
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+    - "ПРИХОДЕН КАСОВ ОРДЕР"
+    - "РАЗХОДЕН КАСОВ ОРДЕР"
+    - "Номер на фактурата"
+  anchors:
+    - { text: "IBAN на наредителя", zone: top }
+    - { text: "IBAN на получателя", zone: top }
+    - { text: "Основание за плащане", zone: middle }
+
+fields:
+  payer_name:
+    anchor: ["Наредител", "Платец"]
+    region: right_of
+    type: text
+    required: true
+  payer_iban:
+    anchor: ["IBAN на наредителя", "IBAN на платеца"]
+    region: right_of
+    type: iban
+    required: true
+  payee_name:
+    anchor: "Получател"
+    region: right_of
+    type: text
+    required: true
+  payee_iban:
+    anchor: "IBAN на получателя"
+    region: right_of
+    type: iban
+    required: true
+  amount:
+    anchor: ["Сума на превода", "Сума"]
+    region: right_of
+    type: money
+    max_gap: 0.3
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: "Валута"
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  reason:
+    anchor: "Основание за плащане"
+    region: right_of
+    type: text
+  executed_on:
+    anchor: ["Дата на изпълнение", "Дата на плащане"]
+    region: right_of
+    type: date
+  status:
+    anchor: "Статус"
+    region: right_of
+    type: text
+
+checks:
+  - name: amount_is_positive
+    expr: "amount > 0"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

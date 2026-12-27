@@ -8,6 +8,7 @@ expensive to edit, so "ал. 1" never matches "ал. 4".
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -18,7 +19,13 @@ DIGIT_COST = 3
 
 
 def normalise(text: str) -> str:
-    t = current_adapter().fold_text(unicodedata.normalize("NFC", text).casefold())
+    return _normalise(text, current_adapter().fold_text)
+
+
+@lru_cache(maxsize=65536)
+def _normalise(text: str, fold: Callable[[str], str]) -> str:
+    """Cached: every template looks for its phrases in the same words of a page."""
+    t = fold(unicodedata.normalize("NFC", text).casefold())
     return "".join(ch for ch in t if ch.isalnum())
 
 

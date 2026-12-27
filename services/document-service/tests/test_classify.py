@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from docscan.pipeline import textlayer
@@ -59,7 +61,7 @@ def test_the_payment_slip_and_the_two_certificates_are_told_apart(i):
     assert cert_on_slip.score < 0.5
 
 
-@pytest.mark.parametrize("kind", ["prose", "rental"])
+@pytest.mark.parametrize("kind", ["prose", "proxy"])
 def test_unrelated_documents_are_unknown(kind):
     c = classify(TEMPLATES, pages_of(make_unknown(kind, 1, 0)))
     assert c.doc_type == UNKNOWN
@@ -88,7 +90,7 @@ def test_ambiguity_between_types_is_unknown(monkeypatch):
     doc = pages_of(make_document("sb_45_1", "label_value", 1, 0))
     fake = mod.TemplateScore
     scores = [fake("a", "x", 0.9, 1, 1, None, 0), fake("b", "y", 0.85, 1, 1, None, 0)]
-    monkeypatch.setattr(mod, "score_template", lambda t, p: scores.pop(0))
+    monkeypatch.setattr(mod, "_score", lambda t, text, title=None: scores.pop(0))
     tpls = load_templates(BG_2026)[:2]
     tpls = [
         type(tpls[0])(**{**tpls[0].__dict__, "doc_type": "a", "layout": "x"}),
@@ -114,3 +116,26 @@ def test_the_firm_documents_are_told_apart(i):
         for other in FIRM_TYPES:
             if other != want:
                 assert score_template(_template(other), pages).score < 0.5, (want, other)
+
+
+def test_templates_without_a_title_on_the_page_do_not_change_the_answer():
+    """Their anchors are only looked for when the answer could depend on them."""
+    pages = pages_of(make_document("invoice", "standard", 3, 0))
+    c = classify(TEMPLATES, pages)
+    everything = [score_template(t, pages) for t in TEMPLATES]
+    assert c.doc_type == max(everything, key=lambda s: s.score).doc_type
+    assert c.score == max(s.score for s in everything)
+    unknown = classify(TEMPLATES, pages_of(make_unknown("prose", 1, 0)))
+    assert len(unknown.scores) == len(TEMPLATES)
+
+
+def test_three_negative_phrases_take_the_whole_penalty():
+    pages = pages_of(make_document("invoice", "standard", 3, 0))
+    base = _template("invoice")
+    many = replace(
+        base.classify,
+        negative_phrases=("Сума на ДДС", "Сума за плащане", "Данъчна основа", "а", "б", "в", "г"),
+    )
+    assert score_template(replace(base, classify=many), pages).negative == 1.0
+    one = replace(base.classify, negative_phrases=("Сума на ДДС", *"абвгд"))
+    assert score_template(replace(base, classify=one), pages).negative == pytest.approx(1 / 3, 0.01)

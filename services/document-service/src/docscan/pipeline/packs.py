@@ -23,7 +23,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-from docscan.pipeline.templates import Template, load_templates
+from docscan.pipeline.templates import CONSTANTS_FILE, Template, load_templates
 
 PACKS_ENV = "DOCSCAN_PACKS"
 TEMPLATES_DIR = "templates"
@@ -72,10 +72,13 @@ def pack_template_dirs(country: str, root: Path | None = None) -> tuple[PackTemp
 
 def pack_template_files(country: str, root: Path | None = None) -> tuple[tuple[str, Path], ...]:
     """Every loadable template file of a country's packs as
-    (``<YYYY>/templates/<doc_type>/<file>``, path), in name order: what the template set version is
-    computed over."""
+    (``<YYYY>/templates/<doc_type>/<file>``, path), in name order, after the numbers their checks
+    use (``constants.yaml``): what the template set version is computed over."""
     out: list[tuple[str, Path]] = []
     for pack in pack_template_dirs(country, root):
+        numbers = pack.directory / CONSTANTS_FILE
+        if numbers.is_file():
+            out.append((f"{pack.year}/{TEMPLATES_DIR}/{CONSTANTS_FILE}", numbers))
         out.extend(
             (f"{pack.year}/{TEMPLATES_DIR}/{p.parent.name}/{p.name}", p)
             for p in sorted(pack.directory.glob("*/*.yaml"))

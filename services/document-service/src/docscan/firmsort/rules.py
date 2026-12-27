@@ -107,6 +107,7 @@ class DocTypeRule:
     fields: tuple[FieldRule, ...]
     layouts: tuple[Layout, ...] = ()
     layout_weight: float = 0.0
+    general: bool = False  # on a tie a narrower rule of the same score wins
 
 
 @dataclass(frozen=True)
@@ -120,6 +121,7 @@ class RuleSet:
     firm_keyword_weight: float
     firm_target: float
     months: Mapping[str, int]
+    open_kinds: frozenset[str]  # a firm's own keyword gives them alone, whatever rules exist
     doc_types: tuple[DocTypeRule, ...]
 
     @property
@@ -195,6 +197,7 @@ def _doc_type(
         fields=tuple(_field(f, macros, fold) for f in raw.get("fields", [])),
         layouts=layouts,
         layout_weight=float(raw.get("layout_weight", 0)),
+        general=bool(raw.get("general")),
     )
 
 
@@ -205,6 +208,8 @@ def parse_rules(text: str, fold: Callable[[str], str], kinds: frozenset[str]) ->
         raise RulesError.no_doc_types()
     macros = {k: str(v) for k, v in (raw.get("macros") or {}).items()}
     doc_types = tuple(_doc_type(k, v, macros, fold) for k, v in sorted(raw["doc_types"].items()))
+    if strange := set(raw.get("open_kinds") or ()) - kinds:
+        raise RulesError.unknown_kinds("open_kinds", strange)
     for rule in doc_types:
         unknown = set(rule.kinds) - kinds
         if unknown:
@@ -220,6 +225,7 @@ def parse_rules(text: str, fold: Callable[[str], str], kinds: frozenset[str]) ->
         top_lines=int(raw["top_lines"]),
         firm_keyword_weight=float(raw["firm_keyword_weight"]),
         firm_target=float(raw["firm_target"]),
+        open_kinds=frozenset(raw.get("open_kinds") or ()),
         months={fold(k.lower()): int(v) for k, v in (raw.get("months") or {}).items()},
         doc_types=doc_types,
     )

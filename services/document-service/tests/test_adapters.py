@@ -115,6 +115,12 @@ def test_use_adapter_overrides_and_restores():
 def test_core_helpers_go_through_the_adapter():
     # BG: d.m.yyyy dates and Latin lookalikes folded to Cyrillic
     assert parse_date("05.03.2024") == ("2024-03-05", True)
+    # the forms foreign papers use: ISO, and English with the month in words
+    assert parse_date("2024-03-05") == ("2024-03-05", True)
+    assert parse_date("5 March 2024") == ("2024-03-05", True)
+    assert parse_date("31 Dec. 2024") == ("2024-12-31", True)
+    assert parse_date("2024-02-30") == ("2024-02-30", False)
+    assert parse_date("5 Marz 24") == (None, False)
     assert normalise("Cmetka") == normalise("Сметка")
 
 

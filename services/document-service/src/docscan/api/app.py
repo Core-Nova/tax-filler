@@ -12,6 +12,7 @@ from typing import Any
 from anyio import to_thread
 from fastapi import APIRouter, FastAPI, Request, Response
 
+from docscan.api.document_types import router as document_types_router
 from docscan.api.documents import API_PREFIX
 from docscan.api.documents import router as documents_router
 from docscan.api.export import router as export_router
@@ -25,6 +26,7 @@ from docscan.clients.malware import ClamdScanner, MalwareGate
 from docscan.clients.storage import Storage
 from docscan.clients.tokens import TokenVerifier
 from docscan.config import Settings
+from docscan.doctypes import load_registry
 from docscan.errortracking import ErrorTrackingSettings, build_reporter, install
 from docscan.events.flag_refresh import FlagRefresher, build_flag_refresher
 from docscan.events.revoked import RevokedGrantFollower
@@ -37,6 +39,7 @@ from docscan.firm.firm_export_controller import router as firm_exports_router
 from docscan.firm.ingest_controller import router as ingest_router
 from docscan.firm.journal_controller import router as journal_router
 from docscan.firm.kinds_controller import router as kinds_router
+from docscan.firm.model import KINDS
 from docscan.firm.sort_controller import router as sort_router
 from docscan.firm.statement_controller import router as statement_router
 from docscan.firm.store_controller import router as store_router
@@ -48,6 +51,7 @@ from docscan.repositories.revoked_grants import RevokedGrantCache
 from docscan.schemas.problems import ProblemError
 from docscan.services.audit import DecisionAuditor
 from docscan.services.broker_import import BrokerImportService, ImportStores
+from docscan.services.document_types import DocumentTypeService
 from docscan.services.documents import DocumentService
 
 from .version import router as version_router
@@ -71,6 +75,7 @@ class Components:
     flags: FlagStore | None = None
     flag_refresher: FlagRefresher | None = None  # admin-service's flag snapshot (None: not set)
     broker: BrokerImportService | None = None  # K19, flag documents.broker_csv
+    document_types: DocumentTypeService | None = None  # TX05, flag documents.type_registry
 
 
 def build_components(
@@ -94,8 +99,21 @@ def build_components(
     service.flags = flags  # AC01, flag accountant.taxpayer_access
     refresher = build_flag_refresher(s, flags)
     broker = BrokerImportService(s, ImportStores(db, storage, bus), service, flags)
+    types = DocumentTypeService(load_registry(s.scan_country, KINDS), flags)  # checked at start
     return Components(
-        s, db, storage, bus, verifier, service, audit, revoked, files, flags, refresher, broker
+        s,
+        db,
+        storage,
+        bus,
+        verifier,
+        service,
+        audit,
+        revoked,
+        files,
+        flags,
+        refresher,
+        broker,
+        types,
     )
 
 
@@ -175,6 +193,7 @@ def _include_routers(app: FastAPI) -> None:
     app.include_router(entity_retention_router)  # AF28, flag firm.data_protection
     app.include_router(ingest_router)  # service calls (P06): /v1/internal/firm-files
     app.include_router(kinds_router)  # AF52: GET /v1/record-kinds
+    app.include_router(document_types_router)  # TX05, flag documents.type_registry
     app.include_router(imports_router)  # K19, flag documents.broker_csv
     for router in _ROUTERS:
         app.include_router(router)

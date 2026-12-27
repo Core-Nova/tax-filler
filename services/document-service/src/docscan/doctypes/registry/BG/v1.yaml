@@ -1,0 +1,2886 @@
+# Registry of document types, Bulgaria (TX05): every type of skills/tax-law/bg/document-catalogue/SKILL.md that is not
+# retired, once per country and not per tax year. The yearly documents of a person's return stay in the rule pack
+# (documents.yaml); this file says what a document is, how it is kept and what the product does with it.
+# Engineering reference, not legal advice. Read and validated at start by docscan.doctypes; change anything below and
+# raise `version`. The titles with a source are those of the skill; `verify: true` = the skill marks the whole row
+# (form number, title and fields are common practice and wait for the official form or a consented real sample).
+#
+#   group        one of `groups`                     use          data (values feed a computation or a record) | evidence
+#   sensitivity  business | personal | third_party (also other people's data) | special (health, criminal data)
+#   retention    a key of `retentions`: years after the end of the document's year; null = no rule modelled
+#   kinds        the folders of a firm file it can land in, the usual one first
+#   feeds        services: keys of skills/tax-law/bg/service-catalogue; forms: form and appendix ("2001-3")
+#   state        scanned (a template reads it) | typed (a person types it) | sorted (the firm sorter knows it) | listed
+#   aliases      other keys of the same document (the sorter's payroll_sheet is the template's payroll)
+country: BG
+version: 1
+
+groups:
+  - { key: personal_income, title: { bg: 'Доходи на физическо лице', en: 'Personal income' } }
+  - {
+      key: property_vehicles,
+      title: { bg: 'Имоти и превозни средства', en: 'Property and vehicles' },
+    }
+  - { key: investments, title: { bg: 'Инвестиции и криптоактиви', en: 'Investments and crypto' } }
+  - { key: reliefs_family, title: { bg: 'Облекчения и семейство', en: 'Reliefs and family' } }
+  - {
+      key: health_disability,
+      title: { bg: 'Здраве и намалена работоспособност', en: 'Health and disability' },
+    }
+  - { key: foreign_income, title: { bg: 'Доходи от чужбина', en: 'Foreign income' } }
+  - { key: social_security, title: { bg: 'Социално осигуряване', en: 'Social security' } }
+  - {
+      key: identity_authority,
+      title: { bg: 'Самоличност и упълномощаване', en: 'Identity and authority' },
+    }
+  - { key: purchases_sales, title: { bg: 'Покупки и продажби', en: 'Purchases and sales' } }
+  - { key: bank_cash, title: { bg: 'Банка и каса', en: 'Bank and cash' } }
+  - { key: payroll_personnel, title: { bg: 'Заплати и персонал', en: 'Payroll and personnel' } }
+  - { key: customs_transport, title: { bg: 'Митници и транспорт', en: 'Customs and transport' } }
+  - { key: contracts, title: { bg: 'Договори', en: 'Contracts' } }
+  - {
+      key: assets_accounts,
+      title: { bg: 'Активи, склад и отчети', en: 'Assets, stock and accounts' },
+    }
+  - {
+      key: registrations,
+      title: { bg: 'Регистрации и фирмени документи', en: 'Registrations and company papers' },
+    }
+  - {
+      key: authority_letters,
+      title: { bg: 'Писма и актове на институции', en: 'Letters and acts of authorities' },
+    }
+
+# Every period is [verify]: only secondary sources were read (skills/tax-law/bg/accountant-workflows, "Keeping documents").
+retentions:
+  # The insurance code asks 50 years for contracts, amendments, orders and pay sheets (payroll skill 2.2); the file kind
+  # `contracts` keeps 11. The longer period is taken, and these papers go to the kind `payroll`, which keeps 50.
+  pay_record: { years: 50, verify: true, basis: [KSO-5-7-1, ZSch-12-1-payroll-50y] }
+  # Sick-note files: 5 years from 1 January of the next year (НПОПДОО чл. 6, ал. 2).
+  sick_note_file: { years: 5, verify: true, basis: [NPOPDOO-6-2] }
+  # Papers for tax and insurance control: 5 years after the limitation period (the longest reading, Y + 11). Company and
+  # registration papers have no period of their own in the skills and take this one.
+  tax_record: { years: 11, verify: true, basis: [DOPK-38-1-3, DOPK-171, ZDDS-121] }
+  other_record: { years: 3, verify: true, basis: [ZSch-12-1-other-3y] }
+  # Anti-money-laundering papers: the period of ЗМИП is not in the skills, so none is given here.
+  not_modelled: { years: null, verify: true, basis: [] }
+
+types:
+  # 1. Personal income
+  - docType: sb_45_1
+    title:
+      { bg: 'Служебна бележка по чл. 45, ал. 1 ЗДДФЛ', en: 'Employer certificate (art. 45(1))' }
+    help:
+      bg: 'Годишна бележка от работодателя с дохода от заплата, осигуровките и удържания данък.'
+      en: "The employer's yearly certificate: salary income, contributions and tax withheld."
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-1', '2001-10'] }
+    state: scanned
+  - docType: sb_45_5
+    title:
+      {
+        bg: 'Служебна бележка по чл. 45, ал. 5 ЗДДФЛ',
+        en: 'Annual certificate from the payer (art. 45(5))',
+      }
+    help:
+      bg: 'Годишна бележка от фирма, платила хонорар, наем или друг доход.'
+      en: 'Yearly certificate from a company that paid a fee, rent or other income.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3', '2001-4'] }
+    state: scanned
+  - docType: smetka_izplateni_sumi
+    title: { bg: 'Сметка за изплатени суми', en: 'Statement of amounts paid' }
+    help:
+      bg: 'Документ от платеца за всяко плащане с нормативно признати разходи, осигуровки и данък.'
+      en: "The payer's document for each payment: statutory expenses, contributions and tax."
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3', '2001-4'] }
+    state: scanned
+  - docType: sb_45_7
+    title:
+      {
+        bg: 'Служебна бележка по чл. 45, ал. 7 ЗДДФЛ',
+        en: 'Certificate for income from other sources (art. 45(7))',
+      }
+    help:
+      bg: 'Бележка от платеца за доход от други източници.'
+      en: "The payer's certificate for income from other sources."
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-6'] }
+    state: typed
+  - docType: nra_income_statement
+    title: { bg: 'Справка от НАП за доходите', en: 'NRA statement of income' }
+    help:
+      bg: 'Справка от портала на НАП с доходите, които платците са подали за годината.'
+      en: "The NRA portal's list of the income payers reported for the year."
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-1', '2001-3', '2001-4', '2001-5', '2001-6'] }
+    state: scanned
+    verify: true
+  - docType: own_business_income
+    title: { bg: 'Доход от дейност без документ', en: 'Business income without a payer document' }
+    help:
+      bg: 'Доход от свободна професия или дейност, за който няма бележка от платец.'
+      en: 'Freelance or business income without a certificate from a payer.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3'] }
+    state: typed
+  - docType: other_income
+    title: { bg: 'Доход от други източници', en: 'Income from other sources' }
+    help:
+      bg: 'Доход от други източници, който се въвежда ръчно.'
+      en: 'Income from other sources, typed by hand.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-6'] }
+    state: typed
+  - docType: civil_contract
+    title: { bg: 'Граждански договор', en: 'Civil contract' }
+    help:
+      bg: 'Договор за конкретна работа с физическо лице: страни, предмет, възнаграждение и срок.'
+      en: 'A contract with an individual for a specific task: parties, subject, fee and term.'
+    group: personal_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [civil_contracts], forms: ['2001-3'] }
+    state: scanned
+    verify: true
+  - docType: contractor_insurance_declaration
+    title:
+      { bg: 'Декларация на изпълнителя за осигуряване', en: "Contractor's insurance declaration" }
+    help:
+      bg: 'Декларация на изпълнителя дали е осигурен другаде, дали е пенсионер и дали има намалена работоспособност.'
+      en: 'The contractor declares other insurance, pension and reduced working capacity.'
+    group: personal_income
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [civil_contracts] }
+    state: listed
+    verify: true
+  - docType: rental_contract
+    title: { bg: 'Договор за наем', en: 'Rental contract' }
+    help:
+      bg: 'Договор за наем: страни, адрес на имота, месечен наем и срок.'
+      en: 'A rental contract: parties, address, monthly rent and term.'
+    group: personal_income
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [rental_income_return], forms: ['2001-4'] }
+    state: scanned
+    verify: true
+  - docType: rent_receipt
+    title: { bg: 'Разписка за платен наем', en: 'Rent receipt' }
+    help:
+      bg: 'Разписка за платен наем за месец.'
+      en: "A receipt for a month's rent."
+    group: personal_income
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-4'] }
+    state: listed
+    verify: true
+  - docType: dividend_certificate
+    title: { bg: 'Документ за изплатен дивидент', en: 'Dividend document' }
+    help:
+      bg: 'Документ за изплатен дивидент: брутна сума, окончателен данък и нетна сума.'
+      en: 'A paid dividend: gross amount, final tax and net amount.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [dividend_distribution], forms: ['2001-8'] }
+    state: listed
+    verify: true
+  - docType: bank_interest_certificate
+    title: { bg: 'Удостоверение за лихви по влог', en: 'Bank interest certificate' }
+    help:
+      bg: 'Удостоверение от банка за получени лихви и удържан данък по влог.'
+      en: "The bank's certificate of deposit interest and the tax withheld."
+    group: personal_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-8'] }
+    state: listed
+    verify: true
+  - docType: royalty_statement
+    title: { bg: 'Отчет за авторски възнаграждения', en: 'Royalty statement' }
+    help:
+      bg: 'Отчет за авторски и лицензионни възнаграждения за период.'
+      en: 'Statement of copyright and licence fees for a period.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3'] }
+    state: listed
+    verify: true
+  - docType: farm_subsidy_notice
+    title: { bg: 'Уведомление за субсидия', en: 'Farm subsidy notice' }
+    help:
+      bg: 'Уведомление от Държавен фонд „Земеделие“ за изплатена субсидия по схема.'
+      en: 'Notice from State Fund Agriculture of a subsidy paid under a scheme.'
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [farmer_return], forms: ['2001-3'] }
+    state: listed
+    verify: true
+  - docType: income_register
+    title: { bg: 'Книга за приходите на свободна професия', en: "Freelancer's income book" }
+    help:
+      bg: 'Книга с приходите на лице със свободна професия, ред по ред.'
+      en: "A freelancer's book of income, line by line."
+    group: personal_income
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3'] }
+    state: listed
+    verify: true
+  - docType: payslip
+    title: { bg: 'Фиш за заплата', en: 'Payslip' }
+    help:
+      bg: 'Месечен фиш за заплата. Не е основание за годишната декларация, използва се за справка.'
+      en: 'A monthly payslip. It is kept for reference and is not a source for the annual return.'
+    group: personal_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: platform_seller_report
+    title: { bg: 'Справка от платформа за продавач (DAC7)', en: 'Platform seller report (DAC7)' }
+    help:
+      bg: 'Годишна справка от онлайн платформа за продажбите или наемите през нея.'
+      en: "A platform's yearly report of sales or rentals made through it."
+    group: personal_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-3', '2001-4'] }
+    state: listed
+    verify: true
+  # 2. Property and vehicles
+  - docType: notary_deed
+    title: { bg: 'Нотариален акт', en: 'Notary deed (sale)' }
+    help:
+      bg: 'Нотариален акт за продажба на имот: дата, цена и описание.'
+      en: 'The notary deed of a property sale: date, price and description.'
+    group: property_vehicles
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [property_sale_return], forms: ['2001-5'] }
+    state: typed
+    verify: true
+  - docType: property_acquisition_document
+    title: { bg: 'Документ за придобиване на имот', en: 'Property acquisition document' }
+    help:
+      bg: 'Документ, с който имотът е придобит: покупка, наследство, дарение или строеж.'
+      en: 'How the property was acquired: purchase, inheritance, gift or construction.'
+    group: property_vehicles
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-5'] }
+    state: typed
+    verify: true
+  - docType: property_valuation_certificate
+    title: { bg: 'Удостоверение за данъчна оценка', en: 'Property tax valuation certificate' }
+    help:
+      bg: 'Удостоверение от общината за данъчната оценка на имот.'
+      en: "The municipality's certificate of a property's tax valuation."
+    group: property_vehicles
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [local_taxes] }
+    state: scanned
+  - docType: cadastral_sketch
+    title: { bg: 'Скица или схема на имот', en: 'Cadastral sketch' }
+    help:
+      bg: 'Скица или схема с идентификатора и площта на имота.'
+      en: "A sketch with the property's identifier and area."
+    group: property_vehicles
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: preliminary_sale_contract
+    title: { bg: 'Предварителен договор', en: 'Preliminary sale contract' }
+    help:
+      bg: 'Предварителен договор за продажба на имот: цена, капаро и срок.'
+      en: 'A preliminary property contract: price, deposit and deadline.'
+    group: property_vehicles
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: building_completion_document
+    title: { bg: 'Акт обр. 15, 16, разрешение за ползване', en: 'Building completion document' }
+    help:
+      bg: 'Акт образец 15 или 16 или разрешение за ползване на строеж.'
+      en: 'Act 15 or 16, or the permit for use of a building.'
+    group: property_vehicles
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: vehicle_registration_certificate
+    title:
+      {
+        bg: 'Свидетелство за регистрация на МПС, част I и II',
+        en: 'Vehicle registration certificate',
+      }
+    help:
+      bg: 'Талон на превозно средство: регистрационен номер, мощност и екологична категория.'
+      en: "The vehicle's registration number, power and emission category."
+    group: property_vehicles
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [local_taxes, fixed_assets_monthly] }
+    state: listed
+    verify: true
+  - docType: vehicle_sale_contract
+    title: { bg: 'Договор за покупко-продажба на МПС', en: 'Vehicle sale contract' }
+    help:
+      bg: 'Договор за покупко-продажба на превозно средство: страни, цена и дата.'
+      en: 'A vehicle sale: parties, price and date.'
+    group: property_vehicles
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [local_taxes], forms: ['2001-5'] }
+    state: listed
+    verify: true
+  - docType: vehicle_insurance_policy
+    title: { bg: 'Полица гражданска отговорност, каско', en: 'Vehicle insurance policy' }
+    help:
+      bg: 'Полица „Гражданска отговорност“ или „Каско“: период и премия.'
+      en: 'Motor liability or casco policy: period and premium.'
+    group: property_vehicles
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: local_tax_notice
+    title:
+      {
+        bg: 'Съобщение за данък върху недвижимите имоти и такса битови отпадъци',
+        en: 'Local tax and waste fee notice',
+      }
+    help:
+      bg: 'Съобщение от общината за данъка върху имота и таксата за битови отпадъци по вноски.'
+      en: "The municipality's notice of property tax and waste fee, by instalment."
+    group: property_vehicles
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [local_taxes] }
+    state: scanned
+    verify: true
+  - docType: local_tax_receipt
+    title: { bg: 'Приходна квитанция за местни данъци', en: 'Local tax receipt' }
+    help:
+      bg: 'Приходна квитанция за платен местен данък или такса.'
+      en: 'A receipt for a local tax or fee paid.'
+    group: property_vehicles
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [local_taxes] }
+    state: listed
+    verify: true
+  - docType: local_tax_property_declaration
+    title: { bg: 'Декларация по чл. 14 ЗМДТ', en: 'Property declaration (local taxes, art. 14)' }
+    help:
+      bg: 'Декларация пред общината за придобит имот.'
+      en: 'The declaration of an acquired property to the municipality.'
+    group: property_vehicles
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [local_taxes] }
+    state: listed
+    verify: true
+  - docType: local_tax_vehicle_declaration
+    title: { bg: 'Декларация по чл. 54 ЗМДТ', en: 'Vehicle declaration (local taxes, art. 54)' }
+    help:
+      bg: 'Декларация пред общината за превозно средство.'
+      en: 'The declaration of a vehicle to the municipality.'
+    group: property_vehicles
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [local_taxes] }
+    state: listed
+    verify: true
+  - docType: patent_tax_declaration
+    title: { bg: 'Декларация по чл. 61н ЗМДТ', en: 'Patent tax declaration' }
+    help:
+      bg: 'Декларация за дейност, облагана с патентен данък.'
+      en: 'The declaration of an activity under patent tax.'
+    group: property_vehicles
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [patent_tax] }
+    state: listed
+    verify: true
+  - docType: tourist_tax_declaration
+    title: { bg: 'Декларация по чл. 61р ЗМДТ', en: 'Tourist tax declaration' }
+    help:
+      bg: 'Декларация за нощувките през годината пред общината.'
+      en: 'The yearly declaration of nights sold to the municipality.'
+    group: property_vehicles
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [local_taxes] }
+    state: listed
+    verify: true
+  # 3. Investments and crypto
+  - docType: broker_statement
+    title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
+    help:
+      bg: 'Годишен отчет на инвестиционния посредник: сделки, цени, такси и резултат.'
+      en: "The broker's yearly report: trades, prices, fees and result."
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-5', '2001-8'] }
+    state: scanned
+  - docType: crypto_exchange_statement
+    title: { bg: 'Отчет от крипто борса', en: 'Crypto exchange statement' }
+    help:
+      bg: 'Отчет от борса за покупките и продажбите на криптоактиви.'
+      en: "An exchange's report of crypto purchases and sales."
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [investments_return], forms: ['2001-5'] }
+    state: typed
+    verify: true
+  - docType: crypto_wallet_export
+    title: { bg: 'Извлечение от крипто портфейл', en: 'Crypto wallet export' }
+    help:
+      bg: 'Извлечение от портфейл, което доказва прехвърляния и цена на придобиване.'
+      en: 'A wallet export that proves transfers and cost.'
+    group: investments
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: broker_dividend_report
+    title: { bg: 'Отчет за дивиденти от брокера', en: 'Broker dividend report' }
+    help:
+      bg: 'Отчет за дивиденти по ценни книжа: брутна сума, удържан данък и държава.'
+      en: 'Dividends by security: gross amount, tax withheld and country.'
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-8'] }
+    state: scanned
+    verify: true
+  - docType: fund_statement
+    title: { bg: 'Извлечение за дялове във фонд', en: 'Fund statement' }
+    help:
+      bg: 'Извлечение за дялове във взаимен фонд: покупки и обратни изкупувания.'
+      en: 'A statement of fund units: purchases and redemptions.'
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-5'] }
+    state: listed
+    verify: true
+  - docType: government_bond_confirmation
+    title: { bg: 'Потвърждение за сделка с ДЦК', en: 'Government bond confirmation' }
+    help:
+      bg: 'Потвърждение за сделка с държавни ценни книжа.'
+      en: 'Confirmation of a government bond trade.'
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-5'] }
+    state: listed
+    verify: true
+  - docType: p2p_income_statement
+    title:
+      { bg: 'Отчет от платформа за споделено кредитиране', en: 'Peer-to-peer lending statement' }
+    help:
+      bg: 'Годишен отчет за лихвите от платформа за споделено кредитиране.'
+      en: "A lending platform's yearly statement of interest."
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-6', '2001-9'] }
+    state: listed
+    verify: true
+  - docType: share_transfer_agreement
+    title:
+      { bg: 'Договор за продажба на дружествени дялове', en: 'Company share transfer agreement' }
+    help:
+      bg: 'Договор за продажба на дялове от дружество: страни, брой дялове и цена.'
+      en: 'A sale of company shares: parties, number of shares and price.'
+    group: investments
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [commercial_register_change], forms: ['2001-5'] }
+    state: listed
+  - docType: foreign_accounts_summary
+    title:
+      { bg: 'Справка за притежавани акции и дялове в чужбина', en: 'Summary of shares held abroad' }
+    help:
+      bg: 'Справка за акциите и дяловете в чужбина към края на годината.'
+      en: 'Shares and units held abroad at the end of the year.'
+    group: investments
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-8'] }
+    state: listed
+    verify: true
+  - docType: bnb_spb8
+    title: { bg: 'Форма СПБ-8', en: 'Form SPB-8 (Bulgarian National Bank)' }
+    help:
+      bg: 'Годишна справка до БНБ за вземания и задължения в чужбина.'
+      en: 'The yearly report to the national bank of claims and debts abroad.'
+    group: investments
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [investments_return] }
+    state: listed
+    verify: true
+  # 4. Reliefs and family
+  - docType: donation
+    title: { bg: 'Документ за дарение', en: 'Donation document' }
+    help:
+      bg: 'Документ за дарение към признат получател: сума и дата.'
+      en: 'Proof of a donation to an eligible recipient: amount and date.'
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: typed
+  - docType: mortgage_bank_certificate
+    title: { bg: 'Удостоверение за лихви по ипотечен кредит', en: 'Mortgage interest certificate' }
+    help:
+      bg: 'Удостоверение от банката за платените през годината лихви по ипотечен кредит.'
+      en: "The bank's certificate of mortgage interest paid in the year."
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: scanned
+  - docType: mortgage_contract
+    title: { bg: 'Договор за ипотечен кредит', en: 'Mortgage contract' }
+    help:
+      bg: 'Договор за ипотечен кредит: страни, дата, размер и имот.'
+      en: 'A mortgage contract: parties, date, amount and property.'
+    group: reliefs_family
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+    verify: true
+  - docType: home_repair_invoice
+    title: { bg: 'Фактура за труд при ремонт на жилище', en: 'Home repair invoice (labour)' }
+    help:
+      bg: 'Фактура с отделно посочен труд за ремонт на жилище и касов бон или друго доказателство за плащане.'
+      en: 'An invoice with the labour of a home repair shown apart, and proof of payment.'
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: { forms: ['2001-10'] }
+    state: typed
+  - docType: voluntary_pension_certificate
+    title:
+      {
+        bg: 'Удостоверение за вноски в доброволен пенсионен фонд',
+        en: 'Voluntary pension contributions certificate',
+      }
+    help:
+      bg: 'Удостоверение за личните вноски в доброволен пенсионен фонд през годината.'
+      en: 'Personal contributions to a voluntary pension fund in the year.'
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: typed
+    verify: true
+  - docType: life_health_insurance_certificate
+    title:
+      {
+        bg: 'Удостоверение за премии „Живот“, здравна застраховка',
+        en: 'Life and health insurance certificate',
+      }
+    help:
+      bg: 'Удостоверение за платените премии по застраховка „Живот“ или здравна застраховка.'
+      en: 'Premiums paid on a life or health insurance policy.'
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: typed
+    verify: true
+  - docType: pension_service_purchase
+    title:
+      {
+        bg: 'Документ за внесени вноски за закупен стаж',
+        en: 'Purchased insurance period document',
+      }
+    help:
+      bg: 'Документ за внесени лични вноски за закупен осигурителен стаж.'
+      en: 'Proof of contributions paid to buy an insurance period.'
+    group: reliefs_family
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: typed
+    verify: true
+  - docType: child_birth_certificate
+    title: { bg: 'Удостоверение за раждане', en: "Child's birth certificate" }
+    help:
+      bg: 'Удостоверение за раждане на дете: име, дата и родители.'
+      en: "A child's birth certificate: name, date and parents."
+    group: reliefs_family
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+    verify: true
+  - docType: marriage_certificate
+    title: { bg: 'Удостоверение за граждански брак', en: 'Marriage certificate' }
+    help:
+      bg: 'Удостоверение за граждански брак: съпрузи и дата.'
+      en: 'The spouses and the date of the marriage.'
+    group: reliefs_family
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+    verify: true
+  - docType: children_relief_declaration
+    title:
+      {
+        bg: 'Декларации по образци 2005 и 2006',
+        en: 'Children relief declarations (forms 2005 and 2006)',
+      }
+    help:
+      bg: 'Декларации за облекчението за деца, които се прилагат към годишната.'
+      en: 'The declarations for the children relief, attached to the annual return.'
+    group: reliefs_family
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [filings]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+  - docType: guardianship_order
+    title:
+      {
+        bg: 'Решение за настойничество, приемно семейство',
+        en: 'Guardianship or foster care order',
+      }
+    help:
+      bg: 'Решение за настойничество, попечителство или приемно семейство.'
+      en: 'An order on guardianship or foster care.'
+    group: reliefs_family
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+    verify: true
+  # 5. Health and disability
+  - docType: telk_decision
+    title: { bg: 'Експертно решение на ТЕЛК или НЕЛК', en: 'Disability decision (TELK, NELK)' }
+    help:
+      bg: 'Решение за трайно намалена работоспособност. Четат се само номерът, датата, процентът и срокът, никога диагнозата.'
+      en: 'A decision on reduced working capacity. Only its number, date, percentage and term are read, never the diagnosis.'
+    group: health_disability
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [payroll, patent_tax], forms: ['2001-10'] }
+    state: scanned
+    verify: true
+  - docType: sick_note
+    title: { bg: 'Болничен лист', en: 'Sick note' }
+    help:
+      bg: 'Болничен лист. Четат се само номерът, периодът и броят дни, никога диагнозата.'
+      en: 'A sick note. Only the number, period and days are read, never the diagnosis.'
+    group: health_disability
+    use: data
+    sensitivity: special
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: scanned
+  - docType: work_fitness_certificate
+    title: { bg: 'Карта за предварителен медицински преглед', en: 'Pre-employment medical card' }
+    help:
+      bg: 'Карта за предварителен медицински преглед. Пази се като доказателство, без да се чете.'
+      en: 'The card of the medical check before starting work. Kept as evidence and not read.'
+    group: health_disability
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [hr_files] }
+    state: listed
+    verify: true
+  - docType: disability_child_document
+    title: { bg: 'Експертно решение за дете с увреждане', en: 'Disability decision for a child' }
+    help:
+      bg: 'Решение за вид и степен на увреждане на дете: номер, дата, процент и срок.'
+      en: "A child's disability decision: number, date, percentage and term."
+    group: health_disability
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-10'] }
+    state: listed
+    verify: true
+  # 6. Foreign income
+  - docType: foreign_tax_proof
+    title: { bg: 'Документ за платен данък в чужбина', en: 'Proof of tax paid abroad' }
+    help:
+      bg: 'Документ от чужда администрация или платец за удържан или платен данък.'
+      en: "A foreign authority's or payer's proof of tax withheld or paid."
+    group: foreign_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-9'] }
+    state: typed
+  - docType: foreign_wage_certificate
+    title:
+      {
+        bg: 'Годишно удостоверение от чужд работодател',
+        en: "Foreign employer's annual certificate",
+      }
+    help:
+      bg: 'Годишно удостоверение от чужд работодател: брутна заплата, данък, осигуровки и период.'
+      en: "A foreign employer's yearly certificate: gross pay, tax, contributions and period."
+    group: foreign_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [foreign_income_return], forms: ['2001-1', '2001-9'] }
+    state: scanned
+    verify: true
+  - docType: foreign_tax_assessment
+    title: { bg: 'Чужд данъчен акт за годината', en: 'Foreign tax assessment' }
+    help:
+      bg: 'Данъчен акт от чужда държава за годината.'
+      en: "A foreign country's tax assessment for the year."
+    group: foreign_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-9'] }
+    state: listed
+    verify: true
+  - docType: foreign_pension_statement
+    title: { bg: 'Удостоверение за чужда пенсия', en: 'Foreign pension statement' }
+    help:
+      bg: 'Удостоверение за получена пенсия от чужбина.'
+      en: 'A certificate of a pension received from abroad.'
+    group: foreign_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [foreign_income_return] }
+    state: listed
+    verify: true
+  - docType: foreign_residence_certificate
+    title: { bg: 'Чуждо удостоверение за местно лице', en: 'Foreign tax residence certificate' }
+    help:
+      bg: 'Удостоверение от чужда администрация, че лицето е местно за данъчни цели там.'
+      en: "A foreign authority's certificate that the person is tax resident there."
+    group: foreign_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [withholding_tax] }
+    state: listed
+    verify: true
+  - docType: us_form_1042s
+    title: { bg: 'Form 1042-S', en: 'US form 1042-S' }
+    help:
+      bg: 'Американски формуляр за доход, платен на чуждестранно лице, и удържания данък.'
+      en: 'The US form for income paid to a foreign person and the tax withheld.'
+    group: foreign_income
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { forms: ['2001-8', '2001-9'] }
+    state: listed
+    verify: true
+  - docType: a1_certificate
+    title: { bg: 'Удостоверение А1', en: 'A1 certificate' }
+    help:
+      bg: 'Удостоверение коя държава събира осигуровките при работа в чужбина.'
+      en: "States which country's social security applies during work abroad."
+    group: foreign_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [a1_certificates, payroll] }
+    state: listed
+  - docType: u1_certificate
+    title: { bg: 'Преносим документ U1', en: 'Portable document U1' }
+    help:
+      bg: 'Удостоверява периоди на осигуряване в друга държава за обезщетение за безработица.'
+      en: 'Certifies insurance periods in another country for unemployment benefit.'
+    group: foreign_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: {}
+    state: listed
+  - docType: s1_certificate
+    title: { bg: 'Преносим документ S1', en: 'Portable document S1' }
+    help:
+      bg: 'Удостоверява право на здравни грижи в друга държава.'
+      en: 'Certifies the right to health care in another country.'
+    group: foreign_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: {}
+    state: listed
+  - docType: sworn_translation
+    title: { bg: 'Заверен превод', en: 'Sworn translation' }
+    help:
+      bg: 'Заверен превод, приложен към чужд документ.'
+      en: 'A sworn translation attached to a foreign document.'
+    group: foreign_income
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+  # 7. Social security
+  - docType: self_insured_registration
+    title:
+      {
+        bg: 'Декларация за регистрация на самоосигуряващо се лице',
+        en: 'Self-insured registration (OKd-5)',
+      }
+    help:
+      bg: 'Декларация за започване, прекъсване или прекратяване на дейност като самоосигуряващо се лице.'
+      en: 'The declaration to start, pause or end activity as a self-insured person.'
+    group: social_security
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [freelancer_registration, self_insured] }
+    state: listed
+  - docType: declaration_1_file
+    title: { bg: 'Декларация образец № 1', en: 'Declaration form 1' }
+    help:
+      bg: 'Месечни данни за осигурените лица, подадени в НАП.'
+      en: 'Monthly data on insured persons filed with the NRA.'
+    group: social_security
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [payroll, self_insured] }
+    state: listed
+    verify: true
+  - docType: declaration_6_file
+    title: { bg: 'Декларация образец № 6', en: 'Declaration form 6' }
+    help:
+      bg: 'Данни за дължимите осигуровки и данък, подадени в НАП.'
+      en: 'The contributions and tax due, filed with the NRA.'
+    group: social_security
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [payroll, self_insured] }
+    state: listed
+    verify: true
+  - docType: declaration_receipt_protocol
+    title: { bg: 'Протокол за приета декларация', en: 'Filing receipt from the NRA' }
+    help:
+      bg: 'Протокол с входящ номер и дата за приета декларация.'
+      en: 'The protocol with the number and date of an accepted filing.'
+    group: social_security
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: {}
+    state: scanned
+    verify: true
+  - docType: insurable_income_statement
+    title:
+      {
+        bg: 'Справка за осигурителния стаж и доход',
+        en: 'Statement of insurance periods and income',
+      }
+    help:
+      bg: 'Справка за осигурителния стаж и доход по месеци.'
+      en: 'Insurance periods and insurable income by month.'
+    group: social_security
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [pension_file] }
+    state: listed
+    verify: true
+  - docType: up2_certificate
+    title: { bg: 'Удостоверение за осигурителен доход', en: 'Insurable income certificate (UP-2)' }
+    help:
+      bg: 'Удостоверение за осигурителен доход, нужно за пенсия.'
+      en: 'A certificate of insurable income, needed for a pension.'
+    group: social_security
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [pension_file] }
+    state: listed
+  - docType: up3_certificate
+    title: { bg: 'Удостоверение за осигурителен стаж', en: 'Insurance period certificate (UP-3)' }
+    help:
+      bg: 'Удостоверение за осигурителен стаж, нужно за пенсия.'
+      en: 'A certificate of the insurance period, needed for a pension.'
+    group: social_security
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [pension_file] }
+    state: listed
+    verify: true
+  - docType: work_book
+    title: { bg: 'Трудова книжка', en: 'Work book' }
+    help:
+      bg: 'Трудова книжка с вписания трудов стаж.'
+      en: 'The book in which employment periods are recorded.'
+    group: social_security
+    use: evidence
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [hr_files, pension_file] }
+    state: listed
+  - docType: health_insurance_status
+    title: { bg: 'Справка за здравноосигурителен статус', en: 'Health insurance status' }
+    help:
+      bg: 'Справка от портала на НАП за здравноосигурителния статус и неплатените месеци.'
+      en: "The NRA portal's health insurance status and unpaid months."
+    group: social_security
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [tax_account_review] }
+    state: listed
+    verify: true
+  - docType: contribution_payment_order
+    title: { bg: 'Платежно за осигуровки или данък', en: 'Payment order for contributions or tax' }
+    help:
+      bg: 'Платежно нареждане към бюджета: вид плащане, период и сума.'
+      en: 'A payment to the budget: payment type, period and amount.'
+    group: social_security
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: noi_pension_decision
+    title: { bg: 'Разпореждане за пенсия', en: 'Pension decision' }
+    help:
+      bg: 'Разпореждане на НОИ за отпускане или промяна на пенсия.'
+      en: "The NSSI's decision granting or changing a pension."
+    group: social_security
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: noi_benefit_statement
+    title: { bg: 'Справка за изплатени обезщетения', en: 'Statement of benefits paid' }
+    help:
+      bg: 'Справка от НОИ за изплатени обезщетения по периоди.'
+      en: "The NSSI's list of benefits paid by period."
+    group: social_security
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  # 8. Identity and authority
+  - docType: identity_document
+    title: { bg: 'Лична карта, паспорт', en: 'Identity document' }
+    help:
+      bg: 'Лична карта или паспорт. Сверява се на място и не се сканира в продукта.'
+      en: 'An identity card or passport. It is checked by hand and never scanned here.'
+    group: identity_authority
+    use: evidence
+    sensitivity: personal
+    retention: not_modelled
+    kinds: [other]
+    feeds: {}
+    state: listed
+  - docType: power_of_attorney
+    title: { bg: 'Пълномощно', en: 'Power of attorney' }
+    help:
+      bg: 'Пълномощно: упълномощител, упълномощен, обхват и срок.'
+      en: 'A power of attorney: principal, attorney, scope and term.'
+    group: identity_authority
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: typed
+    verify: true
+  - docType: kep_certificate
+    title: { bg: 'Удостоверение за електронен подпис', en: 'Electronic signature certificate' }
+    help:
+      bg: 'Удостоверение за електронен подпис: титуляр и срок на валидност.'
+      en: 'An electronic signature certificate: holder and validity.'
+    group: identity_authority
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: typed
+  - docType: beneficial_owner_declaration
+    title: { bg: 'Декларация за действителен собственик', en: 'Beneficial owner declaration' }
+    help:
+      bg: 'Декларация кои физически лица притежават или контролират дружеството.'
+      en: 'A declaration of the individuals who own or control the company.'
+    group: identity_authority
+    use: data
+    sensitivity: third_party
+    retention: not_modelled
+    kinds: [other]
+    feeds: { services: [aml_onboarding, commercial_register_change] }
+    state: listed
+    verify: true
+  - docType: source_of_funds_declaration
+    title: { bg: 'Декларация за произход на средствата', en: 'Source of funds declaration' }
+    help:
+      bg: 'Декларация за произхода на средствата по мерките срещу изпирането на пари.'
+      en: 'A declaration of the origin of funds for anti-money-laundering checks.'
+    group: identity_authority
+    use: evidence
+    sensitivity: special
+    retention: not_modelled
+    kinds: [other]
+    feeds: { services: [aml_onboarding] }
+    state: listed
+    verify: true
+  - docType: data_processing_agreement
+    title: { bg: 'Споразумение за обработване на лични данни', en: 'Data processing agreement' }
+    help:
+      bg: 'Споразумение между кантората и клиента за обработването на лични данни.'
+      en: 'The agreement between the practice and the client on processing personal data.'
+    group: identity_authority
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [gdpr_documentation] }
+    state: listed
+  # 9. Company purchase and sales documents
+  - docType: invoice
+    title: { bg: 'Фактура', en: 'Invoice' }
+    help:
+      bg: 'Фактура за покупка или продажба: номер, дата, страни, данъчна основа, ДДС и сума за плащане.'
+      en: 'A purchase or sales invoice: number, date, parties, tax base, VAT and amount due.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices, purchase_invoices]
+    feeds: { services: [vat_monthly] }
+    state: scanned
+  - docType: credit_note
+    title: { bg: 'Кредитно известие', en: 'Credit note' }
+    help:
+      bg: 'Кредитно известие, което намалява сумата по издадена фактура.'
+      en: 'A note that lowers the amount of an issued invoice.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices, purchase_invoices]
+    feeds: { services: [vat_monthly] }
+    state: scanned
+  - docType: debit_note
+    title: { bg: 'Дебитно известие', en: 'Debit note' }
+    help:
+      bg: 'Дебитно известие, което увеличава сумата по издадена фактура.'
+      en: 'A note that raises the amount of an issued invoice.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices, purchase_invoices]
+    feeds: { services: [vat_monthly] }
+    state: scanned
+  - docType: proforma_invoice
+    title: { bg: 'Проформа фактура', en: 'Proforma invoice' }
+    help:
+      bg: 'Проформа фактура. Не се осчетоводява и не дава право на данъчен кредит.'
+      en: 'A proforma invoice. It is never posted and gives no VAT credit.'
+    group: purchases_sales
+    use: evidence
+    sensitivity: business
+    retention: other_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+  - docType: foreign_invoice
+    title: { bg: 'Фактура от чужд доставчик', en: "Foreign supplier's invoice" }
+    help:
+      bg: 'Фактура от чужд доставчик, обикновено без български ДДС и с нужда от протокол.'
+      en: "A foreign supplier's invoice, usually without Bulgarian VAT and needing a protocol."
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: { services: [vat_monthly, intrastat_monthly] }
+    state: scanned
+  - docType: vat_protocol
+    title: { bg: 'Протокол по чл. 117 ЗДДС', en: 'VAT protocol (art. 117)' }
+    help:
+      bg: 'Протокол, с който фирмата сама начислява ДДС: основание, основа, ставка и данък.'
+      en: 'The protocol by which the company charges the VAT itself: ground, base, rate and tax.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices, purchase_invoices]
+    feeds: { services: [vat_monthly] }
+    state: scanned
+  - docType: sales_report_art119
+    title: { bg: 'Отчет за извършени продажби', en: 'Report of sales (art. 119)' }
+    help:
+      bg: 'Обобщен отчет за продажбите без фактура за периода.'
+      en: 'A summary of sales without an invoice for the period.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: { services: [vat_monthly] }
+    state: listed
+    verify: true
+  - docType: fiscal_receipt
+    title: { bg: 'Фискален бон', en: 'Fiscal receipt' }
+    help:
+      bg: 'Касов бон от фискално устройство: търговец, дата, сума и QR код.'
+      en: 'A receipt from a fiscal device: trader, date, total and QR code.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: { services: [bookkeeping_monthly] }
+    state: scanned
+  - docType: storno_receipt
+    title: { bg: 'Сторно бон', en: 'Reversal receipt' }
+    help:
+      bg: 'Сторно бон за върната стока или грешка, с номера на първия бон.'
+      en: "A receipt that reverses an earlier one, with the original's number."
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: cash_register_daily_report
+    title: { bg: 'Дневен финансов отчет (Z отчет)', en: 'Daily cash register report (Z report)' }
+    help:
+      bg: 'Дневен финансов отчет: оборот и ДДС по данъчни групи и начини на плащане.'
+      en: "The day's closing report: turnover and VAT by tax group and payment method."
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: { services: [bookkeeping_monthly, vat_monthly] }
+    state: scanned
+    verify: true
+  - docType: cash_register_period_report
+    title: { bg: 'Отчет на фискалната памет за период', en: 'Cash register period report' }
+    help:
+      bg: 'Отчет на фискалната памет за период: оборот и ДДС по ставки.'
+      en: "The fiscal memory's report for a period: turnover and VAT by rate."
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: pos_settlement_report
+    title: { bg: 'Отчет на ПОС терминал', en: 'Card terminal settlement report' }
+    help:
+      bg: 'Отчет за плащанията с карта, таксите и преведената сума.'
+      en: 'Card payments, fees and the amount transferred.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: online_payout_report
+    title: { bg: 'Отчет за плащания от платформа', en: 'Online payout report' }
+    help:
+      bg: 'Отчет от платежна платформа или пазар: продажби, такси и изплатена сума.'
+      en: "A payment platform's or marketplace's report: sales, fees and payout."
+    group: purchases_sales
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: { services: [bookkeeping_monthly, oss_quarterly] }
+    state: listed
+    verify: true
+  - docType: cod_transfer_report
+    title: { bg: 'Отчет за наложен платеж (ППП)', en: 'Cash on delivery report' }
+    help:
+      bg: 'Отчет от куриер за събраните наложени платежи.'
+      en: "The courier's report of cash collected on delivery."
+    group: purchases_sales
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: delivery_note
+    title: { bg: 'Стокова разписка', en: 'Delivery note' }
+    help:
+      bg: 'Стокова разписка за предадени стоки. Допълва фактурата.'
+      en: 'Goods handed over. It supports the invoice.'
+    group: purchases_sales
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+  - docType: acceptance_protocol
+    title: { bg: 'Приемо-предавателен протокол', en: 'Acceptance protocol' }
+    help:
+      bg: 'Приемо-предавателен протокол за приета работа или стока.'
+      en: 'Confirms that work or goods were accepted.'
+    group: purchases_sales
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: listed
+  - docType: purchase_from_individual
+    title: { bg: 'Покупко-изплащателна сметка', en: 'Purchase from an individual' }
+    help:
+      bg: 'Документ за изкупуване от физическо лице: вид, количество и платена сума.'
+      en: 'A purchase from an individual: item, quantity and amount paid.'
+    group: purchases_sales
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: utility_bill
+    title: { bg: 'Фактура за ток, вода, телефон', en: 'Utility bill' }
+    help:
+      bg: 'Фактура за ток, вода, парно, интернет или телефон: клиентски номер, период и сума.'
+      en: 'A bill for power, water, heating, internet or phone: customer number, period and amount.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: scanned
+  - docType: alternative_sale_document
+    title:
+      { bg: 'Документ за продажба от е-магазин по чл. 52о Н-18', en: 'Online shop sale document' }
+    help:
+      bg: 'Документ за продажба от електронен магазин, издаден вместо касов бон.'
+      en: "An online shop's sale document issued instead of a fiscal receipt."
+    group: purchases_sales
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: { services: [ecommerce_accounting] }
+    state: listed
+  - docType: sales_ledger
+    title: { bg: 'Дневник за продажбите', en: 'VAT sales ledger' }
+    help:
+      bg: 'Дневник за продажбите за данъчния период.'
+      en: 'The sales ledger of a VAT period.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [vat_monthly] }
+    state: listed
+  - docType: purchase_ledger
+    title: { bg: 'Дневник за покупките', en: 'VAT purchase ledger' }
+    help:
+      bg: 'Дневник за покупките за данъчния период.'
+      en: 'The purchase ledger of a VAT period.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [vat_monthly] }
+    state: listed
+  - docType: vat_return
+    title: { bg: 'Справка-декларация по ЗДДС', en: 'VAT return' }
+    help:
+      bg: 'Справка-декларация по ЗДДС с резултата за периода.'
+      en: 'The VAT return with the result of the period.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: {}
+    state: listed
+  - docType: vies_declaration
+    title: { bg: 'VIES-декларация', en: 'VIES declaration' }
+    help:
+      bg: 'Декларация за доставките към фирми в други държави от ЕС.'
+      en: 'The declaration of supplies to businesses in other EU countries.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [vies_monthly] }
+    state: listed
+  - docType: oss_return
+    title: { bg: 'Декларация по режим OSS', en: 'OSS return' }
+    help:
+      bg: 'Декларация за продажби към потребители в ЕС по режим OSS.'
+      en: 'The one-stop-shop return for sales to EU consumers.'
+    group: purchases_sales
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [oss_quarterly] }
+    state: listed
+    verify: true
+  # 10. Bank and cash
+  - docType: bank_statement
+    title: { bg: 'Извлечение по сметка', en: 'Bank statement' }
+    help:
+      bg: 'Извлечение по сметка: период, салда и движения.'
+      en: 'An account statement: period, balances and transactions.'
+    group: bank_cash
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: { services: [bookkeeping_monthly] }
+    state: scanned
+  - docType: payment_order
+    title: { bg: 'Платежно нареждане', en: 'Payment order' }
+    help:
+      bg: 'Платежно нареждане: наредител, получател, сума, дата и основание.'
+      en: 'A payment order: payer, payee, amount, date and reason.'
+    group: bank_cash
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: scanned
+    verify: true
+  - docType: cash_receipt_order
+    title: { bg: 'Приходен касов ордер', en: 'Cash receipt order' }
+    help:
+      bg: 'Приходен касов ордер за внесени в касата пари.'
+      en: 'Money paid into the cash desk.'
+    group: bank_cash
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: scanned
+    verify: true
+  - docType: cash_payment_order
+    title: { bg: 'Разходен касов ордер', en: 'Cash payment order' }
+    help:
+      bg: 'Разходен касов ордер за изплатени от касата пари.'
+      en: 'Money paid out of the cash desk.'
+    group: bank_cash
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: scanned
+    verify: true
+  - docType: cash_book
+    title: { bg: 'Касова книга', en: 'Cash book' }
+    help:
+      bg: 'Касова книга с приходите, разходите и наличността по дни.'
+      en: 'Cash received, paid and held, day by day.'
+    group: bank_cash
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [bookkeeping_monthly] }
+    state: listed
+    verify: true
+  - docType: expense_report
+    title: { bg: 'Авансов отчет', en: 'Expense report' }
+    help:
+      bg: 'Авансов отчет на служител за похарчени служебни пари.'
+      en: "An employee's report of company money spent."
+    group: bank_cash
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: { services: [bookkeeping_monthly] }
+    state: listed
+    verify: true
+  - docType: loan_agreement
+    title: { bg: 'Договор за кредит или заем', en: 'Loan agreement' }
+    help:
+      bg: 'Договор за кредит или заем: страни, размер, лихва и срок.'
+      en: 'A loan: parties, amount, interest and term.'
+    group: bank_cash
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: loan_schedule
+    title: { bg: 'Погасителен план', en: 'Loan repayment schedule' }
+    help:
+      bg: 'Погасителен план по кредит: вноски, главница, лихва и остатък.'
+      en: 'Loan instalments, principal, interest and balance.'
+    group: bank_cash
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [loan_lease_schedules] }
+    state: scanned
+    verify: true
+  - docType: bank_account_certificate
+    title: { bg: 'Удостоверение за банкова сметка', en: 'Bank account certificate' }
+    help:
+      bg: 'Удостоверение от банката за титуляр и IBAN на сметка.'
+      en: "The bank's certificate of an account's holder and IBAN."
+    group: bank_cash
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: balance_confirmation
+    title: { bg: 'Потвърждение на салда', en: 'Balance confirmation' }
+    help:
+      bg: 'Писмо за потвърждение на задължения и вземания към дата.'
+      en: 'A letter confirming debts and claims at a date.'
+    group: bank_cash
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [annual_accounts] }
+    state: listed
+    verify: true
+  - docType: bank_fee_note
+    title: { bg: 'Известие за такси и комисиони', en: 'Bank fee note' }
+    help:
+      bg: 'Известие от банката за удържани такси и комисиони.'
+      en: "The bank's note of fees and commissions charged."
+    group: bank_cash
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [bank_statements]
+    feeds: {}
+    state: listed
+    verify: true
+  # 11. Payroll and personnel
+  - docType: payroll
+    title: { bg: 'Ведомост за заплати', en: 'Payroll sheet' }
+    help:
+      bg: 'Ведомост за заплати за месец: брутни суми, удръжки и суми за получаване.'
+      en: "A month's payroll: gross pay, deductions and net pay."
+    group: payroll_personnel
+    use: data
+    sensitivity: third_party
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [payroll] }
+    state: scanned
+    aliases: [payroll_sheet]
+  - docType: employment_contract
+    title: { bg: 'Трудов договор', en: 'Employment contract' }
+    help:
+      bg: 'Трудов договор: страни, длъжност, заплата, начало и срок.'
+      en: 'An employment contract: parties, position, pay, start and term.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [employment_contract_docs] }
+    state: scanned
+    verify: true
+  - docType: employment_amendment
+    title: { bg: 'Допълнително споразумение', en: 'Employment contract amendment' }
+    help:
+      bg: 'Допълнително споразумение към трудов договор: какво се променя и от кога.'
+      en: 'What changes in an employment contract, and from when.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [employment_contract_docs] }
+    state: scanned
+    verify: true
+  - docType: termination_order
+    title: { bg: 'Заповед за прекратяване', en: 'Termination order' }
+    help:
+      bg: 'Заповед за прекратяване на трудов договор: основание, дата и обезщетения.'
+      en: 'The end of an employment contract: ground, date and compensation.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [employment_contract_docs] }
+    state: scanned
+    verify: true
+  - docType: employment_record_protocol
+    title:
+      {
+        bg: 'Протокол за единен електронен трудов запис (ЕЕТЗ)',
+        en: 'Electronic employment record protocol',
+      }
+    help:
+      bg: 'Протокол от НАП за вписване в единния електронен трудов запис.'
+      en: "The NRA's protocol of an entry in the electronic employment record."
+    group: payroll_personnel
+    use: data
+    sensitivity: third_party
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [employment_contract_docs] }
+    state: listed
+  - docType: employment_notification_old
+    title:
+      {
+        bg: 'Уведомление по чл. 62, ал. 5 КТ (до 31 май 2025 г.)',
+        en: 'Employment notification (until May 2025)',
+      }
+    help:
+      bg: 'Старо уведомление до НАП за сключен или прекратен трудов договор.'
+      en: 'The former notification to the NRA of a contract started or ended.'
+    group: payroll_personnel
+    use: evidence
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: leave_request
+    title: { bg: 'Молба за отпуск', en: 'Leave request' }
+    help:
+      bg: 'Молба за платен или неплатен отпуск: вид и период.'
+      en: 'A request for paid or unpaid leave: type and period.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [payroll] }
+    state: listed
+  - docType: leave_order
+    title: { bg: 'Заповед за отпуск', en: 'Leave order' }
+    help:
+      bg: 'Заповед за отпуск: вид, период и брой дни.'
+      en: 'A leave order: type, period and days.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: pay_record
+    kinds: [payroll]
+    feeds: { services: [payroll] }
+    state: listed
+  - docType: timesheet
+    title: { bg: 'Форма 76, присъствена форма', en: 'Timesheet' }
+    help:
+      bg: 'Присъствена форма за отработените дни и часове.'
+      en: 'Days and hours worked.'
+    group: payroll_personnel
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [payroll] }
+    state: listed
+    verify: true
+  - docType: noi_annex_1
+    title:
+      { bg: 'Декларация за изплащане на обезщетения', en: 'Benefit payment declaration (annex 1)' }
+    help:
+      bg: 'Декларация на служителя за изплащане на обезщетение от НОИ.'
+      en: "The employee's declaration for the payment of an NSSI benefit."
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: listed
+  - docType: noi_annex_9
+    title: { bg: 'Удостоверение към болничен лист', en: 'Sick note certificate (annex 9)' }
+    help:
+      bg: 'Удостоверение от работодателя към болничен лист.'
+      en: "The employer's certificate that goes with a sick note."
+    group: payroll_personnel
+    use: data
+    sensitivity: special
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: listed
+  - docType: noi_annex_10
+    title:
+      {
+        bg: 'Удостоверение за майчинство и отглеждане на дете',
+        en: 'Maternity certificate (annex 10)',
+      }
+    help:
+      bg: 'Удостоверение от работодателя за обезщетение при майчинство.'
+      en: "The employer's certificate for maternity benefit."
+    group: payroll_personnel
+    use: data
+    sensitivity: special
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: listed
+  - docType: noi_annex_11
+    title:
+      {
+        bg: 'Удостоверение за самоосигуряващи се лица',
+        en: 'Self-insured benefit certificate (annex 11)',
+      }
+    help:
+      bg: 'Удостоверение на самоосигуряващо се лице за парично обезщетение.'
+      en: "A self-insured person's certificate for a cash benefit."
+    group: payroll_personnel
+    use: data
+    sensitivity: special
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: listed
+  - docType: maternity_application
+    title:
+      { bg: 'Заявление-декларация за обезщетение до 410 дни', en: 'Maternity leave application' }
+    help:
+      bg: 'Заявление-декларация за отпуск и обезщетение до 410 дни.'
+      en: 'The application for leave and benefit of up to 410 days.'
+    group: payroll_personnel
+    use: data
+    sensitivity: special
+    retention: sick_note_file
+    kinds: [payroll]
+    feeds: { services: [sick_leave_processing] }
+    state: listed
+  - docType: management_contract
+    title: { bg: 'Договор за управление и контрол', en: 'Management contract' }
+    help:
+      bg: 'Договор за управление и контрол: възнаграждение, срок и осигуряване.'
+      en: 'A management contract: pay, term and insurance.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [payroll] }
+    state: listed
+    verify: true
+  - docType: salary_garnishment
+    title: { bg: 'Запорно съобщение върху заплата', en: 'Salary garnishment' }
+    help:
+      bg: 'Запор върху заплата: взискател, дълг и ред за удържане.'
+      en: 'A garnishment on pay: creditor, debt and how to withhold.'
+    group: payroll_personnel
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [payroll, authority_letters] }
+    state: listed
+  - docType: business_trip_order
+    title: { bg: 'Заповед за командировка', en: 'Business trip order' }
+    help:
+      bg: 'Заповед за командировка: място, дни, дневни и пътни пари.'
+      en: 'A business trip: place, days, allowances and travel costs.'
+    group: payroll_personnel
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [bookkeeping_monthly] }
+    state: listed
+    verify: true
+  - docType: job_description
+    title: { bg: 'Длъжностна характеристика', en: 'Job description' }
+    help:
+      bg: 'Длъжностна характеристика с подписа на служителя.'
+      en: 'The job description signed by the employee.'
+    group: payroll_personnel
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [hr_files] }
+    state: listed
+  - docType: safety_briefing_record
+    title:
+      {
+        bg: 'Служебна бележка за начален инструктаж, книга за инструктаж',
+        en: 'Safety briefing record',
+      }
+    help:
+      bg: 'Документ за проведен инструктаж по безопасност.'
+      en: 'Proof of a safety briefing.'
+    group: payroll_personnel
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [health_and_safety_file] }
+    state: listed
+    verify: true
+  - docType: internal_labour_rules
+    title:
+      {
+        bg: 'Правилник за вътрешния трудов ред, правила за работната заплата',
+        en: 'Internal labour rules',
+      }
+    help:
+      bg: 'Правилник за вътрешния трудов ред или за работната заплата.'
+      en: "The company's internal rules on work or pay."
+    group: payroll_personnel
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [hr_files] }
+    state: listed
+  - docType: osh_declaration
+    title: { bg: 'Декларация по чл. 15 ЗЗБУТ', en: 'Health and safety declaration (art. 15)' }
+    help:
+      bg: 'Декларация за условията на труд пред инспекцията по труда.'
+      en: 'The declaration of working conditions to the Labour Inspectorate.'
+    group: payroll_personnel
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [health_and_safety_file] }
+    state: listed
+    verify: true
+  - docType: work_accident_declaration
+    title: { bg: 'Декларация за трудова злополука', en: 'Work accident declaration' }
+    help:
+      bg: 'Декларация за трудова злополука. Пази се като доказателство.'
+      en: 'The declaration of a work accident. Kept as evidence.'
+    group: payroll_personnel
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [health_and_safety_file] }
+    state: listed
+    verify: true
+  - docType: foreign_worker_permit
+    title:
+      { bg: 'Разрешение за работа, единно разрешение, синя карта', en: "Foreign worker's permit" }
+    help:
+      bg: 'Разрешение за работа на чужденец: вид и срок.'
+      en: "A foreign worker's permit: type and term."
+    group: payroll_personnel
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [payroll]
+    feeds: { services: [employment_contract_docs] }
+    state: listed
+    verify: true
+  # 12. Customs and transport
+  - docType: customs_import_declaration
+    title: { bg: 'Митническа декларация за внос', en: 'Customs import declaration' }
+    help:
+      bg: 'Митническа декларация за внос: MRN, стойност, мито и ДДС.'
+      en: 'An import declaration: MRN, value, duty and VAT.'
+    group: customs_transport
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: { services: [customs_import_file] }
+    state: scanned
+    verify: true
+  - docType: customs_export_declaration
+    title: { bg: 'Митническа декларация за износ', en: 'Customs export declaration' }
+    help:
+      bg: 'Митническа декларация за износ. Доказва нулевата ставка.'
+      en: 'An export declaration. It supports the zero rate.'
+    group: customs_transport
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: { services: [customs_import_file] }
+    state: listed
+    verify: true
+  - docType: customs_payment_document
+    title: { bg: 'Документ за платени мита и ДДС при внос', en: 'Customs payment document' }
+    help:
+      bg: 'Документ за платени мита и ДДС при внос.'
+      en: 'Proof of duty and VAT paid on import.'
+    group: customs_transport
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: cmr
+    title:
+      { bg: 'Международна товарителница (ЧМР/CMR)', en: 'International consignment note (CMR)' }
+    help:
+      bg: 'Международна товарителница: изпращач, получател, места и дати.'
+      en: 'Sender, consignee, places and dates of an international transport.'
+    group: customs_transport
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [intrastat_monthly] }
+    state: scanned
+    verify: true
+  - docType: ics_receipt_confirmation
+    title:
+      {
+        bg: 'Писмено потвърждение за получаване на стоки в ЕС',
+        en: 'Confirmation of goods received in the EU',
+      }
+    help:
+      bg: 'Писмено потвърждение от купувача, че стоката е пристигнала в друга държава от ЕС.'
+      en: "The buyer's written confirmation that the goods arrived in another EU country."
+    group: customs_transport
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [sales_invoices]
+    feeds: {}
+    state: listed
+  - docType: intrastat_declaration
+    title: { bg: 'Интрастат декларация', en: 'Intrastat declaration' }
+    help:
+      bg: 'Месечна декларация за движението на стоки в ЕС.'
+      en: 'The monthly declaration of goods moved within the EU.'
+    group: customs_transport
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [intrastat_monthly] }
+    state: listed
+    verify: true
+  - docType: waybill
+    title: { bg: 'Товарителница в страната', en: 'Domestic waybill' }
+    help:
+      bg: 'Товарителница за превоз или пратка в страната.'
+      en: 'A waybill for a transport or parcel within the country.'
+    group: customs_transport
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: vehicle_log
+    title: { bg: 'Пътен лист', en: 'Vehicle log' }
+    help:
+      bg: 'Пътен лист: превозно средство, километри и гориво.'
+      en: 'Vehicle, kilometres and fuel.'
+    group: customs_transport
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: fuel_card_report
+    title: { bg: 'Отчет по карта за гориво', en: 'Fuel card report' }
+    help:
+      bg: 'Отчет за зареждания с карта за гориво по превозни средства.'
+      en: 'Fuel card purchases by vehicle.'
+    group: customs_transport
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [purchase_invoices]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: eori_certificate
+    title: { bg: 'Потвърждение за EORI номер', en: 'EORI number confirmation' }
+    help:
+      bg: 'Потвърждение за EORI номер за внос и износ.'
+      en: 'The confirmation of an EORI number for import and export.'
+    group: customs_transport
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [customs_import_file] }
+    state: listed
+    verify: true
+  # 13. Contracts
+  - docType: contract
+    title: { bg: 'Договор', en: 'Contract' }
+    help:
+      bg: 'Договор, който не е от по-точен вид в списъка.'
+      en: 'A contract that is not of a more exact type in the list.'
+    group: contracts
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: sorted
+  - docType: service_contract
+    title: { bg: 'Договор за услуга, поръчка, изработка', en: 'Service contract' }
+    help:
+      bg: 'Договор за услуга, поръчка или изработка: страни, предмет, цена и срок.'
+      en: 'A contract for services or work: parties, subject, price and term.'
+    group: contracts
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: sorted
+  - docType: lease_contract
+    title: { bg: 'Договор за лизинг', en: 'Lease contract' }
+    help:
+      bg: 'Договор за лизинг: актив, първоначална вноска, срок и лихва.'
+      en: 'A lease: asset, down payment, term and interest.'
+    group: contracts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [loan_lease_schedules] }
+    state: listed
+    verify: true
+  - docType: lease_schedule
+    title: { bg: 'Погасителен план по лизинг', en: 'Lease payment schedule' }
+    help:
+      bg: 'Погасителен план по лизинг: вноски, главница, лихва и ДДС.'
+      en: 'Lease instalments, principal, interest and VAT.'
+    group: contracts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [loan_lease_schedules] }
+    state: scanned
+    verify: true
+  - docType: insurance_policy
+    title: { bg: 'Застрахователна полица на имущество', en: 'Property insurance policy' }
+    help:
+      bg: 'Застрахователна полица за имущество: период и премия.'
+      en: 'A property insurance policy: period and premium.'
+    group: contracts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: eu_grant_contract
+    title: { bg: 'Договор за безвъзмездна помощ', en: 'Grant contract' }
+    help:
+      bg: 'Договор за безвъзмездна помощ: програма, сума и срок.'
+      en: 'A grant contract: programme, amount and term.'
+    group: contracts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: { services: [eu_project_accounting] }
+    state: listed
+    verify: true
+  - docType: accounting_engagement_contract
+    title: { bg: 'Договор за счетоводно обслужване', en: 'Accounting services contract' }
+    help:
+      bg: 'Договор между клиента и счетоводната кантора.'
+      en: 'The contract between the client and the accounting practice.'
+    group: contracts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [contracts]
+    feeds: {}
+    state: listed
+  # 14. Fixed assets, stock and accounts
+  - docType: asset_commissioning_protocol
+    title: { bg: 'Протокол за въвеждане в експлоатация', en: 'Asset commissioning protocol' }
+    help:
+      bg: 'Протокол за въвеждане на дълготраен актив: стойност и дата.'
+      en: 'A fixed asset put into use: value and date.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [fixed_assets_monthly] }
+    state: listed
+    verify: true
+  - docType: asset_disposal_protocol
+    title: { bg: 'Протокол за брак', en: 'Asset disposal protocol' }
+    help:
+      bg: 'Протокол за брак или изваждане на актив от употреба.'
+      en: 'A fixed asset scrapped or taken out of use.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [fixed_assets_monthly] }
+    state: listed
+    verify: true
+  - docType: depreciation_schedule
+    title: { bg: 'Амортизационен план', en: 'Depreciation schedule' }
+    help:
+      bg: 'Амортизационен план с нормите и сумите по активи.'
+      en: 'Depreciation rates and amounts by asset.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [fixed_assets_monthly] }
+    state: listed
+    verify: true
+  - docType: inventory_list
+    title: { bg: 'Инвентаризационен опис', en: 'Stocktake list' }
+    help:
+      bg: 'Инвентаризационен опис с наличните количества и стойности.'
+      en: 'Quantities and values found at a stocktake.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [stock_accounting] }
+    state: listed
+    verify: true
+  - docType: stock_receipt
+    title: { bg: 'Складова разписка', en: 'Warehouse receipt' }
+    help:
+      bg: 'Складова разписка за приета стока.'
+      en: 'Goods received in the warehouse.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [stock_accounting] }
+    state: listed
+  - docType: stock_issue
+    title: { bg: 'Искане за отпускане на материали', en: 'Warehouse issue note' }
+    help:
+      bg: 'Искане за отпускане на материали от склада.'
+      en: 'Materials issued from the warehouse.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [stock_accounting] }
+    state: listed
+  - docType: trial_balance
+    title: { bg: 'Оборотна ведомост', en: 'Trial balance' }
+    help:
+      bg: 'Оборотна ведомост: начални салда, обороти и крайни салда по сметки.'
+      en: 'Opening balances, turnover and closing balances by account.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [annual_accounts] }
+    state: scanned
+  - docType: journal_export
+    title: { bg: 'Хронологичен регистър, експорт на статии', en: 'Journal export' }
+    help:
+      bg: 'Файл със счетоводните статии за период.'
+      en: 'A file of the accounting entries of a period.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [bookkeeping_monthly] }
+    state: listed
+  - docType: financial_statements
+    title: { bg: 'Годишен финансов отчет', en: 'Annual financial statements' }
+    help:
+      bg: 'Годишен финансов отчет: баланс, отчет за приходите и разходите и приложения.'
+      en: 'The yearly accounts: balance sheet, income statement and notes.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [annual_accounts] }
+    state: listed
+    verify: true
+  - docType: corporate_tax_return
+    title: { bg: 'Годишна данъчна декларация по чл. 92 ЗКПО', en: 'Corporate tax return (art. 92)' }
+    help:
+      bg: 'Годишна данъчна декларация на дружеството за корпоративния данък.'
+      en: "The company's yearly corporate tax return."
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [annual_accounts] }
+    state: listed
+    verify: true
+  - docType: tax_declaration_4001
+    title:
+      { bg: 'Декларация по чл. 55 ЗДДФЛ и чл. 201 ЗКПО', en: 'Declaration of tax due (form 4001)' }
+    help:
+      bg: 'Декларация за дължим данък при източника и авансов данък за тримесечие.'
+      en: 'The quarterly declaration of withholding and advance tax due.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [advance_tax, withholding_tax, dividend_distribution] }
+    state: listed
+  - docType: corporate_advance_declaration
+    title:
+      {
+        bg: 'Декларация за авансови вноски по чл. 87а ЗКПО',
+        en: 'Corporate advance payments declaration',
+      }
+    help:
+      bg: 'Декларация за авансовите вноски за корпоративен данък.'
+      en: 'The declaration of advance corporate tax payments.'
+    group: assets_accounts
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [corporate_advances] }
+    state: listed
+  - docType: income_report_art73
+    title: { bg: 'Справка по чл. 73 ЗДДФЛ', en: 'Report of income paid (art. 73)' }
+    help:
+      bg: 'Годишна справка за доходите, изплатени на физически лица.'
+      en: 'The yearly report of income paid to individuals.'
+    group: assets_accounts
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [employer_annual_reports] }
+    state: listed
+    verify: true
+  - docType: nsi_report
+    title: { bg: 'Годишен отчет за дейността', en: 'Statistical annual report' }
+    help:
+      bg: 'Годишен отчет за дейността до Националния статистически институт.'
+      en: 'The yearly activity report to the National Statistical Institute.'
+    group: assets_accounts
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [nsi_annual_report] }
+    state: listed
+    verify: true
+  # 15. Registrations and corporate papers
+  - docType: company_status_certificate
+    title:
+      {
+        bg: 'Удостоверение за актуално състояние, актуално състояние от регистъра',
+        en: 'Company status certificate',
+      }
+    help:
+      bg: 'Удостоверение за актуално състояние: ЕИК, седалище, управители и капитал.'
+      en: "The registry's current data: company number, seat, managers and capital."
+    group: registrations
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [certificates] }
+    state: scanned
+    verify: true
+  - docType: articles_of_association
+    title: { bg: 'Дружествен договор, учредителен акт', en: 'Articles of association' }
+    help:
+      bg: 'Дружествен договор или учредителен акт.'
+      en: "The company's founding act."
+    group: registrations
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+  - docType: owner_decision
+    title:
+      {
+        bg: 'Решение на едноличния собственик, протокол от общо събрание',
+        en: "Owner's decision or meeting minutes",
+      }
+    help:
+      bg: 'Решение на едноличния собственик или протокол от общо събрание, например за дивидент.'
+      en: 'A decision of the owner or the general meeting, for example on a dividend.'
+    group: registrations
+    use: data
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [dividend_distribution, commercial_register_change] }
+    state: scanned
+  - docType: register_application
+    title: { bg: 'Заявление до Търговския регистър', en: 'Commercial Register application' }
+    help:
+      bg: 'Заявление за вписване или обявяване в Търговския регистър.'
+      en: 'An application for an entry in the Commercial Register.'
+    group: registrations
+    use: evidence
+    sensitivity: third_party
+    retention: tax_record
+    kinds: [filings]
+    feeds: {}
+    state: listed
+  - docType: register_refusal
+    title: { bg: 'Указания или отказ от вписване', en: 'Register instructions or refusal' }
+    help:
+      bg: 'Указания или отказ от Търговския регистър със срок за действие.'
+      en: "The register's instructions or refusal, with a time limit."
+    group: registrations
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: bulstat_card
+    title: { bg: 'Карта за идентификация БУЛСТАТ', en: 'BULSTAT card' }
+    help:
+      bg: 'Карта за идентификация в регистър БУЛСТАТ.'
+      en: 'The identification card of the BULSTAT register.'
+    group: registrations
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [self_insured] }
+    state: listed
+    verify: true
+  - docType: nra_eservices_authorisation
+    title:
+      {
+        bg: 'Заявление за упълномощаване за е-услуги на НАП',
+        en: 'Authorisation for NRA e-services',
+      }
+    help:
+      bg: 'Заявление, с което клиентът упълномощава кантората за услугите на НАП.'
+      en: "The client's authorisation of the practice for the NRA's e-services."
+    group: registrations
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [accounting_takeover] }
+    state: typed
+  - docType: no_activity_declaration_form
+    title: { bg: 'Декларация за липса на дейност', en: 'Declaration of no activity' }
+    help:
+      bg: 'Декларация, че дружеството не е осъществявало дейност през годината.'
+      en: 'The declaration that the company had no activity in the year.'
+    group: registrations
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [no_activity] }
+    state: listed
+  - docType: vat_registration_application
+    title: { bg: 'Заявление за регистрация по ЗДДС', en: 'VAT registration application' }
+    help:
+      bg: 'Заявление за регистрация по ЗДДС.'
+      en: 'The application for VAT registration.'
+    group: registrations
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [filings]
+    feeds: { services: [vat_registration] }
+    state: listed
+  - docType: vat_registration_act
+    title: { bg: 'Акт за регистрация по ЗДДС', en: 'VAT registration act' }
+    help:
+      bg: 'Акт на НАП за регистрация по ЗДДС: номер по ДДС и дата на регистрация.'
+      en: "The NRA's act: VAT number and registration date."
+    group: registrations
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: {}
+    state: scanned
+    verify: true
+  - docType: vat_deregistration_act
+    title: { bg: 'Акт за дерегистрация по ЗДДС', en: 'VAT deregistration act' }
+    help:
+      bg: 'Акт на НАП за прекратяване на регистрация по ЗДДС.'
+      en: "The NRA's act ending a VAT registration."
+    group: registrations
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [vat_monthly] }
+    state: listed
+    verify: true
+  - docType: fiscal_device_certificate
+    title:
+      {
+        bg: 'Свидетелство за регистрация на фискално устройство',
+        en: 'Fiscal device registration certificate',
+      }
+    help:
+      bg: 'Свидетелство за регистрация на касов апарат: номера и обект.'
+      en: "A cash register's registration: numbers and shop."
+    group: registrations
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [bookkeeping_monthly] }
+    state: listed
+    verify: true
+  - docType: farmer_registration_card
+    title: { bg: 'Регистрационна карта на земеделски стопанин', en: 'Farmer registration card' }
+    help:
+      bg: 'Регистрационна карта на земеделски стопанин за стопанската година.'
+      en: 'The registration card of a farmer for the farming year.'
+    group: registrations
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [farmer_return] }
+    state: listed
+    verify: true
+  - docType: activity_licence
+    title: { bg: 'Лиценз, разрешение, удостоверение за категоризация', en: 'Licence or permit' }
+    help:
+      bg: 'Лиценз, разрешение или категоризация с номер и срок.'
+      en: 'A licence, permit or category certificate with number and term.'
+    group: registrations
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  # 16. Letters and acts of authorities
+  - docType: nra_letter
+    title: { bg: 'Писмо от НАП', en: 'NRA letter' }
+    help:
+      bg: 'Писмо от НАП, което не е от по-точен вид в списъка.'
+      en: 'A letter from the NRA that is not of a more exact type in the list.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_letters] }
+    state: sorted
+  - docType: nra_document_request
+    title:
+      {
+        bg: 'Искане за представяне на документи и писмени обяснения',
+        en: 'NRA request for documents',
+      }
+    help:
+      bg: 'Искане от НАП за документи и писмени обяснения: номер, дата и срок за отговор.'
+      en: 'The NRA asks for documents and written explanations: number, date and time to answer.'
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_letters] }
+    state: scanned
+    verify: true
+  - docType: nra_mismatch_notice
+    title: { bg: 'Покана или съобщение за несъответствие', en: 'NRA mismatch notice' }
+    help:
+      bg: 'Покана от НАП заради разлика между подадени данни: номер, период и срок.'
+      en: "The NRA's notice of a difference in filed data: number, period and time limit."
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [corrective_filing] }
+    state: scanned
+    verify: true
+  - docType: nra_check_order
+    title: { bg: 'Резолюция за извършване на проверка', en: 'NRA check order' }
+    help:
+      bg: 'Резолюция за проверка: обхват, период и проверяващи.'
+      en: 'The order for a check: scope, period and inspectors.'
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_inspection] }
+    state: sorted
+    verify: true
+  - docType: nra_check_protocol
+    title: { bg: 'Протокол за извършена проверка', en: 'NRA check protocol' }
+    help:
+      bg: 'Протокол с констатациите от проверка.'
+      en: 'The findings of a check.'
+    group: authority_letters
+    use: evidence
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_inspection] }
+    state: sorted
+    verify: true
+  - docType: nra_audit_order
+    title: { bg: 'Заповед за възлагане на ревизия', en: 'Tax audit order' }
+    help:
+      bg: 'Заповед за ревизия: периоди, видове данъци и срок.'
+      en: 'The order for a tax audit: periods, taxes and term.'
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_audit_representation] }
+    state: sorted
+  - docType: nra_audit_report
+    title: { bg: 'Ревизионен доклад', en: 'Tax audit report' }
+    help:
+      bg: 'Ревизионен доклад с предложените задължения.'
+      en: 'The audit report with the proposed liabilities.'
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_audit_representation] }
+    state: sorted
+  - docType: nra_audit_act
+    title: { bg: 'Ревизионен акт', en: 'Tax audit act' }
+    help:
+      bg: 'Ревизионен акт с установените задължения и срок за обжалване.'
+      en: 'The audit act with the liabilities and the time to appeal.'
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_appeal] }
+    state: sorted
+  - docType: nra_assessment_act
+    title: { bg: 'Акт за установяване на задължение (АУЗД)', en: 'Assessment act' }
+    help:
+      bg: 'Акт за установяване на задължение: вид, период и сума.'
+      en: 'The act that establishes a debt: type, period and amount.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_letters, local_taxes] }
+    state: sorted
+    verify: true
+  - docType: nra_offset_act
+    title: { bg: 'Акт за прихващане или възстановяване (АПВ)', en: 'Offset or refund act' }
+    help:
+      bg: 'Акт за прихващане или възстановяване на надвнесени суми.'
+      en: 'The act that sets off or refunds overpaid amounts.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [vat_refund] }
+    state: listed
+    verify: true
+  - docType: nra_obligations_statement
+    title:
+      {
+        bg: 'Справка за задълженията, данъчно-осигурителна сметка',
+        en: 'Statement of NRA obligations',
+      }
+    help:
+      bg: 'Справка за неплатените задължения към НАП: главница, лихва и общо.'
+      en: 'Unpaid obligations to the NRA: principal, interest and total.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_account_review] }
+    state: scanned
+    verify: true
+  - docType: tax_clearance_certificate
+    title: { bg: 'Удостоверение по чл. 87, ал. 6 ДОПК', en: 'Tax clearance certificate' }
+    help:
+      bg: 'Удостоверение за наличието или липсата на публични задължения.'
+      en: 'The certificate of having or not having public debts.'
+    group: authority_letters
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [certificates] }
+    state: listed
+    verify: true
+  - docType: tax_residence_certificate
+    title: { bg: 'Удостоверение за местно лице', en: 'Tax residence certificate' }
+    help:
+      bg: 'Удостоверение от НАП за местно лице за данъчни цели.'
+      en: "The NRA's certificate of tax residence in Bulgaria."
+    group: authority_letters
+    use: evidence
+    sensitivity: personal
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [certificates] }
+    state: listed
+  - docType: nra_payment_invitation
+    title: { bg: 'Покана за доброволно изпълнение', en: 'NRA invitation to pay' }
+    help:
+      bg: 'Покана от публичен изпълнител за доброволно плащане: задължения и срок.'
+      en: "A public collector's invitation to pay: debts and time limit."
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_account_review] }
+    state: sorted
+    verify: true
+  - docType: nra_rescheduling_decision
+    title: { bg: 'Решение за разсрочване', en: 'NRA payment plan decision' }
+    help:
+      bg: 'Решение за разсрочване или отсрочване на задължения.'
+      en: 'The decision to defer debts or pay them in instalments.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_account_review] }
+    state: listed
+    verify: true
+  - docType: penalty_act
+    title: { bg: 'АУАН, наказателно постановление', en: 'Penalty act' }
+    help:
+      bg: 'Акт за нарушение или наказателно постановление: номер, дата, санкция и срок за обжалване.'
+      en: 'An act for a violation or a penalty decree: number, date, sanction and time to appeal.'
+    group: authority_letters
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [tax_appeal] }
+    state: scanned
+    verify: true
+  - docType: noi_order
+    title: { bg: 'Разпореждане или задължително предписание на НОИ', en: 'NSSI order' }
+    help:
+      bg: 'Разпореждане или задължително предписание от НОИ.'
+      en: 'An order or a mandatory instruction from the NSSI.'
+    group: authority_letters
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_letters] }
+    state: listed
+    verify: true
+  - docType: labour_inspection_protocol
+    title: { bg: 'Протокол за проверка с предписания', en: 'Labour inspection protocol' }
+    help:
+      bg: 'Протокол с предписания от инспекцията по труда и срокове за изпълнение.'
+      en: "The Labour Inspectorate's instructions and their time limits."
+    group: authority_letters
+    use: data
+    sensitivity: business
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [authority_inspection] }
+    state: listed
+    verify: true
+  - docType: municipality_letter
+    title: { bg: 'Писмо или акт от общината', en: 'Municipality letter or act' }
+    help:
+      bg: 'Писмо или акт от общината за местни данъци и такси.'
+      en: 'A letter or act of the municipality on local taxes and fees.'
+    group: authority_letters
+    use: data
+    sensitivity: personal
+    retention: tax_record
+    kinds: [nra_letters]
+    feeds: { services: [local_taxes] }
+    state: listed
+    verify: true
+  - docType: court_summons
+    title: { bg: 'Призовка или съобщение от съд', en: 'Court summons' }
+    help:
+      bg: 'Призовка или съобщение от съд. Предава се на адвокат.'
+      en: 'A summons or notice from a court. It goes to a lawyer.'
+    group: authority_letters
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: payment_order_court
+    title: { bg: 'Заповед за изпълнение на парично задължение', en: 'Court payment order' }
+    help:
+      bg: 'Заповед за изпълнение на парично задължение със срок за възражение.'
+      en: 'A court order to pay a debt, with a time limit to object.'
+    group: authority_letters
+    use: evidence
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: {}
+    state: listed
+    verify: true
+  - docType: bailiff_invitation
+    title:
+      {
+        bg: 'Покана за доброволно изпълнение от съдебен изпълнител',
+        en: "Bailiff's invitation to pay",
+      }
+    help:
+      bg: 'Покана от съдебен изпълнител за доброволно плащане.'
+      en: "A bailiff's invitation to pay voluntarily."
+    group: authority_letters
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [payroll, authority_letters] }
+    state: listed
+    verify: true
+  - docType: bailiff_garnishment
+    title: { bg: 'Запорно съобщение', en: "Bailiff's garnishment" }
+    help:
+      bg: 'Запорно съобщение върху вземане, сметка или заплата.'
+      en: 'A garnishment on a claim, account or salary.'
+    group: authority_letters
+    use: data
+    sensitivity: special
+    retention: tax_record
+    kinds: [other]
+    feeds: { services: [payroll] }
+    state: listed
+    verify: true

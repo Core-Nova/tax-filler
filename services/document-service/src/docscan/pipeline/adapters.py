@@ -66,6 +66,8 @@ class ScannerAdapter(Protocol):
     identifiers: Mapping[str, IdentifierRule]  # template field type -> rule
     date_pattern: re.Pattern[str]  # default pattern of the ``date`` field type
     iban_fold_variants: tuple[tuple[str, FoldTable], ...]  # (check name, 1:1 table) tried in order
+    # printed phrases that say a page carries medical data: its recognised text is not kept
+    health_cues: tuple[str, ...]
 
     def fold_text(self, text: str) -> str:
         """Fold lookalike letters of mixed-script OCR output (input already case-folded, 1:1)."""
@@ -73,6 +75,11 @@ class ScannerAdapter(Protocol):
 
     def is_known_letter(self, ch: str) -> bool:
         """A letter of a script this country's documents are printed in."""
+        ...
+
+    def tidy_text(self, text: str) -> str:
+        """A text value with the usual misreads of this country's OCR language undone ("T. 2" for
+        "т. 2"); unsure means unchanged."""
         ...
 
     def parse_date(self, text: str) -> tuple[str | None, bool]:

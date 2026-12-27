@@ -178,7 +178,7 @@ def test_other_documents_are_not_taken_for_the_statement_and_it_is_not_taken_for
     )
 
 
-@pytest.mark.parametrize("kind", ["prose", "rental"])
+@pytest.mark.parametrize("kind", ["prose", "proxy"])
 def test_unrelated_text_is_unknown(kind):
     result = scan(make_unknown(kind, 2, 0).pdf, "", tax_year=2025)
     assert result.doc_type == UNKNOWN

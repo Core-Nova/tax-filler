@@ -1,0 +1,115 @@
+# Trial balance (оборотна ведомост): the period and the totals row in its three pairs. The accounts are not read: the
+# journal import is the better source for them. Anchors are the labels such papers usually print; the geometry is the
+# synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: trial_balance
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ОБОРОТНА ВЕДОМОСТ"
+    - "Сметка"
+  negative_phrases:
+    - "ВЕДОМОСТ ЗА ЗАПЛАТИ"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "Оборот дебит", zone: top }
+    - { text: "Крайно кредит", zone: top }
+    - { text: "ВСИЧКО", zone: middle }
+
+fields:
+  issuer_name:
+    anchor: "Предприятие"
+    region: right_of
+    type: text
+    required: true
+  issuer_eik:
+    anchor: "ЕИК на предприятието"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  period_from:
+    anchor: "Период от"
+    region: right_of
+    type: date
+    required: true
+  period_to:
+    anchor: "Период до"
+    region: right_of
+    type: date
+    required: true
+  opening_debit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Нач. дебит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  opening_credit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Нач. кредит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  turnover_debit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Оборот дебит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  turnover_credit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Оборот кредит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  closing_debit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Крайно дебит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  closing_credit:
+    anchor: "ВСИЧКО"
+    region: grid
+    column: "Крайно кредит"
+    type: money
+    max_gap: 0.055
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: period_in_order
+    expr: "period_from <= period_to"
+    tolerance: 0
+    on_fail: flag
+  - name: opening_pair_is_equal
+    expr: "opening_debit == opening_credit"
+    tolerance: 0.01
+    on_fail: flag
+  - name: turnover_pair_is_equal
+    expr: "turnover_debit == turnover_credit"
+    tolerance: 0.01
+    on_fail: flag
+  - name: closing_pair_is_equal
+    expr: "closing_debit == closing_credit"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

@@ -114,7 +114,7 @@ async def test_a_known_document_gets_its_kind_period_and_fields(client, on, comp
     sorting = f["data"]["sorting"]
     assert sorting["decidedBy"] == "rules"
     assert sorting["docType"] == "payroll_sheet"
-    assert sorting["rulesVersion"] == "BG-1"
+    assert sorting["rulesVersion"] == "BG-2"
     assert sorting["confidence"] >= 0.65
     assert sorting["fields"]["issuer_eik"] == sample.fields["issuer_eik"]
     history = (await client.get(f"/v1/files/{f['id']}/history", headers=member())).json()["items"]

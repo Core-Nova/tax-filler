@@ -71,7 +71,7 @@ def test_field_results_carry_the_published_shape():
 def test_unknown_documents():
     for data in (
         (FIXTURES / "unknown.prose.00.pdf").read_bytes(),
-        make_unknown("rental", 4, 0).pdf,
+        make_unknown("proxy", 4, 0).pdf,
     ):
         r = scan(data)
         assert r.doc_type == "unknown"
@@ -113,17 +113,17 @@ def test_layout_choice_falls_back_to_the_layout_that_extracts_cleanly():
 
 
 def _main_employer_values(seed: int) -> dict:
-    values = samples._sb_45_1_values(random.Random(seed))
+    values = samples.sb_45_1_values(random.Random(seed))
     base = values["taxable_income"] - values["contributions_withheld"]
     values["main_employer"] = True
-    values.update(samples._reconciliation(base, values["advance_tax"], Decimal(0)))
+    values.update(samples.reconciliation(base, values["advance_tax"], Decimal(0)))
     return values
 
 
 def test_a_failed_arithmetic_check_means_review_and_lower_confidence():
     values = _main_employer_values(8)
     values["annual_tax_base"] += Decimal("100.00")  # no longer income - contributions
-    pdf = samples.render_pdf(samples._draw_sb_45_1_label_value(values))
+    pdf = samples.render_pdf(samples.draw_sb_45_1_label_value(values))
     r = scan(pdf)
     assert r.doc_type == "sb_45_1"
     assert r.status == "needs_review"
@@ -143,7 +143,7 @@ def test_a_reject_check_rejects_the_document():
     )
     values = _main_employer_values(8)
     values["annual_tax_base"] += Decimal("100.00")
-    r = scan(samples.render_pdf(samples._draw_sb_45_1_label_value(values)), templates=[strict])
+    r = scan(samples.render_pdf(samples.draw_sb_45_1_label_value(values)), templates=[strict])
     assert r.status == "rejected"
 
 
@@ -192,12 +192,12 @@ def test_upside_down_photo_is_turned_upright():
 
 
 def test_a_certificate_from_an_employer_that_is_not_the_main_one_skips_the_base_check():
-    values = samples._sb_45_1_values(random.Random(8))
+    values = samples.sb_45_1_values(random.Random(8))
     values["main_employer"] = False
     for key in [k for k in values if k.startswith("_") or k == "annual_tax_base"]:
         del values[key]
     values["tax_total"] = values["advance_tax"]
-    r = scan(samples.render_pdf(samples._draw_sb_45_1_label_value(values)))
+    r = scan(samples.render_pdf(samples.draw_sb_45_1_label_value(values)))
     assert r.doc_type == "sb_45_1"
     assert r.status == "ok"
     assert r.fields["main_employer"].value is False
@@ -210,7 +210,7 @@ def test_a_certificate_from_an_employer_that_is_not_the_main_one_skips_the_base_
 
 def test_row_20_is_read_as_the_tax_and_column_9_as_the_advance_tax():
     values = _main_employer_values(11)
-    r = scan(samples.render_pdf(samples._draw_sb_45_1_stacked_table(values)))
+    r = scan(samples.render_pdf(samples.draw_sb_45_1_stacked_table(values)))
     assert (r.doc_type, r.layout) == ("sb_45_1", "stacked_table")
     assert r.fields["tax_total"].value == f"{values['tax_total']:.2f}"
     assert r.fields["advance_tax"].value == f"{values['advance_tax']:.2f}"

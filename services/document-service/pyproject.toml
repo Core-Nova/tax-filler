@@ -105,7 +105,7 @@ max-nested-blocks = 3
 "src/docscan/repositories/db.py" = ["PLR0913"]
 "src/docscan/api/problems.py" = ["PLR0913"]
 "src/docscan/services/documents.py" = ["PLR0913"]
-"src/docscan_bg/samples.py" = ["PLR0913"]
+"src/docscan_bg/samples/core.py" = ["PLR0913"]
 "src/docscan/pipeline/templates.py" = ["PLR0913"]
 "src/docscan/events/worker.py" = ["PLR0913"]
 "tests/conftest.py" = ["PLR0913"]
@@ -261,6 +261,19 @@ forbidden_modules = [
 name = "the retention rules know no layer (AF11)"
 type = "forbidden"
 source_modules = ["docscan.firmretention"]
+forbidden_modules = [
+    "docscan.api",
+    "docscan.events",
+    "docscan.services",
+    "docscan.repositories",
+    "docscan.clients",
+    "docscan.firm",
+]
+
+[[tool.importlinter.contracts]]
+name = "the document-type registry knows no layer (TX05)"
+type = "forbidden"
+source_modules = ["docscan.doctypes"]
 forbidden_modules = [
     "docscan.api",
     "docscan.events",

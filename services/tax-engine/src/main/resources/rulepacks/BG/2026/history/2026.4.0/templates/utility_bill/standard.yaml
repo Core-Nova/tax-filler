@@ -1,0 +1,108 @@
+# Bill for electricity, water, heating or a phone (an invoice with a customer number and a metering period). Anchors
+# are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]`
+# against a real, consented document.
+doc_type: utility_bill
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "Клиентски номер"
+    - "Отчетен период от"
+  negative_phrases:
+    - "КРЕДИТНО ИЗВЕСТИЕ"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "Номер на фактурата", zone: top }
+    - { text: "Дата на издаване", zone: top }
+    - { text: "Сума за плащане", zone: middle }
+
+fields:
+  invoice_number:
+    anchor: "Номер на фактурата"
+    region: right_of
+    pattern: '\d{10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  invoice_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  customer_number:
+    anchor: ["Клиентски номер", "Абонатен номер"]
+    region: right_of
+    pattern: '\d{5,14}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  period_from:
+    anchor: "Отчетен период от"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "Отчетен период до"
+    region: right_of
+    type: date
+  supplier_name:
+    anchor: "ЕИК на доставчика"
+    region: above
+    row: 1
+    type: text
+  supplier_eik:
+    anchor: "ЕИК на доставчика"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  recipient_name:
+    anchor: "Име на клиента"
+    region: right_of
+    type: text
+  tax_base:
+    anchor: "Данъчна основа"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount:
+    anchor: "Сума на ДДС"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_amount:
+    anchor: "Сума за плащане"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: vat_is_a_rate_of_the_base
+    any_of:
+      - "vat_amount == tax_base * {vat_standard}"
+      - "vat_amount == tax_base * {vat_reduced}"
+      - "vat_amount == 0"
+    tolerance: 0.01
+    on_fail: flag
+  - name: total_equals_base_plus_vat
+    expr: "total_amount == tax_base + vat_amount"
+    tolerance: 0.01
+    on_fail: flag
+  - name: period_in_order
+    expr: "period_from <= period_to"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

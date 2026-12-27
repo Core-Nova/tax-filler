@@ -1,0 +1,40 @@
+# How the tax of the annual return for 2026 is paid (AF60). Read by tax-engine (rules/PaymentPack, checked at start),
+# served by GET /v1/{country}/{year}/payment. Every value is [verify]: engineering reading, not legal advice.
+#
+#   payee        who receives the payment (a text in the pack's languages)
+#   iban         the account (IBAN shape checked); a placeholder until checked
+#   paymentCode  the payment code ("вид плащане") of the budget payment order
+#   due          { deadline: <key in deadlines.yaml> }: the date of that yearly deadline
+#   discount     optional. rate and cap name parameters.yaml keys (the numbers live there, with their article);
+#                until is the due shape of deadlines.yaml counted from the end of the tax year; condition says what
+#                earns it. Texts are plain words for people: no placeholders, no amounts (checked at load)
+#   refund.text  what happens to tax paid in excess, plain words
+#   verify       true = not checked against the primary source
+annualReturn:
+  payee: { bg: 'Национална агенция за приходите', en: 'National Revenue Agency' }
+  # [verify] placeholder, not a real account: the tax goes to the budget account of the NRA territorial directorate
+  # where the person is registered (by permanent address); the pack holds no list of those accounts yet
+  iban: 'BG00XXXX00000000000000'
+  # [verify] the payment code of the annual personal income tax (ЗДДФЛ чл. 67) in the budget payment order
+  paymentCode: '110000'
+  # [verify] ЗДДФЛ чл. 67, ал. 1: the tax is paid by the filing deadline of чл. 53, ал. 1 (30 April of the next year)
+  due: { deadline: annual_personal_return }
+  # [verify] ЗДДФЛ чл. 53, ал. 6: the early-filing discount (parameters discount.rate and discount.cap, both provisional
+  # for 2026): return filed electronically and tax paid by 31 March, with no enforceable public debts
+  discount:
+    rate: discount.rate
+    cap: discount.cap
+    until: { monthsAfterPeriod: 3, day: 31 }
+    condition:
+      {
+        bg: 'Подай декларацията по електронен път и плати данъка до края на март, без да имаш изискуеми неплатени публични задължения.',
+        en: 'File the return online and pay the tax by the end of March, with no public debts due and unpaid.',
+      }
+  # [verify] ДОПК чл. 129: tax paid in excess is refunded on request (the return asks for it) within 30 days
+  refund:
+    text:
+      {
+        bg: 'Ако си платил повече данък, НАП ти го връща по банковата сметка, която посочиш в декларацията, до 30 дни.',
+        en: 'If you paid more tax than due, the NRA pays it back to the bank account you give in the return, within 30 days.',
+      }
+  verify: true

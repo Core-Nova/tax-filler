@@ -11,7 +11,7 @@ import json
 import pytest
 
 from docscan.events.worker import Worker
-from docscan.pipeline.engine import scan as real_scan
+from docscan.pipeline.engine import scan_upload as real_scan
 from docscan.schemas.events import EVENT_VERSIONS, FIELD
 from tests.service.conftest import auth, upload
 from tests.service.test_flow import events, run_worker

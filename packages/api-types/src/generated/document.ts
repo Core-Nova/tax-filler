@@ -1156,6 +1156,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/document-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The registry of document types of the country (TX05)
+         * @description What every document type is, for people and firms: title and short help in Bulgarian and English, group,
+         *     what it is used for, how sensitive it is, how long it is kept, the firm-file kinds (folders) it lands in, the
+         *     services and form appendices it feeds, and what the product does with it today (`state`). Reference data of
+         *     the country (`registry/<CC>/v<N>.yaml`), the same for every caller, not tied to a tax year; the documents of
+         *     a person's yearly return stay in the rule pack. Anyone signed in may read it: a taxpayer, a firm member, a
+         *     portal contact. Engineering reference, not legal advice: `verify: true` marks a type whose form number,
+         *     title or fields, and a retention whose period, still wait for a primary source. Behind the flag
+         *     `documents.type_registry` (key: the active firm, else the token `sub`): off, or in a country without a
+         *     registry, 404 `not_found`. An unknown `group` or `kind` is 400 `validation_failed`.
+         */
+        get: operations["listDocumentTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/version": {
         parameters: {
             query?: never;
@@ -1181,6 +1209,76 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DocumentTypesPage: {
+            /** @example BG */
+            country: string;
+            /** @description Version of the registry file */
+            version: number;
+            /** @description The groups in display order */
+            groups: components["schemas"]["DocumentTypeGroup"][];
+            items: components["schemas"]["DocumentTypeInfo"][];
+        };
+        DocumentTypeGroup: {
+            /** @example purchases_sales */
+            key: string;
+            title: components["schemas"]["DocumentTypeText"];
+        };
+        DocumentTypeText: {
+            bg: string;
+            en: string;
+        };
+        DocumentTypeInfo: {
+            /**
+             * @description Stable key; never renamed
+             * @example credit_note
+             */
+            docType: string;
+            title: components["schemas"]["DocumentTypeText"];
+            help: components["schemas"]["DocumentTypeText"];
+            /** @description A `key` of `groups` */
+            group: string;
+            /**
+             * @description `data`: its values feed a computation, a ledger or a record; `evidence`: kept, never computed from
+             * @enum {string}
+             */
+            use: "data" | "evidence";
+            /**
+             * @description `third_party`: also other people's data; `special`: health or criminal data, show and read the minimum
+             * @enum {string}
+             */
+            sensitivity: "business" | "personal" | "third_party" | "special";
+            retention: components["schemas"]["DocumentTypeRetention"];
+            /** @description The firm-file kinds it can land in, the usual one first */
+            kinds: components["schemas"]["FileKind"][];
+            feeds: components["schemas"]["DocumentTypeFeeds"];
+            /**
+             * @description `scanned`: a template reads its fields; `typed`: a person types it; `sorted`: the firm sorter recognises it; `listed`: known by name only
+             * @enum {string}
+             */
+            state: "scanned" | "typed" | "sorted" | "listed";
+            /** @description Form number, title or fields are common practice, not read in an official form */
+            verify: boolean;
+            /** @description Other keys of the same document (the sorter's `payroll_sheet` is `payroll`) */
+            aliases: string[];
+        };
+        DocumentTypeRetention: {
+            /** @description Full calendar years after the end of the document's year; null when no period is modelled */
+            years: number | null;
+            /** @description The period is not read in the act */
+            verify: boolean;
+            /**
+             * @example [
+             *       "DOPK-38-1-3"
+             *     ]
+             */
+            basis: string[];
+        };
+        DocumentTypeFeeds: {
+            /** @description Keys of the service catalogue */
+            services: string[];
+            /** @description Form and appendix of the yearly return */
+            forms: string[];
+        };
         RecordKindsPage: {
             kinds: components["schemas"]["RecordKindLifecycle"][];
         };
@@ -4480,6 +4578,34 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listDocumentTypes: {
+        parameters: {
+            query?: {
+                /** @description Only this group (a `key` of `groups`) */
+                group?: string;
+                /** @description Only types that can land in this firm-file kind */
+                kind?: components["schemas"]["FileKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry, in the order of the groups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTypesPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     version: {

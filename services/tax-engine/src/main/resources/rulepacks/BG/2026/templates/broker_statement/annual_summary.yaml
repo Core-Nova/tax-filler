@@ -1,0 +1,84 @@
+# Summary page of a broker's annual statement, in English: total proceeds, cost, gain and fees in the account
+# currency. The keys start with `total_` on purpose: one document of this type in a return is one trade
+# (documents.yaml), and a year's sum must not be taken for one. The trades come from the CSV import. Anchors are the
+# labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a
+# real, consented document.
+doc_type: broker_statement
+layout: annual_summary
+version: 1
+locale: bg-BG
+languages: [eng]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ANNUAL STATEMENT"
+    - "Total realised gain"
+  negative_phrases:
+    - "DIVIDENDS REPORT"
+    - "INVOICE"
+  anchors:
+    - { text: "Account number", zone: top }
+    - { text: "Base currency", zone: top }
+    - { text: "Total cost basis", zone: middle }
+
+fields:
+  account_number:
+    anchor: "Account number"
+    region: right_of
+    pattern: '[A-Z]{0,3}\d{5,12}'
+    type: text
+    required: true
+  period_from:
+    anchor: "Period from"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "Period to"
+    region: right_of
+    type: date
+    required: true
+  currency:
+    anchor: "Base currency"
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  total_proceeds:
+    anchor: "Total proceeds"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_cost:
+    anchor: "Total cost basis"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_gain:
+    anchor: "Total realised gain"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_fees:
+    anchor: "Total fees"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+
+checks:
+  - name: gain_is_proceeds_less_cost
+    expr: "total_gain == total_proceeds - total_cost"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

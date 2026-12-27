@@ -50,7 +50,9 @@ from docscan.pipeline.sandbox_child import PROGRAMS, ChildConfig, child_main
 
 log = logging.getLogger("docscan.pipeline.sandbox")
 
-DEFAULT_TARGET = "docscan.pipeline.engine:scan"
+DEFAULT_TARGET = "docscan.pipeline.engine:scan_upload"
+# data, file name, tax year, barcodes on, document types to skip: the arguments of the target
+ScanJob = tuple[bytes, str, int | None, bool, frozenset[str]]
 # A 30-page scan takes 36 to 50 s on 1 to 12 CPUs and 202 s on 0.2 CPU (the worker pod's request).
 DEFAULT_TIMEOUT_S = 600.0
 # The same scan needs 3 to 4 GB of address space on 12 cores (0.75 GB resident; stacks count).
@@ -154,7 +156,7 @@ def kill_tree(proc: Any) -> None:
 
 
 class ScanSandbox:
-    """A reusable child process that runs ``target`` (``pipeline.scan``) one file at a time."""
+    """A reusable child process that runs ``target`` (``scan_upload``) one file at a time."""
 
     def __init__(
         self,
@@ -195,11 +197,14 @@ class ScanSandbox:
         filename: str = "",
         tax_year: int | None = None,
         barcodes_enabled: bool = False,
+        skip_types: frozenset[str] = frozenset(),
     ) -> ScanResult:
         with self._lock:
             conn = self._ensure_child()
             try:
-                reply = self._exchange(conn, (data, filename, tax_year, barcodes_enabled))
+                reply = self._exchange(
+                    conn, (data, filename, tax_year, barcodes_enabled, skip_types)
+                )
             except ScanKilled:
                 self._discard()
                 raise
@@ -273,7 +278,7 @@ class ScanSandbox:
             shutil.rmtree(scratch, ignore_errors=True)
 
     # ------------------------------------------------------------------ one scan
-    def _exchange(self, conn: Channel, job: tuple[bytes, str, int | None, bool]) -> tuple[Any, ...]:
+    def _exchange(self, conn: Channel, job: ScanJob) -> tuple[Any, ...]:
         try:
             conn.send(job)
             if not conn.poll(self.timeout):

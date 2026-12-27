@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from docscan.pipeline.adapters import ScannerAdapter, current_adapter
+from docscan.pipeline.fuzzy import contains_phrase
 from docscan.pipeline.iban import is_valid_iban, normalise_iban
 from docscan.pipeline.words import PageWords, Word, group_lines, union_bbox
 
@@ -145,6 +146,34 @@ def _found(lines: Sequence[_Line], adapter: ScannerAdapter) -> list[dict[str, An
             end = match.span[1]
         above = line
     return out[:MAX_FOUND]
+
+
+def withheld(source: str) -> dict[str, Any]:
+    """The recognised text of a page nothing may be kept of: the same shape, no line in it."""
+    return {"version": FORMAT_VERSION, "source": source, "lines": [], "found": []}
+
+
+def carries_health_data(pages: Sequence[PageWords], adapter: ScannerAdapter | None = None) -> bool:
+    """Whether a page names itself a medical paper or has the caption of a diagnosis."""
+    cues = (adapter or current_adapter()).health_cues
+    lines = [line for page in pages for line in group_lines(page.words)]
+    return any(contains_phrase(lines, cue) for cue in cues)
+
+
+def only_words_in(
+    pages: Sequence[PageWords], boxes: Sequence[tuple[int, tuple[float, float, float, float]]]
+) -> list[PageWords]:
+    """The pages with only the words whose centre lies in one of ``boxes`` (page number, box)."""
+    kept = []
+    for page in pages:
+        here = [box for number, box in boxes if number == page.number]
+        words = [w for w in page.words if any(_inside(w, box) for box in here)]
+        kept.append(PageWords(page.number, words, page.source))
+    return kept
+
+
+def _inside(word: Word, box: tuple[float, float, float, float]) -> bool:
+    return box[0] <= word.cx <= box[2] and box[1] <= word.cy <= box[3]
 
 
 def read_text(

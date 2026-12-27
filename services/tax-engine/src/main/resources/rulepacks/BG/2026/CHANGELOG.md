@@ -8,6 +8,20 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2026.4.0
+
+- TX06 to TX08 (more documents are read), a minor version: new optional data only. `templates/`: 39 new layouts for 36
+  document types (invoice with mixed rates and without VAT, credit and debit note, fiscal receipt and daily till report,
+  foreign invoice, VAT protocol, payment order, utility bill; employment contract, amendment and termination, sick note;
+  four NRA papers; contracts, municipality, register, bank, customs, transport, cash desk and broker papers; decision of
+  a medical board, German wage certificate). `templates/constants.yaml` (new): the VAT rates the templates check against
+  (ЗДДС чл. 66 and чл. 66а). `invoice/standard` version 2 accepts every rate of that file and 0. No template of a health
+  paper has a field for the diagnosis, and their recognised text is limited to the fields (`recognised_text`).
+- `documents.yaml`: three new optional types that nothing requires and nothing is computed from: `rental_contract` (rent),
+  `property_valuation_certificate` (a property sale) and `foreign_wage_certificate` (tax paid abroad);
+  `mortgage_bank_certificate` is `scanned: true`. `[verify]`: every layout against a real, consented document, and the
+  `where` texts. No question, condition of an existing type, number, form row or golden result changed.
+
 ## 2026.3.0
 
 - TX10 (VAT of a month), a minor version: new optional files only. `vat.yaml` (periods 2026-01 to 2028-06, rates, document

@@ -211,6 +211,10 @@ async def test_saft_readiness_names_missing_facts_and_marks_unsourced_dates(clie
     assert got["phase"]["verify"] is True
     small = {"clientId": CLIENT, "sizeClass": "small", "vatRegistered": True}
     got = (await client.post(READINESS, json=small, headers=member())).json()
+    assert got["status"] == "facts_missing"
+    assert got["couldBe"]["key"] == "wave_2"
+    outside = {"clientId": CLIENT, "sizeClass": "micro", "vatRegistered": False}
+    got = (await client.post(READINESS, json=outside, headers=member())).json()
     assert got["status"] == "undetermined"
     assert got["verify"] is True
     assert "phase" not in got

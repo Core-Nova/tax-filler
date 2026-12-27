@@ -756,6 +756,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/health/ready` | none (liveness or readiness probe; no data) | not compared |
 | GET | `/v1/users/me/export` | `account.export` (in person) | not compared |
 | GET | `/v1/record-kinds` | `firm.read` | not compared |
+| GET | `/v1/document-types` | none (reference text for everyone signed in; no user or firm data) | not compared |
 | GET | `/version` | none (build identity only; no data) | not compared |
 
 ## filing-service ([filing.yaml](../openapi/filing.yaml))

@@ -268,7 +268,7 @@ documents:
       }
     when: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7C, 'no'] }, { eq: [L7B, 'no'] }] }
     required: { all: [{ eq: [L7, 'yes'] }, { eq: [L7A, 'yes'] }, { eq: [L7C, 'no'] }, { eq: [L7B, 'no'] }] }
-    scanned: false
+    scanned: true
     repeatable: true
     labelField: bank_name
     # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
@@ -314,6 +314,58 @@ documents:
     why: { bg: 'Показва данъка, който вече си платил в чужбина, за да не се плаща два пъти.', en: 'Shows the tax you already paid abroad, so that it is not paid twice.' }
     where: { bg: 'Поискай го от чуждата данъчна служба или от платеца в чужбина.', en: 'Ask the foreign tax office or the payer abroad for it.' }
     # [verify] when the foreign document exists depends on the other country
+    portalKind: certificate
+
+  # Optional papers that support the return and are read by document-service (TX08): nothing here is computed from them and
+  # none is ever required. The numbers of the other party (ЕГН) are on the page but not among the fields: not needed.
+  - docType: rental_contract
+    title: { bg: 'Договор за наем', en: 'Rental contract' }
+    help:
+      {
+        bg: 'Договорът, по който даваш имота под наем. Не е задължителен: пази го, за да сравниш наема с получените суми.',
+        en: 'The contract by which you rent the property out. It is optional: keep it to compare the rent with what you received.',
+      }
+    when: { includes: [S1, rent] }
+    scanned: true
+    repeatable: true
+    labelField: property_address
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва уговорения наем и периода, за който се отнася.', en: 'Shows the agreed rent and the period it covers.' }
+    where: { bg: 'Имаш го от сключването му. Копие има и наемателят.', en: 'You have it from the signing. The tenant has a copy too.' }
+    portalKind: contract
+
+  - docType: property_valuation_certificate
+    title: { bg: 'Удостоверение за данъчна оценка', en: 'Tax valuation certificate' }
+    help:
+      {
+        bg: 'Данъчната оценка на имота от общината. Не е задължителна: цените за продажбата се вземат от нотариалния акт.',
+        en: 'The tax valuation of the property from the municipality. It is optional: the prices of the sale come from the notary deed.',
+      }
+    when: { includes: [P1, realestate] }
+    scanned: true
+    repeatable: true
+    labelField: property_address
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва данъчната оценка на имота към датата на издаване.', en: 'Shows the tax value of the property on the day of issue.' }
+    where: { bg: 'Издава го общината, в която е имотът.', en: 'The municipality where the property is issues it.' }
+    portalKind: certificate
+
+  # The Bulgarian return does not compute income from abroad yet (abroad_needs_accountant): kept for the accountant.
+  - docType: foreign_wage_certificate
+    title: { bg: 'Годишна бележка за заплата от чужбина', en: 'Foreign annual wage certificate' }
+    help:
+      {
+        bg: 'Годишен документ от чужд работодател за заплатата и удържания данък, например немската Lohnsteuerbescheinigung. Не е задължителен. Доходите от чужбина още не се изчисляват тук: данните се пазят за счетоводителя.',
+        en: 'The yearly document of a foreign employer on the pay and the tax withheld, for example the German Lohnsteuerbescheinigung. It is optional. Income from abroad is not computed here yet: the data are kept for the accountant.',
+      }
+    when: { eq: [A3, 'yes'] }
+    scanned: true
+    repeatable: true
+    labelField: employer_name
+    # AF58 portal texts. [verify] where to get it and from when: engineering reading, not legal advice
+    why: { bg: 'Показва заплатата ти в чужбина и данъка, удържан там.', en: 'Shows your pay abroad and the tax withheld there.' }
+    where: { bg: 'Дава го чуждият работодател след края на годината.', en: 'The employer abroad gives it after the year ends.' }
+    # [verify] when it exists depends on the other country
     portalKind: certificate
 
   - docType: other
@@ -1077,6 +1129,33 @@ fields:
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
     - { key: document_number, type: text, label: { bg: 'Номер на документа', en: 'Document number' } }
     - { key: document_date, type: date, label: { bg: 'Дата на документа', en: 'Date of the document' } }
+
+  # Optional papers read by document-service (TX08); keys as in its templates. Nothing is computed from them.
+  rental_contract:
+    - { key: property_address, type: text, required: true, label: { bg: 'Адрес на имота', en: 'Address of the property' } }
+    - { key: tenant_name, type: text, label: { bg: 'Наемател', en: 'Tenant' } }
+    - { key: tenant_eik, type: eik, label: { bg: 'ЕИК на наемателя (фирма)', en: 'Company ID (EIK) of the tenant (a firm)' } }
+    - { key: monthly_rent, type: money, required: true, label: { bg: 'Месечен наем', en: 'Monthly rent' } }
+    - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
+    - { key: doc_date, type: date, label: { bg: 'Дата на договора', en: 'Date of the contract' } }
+    - { key: period_from, type: date, label: { bg: 'Начало на наема', en: 'Start of the lease' } }
+    - { key: period_to, type: date, label: { bg: 'Край на наема', en: 'End of the lease' } }
+
+  property_valuation_certificate:
+    - { key: property_address, type: text, label: { bg: 'Адрес на имота', en: 'Address of the property' } }
+    - { key: property_id, type: text, label: { bg: 'Идентификатор на имота', en: 'Property identifier' } }
+    - { key: valuation, type: money, required: true, label: { bg: 'Данъчна оценка', en: 'Tax valuation' } }
+    - { key: doc_number, type: text, label: { bg: 'Изходящ номер', en: 'Reference number' } }
+    - { key: doc_date, type: date, required: true, label: { bg: 'Дата на издаване', en: 'Date of issue' } }
+    - { key: valid_to, type: date, label: { bg: 'Валидно до', en: 'Valid until' } }
+
+  foreign_wage_certificate:
+    - { key: employer_name, type: text, required: true, label: { bg: 'Работодател', en: 'Employer' } }
+    - { key: tax_year, type: year, label: { bg: 'Година', en: 'Year' } }
+    - { key: gross_amount, type: money, required: true, label: { bg: 'Брутна заплата за годината', en: 'Gross pay for the year' } }
+    - { key: tax_paid, type: money, required: true, label: { bg: 'Удържан данък', en: 'Tax withheld' } }
+    - { key: social_contributions, type: money, label: { bg: 'Удържани осигуровки', en: 'Social contributions withheld' } }
+    - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
 
   other:
     - { key: description, type: text, required: true, label: { bg: 'Описание', en: 'Description' } }

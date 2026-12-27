@@ -1,0 +1,797 @@
+# Dividends of a year from a foreign broker, in English: up to twelve table rows (day, instrument, ISIN, country,
+# gross, tax withheld, net) and the totals. A CSV export of the broker is the better source. Anchors are the labels
+# such papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real,
+# consented document.
+doc_type: broker_dividend_report
+layout: english
+version: 1
+locale: bg-BG
+languages: [eng]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "DIVIDENDS REPORT"
+    - "Withholding tax"
+  negative_phrases:
+    - "ANNUAL STATEMENT"
+    - "INVOICE"
+  anchors:
+    - { text: "Pay date", zone: top }
+    - { text: "Gross amount", zone: top }
+    - { text: "Total withheld", zone: middle }
+
+fields:
+  period_from:
+    anchor: "Period from"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "Period to"
+    region: right_of
+    type: date
+    required: true
+  row_1_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    type: date
+  row_1_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    type: text
+  row_1_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_1_country:
+    anchor: "Country"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_1_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_1_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_1_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_1_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 1
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_2_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    type: date
+  row_2_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    type: text
+  row_2_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_2_country:
+    anchor: "Country"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_2_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_2_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_2_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_2_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 2
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_3_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    type: date
+  row_3_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    type: text
+  row_3_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_3_country:
+    anchor: "Country"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_3_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_3_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_3_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_3_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 3
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_4_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    type: date
+  row_4_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    type: text
+  row_4_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_4_country:
+    anchor: "Country"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_4_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_4_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_4_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_4_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 4
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_5_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    type: date
+  row_5_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    type: text
+  row_5_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_5_country:
+    anchor: "Country"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_5_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_5_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_5_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_5_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 5
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_6_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    type: date
+  row_6_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    type: text
+  row_6_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_6_country:
+    anchor: "Country"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_6_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_6_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_6_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_6_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 6
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_7_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    type: date
+  row_7_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    type: text
+  row_7_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_7_country:
+    anchor: "Country"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_7_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_7_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_7_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_7_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 7
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_8_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    type: date
+  row_8_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    type: text
+  row_8_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_8_country:
+    anchor: "Country"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_8_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_8_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_8_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_8_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 8
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_9_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    type: date
+  row_9_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    type: text
+  row_9_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_9_country:
+    anchor: "Country"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_9_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_9_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_9_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_9_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 9
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_10_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    type: date
+  row_10_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    type: text
+  row_10_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_10_country:
+    anchor: "Country"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_10_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_10_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_10_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_10_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 10
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_11_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    type: date
+  row_11_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    type: text
+  row_11_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_11_country:
+    anchor: "Country"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_11_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_11_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_11_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_11_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 11
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  row_12_pay_date:
+    anchor: "Pay date"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    type: date
+  row_12_instrument:
+    anchor: "Instrument"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    type: text
+  row_12_isin:
+    anchor: "ISIN"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}[A-NP-Z0-9]{9}\d\b'
+    type: text
+    ocr: { psm: 7, confusions: { "EK0": FR0, "EKO": FR0, "TE0": IE0, "ТЕ0": IE0, "FRO": FR0, "ЕКО": FR0, "ЕК0": FR0, "1E0": IE0, "lE0": IE0, "1EO": IE0, "IEO": IE0, "DEO": DE0, "USO": US0 } }
+  row_12_country:
+    anchor: "Country"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    pattern: '\b(?!EK|TE)[A-Z]{2}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "ЕК": FR, "EK": FR, "TE": IE, "ТЕ": IE, "1E": IE } }
+  row_12_gross:
+    anchor: "Gross amount"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_12_withheld:
+    anchor: "Withholding tax"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_12_net:
+    anchor: "Net amount"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    type: money
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  row_12_currency:
+    anchor: "Curr"
+    region: table_cell
+    row: 12
+    until: "Total gross"
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  gross_total:
+    anchor: "Total gross"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  withheld_total:
+    anchor: "Total withheld"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  net_total:
+    anchor: "Total net"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: row_1_net_is_gross_less_tax
+    expr: "row_1_net == row_1_gross - row_1_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_2_net_is_gross_less_tax
+    expr: "row_2_net == row_2_gross - row_2_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_3_net_is_gross_less_tax
+    expr: "row_3_net == row_3_gross - row_3_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_4_net_is_gross_less_tax
+    expr: "row_4_net == row_4_gross - row_4_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_5_net_is_gross_less_tax
+    expr: "row_5_net == row_5_gross - row_5_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_6_net_is_gross_less_tax
+    expr: "row_6_net == row_6_gross - row_6_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_7_net_is_gross_less_tax
+    expr: "row_7_net == row_7_gross - row_7_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_8_net_is_gross_less_tax
+    expr: "row_8_net == row_8_gross - row_8_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_9_net_is_gross_less_tax
+    expr: "row_9_net == row_9_gross - row_9_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_10_net_is_gross_less_tax
+    expr: "row_10_net == row_10_gross - row_10_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_11_net_is_gross_less_tax
+    expr: "row_11_net == row_11_gross - row_11_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: row_12_net_is_gross_less_tax
+    expr: "row_12_net == row_12_gross - row_12_withheld"
+    tolerance: 0.01
+    on_fail: flag
+  - name: net_total_is_gross_less_tax
+    expr: "net_total == gross_total - withheld_total"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

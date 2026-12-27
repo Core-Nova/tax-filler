@@ -19,8 +19,8 @@ from docscan.pipeline.checks import CheckOutcome, corroborated_fields, run_check
 from docscan.pipeline.classify import UNKNOWN, Classification, classify
 from docscan.pipeline.extract import ExtractResult, FieldResult, cap_unverified, extract
 from docscan.pipeline.packs import templates_for
-from docscan.pipeline.readtext import read_text
-from docscan.pipeline.templates import OcrHints, Template
+from docscan.pipeline.readtext import carries_health_data, only_words_in, read_text, withheld
+from docscan.pipeline.templates import TEXT_FIELDS_ONLY, OcrHints, Template
 from docscan.pipeline.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
 from docscan.pipeline.words import PageWords, Word
 
@@ -187,6 +187,19 @@ def _barcode_step(
     return results, fields
 
 
+def _compared(
+    coded: dict[str, FieldResult], printed: dict[str, FieldResult]
+) -> dict[str, FieldResult]:
+    """Barcode fields say whether the page prints the same value (a receipt's total and its QR
+    code). The code is kept either way: it is read exactly, the print by OCR."""
+    for key, f in coded.items():
+        name = key.rpartition(".")[2]  # barcode.<kind>.<field>
+        if name in printed:
+            same = f.value == printed[name].value
+            f.checks.append({"name": "printed_value", "status": "passed" if same else "failed"})
+    return coded
+
+
 def _quality(res: ExtractResult, outcomes: list[CheckOutcome]) -> int:
     return len(res.missing_required) * 2 + sum(1 for o in outcomes if o.status == "failed")
 
@@ -280,7 +293,7 @@ def scan(
             fields=barcode_fields,
             prepared_pages=prepared,
             barcodes=found,
-            text=read_text(pages, source),
+            text=_recognised_text(None, pages, {}, source),
         )
 
     tpl, res, outcomes = _best_layout(tpls, cls, pages, prepared, source)
@@ -293,13 +306,38 @@ def scan(
         source=source,
         page_count=len(pages),
         classification=cls,
-        fields={**res.fields, **barcode_fields},
+        fields={**res.fields, **_compared(barcode_fields, res.fields)},
         missing_required=res.missing_required,
         checks=outcomes,
         prepared_pages=prepared,
         barcodes=found,
-        text=read_text(pages, source),
+        text=_recognised_text(tpl, pages, res.fields, source),
     )
+
+
+def scan_upload(
+    file_bytes: bytes,
+    filename: str = "",
+    tax_year: int | None = None,
+    barcodes_enabled: bool = False,
+    skip_types: frozenset[str] = frozenset(),
+) -> ScanResult:
+    """The worker's entry point: ``scan`` with the templates of the tax year, without the document
+    types this upload is not to be recognised as."""
+    offered = [t for t in default_templates(tax_year) if t.doc_type not in skip_types]
+    return scan(file_bytes, filename, offered, barcodes_enabled=barcodes_enabled)
+
+
+def _recognised_text(
+    tpl: Template | None, pages: list[PageWords], fields: dict[str, FieldResult], source: str
+) -> dict[str, Any]:
+    """Every line read; only the words of the fields where the template says so (a sick note);
+    nothing of any other page that carries medical data."""
+    if tpl is not None and tpl.recognised_text == TEXT_FIELDS_ONLY:
+        found = fields.values()
+        boxes = [(f.page, f.bbox) for f in found if f.page is not None and f.bbox is not None]
+        return read_text(only_words_in(pages, boxes), source)
+    return withheld(source) if carries_health_data(pages) else read_text(pages, source)
 
 
 def _status(res: ExtractResult, outcomes: list[CheckOutcome]) -> str:

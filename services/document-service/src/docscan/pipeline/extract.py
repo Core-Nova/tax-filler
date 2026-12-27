@@ -4,7 +4,7 @@ the pattern, parse by type, validate."""
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,11 +24,14 @@ VERIFIED_CAP = 0.89  # OCR values nothing independently confirms stay below the 
 # Thousands grouped by a space, a no-break space, a comma or a dot (CY21: an amount grouped by comma
 # or dot, as English or German documents print it, was cut at its first group); the adapter's
 # ``parse_number`` decides which mark is the decimal one.
-MONEY_RE = re.compile(r"-?\d{1,3}(?:[  ,.]\d{3})+(?:[.,]\d{1,2})?(?!\d)|-?\d+(?:[.,]\d{1,2})?")
+MONEY_RE = re.compile(
+    r"-?\d{1,3}(?:[  ,.]\d{3})+(?: ?[.,]\d{1,2})?(?!\d)|-?\d+(?: [.,]\d{2}(?!\d)|[.,]\d{1,2})?"
+)
 # Country-neutral defaults; identifier types and ``date`` come from the scanner adapter.
 DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
     "money": MONEY_RE,
-    "iban": re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{2,4}){3,8}\b"),
+    # one of the two check digits may have come back as a letter; the adapter's repair decides
+    "iban": re.compile(r"\b[A-Z]{2}(?:\d{2}|[OISB]\d|\d[OISB])(?:\s?[A-Z0-9]{2,4}){3,8}\b"),
     "year": re.compile(r"\b(?:19|20)\d{2}\b"),
 }
 _BOX_RE = re.compile(r"[\[\(I|l]\s*([XxХх×✓✔☑]?)\s*[\]\)I|l]")
@@ -45,6 +48,7 @@ F_BOX_PIXELS = 0.85  # a box read from the pixels, not the text
 ID_ANCHOR_EXTRA_PER_10 = 1
 ID_ANCHOR_MIN_LENGTH = 20
 F_RELAXED_ANCHOR = 0.85
+PERCENT_READINGS = ("0", "9", "90", "96", "95")  # "ДДС 20%" comes back as "ДДС 200" or "ДДС 2096"
 
 
 @dataclass
@@ -145,6 +149,8 @@ def region_words(
         return gap_filter(after, spec.max_gap)
     if spec.region == "same_line":
         return [w for i, w in enumerate(line) if not m.start <= i < m.end]
+    if spec.region == "above":  # the ``row``-th line over the anchor: a letterhead's name
+        return gap_filter(lines[m.line - spec.row], spec.max_gap) if m.line >= spec.row else []
     return _words_under(spec, lines, m)
 
 
@@ -159,7 +165,7 @@ def _words_under(spec: FieldSpec, lines: list[list[Word]], m: Match) -> list[Wor
         lcy = sum(w.cy for w in ln) / len(ln)
         if lcy <= acy + 0.3 * ah:
             continue
-        if lcy - acy > 0.12 * spec.row:
+        if lcy - acy > 0.12 * spec.row or _ends_table(spec, ln):
             return []
         if spec.region == "below":
             cands = [w for w in ln if w.x0 >= ax0 - 0.03]
@@ -173,10 +179,23 @@ def _words_under(spec: FieldSpec, lines: list[list[Word]], m: Match) -> list[Wor
     return []
 
 
+def _ends_table(spec: FieldSpec, line: list[Word]) -> bool:
+    return any(find_in_lines([line], phrase) for phrase in spec.until)
+
+
 def anchor_slack(phrase: str) -> int:
     """Extra edits a long identifier anchor may take (ID_ANCHOR_EXTRA_PER_10)."""
     n = len(normalise(phrase))
     return n // 10 * ID_ANCHOR_EXTRA_PER_10 if n >= ID_ANCHOR_MIN_LENGTH else 0
+
+
+def _readings(anchors: tuple[str, ...]) -> list[str]:
+    """The labels, and for one that ends in a percent sign the ways OCR reads that sign."""
+    return [
+        reading
+        for a in anchors
+        for reading in ((a, *(a[:-1] + p for p in PERCENT_READINGS)) if a.endswith("%") else (a,))
+    ]
 
 
 def find_anchor(
@@ -188,7 +207,7 @@ def find_anchor(
     """The anchor's match (page index, match); ``relaxed`` adds ``anchor_slack`` edits."""
     found: list[tuple[int, Match]] = []
     for pi, lines in enumerate(page_lines):
-        for phrase in spec.anchors:
+        for phrase in _readings(spec.anchors):
             slack = anchor_slack(phrase) if relaxed else 0
             if relaxed and not slack:
                 continue
@@ -323,16 +342,39 @@ def _set_value(p: _Parsed, t: str, raw: str) -> bool:
 
 
 def _parse_text(spec: FieldSpec, text: str, spans: Spans) -> _Parsed | None:
+    repaired = False
     if spec.regex:
         m = spec.regex.search(text)
+        if m is None and spec.ocr is not None and spec.ocr.confusions:
+            text, repaired = _unconfused(text, spec.ocr.confusions), True
+            m = spec.regex.search(text)
         if not m:
             return None
         raw, used = m.group(0), _span_words(spans, m.start(), m.end())
     else:
         raw, used = text, [w for _, _, w in spans]
     value = re.sub(r"^[\s:;,\-–]+|[\s:;,]+$", "", raw)
-    value = re.sub(r"\s+", " ", value)
-    return _Parsed(value, raw.strip(), used) if value else None
+    value = current_adapter().tidy_text(re.sub(r"\s+", " ", value))
+    if not value:
+        return None
+    p = _Parsed(value, raw.strip(), used)
+    if repaired:
+        p.factor *= F_REPAIRED
+        p.checks.append({"name": "ocr_lookalike_repair", "status": "repaired"})
+    return p
+
+
+def _unconfused(text: str, confusions: tuple[tuple[str, str], ...]) -> str:
+    """The text with the adapter's letter folds and the template's known misreads undone; every
+    replacement keeps the length, so positions still point at the same words."""
+    out = text.upper()
+    if len(out) != len(text):
+        return text
+    for _name, table in current_adapter().iban_fold_variants:
+        out = out.translate(table) if table is not None else out
+    for wrong, right in confusions:
+        out = re.sub(rf"(?<!\w){re.escape(wrong)}", right, out)
+    return out
 
 
 def _parse_checkbox(text: str, words: list[Word]) -> _Parsed | None:
@@ -472,8 +514,12 @@ def extract(
     max_d = template.classify.max_edit_distance
     results: dict[str, FieldResult] = {}
     missing: list[str] = []
+    hits = {k: _locate(spec, page_lines, max_d) for k, spec in template.fields.items()}
     for key, spec in template.fields.items():
-        res = _extract_field(spec, pages, page_lines, max_d, _Readers(reread, read_box))
+        hit = hits[key]
+        if hit is not None and _is_another_label(hit, hits.values()):
+            hit = None  # "ЕИК на наемодателя" two letters off is "ЕИК на наемателя"
+        res = _extract_field(spec, hit, pages, page_lines, _Readers(reread, read_box, max_d))
         if res is None:
             missing.append(key)
         else:
@@ -491,6 +537,36 @@ class _Readers:
 
     reread: Reread | None = None
     read_box: BoxReader | None = None
+    max_distance: int = 2
+
+
+@dataclass(frozen=True)
+class _Hit:
+    """Where a field's label is: page index, match, and whether it took the extra edits."""
+
+    page: int
+    match: Match
+    relaxed: bool = False
+
+
+def _locate(spec: FieldSpec, page_lines: list[list[list[Word]]], max_d: int) -> _Hit | None:
+    found = find_anchor(spec, page_lines, max_d)
+    if found is not None:
+        return _Hit(*found)
+    if _verifiable(spec):
+        found = find_anchor(spec, page_lines, max_d, relaxed=True)
+    return _Hit(*found, relaxed=True) if found is not None else None
+
+
+def _is_another_label(hit: _Hit, others: Iterable[_Hit | None]) -> bool:
+    """Whether the words found are, letter for letter, the label of another field."""
+    m = hit.match
+    return m.dist > 0 and any(
+        o.match.dist == 0
+        and (o.page, o.match.line, o.match.start, o.match.end) == (hit.page, m.line, m.start, m.end)
+        for o in others
+        if o is not None
+    )
 
 
 def _verifiable(spec: FieldSpec) -> bool:
@@ -518,21 +594,16 @@ def _box_from_pixels(m: Match, page: int, read_box: BoxReader) -> _Parsed | None
 
 def _extract_field(
     spec: FieldSpec,
+    hit: _Hit | None,
     pages: list[PageWords],
     page_lines: list[list[list[Word]]],
-    max_d: int,
     readers: _Readers,
 ) -> FieldResult | None:
-    relaxed = False
-    hit = find_anchor(spec, page_lines, max_d)
-    if hit is None and _verifiable(spec):
-        hit = find_anchor(spec, page_lines, max_d, relaxed=True)
-        relaxed = True
     if hit is None:
         return None
-    pi, m = hit
+    pi, m, relaxed = hit.page, hit.match, hit.relaxed
     page_no = pages[pi].number
-    words = region_words(spec, page_lines[pi], m, max_d)
+    words = region_words(spec, page_lines[pi], m, readers.max_distance)
     p = parse_value(spec, words)
     if p is None and spec.type == "checkbox" and readers.read_box is not None:
         p = _box_from_pixels(m, page_no, readers.read_box)

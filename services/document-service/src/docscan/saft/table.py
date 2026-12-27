@@ -9,6 +9,7 @@ Thresholds and facts are ``Decimal`` in the table's own currency; nothing is con
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -59,6 +60,10 @@ class SaftTableError(ValueError):
     def bad_currency(cls) -> Self:
         return cls("currency must be an ISO 4217 code")
 
+    @classmethod
+    def bad_monthly_due(cls) -> Self:
+        return cls("monthlyDue.monthsAfterPeriod must be an integer from 1 to 12")
+
 
 @dataclass(frozen=True)
 class Threshold:
@@ -86,10 +91,20 @@ class SaftTable:
     currency: str
     phases: tuple[Phase, ...]
     undetermined: dict[str, Any] = field(default_factory=dict)
+    due_months: int | None = None  # a monthly file is due by the end of the n-th month after it
 
     @property
     def label(self) -> str:
         return f"{self.country}-{self.edition}"
+
+    def due_date(self, period: str) -> date | None:
+        """The last day a monthly file of ``period`` (``YYYY-MM``) may be sent; not moved off a
+        weekend. None when the table names no due date."""
+        if self.due_months is None:
+            return None
+        year, month = (int(part) for part in period.split("-"))
+        years, index = divmod(month - 1 + self.due_months, 12)
+        return date(year + years, index + 1, monthrange(year + years, index + 1)[1])
 
 
 @dataclass(frozen=True)
@@ -143,6 +158,15 @@ def _phase(raw: Any, n: int) -> Phase:
     )
 
 
+def _due_months(raw: Any) -> int | None:
+    if raw is None:
+        return None
+    months = raw.get("monthsAfterPeriod") if isinstance(raw, dict) else None
+    if not isinstance(months, int) or isinstance(months, bool) or not 1 <= months <= 12:
+        raise SaftTableError.bad_monthly_due()
+    return months
+
+
 def parse(text: str) -> SaftTable:
     raw: Any = yaml.safe_load(text)
     if not isinstance(raw, dict) or not isinstance(raw.get("phases"), list):
@@ -154,7 +178,7 @@ def parse(text: str) -> SaftTable:
     found = raw.get("undetermined")
     undetermined: dict[str, Any] = found if isinstance(found, dict) else {}
     return SaftTable(str(raw.get("country", "")), int(raw.get("edition", 0)), currency, phases,
-                     undetermined)  # fmt: skip
+                     undetermined, _due_months(raw.get("monthlyDue")))  # fmt: skip
 
 
 def load_table(country: str, on: date) -> SaftTable | None:
