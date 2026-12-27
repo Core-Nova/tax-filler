@@ -59,7 +59,7 @@ export function periodWords(date: ObligationDate, lang: Language, copyOf: CopyOf
 }
 
 function moneyWords(amount: string, currency: string, lang: Language): string {
-  return `${formatDecimal(amount, lang)} ${currencyLabel(currency)}`;
+  return `${formatDecimal(amount, lang)}\u00a0${currencyLabel(currency)}`; // the amount and its sign stay on one line
 }
 
 /** An amount of the pack: a percentage, or money in the currency it names. */

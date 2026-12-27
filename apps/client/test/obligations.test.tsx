@@ -142,7 +142,7 @@ describe('the profile on the phone: one question at a time', () => {
     await goOn(); // optional: it may stay empty
     await questionIs('Имаш ли невърнат заем?');
     expect(screen.getByTestId('amount-loans_year').textContent).toBe(
-      'Остатък за годината: 1 234,50 €',
+      'Остатък за годината: 1 234,50\u00a0€',
     );
     expect(screen.getByTestId('obligation-question-amounts-check')).toBeTruthy();
     press('answer-loans-no');
@@ -251,7 +251,7 @@ describe('the result', () => {
     await toResult();
     const may = screen.getByTestId('month-2027-05');
     expect(within(may).getByTestId('obligation-due').textContent).toBe(
-      'до 04.05.2027 (вторник), за 2026 г.',
+      'до 04.05.2027 (вторник), за 2026\u00a0г.',
     );
     expect(within(may).getByTestId('obligation-moved').textContent).toContain('01.05.2027');
     expect(within(may).getByTestId('why-annual_return').textContent).toContain('Причина');
@@ -259,7 +259,7 @@ describe('the result', () => {
       'Служебна бележка',
     );
     expect(within(may).getByTestId('penalty-annual_return').textContent).toContain(
-      'от 100,00 € до 500,00 €',
+      'от 100,00\u00a0€ до 500,00\u00a0€',
     );
     // the second date of the monthly one is a short line, not the whole card again
     const february = screen.getByTestId('month-2027-02');
@@ -528,7 +528,7 @@ describe('accessibility and language', () => {
     await questionIs('Как работи?');
     press('obligation-see-result');
     await screen.findByTestId('obligation-next');
-    expect(titles()).toEqual(['Моите задължения за 2026 г.']);
+    expect(titles()).toEqual(['Моите задължения за 2026\u00a0г.']);
     expect(hierarchyProblems(container)).toEqual([]);
   });
 

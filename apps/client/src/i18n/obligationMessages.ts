@@ -5,7 +5,7 @@
 export const obligationMessages = {
   bg: {
     'obligations.title': 'Моите задължения',
-    'obligations.titleYear': 'Моите задължения за {year} г.',
+    'obligations.titleYear': 'Моите задължения за {year}\u00a0г.',
     'obligations.entry.intro':
       'Отговори на няколко въпроса и виж какво да подадеш, платиш и регистрираш, докога и защо.',
     'obligations.entry.open': 'Виж задълженията си',
@@ -40,13 +40,13 @@ export const obligationMessages = {
     'obligations.moved':
       'Срокът по закон е {date} ({weekday}). Денят е почивен, затова срокът е преместен.',
     'obligations.for': 'за {period}',
-    'obligations.period.year': '{year} г.',
-    'obligations.period.q1': 'първото тримесечие на {year} г.',
-    'obligations.period.q2': 'второто тримесечие на {year} г.',
-    'obligations.period.q3': 'третото тримесечие на {year} г.',
-    'obligations.period.q4': 'четвъртото тримесечие на {year} г.',
+    'obligations.period.year': '{year}\u00a0г.',
+    'obligations.period.q1': 'първото тримесечие на {year}\u00a0г.',
+    'obligations.period.q2': 'второто тримесечие на {year}\u00a0г.',
+    'obligations.period.q3': 'третото тримесечие на {year}\u00a0г.',
+    'obligations.period.q4': 'четвъртото тримесечие на {year}\u00a0г.',
     'obligations.annual.title': 'Годишна данъчна декларация',
-    'obligations.annual.start': 'Започни декларацията за {year} г.',
+    'obligations.annual.start': 'Започни декларацията за {year}\u00a0г.',
     'obligations.annual.unsupported':
       'Този вид декларация още не можем да подготвим тук. Подай я сам или със счетоводител.',
     'obligations.annual.startFailed': 'Не успяхме да отворим декларацията. Опитай отново.',
@@ -70,7 +70,7 @@ export const obligationMessages = {
     'obligations.optional.mark': 'По желание',
     'obligations.hints.title': 'Добре е да знаеш',
     'obligations.why': 'Защо',
-    'obligations.prepare': 'Какво да приготвиш',
+    'obligations.prepare': 'Какво да приготвиш, ако се отнася за теб',
     'obligations.penalty': 'Ако пропуснеш срока',
     'obligations.penalty.fine': 'Глоба {amount}.',
     'obligations.penalty.repeat': 'При повторно нарушение: {amount}.',
@@ -169,7 +169,7 @@ export const obligationMessages = {
     'obligations.optional.mark': 'By choice',
     'obligations.hints.title': 'Good to know',
     'obligations.why': 'Why',
-    'obligations.prepare': 'What to prepare',
+    'obligations.prepare': 'What to prepare, where it applies to you',
     'obligations.penalty': 'If you miss the date',
     'obligations.penalty.fine': 'A fine of {amount}.',
     'obligations.penalty.repeat': 'For a repeated breach: {amount}.',

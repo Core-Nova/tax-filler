@@ -190,8 +190,8 @@ describe('the words of the result', () => {
   });
 
   it.each([
-    ['2026', 'за 2026 г.', 'for 2026'],
-    ['2026-Q2', 'за второто тримесечие на 2026 г.', 'for the second quarter of 2026'],
+    ['2026', 'за 2026\u00a0г.', 'for 2026'],
+    ['2026-Q2', 'за второто тримесечие на 2026\u00a0г.', 'for the second quarter of 2026'],
   ])('names the period %s', (period, inBg, inEn) => {
     expect(periodWords(dateOf('2027-01-01', { period }), 'bg', bg)).toBe(inBg);
     expect(periodWords(dateOf('2027-01-01', { period }), 'en', en)).toBe(inEn);
@@ -207,7 +207,7 @@ describe('the words of the result', () => {
 
   it('writes money and percentages in the language', () => {
     const hint = { key: 'k', title: { bg: 'х' }, legalRef: null, verify: false };
-    expect(amountWords({ ...hint, value: '1234.50', unit: 'EUR' }, 'en')).toBe('1,234.50 €');
+    expect(amountWords({ ...hint, value: '1234.50', unit: 'EUR' }, 'en')).toBe('1,234.50\u00a0€');
     expect(amountWords({ ...hint, value: '19.8', unit: 'percent' }, 'bg')).toBe('19,8%');
   });
 
@@ -216,8 +216,8 @@ describe('the words of the result', () => {
     if (!late) throw new Error('fixture');
     const context = { currency: 'EUR', lang: 'en' as const, copyOf: en };
     expect(penaltyWords(late, context)).toEqual([
-      'A fine of 100.00 € to 500.00 €.',
-      'For a repeated breach: up to 1,000.00 €.',
+      'A fine of 100.00\u00a0€ to 500.00\u00a0€.',
+      'For a repeated breach: up to 1,000.00\u00a0€.',
       'Interest for the delay is due too.',
     ]);
     const unknown = { key: 'p', legalRef: 'x', verify: true };
