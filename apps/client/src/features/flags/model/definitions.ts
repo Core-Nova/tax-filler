@@ -238,6 +238,13 @@ export const FLAG_DEFINITIONS = {
       'The portal Notifications page and its two routes in notification-service (sent list and catalogue texts)',
     removeBy: '2027-12-31',
   },
+  'portal.obligations': {
+    default: false,
+    owner: 'client',
+    description:
+      'What a person must file and pay and when - the questions of the short profile and the obligations from the answers',
+    removeBy: '2027-12-31',
+  },
   'billing.withdrawal': {
     default: false,
     owner: 'billing',

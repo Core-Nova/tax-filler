@@ -501,6 +501,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jurisdictions/{country}/{year}/obligation-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The questions of a person's short profile, for "My obligations" (TX20)
+         * @description tax-engine `GET /v1/{country}/{year}/obligation-questions`, called with the caller's own token and passed on
+         *     unchanged. The client asks a question when one of its `askWhen` holds and has no question of its own.
+         *
+         *     404 `not_found` while the flag `portal.obligations` is off (tax-engine reads it for the caller),
+         *     `obligations_not_defined` for a year whose rule pack has none, `jurisdiction_not_found` for a country or year that
+         *     is not one, or the engine's `jurisdiction_not_supported` and `tax_year_not_supported`.
+         */
+        get: operations["getObligationQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jurisdictions/{country}/{year}/obligations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the person files, pays and registers, and when (TX20)
+         * @description tax-engine `POST /v1/{country}/{year}/obligations`, called with the caller's own token and passed on unchanged. The
+         *     answers are personal: they travel in the body only, nothing is stored or logged on the way, no error repeats one,
+         *     and the answer is `Cache-Control: no-store`.
+         *
+         *     A question left out (not optional) is "not known": what depends on it is in `undecided`. `annualReturn.status`
+         *     `not_found` means that no reason was found in these answers, not that no return is needed.
+         *
+         *     400 `validation_failed`: the body does not have the shape, or `errors` names a question whose answer does not fit
+         *     (`not_an_option`, `not_a_date`) or `answers` with `unknown_question`. 404 as for the questions.
+         */
+        post: operations["getPersonObligations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases": {
         parameters: {
             query?: never;
@@ -5139,6 +5192,182 @@ export interface components {
                 };
             };
         };
+        /** @description A text of the pack, or null when there is none */
+        OptionalLocalText: components["schemas"]["LocalText"] | null;
+        /** @description A decimal amount with 2 places as a string, or null when it is not known */
+        OptionalMoney: string | null;
+        /** @description TX03: a number to show beside a question or an obligation */
+        ObligationAmountHint: {
+            key: string;
+            title: components["schemas"]["LocalText"];
+            /**
+             * @description Decimal string: money with 2 decimals, a percentage as it is
+             * @example 51130.00
+             * @example 19.8
+             */
+            value: string;
+            /**
+             * @description The currency code, or `percent`
+             * @example EUR
+             * @example percent
+             */
+            unit: string;
+            legalRef?: string | null;
+            verify: boolean;
+        };
+        /** @description TX03: one question of the short profile */
+        ObligationQuestion: {
+            /** @description The key of the answer */
+            key: string;
+            /**
+             * @description `yes_no`: `yes` or `no`; `choice`: one option; `multi_choice`: a list of options, empty = none of them; `date`: an ISO date
+             * @enum {string}
+             */
+            type: "yes_no" | "choice" | "multi_choice" | "date";
+            text: components["schemas"]["LocalText"];
+            help?: components["schemas"]["OptionalLocalText"];
+            /** @description Empty for `yes_no` and `date` */
+            options: {
+                value: string;
+                label: components["schemas"]["LocalText"];
+            }[];
+            /** @description Ask when one of these earlier questions was answered with one of `any`; empty = always */
+            askWhen: {
+                question: string;
+                any: string[];
+            }[];
+            /** @description Left out means "no" (a date that has not come), not "not known" */
+            optional: boolean;
+            amounts: components["schemas"]["ObligationAmountHint"][];
+        };
+        ObligationQuestions: {
+            taxYear: number;
+            packVersion: string;
+            currency: string;
+            languages: string[];
+            questions: components["schemas"]["ObligationQuestion"][];
+        };
+        PersonObligationsRequest: {
+            /**
+             * Format: date
+             * @description The day the answer is for; decides which dates have passed and which amounts are in force
+             */
+            asOf: string;
+            /** @description By question key: `yes` or `no`, an option, a list of options or an ISO date. Leave out what is not answered. */
+            answers: {
+                [key: string]: unknown;
+            };
+        };
+        ObligationDate: {
+            /** @description The `ruleKey` in `deadlines.yaml` */
+            ruleKey: string;
+            title: components["schemas"]["LocalText"];
+            /** @description `2026`, `2026-Q1` or `2026-01`; null for a term from an event */
+            period?: string | null;
+            /**
+             * Format: date
+             * @description The statutory date
+             */
+            due: string;
+            /**
+             * Format: date
+             * @description The working day it ends on
+             */
+            effectiveDue: string;
+            /** @description `effectiveDue` is before `asOf` */
+            passed: boolean;
+            /** @description A discount or another possibility, not a duty */
+            optional: boolean;
+        };
+        /** @description TX03: the fine for missing the next date, by the amounts in force on the day after it for this kind of person; null = not known */
+        PersonObligationPenalty: {
+            key: string;
+            legalRef: string;
+            min?: components["schemas"]["OptionalMoney"];
+            max?: components["schemas"]["OptionalMoney"];
+            repeatMin?: components["schemas"]["OptionalMoney"];
+            repeatMax?: components["schemas"]["OptionalMoney"];
+            /** @description The interest that is due, named as `Penalty.interest` of tax-engine.yaml; null when there is none */
+            interest?: string | null;
+            note?: components["schemas"]["OptionalLocalText"];
+            verify: boolean;
+        };
+        /** @description TX03: one thing a person files, pays or registers */
+        PersonObligation: {
+            key: string;
+            /**
+             * @description The code of the skill filing-obligations-by-person, section 2
+             * @example A1
+             * @example L10
+             */
+            code: string;
+            title: components["schemas"]["LocalText"];
+            actions: ("file" | "pay" | "register")[];
+            /** @enum {string} */
+            authority: "nra" | "bnb" | "nsi" | "municipality" | "registry_agency" | "farm_register" | "employer";
+            /** @enum {string} */
+            recurrence: "once" | "month" | "quarter" | "year";
+            /** @description A choice, not a duty */
+            optional: boolean;
+            /** @description Why it applies */
+            reasons: {
+                text: components["schemas"]["LocalText"];
+                /** @description The questions whose answers gave the reason */
+                questions: string[];
+            }[];
+            /** @description The first duty that has not passed, else the first possibility; null: none is left or known */
+            next?: components["schemas"]["ObligationDate"] | null;
+            dates: components["schemas"]["ObligationDate"][];
+            /** @description The date question to answer before the dates are known */
+            needsDate?: string | null;
+            legalRef: string;
+            note?: components["schemas"]["OptionalLocalText"];
+            documents: {
+                docType: string;
+                title: components["schemas"]["LocalText"];
+                /** @description The product has this document type (`documents.yaml`) */
+                known: boolean;
+            }[];
+            amounts: components["schemas"]["ObligationAmountHint"][];
+            penalty?: components["schemas"]["PersonObligationPenalty"] | null;
+            support: {
+                /**
+                 * @description What the product does for it today
+                 * @enum {string}
+                 */
+                level: "yes" | "partly" | "no";
+                note?: components["schemas"]["OptionalLocalText"];
+            };
+            /** @description Something in it, a date included, was not checked against the primary source */
+            verify: boolean;
+        };
+        PersonObligations: {
+            taxYear: number;
+            packVersion: string;
+            currency: string;
+            /** Format: date */
+            asOf: string;
+            annualReturn: {
+                /**
+                 * @description Never "not needed"
+                 * @enum {string}
+                 */
+                status: "required" | "undecided" | "not_found";
+                text: components["schemas"]["LocalText"];
+            };
+            obligations: components["schemas"]["PersonObligation"][];
+            /** @description What the answers do not settle yet */
+            undecided: {
+                key: string;
+                title: components["schemas"]["LocalText"];
+                /** @description The questions to answer */
+                missing: string[];
+            }[];
+            hints: {
+                key: string;
+                text: components["schemas"]["LocalText"];
+            }[];
+        };
         Jurisdictions: {
             jurisdictions: components["schemas"]["PackJurisdiction"][];
             /** @description The newest open year of the default country; null when nothing is open */
@@ -7293,6 +7522,105 @@ export interface operations {
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    getObligationQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                country: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions, in the order to ask */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObligationQuestions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_open`: the pack is not open for this person */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    getPersonObligations: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                country: string;
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "asOf": "2027-01-10",
+                 *       "answers": {
+                 *         "resident": "yes",
+                 *         "work": [
+                 *           "employed"
+                 *         ],
+                 *         "employer_settled": "all",
+                 *         "relief_missed": "no"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["PersonObligationsRequest"];
+            };
+        };
+        responses: {
+            /** @description The obligations, the next date first, those without a date last */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonObligations"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_open`: the pack is not open for this person */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
         };
     };
     listCases: {

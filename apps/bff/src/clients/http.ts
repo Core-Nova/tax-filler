@@ -14,6 +14,8 @@ export interface JsonCall {
   timeoutMs?: number;
   /** Extra request headers such as `if-match`, `idempotency-key` or a `content-type` other than JSON. */
   headers?: Record<string, string>;
+  /** A POST that changes nothing and may be repeated (a pure calculation); other calls follow the method. */
+  retry?: boolean;
 }
 
 /** An answer that is a file, not JSON: a CSV export, or a stored document (PDF, JPEG, PNG; AF11). */
@@ -40,7 +42,10 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
       ...(call.raw ? { body: call.raw } : {}),
       ...(call.body !== undefined ? { body: JSON.stringify(call.body) } : {}),
     },
-    call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {},
+    {
+      ...(call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {}),
+      ...(call.retry !== undefined ? { retry: call.retry } : {}),
+    },
   );
   if (isFileType(res.headers.get('content-type') ?? '') && res.ok) {
     const bytes = Buffer.from(await res.arrayBuffer());

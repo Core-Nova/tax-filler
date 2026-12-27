@@ -7,6 +7,11 @@ export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** `YYYY-MM-DD` of a moment in Europe/Sofia. */
+export function sofiaDay(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(date);
+}
+
 /** A date (`YYYY-MM-DD`) or moment as `dd.mm.yyyy` (bg) or `dd/mm/yyyy` (en); the raw text when it is no date. */
 export function formatDate(value: string, lang: Language): string {
   const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
@@ -29,8 +34,7 @@ export function formatTime(value: string): string {
 export function formatDateTime(value: string, lang: Language): string {
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return '';
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(at);
-  return `${formatDate(day, lang)} ${formatTime(value)}`;
+  return `${formatDate(sofiaDay(at), lang)} ${formatTime(value)}`;
 }
 
 /** The weekday of a `YYYY-MM-DD` as a name in the person's language. */

@@ -21,6 +21,7 @@ export const SENSITIVE_SEGMENTS = [
   'firm', // client files, inbox, records
   'history',
   'interview',
+  'obligations', // what the person files and pays, and the answers behind it
   'portal', // the client portal: documents, messages, proposals
   'prepared',
   'review',

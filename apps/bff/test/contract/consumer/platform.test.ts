@@ -14,6 +14,7 @@ import {
   HttpHelpSupportClient,
 } from '../../../src/clients/helpSupport.js';
 import { HttpJurisdictionsClient } from '../../../src/clients/jurisdictions.js';
+import { HttpObligationsClient } from '../../../src/clients/obligations.js';
 import { HttpPackUiClient } from '../../../src/clients/packUi.js';
 import { defineClientSuite } from './support.js';
 import { BASE, CLIENT, FIRM, OTHER, TOKEN } from './ids.js';
@@ -49,6 +50,30 @@ describe('tax-engine', () => {
     helpers: [],
     cases: [
       { method: 'get', hits: 'GET /v1/{country}/{year}/ui', call: (c) => c.get(TOKEN, 'BG', 2026) },
+    ],
+  });
+  defineClientSuite({
+    name: 'HttpObligationsClient',
+    contract: 'tax-engine.yaml',
+    make: () => new HttpObligationsClient(BASE),
+    clientClass: HttpObligationsClient,
+    helpers: [],
+    cases: [
+      {
+        method: 'questions',
+        hits: 'GET /v1/{country}/{year}/obligation-questions',
+        call: (c) => c.questions(TOKEN, { country: 'BG', year: 2026 }),
+      },
+      {
+        method: 'obligations',
+        hits: 'POST /v1/{country}/{year}/obligations',
+        call: (c) =>
+          c.obligations(
+            TOKEN,
+            { country: 'BG', year: 2026 },
+            { asOf: '2027-01-10', answers: { resident: 'yes', work: ['employed'] } },
+          ),
+      },
     ],
   });
   defineClientSuite({

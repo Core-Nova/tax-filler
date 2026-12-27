@@ -40,6 +40,7 @@ const firmInbox = keyFactory('firmInbox');
 const firmMail = keyFactory('firmMail');
 const firmTime = keyFactory('firmTime');
 const help = keyFactory('help');
+const obligations = keyFactory('obligations');
 
 export const queryKeys = {
   /** Everything: for sign-out and a workspace switch. */
@@ -137,6 +138,14 @@ export const queryKeys = {
     articles: (lang: string, q: string) => help.of('articles', lang, q),
     article: (slug: string, lang: string) => help.of('article', slug, lang),
     requests: () => help.of('requests'),
+  },
+  /** "My obligations" (TX20): the questions, the person's answers (in memory only) and what they mean. */
+  obligations: {
+    all: obligations.all,
+    questions: (country: string, year: number) => obligations.of('questions', country, year),
+    answers: (country: string, year: number) => obligations.of('answers', country, year),
+    result: (country: string, year: number, request: unknown) =>
+      obligations.of('result', country, year, request),
   },
   accountantWorkspace: {
     all: accountantWorkspace.all,

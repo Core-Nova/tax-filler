@@ -346,6 +346,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/bootstrap` | none (the caller's own session and the same answers the separate endpoints give the same caller; no further data) | not compared |
 | GET | `/api/v1/jurisdictions` | none (rule pack data (countries, years, currency); no user data. A session is needed, no permission) | not compared |
 | GET | `/api/v1/jurisdictions/{country}/{year}/ui` | none (rule pack data (texts); no user data. A session is needed, no permission) | not compared |
+| GET | `/api/v1/jurisdictions/{country}/{year}/obligation-questions` | none (rule pack data (questions); no user data. A session is needed, no permission) | not compared |
+| POST | `/api/v1/jurisdictions/{country}/{year}/obligations` | none (stateless computation on the request body; nothing is stored or read. A session is needed, no permission) | not compared |
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |

@@ -92,6 +92,7 @@ beforeAll(async () => {
       packs: unused(),
     },
     finish: unused(),
+    obligations: unused(),
     estimate: unused(),
     analytics: unused(),
     account: unused(),

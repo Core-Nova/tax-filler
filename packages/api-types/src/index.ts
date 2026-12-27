@@ -58,6 +58,15 @@ export type LegalDocument = Schemas['LegalDocument'];
 export type PackUi = Schemas['PackUi'];
 /** One served pack of that list: country, tax year, status, currency and languages. */
 export type PackJurisdiction = Schemas['PackJurisdiction'];
+/** "My obligations" (TX20): the questions of the short profile and what the answers mean. */
+export type ObligationQuestions = Schemas['ObligationQuestions'];
+export type ObligationQuestion = Schemas['ObligationQuestion'];
+export type ObligationAmountHint = Schemas['ObligationAmountHint'];
+export type PersonObligationsRequest = Schemas['PersonObligationsRequest'];
+export type PersonObligations = Schemas['PersonObligations'];
+export type PersonObligation = Schemas['PersonObligation'];
+export type PersonObligationPenalty = Schemas['PersonObligationPenalty'];
+export type ObligationDate = Schemas['ObligationDate'];
 export type SavedOutcome = Schemas['SavedOutcome'];
 /** Document requests of the accountant network (N12). */
 export type DocumentRequest = Schemas['DocumentRequest'];

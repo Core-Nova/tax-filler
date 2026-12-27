@@ -276,6 +276,29 @@ while there is no date. "Account, Legal" is `LegalSection`; the web footer is `L
 `.native.tsx` twin renders nothing). The consent gate does not redirect away from `/legal/*`. Texts in `i18n/legalMessages.ts`;
 test `test/legal.test.tsx`.
 
+## My obligations (TX20, flag `portal.obligations`)
+
+`features/obligations`, route `/obligations`: a short profile, then what the person files, pays and registers, by when and why.
+Everything about tax (questions, conditions, dates, moved days, fines, reasons, texts) is tax-engine's; the client knows no
+question and no tax by name, except the key prefix `annual_return` (`model/result.ts`), because the answer marks no entry as the
+yearly return.
+
+- **Ways in**: Home (`open-obligations`), the account screen (`ObligationsSection`), the desktop sidebar after Home; all only
+  while the flag is on. `ObligationsScreen` sends anyone else to `/`.
+- **Answers live in memory only**: the query cache entry `queryKeys.obligations.answers` (no request behind it, never written to
+  the device), so sign-out and a change of person drop them (`providers.tsx`) and closing the app or a reload loses them. Do not
+  persist them. Only the answers of questions asked now are sent (`answersToSend`).
+- **Profile**: one question at a time (`QuestionPage`); in the desktop frame all questions in cards, a question with its
+  follow-ups (`ProfileGroups`, `questionGroups`). "None of these" is an answer (`[]`), no answer is no key: an open question is
+  never sent as No. A question opened from the result is always shown alone and goes back to the result.
+- **Result** (`ResultPage`, arranged by `arrangeResult`, worded by `model/words.ts`): what comes next, the yearly return with its
+  start, what is not decided (each with the question that settles it), passed, undated, months, one-off, by choice, hints, answers.
+  `annualReturn.text` is shown as the engine wrote it; no text of ours may say that no return is needed (a test looks).
+- 404 from the engine is "not available for this year yet", no error. The article of the law is shown in Bulgarian only, because
+  the engine has it in Bulgarian only.
+- Texts `i18n/obligationMessages.ts`; tests `test/obligationsModel.test.ts`, `test/obligations.test.tsx`; browser
+  `packages/e2e/tests/obligations.spec.ts`.
+
 ## Help and Contact support (OP08, flag `support.help_center`)
 
 `features/help`: `api/helpQueries.ts` (TanStack Query, keys `queryKeys.help`), `model/help.ts` (types from api-types, the
@@ -651,7 +674,7 @@ The client decides nothing: `model/returns.ts` `stateOf`/`reasonKey` only look u
 
 - **Frame**: `features/taxpayerFrame` wraps the root navigator (`app/_layout.tsx`). On the web from 1024 px, for a signed-in
   person who is no firm member or portal contact (bootstrap parts), on the taxpayer's pages (`model/taxpayerNav.ts`
-  `framesPath`: Home, questions, documents except the camera, details, review, prepared, account, help, history, finish,
+  `framesPath`: Home, my obligations, questions, documents except the camera, details, review, prepared, account, help, history, finish,
   data access) it draws the firm workspace's shape: sidebar (`TaxpayerSidebar`, 232: the return's steps in order, account,
   help, sign out at the foot), a top bar (section name, language) and the main landmark. The tree keeps its shape when the
   frame is off, so the navigator never remounts. Copy `i18n/taxpayerFrameMessages.ts` (`taxpayer.nav.*`).

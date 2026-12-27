@@ -7,6 +7,7 @@ import type { ExportState } from '../hooks/useDataExport';
 import type { SessionsState } from '../hooks/useSessions';
 import { LegalSection } from '../../legal/components/LegalSection';
 import { HelpSection } from '../../help/components/HelpSection';
+import { ObligationsSection } from '../../obligations';
 import { ConsentsSection, type ConsentsSectionProps } from './ConsentsSection';
 import { DeleteSection, type DeleteSectionProps } from './DeleteSection';
 import {
@@ -178,6 +179,7 @@ export function AccountView({
         {emailPrefs ? <EmailPreferencesSection {...emailPrefs} /> : null}
         <DataAccessSection onOpen={onDataAccess} />
         <LegalSection />
+        <ObligationsSection />
         <HelpSection />
         <CookieSettingsSection />
         {tier ? <TierSection {...tier} /> : null}

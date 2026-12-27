@@ -30,8 +30,17 @@ export const TAXPAYER_NAV: readonly TaxpayerNavItem[] = [
   item('help', '/help'),
 ];
 
-/** The pages of the frame besides the sidebar's own: the history of returns and the finish steps. */
-const OTHER_FRAMED = ['/history', '/finish', '/data-access'];
+/** "My obligations" (TX20): in the sidebar, right after Home, only while its flag is on. */
+const OBLIGATIONS_NAV: TaxpayerNavItem = item('obligations', '/obligations');
+
+/** The sidebar's entries for this person. */
+export function navItems(obligations: boolean): readonly TaxpayerNavItem[] {
+  if (!obligations) return TAXPAYER_NAV;
+  return TAXPAYER_NAV.flatMap((i) => (i.key === 'home' ? [i, OBLIGATIONS_NAV] : [i]));
+}
+
+/** The pages of the frame besides the sidebar's own: the history of returns, the finish steps and a page behind a flag. */
+const OTHER_FRAMED = ['/history', '/finish', '/data-access', OBLIGATIONS_NAV.href];
 
 /** Full-screen pages under a framed address: the camera keeps the whole window. */
 const NEVER_FRAMED = ['/documents/camera'];

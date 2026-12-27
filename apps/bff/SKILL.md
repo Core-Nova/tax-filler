@@ -175,6 +175,7 @@ GET  /api/v1/accountant/clients · POST /api/v1/accountant/clients/{clientId}/en
 POST /api/v1/network/invitations · POST /api/v1/network/grants · DELETE /api/v1/network/grants/{id}
 POST /api/v1/estimate  (body may carry country; absent means BG at tax-engine)
 GET  /api/v1/jurisdictions → tax-engine /v1/jurisdictions with the caller's token (CY17)
+GET  /api/v1/jurisdictions/{country}/{year}/obligation-questions · POST .../obligations → tax-engine, the same (TX20)
 POST /api/v1/cases {country?, taxYear?} → filing; a missing one is the registry's default (CY09, CY17)
 ```
 
@@ -195,6 +196,13 @@ never invents a year. Filing's 400 `jurisdiction_not_supported` / `tax_year_not_
 BFF adds the pack's `languages` from the cached registry list when filing does not (best effort: a registry failure or a
 case without a `jurisdiction` leaves the body as it came, and a case never fails because of it). The BFF never branches on a
 country.
+
+**My obligations (TX20).** `GET /api/v1/jurisdictions/{country}/{year}/obligation-questions` and `POST .../obligations` are
+relays of tax-engine's routes of the same name with the person's own token (`services/obligations.ts`, `clients/obligations.ts`,
+`routes/obligations.ts`). The answers are personal: the BFF checks only their shape (`schemas/obligations.ts`), stores and logs
+nothing, and the answer is `no-store`. The POST is a pure calculation, so a failed call is repeated (`callJson` with
+`retry: true`). The flag `portal.obligations` is tax-engine's to read; off, both are its 404 `not_found`. Tests:
+`test/obligations.test.ts`.
 
 **Country wording (CY18).** `GET /api/v1/jurisdictions/{country}/{year}/ui` passes tax-engine's `GET /v1/{country}/{year}/ui` on
 unchanged (`services/packUi.ts`, `clients/packUi.ts`): the `ui` messages of the pack (tax authority, personal number, form

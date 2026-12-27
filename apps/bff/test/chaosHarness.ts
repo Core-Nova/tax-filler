@@ -4,6 +4,7 @@ import { configureDownstream } from '../src/clients/downstream.js';
 import { HttpEstimateClient } from '../src/clients/estimate.js';
 import { HttpFinishFilingClient } from '../src/clients/finishFiling.js';
 import { HttpJurisdictionsClient } from '../src/clients/jurisdictions.js';
+import { HttpObligationsClient } from '../src/clients/obligations.js';
 import { HttpLegalClient } from '../src/clients/legal.js';
 import { HttpDataAccessClient } from '../src/clients/dataAccess.js';
 import { HttpExportClient, HttpIdentityAccountClient } from '../src/clients/account.js';
@@ -25,6 +26,7 @@ import { ClientAccessCheck } from '../src/services/eventAccess.js';
 import { HelpSupportService } from '../src/services/helpSupport.js';
 import { HomeService } from '../src/services/home.js';
 import { JurisdictionsService } from '../src/services/jurisdictions.js';
+import { ObligationsService } from '../src/services/obligations.js';
 import { LegalService } from '../src/services/legal.js';
 import { PrepareService } from '../src/services/prepare.js';
 import { RecordProxy } from '../src/services/records.js';
@@ -182,6 +184,7 @@ export async function chaosApp(world: World): Promise<FastifyInstance> {
       0,
       NOW,
     ),
+    obligations: new ObligationsService(new HttpObligationsClient(config.TAX_ENGINE_URL)),
     legal: new LegalService(new HttpLegalClient(config.IDENTITY_INTERNAL_URL)),
     helpSupport: new HelpSupportService(new HttpHelpSupportClient(config.ADMIN_URL)),
     estimate: new EstimateService(new HttpEstimateClient(config.TAX_ENGINE_URL), limiter, {

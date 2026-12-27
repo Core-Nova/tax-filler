@@ -26,6 +26,7 @@ import type { HelpSupportService } from './services/helpSupport.js';
 import type { EstimateService } from './services/estimate.js';
 import type { ProductAnalyticsService } from './services/productAnalytics.js';
 import type { JurisdictionsService } from './services/jurisdictions.js';
+import type { ObligationsService } from './services/obligations.js';
 import type { PackUiService } from './services/packUi.js';
 import type { ClientFlagService } from './services/flags.js';
 import type { PortalService } from './services/portal.js';
@@ -80,6 +81,8 @@ export interface Deps {
   jurisdictions?: JurisdictionsService;
   /** The country wording of a pack's screens (CY18); when absent `/api/v1/jurisdictions/:country/:year/ui` does not exist. */
   packUi?: PackUiService;
+  /** "My obligations" (TX20); when absent the two obligation routes under `/api/v1/jurisdictions` do not exist. */
+  obligations?: ObligationsService;
   /** The public legal texts (V08); when absent `/api/v1/legal` does not exist. */
   legal?: LegalService;
   /** Help articles and the person's own support requests (OP08); when absent those routes do not exist. */

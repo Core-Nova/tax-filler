@@ -102,6 +102,8 @@ export interface HomeLinkActions {
   onDelegations?: () => void;
   onClients?: () => void;
   onApproval?: () => void;
+  /** Opens "My obligations" (TX20); absent while the flag `portal.obligations` is off. */
+  onObligations?: () => void;
 }
 
 /**
@@ -119,9 +121,16 @@ export function HomeLinks({
 }>) {
   const { t } = useI18n();
   const network = useFlag('accountant.network');
-  const { onApproval, onDelegations, onClients } = actions;
+  const { onApproval, onDelegations, onClients, onObligations } = actions;
   return (
     <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
+      {onObligations ? (
+        <LinkButton
+          testID="open-obligations"
+          label={t('obligations.title')}
+          onPress={onObligations}
+        />
+      ) : null}
       {network && onApproval ? (
         <LinkButton testID="open-approval" label={t('home.approval')} onPress={onApproval} />
       ) : null}

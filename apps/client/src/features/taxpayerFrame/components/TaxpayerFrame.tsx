@@ -11,7 +11,8 @@ import type { MessageKey } from '../../../i18n/messages';
 import { toHref } from '../../../platform';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { size, space, stroke } from '../../../theme/tokens';
-import { TAXPAYER_NAV, isCurrentNav, showsTaxpayerFrame } from '../model/taxpayerNav';
+import { isCurrentNav, navItems, showsTaxpayerFrame } from '../model/taxpayerNav';
+import { useObligationsOn } from '../../obligations';
 import { TaxpayerSidebar } from './TaxpayerSidebar';
 
 /** True when the bootstrap answer says this person belongs in the firm workspace or the portal instead. */
@@ -24,7 +25,7 @@ function useElsewhere(): boolean {
 function TopBar({ pathname }: Readonly<{ pathname: string }>) {
   const colors = useColors();
   const { t, toggle } = useI18n();
-  const current = TAXPAYER_NAV.find((i) => isCurrentNav(pathname, i.href));
+  const current = navItems(true).find((i) => isCurrentNav(pathname, i.href));
   return (
     <View
       testID="taxpayer-top-bar"
@@ -55,6 +56,8 @@ const MAIN_PROPS = { nativeID: MAIN_ID, role: 'main', tabIndex: -1 } as const;
 export interface TaxpayerFrameViewProps {
   framed: boolean;
   pathname: string;
+  /** Whether "My obligations" is offered (TX20). */
+  obligations?: boolean;
   onNavigate: (href: string) => void;
   onSignOut: () => void;
   children: ReactNode;
@@ -68,6 +71,7 @@ export interface TaxpayerFrameViewProps {
 export function TaxpayerFrameView({
   framed,
   pathname,
+  obligations = false,
   onNavigate,
   onSignOut,
   children,
@@ -76,7 +80,12 @@ export function TaxpayerFrameView({
     <View testID={framed ? 'taxpayer-frame' : undefined} style={{ flex: 1, flexDirection: 'row' }}>
       {framed ? <SkipToMain /> : null}
       {framed ? (
-        <TaxpayerSidebar pathname={pathname} onNavigate={onNavigate} onSignOut={onSignOut} />
+        <TaxpayerSidebar
+          pathname={pathname}
+          obligations={obligations}
+          onNavigate={onNavigate}
+          onSignOut={onSignOut}
+        />
       ) : null}
       <View style={{ flex: 1 }}>
         {framed ? <TopBar pathname={pathname} /> : null}
@@ -101,12 +110,14 @@ export function TaxpayerFrame({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
   const { state, signOut } = useAuth();
   const elsewhere = useElsewhere();
+  const obligations = useObligationsOn();
   const signedIn = state.status === 'signedIn';
   const framed = showsTaxpayerFrame({ width, os: Platform.OS, pathname, signedIn, elsewhere });
   return (
     <TaxpayerFrameView
       framed={framed}
       pathname={pathname}
+      obligations={obligations}
       onNavigate={(href) => {
         router.navigate(toHref(href));
       }}

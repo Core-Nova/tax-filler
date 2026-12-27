@@ -4,6 +4,7 @@ import { useAuth, useI18n } from '../../../providers';
 import { useHome } from '../hooks/useHome';
 import { useHomeFocus } from '../hooks/useHomeFocus';
 import { useReturns } from '../hooks/useReturns';
+import { useObligationsOn } from '../../obligations';
 import { chooseCase } from '../../questionnaire';
 import { mainAction } from '../model/home';
 import { HomeBody } from './HomeBody';
@@ -16,6 +17,7 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
   const { signOut } = useAuth();
   const { toggle } = useI18n();
   const router = useRouter();
+  const obligations = useObligationsOn();
   const load = useHome(true);
   const returns = useReturns(true);
   const home = load.status === 'ready' ? load.home : null;
@@ -57,6 +59,13 @@ export function SignedInHome({ me }: { me: { id: string; roles: string[] } }) {
       onClients={() => {
         router.push('/accountant/clients');
       }}
+      {...(obligations
+        ? {
+            onObligations: () => {
+              router.push('/obligations');
+            },
+          }
+        : {})}
       onApproval={() => {
         router.push('/approval');
       }}
