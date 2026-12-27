@@ -28,8 +28,8 @@ const LOADED = { timeout: 30_000 };
 const COMPUTED = { timeout: 60_000 };
 const BFF = '/api/firm/v1';
 const MONTH = '2026-11';
-/** An invented register number, the one the VAT spec uses as well. */
-const REGISTER = '100000041';
+/** An invented register number with a valid check digit: declaration 1 (field 4) is refused without one. */
+const REGISTER = '123456786';
 const synthetic = new Synthetic(randomInt(1_000_000_007));
 
 interface World {
@@ -76,6 +76,22 @@ async function readRun(w: World): Promise<Run> {
   if (!month) throw new Error('no payroll month was opened');
   const view = must(await ask(w, `/payroll/runs/${month.id}/view`), 'payroll month');
   return (view.body as { run: Run }).run;
+}
+
+/** The codes of what stops the month: a failure names them. */
+async function blockersOf(w: World): Promise<string[]> {
+  const { id } = await readRun(w);
+  const answer = must(await ask(w, `/payroll/runs/${id}/view`), 'payroll month');
+  const view = answer.body as {
+    missing: { code: string; blocking: boolean }[];
+    findings: { code: string; severity: string; field?: string | null }[];
+  };
+  return [
+    ...view.missing.filter((m) => m.blocking).map((m) => m.code),
+    ...view.findings
+      .filter((f) => f.severity === 'blocks_filing')
+      .map((f) => `${f.code} ${f.field ?? ''}`.trim()),
+  ];
 }
 
 const stateOf = async (w: World): Promise<string> => (await readRun(w)).status.key;
@@ -160,6 +176,7 @@ async function compute(page: Page, w: World): Promise<void> {
   await page.getByTestId('payroll-compute').click(LOADED);
   await expect(page.getByTestId('payroll-totals')).toBeVisible(COMPUTED);
   await expect.poll(() => grossOf(w), LOADED).toBe('2100.00');
+  expect(await blockersOf(w)).toEqual([]);
   expect((await readRun(w)).data.computed?.blocked).toBe(false);
   await expect(page.getByTestId('payroll-no-blockers')).toBeVisible();
   await expect(page.getByTestId('payroll-not-submitted')).toBeVisible();

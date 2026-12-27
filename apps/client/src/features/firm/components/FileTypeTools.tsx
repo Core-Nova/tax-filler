@@ -31,6 +31,24 @@ function useTypeWords(file: FileType): string {
     : copyOf('firm.doctype.guessSure', { title, percent: String(Math.round(sure * 100)) });
 }
 
+/** While several files are being chosen: takes one in or leaves it out. */
+function PickChip({ id, name, files }: Readonly<{ id: string; name: string; files: FileTypes }>) {
+  const copyOf = useCopy();
+  const picked = files.selected.has(id);
+  const words = picked ? 'firm.doctype.picked' : 'firm.doctype.pick';
+  return (
+    <ChipButton
+      testID={`file-pick-${id}`}
+      label={copyOf(words)}
+      accessibilityLabel={copyOf(`${words}Label`, { name })}
+      selected={picked}
+      onPress={() => {
+        files.toggle(id);
+      }}
+    />
+  );
+}
+
 /** Under a file: what it is, which service uses it, the mark of a paper with special data, and the way to set the type. */
 export function FileTypeLine({
   record,
@@ -43,7 +61,6 @@ export function FileTypeLine({
   const name = nameOf(record);
   const may = record.actions.some((a) => a.key === 'edit');
   const press = file.chosen ? 'change' : 'choose';
-  const picked = files.selected.has(record.id);
   if (files.types.status === 'off' && !file.special) return null;
   return (
     <View style={{ gap: space.xs }} testID={`file-type-${record.id}`}>
@@ -64,15 +81,7 @@ export function FileTypeLine({
       {may && files.types.status !== 'off' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {files.selecting ? (
-            <ChipButton
-              testID={`file-pick-${record.id}`}
-              label={copyOf(picked ? 'firm.doctype.picked' : 'firm.doctype.pick')}
-              accessibilityLabel={copyOf('firm.doctype.pickLabel', { name })}
-              selected={picked}
-              onPress={() => {
-                files.toggle(record.id);
-              }}
-            />
+            <PickChip id={record.id} name={name} files={files} />
           ) : (
             <ChipButton
               testID={`file-set-type-${record.id}`}

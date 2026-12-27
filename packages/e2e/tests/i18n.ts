@@ -64,11 +64,13 @@ export interface Problem {
   text: string;
 }
 
-/** The text a person can see or hear on the page right now. */
-export async function visibleTexts(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const out: string[] = [document.body.innerText];
-    document.querySelectorAll('[aria-label],[placeholder],[title],img[alt]').forEach((el) => {
+/** The text a person can see or hear right now on the page, or only in the part that `within` (a CSS selector) names. */
+export async function visibleTexts(page: Page, within = 'body'): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const root = document.querySelector<HTMLElement>(selector);
+    if (!root) throw new Error(`nothing on the page is ${selector}`);
+    const out: string[] = [root.innerText];
+    root.querySelectorAll('[aria-label],[placeholder],[title],img[alt]').forEach((el) => {
       const visible = (el as HTMLElement).checkVisibility?.() ?? true;
       if (!visible) return;
       for (const attribute of ['aria-label', 'placeholder', 'title', 'alt']) {
@@ -77,7 +79,7 @@ export async function visibleTexts(page: Page): Promise<string[]> {
       }
     });
     return out;
-  });
+  }, within);
 }
 
 /** Words of one text that do not belong on a screen of the given language, as `[kind, text]`. */

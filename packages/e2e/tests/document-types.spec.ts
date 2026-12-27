@@ -79,7 +79,9 @@ test.describe('a person', () => {
     await page.getByTestId('add-something-else').click();
     await expect(page.getByTestId('types-groups')).toBeVisible(LOADED);
     await expectScreen(page, 'document types, picker');
-    const problems = findProblems('document types', 'bg', await visibleTexts(page));
+    // the picker only: the page behind it names the columns of a CSV file, which are English on purpose
+    const texts = await visibleTexts(page, '[data-testid="type-sheet"]');
+    const problems = findProblems('document types', 'bg', texts);
     expect(problems, format(problems)).toEqual([]);
 
     await page.getByTestId('type-search').fill('няма такъв вид');
@@ -191,7 +193,8 @@ async function openSickNote(page: Page, { firm, files }: World): Promise<void> {
 
 firmTest(
   'a firm sets the type of several files and opens a sick note on purpose',
-  async ({ page }) => {
+  async ({ page }, info) => {
+    firmTest.skip(info.project.name !== 'desktop', 'a firm works with its files on a wide screen');
     firmTest.setTimeout(900_000);
     const world = await makeWorld();
     await pinFlags(page, FLAGS);

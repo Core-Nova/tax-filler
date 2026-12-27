@@ -53,7 +53,6 @@ function KindOption({
     <Tap
       testID={`kind-${kind.code}`}
       accessibilityRole="button"
-      accessibilityLabel={[text.name, text.help, text.expenses].filter((t) => t !== '').join(' ')}
       onPress={onPick}
       style={(s) => [
         secondaryTileAppearance(

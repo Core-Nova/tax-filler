@@ -328,7 +328,13 @@ function SlipBody({
       {pay?.findings.length ? (
         <View {...printHide} style={{ gap: space.sm }} testID="payroll-slip-findings">
           {pay.findings.map((f, i) => (
-            <FindingRow key={`${f.code}-${String(i)}`} finding={f} name="" onGo={null} />
+            <FindingRow
+              key={`${f.code}-${String(i)}`}
+              finding={f}
+              name=""
+              layout={layout}
+              onGo={null}
+            />
           ))}
         </View>
       ) : null}

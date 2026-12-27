@@ -351,6 +351,7 @@ describe('the checks', () => {
     await ready('payroll-missing-person_identifier');
     expect(text('payroll-missing-person_identifier')).toContain('2');
     expect(container.textContent).toContain('Измислена грешка');
+    expect(container.textContent).toContain('поле 21: Осигурителен доход');
     expect(text('payroll-checks-verify-list')).toContain('Непотвърдено правило');
     expect(text('payroll-checks-unchecked-list')).toContain('Непроверено нещо');
     click(`payroll-finding-go-P90-${CONTRACT}`);

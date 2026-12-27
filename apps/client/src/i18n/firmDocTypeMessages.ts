@@ -37,6 +37,7 @@ export const firmDocTypeMessages = {
     'firm.doctype.pick': 'Избери',
     'firm.doctype.picked': 'Избран',
     'firm.doctype.pickLabel': 'Избери файла {name}',
+    'firm.doctype.pickedLabel': 'Избран е файлът {name}',
     'firm.doctype.done': 'Видът е записан. Файлове: {count}',
     'firm.doctype.failed': 'Видът не е записан за: {names}. Презареди и опитай отново.',
     'firm.doctype.special.ask':
@@ -149,6 +150,7 @@ export const firmDocTypeMessages = {
     'firm.doctype.pick': 'Choose',
     'firm.doctype.picked': 'Chosen',
     'firm.doctype.pickLabel': 'Choose the file {name}',
+    'firm.doctype.pickedLabel': 'Chosen file: {name}',
     'firm.doctype.done': 'The type is saved. Files: {count}',
     'firm.doctype.failed': 'The type was not saved for: {names}. Reload and try again.',
     'firm.doctype.special.ask':

@@ -10,21 +10,42 @@ import { Section } from '../../components/FileParts';
 import { clientTabHref } from '../../model/clientTabs';
 import { blocks, missingKey, orderedFindings } from '../model/checks';
 import type { RunWork } from '../model/sections';
-import type { EngineNote, PayrollFinding } from '../model/types';
+import type { EngineNote, PayrollFinding, PayrollLayout } from '../model/types';
+
+/** Where in declaration 1 a finding is: the number of the field and what the field holds. */
+function fieldPlace(
+  field: string | null,
+  layout: PayrollLayout | null,
+  copyOf: ReturnType<typeof useCopy>,
+  lang: 'bg' | 'en',
+): string {
+  if (!field) return '';
+  const known = layout?.declaration1.find((f) => f.field === field);
+  return known
+    ? copyOf('firm.payroll.at.fieldNamed', { n: field, name: known.name[lang] })
+    : copyOf('firm.payroll.at.field', { n: field });
+}
 
 /** One finding in the engine's words: whether it blocks, whose payslip it is about, and its ground in the law. */
 export function FindingRow({
   finding,
   name,
+  layout,
   onGo,
-}: Readonly<{ finding: PayrollFinding; name: string; onGo: (() => void) | null }>) {
+}: Readonly<{
+  finding: PayrollFinding;
+  name: string;
+  /** Names the field of declaration 1; without it only the number is said. */
+  layout: PayrollLayout | null;
+  onGo: (() => void) | null;
+}>) {
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
   const blocking = blocks(finding);
   const place = [
     name,
-    finding.field ? copyOf('firm.payroll.at.field', { n: finding.field }) : '',
+    fieldPlace(finding.field, layout, copyOf, lang),
     finding.legalRef ?? '',
   ].filter(Boolean);
   return (
@@ -117,7 +138,7 @@ function MissingList({ work }: Readonly<{ work: RunWork }>) {
 /** Everything that stops the month or asks for attention, each with the way to where it is put right. */
 export function RunChecks({ work }: Readonly<{ work: RunWork }>) {
   const copyOf = useCopy();
-  const { view, go } = work;
+  const { view, go, layout } = work;
   const findings = orderedFindings(view.findings);
   const names = new Map(view.payslips.map((p) => [p.ref, p.personName]));
   return (
@@ -135,6 +156,7 @@ export function RunChecks({ work }: Readonly<{ work: RunWork }>) {
               key={`${f.code}-${ref ?? ''}-${String(i)}`}
               finding={f}
               name={ref ? (names.get(ref) ?? '') : ''}
+              layout={layout}
               onGo={
                 ref && names.has(ref)
                   ? () => {

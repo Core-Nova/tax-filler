@@ -222,9 +222,11 @@ describe('other documents', () => {
     expect(group.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(group);
     expect(group.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('type-payroll_personnel-sick_note').getAttribute('aria-label')).toBe(
-      'Болничен лист. Отсъствие по болест. Чувствителни данни',
-    );
+    const row = screen.getByTestId('type-payroll_personnel-sick_note');
+    // read out as it is shown, without other words of its own
+    expect(row.getAttribute('aria-label')).toBeNull();
+    expect(row.textContent).toContain('Болничен лист');
+    expect(row.textContent).toContain('Чувствителни данни');
     fireEvent.click(group);
     expect(screen.queryByTestId('type-payroll_personnel-sick_note')).toBeNull();
   });

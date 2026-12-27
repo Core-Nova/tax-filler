@@ -198,6 +198,7 @@ function CorrectionPart({
             key={`${f.code}-${String(i)}`}
             finding={f}
             name={f.ref ? (names.get(f.ref) ?? '') : ''}
+            layout={layout}
             onGo={null}
           />
         ))}
@@ -240,6 +241,7 @@ function Declarations({ data, work }: Readonly<{ data: DeclarationData; work: Ru
               key={`${f.code}-${String(i)}`}
               finding={f}
               name={f.ref ? (names.get(f.ref) ?? '') : ''}
+              layout={layout}
               onGo={null}
             />
           ))}

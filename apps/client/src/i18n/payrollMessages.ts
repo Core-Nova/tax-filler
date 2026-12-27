@@ -486,6 +486,7 @@ export const payrollMessages = {
     'firm.payroll.slip.civil.CAP_REACHED':
       'Без вноски, защото максималният осигурителен доход вече е достигнат.',
     'firm.payroll.at.field': 'поле {n}',
+    'firm.payroll.at.fieldNamed': 'поле {n}: {name}',
     'firm.payroll.finding.go': 'Отвори фиша',
     'firm.payroll.checks.missing': 'Какво липсва',
     'firm.payroll.checks.found': 'Намерено при изчислението',
@@ -1016,6 +1017,7 @@ export const payrollMessages = {
     'firm.payroll.slip.civil.CAP_REACHED':
       'No contributions, because the maximum insurable income is reached already.',
     'firm.payroll.at.field': 'field {n}',
+    'firm.payroll.at.fieldNamed': 'field {n}: {name}',
     'firm.payroll.finding.go': 'Open the payslip',
     'firm.payroll.checks.missing': 'What is missing',
     'firm.payroll.checks.found': 'Found by the computation',

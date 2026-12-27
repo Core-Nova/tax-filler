@@ -31,7 +31,7 @@ export function TypeRow({
   section: string;
   onPress: () => void;
 }>) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   const colors = useColors();
   const title = localText(type.title, lang);
   const help = localText(type.help, lang);
@@ -40,7 +40,6 @@ export function TypeRow({
     <Tap
       testID={`type-${section}-${type.docType}`}
       accessibilityRole="button"
-      accessibilityLabel={[`${title}.`, help, special ? t('doctype.special') : ''].join(' ').trim()}
       {...selectedProps(selected, false, 'button')}
       onPress={onPress}
       style={({ pressed }) => ({
