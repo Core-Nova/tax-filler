@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import type { Api } from '../../../api/client';
 import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
@@ -7,6 +8,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { type BrokerNotice, useBrokerCsv } from '../hooks/useBrokerCsv';
+import { BROKER_COLUMNS } from '../model/brokerCsv';
 
 /** At most this many problems are listed; the service sends at most 50. */
 const SHOWN_ISSUES = 20;
@@ -45,6 +47,39 @@ function IssueList({ issues }: Readonly<{ issues: CsvIssue[] }>) {
   );
 }
 
+/** How the file is filled in: closed at first, then one line per column (its name in the file and what it holds). */
+function FileGuide() {
+  const copyOf = useCopy();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: space.sm }}>
+      <LinkButton
+        testID="broker-csv-guide"
+        label={copyOf(open ? 'documents.brokerCsv.guideHide' : 'documents.brokerCsv.guide')}
+        align="flex-start"
+        onPress={() => {
+          setOpen((o) => !o);
+        }}
+      />
+      {open
+        ? (['required', 'optional'] as const).map((group) => (
+            <View key={group} style={{ gap: space.xs }}>
+              <Text variant="label">{copyOf(`documents.brokerCsv.${group}`)}</Text>
+              {BROKER_COLUMNS[group].map((column) => (
+                <Text key={column} testID={`broker-csv-column-${column}`}>
+                  <Text variant="label">{column}</Text>
+                  {': '}
+                  {copyOf(`documents.brokerCsv.column.${column}`)}
+                </Text>
+              ))}
+            </View>
+          ))
+        : null}
+      {open ? <Text variant="caption">{copyOf('documents.brokerCsv.amounts')}</Text> : null}
+    </View>
+  );
+}
+
 /**
  * K19 (flag `documents.broker_csv`): trades from a broker statement as one CSV file in our own neutral layout, with a
  * header-only template to download. Each row becomes a "broker statement" document; "Confirm all" stores them in one
@@ -72,8 +107,7 @@ export function BrokerCsvCard(
         {copyOf('documents.brokerCsv.title')}
       </Text>
       <Text>{copyOf('documents.brokerCsv.intro')}</Text>
-      <Text variant="caption">{copyOf('documents.brokerCsv.columns')}</Text>
-      <Text variant="caption">{copyOf('documents.brokerCsv.amounts')}</Text>
+      <FileGuide />
       <LinkButton
         testID="broker-csv-template"
         label={copyOf('documents.brokerCsv.template')}

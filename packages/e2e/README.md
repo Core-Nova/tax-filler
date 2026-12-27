@@ -71,7 +71,7 @@ under Help; a taxpayer sends a support request, a SUPPORT user answers and close
 second taxpayer sees nothing of it; with the flag off the Help entry is gone and the routes answer 404. It switches the global flag through the
 panel's API and writes the original rule back afterwards, so it runs one test after the other; the flag takes up to about a minute to reach
 the BFF and admin-service (30 s snapshots). Needs admin-service, the BFF, the admin app on :8088 and the dev staff accounts (as the other `@admin` specs).
-Status: **written, not run end to end**; the selectors come from the code of apps/client and apps/admin and have not been confirmed against a live run.
+Status: **ran on the local stack on 2026-12-27**: 3 passed.
 
 ## My obligations (TX20)
 

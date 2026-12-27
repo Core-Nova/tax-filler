@@ -28,6 +28,12 @@ export function brokerFileProblem(file: {
   return file.size > MAX_BROKER_CSV_BYTES ? 'size' : null;
 }
 
+/** The columns of our layout, as the file has them (document-service, `docscan.pipeline.brokercsv`). */
+export const BROKER_COLUMNS = {
+  required: ['trade_date', 'instrument', 'asset_kind', 'currency', 'proceeds', 'cost'],
+  optional: ['isin', 'venue', 'regulated_market', 'income_code'],
+} as const;
+
 /** The issues a 422 `broker_csv_invalid` carries (`ApiError.details.issues`), kept to their three parts. */
 export function issuesOf(details: Record<string, unknown> | undefined): CsvIssue[] {
   const raw = details?.issues;

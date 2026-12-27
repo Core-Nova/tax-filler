@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DocumentsScreen from '../src/app/documents/index';
@@ -6,6 +8,7 @@ import {
   EMPTY_TALLY,
   addSlice,
   brokerFileProblem,
+  BROKER_COLUMNS,
   issuesOf,
   slices,
 } from '../src/features/documents/model/brokerCsv';
@@ -161,6 +164,31 @@ describe('the broker CSV card on the documents screen (K19)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('broker-csv-confirm').textContent).toContain('1');
     });
+  });
+
+  it('explains the columns of the file only when asked, one line for each column of the service', async () => {
+    setFlagOverride('documents.broker_csv', true);
+    show(createFakePlatform());
+    const guide = await screen.findByTestId('broker-csv-guide');
+    expect(screen.getByTestId('broker-csv').textContent).not.toContain('trade_date');
+    fireEvent.click(guide);
+    const parser = readFileSync(
+      resolve(__dirname, '../../../services/document-service/src/docscan/pipeline/brokercsv.py'),
+      'utf8',
+    );
+    for (const [group, name] of [
+      ['required', 'REQUIRED'],
+      ['optional', 'OPTIONAL'],
+    ] as const) {
+      const columns = new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(parser)?.[1] ?? '';
+      expect(BROKER_COLUMNS[group]).toEqual(columns.match(/\w+/g));
+      for (const column of BROKER_COLUMNS[group]) {
+        const line = screen.getByTestId(`broker-csv-column-${column}`).textContent;
+        expect(line).toMatch(new RegExp(`^${column}: [^.]+$`));
+      }
+    }
+    fireEvent.click(guide);
+    expect(screen.queryByTestId('broker-csv-column-trade_date')).toBeNull();
   });
 
   it('lists the problems of a refused file without sending a wrong type', async () => {
