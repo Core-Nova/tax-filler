@@ -4,6 +4,7 @@
  * card (BrokerCsvCard) and its hook do the calls.
  */
 import type { ConfirmManyResult } from '@taxfiller/api-types';
+import type { CsvIssue } from '../../../i18n/csvIssues';
 
 /** document-service's limit (2 MiB); the BFF refuses a larger body too. */
 export const MAX_BROKER_CSV_BYTES = 2 * 1024 * 1024;
@@ -25,13 +26,6 @@ export function brokerFileProblem(file: {
   if (!csv) return 'type';
   if (file.size === 0) return 'empty';
   return file.size > MAX_BROKER_CSV_BYTES ? 'size' : null;
-}
-
-/** One problem of a refused file: the file line (1 is the header, 0 the whole file), the column and a code. */
-export interface CsvIssue {
-  row: number;
-  column: string;
-  code: string;
 }
 
 /** The issues a 422 `broker_csv_invalid` carries (`ApiError.details.issues`), kept to their three parts. */

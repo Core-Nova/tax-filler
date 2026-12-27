@@ -5,12 +5,12 @@
  */
 import { useCallback, useState } from 'react';
 import { type Api, ApiError } from '../../../api/client';
+import type { CsvIssue } from '../../../i18n/csvIssues';
 import { usePlatform } from '../../../platform';
 import type { PlatformAdapters } from '../../../platform/types';
 import {
   CSV_TYPES,
   type ConfirmTally,
-  type CsvIssue,
   EMPTY_TALLY,
   TEMPLATE_NAME,
   addSlice,

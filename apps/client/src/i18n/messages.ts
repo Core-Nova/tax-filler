@@ -52,6 +52,7 @@ import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
 import { brokerCsvMessages } from './brokerCsvMessages';
+import { csvIssueMessages } from './csvIssueMessages';
 import { chatMessages } from './chatMessages';
 import { themeMessages } from './themeMessages';
 import { cookieConsentMessages } from './cookieConsentMessages';
@@ -350,6 +351,7 @@ const core = {
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
     ...brokerCsvMessages.bg,
+    ...csvIssueMessages.bg,
     ...chatMessages.bg,
     ...captureMessages.bg,
     ...updateMessages.bg,
@@ -645,6 +647,7 @@ const core = {
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,
     ...brokerCsvMessages.en,
+    ...csvIssueMessages.en,
     ...chatMessages.en,
     ...captureMessages.en,
     ...updateMessages.en,

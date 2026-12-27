@@ -1,12 +1,12 @@
 import { View } from 'react-native';
 import type { Api } from '../../../api/client';
 import { Card, LinkButton, SecondaryButton, Text } from '../../../components/ui';
+import { type CsvIssue, csvIssueText } from '../../../i18n/csvIssues';
 import { useCopy } from '../../../i18n/useCopy';
-import { useColors } from '../../../providers';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { type BrokerNotice, useBrokerCsv } from '../hooks/useBrokerCsv';
-import type { CsvIssue } from '../model/brokerCsv';
 
 /** At most this many problems are listed; the service sends at most 50. */
 const SHOWN_ISSUES = 20;
@@ -26,9 +26,9 @@ function NoticeLine({ notice }: Readonly<{ notice: BrokerNotice | null }>) {
   );
 }
 
-/** The problems of a refused file: line, column and code (never a cell's text). */
+/** The problems of a refused file: line, column and what is wrong (never a cell's text). */
 function IssueList({ issues }: Readonly<{ issues: CsvIssue[] }>) {
-  const copyOf = useCopy();
+  const { lang } = useI18n();
   if (issues.length === 0) return null;
   return (
     <View style={{ gap: space.xs }} testID="broker-csv-issues">
@@ -38,13 +38,7 @@ function IssueList({ issues }: Readonly<{ issues: CsvIssue[] }>) {
           variant="caption"
           testID={`broker-csv-issue-${String(n)}`}
         >
-          {i.row === 0
-            ? copyOf('documents.brokerCsv.issue.file', { code: i.code })
-            : copyOf('documents.brokerCsv.issue', {
-                row: String(i.row),
-                column: i.column || '-',
-                code: i.code,
-              })}
+          {csvIssueText(lang, i)}
         </Text>
       ))}
     </View>

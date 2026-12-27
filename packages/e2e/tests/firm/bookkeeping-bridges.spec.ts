@@ -185,7 +185,7 @@ const importsOf = async (w: World): Promise<ImportRow[]> => {
   return page.items ?? page.data ?? [];
 };
 
-/** A file the service refuses lists the row, the column and the code of each problem, and stores nothing. */
+/** A file the service refuses lists the row, the column and what is wrong, and stores nothing. */
 async function refusedFileListsItsIssues(page: Page, w: World): Promise<void> {
   await page.goto(documentsUrl(w));
   await expect(page.getByTestId('journal-mapping')).toBeVisible(LOADED);
@@ -193,7 +193,7 @@ async function refusedFileListsItsIssues(page: Page, w: World): Promise<void> {
   await expect(page.getByTestId('journal-issue-1')).toBeVisible(LOADED);
   const lines = await page.locator('[data-testid^="journal-issue-"]').allTextContents();
   expect(lines.join(' ')).toContain('entry_date');
-  expect(lines.join(' ')).toContain('same_account');
+  expect(lines.join(' ')).toContain('дебитът и кредитът са една и съща сметка');
   await expect(page.getByTestId('journal-preview')).toHaveCount(0);
   expect(await importsOf(w)).toHaveLength(0);
   await checkA11y(page, 'firm client documents: journal import, refused file');

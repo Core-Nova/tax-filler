@@ -1,6 +1,7 @@
 /**
  * Text of the broker CSV card on the documents screen (K19, flag `documents.broker_csv`). Merged into `messages` in
- * messages.ts. The tone is "ти", plain and calm; no exclamation marks. Column names and codes stay as the file has them.
+ * messages.ts. The tone is "ти", plain and calm; no exclamation marks. Column names stay as the file has them; the problems of a refused
+ * file are in csvIssueMessages.ts.
  * Drafts pending native review.
  */
 export const brokerCsvMessages = {
@@ -27,8 +28,6 @@ export const brokerCsvMessages = {
       'Потвърдени: {confirmed}. Още {waiting} се подготвят: опитай пак след малко.',
     'documents.brokerCsv.confirmFailed': 'Сделките не можаха да се потвърдят. Опитай пак.',
     'documents.brokerCsv.refused': 'Файлът не е приет. Поправи тези редове и го качи пак:',
-    'documents.brokerCsv.issue': 'ред {row}, колона {column}: {code}',
-    'documents.brokerCsv.issue.file': 'целият файл: {code}',
     'documents.brokerCsv.failed': 'Файлът не можа да се качи. Опитай пак.',
     'documents.brokerCsv.tooLarge': 'Файлът е по-голям от 2 MB.',
     'documents.brokerCsv.file.type': 'Избери файл с разширение .csv.',
@@ -60,8 +59,6 @@ export const brokerCsvMessages = {
     'documents.brokerCsv.confirmFailed': 'The trades could not be confirmed. Please try again.',
     'documents.brokerCsv.refused':
       'The file was not accepted. Fix these lines and upload it again:',
-    'documents.brokerCsv.issue': 'line {row}, column {column}: {code}',
-    'documents.brokerCsv.issue.file': 'the whole file: {code}',
     'documents.brokerCsv.failed': 'The file could not be uploaded. Please try again.',
     'documents.brokerCsv.tooLarge': 'The file is larger than 2 MB.',
     'documents.brokerCsv.file.type': 'Choose a file ending in .csv.',

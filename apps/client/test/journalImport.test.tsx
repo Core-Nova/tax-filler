@@ -307,7 +307,9 @@ describe('journal upload refusals (AF41)', () => {
     await pick({ previewJournalImport: refuses(422, 'journal_invalid', { issues }) });
     await waitFor(() => dom.getByTestId('journal-notice'));
     expect(text('journal-notice')).toContain('отказан като цяло');
-    expect(text('journal-issue-0')).toBe('Ред 3, колона amount: invalid_amount');
+    expect(text('journal-issue-0')).toBe(
+      'Ред 3, колона amount: сумата се пише с точка, без интервали и без знак, например 1234.56',
+    );
   });
 
   it.each([

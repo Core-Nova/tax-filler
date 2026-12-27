@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../api/query/useLoad';
 import { PrimaryButton, Text } from '../../../components/ui';
+import { csvIssueText } from '../../../i18n/csvIssues';
 import { useCopy } from '../../../i18n/useCopy';
 import { usePlatform } from '../../../platform';
-import { useColors } from '../../../providers';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
@@ -31,10 +32,11 @@ interface Scope {
 
 type Calls = ReturnType<typeof useJournalCalls>;
 
-/** A refused call as a sentence, with the issues the service listed for a refused file (row, column, code; no cell text). */
+/** A refused call as a sentence, with the issues the service listed for a refused file (row, column and what is wrong; no cell text). */
 function NoticeLine({ notice }: Readonly<{ notice: JournalNotice | null }>) {
   const copyOf = useCopy();
   const colors = useColors();
+  const { lang } = useI18n();
   if (!notice) return null;
   const issues = notice.problem.issues;
   return (
@@ -47,9 +49,7 @@ function NoticeLine({ notice }: Readonly<{ notice: JournalNotice | null }>) {
           variant="caption"
           testID={`journal-issue-${String(n)}`}
         >
-          {i.row === 0
-            ? copyOf('firm.journal.issue.file', { code: i.code })
-            : copyOf('firm.journal.issue', { row: String(i.row), column: i.column, code: i.code })}
+          {csvIssueText(lang, i)}
         </Text>
       ))}
     </View>
