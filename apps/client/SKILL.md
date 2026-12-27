@@ -213,6 +213,37 @@ year's compliance calendar as the penalties view gives it (rule keys whose perio
 A 404 of the list means `firm.recurring_work` is off: the screen says so. Copy `i18n/recurringWorkMessages.ts` (`firm.rec.*`). Test
 `recurringWork.test.tsx`.
 
+## Ready-made services, one-off work and conditional deadlines (TX15, TX16)
+
+Flags `firm.service_catalogue` and `firm.deadline_generation` (both `client: true`). Reads and calls: `api/serviceCatalogueQueries.ts` over
+the shared `Api`; copy `i18n/serviceCatalogueMessages.ts` and `i18n/conditionalDeadlineMessages.ts`. No list of services, deadlines or
+amounts lives in the client: all of it is the BFF's answer.
+
+- **`/firm/service-catalogue`** (`?service=` chooses one; menu entry for `client.read`, adding needs `firm.manage`):
+  `ServiceCatalogueScreen.tsx`, `ServicePreview.tsx`, model `serviceCatalogue.ts`. The addition runs in two services; when only the job
+  templates failed the page says so and "try again" sends the same keys (nothing is made twice). Also reached from Services and its empty
+  state, and from the Automations settings.
+- **Client page, overview**: `ServiceSuggestionsCard.tsx`: each suggestion with its reason; leads to a proposal
+  (`/firm/proposals/new?client=&service=`), to the start of work, or to the catalogue when the firm does not have the service.
+- **`/firm/start-work`** (`?client=&entity=&service=`): `StartWorkScreen.tsx`, `hooks/useStartWork.ts`. Sending the document list is off
+  until the person chooses it, and the choice says that it writes to the client. Each content of the form has its own `Idempotency-Key`.
+- **Job sheet**: `JobDocumentListCard.tsx` sends the list of the job's template once; afterwards the button stays disabled with the reason.
+- **Deadlines and fines**: `DeadlineGenerationCard.tsx`, model `conditionalDeadlines.ts`, for `firm.manage`. Conditions are put into words by
+  `conditionLine`; a fact without a title is said to be unnamed, never shown as its key. Adding creates an ordinary `deadlines` record with the
+  rule pack's date. Hiding lasts for the visit: no service stores "does not apply".
+
+Pages behind a flag are listed in `model/pageFlags.ts`; menus and the palette take the predicate from `usePageFlags`. Tests
+`serviceCatalogue.test.tsx`, `deadlineGeneration.test.tsx` (helpers `test/firmBff.tsx`: a fake BFF under `fetch`).
+
+## Registrations and certificates (TX14, TX19)
+
+Flag `firm.registrations`; record type `registrations`, reading `job.read`, writing `job.write`, filing `job.file` (the server's `actions`
+decide what is shown). `/firm/registrations` (`RegistrationsScreen.tsx`, form `RegistrationForm.tsx`) and the Work tab of a client show the
+same list. In the record sheet `RegistrationSheet.tsx` adds to the panel: the day that matters now, what the kind means, the documents
+(received or not), the moves with their inputs (`RegistrationMoves.tsx`; the panel hides those moves) and the jobs that follow the entry. Kinds,
+terms, fees and documents come from `GET /registration-types`; a value with `verify` always carries "check this". Model
+`model/registrations.ts`, copy `i18n/registrationMessages.ts` (`firm.regs.*`), test `registrations.test.tsx`.
+
 ## Saved payment methods and billing settings (AF40)
 
 Portal: the Account tab shows the chosen client group's saved card and direct-debit mandate (`PaymentMethodsSection`;

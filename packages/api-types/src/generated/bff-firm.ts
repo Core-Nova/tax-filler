@@ -270,6 +270,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/service-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready-made services of the country, with the ones the firm has already (TX16)
+         * @description practice-service's `GET /v1/service-catalogue` (flag `firm.service_catalogue`, 404 while off), passed on with the caller's token. No prices: the firm sets its own.
+         */
+        get: operations["firmServiceCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/service-catalogue/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One ready-made service: its steps, documents, dates and roles (TX16)
+         * @description practice-service's `GET /v1/service-catalogue/{key}` with `deadlineTitles`: the names of its deadline rules from the year's rule pack in tax-engine. A rule no pack holds yet has the title null; when tax-engine did not answer every title is null and `partial` names `deadlineTitles`.
+         */
+        get: operations["firmCatalogueService"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/service-catalogue/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds chosen ready-made services to the firm: its catalogue, then the job templates (TX16)
+         * @description Two steps with the caller's token: practice-service's `POST /v1/services/seed`, then work-service's `POST /v1/job-templates/seed`. A refusal of the first is the answer and nothing was made. When the services are added but the templates are not, the answer is still 200 and `templates.status` says so: `failed` (send the same request again; what exists is skipped in both places) or `off` (work-service answers 404: recurring work is not on for the firm). No fee is set.
+         */
+        post: operations["firmAddCatalogueServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/clients/{id}/service-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services a client could need, each with its reason (TX16)
+         * @description practice-service's `GET /v1/clients/{id}/service-suggestions` (flag `firm.service_catalogue`, 404 while off). Nothing is made: a person decides.
+         */
+        get: operations["firmServiceSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/job-templates/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts one-off work from a job template for a client on a date (TX16)
+         * @description work-service's `POST /v1/job-templates/{id}/start`. With `sendRequest` the document list goes to the client in the same step. 409 `not_on_demand` for a recurring template, `template_paused` for a paused one, `duplicate` for a second job of the engagement in the period.
+         */
+        post: operations["firmStartWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/jobs/{id}/document-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends the document list of a job's template to the client, once per job (TX16)
+         * @description work-service's `POST /v1/jobs/{id}/document-request`. 409 `already_requested` while a request of the template is not cancelled, `no_request_list` for a job without such a template.
+         */
+        post: operations["firmSendJobDocumentList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/deadlines/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes the deadlines of a year that surely apply and lists those a person decides on (TX15)
+         * @description work-service's `POST /v1/deadlines/generate` (flag `firm.deadline_generation`, 404 while off). Running it again makes nothing twice. Each entry of `conditional` gets the title of its rule and of the facts its conditions ask, from the year's rule pack in tax-engine; a title is null when the pack does not name it, and every one is null with `partial: [titles]` when tax-engine did not answer. A person adds one with `POST /api/firm/v1/deadlines`.
+         */
+        post: operations["firmGenerateDeadlines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/registration-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of registrations and certificates (TX19)
+         * @description work-service's `GET /v1/registration-types` (flag `firm.registrations`, 404 while off): form, authority, documents, term, state fee and the work after the entry. What no source gave is left out; `verify` marks what must still be checked. The registrations themselves are the record type `registrations` (list filters `status`, `assignee`, `client`, `entity`, `kind`).
+         */
+        get: operations["firmRegistrationTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/registrations/{id}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes the jobs of the work after an entry (TX19)
+         * @description work-service's `POST /v1/registrations/{id}/follow-ups`: one job per chosen follow-up (all when `keys` is left out), once. 409 `not_entered` before the entry.
+         */
+        post: operations["firmRegistrationFollowUps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/booking/settings": {
         parameters: {
             query?: never;
@@ -5114,7 +5294,7 @@ export interface components {
             partial?: ("job" | "summary" | "payment")[];
         };
         /** @enum {string} */
-        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people";
+        RecordType: "clients" | "entities" | "contacts" | "engagements" | "services" | "proposals" | "poas" | "keps" | "jobs" | "tasks" | "deadlines" | "requests" | "meetings" | "nra-letters" | "approvals" | "time-entries" | "timesheets" | "automations" | "job-templates" | "mailboxes" | "triage-items" | "messages" | "threads" | "templates" | "files" | "invoices" | "extra-work" | "aml-files" | "members" | "invites" | "absences" | "assignments" | "facts" | "intake-forms" | "portal-access" | "leads" | "related-people" | "registrations";
         /** @description Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered. */
         Partial: string[];
         /** @description One block of a composed screen. `items` are record envelopes or small rows, depending on the section; they hold ids and codes, labels come from the BFF. */
@@ -5785,6 +5965,244 @@ export interface components {
             templates: number;
             /** @description Rule keys a template names that no rule pack read holds */
             missingRules: string[];
+        };
+        /** @description A text in Bulgarian and English */
+        FirmText: {
+            bg: string;
+            en: string;
+        };
+        /** @description A text of the rule pack, a LocalText (language tag to text, CY19); null when the pack has none */
+        FirmPackText: null | {
+            [key: string]: string;
+        };
+        /** @description The firm's own service with this key */
+        FirmServiceRef: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "live" | "retired";
+        };
+        FirmCatalogueService: {
+            /** @example vat_monthly */
+            key: string;
+            name: components["schemas"]["FirmText"];
+            /** @example vat */
+            group: string;
+            description: components["schemas"]["FirmText"];
+            buyers: ("person" | "sole_trader" | "company" | "association")[];
+            /** @enum {string} */
+            recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
+            stepCount: number;
+            documentCount: number;
+            /** @description true: no practising accountant has confirmed the steps, roles and dates yet */
+            verify: boolean;
+            firmService?: components["schemas"]["FirmServiceRef"];
+        };
+        FirmServiceCatalogue: {
+            /** @example BG */
+            country: string;
+            version: number;
+            verify: boolean;
+            groups: {
+                key: string;
+                name: components["schemas"]["FirmText"];
+                count: number;
+            }[];
+            items: components["schemas"]["FirmCatalogueService"][];
+        };
+        FirmCatalogueServiceDetail: {
+            service: components["schemas"]["FirmCatalogueService"];
+            steps: components["schemas"]["FirmText"][];
+            /** @description What the client is asked for */
+            documents: {
+                type: string;
+                name: components["schemas"]["FirmText"];
+                kind: string;
+            }[];
+            /** @description Rule keys of the tax calendar */
+            deadlines: string[];
+            /** @description The same rules, in the same order, with their names */
+            deadlineTitles: {
+                ruleKey: string;
+                title: components["schemas"]["FirmPackText"];
+            }[];
+            dueRule?: string;
+            /** @description A planning date used while no pack holds `dueRule`, not a statutory one */
+            dueDays: number;
+            leadDays?: number;
+            /** @enum {string} */
+            preparedBy: "assistant" | "accountant" | "partner" | "reception";
+            /** @enum {string} */
+            review: "none" | "second_person" | "accountant" | "partner";
+            clientApproves: boolean;
+            records: string[];
+            verifyNote?: components["schemas"]["FirmText"];
+            /** @description What could not be read */
+            partial?: "deadlineTitles"[];
+        };
+        FirmAddServicesRequest: {
+            keys: string[];
+            /**
+             * @description Language of the names
+             * @default bg
+             * @enum {string}
+             */
+            language: "bg" | "en";
+        };
+        FirmAddServicesResult: {
+            services: {
+                created: {
+                    /** Format: uuid */
+                    id: string;
+                    key: string;
+                }[];
+                /** @description Keys the firm had already */
+                skipped: string[];
+            };
+            templates: {
+                /** @enum {string} */
+                status: "done" | "failed" | "off";
+                /** @description With `failed`: the problem code of work-service, or `upstream_unavailable` */
+                code?: string;
+                /** @description Job templates made */
+                created: number;
+                /** @description Services that had one already */
+                skipped: number;
+                /** @description Services dated by planning days because no rule pack holds their rule yet */
+                ruleFallbacks: string[];
+            };
+        };
+        FirmServiceSuggestions: {
+            /** Format: uuid */
+            clientId: string;
+            items: {
+                serviceKey: string;
+                name: components["schemas"]["FirmText"];
+                group: string;
+                /** @enum {string} */
+                recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
+                /** Format: uuid */
+                entityId: string;
+                reason: components["schemas"]["FirmText"];
+                firmService?: components["schemas"]["FirmServiceRef"];
+            }[];
+            /** @description Facts nobody entered that could add suggestions */
+            missingFacts: {
+                /** Format: uuid */
+                entityId: string;
+                /** @enum {string} */
+                fact: "vatRegistered" | "employees";
+            }[];
+        };
+        FirmStartWorkRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /**
+             * Format: date
+             * @description The day the work begins (`once`) or the event happened (`event`)
+             */
+            date: string;
+            /** Format: uuid */
+            engagementId?: string;
+            /** @description true: the document list goes to the client in the same step */
+            sendRequest?: boolean;
+        };
+        FirmStartedWork: {
+            /** Format: uuid */
+            jobId: string;
+            /** Format: date */
+            due?: string;
+            /** @enum {string} */
+            dueSource: "rule" | "days" | "none";
+            /** Format: uuid */
+            requestId?: string;
+        };
+        FirmDeadlineGeneration: {
+            year: number;
+            created: number;
+            existing: number;
+            /** @description Currency of the amounts in the conditions (the pack's) */
+            currency: string | null;
+            conditional: components["schemas"]["FirmConditionalDeadline"][];
+            partial?: "titles"[];
+        };
+        FirmConditionalDeadline: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            ruleKey: string;
+            title: components["schemas"]["FirmPackText"];
+            /** @description All must hold; empty when the deadline is only optional or comes once */
+            conditions: {
+                fact: string;
+                op: string;
+                value: string;
+                /** @enum {string|null} */
+                type: "boolean" | "money" | "entity_kind" | null;
+                title: components["schemas"]["FirmPackText"];
+                perPeriod: boolean;
+            }[];
+            optional: boolean;
+            once: boolean;
+            periods: {
+                period?: string | null;
+                /**
+                 * Format: date
+                 * @description The rule pack's statutory date
+                 */
+                due: string;
+            }[];
+        };
+        FirmRegistrationTerm: {
+            rule?: string;
+            days?: number;
+            months?: number;
+            law?: string;
+            verify: boolean;
+        };
+        FirmRegistrationTypes: {
+            country: string;
+            version: number;
+            verify: boolean;
+            types: components["schemas"]["FirmRegistrationType"][];
+        };
+        FirmRegistrationType: {
+            key: string;
+            /** @enum {string} */
+            group: "registration" | "certificate";
+            name: components["schemas"]["FirmText"];
+            /** @enum {string} */
+            authority: "registry_agency" | "nra" | "nssi";
+            form?: string;
+            serviceKey: string;
+            /** @description true: the company does not exist yet, so no entity is needed */
+            newEntity: boolean;
+            /** @description What the event date means */
+            event: components["schemas"]["FirmText"];
+            term?: components["schemas"]["FirmRegistrationTerm"];
+            fee?: {
+                paper: components["schemas"]["Money"];
+                electronic: components["schemas"]["Money"];
+                verify: boolean;
+            };
+            answerDays?: number;
+            note?: components["schemas"]["FirmText"];
+            checks: components["schemas"]["FirmText"][];
+            documents: {
+                name: components["schemas"]["FirmText"];
+                docType?: string;
+                notarised: boolean;
+                optional: boolean;
+            }[];
+            followUps: {
+                key: string;
+                name: components["schemas"]["FirmText"];
+                serviceKey: string;
+                term?: components["schemas"]["FirmRegistrationTerm"];
+            }[];
         };
         FirmWeeklyHours: {
             /** @description Null takes a member's own hours away; the firm default needs a number */
@@ -6691,6 +7109,282 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmServiceCatalogue: {
+        parameters: {
+            query?: {
+                /** @description Only this group */
+                group?: string;
+                /** @description Text in the key, the names or the descriptions, in either language */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmServiceCatalogue"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmCatalogueService: {
+        parameters: {
+            query?: {
+                /** @description The country of the rule pack */
+                country?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Service key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmCatalogueServiceDetail"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmAddCatalogueServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmAddServicesRequest"];
+            };
+        };
+        responses: {
+            /** @description What each step made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmAddServicesResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmServiceSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmServiceSuggestions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmStartWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmStartWorkRequest"];
+            };
+        };
+        responses: {
+            /** @description The job made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmStartedWork"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmSendJobDocumentList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description The day the documents are wanted by
+                     */
+                    due?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request sent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmGenerateDeadlines: {
+        parameters: {
+            query: {
+                year: number;
+                /** @description The country of the rule pack the titles come from */
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was made and what is left to decide */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmDeadlineGeneration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmRegistrationTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmRegistrationTypes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmRegistrationFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    keys?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The registration with `followUps` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -8724,7 +9418,7 @@ export interface operations {
                 holder?: string;
                 /** @description Files: the tax year of the folder */
                 year?: number;
-                /** @description Files: the folder kind (sales_invoices, bank_statements, ...) */
+                /** @description Files: the folder kind (sales_invoices, bank_statements, ...); registrations: a key of `/registration-types` */
                 kind?: string;
                 /** @description Files: the bin instead of the folders */
                 deleted?: "true" | "false";

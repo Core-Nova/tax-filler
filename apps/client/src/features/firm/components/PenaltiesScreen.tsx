@@ -9,6 +9,7 @@ import { useLoad } from '../../../api/query/useLoad';
 import { formatDate, isoDay } from '../../../i18n/dates';
 import { yearChoices } from '../model/documents';
 import { penaltyRows, riskRows } from '../model/settings';
+import { DeadlineGenerationCard } from './DeadlineGenerationCard';
 import { ChoiceRow, Section } from './FileParts';
 import { FirmFrame } from './FirmParts';
 
@@ -39,6 +40,7 @@ export function PenaltiesScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}
       >
+        <DeadlineGenerationCard year={year} onChanged={risk.reload} />
         {riskList.length > 0 ? (
           <Section
             id="deadline-risk"

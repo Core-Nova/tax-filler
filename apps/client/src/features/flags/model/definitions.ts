@@ -99,6 +99,25 @@ export const FLAG_DEFINITIONS = {
       "The account's phone number, verified with a code by SMS, for SMS and Viber notices",
     removeBy: '2027-12-31',
   },
+  'firm.service_catalogue': {
+    default: false,
+    owner: 'firm',
+    description:
+      'ready-made services, job templates and suggestions for a firm (practice-service, work-service)',
+    removeBy: '2027-12-31',
+  },
+  'firm.registrations': {
+    default: false,
+    owner: 'firm',
+    description: 'registrations and certificates of clients in work-service',
+    removeBy: '2027-12-31',
+  },
+  'firm.deadline_generation': {
+    default: false,
+    owner: 'firm',
+    description: "Deadlines made from the tax-engine rule packs' deadlines section (needs AX11)",
+    removeBy: '2027-12-31',
+  },
   'firm.bank_import': {
     default: false,
     owner: 'firm',

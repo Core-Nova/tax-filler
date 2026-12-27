@@ -5,13 +5,15 @@ import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import {
-  RECURRENCES,
   type RecurrenceKey,
   type RuleChoice,
   type TemplateForm,
+  type TemplateProblem,
+  recurrenceChoices,
   templateBody,
   templateProblem,
 } from '../model/recurring';
+import { isOnDemand } from '../model/serviceCatalogue';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 
 const SOURCES = ['rule', 'days'] as const;
@@ -23,6 +25,43 @@ function errorOf(
   copyOf: (key: string) => string,
 ): { error?: string } {
   return problem === field ? { error: copyOf(`firm.rec.problem.${field}`) } : {};
+}
+
+/** The checklist steps and tasks each job gets, one per line. */
+function WorkFields({
+  form,
+  problem,
+  set,
+}: Readonly<{
+  form: TemplateForm;
+  problem: TemplateProblem | null;
+  set: (patch: Partial<TemplateForm>) => void;
+}>) {
+  const copyOf = useCopy();
+  return (
+    <>
+      <Field
+        testID="rec-checklist"
+        label={copyOf('firm.rec.checklist')}
+        multiline
+        value={form.checklist}
+        onChangeText={(checklist) => {
+          set({ checklist });
+        }}
+        {...errorOf(problem, 'checklist', copyOf)}
+      />
+      <Field
+        testID="rec-tasks"
+        label={copyOf('firm.rec.tasks')}
+        multiline
+        value={form.tasks}
+        onChangeText={(tasks) => {
+          set({ tasks });
+        }}
+        {...errorOf(problem, 'tasks', copyOf)}
+      />
+    </>
+  );
 }
 
 /**
@@ -72,7 +111,10 @@ export function RecurringTemplateEditor({
       <Caption text={copyOf('firm.rec.recurrence')} />
       <ChoiceRow
         id="rec-recurrence"
-        choices={RECURRENCES.map((r) => ({ value: r, label: copyOf(`firm.rec.recurrence.${r}`) }))}
+        choices={recurrenceChoices(initial.recurrence).map((r) => ({
+          value: r,
+          label: copyOf(`firm.rec.recurrence.${r}`),
+        }))}
         value={form.recurrence}
         onChange={(v) => set({ recurrence: v as RecurrenceKey, dueRule: '' })}
       />
@@ -113,30 +155,17 @@ export function RecurringTemplateEditor({
           {...errorOf(problem, 'dueDays', copyOf)}
         />
       )}
-      <Field
-        testID="rec-lead"
-        label={copyOf('firm.rec.lead')}
-        keyboardType="number-pad"
-        value={form.leadDays}
-        onChangeText={(leadDays) => set({ leadDays })}
-        {...errorOf(problem, 'leadDays', copyOf)}
-      />
-      <Field
-        testID="rec-checklist"
-        label={copyOf('firm.rec.checklist')}
-        multiline
-        value={form.checklist}
-        onChangeText={(checklist) => set({ checklist })}
-        {...errorOf(problem, 'checklist', copyOf)}
-      />
-      <Field
-        testID="rec-tasks"
-        label={copyOf('firm.rec.tasks')}
-        multiline
-        value={form.tasks}
-        onChangeText={(tasks) => set({ tasks })}
-        {...errorOf(problem, 'tasks', copyOf)}
-      />
+      {isOnDemand(form.recurrence) ? null : (
+        <Field
+          testID="rec-lead"
+          label={copyOf('firm.rec.lead')}
+          keyboardType="number-pad"
+          value={form.leadDays}
+          onChangeText={(leadDays) => set({ leadDays })}
+          {...errorOf(problem, 'leadDays', copyOf)}
+        />
+      )}
+      <WorkFields form={form} problem={problem} set={set} />
       <PrimaryButton
         testID="rec-save"
         label={copyOf('firm.rec.save')}

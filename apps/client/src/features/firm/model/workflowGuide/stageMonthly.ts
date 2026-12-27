@@ -95,6 +95,42 @@ export const MONTHLY: KindGuides = {
       ],
     },
   },
+  registrations: {
+    name: ['Регистрации и удостоверения', 'Registrations and certificates'],
+    what: [
+      'Заявление на клиент пред Агенцията по вписванията, НАП или НОИ: документи, подпис, входящ номер, вписване и работата след него.',
+      'A client’s application to the Registry Agency, the NRA or the NSSI: documents, signature, incoming number, entry and the work after it.',
+    ],
+    screen: '/firm/registrations',
+    statuses: {
+      preparing: [
+        'Документите се събират и попълват.',
+        'The documents are collected and filled in.',
+      ],
+      waiting_client: [
+        'Документите или подписът са при клиента.',
+        'The documents or the signature are with the client.',
+      ],
+      signed: ['Подписано; остава да се подаде.', 'Signed; it is still to be filed.'],
+      filed: [
+        'Подадено, с входящ номер. Чака се институцията.',
+        'Filed, with its incoming number. The authority decides next.',
+      ],
+      instructions: [
+        'Институцията даде указания със срок. Изпълни ги навреме.',
+        'The authority gave instructions with a date. Answer them in time.',
+      ],
+      entered: [
+        'Вписано или издадено. Създай работата, която следва.',
+        'Entered or issued. Create the work that follows.',
+      ],
+      refused: ['Отказано. Може да се подготви отново.', 'Refused. It can be prepared again.'],
+      withdrawn: [
+        'Оттеглено преди решение. Може да се подготви отново.',
+        'Withdrawn before a decision. It can be prepared again.',
+      ],
+    },
+  },
   deadlines: {
     name: ['Срокове', 'Deadlines'],
     what: [

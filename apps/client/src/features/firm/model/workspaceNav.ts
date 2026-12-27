@@ -1,5 +1,6 @@
 import type { FirmMe } from '@taxfiller/api-types';
 import { can, recordLinks } from './more';
+import { type PageOn, pageOn } from './pageFlags';
 
 /** What a sidebar badge counts. Each badge has a name here and the same count as the list its item opens. */
 export type BadgeKind = 'unassigned';
@@ -45,6 +46,7 @@ const GROUPS: NavGroup[] = [
       { key: 'leads', label: 'firm.leads.title' },
       { key: 'onboarding', label: 'firm.onb.title' },
       { key: 'documents', label: 'firm.doc.title' },
+      { key: 'registrations', label: 'firm.regs.title' },
       { key: 'engagements', label: 'firm.eng.title' },
     ],
   },
@@ -80,17 +82,18 @@ const RECORD_KEYS = new Set([
   'recurring',
   'penalties',
   'templates',
+  'registrations',
 ]);
 
 /** A screen of the records pack needs its permission (`recordLinks`); the others are open or named in PERMISSION. */
-function allowed(me: FirmMe, key: string): boolean {
+function allowed(me: FirmMe, key: string, on: PageOn): boolean {
   if (key in PERMISSION) return can(me, PERMISSION[key]!);
-  return !RECORD_KEYS.has(key) || recordLinks(me).includes(key);
+  return !RECORD_KEYS.has(key) || recordLinks(me, on).includes(key);
 }
 
 /** The sidebar groups for a member: only the items they may open, and no group left empty. */
-export function navGroups(me: FirmMe): NavGroup[] {
-  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed(me, i.key)) })).filter(
+export function navGroups(me: FirmMe, on: PageOn = pageOn): NavGroup[] {
+  return GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed(me, i.key, on)) })).filter(
     (g) => g.items.length > 0,
   );
 }

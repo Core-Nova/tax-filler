@@ -7,6 +7,7 @@ import { useChecklist, useComments, useReviewMoves } from '../hooks/useJobReview
 import { useDirectory } from '../hooks/useDirectory';
 import { reviewActions } from '../model/jobReview';
 import { ChecklistCard, CommentsCard, ReviewMovesCard } from './JobReview';
+import { JobDocumentListCard } from './JobDocumentListCard';
 import { JobRequestsCard } from './JobRequestsCard';
 import { TemplateUseCard } from './TemplateUseCard';
 import { useLiveRefresh } from '../hooks/FirmLive';
@@ -64,6 +65,7 @@ export function JobReviewSection({
         onTick={(index) => void checklist.tick(index)}
         onRetry={checklist.reload}
       />
+      <JobDocumentListCard job={record} />
       {clientIdOf(record) ? (
         <JobRequestsCard
           job={{

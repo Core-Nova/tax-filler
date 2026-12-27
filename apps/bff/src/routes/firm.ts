@@ -25,7 +25,9 @@ import { registerFirmPartRoutes } from './firmParts.js';
 import { registerFirmFeeLetterRoutes } from './firmFeeLetter.js';
 import { registerFirmPublicPageRoutes } from './firmPublicPage.js';
 import { registerFirmRequestLineRoutes } from './firmRequestLines.js';
+import { registerFirmCatalogueRoutes } from './firmCatalogue.js';
 import { registerFirmRecordRoutes } from './firmRecords.js';
+import { registerFirmRegistrationRoutes } from './firmRegistrations.js';
 import { registerFirmServiceRoutes } from './firmServices.js';
 import { registerFirmTemplateRoutes } from './firmTemplates.js';
 import { registerFirmMailRoutes } from './firmMail.js';
@@ -184,5 +186,7 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmFeeLetterRoutes(app, deps.records);
   registerFirmPublicPageRoutes(app, deps.records);
   registerFirmRequestLineRoutes(app, deps.records);
+  registerFirmCatalogueRoutes(app, deps.records, deps.today ?? utcToday);
+  registerFirmRegistrationRoutes(app, deps.records);
   registerFirmRecordRoutes(app, deps.records);
 }

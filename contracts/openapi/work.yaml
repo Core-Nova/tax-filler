@@ -1012,6 +1012,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
   /v1/requests:
@@ -5807,7 +5809,9 @@ components:
     Conflict:
       description: |
         `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
-        `delete_not_allowed` (with `reason`) or `duplicate`
+        `delete_not_allowed` (with `reason`) or `duplicate`; `not_on_demand` and `template_paused` when work is started
+        from a job template, `no_request_list` and `already_requested` when a job's document list is sent, `not_entered`
+        when follow-up jobs are asked for before the entry
       content:
         application/problem+json:
           schema:
@@ -5992,6 +5996,11 @@ components:
                 - transition_not_allowed
                 - delete_not_allowed
                 - duplicate
+                - not_on_demand
+                - template_paused
+                - no_request_list
+                - already_requested
+                - not_entered
             lockReason:
               $ref: "#/components/schemas/LockReason"
             reason:

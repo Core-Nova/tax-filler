@@ -26,6 +26,7 @@ export const OPENABLE: RecordType[] = [
   'time-entries',
   'nra-letters',
   'templates',
+  'registrations',
 ];
 
 /** The route parameter as a record type, or undefined when the phone has no screen for it. */

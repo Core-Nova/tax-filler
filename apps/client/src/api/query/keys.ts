@@ -39,6 +39,8 @@ const jobRequests = keyFactory('jobRequests');
 const firmInbox = keyFactory('firmInbox');
 const firmMail = keyFactory('firmMail');
 const firmTime = keyFactory('firmTime');
+const serviceCatalogue = keyFactory('serviceCatalogue');
+const registrationTypes = keyFactory('registrationTypes');
 const help = keyFactory('help');
 const obligations = keyFactory('obligations');
 
@@ -132,6 +134,16 @@ export const queryKeys = {
     timer: () => firmTime.of('timer'),
     settings: () => firmTime.of('settings'),
   },
+  /** The ready-made services (TX16): the list, one of them, a client's suggestions and a job template's own data. */
+  serviceCatalogue: {
+    all: serviceCatalogue.all,
+    list: () => serviceCatalogue.of('list'),
+    detail: (key: string) => serviceCatalogue.of('detail', key),
+    suggestions: (clientId: string) => serviceCatalogue.of('suggestions', clientId),
+    template: (id: string) => serviceCatalogue.of('template', id),
+  },
+  /** The kinds of registrations and certificates (TX19). */
+  registrationTypes: { all: registrationTypes.all, list: () => registrationTypes.of('list') },
   /** Help articles in one language and the person's own support requests (OP08). */
   help: {
     all: help.all,

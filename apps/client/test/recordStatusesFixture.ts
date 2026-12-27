@@ -60,4 +60,14 @@ export const RECORD_STATUSES: Record<RecordType, readonly string[]> = {
   'portal-access': ['invited', 'active', 'removed'],
   leads: ['new', 'contacted', 'proposal_sent', 'won', 'lost'],
   'related-people': ['active'],
+  registrations: [
+    'preparing',
+    'waiting_client',
+    'signed',
+    'filed',
+    'instructions',
+    'entered',
+    'refused',
+    'withdrawn',
+  ],
 };

@@ -181,6 +181,11 @@
       "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
     },
     {
+      "key": "answer work.yaml GET /v1/registrations 200 body does not fit",
+      "test": "dataProtection.test.ts",
+      "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."
+    },
+    {
       "key": "answer work.yaml GET /v1/requests 200 body does not fit",
       "test": "dataProtection.test.ts",
       "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."

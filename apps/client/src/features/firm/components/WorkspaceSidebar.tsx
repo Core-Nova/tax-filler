@@ -8,6 +8,7 @@ import { type NavBadges, useNavBadges } from '../hooks/useNavBadges';
 import { type NavItem, hrefOf, isCurrent, navGroups } from '../model/workspaceNav';
 import { selectedProps } from '../../../components/selectedState';
 import { useCovering } from '../hooks/useCovering';
+import { usePageFlags } from '../hooks/usePageFlags';
 import { CoveringNav } from './CoveringNav';
 
 const SIDEBAR_WIDTH = 232;
@@ -98,6 +99,7 @@ export function WorkspaceSidebar({
   const { me } = useFirm();
   const badges = useNavBadges();
   const covering = useCovering();
+  const pages = usePageFlags();
   return (
     <View
       testID="workspace-sidebar"
@@ -112,7 +114,7 @@ export function WorkspaceSidebar({
         borderColor: colors.border,
       }}
     >
-      {navGroups(me).map((group) => (
+      {navGroups(me, pages).map((group) => (
         <View
           key={group.key}
           accessibilityRole="list"

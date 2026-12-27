@@ -29,6 +29,9 @@ import { quickCreateMessages } from './quickCreateMessages';
 import { recordSheetMessages } from './recordSheetMessages';
 import { recurringWorkMessages } from './recurringWorkMessages';
 import { rolesMessages } from './rolesMessages';
+import { conditionalDeadlineMessages } from './conditionalDeadlineMessages';
+import { registrationMessages } from './registrationMessages';
+import { serviceCatalogueMessages } from './serviceCatalogueMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
 import { workflowMessages } from './workflowMessages';
 
@@ -62,6 +65,9 @@ export const firmTables = {
     ...firmRecordsMessages.bg,
     ...quickCreateMessages.bg,
     ...rolesMessages.bg,
+    ...serviceCatalogueMessages.bg,
+    ...conditionalDeadlineMessages.bg,
+    ...registrationMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -92,6 +98,9 @@ export const firmTables = {
     ...firmRecordsMessages.en,
     ...quickCreateMessages.en,
     ...rolesMessages.en,
+    ...serviceCatalogueMessages.en,
+    ...conditionalDeadlineMessages.en,
+    ...registrationMessages.en,
   },
 } as const;
 

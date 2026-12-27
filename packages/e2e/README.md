@@ -513,6 +513,18 @@ answers 404 (it has only `firm.files` and `accountant.taxpayer_access`), so the 
 mapping, preview, confirmation, no change afterwards) are **written but not yet seen in a browser**; their selectors come from the code of
 apps/client and the vitest tests. The first run on a stack restarted with the new flags will show whether they hold.
 
+## Ready-made services and registrations (TX16, TX19)
+
+`tests/firm/ready-made-services.spec.ts` (desktop and phone projects): adding a ready-made service; starting one-off work and sending its document
+list once; making the deadlines of 2026 and adding a conditional one; a registration from the documents to the entry. The client flags are
+pinned in the browser; the services need `firm.service_catalogue`, `firm.recurring_work`, `firm.deadline_generation` and `firm.registrations`
+(`pnpm dev:stack -- --e2e` sets them; a test skips itself and names the flag when the service answers 404). On the phone each screen is
+also checked for sideways scroll, cut-off text and small tap targets (`mobile-audit.ts`). Written, not run yet.
+
+```bash
+pnpm --filter @taxfiller/e2e exec playwright test tests/firm/ready-made-services.spec.ts --reporter=list
+```
+
 ## Cookie flags (V11)
 
 `tests/cookie-flags.spec.ts` (both projects; the admin test runs in the desktop project) walks the flows that set cookies (the landing page and

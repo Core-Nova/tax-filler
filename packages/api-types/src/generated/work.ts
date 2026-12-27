@@ -2503,7 +2503,7 @@ export interface components {
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "not_on_demand" | "template_paused" | "no_request_list" | "already_requested" | "not_entered";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
             reason?: string;
@@ -4121,7 +4121,9 @@ export interface components {
         };
         /**
          * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
-         *     `delete_not_allowed` (with `reason`) or `duplicate`
+         *     `delete_not_allowed` (with `reason`) or `duplicate`; `not_on_demand` and `template_paused` when work is started
+         *     from a job template, `no_request_list` and `already_requested` when a job's document list is sent, `not_entered`
+         *     when follow-up jobs are asked for before the entry
          */
         Conflict: {
             headers: {
@@ -4943,6 +4945,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

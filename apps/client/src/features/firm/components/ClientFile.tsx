@@ -46,6 +46,8 @@ import { storedSizeClass } from '../model/bridges';
 import { ClientQuestionnaire } from './ClientQuestionnaire';
 import { IndividualProposalCard } from '../../publicPageSettings';
 import { PortalAccessCard } from './PortalAccessCard';
+import { ClientRegistrationsCard } from './RegistrationsScreen';
+import { ServiceSuggestionsCard } from './ServiceSuggestionsCard';
 import { ChipButton } from './FirmParts';
 
 const keep = (p: { status: number }): CallNotice => ({
@@ -427,13 +429,23 @@ function cardsOf(tab: ClientTab, { clientId, screen, entityId, onReload }: FileP
             entityId={entityId}
             onReload={onReload}
           />
+          <ServiceSuggestionsCard
+            clientId={clientId}
+            entities={envelopesOf(screen, 'entities')}
+            entityId={entityId}
+          />
           <PortalAccessCard clientId={clientId} screen={screen} entityId={entityId} />
           <ReferralCard clientId={clientId} />
           <RelatedPeopleCard clientId={clientId} />
         </>
       );
     case 'work':
-      return <ClientQuestionnaire clientId={clientId} />;
+      return (
+        <>
+          <ClientRegistrationsCard clientId={clientId} entityId={entityId ?? ''} />
+          <ClientQuestionnaire clientId={clientId} />
+        </>
+      );
     case 'documents':
       return (
         <>

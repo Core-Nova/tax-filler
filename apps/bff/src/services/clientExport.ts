@@ -35,7 +35,16 @@ export const EXPORT_PARTS: Record<ExportPart, { service: FirmService; types: rea
     },
     work: {
       service: 'work',
-      types: ['jobs', 'tasks', 'deadlines', 'requests', 'meetings', 'nra-letters', 'approvals'],
+      types: [
+        'jobs',
+        'tasks',
+        'deadlines',
+        'requests',
+        'meetings',
+        'nra-letters',
+        'approvals',
+        'registrations',
+      ],
     },
     billing: { service: 'billing', types: ['invoices', 'payments', 'extra-work'] },
     conversation: {

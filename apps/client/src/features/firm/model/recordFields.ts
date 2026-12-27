@@ -149,6 +149,63 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'due', label: label('Срок за отговор', 'Reply due'), kind: 'date' },
     { key: 'nraReference', label: label('Номер в НАП', 'NRA reference'), kind: 'text' },
   ],
+  /** `documents` and `followUps` have their own cards (model/registrations `panelFields`); the names here are for the history. */
+  registrations: [
+    { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
+    { key: 'eventDate', label: label('Начало на срока', 'Start of the term'), kind: 'date' },
+    {
+      key: 'channel',
+      label: label('Как се подава', 'How it is filed'),
+      kind: 'enum',
+      options: [
+        { value: 'electronic', label: label('Електронно', 'Electronically') },
+        { value: 'paper', label: label('На хартия', 'On paper') },
+      ],
+    },
+    { key: 'note', label: label('Бележка на кантората', 'Note of the firm'), kind: 'text' },
+    { key: 'due', label: label('Подаване до', 'File by'), kind: 'date', readOnly: true },
+    { key: 'fee', label: label('Държавна такса', 'State fee'), kind: 'money', readOnly: true },
+    { key: 'signedOn', label: label('Подписано на', 'Signed on'), kind: 'date', readOnly: true },
+    {
+      key: 'incomingNumber',
+      label: label('Входящ номер', 'Incoming number'),
+      kind: 'text',
+      readOnly: true,
+    },
+    { key: 'filedOn', label: label('Подадено на', 'Filed on'), kind: 'date', readOnly: true },
+    {
+      key: 'expectedOn',
+      label: label('Очакван отговор', 'Expected answer'),
+      kind: 'date',
+      readOnly: true,
+    },
+    {
+      key: 'instructionsDue',
+      label: label('Срок по указанията', 'Instructions due'),
+      kind: 'date',
+      readOnly: true,
+    },
+    {
+      key: 'enteredOn',
+      label: label('Вписано или издадено на', 'Entered or issued on'),
+      kind: 'date',
+      readOnly: true,
+    },
+    {
+      key: 'entryNumber',
+      label: label('Номер на вписването', 'Entry number'),
+      kind: 'text',
+      readOnly: true,
+    },
+    { key: 'refusedOn', label: label('Отказано на', 'Refused on'), kind: 'date', readOnly: true },
+    { key: 'documents', label: label('Документи', 'Documents'), kind: 'text', readOnly: true },
+    {
+      key: 'followUps',
+      label: label('Работа след вписването', 'Work after the entry'),
+      kind: 'text',
+      readOnly: true,
+    },
+  ],
   deadlines: [
     { key: 'title', label: label('Заглавие', 'Title'), kind: 'text' },
     { key: 'due', label: label('Срок', 'Due'), kind: 'date' },

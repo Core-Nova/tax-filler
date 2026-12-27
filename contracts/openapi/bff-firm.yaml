@@ -38,7 +38,7 @@ info:
     are described once, with a path parameter `records` (clients, entities, contacts, engagements, services, proposals,
     poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets,
     automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites,
-    absences, assignments, facts, intake-forms, portal-access, leads, related-people). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
+    absences, assignments, facts, intake-forms, portal-access, leads, related-people, registrations). The `*Data` schema of each type lives in the owning service's contract. Status keys are open in
     practice: a client shows an unknown key with its `label` and tone. Not every type has every operation (bulk,
     delete): a type that does not allow one answers 404 `not_found` for it.
 
@@ -406,6 +406,242 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/service-catalogue:
+    get:
+      tags: [firm-records]
+      operationId: firmServiceCatalogue
+      summary: 'The ready-made services of the country, with the ones the firm has already (TX16)'
+      description: >-
+        practice-service's `GET /v1/service-catalogue` (flag `firm.service_catalogue`, 404 while off), passed on with the
+        caller's token. No prices: the firm sets its own.
+      x-permission: client.read
+      parameters:
+        - { name: group, in: query, required: false, description: Only this group, schema: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' } }
+        - { name: q, in: query, required: false, description: 'Text in the key, the names or the descriptions, in either language', schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: The catalogue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmServiceCatalogue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/service-catalogue/{key}:
+    get:
+      tags: [firm-records]
+      operationId: firmCatalogueService
+      summary: 'One ready-made service: its steps, documents, dates and roles (TX16)'
+      description: >-
+        practice-service's `GET /v1/service-catalogue/{key}` with `deadlineTitles`: the names of its deadline rules from the
+        year's rule pack in tax-engine. A rule no pack holds yet has the title null; when tax-engine did not answer every
+        title is null and `partial` names `deadlineTitles`.
+      x-permission: client.read
+      parameters:
+        - { name: key, in: path, required: true, description: Service key, schema: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' } }
+        - { name: country, in: query, required: false, description: The country of the rule pack, schema: { type: string, pattern: '^[A-Za-z]{2}$', default: BG } }
+      responses:
+        '200':
+          description: The service
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmCatalogueServiceDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/service-catalogue/add:
+    post:
+      tags: [firm-records]
+      operationId: firmAddCatalogueServices
+      summary: 'Adds chosen ready-made services to the firm: its catalogue, then the job templates (TX16)'
+      description: >-
+        Two steps with the caller's token: practice-service's `POST /v1/services/seed`, then work-service's
+        `POST /v1/job-templates/seed`. A refusal of the first is the answer and nothing was made. When the services are added
+        but the templates are not, the answer is still 200 and `templates.status` says so: `failed` (send the same request
+        again; what exists is skipped in both places) or `off` (work-service answers 404: recurring work is not on for the
+        firm). No fee is set.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmAddServicesRequest' }
+      responses:
+        '200':
+          description: What each step made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmAddServicesResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/clients/{id}/service-suggestions:
+    get:
+      tags: [firm-records]
+      operationId: firmServiceSuggestions
+      summary: 'Services a client could need, each with its reason (TX16)'
+      description: >-
+        practice-service's `GET /v1/clients/{id}/service-suggestions` (flag `firm.service_catalogue`, 404 while off). Nothing
+        is made: a person decides.
+      x-permission: client.read
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: The suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmServiceSuggestions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/job-templates/{id}/start:
+    post:
+      tags: [firm-records]
+      operationId: firmStartWork
+      summary: 'Starts one-off work from a job template for a client on a date (TX16)'
+      description: >-
+        work-service's `POST /v1/job-templates/{id}/start`. With `sendRequest` the document list goes to the client in the same
+        step. 409 `not_on_demand` for a recurring template, `template_paused` for a paused one, `duplicate` for a second job of
+        the engagement in the period.
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmStartWorkRequest' }
+      responses:
+        '201':
+          description: The job made
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmStartedWork' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/jobs/{id}/document-request:
+    post:
+      tags: [firm-records]
+      operationId: firmSendJobDocumentList
+      summary: 'Sends the document list of a job''s template to the client, once per job (TX16)'
+      description: >-
+        work-service's `POST /v1/jobs/{id}/document-request`. 409 `already_requested` while a request of the template is not
+        cancelled, `no_request_list` for a job without such a template.
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                due: { type: string, format: date, description: The day the documents are wanted by }
+      responses:
+        '201':
+          description: The request sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/deadlines/generate:
+    post:
+      tags: [firm-records]
+      operationId: firmGenerateDeadlines
+      summary: 'Makes the deadlines of a year that surely apply and lists those a person decides on (TX15)'
+      description: >-
+        work-service's `POST /v1/deadlines/generate` (flag `firm.deadline_generation`, 404 while off). Running it again makes
+        nothing twice. Each entry of `conditional` gets the title of its rule and of the facts its conditions ask, from the
+        year's rule pack in tax-engine; a title is null when the pack does not name it, and every one is null with
+        `partial: [titles]` when tax-engine did not answer. A person adds one with `POST /api/firm/v1/deadlines`.
+      x-permission: firm.manage
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 2020, maximum: 2100 } }
+        - { name: country, in: query, required: false, description: The country of the rule pack the titles come from, schema: { type: string, pattern: '^[A-Za-z]{2}$', default: BG } }
+      responses:
+        '200':
+          description: What was made and what is left to decide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmDeadlineGeneration' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/registration-types:
+    get:
+      tags: [firm-records]
+      operationId: firmRegistrationTypes
+      summary: 'The kinds of registrations and certificates (TX19)'
+      description: >-
+        work-service's `GET /v1/registration-types` (flag `firm.registrations`, 404 while off): form, authority, documents, term,
+        state fee and the work after the entry. What no source gave is left out; `verify` marks what must still be checked. The
+        registrations themselves are the record type `registrations` (list filters `status`, `assignee`, `client`, `entity`,
+        `kind`).
+      x-permission: job.read
+      responses:
+        '200':
+          description: The kinds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmRegistrationTypes' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/registrations/{id}/follow-ups:
+    post:
+      tags: [firm-records]
+      operationId: firmRegistrationFollowUps
+      summary: 'Makes the jobs of the work after an entry (TX19)'
+      description: >-
+        work-service's `POST /v1/registrations/{id}/follow-ups`: one job per chosen follow-up (all when `keys` is left out), once.
+        409 `not_entered` before the entry.
+      x-permission: job.write
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                keys: { type: array, minItems: 1, maxItems: 50, items: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' } }
+      responses:
+        '200':
+          description: The registration with `followUps`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/booking/settings:
     get:
@@ -1931,7 +2167,7 @@ paths:
           description: KEP certificates of this holder (a member's account id or a contact)
           schema: { type: string, format: uuid }
         - { name: year, in: query, required: false, description: 'Files: the tax year of the folder', schema: { type: integer, minimum: 2000, maximum: 2100 } }
-        - { name: kind, in: query, required: false, description: 'Files: the folder kind (sales_invoices, bank_statements, ...)', schema: { type: string, pattern: '^[a-z][a-z_]{0,39}$' } }
+        - { name: kind, in: query, required: false, description: 'Files: the folder kind (sales_invoices, bank_statements, ...); registrations: a key of `/registration-types`', schema: { type: string, pattern: '^[a-z][a-z_]{0,39}$' } }
         - { name: deleted, in: query, required: false, description: 'Files: the bin instead of the folders', schema: { type: string, enum: ['true', 'false'] } }
         - { name: overdue, in: query, required: false, description: 'Triage items: only those past the firm''s first-reply time (AF37); threads: only open threads the client has waited on past it (AF13, flag firm.thread_states)', schema: { type: string, enum: ['true'] } }
         - { name: waiting, in: query, required: false, description: 'Threads (AF13, flag firm.thread_states): us = the client wrote last, client = the firm did', schema: { type: string, enum: [us, client] } }
@@ -7300,7 +7536,7 @@ components:
         partial: { type: array, items: { type: string, enum: [job, summary, payment] } }
     RecordType:
       type: string
-      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people]
+      enum: [clients, entities, contacts, engagements, services, proposals, poas, keps, jobs, tasks, deadlines, requests, meetings, nra-letters, approvals, time-entries, timesheets, automations, job-templates, mailboxes, triage-items, messages, threads, templates, files, invoices, extra-work, aml-files, members, invites, absences, assignments, facts, intake-forms, portal-access, leads, related-people, registrations]
     Partial:
       type: array
       description: Names of the sections that failed or timed out (2 s per call); the screen shows them with "try again". Absent when all parts answered.
@@ -7933,6 +8169,273 @@ components:
           type: array
           description: Rule keys a template names that no rule pack read holds
           items: { type: string }
+    FirmText:
+      type: object
+      description: A text in Bulgarian and English
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    FirmPackText:
+      description: A text of the rule pack, a LocalText (language tag to text, CY19); null when the pack has none
+      oneOf:
+        - type: 'null'
+        - type: object
+          minProperties: 1
+          propertyNames: { pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$' }
+          additionalProperties: { type: string }
+    FirmServiceRef:
+      type: object
+      description: The firm's own service with this key
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [live, retired] }
+    FirmCatalogueService:
+      type: object
+      required: [key, name, group, description, buyers, recurrence, stepCount, documentCount, verify]
+      properties:
+        key: { type: string, example: vat_monthly }
+        name: { $ref: '#/components/schemas/FirmText' }
+        group: { type: string, example: vat }
+        description: { $ref: '#/components/schemas/FirmText' }
+        buyers: { type: array, items: { type: string, enum: [person, sole_trader, company, association] } }
+        recurrence: { type: string, enum: [monthly, quarterly, yearly, once, event] }
+        stepCount: { type: integer }
+        documentCount: { type: integer }
+        verify: { type: boolean, description: 'true: no practising accountant has confirmed the steps, roles and dates yet' }
+        firmService: { $ref: '#/components/schemas/FirmServiceRef' }
+    FirmServiceCatalogue:
+      type: object
+      required: [country, version, verify, groups, items]
+      properties:
+        country: { type: string, example: BG }
+        version: { type: integer }
+        verify: { type: boolean }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, name, count]
+            properties:
+              key: { type: string }
+              name: { $ref: '#/components/schemas/FirmText' }
+              count: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/FirmCatalogueService' } }
+    FirmCatalogueServiceDetail:
+      type: object
+      required: [service, steps, documents, deadlines, deadlineTitles, dueDays, preparedBy, review, clientApproves, records]
+      properties:
+        service: { $ref: '#/components/schemas/FirmCatalogueService' }
+        steps: { type: array, items: { $ref: '#/components/schemas/FirmText' } }
+        documents:
+          type: array
+          description: What the client is asked for
+          items:
+            type: object
+            required: [type, name, kind]
+            properties:
+              type: { type: string }
+              name: { $ref: '#/components/schemas/FirmText' }
+              kind: { type: string }
+        deadlines: { type: array, description: Rule keys of the tax calendar, items: { type: string } }
+        deadlineTitles:
+          type: array
+          description: The same rules, in the same order, with their names
+          items:
+            type: object
+            required: [ruleKey, title]
+            properties:
+              ruleKey: { type: string }
+              title: { $ref: '#/components/schemas/FirmPackText' }
+        dueRule: { type: string }
+        dueDays: { type: integer, description: 'A planning date used while no pack holds `dueRule`, not a statutory one' }
+        leadDays: { type: integer }
+        preparedBy: { type: string, enum: [assistant, accountant, partner, reception] }
+        review: { type: string, enum: [none, second_person, accountant, partner] }
+        clientApproves: { type: boolean }
+        records: { type: array, items: { type: string } }
+        verifyNote: { $ref: '#/components/schemas/FirmText' }
+        partial: { type: array, description: What could not be read, items: { type: string, enum: [deadlineTitles] } }
+    FirmAddServicesRequest:
+      type: object
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys: { type: array, minItems: 1, maxItems: 100, items: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' } }
+        language: { type: string, enum: [bg, en], default: bg, description: Language of the names }
+    FirmAddServicesResult:
+      type: object
+      required: [services, templates]
+      properties:
+        services:
+          type: object
+          required: [created, skipped]
+          properties:
+            created:
+              type: array
+              items:
+                type: object
+                required: [id, key]
+                properties:
+                  id: { type: string, format: uuid }
+                  key: { type: string }
+            skipped: { type: array, description: Keys the firm had already, items: { type: string } }
+        templates:
+          type: object
+          required: [status, created, skipped, ruleFallbacks]
+          properties:
+            status: { type: string, enum: [done, failed, 'off'] }
+            code: { type: string, description: 'With `failed`: the problem code of work-service, or `upstream_unavailable`' }
+            created: { type: integer, description: Job templates made }
+            skipped: { type: integer, description: Services that had one already }
+            ruleFallbacks: { type: array, description: Services dated by planning days because no rule pack holds their rule yet, items: { type: string } }
+    FirmServiceSuggestions:
+      type: object
+      required: [clientId, items, missingFacts]
+      properties:
+        clientId: { type: string, format: uuid }
+        items:
+          type: array
+          items:
+            type: object
+            required: [serviceKey, name, group, recurrence, entityId, reason]
+            properties:
+              serviceKey: { type: string }
+              name: { $ref: '#/components/schemas/FirmText' }
+              group: { type: string }
+              recurrence: { type: string, enum: [monthly, quarterly, yearly, once, event] }
+              entityId: { type: string, format: uuid }
+              reason: { $ref: '#/components/schemas/FirmText' }
+              firmService: { $ref: '#/components/schemas/FirmServiceRef' }
+        missingFacts:
+          type: array
+          description: Facts nobody entered that could add suggestions
+          items:
+            type: object
+            required: [entityId, fact]
+            properties:
+              entityId: { type: string, format: uuid }
+              fact: { type: string, enum: [vatRegistered, employees] }
+    FirmStartWorkRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, entityId, date]
+      properties:
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        date: { type: string, format: date, description: 'The day the work begins (`once`) or the event happened (`event`)' }
+        engagementId: { type: string, format: uuid }
+        sendRequest: { type: boolean, description: 'true: the document list goes to the client in the same step' }
+    FirmStartedWork:
+      type: object
+      required: [jobId, dueSource]
+      properties:
+        jobId: { type: string, format: uuid }
+        due: { type: string, format: date }
+        dueSource: { type: string, enum: [rule, days, none] }
+        requestId: { type: string, format: uuid }
+    FirmDeadlineGeneration:
+      type: object
+      required: [year, created, existing, currency, conditional]
+      properties:
+        year: { type: integer }
+        created: { type: integer }
+        existing: { type: integer }
+        currency: { type: [string, 'null'], description: Currency of the amounts in the conditions (the pack's) }
+        conditional: { type: array, items: { $ref: '#/components/schemas/FirmConditionalDeadline' } }
+        partial: { type: array, items: { type: string, enum: [titles] } }
+    FirmConditionalDeadline:
+      type: object
+      required: [entityId, clientId, ruleKey, title, conditions, optional, once, periods]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        ruleKey: { type: string }
+        title: { $ref: '#/components/schemas/FirmPackText' }
+        conditions:
+          type: array
+          description: All must hold; empty when the deadline is only optional or comes once
+          items:
+            type: object
+            required: [fact, op, value, type, title, perPeriod]
+            properties:
+              fact: { type: string }
+              op: { type: string }
+              value: { type: string }
+              type: { type: [string, 'null'], enum: [boolean, money, entity_kind, null] }
+              title: { $ref: '#/components/schemas/FirmPackText' }
+              perPeriod: { type: boolean }
+        optional: { type: boolean }
+        once: { type: boolean }
+        periods:
+          type: array
+          items:
+            type: object
+            required: [due]
+            properties:
+              period: { type: [string, 'null'] }
+              due: { type: string, format: date, description: The rule pack's statutory date }
+    FirmRegistrationTerm:
+      type: object
+      required: [verify]
+      properties:
+        rule: { type: string }
+        days: { type: integer }
+        months: { type: integer }
+        law: { type: string }
+        verify: { type: boolean }
+    FirmRegistrationTypes:
+      type: object
+      required: [country, version, verify, types]
+      properties:
+        country: { type: string }
+        version: { type: integer }
+        verify: { type: boolean }
+        types: { type: array, items: { $ref: '#/components/schemas/FirmRegistrationType' } }
+    FirmRegistrationType:
+      type: object
+      required: [key, group, name, authority, serviceKey, newEntity, event, checks, documents, followUps]
+      properties:
+        key: { type: string }
+        group: { type: string, enum: [registration, certificate] }
+        name: { $ref: '#/components/schemas/FirmText' }
+        authority: { type: string, enum: [registry_agency, nra, nssi] }
+        form: { type: string }
+        serviceKey: { type: string }
+        newEntity: { type: boolean, description: 'true: the company does not exist yet, so no entity is needed' }
+        event: { $ref: '#/components/schemas/FirmText', description: What the event date means }
+        term: { $ref: '#/components/schemas/FirmRegistrationTerm' }
+        fee:
+          type: object
+          required: [paper, electronic, verify]
+          properties:
+            paper: { $ref: '#/components/schemas/Money' }
+            electronic: { $ref: '#/components/schemas/Money' }
+            verify: { type: boolean }
+        answerDays: { type: integer }
+        note: { $ref: '#/components/schemas/FirmText' }
+        checks: { type: array, items: { $ref: '#/components/schemas/FirmText' } }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [name, notarised, optional]
+            properties:
+              name: { $ref: '#/components/schemas/FirmText' }
+              docType: { type: string }
+              notarised: { type: boolean }
+              optional: { type: boolean }
+        followUps:
+          type: array
+          items:
+            type: object
+            required: [key, name, serviceKey]
+            properties:
+              key: { type: string }
+              name: { $ref: '#/components/schemas/FirmText' }
+              serviceKey: { type: string }
+              term: { $ref: '#/components/schemas/FirmRegistrationTerm' }
     FirmWeeklyHours:
       type: object
       additionalProperties: false

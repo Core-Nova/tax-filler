@@ -1,5 +1,6 @@
 import type { FirmMe, FirmSearchResult } from '@taxfiller/api-types';
 import { can, canSeeSettings, recordLinks } from './more';
+import { type PageOn, pageOn } from './pageFlags';
 import { type CreateFlow, canCreate } from './quickCreate';
 import { hitPath, hitState } from './search';
 import { goLetterOf } from './shortcuts';
@@ -47,6 +48,7 @@ const MORE_PAGES: [key: string, label: string, rule: 'records' | string | null][
   ['intake', 'firm.intake.title', 'records'],
   ['nra', 'firm.nra.title', 'records'],
   ['template-library', 'firm.tplib.title', 'records'],
+  ['service-catalogue', 'firm.cat.title', 'records'],
   ['notifications', 'firm.notif.title', 'records'],
   ['access-log', 'firm.log.title', 'records'],
   ['registers', 'firm.reg.title', 'client.read'],
@@ -67,10 +69,10 @@ const page = (key: string, label: string): PaletteEntry => {
 };
 
 /** Every firm page the member may open: the sidebar's items and the screens of More, by the same permission rules. */
-export function pageEntries(me: FirmMe, label: Label): PaletteEntry[] {
-  const listed = navGroups(me).flatMap((g) => g.items);
+export function pageEntries(me: FirmMe, label: Label, on: PageOn = pageOn): PaletteEntry[] {
+  const listed = navGroups(me, on).flatMap((g) => g.items);
   const known = new Set(listed.map((i) => i.key));
-  const records = new Set(recordLinks(me));
+  const records = new Set(recordLinks(me, on));
   const extra = MORE_PAGES.filter(([key, , rule]) => {
     if (known.has(key)) return false;
     if (rule === 'records') return records.has(key);
@@ -88,6 +90,8 @@ interface CommandSpec {
   page: string;
   /** A permission on top of the page's own, by name; `firm.manage` is the partner check. */
   permission?: string;
+  /** The page it goes to when that is not `page` itself (route key under `/firm`); left out while its flag is off. */
+  target?: string;
   /** A create flow: the command opens its dialog over the page instead of going to `page`. */
   flow?: CreateFlow;
 }
@@ -101,6 +105,13 @@ const COMMANDS: CommandSpec[] = [
   { id: 'newClient', page: 'leads', flow: 'client' },
   { id: 'newJob', page: 'pipelines', flow: 'job' },
   { id: 'newProposal', page: 'engagements', flow: 'proposal' },
+  { id: 'startWork', page: 'recurring', permission: 'job.write', target: 'start-work' },
+  {
+    id: 'addServices',
+    page: 'engagements',
+    permission: 'firm.manage',
+    target: 'service-catalogue',
+  },
   { id: 'logTime', page: 'time' },
   { id: 'email', page: 'inbox' },
   { id: 'meeting', page: 'calendar', permission: 'meeting.write' },
@@ -118,18 +129,23 @@ function commandAllowed(me: FirmMe, spec: CommandSpec, pages: Set<string>): bool
 }
 
 const actionOf = (spec: CommandSpec): PaletteAction =>
-  spec.flow ? { kind: 'create', flow: spec.flow } : { kind: 'go', href: hrefOf(spec.page) };
+  spec.flow
+    ? { kind: 'create', flow: spec.flow }
+    : { kind: 'go', href: hrefOf(spec.target ?? spec.page) };
 
 /** The commands this member may run, in menu order. */
-export function commandEntries(me: FirmMe, label: Label): PaletteEntry[] {
-  const pages = new Set(navGroups(me).flatMap((g) => g.items.map((i) => i.key)));
-  return COMMANDS.filter((spec) => commandAllowed(me, spec, pages)).map((spec) => ({
-    id: `command:${spec.id}`,
-    group: 'commands' as const,
-    label: label(`firm.palette.cmd.${spec.id}`),
-    action: actionOf(spec),
-    testId: `palette-command-${spec.id}`,
-  }));
+export function commandEntries(me: FirmMe, label: Label, on: PageOn = pageOn): PaletteEntry[] {
+  const pages = new Set(navGroups(me, on).flatMap((g) => g.items.map((i) => i.key)));
+  const listed = COMMANDS.filter((spec) => on(spec.target ?? spec.page));
+  return listed
+    .filter((spec) => commandAllowed(me, spec, pages))
+    .map((spec) => ({
+      id: `command:${spec.id}`,
+      group: 'commands' as const,
+      label: label(`firm.palette.cmd.${spec.id}`),
+      action: actionOf(spec),
+      testId: `palette-command-${spec.id}`,
+    }));
 }
 
 type Hit = FirmSearchResult['items'][number];

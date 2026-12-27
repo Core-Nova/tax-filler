@@ -129,3 +129,20 @@ export type IntakeFormData = Practice['schemas']['IntakeFormData'];
 export type InvoiceData = Billing['schemas']['InvoiceData'];
 export type InvoiceLine = Billing['schemas']['InvoiceLine'];
 export type ExtraWorkData = Billing['schemas']['ExtraWorkData'];
+/** TX16: the ready-made services, what adding them made, a client's suggestions and work started on a date. */
+export type ServiceCatalogue = Firm['FirmServiceCatalogue'];
+export type CatalogueService = Firm['FirmCatalogueService'];
+export type CatalogueServiceDetail = Firm['FirmCatalogueServiceDetail'];
+export type AddServicesResult = Firm['FirmAddServicesResult'];
+export type ServiceSuggestions = Firm['FirmServiceSuggestions'];
+export type StartWorkRequest = Firm['FirmStartWorkRequest'];
+export type StartedWork = Firm['FirmStartedWork'];
+export type JobTemplateData = Work['schemas']['JobTemplateData'];
+/** TX15: the deadlines of a year with those a person decides on. */
+export type DeadlineGeneration = Firm['FirmDeadlineGeneration'];
+export type ConditionalDeadline = Firm['FirmConditionalDeadline'];
+/** TX19: registrations and certificates and their kinds. */
+export type RegistrationTypes = Firm['FirmRegistrationTypes'];
+export type RegistrationType = Firm['FirmRegistrationType'];
+export type RegistrationTerm = Firm['FirmRegistrationTerm'];
+export type RegistrationData = Work['schemas']['RegistrationData'];

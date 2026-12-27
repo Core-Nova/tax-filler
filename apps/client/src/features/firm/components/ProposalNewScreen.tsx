@@ -19,8 +19,14 @@ import { FirmFrame } from './FirmParts';
 
 const noop = () => undefined;
 
-/** A new proposal: client, title, lines from the catalogue; once saved its own page opens, where it is sent. */
-export function ProposalNewScreen() {
+/**
+ * A new proposal: client, title, lines from the catalogue; once saved its own page opens, where it is sent. `client` and
+ * `service` (a service key) are filled in when a client's suggestion led here.
+ */
+export function ProposalNewScreen({
+  client = '',
+  service = '',
+}: Readonly<{ client?: string; service?: string }>) {
   const copyOf = useCopy();
   const colors = useColors();
   const router = useRouter();
@@ -54,6 +60,8 @@ export function ProposalNewScreen() {
         <Card>
           <ProposalFormView
             busy={calls.busy}
+            initialClient={client}
+            initialService={service}
             clients={directory.clients.map((c) => ({ value: c.id, label: c.name }))}
             services={services.map((s) => ({
               value: (s.data as { key?: string }).key ?? '',

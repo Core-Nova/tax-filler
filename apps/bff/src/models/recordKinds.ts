@@ -43,6 +43,7 @@ export const RECORD_KIND_TYPES: Record<RecordType, string> = {
   'portal-access': 'portal_access',
   leads: 'lead',
   'related-people': 'related_person',
+  registrations: 'registration',
 };
 
 /**

@@ -22,6 +22,8 @@ export const recurringWorkMessages = {
     'firm.rec.recurrence.monthly': 'Всеки месец',
     'firm.rec.recurrence.quarterly': 'Всяко тримесечие',
     'firm.rec.recurrence.yearly': 'Всяка година',
+    'firm.rec.recurrence.once': 'Еднократно',
+    'firm.rec.recurrence.event': 'При събитие',
     'firm.rec.dueFrom': 'Откъде е срокът',
     'firm.rec.dueFrom.rule': 'Данъчният календар',
     'firm.rec.dueFrom.days': 'Брой дни след периода',
@@ -40,6 +42,10 @@ export const recurringWorkMessages = {
     'firm.rec.problem.tasks': 'До 50 задачи; след | може да стои само цяло число дни.',
     'firm.rec.dueRuleLine': 'Срок: {rule}',
     'firm.rec.dueDaysLine': 'Срок: {days} дни след периода',
+    'firm.rec.dueRuleUnnamed': 'Срок: по данъчния календар',
+    'firm.rec.dueDaysAfterStart': 'Срок: {days} дни след началото или събитието',
+    'firm.rec.countsOnDemand':
+      '{steps} стъпки · {tasks} задачи · документи от клиента: {documents} · започва се от човек',
     'firm.rec.counts': '{steps} стъпки · {tasks} задачи · създава се {lead} дни преди срока',
     'firm.rec.generate': 'Създай заданията сега',
     'firm.rec.generateNote':
@@ -66,6 +72,8 @@ export const recurringWorkMessages = {
     'firm.rec.recurrence.monthly': 'Every month',
     'firm.rec.recurrence.quarterly': 'Every quarter',
     'firm.rec.recurrence.yearly': 'Every year',
+    'firm.rec.recurrence.once': 'Once',
+    'firm.rec.recurrence.event': 'After an event',
     'firm.rec.dueFrom': 'Where the due date comes from',
     'firm.rec.dueFrom.rule': 'The compliance calendar',
     'firm.rec.dueFrom.days': 'Days after the period',
@@ -84,6 +92,10 @@ export const recurringWorkMessages = {
     'firm.rec.problem.tasks': 'Up to 50 tasks; after | only a whole number of days.',
     'firm.rec.dueRuleLine': 'Due: {rule}',
     'firm.rec.dueDaysLine': 'Due: {days} days after the period',
+    'firm.rec.dueRuleUnnamed': 'Due: from the tax calendar',
+    'firm.rec.dueDaysAfterStart': 'Due: {days} days after the start or the event',
+    'firm.rec.countsOnDemand':
+      '{steps} steps · {tasks} tasks · documents from the client: {documents} · started by a person',
     'firm.rec.counts': '{steps} steps · {tasks} tasks · made {lead} days before the due date',
     'firm.rec.generate': 'Make the jobs now',
     'firm.rec.generateNote':

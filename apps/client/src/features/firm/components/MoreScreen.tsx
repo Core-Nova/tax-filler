@@ -12,6 +12,8 @@ import { FirmMailCard } from './FirmMailCard';
 import { FirmFrame } from './FirmParts';
 import { CoveringCard } from './CoveringNav';
 import { useCovering } from '../hooks/useCovering';
+import { usePageFlags } from '../hooks/usePageFlags';
+import type { PageOn } from '../model/pageFlags';
 import { useCrmOn } from '../hooks/useCrmOn';
 import { MoreView, SettingsCard } from './MoreView';
 import { PortalBrandingCard } from './PortalBrandingCard';
@@ -31,8 +33,8 @@ function FirmSettingsSection() {
 }
 
 /** The record screens of More, with the onboarding board first while the CRM is on (`client.read`, as the sidebar). */
-function moreRecords(me: FirmMe, crmOn: boolean): string[] {
-  return [...(crmOn ? ['onboarding'] : []), ...recordLinks(me)];
+function moreRecords(me: FirmMe, crmOn: boolean, pages: PageOn): string[] {
+  return [...(crmOn ? ['onboarding'] : []), ...recordLinks(me, pages)];
 }
 
 /**
@@ -46,6 +48,7 @@ export function MoreScreen() {
   const copyOf = useCopy();
   const router = useRouter();
   const covering = useCovering();
+  const pages = usePageFlags();
   const crmOn = useCrmOn(can(me, 'client.read'));
   return (
     <FirmFrame scroll title={copyOf('firm.more.title')}>
@@ -72,7 +75,7 @@ export function MoreScreen() {
         onOpenAvailability={
           can(me, 'meeting.write') ? () => router.push('/firm/availability') : undefined
         }
-        records={moreRecords(me, crmOn).map((key) => ({
+        records={moreRecords(me, crmOn, pages).map((key) => ({
           key,
           onOpen: () => router.push(toHref(`/firm/${key}`)),
         }))}

@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { Card, LinkButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
@@ -120,6 +121,7 @@ function Notifications() {
 /** The rule editor, then the screens that hold the other automatic work (recurring jobs, templates). */
 function Automations() {
   const copyOf = useCopy();
+  const catalogueOn = useFlag('firm.service_catalogue');
   return (
     <>
       <AutomationSettings />
@@ -137,6 +139,15 @@ function Automations() {
             label: copyOf('firm.area.settings.automationsTemplates'),
             href: '/firm/templates',
           },
+          ...(catalogueOn
+            ? [
+                {
+                  key: 'service-catalogue',
+                  label: copyOf('firm.cat.settings'),
+                  href: '/firm/service-catalogue',
+                },
+              ]
+            : []),
         ]}
       />
     </>

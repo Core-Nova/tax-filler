@@ -14,6 +14,7 @@ import { canSearch, clientNamesOf, isThreadHit } from '../model/search';
 import { useCopy } from '../../../i18n/useCopy';
 import { useClientNames } from './useClientNames';
 import { useFirm } from './FirmProvider';
+import { usePageFlags } from './usePageFlags';
 
 const THREAD_STATES = ['open', 'archived'];
 
@@ -35,6 +36,7 @@ export function usePaletteEntries(
 ): { groups: ReturnType<typeof grouped>; flat: PaletteEntry[] } {
   const { me } = useFirm();
   const copyOf = useCopy();
+  const pages = usePageFlags();
   const shown = useMemo(() => (canSearch(text) && result ? result.items : []), [text, result]);
   // the directory is read only when a thread hit needs a name the hits themselves do not carry
   const known = useMemo(() => clientNamesOf(shown), [shown]);
@@ -51,9 +53,9 @@ export function usePaletteEntries(
         ...(threadState ? { threadState } : {}),
       });
     });
-    const local = [...pageEntries(me, copyOf), ...commandEntries(me, copyOf)];
+    const local = [...pageEntries(me, copyOf, pages), ...commandEntries(me, copyOf, pages)];
     const entries = [...records, ...recentFirst(filterEntries(local, text), recents)];
     const groups = grouped(only ? entries.filter((e) => e.group === only) : entries);
     return { groups, flat: groups.flatMap((g) => g.entries) };
-  }, [me, copyOf, text, shown, known, directory, recents, only]);
+  }, [me, copyOf, text, shown, known, directory, recents, only, pages]);
 }

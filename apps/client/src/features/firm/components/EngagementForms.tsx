@@ -249,6 +249,7 @@ export function ProposalFormView({
   services,
   onSubmit,
   initialClient = '',
+  initialService = '',
 }: {
   busy: boolean;
   clients: Choice[];
@@ -256,10 +257,15 @@ export function ProposalFormView({
   onSubmit: (clientId: string, body: Record<string, unknown>) => Promise<boolean>;
   /** The client group already chosen (the onboarding board drafts for one). */
   initialClient?: string;
+  /** The service of the first line (a client's suggestion, TX16). */
+  initialService?: string;
 }) {
   const copyOf = useCopy();
   const [clientId, setClientId] = useState(initialClient);
-  const [form, setForm] = useState<ProposalForm>(PROPOSAL_START);
+  const [form, setForm] = useState<ProposalForm>(() => ({
+    ...PROPOSAL_START,
+    lines: PROPOSAL_START.lines.map((l) => ({ ...l, serviceKey: initialService || l.serviceKey })),
+  }));
   const [shown, setShown] = useState(false);
   const problem = shown ? proposalProblem(form) : null;
   const total = formTotal(form);

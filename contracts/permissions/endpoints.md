@@ -149,6 +149,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/firm/v1/planner/week` | `report.read` | not compared |
 | POST | `/api/firm/v1/planner/moves` | `firm.manage` | not compared |
 | POST | `/api/firm/v1/job-templates/generate` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/service-catalogue` | `client.read` | not compared |
+| GET | `/api/firm/v1/service-catalogue/{key}` | `client.read` | not compared |
+| POST | `/api/firm/v1/service-catalogue/add` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/clients/{id}/service-suggestions` | `client.read` | not compared |
+| POST | `/api/firm/v1/job-templates/{id}/start` | `job.write` | not compared |
+| POST | `/api/firm/v1/jobs/{id}/document-request` | `job.write` | not compared |
+| POST | `/api/firm/v1/deadlines/generate` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/registration-types` | `job.read` | not compared |
+| POST | `/api/firm/v1/registrations/{id}/follow-ups` | `job.write` | not compared |
 | GET | `/api/firm/v1/booking/settings` | `job.read` | not compared |
 | PUT | `/api/firm/v1/booking/settings` | `firm.manage` | not compared |
 | PUT | `/api/firm/v1/booking/hours/{memberId}` | `meeting.write` | not compared |

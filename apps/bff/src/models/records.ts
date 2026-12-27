@@ -61,6 +61,7 @@ export const RECORD_OWNERS: Record<RecordType, FirmService> = {
   'portal-access': 'practice',
   leads: 'practice',
   'related-people': 'practice',
+  registrations: 'work',
 };
 
 export function isRecordType(value: string): value is RecordType {

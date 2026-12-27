@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { Text } from '../../../components/ui';
+import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { toHref } from '../../../platform';
+import { useFlag } from '../../flags/useFlag';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import {
@@ -38,6 +39,31 @@ const moveLabel =
   (copyOf: ReturnType<typeof useCopy>) => (a: { key: string; label?: string | undefined }) =>
     a.label ?? copyOf(`firm.eng.move.${a.key}`);
 
+/** The way to the ready-made services (TX16, flag `firm.service_catalogue`), with a sentence while the list is empty. */
+function ReadyMadeServices({ empty, manage }: Readonly<{ empty: boolean; manage: boolean }>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const router = useRouter();
+  const on = useFlag('firm.service_catalogue');
+  if (!on) return null;
+  return (
+    <View style={{ gap: space.sm }}>
+      {empty ? (
+        <Text color={colors.textSecondary} testID="services-empty">
+          {copyOf('firm.cat.empty')}
+        </Text>
+      ) : null}
+      <SecondaryButton
+        testID="services-ready-made"
+        label={copyOf(manage ? 'firm.cat.open' : 'firm.cat.title')}
+        onPress={() => {
+          router.push(toHref('/firm/service-catalogue'));
+        }}
+      />
+    </View>
+  );
+}
+
 function ServicesTab({ manage }: { manage: boolean }) {
   const copyOf = useCopy();
   const colors = useColors();
@@ -52,6 +78,10 @@ function ServicesTab({ manage }: { manage: boolean }) {
       failed={list.state.status === 'error'}
       onRetry={list.reload}
     >
+      <ReadyMadeServices
+        empty={list.state.status === 'ready' && list.state.data.items.length === 0}
+        manage={manage}
+      />
       {itemsOfLoad(list.state).map((service) => {
         const d = service.data as {
           name?: string;
@@ -183,10 +213,10 @@ function ProposalsTab() {
 }
 
 /** Services catalogue and engagements per company x service x period (AF07); proposals moved to their own page (AF32). */
-export function EngagementsScreen() {
+export function EngagementsScreen({ tab: first }: Readonly<{ tab?: string }> = {}) {
   const copyOf = useCopy();
   const { me } = useFirm();
-  const [tab, setTab] = useState<Tab>('engagements');
+  const [tab, setTab] = useState<Tab>(() => TABS.find((t) => t === first) ?? 'engagements');
   const manage = me.permissions?.includes('firm.manage') ?? false;
   return (
     <FirmFrame title={copyOf('firm.eng.title')}>

@@ -1,7 +1,9 @@
-import type { RecordAction, RecordEnvelope } from '@taxfiller/api-types';
+import type { PenaltyRule, RecordAction, RecordEnvelope } from '@taxfiller/api-types';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { toHref } from '../../../platform';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
@@ -10,10 +12,12 @@ import { useLoad } from '../../../api/query/useLoad';
 import { itemsOfLoad, useCalls, useRecords, useRecordWrites } from '../hooks/useRecordCalls';
 import { isoDay } from '../../../i18n/dates';
 import { can } from '../model/more';
+import { startWorkHref } from '../model/startWork';
 import {
   EMPTY_FORM,
   type RecurrenceKey,
   type RecurringGenerateResult,
+  dueLine,
   formOf,
   ruleChoices,
   templateRow,
@@ -25,12 +29,15 @@ import { RecurringTemplateEditor } from './RecurringTemplateEditor';
 /** One job template: name, how often, where its due date comes from, what each job gets, and its moves. */
 function TemplateCard({
   record,
+  rules,
   manage,
   busy,
   onEdit,
   onMove,
 }: {
   record: RecordEnvelope;
+  /** The calendar of the year, for the names of the due dates. */
+  rules: PenaltyRule[];
   manage: boolean;
   busy: boolean;
   onEdit: (record: RecordEnvelope) => void;
@@ -38,24 +45,35 @@ function TemplateCard({
 }) {
   const copyOf = useCopy();
   const colors = useColors();
+  const router = useRouter();
+  const { lang } = useI18n();
+  const { me } = useFirm();
   const row = templateRow(record);
-  const due = row.dueRule
-    ? copyOf('firm.rec.dueRuleLine', { rule: row.dueRule })
-    : copyOf('firm.rec.dueDaysLine', { days: String(row.dueDays ?? 0) });
+  const due = dueLine(row, rules, lang);
   return (
     <View style={{ gap: space.xs }} testID={`rec-${row.id}`}>
-      <Text variant="answer">{`${row.name} · ${row.serviceKey}`}</Text>
+      <Text variant="answer">{row.name}</Text>
       <Text variant="caption" color={colors.textSecondary}>
         {`${copyOf(`firm.rec.recurrence.${row.recurrence}`)} · ${record.status.label ?? record.status.key}`}
       </Text>
-      <Text variant="caption">{due}</Text>
+      <Text variant="caption">{copyOf(due.key, due.values)}</Text>
       <Text variant="caption" color={colors.textSecondary}>
-        {copyOf('firm.rec.counts', {
+        {copyOf(row.onDemand ? 'firm.rec.countsOnDemand' : 'firm.rec.counts', {
           steps: String(row.steps),
           tasks: String(row.tasks),
           lead: String(row.leadDays),
+          documents: String(row.documents),
         })}
       </Text>
+      {row.onDemand && !row.paused && can(me, 'job.write') ? (
+        <SecondaryButton
+          testID={`rec-start-${row.id}`}
+          label={copyOf('firm.sug.start')}
+          onPress={() => {
+            router.push(toHref(startWorkHref({ service: row.serviceKey })));
+          }}
+        />
+      ) : null}
       <MoveButtons record={record} busy={busy} label={(a) => a.label ?? a.key} onMove={onMove} />
       {manage ? (
         <SecondaryButton
@@ -184,6 +202,7 @@ export function RecurringWorkScreen() {
             <TemplateCard
               key={record.id}
               record={record}
+              rules={rules}
               manage={manage}
               busy={calls.busy}
               onEdit={setEditing}

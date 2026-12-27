@@ -781,6 +781,25 @@ optional `asOf` ISO day, else 400) passes to work-service with the member's toke
 answers 404 while `firm.recurring_work` is off. Due dates come from the rule pack's compliance calendar in work-service;
 nothing about them is decided here. Test `recurringWork.test.ts`.
 
+## Ready-made services, one-off work and registrations (TX15, TX16, TX19)
+
+`routes/firmCatalogue.ts`, `services/firmCatalogue.ts`, `services/calendarTitles.ts`, `schemas/firmCatalogue.ts`:
+`/api/firm/v1/service-catalogue` and one service of it (practice-service, flag `firm.service_catalogue`), a client's
+`service-suggestions`, `job-templates/{id}/start` and `jobs/{id}/document-request` (work-service). Every call carries the
+member's token; the services decide and their 404 (flag off) and 409 codes come back unchanged.
+
+- `POST /service-catalogue/add` makes the chosen services in practice-service, then the job templates in work-service. The
+  first step's refusal is the answer. When only the second fails the answer is 200 with `templates.status` `failed` (send
+  the same request again; both services skip what exists) or `off` (404 of work-service). No price is ever set.
+- `POST /deadlines/generate` (flag `firm.deadline_generation`) passes work-service's result on. The names of the rules and
+  of the facts a condition asks come from tax-engine's calendar of the year (`calendarTitles.ts`); a name the pack does not
+  hold is null, and `partial` says when tax-engine did not answer. The client never gets a raw key as the only text.
+- `routes/firmRegistrations.ts` (flag `firm.registrations`): the kinds and the follow-up jobs. The registrations are the
+  record type `registrations` (owner work-service) of the generic record routes, filter `kind`, and part of a client export.
+
+The three flags are `client: true`: the client hides the entries while they are off, the service still decides per firm.
+Test: `test/firmCatalogue.test.ts`.
+
 ## Workflows page (AF52)
 
 `GET /api/firm/v1/workflows` (`routes/firmServices.ts`, `services/workflows.ts`, `services/recordKindsCache.ts`), for every

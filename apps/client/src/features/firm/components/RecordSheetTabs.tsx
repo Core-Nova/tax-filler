@@ -5,17 +5,18 @@ import { View } from 'react-native';
 import { LinkButton, Text } from '../../../components/ui';
 import { useI18n, useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { type FieldSpec, type Outcome, type Patch, RecordPanel } from '../../records';
+import { RecordPanel } from '../../records';
 import { HistoryList, LockBanner, StatusChip } from '../../records/components/PanelParts';
 import { useDirectory } from '../hooks/useDirectory';
 import { useFirm } from '../hooks/FirmProvider';
 import { useComments } from '../hooks/useJobReview';
 import { useCopy } from '../../../i18n/useCopy';
 import { REVIEW_MOVES } from '../model/jobReview';
+import { REGISTRATION_MOVES, panelFields } from '../model/registrations';
 import { commentRef, nextSteps } from '../model/recordSheet';
-import type { RecordAction, HistoryLine } from '@taxfiller/api-types';
 import { CommentsCard } from './JobReview';
 import { JobReviewSection } from './JobReviewSection';
+import { RegistrationSection } from './RegistrationSheet';
 import { InboxToolsSection } from './InboxToolsSection';
 import { TimerCard } from './TimerControl';
 import { LoadGate } from './FirmParts';
@@ -27,36 +28,25 @@ import { useRecord } from '../hooks/useRecord';
 import { useLoad } from '../../../api/query/useLoad';
 import { kindOf } from '../model/workflows';
 import { WorkflowKindHow } from './WorkflowKindHow';
+import type { SheetData } from '../model/sheetData';
 import { SHEET_TABS, type SheetTab } from '../model/recordSheet';
-
-export interface SheetData {
-  type: RecordType;
-  record: RecordEnvelope;
-  fields: FieldSpec[];
-  history: HistoryLine[];
-  onSave: (patch: Patch, version: number) => Promise<Outcome>;
-  onAction: (
-    action: RecordAction,
-    input: Record<string, string>,
-    version: number,
-  ) => Promise<Outcome>;
-  onReload: () => void;
-}
 
 /** Details: the record panel with its next steps and edit (history has its own tab), and what the full screen adds. */
 export function DetailsTab({ data }: { data: SheetData }) {
   const { lang } = useI18n();
   const { type, record, fields, onSave, onAction, onReload } = data;
+  const registration = type === 'registrations';
   return (
     <View style={{ gap: space.lg }}>
       <RecordPanel
         record={record}
-        fields={fields}
+        fields={registration ? panelFields(record, fields) : fields}
         onSave={onSave}
         onAction={onAction}
         onReload={onReload}
         language={lang}
         {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
+        {...(registration ? { hideActions: REGISTRATION_MOVES } : {})}
       />
       {type === 'jobs' || type === 'tasks' ? (
         <TimerCard target={type === 'jobs' ? { jobId: record.id } : { taskId: record.id }} />
@@ -69,6 +59,7 @@ export function DetailsTab({ data }: { data: SheetData }) {
           withComments={false}
         />
       ) : null}
+      {registration ? <RegistrationSection data={data} /> : null}
       {type === 'triage-items' ? <InboxToolsSection item={record} onReload={onReload} /> : null}
     </View>
   );

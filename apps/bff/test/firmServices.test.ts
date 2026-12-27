@@ -482,7 +482,7 @@ describe('the Workflows page (AF52)', () => {
       expect(kind.statuses.map((s: { key: string }) => s.key)).toEqual(keys);
     }
     expect(view.kinds.every((k: { origin: string }) => k.origin !== 'bff')).toBe(true);
-    expect(view.kinds).toHaveLength(37);
+    expect(view.kinds).toHaveLength(38);
     expect(view.automations).toEqual({
       access: 'shown',
       rules: [

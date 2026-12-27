@@ -29,6 +29,15 @@ export const HANDOFFS: Handoff[] = [
     event: 'proposal.signed',
   },
   {
+    from: 'registrations',
+    when: ['Вписването или удостоверението е факт', 'It is entered or issued'],
+    to: ['jobs'],
+    what: [
+      'Избираш коя работа следва и задачите се създават, всяка веднъж.',
+      'You choose the work that follows and its jobs are created, each once.',
+    ],
+  },
+  {
     from: 'job-templates',
     when: ['Дойде срокът за нов период', 'A new period is due'],
     to: ['jobs', 'requests'],
