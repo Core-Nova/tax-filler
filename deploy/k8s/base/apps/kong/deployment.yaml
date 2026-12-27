@@ -49,7 +49,10 @@ spec:
             - { name: KONG_TRUSTED_IPS, value: '10.42.0.0/16' }
             - { name: KONG_REAL_IP_HEADER, value: X-Forwarded-For }
             - { name: KONG_REAL_IP_RECURSIVE, value: 'on' }
-            - { name: KONG_PROXY_ACCESS_LOG, value: /dev/stdout }
+            # the path without the query (sign-in codes, tokens of mailed links); scripts/access-logs.test.mjs
+            - name: KONG_NGINX_HTTP_LOG_FORMAT
+              value: 'path_only ''$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time "$http_user_agent" $request_id'''
+            - { name: KONG_PROXY_ACCESS_LOG, value: /dev/stdout path_only }
             - { name: KONG_PROXY_ERROR_LOG, value: /dev/stderr }
             - { name: KONG_LOG_LEVEL, value: notice }
             - { name: KONG_VAULTS, value: env }

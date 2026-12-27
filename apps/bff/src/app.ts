@@ -58,6 +58,7 @@ import { registerJourneyRoutes } from './routes/journey.js';
 import { registerPublicPageRoutes } from './routes/publicPage.js';
 import { registerReturnPortalRoutes } from './routes/returnPortal.js';
 import { registerSignInRoutes } from './routes/signIn.js';
+import { loggedRequest } from './logging/requestLog.js';
 import { fastifyTrustProxy } from './trustProxy.js';
 import { BootstrapService } from './services/bootstrap.js';
 import { registerVersionRoute } from './routes/version.js';
@@ -81,6 +82,7 @@ function createFastify(deps: Deps): FastifyInstance {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
         remove: true,
       },
+      serializers: { req: loggedRequest },
       ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
     genReqId: (req) => {

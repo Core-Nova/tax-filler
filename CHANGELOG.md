@@ -43,6 +43,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The request logs of the BFF, the gateway and the web servers keep the path of an address and drop its query, which carried
+  sign-in codes, tokens of mailed links and names typed into a search (P04).
 - Providers ignore late results after unmount (C16c); offline-save and password-reset tests no longer flaky
   (C16b); identity's password-reset limit is raised for local end-to-end runs.
 - Scheduler intervals in identity (D20).

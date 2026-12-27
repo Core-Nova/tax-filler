@@ -288,7 +288,8 @@ frame-ancestors 'none'` (PDFs and images: `frame-ancestors` only), no-referrer, 
   exports over OTLP/HTTP; each request gets a server span (route template, never the raw URL) and each downstream
   attempt a client span whose id is the one sent in `traceparent`. Spans carry no query string, header, body, user id
   or error message ([docs/engineering/tracing.md](../../docs/engineering/tracing.md)); tests: `test/telemetry.test.ts`. Log request id, route, status, duration, and for a retry only service,
-  method, attempt and reason — never bodies, tokens or addresses.
+  method, attempt and reason — never bodies, tokens or addresses. The request log keeps the path and drops the query
+  (`src/logging/requestLog.ts`): it carries sign-in codes and what a person searched for.
 - Backward compatibility: old mobile app versions live for months. Additive
   changes only within a version; the BFF absorbs downstream changes.
 

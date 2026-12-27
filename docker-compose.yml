@@ -129,7 +129,9 @@ services:
       KONG_STATUS_LISTEN: 0.0.0.0:8100
       KONG_VAULTS: env
       KONG_UNTRUSTED_LUA_SANDBOX_REQUIRES: cjson.safe # the audience check in kong.yml (post-function)
-      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      # the path without the query (sign-in codes, tokens of mailed links), as in the cluster
+      KONG_NGINX_HTTP_LOG_FORMAT: 'path_only ''$$remote_addr [$$time_local] "$$request_method $$uri $$server_protocol" $$status $$body_bytes_sent $$request_time "$$http_user_agent" $$request_id'''
+      KONG_PROXY_ACCESS_LOG: /dev/stdout path_only
       KONG_PROXY_ERROR_LOG: /dev/stderr
       REDIS_PASSWORD: ${REDIS_PASSWORD:-dev-redis}
     ports:
