@@ -15,6 +15,7 @@ data class RequestData(
     val jobId: UUID? = null,
     val due: LocalDate? = null,
     val channels: List<String>? = null,
+    val templateId: UUID? = null,
     val reminders: Int? = null,
     val sentOn: LocalDate? = null,
     val autoReminders: Int? = null,

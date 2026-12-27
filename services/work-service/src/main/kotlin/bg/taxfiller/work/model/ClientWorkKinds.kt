@@ -30,6 +30,9 @@ object RequestKind : RecordKind {
     const val KIND_RETURN = "return"
     const val CASE_ID = "caseId"
 
+    /** Server-kept (TX04): the job template whose document list it is; one per job. */
+    const val TEMPLATE_ID = "templateId"
+
     /** The statuses in which items may still arrive and the client is reminded. */
     val OPEN = setOf(SENT, VIEWED, PARTIAL)
 
@@ -37,7 +40,7 @@ object RequestKind : RecordKind {
     override val table = RecordTables.REQUEST
     override val initialStatus = SENT
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(REMINDERS, SENT_ON, AUTO_REMINDERS, LAST_REMINDER_ON, KIND, CASE_ID)
+    override val readOnlyFields = setOf(REMINDERS, SENT_ON, AUTO_REMINDERS, LAST_REMINDER_ON, KIND, CASE_ID, TEMPLATE_ID)
 
     override val machine =
         StateMachine<TransitionContext>(

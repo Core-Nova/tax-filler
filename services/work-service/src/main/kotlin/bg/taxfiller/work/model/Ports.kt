@@ -71,6 +71,18 @@ fun interface FeatureFlags {
          */
         const val RECURRING_WORK = "firm.recurring_work"
 
+        /** Registrations and certificates as records (TX14); off, `/v1/registrations` and `/v1/registration-types` answer 404. */
+        const val REGISTRATIONS = "firm.registrations"
+
+        /** The jobs of recurring work made by a sweep, also for engagements without a job yet (TX04); off, only on request. */
+        const val RECURRING_SCHEDULE = "firm.recurring_schedule"
+
+        /**
+         * The ready-made services (TX04): job templates from the country's catalogue, `once` and `event` templates started for a
+         * client, and a job's document list sent in one step; off, their routes answer 404 and the two recurrences are 400.
+         */
+        const val SERVICE_CATALOGUE = "firm.service_catalogue"
+
         /**
          * The return's documents (AF58): one document request per firm client's return, synced from filing's required
          * list, the line states and their routes, and the reminders that follow them; off, requests work as before.

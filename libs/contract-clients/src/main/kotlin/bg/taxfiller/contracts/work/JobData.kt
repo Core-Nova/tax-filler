@@ -30,5 +30,6 @@ data class JobData(
     val billingHold: Boolean? = null,
     val coveredFor: UUID? = null,
     val caseId: UUID? = null,
+    val templateId: UUID? = null,
     val holds: List<String>? = null,
 )

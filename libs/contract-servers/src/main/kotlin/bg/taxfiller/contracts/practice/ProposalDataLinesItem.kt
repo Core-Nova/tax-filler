@@ -17,4 +17,9 @@ data class ProposalDataLinesItem(
     val previousFee: Money? = null,
     val engagementId: UUID? = null,
     val period: String? = null,
+    val feeUnit: String? = null,
+    val minimumFee: Money? = null,
+    val percent: String? = null,
+    val percentOf: String? = null,
+    val documentBands: List<DocumentBand>? = null,
 )

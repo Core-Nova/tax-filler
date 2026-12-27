@@ -384,7 +384,7 @@ writing, moving and generating `firm.manage`; history lines and `audit.decision.
 `service/RecurringJobGenerator.kt`, `repository/RecurringWorkStore.kt`, `controller/JobTemplateController.kt`,
 `config/RecurringWorkConfig.kt`.
 
-- **Template** (`JobTemplateData`): `name`, catalogue `serviceKey`, `recurrence` (monthly, quarterly, yearly), exactly one
+- **Template** (`JobTemplateData`): `name`, catalogue `serviceKey`, `recurrence` (monthly, quarterly, yearly; `once` and `event` below), exactly one
   due source (400 `required` / `conflict` on `dueRule`): `dueRule`, a `ruleKey` of the rule pack's `deadlines` section
   (the compliance calendar, AX11: `vat_return_monthly`, `declaration_1_monthly`, `declaration_6_monthly`,
   `annual_personal_return`, `financial_statements_publication`, ...), or `dueDaysAfterPeriod` for work no rule sets
@@ -406,10 +406,63 @@ writing, moving and generating `firm.manage`; history lines and `audit.decision.
   before (`recurring_job` ledger, primary key firm, template, engagement, period; kept when the job is deleted), counts
   as `existing`. Logs carry counts only; no event of its own (the new jobs' `work.job.planned.v1` and the rest follow as
   for any new job).
-- Not built: a scheduled run (tax-engine needs the caller's or a machine token, `deadlines:read`), jobs for engagements
-  no job names yet, using a template from `work.create_from_template`, a preparer per template.
+- Not built: using a template from `work.create_from_template`, a preparer per template.
 - Tests `RecurringWorkTest` (checks, access, moves, generation from `FakeDeadlineSource` years 2035-2037: the window, two
   engagements, an existing job, reruns, a deleted job, own days, paused, missing rule), `RecurringWorkFlagOffTest`.
+
+## Ready-made job templates (TX04, flag `firm.service_catalogue`)
+
+Data: [libs/service-catalogue](../../libs/service-catalogue/README.md), shared with practice-service. Off (default) the three routes are 404
+(`ServiceTemplateFlagGate`) and the recurrences `once` and `event` are 400 `not_available`; `firm.recurring_work` is needed too.
+
+- **Seed** (`POST /v1/job-templates/seed`, `firm.manage`, `JobTemplateSeeder`, `CatalogueTemplates`): checklist, standard tasks (ask for
+  documents, review, client approval), `requestItems` with `docType` and `kind`, `requestDaysBefore`, `preparedBy`, `review`,
+  `clientApproves` (the last three are information for the team; the job machine decides who may approve). The packs of this and the next year
+  are read with the caller's token: a rule none of them holds becomes `pendingDueRule` (server field) beside `dueDaysAfterPeriod`,
+  and the answer's `ruleFallbacks` names it. Generation uses the pending rule as soon as a pack holds it; an edit of the due source drops it.
+- **`once` and `event`** templates make nothing by themselves and take no `leadDays`. `POST /v1/job-templates/{id}/start` (`job.write`,
+  `Idempotency-Key`, `JobStarter`) makes the job for a client and entity on a date: due on the first date of the rule whose period holds
+  that day, else the template's days after it (`dueSource` `rule`, `days`, `none`). The caller's right on the client is checked by the record rules.
+- **Document list in one step** (`POST /v1/jobs/{id}/document-request`, or `sendRequest` when starting; `JobRequestSender`): one portal
+  request with the template's items, once per job (409 `already_requested`; `no_request_list` without one). `templateId` on jobs and
+  requests is set by the server. Generation never contacts a client: only a member sends the list.
+- Tests: `JobTemplateSeedTest`, `ServiceTemplateFlagOffTest`.
+
+## Scheduled recurring work (TX04, flag `firm.recurring_schedule`)
+
+Off by default; needs `firm.recurring_work` too, both read per firm. `RecurringSchedule.sweep()` (`event/RecurringScheduler`, every six hours,
+`taxfiller.work.recurring.interval-ms`, one switch with the other sweeps: `sweep-enabled`) runs the generation above for every firm with an
+active template, as the system, with work-service's own token (`deadlines:read`) and each year's calendar read once per pass. Row policy
+`job_template_sweep` (V28, `app.recurring_sweep`) shows the sweep the firms only. The ledger `recurring_job` keeps a period from being made twice by a
+second pass, replica or request; a firm whose generation fails (tax-engine away) is logged by code and tried at the next pass.
+
+- **Engagements without a job.** `client_engagement` (V28, forced RLS; ids, service key, dates) is filled from
+  `practice.engagement.created.v1` and `.ended.v1` (durables `work-practice-engagement-created`, `-ended`; any order, redelivery harmless),
+  whatever the flags say. With the flag on, generation (the request too) uses it beside the engagements the jobs name, and its dates
+  count: nothing due before the start, after the end only periods that were over by then, one period only for `singlePeriod` (AF59).
+- Events from before TX04 carry no `clientId` and are left out: such an engagement is known by its first job, as before.
+- Nothing is sent to a client by the sweep. Tests: `RecurringScheduleTest`, `KnownEngagementTest`, `RecurringJobGeneratorTest`.
+
+## Registrations and certificates (TX14, flag `firm.registrations`)
+
+Off by default (`/v1/registrations` and `/v1/registration-types` answer 404, `RegistrationFlagGate`). Record type `registration` (V29, forced
+RLS, always of a client group); reading `job.read`, writing `job.write`, `file` and `answer` `job.file`. Tax-law skill:
+`skills/tax-law/bg/registrations-and-local-taxes`.
+
+- **The kinds are data**: `registrations/<CC>.yaml` of [libs/service-catalogue](../../libs/service-catalogue/README.md), served by
+  `GET /v1/registration-types`: form, authority, documents with their types, what the event date means, term, state fee (paper,
+  electronic), days the authority takes, follow-ups. `RegistrationRules` knows no term or amount. Gaps in the sources are left out.
+- **Machine** (`RegistrationKind`): preparing → waiting_client → signed → filed (`incomingNumber` required) → entered; filed → instructions
+  (`instructionsDue` required) → filed again (`answer`); refused, withdrawn → preparing (dates and numbers cleared). Dates default to
+  today in Sofia and are never in the future. One with an incoming number is not deleted (`filed`).
+- **Dates** (`RegistrationDeadlineSync`): `due` = event date plus the kind's term, and the officer's date, are records of the deadline register
+  (`registrationId`, period the event date, `2027-03-10/2` for a second event of the day; `letter_response` for instructions). Filing or
+  answering makes them `met`; a new event date, a refusal, a withdrawal or a delete removes the open one. A company without an
+  entity yet has the date on the registration only.
+- **After the entry** (`POST /v1/registrations/{id}/follow-ups`, `RegistrationFollowUps`): a job per chosen follow-up, once, due by its own term from
+  `enteredOn` when a law sets one; `followUps` says which job is whose.
+- Not built: sending the documents of a registration to the client as a request, a reminder of its own, the register's case watch,
+  local taxes. Tests: `RegistrationTest`, `RegistrationFlagOffTest`, `RegistrationCatalogueTest` (lib).
 
 ## Record kinds (AF52)
 

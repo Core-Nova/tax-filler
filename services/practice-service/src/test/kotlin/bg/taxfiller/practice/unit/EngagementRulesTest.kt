@@ -14,6 +14,7 @@ import bg.taxfiller.practice.service.EngagementEffects
 import bg.taxfiller.practice.service.EngagementEvents
 import bg.taxfiller.practice.service.EngagementPeriods
 import bg.taxfiller.practice.service.EngagementRules
+import bg.taxfiller.practice.service.FeeTermsRules
 import bg.taxfiller.practice.service.ServiceCatalogue
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -44,7 +45,7 @@ class EngagementRulesTest {
             catalogue,
             EngagementEffects(EngagementEvents(EngagementPeriods(catalogue), events), activation),
             clock,
-            currencies,
+            FeeTermsRules({ _, _, _ -> true }, currencies),
         )
     private val caller = member("11111111-1111-1111-1111-111111111111", "accountant")
     private val client = world.client("prospect")

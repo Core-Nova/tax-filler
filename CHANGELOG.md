@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows
 - Tax-return work: Appendix 1, 3, 5 and 10 rows of the 2025 edition, forms 2005 and 2006 prefilled from the
   person's own data, other income (чл. 35), property and securities sales (чл. 33), spouse and repaired-home
   data (DX01-DX21).
+- Ready-made services for a firm: 60 services as data, job templates and suggestions from them, wider fee units, recurring
+  jobs made on a schedule (TX04), and registrations and certificates as records with their deadlines (TX14).
 - Data export across services and an account and privacy screen (M13, M14).
 
 ### Changed

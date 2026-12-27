@@ -83,6 +83,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{id}/service-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services a client could need, with the reason
+         * @description TX04, flag `firm.service_catalogue` (off: 404). From the facts of the client group's entities (kind, VAT, employees, dormant) and the catalogue's rules, without the services an entity is engaged for already. Nothing is made: a person decides. `missingFacts` says what nobody entered.
+         */
+        get: operations["getServiceSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/bulk": {
         parameters: {
             query?: never;
@@ -524,6 +544,66 @@ export interface paths {
         put?: never;
         /** Create a catalogue service */
         post: operations["createService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/services/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add ready-made services to the firm's catalogue
+         * @description TX04, flag `firm.service_catalogue` (off: 404). Makes one ordinary service record for each chosen key of `GET /v1/service-catalogue`, without a fee (the firm sets its own); `once` and `event` services get the recurrence `none`. A key the firm has already is left alone and reported in `skipped`; an unknown key is 400 `not_found` on `keys[i]` and nothing is made.
+         */
+        post: operations["seedServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready-made services of the firm's country
+         * @description TX04, flag `firm.service_catalogue` (off: 404). The services accounting firms sell, by group, with `firmService` for the ones the firm has already. No prices: a fee is the firm's own decision.
+         */
+        get: operations["getServiceCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-catalogue/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One ready-made service with its steps, documents and dates
+         * @description TX04, flag `firm.service_catalogue` (off: 404).
+         */
+        get: operations["getCatalogueService"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2250,6 +2330,8 @@ export interface components {
              * @example 2025-12-31
              */
             sizeClassAsOf?: string | null;
+            /** @description TX04: how many people it employs, entered by a person; absent or null: not known. Read by the service suggestions */
+            employees?: number | null;
         };
         Entity: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["EntityData"];
@@ -2497,6 +2579,140 @@ export interface components {
                 [key: string]: number;
             };
         };
+        DocumentBand: {
+            /** @description The most documents of this band; left out in the last one for no limit */
+            upTo?: number;
+            fee: components["schemas"]["Money"];
+        };
+        /** @description A text in Bulgarian and English */
+        LocalisedText: {
+            bg: string;
+            en: string;
+        };
+        /** @description The firm's own service with this key */
+        FirmServiceRef: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "live" | "retired";
+        };
+        CatalogueGroup: {
+            /** @example vat */
+            key: string;
+            name: components["schemas"]["LocalisedText"];
+            /** @description Services of the group in this answer */
+            count: number;
+        };
+        CatalogueService: {
+            /** @example vat_monthly */
+            key: string;
+            name: components["schemas"]["LocalisedText"];
+            /** @example vat */
+            group: string;
+            description: components["schemas"]["LocalisedText"];
+            buyers: ("person" | "sole_trader" | "company" | "association")[];
+            /**
+             * @description `once` and `event` work is started for a client on a date
+             * @enum {string}
+             */
+            recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
+            stepCount: number;
+            documentCount: number;
+            /** @description True while no practising accountant has confirmed the steps */
+            verify: boolean;
+            firmService?: components["schemas"]["FirmServiceRef"];
+        };
+        ServiceCatalogue: {
+            /** @example BG */
+            country: string;
+            /** @description Version of the country's catalogue file */
+            version: number;
+            verify: boolean;
+            groups: components["schemas"]["CatalogueGroup"][];
+            items: components["schemas"]["CatalogueService"][];
+        };
+        CatalogueDocument: {
+            /**
+             * @description Document type of the document catalogue
+             * @example bank_statement
+             */
+            type: string;
+            name: components["schemas"]["LocalisedText"];
+            /**
+             * @description The firm-file kind such a file is kept as
+             * @enum {string}
+             */
+            kind: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+        };
+        CatalogueServiceDetail: {
+            service: components["schemas"]["CatalogueService"];
+            steps: components["schemas"]["LocalisedText"][];
+            /** @description What the client is asked for */
+            documents: components["schemas"]["CatalogueDocument"][];
+            /** @description Rule keys of tax-engine's calendar that concern the service; not every one is in a pack yet */
+            deadlines: string[];
+            /** @description The rule its job is due on; absent when the date is the firm's own */
+            dueRule?: string;
+            /** @description Days after the period (or the start or event) used while the calendar does not know `dueRule`: a planning date, not a statutory one */
+            dueDays: number;
+            /** @description How many days before its due date a recurring job is made */
+            leadDays?: number;
+            /** @enum {string} */
+            preparedBy: "assistant" | "accountant" | "partner" | "reception";
+            /** @enum {string} */
+            review: "none" | "second_person" | "accountant" | "partner";
+            clientApproves: boolean;
+            /** @description Product records the service uses */
+            records: string[];
+            verifyNote?: components["schemas"]["LocalisedText"];
+        };
+        ServiceSeedRequest: {
+            /**
+             * @example [
+             *       "vat_monthly",
+             *       "payroll"
+             *     ]
+             */
+            keys: string[];
+            /**
+             * @description Language of the names and descriptions
+             * @default bg
+             * @enum {string}
+             */
+            language: "bg" | "en";
+        };
+        ServiceSeedResult: {
+            created: {
+                /** Format: uuid */
+                id: string;
+                key: string;
+            }[];
+            /** @description Keys the firm had already, live or retired */
+            skipped: string[];
+        };
+        ServiceSuggestion: {
+            serviceKey: string;
+            name: components["schemas"]["LocalisedText"];
+            group: string;
+            /** @enum {string} */
+            recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
+            /** Format: uuid */
+            entityId: string;
+            reason: components["schemas"]["LocalisedText"];
+            firmService?: components["schemas"]["FirmServiceRef"];
+        };
+        ServiceSuggestions: {
+            /** Format: uuid */
+            clientId: string;
+            items: components["schemas"]["ServiceSuggestion"][];
+            /** @description Facts nobody entered that could add suggestions */
+            missingFacts: {
+                /** Format: uuid */
+                entityId: string;
+                /** @enum {string} */
+                fact: "vatRegistered" | "employees";
+            }[];
+        };
         /** @description Entity x service x period x fee */
         EngagementData: {
             /** Format: uuid */
@@ -2508,8 +2724,22 @@ export interface components {
             /** Format: date */
             to?: string | null;
             fee: components["schemas"]["Money"];
-            /** @enum {string} */
-            feeUnit?: "per_period" | "one_off" | "per_hour";
+            /**
+             * @description What `fee` is the price of: the last four (TX04) need the flag `firm.service_catalogue` (off: 400 `not_available`). `fee` stays required: the price of one employee or return, the agreed band, or the fixed part of a percentage (0.00 when there is none)
+             * @enum {string}
+             */
+            feeUnit?: "per_period" | "one_off" | "per_hour" | "per_document_band" | "per_employee" | "per_return" | "percentage";
+            /** @description TX04: the least that is charged; only with `per_hour`, `per_employee`, `per_return`, `per_document_band` and `percentage` */
+            minimumFee?: components["schemas"]["Money"];
+            /**
+             * @description TX04: above 0 and at most 100; required with `percentage`, refused with any other unit
+             * @example 2.50
+             */
+            percent?: string;
+            /** @description TX04: what the percentage is of, in words; only with `percentage` */
+            percentOf?: string;
+            /** @description TX04: the fee by number of documents in a period; required with `per_document_band`, refused with any other unit. `upTo` rises; only the last band may leave it out (no limit) */
+            documentBands?: components["schemas"]["DocumentBand"][];
             /** @description AF59: the period the work is for (`2026`, `2026-Q1`, `2026-03`), from the proposal line; absent: the period of `from` */
             period?: string | null;
             /**
@@ -2564,6 +2794,22 @@ export interface components {
                 engagementId?: string;
                 /** @description AF59: the period the work is for (a tax year for a personal return), when not the period of `from`; the engagement keeps it */
                 period?: string;
+                /**
+                 * @description TX04: absent, the engagement's unit follows the recurrence of the service. What `fee` is the price of: the last four (TX04) need the flag `firm.service_catalogue` (off: 400 `not_available`). `fee` stays required: the price of one employee or return, the agreed band, or the fixed part of a percentage (0.00 when there is none)
+                 * @enum {string}
+                 */
+                feeUnit?: "per_period" | "one_off" | "per_hour" | "per_document_band" | "per_employee" | "per_return" | "percentage";
+                /** @description TX04: the least that is charged; only with `per_hour`, `per_employee`, `per_return`, `per_document_band` and `percentage` */
+                minimumFee?: components["schemas"]["Money"];
+                /**
+                 * @description TX04: above 0 and at most 100; required with `percentage`, refused with any other unit
+                 * @example 2.50
+                 */
+                percent?: string;
+                /** @description TX04: what the percentage is of, in words; only with `percentage` */
+                percentOf?: string;
+                /** @description TX04: the fee by number of documents in a period; required with `per_document_band`, refused with any other unit. `upTo` rises; only the last band may leave it out (no limit) */
+                documentBands?: components["schemas"]["DocumentBand"][];
             }[];
             readonly total?: components["schemas"]["Money"] | null;
             /** Format: date-time */
@@ -3174,6 +3420,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getServiceSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSuggestions"];
                 };
             };
             401: components["responses"]["Problem"];
@@ -4258,6 +4530,92 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    seedServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceSeedRequest"];
+            };
+        };
+        responses: {
+            /** @description What was made and what was skipped */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSeedResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getServiceCatalogue: {
+        parameters: {
+            query?: {
+                /** @description Only this group (400 `not_found` for an unknown one) */
+                group?: string;
+                /** @description Text in the key, the names or the descriptions, in either language */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCatalogue"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getCatalogueService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Service key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueServiceDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

@@ -109,7 +109,7 @@ abstract class PracticeTestBase {
     protected fun accountant(firm: String) = member(firm, "accountant")
 
     protected fun read(response: MockHttpServletResponse): Answer {
-        val text = response.contentAsString
+        val text = response.getContentAsString(Charsets.UTF_8)
         return Answer(response.status, if (text.isBlank()) null else json.readTree(text), response.getHeader("ETag"))
     }
 

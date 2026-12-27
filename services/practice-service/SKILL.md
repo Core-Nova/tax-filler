@@ -124,6 +124,21 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   contacts; client groups are never deleted). The label is `data.name` only: contact details, register numbers and notes
   never go out. Test: `SearchFeedTest`.
 - **CRM (AF39).** Flag `firm.crm` (default off, targeting key the firm): off, `/v1/leads` and `/v1/related-people` are 404 (`CrmFlagGate`) and pinned facts have no limit. `referralSource` (client, partner, accountant, web, event, advertising, other) and `referralNote` sit on client groups and leads. No new events: lead moves are history lines (field names only); winning a lead emits only the client's search document. Names, e-mails, notes and fact texts never leave the record. Tests: `CrmTest`, `CrmFlagOffTest`.
+- **Ready-made services (TX04).** Flag `firm.service_catalogue` (default off; off, these routes are 404, `ServiceCatalogueFlagGate`,
+  and the wider fee units 400 `not_available`). The data is [libs/service-catalogue](../../libs/service-catalogue/README.md), one file per
+  country (`taxfiller.practice.country`), shared with work-service. `GET /v1/service-catalogue` (`group`, `q`; `firmService` says what
+  the firm has), `GET /v1/service-catalogue/{key}` (steps, documents, deadline rules, roles), `POST /v1/services/seed` (`firm.manage`;
+  existing keys in `skipped`, an unknown key 400 and nothing made; no fee: the firm sets it; `once` and `event` services are
+  `recurrence: none` here). `GET /v1/clients/{id}/service-suggestions` applies the catalogue's `suggest` rules to the entities' kind,
+  `vatRegistered`, `employees` (new optional field) and dormant status, without what an active engagement covers, and lists
+  `missingFacts`; it changes nothing. Code: `ServiceCatalogueLibrary`, `ServiceSuggestionService`, `SuggestionRules`.
+- **Fee units (TX04).** Beside `per_period`, `one_off`, `per_hour`: `per_document_band` (`documentBands`, rising `upTo`, the last may be
+  open), `per_employee`, `per_return`, `percentage` (`percent` above 0 to 100, `percentOf` in words), with an optional `minimumFee`
+  where the sum depends on a quantity. `fee` stays required and is what billing-service bills per unit (the price of one, the agreed band,
+  the fixed part of a percentage). A proposal line takes the same fields and its engagement keeps them (`FeeTerms.copy`); lines
+  whose sum depends on a quantity give the proposal no `total`; the terms are part of `contentHash` only when there are any, so
+  older hashes stay; a renewal and a fee change move bands and minimum like the fee, never the percentage. Checks: `FeeTermsRules`.
+  Tests: `ServiceCatalogueSeedTest`, `FeeTermsRulesTest`, `SuggestionRulesTest`, `CrmFlagOffTest`.
 - **Flag** `firm.practice` (default off, targeting key = firm id): off, every `/v1` route is 404 (`PracticeFlagGate`,
   before the access check; the sign callback checks it after finding the firm, so an unsigned callback is 401 even
   when off). Until the service can fetch admin-service's snapshot (it needs a service token), an

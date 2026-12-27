@@ -17,4 +17,5 @@ data class EntityData(
     val yearEnd: String? = null,
     val sizeClass: String? = null,
     val sizeClassAsOf: LocalDate? = null,
+    val employees: Int? = null,
 )

@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** What an engagement event names: the engagement, its entity and service, and the period code it starts or ends in. */
@@ -27,6 +28,15 @@ data class EngagementFacts(
     val entityId: UUID,
     val serviceKey: String,
     val period: String,
+    val scope: EngagementScope? = null,
+)
+
+/** Whose an engagement is and when (TX04): the client group, its start and, once ended, its end, and whether it is for its period only. */
+data class EngagementScope(
+    val clientId: UUID,
+    val startsOn: LocalDate?,
+    val endsOn: LocalDate?,
+    val singlePeriod: Boolean,
 )
 
 /**
@@ -324,8 +334,22 @@ class OutboxPracticeEventRecorder(
         facts: EngagementFacts,
     ) {
         val id = UUID.randomUUID()
+        val scope = facts.scope
         val payload =
-            EngagementChanged(id, clock.instant(), firmId, actorId, facts.engagementId, facts.entityId, facts.serviceKey, facts.period)
+            EngagementChanged(
+                id,
+                clock.instant(),
+                firmId,
+                actorId,
+                facts.engagementId,
+                facts.entityId,
+                facts.serviceKey,
+                facts.period,
+                scope?.clientId,
+                scope?.startsOn,
+                scope?.endsOn,
+                scope?.singlePeriod == true,
+            )
         add(id, subject, payload)
     }
 

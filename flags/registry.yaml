@@ -203,6 +203,39 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (TX04): the ready-made services of the country (libs/service-catalogue). On for a firm: practice-service
+  # offers /v1/service-catalogue, /v1/services/seed, /v1/clients/{id}/service-suggestions and the wider fee units;
+  # work-service offers /v1/job-templates/seed, once and event job templates, starting a job from a template and sending
+  # its document request in one step. Off, those routes answer 404 and the new units and recurrences 400.
+  # Targeting key is the firm (token `ws`).
+  firm.service_catalogue:
+    description: ready-made services, job templates and suggestions for a firm (practice-service, work-service)
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (TX04): the daily sweep of work-service that makes the jobs of the active job templates of a firm, also
+  # for engagements without a job yet. Off, jobs of templates are made only when a member asks. Targeting key is the firm.
+  firm.recurring_schedule:
+    description: the recurring jobs of a firm made by a scheduled sweep of work-service, also for engagements without a job yet
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
+  # Firm workspace (TX14): registrations and certificates as records of work-service (/v1/registrations and
+  # /v1/registration-types). Off, those routes answer 404. Targeting key is the firm (token `ws`).
+  firm.registrations:
+    description: registrations and certificates of clients in work-service
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AF33): "who may file for an entity" (/v1/entities/{id}/filing-authority) and the daily expiry
   # sweep of powers of attorney and KEP certificates in practice-service (30 days, 7 days, expired: notice to the
   # entity's lead and the holder). Off, the view answers 404 and the sweep skips the firm; the register itself stays

@@ -16,6 +16,8 @@ data class PracticeProperties(
     val outbox: Outbox = Outbox(),
     val flags: Flags = Flags(),
     val esign: Esign = Esign(),
+    /** TX04: the country whose ready-made services the firm product offers (libs/service-catalogue). */
+    val country: String = "BG",
     /** First year of each currency of the firm's fees, from the country's packs' `pack.yaml` (CY06): `{1999: BGN, 2026: EUR}`. */
     val currencySince: Map<Int, String> = emptyMap(),
     /** AF56: this service's own OAuth client in identity-service, for the machine token of the sign-up read. */

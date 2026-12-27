@@ -1,0 +1,3269 @@
+# The services Bulgarian accounting firms sell, as data (TX04): what a firm may add to its own catalogue and turn into job
+# templates. Source: skills/tax-law/bg/service-catalogue/SKILL.md (a test compares the keys, documents and deadline rules
+# with it). Read by practice-service (the catalogue, seeding, suggestions) and work-service (job templates).
+#
+# `version` rises with every change of content; keys are never renamed. No prices: a fee is the firm's own decision.
+#   recurrence   monthly, quarterly, yearly: jobs come back; once, event: a job is started for a client on a date
+#   documents    document types to ask from the client; the firm makes the others itself
+#   deadlines    rule keys of the tax-engine pack's calendar that concern the service; not every key is in a pack yet
+#   dueRule      the one of them the job is due on (left out: the firm's own date)
+#   dueDays      days after the period ends (or after the start or event) used while no pack holds `dueRule`: a planning date
+#                of the firm, never a statutory one
+#   leadDays     how long before its due date a recurring job is made
+#   verify       true everywhere: steps, roles and dates are proposals until a practising accountant has read them
+#   suggest      the facts of an entity under which practice-service proposes the service, with the reason shown
+country: BG
+version: 1
+verify: true
+groups:
+  - { key: personal, name: { bg: 'Лични декларации и данъци', en: 'Personal returns and tax' } }
+  - { key: bookkeeping, name: { bg: 'Счетоводство', en: 'Bookkeeping' } }
+  - { key: vat, name: { bg: 'ДДС, търговия в ЕС и митници', en: 'VAT, EU trade and customs' } }
+  - { key: payroll, name: { bg: 'Заплати и персонал', en: 'Payroll and personnel' } }
+  - {
+      key: year_end,
+      name: { bg: 'Годишно приключване и корпоративен данък', en: 'Year end and corporate tax' },
+    }
+  - {
+      key: registrations,
+      name: { bg: 'Регистрации и удостоверения', en: 'Registrations and certificates' },
+    }
+  - {
+      key: authorities,
+      name: { bg: 'Писма, проверки и спорове', en: 'Letters, checks and disputes' },
+    }
+  - {
+      key: advice,
+      name: { bg: 'Консултации, съответствие и архив', en: 'Advice, compliance and archive' },
+    }
+# The tasks a job template gets beside its checklist: which step they stand for and how many days before the due date.
+tasks:
+  documents:
+    {
+      name: { bg: 'Поискайте документите от клиента', en: 'Ask the client for the documents' },
+      daysBefore: { monthly: 10, quarterly: 20, yearly: 60, once: 5, event: 5 },
+    }
+  review:
+    {
+      name: { bg: 'Преглед от втори човек', en: 'Review by a second person' },
+      daysBefore: { monthly: 3, quarterly: 5, yearly: 10, once: 2, event: 2 },
+    }
+  partner:
+    {
+      name: { bg: 'Преглед от съдружник', en: 'Review by a partner' },
+      daysBefore: { monthly: 3, quarterly: 5, yearly: 10, once: 2, event: 2 },
+    }
+  client:
+    {
+      name: { bg: 'Одобрение от клиента', en: 'Approval by the client' },
+      daysBefore: { monthly: 2, quarterly: 3, yearly: 5, once: 1, event: 1 },
+    }
+documents:
+  a1_certificate: { bg: 'Удостоверение А1', en: 'A1 certificate', kind: payroll }
+  acceptance_protocol:
+    { bg: 'Приемо-предавателен протокол', en: 'Acceptance protocol', kind: contracts }
+  accounting_engagement_contract:
+    {
+      bg: 'Договор за счетоводно обслужване',
+      en: 'Accounting engagement contract',
+      kind: contracts,
+    }
+  activity_licence:
+    {
+      bg: 'Лиценз, разрешение, удостоверение за категоризация',
+      en: 'Licence or permit for the activity',
+      kind: other,
+    }
+  alternative_sale_document:
+    {
+      bg: 'Документ за продажба от е-магазин по чл. 52о Н-18',
+      en: 'Online shop sale document (Ordinance N-18, art. 52o)',
+      kind: sales_invoices,
+    }
+  articles_of_association:
+    { bg: 'Дружествен договор, учредителен акт', en: 'Articles of association', kind: contracts }
+  asset_commissioning_protocol:
+    { bg: 'Протокол за въвеждане в експлоатация', en: 'Asset commissioning protocol', kind: other }
+  asset_disposal_protocol: { bg: 'Протокол за брак', en: 'Asset scrapping protocol', kind: other }
+  bailiff_garnishment: { bg: 'Запорно съобщение', en: 'Garnishment notice', kind: payroll }
+  balance_confirmation: { bg: 'Потвърждение на салда', en: 'Balance confirmation', kind: other }
+  bank_account_certificate:
+    { bg: 'Удостоверение за банкова сметка', en: 'Bank account certificate', kind: bank_statements }
+  bank_statement: { bg: 'Извлечение по сметка', en: 'Bank statement', kind: bank_statements }
+  beneficial_owner_declaration:
+    { bg: 'Декларация за действителен собственик', en: 'Beneficial owner declaration', kind: other }
+  broker_dividend_report:
+    { bg: 'Отчет за дивиденти от брокера', en: "Broker's dividend report", kind: other }
+  broker_statement: { bg: 'Годишен отчет на брокера', en: "Broker's yearly statement", kind: other }
+  bulstat_card:
+    { bg: 'Карта за идентификация БУЛСТАТ', en: 'BULSTAT identification card', kind: other }
+  business_trip_order: { bg: 'Заповед за командировка', en: 'Business trip order', kind: payroll }
+  cash_book: { bg: 'Касова книга', en: 'Cash book', kind: other }
+  cash_register_daily_report:
+    {
+      bg: 'Дневен финансов отчет (Z отчет)',
+      en: 'Daily cash register report (Z report)',
+      kind: sales_invoices,
+    }
+  cash_register_period_report:
+    {
+      bg: 'Отчет на фискалната памет за период',
+      en: 'Cash register report for a period',
+      kind: sales_invoices,
+    }
+  child_birth_certificate:
+    { bg: 'Удостоверение за раждане', en: 'Birth certificate', kind: payroll }
+  children_relief_declaration:
+    {
+      bg: 'Декларации по образци 2005 и 2006',
+      en: "Children's relief declarations (forms 2005 and 2006)",
+      kind: payroll,
+    }
+  civil_contract: { bg: 'Граждански договор', en: 'Civil contract', kind: contracts }
+  cmr:
+    {
+      bg: 'Международна товарителница (ЧМР/CMR)',
+      en: 'International consignment note (CMR)',
+      kind: other,
+    }
+  cod_transfer_report:
+    {
+      bg: 'Отчет за наложен платеж (ППП)',
+      en: 'Cash-on-delivery transfer report',
+      kind: bank_statements,
+    }
+  company_status_certificate:
+    {
+      bg: 'Удостоверение за актуално състояние, актуално състояние от регистъра',
+      en: 'Certificate of current company status',
+      kind: other,
+    }
+  contract: { bg: 'Договор', en: 'Contract', kind: contracts }
+  contractor_insurance_declaration:
+    {
+      bg: 'Декларация на изпълнителя за осигуряване',
+      en: "Contractor's insurance declaration",
+      kind: payroll,
+    }
+  contribution_payment_order:
+    {
+      bg: 'Платежно нареждане за осигуровки или данък',
+      en: 'Payment order for contributions or tax',
+      kind: bank_statements,
+    }
+  corporate_advance_declaration:
+    {
+      bg: 'Декларация за авансови вноски по чл. 87а ЗКПО',
+      en: 'Corporate tax advances declaration (art. 87a)',
+      kind: filings,
+    }
+  corporate_tax_return:
+    {
+      bg: 'Годишна данъчна декларация по чл. 92 ЗКПО',
+      en: 'Annual corporate tax return (art. 92)',
+      kind: filings,
+    }
+  credit_note: { bg: 'Кредитно известие', en: 'Credit note', kind: sales_invoices }
+  crypto_exchange_statement:
+    { bg: 'Отчет от крипто борса', en: 'Crypto exchange statement', kind: other }
+  customs_export_declaration:
+    { bg: 'Митническа декларация за износ', en: 'Export customs declaration', kind: sales_invoices }
+  customs_import_declaration:
+    {
+      bg: 'Митническа декларация за внос',
+      en: 'Import customs declaration',
+      kind: purchase_invoices,
+    }
+  customs_payment_document:
+    {
+      bg: 'Документ за платени мита и ДДС при внос',
+      en: 'Proof of duty and import VAT paid',
+      kind: bank_statements,
+    }
+  data_processing_agreement:
+    {
+      bg: 'Споразумение за обработване на лични данни',
+      en: 'Data processing agreement',
+      kind: contracts,
+    }
+  debit_note: { bg: 'Дебитно известие', en: 'Debit note', kind: sales_invoices }
+  declaration_receipt_protocol:
+    {
+      bg: 'Протокол за приета декларация',
+      en: 'Receipt protocol of a filed declaration',
+      kind: filings,
+    }
+  delivery_note: { bg: 'Стокова разписка', en: 'Delivery note', kind: other }
+  depreciation_schedule: { bg: 'Амортизационен план', en: 'Depreciation schedule', kind: other }
+  donation: { bg: 'Документ за дарение', en: 'Proof of donation', kind: other }
+  employment_amendment:
+    {
+      bg: 'Допълнително споразумение към трудов договор',
+      en: 'Additional agreement to an employment contract',
+      kind: payroll,
+    }
+  employment_contract: { bg: 'Трудов договор', en: 'Employment contract', kind: payroll }
+  employment_record_protocol:
+    {
+      bg: 'Протокол за единен електронен трудов запис (ЕЕТЗ)',
+      en: 'Employment register entry protocol',
+      kind: payroll,
+    }
+  eori_certificate:
+    { bg: 'Потвърждение за EORI номер', en: 'EORI number confirmation', kind: other }
+  eu_grant_contract: { bg: 'Договор за безвъзмездна помощ', en: 'Grant contract', kind: contracts }
+  expense_report: { bg: 'Авансов отчет', en: 'Expense report', kind: other }
+  farm_subsidy_notice: { bg: 'Уведомление за субсидия', en: 'Farm subsidy notice', kind: other }
+  farmer_registration_card:
+    {
+      bg: 'Регистрационна карта на земеделски стопанин',
+      en: "Farmer's registration card",
+      kind: other,
+    }
+  financial_statements:
+    { bg: 'Годишен финансов отчет', en: 'Annual financial statements', kind: filings }
+  fiscal_receipt: { bg: 'Фискален бон', en: 'Fiscal receipt', kind: purchase_invoices }
+  foreign_accounts_summary:
+    {
+      bg: 'Справка за притежавани акции и дялове в чужбина',
+      en: 'Summary of shares and holdings abroad',
+      kind: other,
+    }
+  foreign_invoice:
+    {
+      bg: 'Фактура от чужд доставчик',
+      en: 'Invoice from a foreign supplier',
+      kind: purchase_invoices,
+    }
+  foreign_pension_statement:
+    { bg: 'Удостоверение за чужда пенсия', en: 'Foreign pension statement', kind: other }
+  foreign_residence_certificate:
+    {
+      bg: 'Удостоверение за местно лице на друга държава',
+      en: 'Foreign tax residence certificate',
+      kind: other,
+    }
+  foreign_tax_assessment:
+    { bg: 'Чужд данъчен акт за годината', en: 'Foreign tax assessment for the year', kind: other }
+  foreign_tax_proof:
+    { bg: 'Документ за платен данък в чужбина', en: 'Proof of tax paid abroad', kind: other }
+  foreign_wage_certificate:
+    {
+      bg: 'Годишно удостоверение от чужд работодател',
+      en: 'Yearly certificate from a foreign employer',
+      kind: other,
+    }
+  foreign_worker_permit:
+    {
+      bg: 'Разрешение за работа, единно разрешение, синя карта',
+      en: 'Work permit, single permit or blue card',
+      kind: payroll,
+    }
+  fund_statement: { bg: 'Извлечение за дялове във фонд', en: 'Fund statement', kind: other }
+  health_insurance_status:
+    {
+      bg: 'Справка за здравноосигурителен статус',
+      en: 'Health insurance status report',
+      kind: other,
+    }
+  ics_receipt_confirmation:
+    {
+      bg: 'Писмено потвърждение за получаване на стоки в ЕС',
+      en: 'Written confirmation of goods received in the EU',
+      kind: sales_invoices,
+    }
+  income_register:
+    {
+      bg: 'Книга за приходите на свободна професия',
+      en: "Freelancer's income register",
+      kind: other,
+    }
+  insurable_income_statement:
+    {
+      bg: 'Справка за осигурителния стаж и доход',
+      en: 'Insurance record and income report',
+      kind: other,
+    }
+  insurance_policy:
+    { bg: 'Застрахователна полица на имущество', en: 'Property insurance policy', kind: contracts }
+  internal_labour_rules:
+    {
+      bg: 'Правилник за вътрешния трудов ред, правила за работната заплата',
+      en: 'Internal labour rules and pay rules',
+      kind: payroll,
+    }
+  inventory_list: { bg: 'Инвентаризационен опис', en: 'Stocktaking list', kind: other }
+  invoice: { bg: 'Фактура', en: 'Invoice', kind: purchase_invoices }
+  job_description: { bg: 'Длъжностна характеристика', en: 'Job description', kind: payroll }
+  journal_export:
+    { bg: 'Хронологичен регистър, експорт на статии', en: 'Journal export', kind: other }
+  labour_inspection_protocol:
+    {
+      bg: 'Протокол от Инспекцията по труда с предписания',
+      en: 'Labour inspection protocol',
+      kind: nra_letters,
+    }
+  lease_contract: { bg: 'Договор за лизинг', en: 'Lease contract', kind: contracts }
+  lease_schedule:
+    { bg: 'Погасителен план по лизинг', en: 'Lease payment schedule', kind: contracts }
+  leave_order: { bg: 'Заповед за отпуск', en: 'Leave order', kind: payroll }
+  leave_request: { bg: 'Молба за отпуск', en: 'Leave request', kind: payroll }
+  loan_agreement: { bg: 'Договор за кредит или заем', en: 'Loan agreement', kind: contracts }
+  loan_schedule:
+    { bg: 'Погасителен план по кредит', en: 'Loan repayment schedule', kind: contracts }
+  local_tax_notice:
+    {
+      bg: 'Съобщение за данък върху имотите и такса битови отпадъци',
+      en: 'Property tax and waste fee notice',
+      kind: nra_letters,
+    }
+  local_tax_property_declaration:
+    {
+      bg: 'Декларация за имот по чл. 14 ЗМДТ',
+      en: 'Property declaration (Local Taxes Act, art. 14)',
+      kind: filings,
+    }
+  local_tax_receipt:
+    { bg: 'Приходна квитанция за местни данъци', en: 'Local tax receipt', kind: bank_statements }
+  local_tax_vehicle_declaration:
+    {
+      bg: 'Декларация за превозно средство по чл. 54 ЗМДТ',
+      en: 'Vehicle declaration (Local Taxes Act, art. 54)',
+      kind: filings,
+    }
+  management_contract:
+    { bg: 'Договор за управление и контрол', en: 'Management contract', kind: contracts }
+  maternity_application:
+    {
+      bg: 'Заявление-декларация за обезщетение до 410 дни',
+      en: 'Maternity benefit application',
+      kind: payroll,
+    }
+  mortgage_bank_certificate:
+    {
+      bg: 'Удостоверение за лихви по ипотечен кредит',
+      en: 'Mortgage interest certificate',
+      kind: other,
+    }
+  municipality_letter:
+    {
+      bg: 'Писмо или акт от общината',
+      en: 'Letter or act from the municipality',
+      kind: nra_letters,
+    }
+  noi_annex_1:
+    {
+      bg: 'Декларация за изплащане на обезщетения',
+      en: 'Declaration for payment of benefits',
+      kind: payroll,
+    }
+  noi_order:
+    {
+      bg: 'Разпореждане или задължително предписание на НОИ',
+      en: 'Order of the National Social Security Institute',
+      kind: nra_letters,
+    }
+  notary_deed: { bg: 'Нотариален акт', en: 'Notary deed', kind: contracts }
+  nra_assessment_act:
+    { bg: 'Акт за установяване на задължение (АУЗД)', en: 'Assessment act', kind: nra_letters }
+  nra_audit_act: { bg: 'Ревизионен акт', en: 'Tax audit act', kind: nra_letters }
+  nra_audit_order:
+    { bg: 'Заповед за възлагане на ревизия', en: 'Tax audit order', kind: nra_letters }
+  nra_audit_report: { bg: 'Ревизионен доклад', en: 'Tax audit report', kind: nra_letters }
+  nra_check_order:
+    { bg: 'Резолюция за извършване на проверка', en: 'Order for a check', kind: nra_letters }
+  nra_check_protocol:
+    { bg: 'Протокол за извършена проверка', en: 'Protocol of a check', kind: nra_letters }
+  nra_document_request:
+    {
+      bg: 'Искане за представяне на документи и писмени обяснения',
+      en: 'Request for documents and explanations',
+      kind: nra_letters,
+    }
+  nra_eservices_authorisation:
+    {
+      bg: 'Заявление за упълномощаване за е-услуги на НАП',
+      en: 'NRA e-services authorisation',
+      kind: filings,
+    }
+  nra_income_statement:
+    { bg: 'Справка от НАП за доходите', en: 'NRA income statement', kind: other }
+  nra_letter: { bg: 'Писмо от НАП', en: 'Letter from the NRA', kind: nra_letters }
+  nra_mismatch_notice:
+    { bg: 'Покана или съобщение за несъответствие', en: 'NRA mismatch notice', kind: nra_letters }
+  nra_obligations_statement:
+    {
+      bg: 'Справка за задълженията, данъчно-осигурителна сметка',
+      en: 'Tax account statement',
+      kind: nra_letters,
+    }
+  nra_offset_act:
+    {
+      bg: 'Акт за прихващане или възстановяване (АПВ)',
+      en: 'Set-off or refund act',
+      kind: nra_letters,
+    }
+  nra_payment_invitation:
+    {
+      bg: 'Покана за доброволно изпълнение',
+      en: 'Invitation for voluntary payment',
+      kind: nra_letters,
+    }
+  nsi_report:
+    { bg: 'Годишен отчет за дейността пред НСИ', en: 'Statistical annual report', kind: filings }
+  online_payout_report:
+    { bg: 'Отчет за плащания от платформа', en: 'Platform payout report', kind: bank_statements }
+  osh_declaration:
+    {
+      bg: 'Декларация по чл. 15 ЗЗБУТ',
+      en: 'Working conditions declaration (art. 15)',
+      kind: filings,
+    }
+  other: { bg: 'Друг документ', en: 'Another document', kind: other }
+  owner_decision:
+    {
+      bg: 'Решение на едноличния собственик, протокол от общо събрание',
+      en: "Owner's decision or general meeting minutes",
+      kind: contracts,
+    }
+  patent_tax_declaration:
+    {
+      bg: 'Декларация за патентен данък по чл. 61н ЗМДТ',
+      en: 'Patent tax declaration (art. 61n)',
+      kind: filings,
+    }
+  payment_order: { bg: 'Платежно нареждане', en: 'Payment order', kind: bank_statements }
+  payroll: { bg: 'Ведомост за заплати', en: 'Pay sheet', kind: payroll }
+  penalty_act:
+    { bg: 'АУАН, наказателно постановление', en: 'Penalty act or decree', kind: nra_letters }
+  platform_seller_report:
+    {
+      bg: 'Справка от платформа за продавач (DAC7)',
+      en: 'Platform seller report (DAC7)',
+      kind: other,
+    }
+  pos_settlement_report:
+    { bg: 'Отчет на ПОС терминал', en: 'POS terminal report', kind: bank_statements }
+  power_of_attorney: { bg: 'Пълномощно', en: 'Power of attorney', kind: other }
+  property_acquisition_document:
+    {
+      bg: 'Документ за придобиване на имот',
+      en: 'Proof of how the property was acquired',
+      kind: contracts,
+    }
+  property_valuation_certificate:
+    { bg: 'Удостоверение за данъчна оценка', en: 'Tax valuation certificate', kind: other }
+  purchase_ledger: { bg: 'Дневник за покупките', en: 'Purchase ledger', kind: filings }
+  register_application:
+    { bg: 'Заявление до Търговския регистър', en: 'Commercial Register application', kind: filings }
+  register_refusal:
+    {
+      bg: 'Указания или отказ от вписване',
+      en: 'Register instructions or refusal',
+      kind: nra_letters,
+    }
+  rent_receipt: { bg: 'Разписка за платен наем', en: 'Rent receipt', kind: other }
+  rental_contract: { bg: 'Договор за наем', en: 'Rental contract', kind: contracts }
+  safety_briefing_record:
+    { bg: 'Служебна бележка или книга за инструктаж', en: 'Safety briefing record', kind: payroll }
+  sales_ledger: { bg: 'Дневник за продажбите', en: 'Sales ledger', kind: filings }
+  sales_report_art119:
+    {
+      bg: 'Отчет за извършени продажби',
+      en: 'Report of sales made (art. 119)',
+      kind: sales_invoices,
+    }
+  sb_45_1:
+    {
+      bg: 'Служебна бележка по чл. 45, ал. 1 ЗДДФЛ',
+      en: "Employer's certificate under art. 45(1)",
+      kind: other,
+    }
+  sb_45_5:
+    {
+      bg: 'Служебна бележка по чл. 45, ал. 5 ЗДДФЛ',
+      en: 'Certificate under art. 45(5)',
+      kind: other,
+    }
+  sb_45_7:
+    {
+      bg: 'Служебна бележка по чл. 45, ал. 7 ЗДДФЛ',
+      en: 'Certificate under art. 45(7)',
+      kind: other,
+    }
+  self_insured_registration:
+    {
+      bg: 'Декларация за регистрация на самоосигуряващо се лице',
+      en: "Self-insured person's registration declaration",
+      kind: filings,
+    }
+  service_contract:
+    { bg: 'Договор за услуга, поръчка, изработка', en: 'Service contract', kind: contracts }
+  share_transfer_agreement:
+    {
+      bg: 'Договор за продажба на дружествени дялове',
+      en: 'Share transfer agreement',
+      kind: contracts,
+    }
+  sick_note: { bg: 'Болничен лист', en: 'Sick note', kind: payroll }
+  smetka_izplateni_sumi:
+    { bg: 'Сметка за изплатени суми', en: 'Statement of paid sums', kind: other }
+  source_of_funds_declaration:
+    { bg: 'Декларация за произход на средствата', en: 'Source of funds declaration', kind: other }
+  stock_issue: { bg: 'Искане за отпускане на материали', en: 'Stock issue note', kind: other }
+  stock_receipt: { bg: 'Складова разписка', en: 'Stock receipt note', kind: other }
+  storno_receipt: { bg: 'Сторно бон', en: 'Refund receipt', kind: sales_invoices }
+  sworn_translation: { bg: 'Заверен превод', en: 'Sworn translation', kind: other }
+  tax_clearance_certificate:
+    {
+      bg: 'Удостоверение за задължения по чл. 87, ал. 6 ДОПК',
+      en: 'Certificate of debts (art. 87(6))',
+      kind: other,
+    }
+  tax_declaration_4001:
+    {
+      bg: 'Декларация по чл. 55 ЗДДФЛ и чл. 201 ЗКПО',
+      en: 'Declaration under art. 55 and art. 201',
+      kind: filings,
+    }
+  telk_decision:
+    { bg: 'Експертно решение на ТЕЛК или НЕЛК', en: 'Disability assessment decision', kind: other }
+  termination_order: { bg: 'Заповед за прекратяване', en: 'Termination order', kind: payroll }
+  timesheet: { bg: 'Присъствена форма', en: 'Timesheet', kind: payroll }
+  tourist_tax_declaration:
+    {
+      bg: 'Декларация за туристически данък по чл. 61р ЗМДТ',
+      en: 'Tourist tax declaration (art. 61r)',
+      kind: filings,
+    }
+  trial_balance: { bg: 'Оборотна ведомост', en: 'Trial balance', kind: other }
+  up2_certificate:
+    {
+      bg: 'Удостоверение за осигурителен доход (УП-2)',
+      en: 'Insurable income certificate (UP-2)',
+      kind: payroll,
+    }
+  up3_certificate:
+    {
+      bg: 'Удостоверение за осигурителен стаж (УП-3)',
+      en: 'Insurance record certificate (UP-3)',
+      kind: payroll,
+    }
+  utility_bill: { bg: 'Фактура за ток, вода, телефон', en: 'Utility bill', kind: purchase_invoices }
+  vat_registration_act:
+    { bg: 'Акт за регистрация по ЗДДС', en: 'VAT registration act', kind: nra_letters }
+  vat_return: { bg: 'Справка-декларация по ЗДДС', en: 'VAT return', kind: filings }
+  vehicle_registration_certificate:
+    {
+      bg: 'Свидетелство за регистрация на превозно средство',
+      en: 'Vehicle registration certificate',
+      kind: other,
+    }
+  vehicle_sale_contract:
+    { bg: 'Договор за покупко-продажба на МПС', en: 'Vehicle sale contract', kind: contracts }
+  voluntary_pension_certificate:
+    {
+      bg: 'Удостоверение за вноски в доброволен пенсионен фонд',
+      en: 'Voluntary pension contributions certificate',
+      kind: other,
+    }
+  waybill: { bg: 'Товарителница в страната', en: 'Domestic waybill', kind: other }
+  work_accident_declaration:
+    { bg: 'Декларация за трудова злополука', en: 'Work accident declaration', kind: payroll }
+  work_book: { bg: 'Трудова книжка', en: 'Work book', kind: payroll }
+  work_fitness_certificate:
+    {
+      bg: 'Карта за предварителен медицински преглед',
+      en: 'Pre-employment medical check card',
+      kind: payroll,
+    }
+services:
+  - key: personal_return
+    name: { bg: 'Годишна данъчна декларация на физическо лице', en: 'Annual personal return' }
+    group: personal
+    description:
+      bg: 'Подготовка и подаване на декларацията по чл. 50 ЗДДФЛ с нужните приложения, облекчения и сметка за данъка.'
+      en: 'The yearly return under art. 50 with its appendices, reliefs and the tax due or to be refunded.'
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents:
+      [
+        sb_45_1,
+        sb_45_5,
+        smetka_izplateni_sumi,
+        sb_45_7,
+        nra_income_statement,
+        donation,
+        mortgage_bank_certificate,
+        voluntary_pension_certificate,
+        power_of_attorney,
+      ]
+    deadlines: [annual_personal_return]
+    dueRule: annual_personal_return
+    dueDays: 120
+    leadDays: 90
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request, poa]
+    verify: true
+    suggest:
+      kinds: [person]
+      reason:
+        {
+          bg: 'Физическо лице: проверете дали има доходи за деклариране.',
+          en: 'A person: check whether there is income to declare.',
+        }
+    steps:
+      - {
+          bg: 'Потвърдете профила на клиента и прегледайте миналогодишната декларация',
+          en: "Confirm the profile and last year's return",
+        }
+      - {
+          bg: 'Проверете пълномощното или собствения подпис на клиента',
+          en: "Check the power of attorney or the client's own signature",
+        }
+      - { bg: 'Изпратете списъка с нужните документи', en: 'Send the document list' }
+      - {
+          bg: 'Сверете всяка служебна бележка със справката от НАП за доходите',
+          en: 'Compare every certificate with the NRA income statement',
+        }
+      - { bg: 'Въведете доходите по приложения', en: 'Enter the income by appendix' }
+      - {
+          bg: 'Проверете данъчните облекчения и приложенията към тях',
+          en: 'Check the reliefs and their attachments',
+        }
+      - {
+          bg: 'Проверете за публични задължения, преди да приложите отстъпката за ранно подаване',
+          en: 'Check for public debts before applying the early-filing discount',
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - {
+          bg: 'Подайте декларацията и запазете входящия номер',
+          en: 'File the return and store the incoming number',
+        }
+      - {
+          bg: 'Изпратете данните за плащане или сметката за възстановяване',
+          en: 'Send the payment details or the refund account',
+        }
+  - key: rental_income_return
+    name: { bg: 'Декларация за доходи от наем', en: 'Return for rental income' }
+    group: personal
+    description:
+      bg: 'Приложение № 4 за доходи от наем: кой е удържал данъка, авансови вноски, краткосрочно отдаване и местни задължения.'
+      en: 'Appendix 4: who withheld the tax, advance payments, short lets and their local duties.'
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents: [rental_contract, rent_receipt, bank_statement, sb_45_5, platform_seller_report]
+    deadlines: [annual_personal_return, advance_tax_quarterly]
+    dueRule: annual_personal_return
+    dueDays: 120
+    leadDays: 90
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Опишете имотите, наемателите и периодите',
+          en: 'List the properties, tenants and periods',
+        }
+      - {
+          bg: 'Разделете наемателите на физически лица и предприятия',
+          en: 'Split the tenants into persons and companies',
+        }
+      - {
+          bg: 'Съберете получения наем по наематели от договорите и банката',
+          en: 'Sum the rent per tenant from the contracts and the bank',
+        }
+      - {
+          bg: 'Сверете удържания данък със служебните бележки',
+          en: 'Match the tax withheld to the certificates',
+        }
+      - {
+          bg: 'Проверете подадените тримесечни декларации за годината',
+          en: 'Check the quarterly declarations of the year',
+        }
+      - {
+          bg: 'Разпределете дохода между съсобствениците',
+          en: 'Split the income between co-owners',
+        }
+      - { bg: 'Попълнете Приложение № 4', en: 'Fill Appendix 4' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - {
+          bg: 'Подайте декларацията и запазете доказателството',
+          en: 'File the return and store the proof',
+        }
+  - key: property_sale_return
+    name:
+      {
+        bg: 'Декларация при продажба на имот, МПС или дялове',
+        en: 'Return for a sale of property, a vehicle or shares',
+      }
+    group: personal
+    description:
+      bg: 'Проверка дали продажбата е освободена от данък, изчисляване на печалбата и Приложение № 5.'
+      en: 'The exemption test, the gain and Appendix 5.'
+    buyers: [person, sole_trader]
+    recurrence: event
+    documents:
+      [
+        notary_deed,
+        property_acquisition_document,
+        vehicle_sale_contract,
+        share_transfer_agreement,
+        property_valuation_certificate,
+      ]
+    deadlines: [annual_personal_return]
+    dueRule: annual_personal_return
+    dueDays: 120
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Запишете какво е продадено, кога и каква част',
+          en: 'Record what was sold, when and which share',
+        }
+      - { bg: 'Намерете датата и цената на придобиване', en: 'Find the acquisition date and price' }
+      - {
+          bg: 'Проверете освобождаването според срока на притежаване и броя продажби',
+          en: 'Test the exemption by holding period and number of sales',
+        }
+      - {
+          bg: 'Ако продажбата е освободена, запишете извода в досието и приключете',
+          en: 'If it is exempt, write the conclusion to the file and stop',
+        }
+      - { bg: 'Изчислете печалбата', en: 'Compute the gain' }
+      - { bg: 'Попълнете Приложение № 5', en: 'Fill Appendix 5' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте декларацията', en: 'File the return' }
+  - key: investments_return
+    name: { bg: 'Декларация за акции, фондове, крипто и дивиденти', en: 'Return for investments' }
+    group: personal
+    description:
+      bg: 'Сделки, чуждестранни дивиденти, притежания в чужбина и годишният отчет към БНБ при надвишен праг.'
+      en: "Trades, foreign dividends, holdings abroad and the national bank's yearly form above the threshold."
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents:
+      [
+        broker_statement,
+        broker_dividend_report,
+        crypto_exchange_statement,
+        foreign_accounts_summary,
+        foreign_tax_proof,
+        fund_statement,
+      ]
+    deadlines: [annual_personal_return, bnb_annual_report_person]
+    dueRule: annual_personal_return
+    dueDays: 120
+    leadDays: 90
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Опишете брокерите, борсите и сметките',
+          en: 'List the brokers, exchanges and accounts',
+        }
+      - {
+          bg: 'Поискайте годишните отчети и файловете със сделки',
+          en: 'Get the yearly reports and the trade files',
+        }
+      - {
+          bg: 'Отделете освободените сделки на регулиран пазар',
+          en: 'Separate the exempt trades on regulated markets',
+        }
+      - {
+          bg: 'Преизчислете сумите по курса от правилата за годината',
+          en: "Convert the amounts at the rate the year's rules name",
+        }
+      - { bg: 'Изчислете печалбите по сделки', en: 'Compute the gains per trade' }
+      - {
+          bg: 'Опишете дивидентите и удържания данък',
+          en: 'List the dividends with the tax withheld',
+        }
+      - { bg: 'Опишете притежанията към 31 декември', en: 'List the holdings at 31 December' }
+      - { bg: 'Проверете прага за отчет към БНБ', en: "Check the national bank's threshold" }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте декларацията', en: 'File the return' }
+  - key: foreign_income_return
+    name: { bg: 'Декларация за доходи от чужбина', en: 'Return for foreign income' }
+    group: personal
+    description:
+      bg: 'Местно лице, метод по спогодбата за избягване на двойното данъчно облагане и нужните приложения.'
+      en: 'The residence test, the treaty method and the appendices.'
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents:
+      [
+        foreign_wage_certificate,
+        foreign_tax_assessment,
+        foreign_tax_proof,
+        foreign_pension_statement,
+        a1_certificate,
+        sworn_translation,
+      ]
+    deadlines: [annual_personal_return]
+    dueRule: annual_personal_return
+    dueDays: 120
+    leadDays: 90
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [return, job, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Запишете дните и връзките с всяка държава',
+          en: 'Record the days and ties per country',
+        }
+      - {
+          bg: 'Определете на коя държава лицето е местно и запишете мотивите',
+          en: 'Decide the residence and write the reason',
+        }
+      - { bg: 'Намерете спогодбата и метода в нея', en: 'Find the treaty and its method' }
+      - { bg: 'Поискайте чуждестранните удостоверения', en: 'Get the foreign certificates' }
+      - {
+          bg: 'Преизчислете и въведете дохода по държави',
+          en: 'Convert and enter the income per country',
+        }
+      - { bg: 'Изчислете данъчния кредит и тавана му', en: 'Compute the credit and its cap' }
+      - { bg: 'Приложете доказателствата с превод', en: 'Attach the proof with a translation' }
+      - {
+          bg: 'Преглед; при спор за местното лице го прави съдружник',
+          en: 'Review; by a partner when the residence is disputed',
+        }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте декларацията', en: 'File the return' }
+  - key: farmer_return
+    name: { bg: 'Декларация на земеделски стопанин', en: "Farmer's return" }
+    group: personal
+    description:
+      bg: 'Доходи от земеделие и субсидии, годишно изравняване на осигуровките и избор на данъчен режим.'
+      en: 'Farm income and subsidies, the yearly contributions and the choice of tax regime.'
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents:
+      [
+        farmer_registration_card,
+        farm_subsidy_notice,
+        income_register,
+        bank_statement,
+        rental_contract,
+      ]
+    deadlines: [annual_personal_return, declaration_6_self_insured_annual]
+    dueRule: annual_personal_return
+    dueDays: 120
+    leadDays: 90
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Проверете регистрацията и подновяването ѝ',
+          en: 'Check the registration and its renewal',
+        }
+      - {
+          bg: 'Опишете продадената продукция и купувачите',
+          en: 'List the produce sold and the buyers',
+        }
+      - { bg: 'Опишете субсидиите по схеми', en: 'List the subsidies by scheme' }
+      - {
+          bg: 'Отделете преработената от непреработената продукция',
+          en: 'Separate processed and unprocessed produce',
+        }
+      - {
+          bg: 'Приложете нормативно признатите разходи или избрания режим',
+          en: 'Apply the statutory expenses or the chosen regime',
+        }
+      - { bg: 'Изравнете осигурителните вноски', en: 'Settle the contributions' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - {
+          bg: 'Подайте декларацията и декларация образец № 6',
+          en: 'File the return and declaration 6',
+        }
+  - key: sole_trader_return
+    name: { bg: 'Годишна декларация на едноличен търговец', en: "Sole trader's yearly return" }
+    group: personal
+    description:
+      bg: 'Годишно приключване, Приложение № 2, финансови отчети, когато се изискват, и отчет към НСИ.'
+      en: 'Closing of the books, Appendix 2, statements when required and the statistical report.'
+    buyers: [sole_trader]
+    recurrence: yearly
+    documents:
+      [trial_balance, inventory_list, bank_statement, depreciation_schedule, balance_confirmation]
+    deadlines: [annual_return_sole_trader, annual_activity_report_nsi]
+    dueRule: annual_return_sole_trader
+    dueDays: 180
+    leadDays: 150
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [return, job, request, journal]
+    verify: true
+    suggest:
+      kinds: [sole_trader]
+      reason:
+        {
+          bg: 'Едноличен търговец: подава годишна декларация.',
+          en: 'A sole trader files a yearly return.',
+        }
+    steps:
+      - { bg: 'Приключете счетоводната година', en: 'Close the accounting year' }
+      - { bg: 'Равнете банка, каса и наличности', en: 'Agree the bank, cash and stock' }
+      - { bg: 'Преобразувайте резултата за данъчни цели', en: 'Adjust the result for tax' }
+      - {
+          bg: 'Приспаднете авансовите вноски, платени по сроковете за корпоративния данък',
+          en: 'Settle the advances paid under the corporate-tax dates',
+        }
+      - { bg: 'Изравнете осигуровките на собственика', en: "Settle the owner's contributions" }
+      - { bg: 'Попълнете Приложение № 2', en: 'Fill Appendix 2' }
+      - { bg: 'Подгответе отчета за НСИ', en: 'Prepare the statistical report' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте и запазете доказателствата', en: 'File and store the proofs' }
+  - key: patent_tax
+    name: { bg: 'Патентен данък', en: 'Patent tax' }
+    group: personal
+    description:
+      bg: 'Проверка на условията, декларация към общината и четирите срока за плащане.'
+      en: 'The eligibility test, the declaration to the municipality and the four payment dates.'
+    buyers: [person, sole_trader]
+    recurrence: yearly
+    documents:
+      [bulstat_card, patent_tax_declaration, telk_decision, rental_contract, local_tax_receipt]
+    deadlines: [patent_tax_declaration, patent_tax_instalment, patent_change]
+    dueRule: patent_tax_declaration
+    dueDays: 31
+    leadDays: 45
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, request]
+    verify: true
+    steps:
+      - { bg: 'Проверете дали дейността е в списъка', en: 'Check that the activity is in the list' }
+      - {
+          bg: 'Проверете оборота и регистрацията по ДДС',
+          en: 'Check the turnover and the VAT registration',
+        }
+      - {
+          bg: 'Съберете данните за всеки обект (места, площ, зона)',
+          en: 'Collect the facts per object (seats, area, zone)',
+        }
+      - { bg: 'Приложете намаленията', en: 'Apply the reliefs' }
+      - { bg: 'Попълнете и подайте декларацията', en: 'Fill and file the declaration' }
+      - { bg: 'Запишете четирите срока за плащане', en: 'Note the four payment dates' }
+      - { bg: 'Съобщете на клиента срока за отстъпката', en: 'Tell the client the discount date' }
+      - { bg: 'Следете за промени през годината', en: 'Watch for changes during the year' }
+  - key: advance_tax
+    name: { bg: 'Авансов данък на физически лица (чл. 55)', en: 'Quarterly advance tax of persons' }
+    group: personal
+    description:
+      bg: 'Доходите за тримесечието, осигуровките, декларацията и данните за плащане.'
+      en: "The quarter's income, the contributions, the declaration and the payment details."
+    buyers: [person, sole_trader]
+    recurrence: quarterly
+    documents:
+      [income_register, invoice, rent_receipt, smetka_izplateni_sumi, contribution_payment_order]
+    deadlines: [advance_tax_quarterly]
+    dueRule: advance_tax_quarterly
+    dueDays: 28
+    leadDays: 30
+    preparedBy: assistant
+    review: second_person
+    clientApproves: true
+    records: [job, deadline, request]
+    verify: true
+    verifyNote:
+      bg: 'Доходите от стопанска дейност на ЕТ следват сроковете за корпоративния данък.'
+      en: "A sole trader's business income follows the corporate-tax dates."
+    steps:
+      - { bg: 'Съберете доходите за тримесечието', en: 'Collect the income of the quarter' }
+      - {
+          bg: 'Изключете доходите, обложени при източника',
+          en: 'Leave out the income taxed at source',
+        }
+      - {
+          bg: 'Приспаднете разходите и осигуровките',
+          en: 'Deduct the expenses and the contributions',
+        }
+      - { bg: 'Изчислете авансовия данък', en: 'Compute the advance' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Изпратете данните за плащане', en: 'Send the payment details' }
+      - { bg: 'Запазете доказателството', en: 'Store the proof' }
+  - key: self_insured
+    name: { bg: 'Осигуряване на самоосигуряващо се лице', en: 'Self-insured person, monthly' }
+    group: personal
+    description:
+      bg: 'Декларация образец № 1, суми за плащане, годишно изравняване и удостоверенията при болничен.'
+      en: 'Declaration 1, the amounts to pay, the yearly settlement and the sick-note certificate.'
+    buyers: [person, sole_trader]
+    recurrence: monthly
+    documents:
+      [self_insured_registration, contribution_payment_order, sick_note, insurable_income_statement]
+    deadlines:
+      [
+        declaration_1_monthly,
+        declaration_6_self_insured_annual,
+        contributions_payment_monthly,
+        noi_certificates_monthly,
+      ]
+    dueRule: declaration_1_monthly
+    dueDays: 25
+    leadDays: 20
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, poa]
+    verify: true
+    suggest:
+      kinds: [sole_trader]
+      reason:
+        {
+          bg: 'Собственикът на ЕТ се осигурява като самоосигуряващо се лице.',
+          en: 'The owner of a sole trader insures themselves.',
+        }
+    steps:
+      - {
+          bg: 'Потвърдете избрания доход и осигурените рискове',
+          en: 'Confirm the chosen income and cover',
+        }
+      - {
+          bg: 'Проверете дали дейността е прекъсвана',
+          en: 'Check whether the work was interrupted',
+        }
+      - {
+          bg: 'Проверете за друго осигуряване през месеца',
+          en: 'Check for other insurance in the month',
+        }
+      - { bg: 'Подгответе декларация образец № 1', en: 'Prepare declaration 1' }
+      - {
+          bg: 'Проверете минимума и максимума за месеца',
+          en: 'Check the minimum and maximum of the month',
+        }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - {
+          bg: 'Изпратете сумите и кодовете за плащане',
+          en: 'Send the amounts and the payment codes',
+        }
+      - { bg: 'Засечете плащането', en: 'Match the payment' }
+      - {
+          bg: 'През пролетта направете годишното изравняване',
+          en: 'In the spring, settle the year',
+        }
+  - key: freelancer_registration
+    name:
+      {
+        bg: 'Регистрация на свободна професия или ЕТ',
+        en: 'Registration of a freelancer or sole trader',
+      }
+    group: personal
+    description:
+      bg: 'Вписване в регистъра, декларация към НАП, избор на осигуряване и план за първия месец.'
+      en: 'The register entry, the declaration to the NRA, the choice of cover and a first-month plan.'
+    buyers: [person, sole_trader]
+    recurrence: once
+    documents: [power_of_attorney, activity_licence, bulstat_card, beneficial_owner_declaration]
+    deadlines: [bulstat_registration, self_insured_event]
+    dueRule: bulstat_registration
+    dueDays: 7
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [entity, job, poa, aml]
+    verify: true
+    steps:
+      - { bg: 'Направете проверките на клиента', en: 'Run the client checks' }
+      - { bg: 'Изберете формата и обяснете разходите', en: 'Choose the form and explain the costs' }
+      - { bg: 'Подгответе заявлението до регистъра', en: 'Prepare the register application' }
+      - { bg: 'Получете идентификационния номер', en: 'Get the number' }
+      - {
+          bg: 'Подайте декларацията за започване с избраното осигуряване',
+          en: 'File the start declaration with the chosen cover',
+        }
+      - {
+          bg: 'Проверете положението по ДДС и патентен данък',
+          en: 'Check the VAT and patent-tax position',
+        }
+      - { bg: 'Добавете месечната услуга', en: 'Add the monthly service' }
+      - { bg: 'Предайте календар със задълженията', en: 'Hand over a calendar of duties' }
+  - key: pension_file
+    name: { bg: 'Документи за пенсия, УП-2 и УП-3', en: 'Pension file' }
+    group: personal
+    description:
+      bg: 'Удостоверения от ведомостите, проверка на трудовия стаж и на липсващите периоди.'
+      en: 'Certificates from the pay records, a check of the service record and its gaps.'
+    buyers: [person, company, sole_trader, association]
+    recurrence: event
+    documents:
+      [
+        work_book,
+        employment_contract,
+        termination_order,
+        payroll,
+        insurable_income_statement,
+        up2_certificate,
+        up3_certificate,
+      ]
+    deadlines: []
+    dueDays: 14
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [job, request, file]
+    verify: true
+    steps:
+      - { bg: 'Опишете работодателите и периодите', en: 'List the employers and the periods' }
+      - {
+          bg: 'Сравнете трудовата книжка с регистъра',
+          en: 'Compare the work book with the register',
+        }
+      - { bg: 'Намерете ведомостите', en: 'Find the pay sheets' }
+      - { bg: 'Попълнете дохода по години', en: 'Fill the income by year' }
+      - {
+          bg: 'Проверете сбора за всяка година по ведомостите',
+          en: "Check each year's sum against the sheets",
+        }
+      - { bg: 'Одобрение от втори човек', en: 'A second person signs off' }
+      - { bg: 'Осигурете подписа на работодателя', en: 'Have the employer sign' }
+      - {
+          bg: 'Предайте документите и запишете датата',
+          en: 'Hand over the papers and note the date',
+        }
+  - key: a1_certificates
+    name: { bg: 'Удостоверение А1 за работа в чужбина', en: 'A1 certificate for work abroad' }
+    group: personal
+    description:
+      bg: 'Определяне на приложимото осигурително законодателство, искане до НАП и следене на крайната дата.'
+      en: 'The test of the applicable law, the request to the NRA and a watch on the end date.'
+    buyers: [person, sole_trader, company]
+    recurrence: event
+    documents:
+      [
+        employment_contract,
+        business_trip_order,
+        service_contract,
+        self_insured_registration,
+        power_of_attorney,
+      ]
+    deadlines: [a1_expiry]
+    dueDays: 30
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [job, poa, file]
+    verify: true
+    steps:
+      - {
+          bg: 'Запишете лицето, държавата, датите и работодателя',
+          en: 'Record the person, country, dates and employer',
+        }
+      - {
+          bg: 'Изберете командироване или работа в няколко държави',
+          en: 'Choose posting or work in several countries',
+        }
+      - { bg: 'Проверете условията', en: 'Test the conditions' }
+      - { bg: 'Проверете платените осигуровки', en: 'Check the contributions paid' }
+      - { bg: 'Попълнете искането', en: 'Fill the request' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте искането', en: 'File the request' }
+      - {
+          bg: 'Запазете удостоверението и крайната му дата',
+          en: 'Store the certificate and its end date',
+        }
+      - { bg: 'Напомнете, преди да изтече', en: 'Remind before it ends' }
+  - key: local_taxes
+    name: { bg: 'Местни данъци и декларации към общината', en: 'Municipal taxes and declarations' }
+    group: personal
+    description:
+      bg: 'Декларации при придобиване, проверка на съобщенията, срокове за плащане и туристически данък.'
+      en: 'Declarations on purchase, notices checked, payment dates and the tourist tax.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: yearly
+    documents:
+      [
+        notary_deed,
+        vehicle_registration_certificate,
+        local_tax_notice,
+        local_tax_property_declaration,
+        local_tax_vehicle_declaration,
+        tourist_tax_declaration,
+      ]
+    deadlines:
+      [
+        property_declaration,
+        vehicle_declaration,
+        property_tax_first_instalment,
+        property_tax_second_instalment,
+        vehicle_tax_first_instalment,
+        vehicle_tax_second_instalment,
+        tourist_tax_monthly,
+        waste_fee_exemption_declaration,
+      ]
+    dueRule: property_tax_first_instalment
+    dueDays: 180
+    leadDays: 90
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [entity, job, deadline]
+    verify: true
+    steps:
+      - {
+          bg: 'Опишете имотите и превозните средства по общини',
+          en: 'List the properties and vehicles by municipality',
+        }
+      - { bg: 'Проверете дали всеки обект е деклариран', en: 'Check that each one is declared' }
+      - { bg: 'Подайте липсващите декларации', en: 'File the missing declarations' }
+      - {
+          bg: 'Сравнете съобщението от общината с обектите',
+          en: "Compare the municipality's notice with the objects",
+        }
+      - { bg: 'Проверете облекченията', en: 'Check the reliefs' }
+      - { bg: 'Изпратете сумите и сроковете', en: 'Send the amounts and the dates' }
+      - { bg: 'Запазете квитанциите', en: 'Store the receipts' }
+      - {
+          bg: 'През есента проверете избора за такса битови отпадъци за следващата година',
+          en: 'In autumn, check the waste-fee choice for next year',
+        }
+  - key: corrective_filing
+    name: { bg: 'Корекция или подаване за минали години', en: 'Correction or late filing' }
+    group: personal
+    description:
+      bg: 'Какво е било грешно, какъв ред е отворен за годината, лихвите и писмото до органа.'
+      en: 'What was wrong, the route open for that year, the interest and the letter to the authority.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents:
+      [
+        nra_mismatch_notice,
+        nra_income_statement,
+        declaration_receipt_protocol,
+        sb_45_1,
+        power_of_attorney,
+      ]
+    deadlines: [corporate_return_correction, letter_response]
+    dueDays: 30
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [return, job, letter, poa]
+    verify: true
+    steps:
+      - { bg: 'Вземете декларацията, както е подадена', en: 'Get the return as filed' }
+      - {
+          bg: 'Опишете разликата и доказателството за нея',
+          en: 'Name the difference and its proof',
+        }
+      - {
+          bg: 'Проверете дали годината още може да се коригира',
+          en: 'Check whether the year is still open',
+        }
+      - { bg: 'Изберете корекция или писмо', en: 'Choose a correction or a letter' }
+      - { bg: 'Изчислете данъка и лихвите', en: 'Compute the tax and the interest' }
+      - { bg: 'Обяснете разхода на клиента', en: 'Explain the cost to the client' }
+      - { bg: 'Преглед от съдружник', en: 'A partner reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте корекцията', en: 'File the correction' }
+      - { bg: 'След това проверете данъчната сметка', en: 'Check the tax account afterwards' }
+  - key: bookkeeping_monthly
+    name: { bg: 'Месечно счетоводно обслужване', en: 'Monthly bookkeeping' }
+    group: bookkeeping
+    description:
+      bg: 'Осчетоводяване на продажби, покупки, банка, каса и авансови отчети, оборотна ведомост и въпроси към клиента.'
+      en: 'Posting of sales, purchases, bank, cash and expense reports, the trial balance and questions to the client.'
+    buyers: [company, sole_trader, association]
+    recurrence: monthly
+    documents:
+      [
+        invoice,
+        credit_note,
+        foreign_invoice,
+        fiscal_receipt,
+        bank_statement,
+        cash_register_daily_report,
+        pos_settlement_report,
+        expense_report,
+        cash_book,
+        contract,
+      ]
+    deadlines: []
+    dueDays: 12
+    leadDays: 20
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, request, file, statement, journal, engagement]
+    verify: true
+    suggest:
+      kinds: [company, sole_trader, association]
+      reason: { bg: 'Предприятие: води счетоводство.', en: 'An enterprise keeps books.' }
+    steps:
+      - { bg: 'Изпратете месечното искане за документи', en: 'Send the monthly request' }
+      - {
+          bg: 'Проверете за липсващи номера на издадените фактури',
+          en: "Check that the client's own invoice numbers have no gap",
+        }
+      - { bg: 'Подредете и именувайте файловете', en: 'Sort and name the files' }
+      - { bg: 'Осчетоводете покупките и продажбите', en: 'Post the purchases and sales' }
+      - { bg: 'Импортирайте и засечете банката', en: 'Import and match the bank' }
+      - {
+          bg: 'Осчетоводете касата и авансовите отчети',
+          en: 'Post the cash and the expense reports',
+        }
+      - {
+          bg: 'Опишете плащанията без документ и попитайте клиента',
+          en: 'List the payments without a document and ask',
+        }
+      - {
+          bg: 'Осчетоводете заплатите и амортизациите',
+          en: 'Post the payroll and the depreciation',
+        }
+      - {
+          bg: 'Прегледайте оборотната ведомост за необичайни салда',
+          en: 'Read the trial balance for odd balances',
+        }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+      - { bg: 'Заключете месеца', en: 'Lock the month' }
+  - key: ecommerce_accounting
+    name: { bg: 'Счетоводство на онлайн магазин', en: 'Accounting for an online shop' }
+    group: bookkeeping
+    description:
+      bg: 'Поръчки, преводи от платформи, наложен платеж, връщания и продажби по държави.'
+      en: 'Orders, payouts, cash on delivery, refunds and sales per country.'
+    buyers: [company, sole_trader]
+    recurrence: monthly
+    documents:
+      [
+        online_payout_report,
+        cod_transfer_report,
+        alternative_sale_document,
+        cash_register_daily_report,
+        storno_receipt,
+        foreign_invoice,
+        waybill,
+      ]
+    deadlines: [vat_return_monthly, oss_return_quarterly]
+    dueDays: 12
+    leadDays: 20
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, request, file, journal]
+    verify: true
+    steps:
+      - { bg: 'Изтеглете поръчките и връщанията', en: 'Export the orders and refunds' }
+      - {
+          bg: 'Засечете преводите от платформите с поръчките минус таксите',
+          en: 'Match the payouts to the orders less the fees',
+        }
+      - { bg: 'Засечете преводите от куриерите', en: 'Match the courier transfers' }
+      - {
+          bg: 'Разделете продажбите по държави и ставки',
+          en: 'Split the sales by country and rate',
+        }
+      - { bg: 'Следете прага за дистанционни продажби', en: 'Watch the distance-sales threshold' }
+      - {
+          bg: 'Осчетоводете таксите, с обратно начисляване за чуждите платформи',
+          en: 'Post the fees, with reverse charge for foreign platforms',
+        }
+      - {
+          bg: 'Равнете касовия апарат с магазина',
+          en: 'Agree the cash register and the shop totals',
+        }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+      - { bg: 'Предайте данните за ДДС и OSS', en: 'Pass the figures to VAT and OSS' }
+  - key: stock_accounting
+    name: { bg: 'Складово отчитане и инвентаризация', en: 'Stock accounting and stocktaking' }
+    group: bookkeeping
+    description:
+      bg: 'Постъпления и изписване по артикули, себестойност на продажбите и годишната инвентаризация.'
+      en: 'Receipts and issues by item, the cost of sales and the yearly count.'
+    buyers: [company, sole_trader]
+    recurrence: monthly
+    documents: [stock_receipt, stock_issue, delivery_note, inventory_list, asset_disposal_protocol]
+    deadlines: [inventory_annual]
+    dueDays: 15
+    leadDays: 20
+    preparedBy: assistant
+    review: accountant
+    clientApproves: true
+    records: [job, request, file]
+    verify: true
+    steps:
+      - { bg: 'Въведете началните наличности', en: 'Load the opening stock' }
+      - { bg: 'Осчетоводете постъпленията по себестойност', en: 'Post the receipts at cost' }
+      - {
+          bg: 'Осчетоводете изписването по избрания метод',
+          en: 'Post the issues by the chosen method',
+        }
+      - { bg: 'Проверете за отрицателни наличности', en: 'Check for negative stock' }
+      - { bg: 'Равнете склада със счетоводството', en: 'Agree the stock with the ledger' }
+      - {
+          bg: 'Веднъж годишно планирайте инвентаризацията и комисията',
+          en: 'Once a year, plan the count and the committee',
+        }
+      - {
+          bg: 'Сравнете преброеното със счетоводните данни',
+          en: 'Compare the counted and the booked stock',
+        }
+      - {
+          bg: 'Решете как се третират липсите и данъкът върху тях',
+          en: 'Decide the shortages and their tax',
+        }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+      - { bg: 'Клиентът подписва описите', en: 'The client signs the lists' }
+  - key: fixed_assets_monthly
+    name: { bg: 'Дълготрайни активи и амортизации', en: 'Fixed assets and depreciation' }
+    group: bookkeeping
+    description:
+      bg: 'Регистър на активите, счетоводни и данъчни амортизации, покупка, продажба и бракуване.'
+      en: 'The asset register, accounting and tax depreciation, purchase, sale and scrapping.'
+    buyers: [company, sole_trader, association]
+    recurrence: monthly
+    documents:
+      [
+        invoice,
+        asset_commissioning_protocol,
+        vehicle_registration_certificate,
+        asset_disposal_protocol,
+        lease_contract,
+      ]
+    deadlines: [vehicle_declaration, property_declaration]
+    dueDays: 15
+    leadDays: 20
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, file, entity]
+    verify: true
+    steps:
+      - {
+          bg: 'Намерете покупките над прага от счетоводната политика',
+          en: 'Find the purchases above the threshold of the policy',
+        }
+      - {
+          bg: 'Открийте картон на актива с дата и срок на ползване',
+          en: 'Open the asset card with its date and life',
+        }
+      - { bg: 'Задайте счетоводна и данъчна норма', en: 'Set the accounting and tax rates' }
+      - { bg: 'Начислете амортизацията за месеца', en: "Run the month's charge" }
+      - { bg: 'Осчетоводете продажбите и брака', en: 'Post the sales and scrapping' }
+      - {
+          bg: 'Проверете служебното ползване на автомобилите',
+          en: 'Check the business use of vehicles',
+        }
+      - { bg: 'Равнете регистъра със счетоводството', en: 'Agree the register with the ledger' }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+  - key: loan_lease_schedules
+    name: { bg: 'Кредити и лизинги', en: 'Loans and leases' }
+    group: bookkeeping
+    description:
+      bg: 'Погасителни планове, разделяне на главница и лихва, салда в края на годината и заеми от собственици.'
+      en: 'Schedules, the split of principal and interest, year-end balances and loans from owners.'
+    buyers: [company, sole_trader, association]
+    recurrence: monthly
+    documents:
+      [
+        loan_agreement,
+        loan_schedule,
+        lease_contract,
+        lease_schedule,
+        bank_statement,
+        insurance_policy,
+      ]
+    deadlines: [bnb_declaration]
+    dueDays: 15
+    leadDays: 20
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, file, statement]
+    verify: true
+    steps:
+      - { bg: 'Приберете договора в досието', en: 'File the contract' }
+      - { bg: 'Въведете погасителния план', en: 'Load the schedule' }
+      - { bg: 'Засечете всяко плащане', en: 'Match each payment' }
+      - {
+          bg: 'Разделете главница, лихва, такси и ДДС',
+          en: 'Split principal, interest, fee and VAT',
+        }
+      - {
+          bg: 'При промяна на лихвата сверете с новия план',
+          en: 'Check a changed rate against the new schedule',
+        }
+      - {
+          bg: 'Отбележете заемите между свързани лица или от чужбина',
+          en: 'Flag the loans between related parties or from abroad',
+        }
+      - {
+          bg: 'В края на годината равнете салдото с банката',
+          en: 'At year end, agree the balance with the bank',
+        }
+  - key: management_reports
+    name: { bg: 'Управленски и междинни отчети', en: 'Management and interim reports' }
+    group: bookkeeping
+    description:
+      bg: 'Резултат, парични средства, вземания и сравнение с бюджета, при нужда и на английски.'
+      en: 'Result, cash, receivables and a comparison with the budget, also in English.'
+    buyers: [company, sole_trader, association]
+    recurrence: monthly
+    documents: [trial_balance, bank_statement, inventory_list, loan_schedule]
+    deadlines: []
+    dueDays: 25
+    leadDays: 20
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [job, journal, engagement]
+    verify: true
+    steps:
+      - { bg: 'Заключете периода', en: 'Lock the period' }
+      - {
+          bg: 'Начислете оценки за липсващите документи',
+          en: 'Post estimates for the missing documents',
+        }
+      - {
+          bg: 'Съставете отчет за резултата, баланс и парични потоци',
+          en: 'Build the result, the balance and the cash report',
+        }
+      - {
+          bg: 'Сравнете с предходния период и с бюджета',
+          en: 'Compare with the last period and the budget',
+        }
+      - { bg: 'Опишете просрочените вземания', en: 'List the overdue receivables' }
+      - { bg: 'Напишете три до пет коментара', en: 'Write three to five comments' }
+      - { bg: 'Преглед от съдружник или втори човек', en: 'A partner or a second person reviews' }
+      - { bg: 'Изпратете и обсъдете отчета', en: 'Send and discuss the report' }
+  - key: past_records_restoration
+    name: { bg: 'Възстановяване на счетоводство за минали периоди', en: 'Restoring past records' }
+    group: bookkeeping
+    description:
+      bg: 'Опис на наличното, възстановяване на регистрите и коригиращи декларации.'
+      en: 'An inventory of what exists, the ledgers rebuilt and corrective filings.'
+    buyers: [company, sole_trader, association]
+    recurrence: once
+    documents:
+      [
+        bank_statement,
+        invoice,
+        sales_ledger,
+        purchase_ledger,
+        vat_return,
+        trial_balance,
+        declaration_receipt_protocol,
+      ]
+    deadlines: []
+    dueDays: 60
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [proposal, job, request, file]
+    verify: true
+    steps:
+      - { bg: 'Опишете периодите и какво е подадено', en: 'List the periods and what was filed' }
+      - {
+          bg: 'Вземете банковите извлечения за цялото време',
+          en: 'Get the bank statements for the whole time',
+        }
+      - {
+          bg: 'Поискайте копия от доставчиците и клиента',
+          en: 'Ask the suppliers and the client for copies',
+        }
+      - { bg: 'Договорете цена на месец', en: 'Agree a price per month' }
+      - { bg: 'Осчетоводете месец по месец', en: 'Post month by month' }
+      - { bg: 'Равнете с подадените декларации по ДДС', en: 'Agree with the VAT returns filed' }
+      - { bg: 'Опишете разликите и цената им', en: 'List the differences and their cost' }
+      - { bg: 'Съдружник решава за корекциите', en: 'A partner decides the corrections' }
+      - { bg: 'Подайте корекциите', en: 'File the corrections' }
+      - { bg: 'Предайте възстановеното счетоводство', en: 'Hand over the restored books' }
+  - key: accounting_takeover
+    name: { bg: 'Поемане от друго счетоводство', en: 'Takeover from another accountant' }
+    group: bookkeeping
+    description:
+      bg: 'Приемо-предавателен протокол, начални салда, права в НАП и проверка на състоянието.'
+      en: 'The handover protocol, opening balances, rights at the NRA and a health check.'
+    buyers: [company, sole_trader, association]
+    recurrence: once
+    documents:
+      [
+        trial_balance,
+        journal_export,
+        depreciation_schedule,
+        sales_ledger,
+        purchase_ledger,
+        payroll,
+        nra_obligations_statement,
+        nra_eservices_authorisation,
+        corporate_tax_return,
+      ]
+    deadlines: []
+    dueDays: 30
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [proposal, engagement, entity, poa, aml, journal, job]
+    verify: true
+    steps:
+      - {
+          bg: 'Направете проверките на клиента и подпишете договора',
+          en: 'Run the client checks and sign the engagement',
+        }
+      - { bg: 'Договорете датата на смяната', en: 'Agree the date of the change' }
+      - {
+          bg: 'Приемете с протокол счетоводните регистри, активите и данните за заплати',
+          en: 'Take over the books, assets and pay data by protocol',
+        }
+      - { bg: 'Прехвърлете упълномощаването в НАП', en: 'Move the authorisation at the NRA' }
+      - { bg: 'Импортирайте началните салда', en: 'Import the opening balances' }
+      - {
+          bg: 'Равнете ги с банката и данъчната сметка',
+          en: 'Agree them with the bank and the tax account',
+        }
+      - { bg: 'Опишете неподадените декларации', en: 'List the missing filings' }
+      - { bg: 'Съобщете рисковете на клиента', en: 'Report the risks to the client' }
+      - { bg: 'Задайте повтарящите се задачи', en: 'Set the recurring jobs' }
+      - { bg: 'Съдружник приключва поемането', en: 'A partner closes the takeover' }
+  - key: eu_project_accounting
+    name: { bg: 'Счетоводство и отчитане на европроект', en: 'Accounting for an EU-funded project' }
+    group: bookkeeping
+    description:
+      bg: 'Отделни аналитични сметки, допустими разходи, отчети за плащане и досие с доказателства.'
+      en: 'Separate analytic accounts, eligible costs, reports for payment and the evidence file.'
+    buyers: [company, sole_trader, association]
+    recurrence: event
+    documents:
+      [
+        eu_grant_contract,
+        invoice,
+        payment_order,
+        acceptance_protocol,
+        timesheet,
+        company_status_certificate,
+      ]
+    deadlines: []
+    dueDays: 30
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [proposal, engagement, job, file]
+    verify: true
+    verifyNote:
+      bg: 'Датите за отчитане са в договора за безвъзмездна помощ и се въвеждат ръчно.'
+      en: 'The reporting dates are in the grant contract and are entered by hand.'
+    steps:
+      - {
+          bg: 'Прочетете договора за допустимите разходи и сроковете',
+          en: 'Read the contract for the eligible costs and dates',
+        }
+      - { bg: 'Открийте отделни аналитични сметки', en: 'Open separate analytic accounts' }
+      - {
+          bg: 'Отбележете номера на проекта върху всеки документ',
+          en: 'Mark each document with the project number',
+        }
+      - {
+          bg: 'Проверете, че плащанията са по банков път',
+          en: 'Check that payments go through the bank',
+        }
+      - {
+          bg: 'Разделете общите възнаграждения по присъствени форми',
+          en: 'Split the shared pay by timesheet',
+        }
+      - { bg: 'Съставете финансовия отчет', en: 'Build the financial report' }
+      - { bg: 'Сверете с бюджетните редове', en: 'Check it against the budget lines' }
+      - { bg: 'Втори човек проверява доказателствата', en: 'A second person checks the evidence' }
+      - { bg: 'Клиентът подписва', en: 'The client signs' }
+      - { bg: 'Отговорете на въпросите', en: 'Answer the questions' }
+      - {
+          bg: 'Съхранявайте досието за срока по договора',
+          en: 'Keep the file for the period in the contract',
+        }
+  - key: vat_monthly
+    name: { bg: 'Месечно ДДС обслужване', en: 'Monthly VAT' }
+    group: vat
+    description:
+      bg: 'Дневниците, справка-декларацията, протоколите за обратно начисляване и нулева декларация, когато няма дейност.'
+      en: 'Both ledgers, the return, the reverse-charge protocols and a nil return when there is no activity.'
+    buyers: [company, sole_trader, association, person]
+    recurrence: monthly
+    documents:
+      [
+        invoice,
+        credit_note,
+        debit_note,
+        foreign_invoice,
+        customs_import_declaration,
+        cash_register_daily_report,
+        sales_report_art119,
+        utility_bill,
+      ]
+    deadlines: [vat_return_monthly, vat_payment_monthly]
+    dueRule: vat_return_monthly
+    dueDays: 14
+    leadDays: 20
+    preparedBy: assistant
+    review: second_person
+    clientApproves: true
+    records: [job, deadline, request, file, poa, kep]
+    verify: true
+    suggest:
+      vatRegistered: true
+      reason:
+        {
+          bg: 'Регистрация по ДДС: подава справка-декларация всеки месец.',
+          en: 'Registered for VAT: a return is due every month.',
+        }
+    steps:
+      - { bg: 'Съберете документите до 5-о число', en: 'Collect the documents by the 5th' }
+      - {
+          bg: 'Проверете за липсващи номера на издадените документи',
+          en: "Check for gaps in the client's own numbers",
+        }
+      - {
+          bg: 'Намерете чуждите доставчици без протокол',
+          en: 'Find the foreign suppliers without a protocol',
+        }
+      - { bg: 'Проверете дали е платен ДДС при внос', en: 'Check that the customs VAT is paid' }
+      - {
+          bg: 'Решете за данъчния кредит при автомобили и представителни разходи',
+          en: 'Decide the credit for cars and entertainment',
+        }
+      - { bg: 'Съставете дневниците', en: 'Build the ledgers' }
+      - {
+          bg: 'Сравнете сборовете с клетките на декларацията',
+          en: "Compare the totals with the return's cells",
+        }
+      - { bg: 'Проверете ДДС номерата на контрагентите', en: "Check the partners' VAT numbers" }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Покажете сумата на клиента', en: 'The client sees the amount' }
+      - { bg: 'Подайте до 14-о число', en: 'File by the 14th' }
+      - {
+          bg: 'Запазете доказателството и изпратете данните за плащане',
+          en: 'Store the proof and send the payment details',
+        }
+  - key: vies_monthly
+    name: { bg: 'VIES-декларация', en: 'Recapitulative statement' }
+    group: vat
+    description:
+      bg: 'Проверка на ДДС номерата, сборове по контрагенти и доказателства за транспорта при доставки към ЕС.'
+      en: 'A check of the VAT numbers, the totals per partner and the proof of transport for supplies to the Union.'
+    buyers: [company, sole_trader]
+    recurrence: monthly
+    documents: [invoice, cmr, ics_receipt_confirmation, delivery_note]
+    deadlines: [vies_declaration_monthly]
+    dueRule: vies_declaration_monthly
+    dueDays: 14
+    leadDays: 20
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, file]
+    verify: true
+    steps:
+      - {
+          bg: 'Опишете доставките към ЕС с нулева ставка',
+          en: 'List the zero-rated supplies to the Union',
+        }
+      - {
+          bg: 'Проверете всеки ДДС номер и запазете резултата',
+          en: 'Check each VAT number and keep the result',
+        }
+      - { bg: 'Проверете доказателството за транспорт', en: 'Check the transport proof' }
+      - { bg: 'Съберете сумите по контрагент и вид', en: 'Sum per partner and kind' }
+      - {
+          bg: 'Сравнете с клетките на справка-декларацията',
+          en: 'Compare with the cells of the return',
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте заедно със справка-декларацията', en: 'File it with the return' }
+      - { bg: 'Запазете доказателството', en: 'Store the proof' }
+  - key: intrastat_monthly
+    name: { bg: 'Интрастат', en: 'Intrastat' }
+    group: vat
+    description:
+      bg: 'Следене на праговете, кодове на стоките, маса, декларацията и нулевите декларации.'
+      en: 'The threshold watch, commodity codes, mass, the declaration and nil declarations.'
+    buyers: [company, sole_trader]
+    recurrence: monthly
+    documents: [foreign_invoice, invoice, cmr, delivery_note]
+    deadlines: [intrastat_declaration_monthly]
+    dueRule: intrastat_declaration_monthly
+    dueDays: 14
+    leadDays: 20
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, file]
+    verify: true
+    steps:
+      - {
+          bg: 'Сравнете натрупаните суми по двата потока с прага',
+          en: 'Check both running totals against the threshold',
+        }
+      - { bg: 'Опишете пристиганията и изпращанията', en: 'List the arrivals and dispatches' }
+      - { bg: 'Дайте код на стоката за всеки ред', en: 'Give each line a commodity code' }
+      - {
+          bg: 'Добавете маса, мярка, държава и транспорт',
+          en: 'Add mass, unit, country and transport',
+        }
+      - { bg: 'Сравнете с дневниците по ДДС', en: 'Compare with the VAT ledgers' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Запазете доказателството', en: 'Store the proof' }
+      - { bg: 'Отговорете на въпросите на органа', en: "Answer the authority's questions" }
+  - key: oss_quarterly
+    name: { bg: 'Режим в Съюза, OSS', en: 'One-stop shop' }
+    group: vat
+    description:
+      bg: 'Регистрация, продажби по държави и ставки, декларация и плащане в евро.'
+      en: 'The registration, sales per country and rate, the return and the payment in euro.'
+    buyers: [company, sole_trader]
+    recurrence: quarterly
+    documents: [online_payout_report, invoice, alternative_sale_document, waybill]
+    deadlines: [oss_return_quarterly]
+    dueRule: oss_return_quarterly
+    dueDays: 28
+    leadDays: 30
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, poa]
+    verify: true
+    verifyNote:
+      bg: 'Срокът не се мести при почивен ден; срокът за пазене на документите е за проверка.'
+      en: 'The date does not move for a non-working day; how long the records are kept is to be verified.'
+    steps:
+      - { bg: 'Проверете прага и регистрацията', en: 'Check the threshold and the registration' }
+      - { bg: 'Съберете продажбите по държави', en: 'Sum the sales per country' }
+      - { bg: 'Приложете ставката на всяка държава', en: 'Apply the rate of each country' }
+      - {
+          bg: 'Преизчислете другите валути по курса от последния ден',
+          en: 'Convert other currencies at the last-day rate',
+        }
+      - {
+          bg: 'Добавете корекциите за минали тримесечия',
+          en: 'Add the corrections of old quarters',
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - {
+          bg: 'Подайте декларацията, включително нулева',
+          en: 'File the return, also when it is nil',
+        }
+      - {
+          bg: 'Изпратете данните за плащане с номера на декларацията',
+          en: "Send the payment details with the return's number",
+        }
+      - {
+          bg: 'Пазете документите за дългия срок на режима',
+          en: 'Keep the records for the long period of the regime',
+        }
+  - key: vat_registration
+    name: { bg: 'Регистрация и дерегистрация по ЗДДС', en: 'VAT registration and deregistration' }
+    group: vat
+    description:
+      bg: 'Правилното основание, справка за оборота, заявление, проверка от НАП и първата или последната декларация.'
+      en: "The right ground, the turnover statement, the application, the authority's check and the first or last return."
+    buyers: [company, sole_trader, person, association]
+    recurrence: event
+    documents:
+      [
+        sales_ledger,
+        bank_statement,
+        rental_contract,
+        service_contract,
+        foreign_invoice,
+        power_of_attorney,
+        vat_registration_act,
+      ]
+    deadlines: [vat_registration_application]
+    dueRule: vat_registration_application
+    dueDays: 7
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [entity, job, poa, letter]
+    verify: true
+    verifyNote:
+      bg: 'Седемдневният срок е за задължителната регистрация по оборот; другите основания имат други срокове.'
+      en: 'The 7 days are for the obligatory registration by turnover; other grounds have other terms.'
+    steps:
+      - { bg: 'Изчислете облагаемия оборот', en: 'Compute the taxable turnover' }
+      - { bg: 'Изберете основанието', en: 'Pick the ground' }
+      - {
+          bg: 'Подгответе заявлението и справката за оборота',
+          en: 'Prepare the application and the turnover statement',
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте в 7-дневен срок', en: 'File within 7 days' }
+      - { bg: 'Подгответе документите за проверката', en: 'Prepare the papers for the check' }
+      - { bg: 'Отговорете на искането', en: 'Answer the request' }
+      - {
+          bg: 'Получете акта и запишете датата към фирмата',
+          en: 'Receive the act and set the date on the company',
+        }
+      - { bg: 'Опишете активите за данъчния кредит', en: 'List the assets for the credit' }
+      - {
+          bg: 'Започнете или спрете месечното ДДС обслужване',
+          en: 'Start or stop the monthly VAT service',
+        }
+  - key: vat_refund
+    name:
+      { bg: 'Възстановяване на ДДС, местно и от чужбина', en: 'VAT refund, domestic and foreign' }
+    group: vat
+    description:
+      bg: 'Редът за възстановяване, документите за проверката и искането за ДДС, платен в други държави от ЕС.'
+      en: 'The refund path, the papers for the check and the claim for tax paid in other member states.'
+    buyers: [company, sole_trader]
+    recurrence: event
+    documents:
+      [
+        purchase_ledger,
+        invoice,
+        foreign_invoice,
+        payment_order,
+        nra_document_request,
+        customs_export_declaration,
+        nra_offset_act,
+      ]
+    deadlines: [foreign_vat_refund_claim, letter_response]
+    dueDays: 30
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [job, letter, file, poa]
+    verify: true
+    verifyNote:
+      bg: 'Срокът за искането за ДДС от чужбина е за проверка.'
+      en: 'The term of the foreign claim is to be verified.'
+    steps:
+      - { bg: 'Определете причината за възстановяването', en: 'Name the reason for the refund' }
+      - {
+          bg: 'Проверете задълженията, които ще се прихванат',
+          en: 'Check the debts that will be set off',
+        }
+      - { bg: 'Подредете фактурите и плащанията', en: 'Prepare the invoices and payments in order' }
+      - { bg: 'Прегледайте най-големите доставчици', en: 'Review the largest suppliers' }
+      - { bg: 'Отговорете на искането в срок', en: 'Answer the request in time' }
+      - { bg: 'Следете срока', en: 'Follow the term' }
+      - { bg: 'Проверете акта', en: 'Check the act' }
+      - { bg: 'Засечете получената сума', en: 'Match the money' }
+      - {
+          bg: 'За данък от чужбина подайте по едно искане за всяка държава',
+          en: 'For foreign tax, file one claim per state',
+        }
+  - key: customs_import_file
+    name: { bg: 'Внос, износ и EORI', en: 'Import, export and EORI' }
+    group: vat
+    description:
+      bg: 'Номер EORI, себестойност на внесената стока, ДДС при внос и доказателство за износ. Митническата декларация подава митнически агент.'
+      en: "The EORI number, landed cost, VAT at import and proof of export. The customs declaration itself is an agent's work."
+    buyers: [company, sole_trader]
+    recurrence: event
+    documents:
+      [
+        customs_import_declaration,
+        customs_payment_document,
+        customs_export_declaration,
+        foreign_invoice,
+        cmr,
+        eori_certificate,
+      ]
+    deadlines: [vat_return_monthly]
+    dueDays: 10
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [entity, job, file]
+    verify: true
+    steps:
+      - { bg: 'Проверете или поискайте номер EORI', en: 'Check or request the EORI number' }
+      - {
+          bg: 'Съберете декларацията, фактурата и транспортния документ',
+          en: 'Collect the declaration, the invoice and the transport paper',
+        }
+      - { bg: 'Проверете името на вносителя', en: "Check the importer's name" }
+      - { bg: 'Проверете дали митото и ДДС са платени', en: 'Check that duty and VAT are paid' }
+      - { bg: 'Изчислете себестойността на внесената стока', en: 'Compute the landed cost' }
+      - {
+          bg: 'Въведете декларацията в дневника за покупките',
+          en: 'Enter the declaration in the purchase ledger',
+        }
+      - {
+          bg: 'При износ вземете потвърждението за напускане',
+          en: 'For an export, get the exit confirmation',
+        }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+  - key: payroll
+    name: { bg: 'ТРЗ и месечни осигуровки', en: 'Payroll and contributions' }
+    group: payroll
+    description:
+      bg: 'Ведомост, фишове, декларации образец № 1 и № 6, суми за плащане и запори.'
+      en: 'The pay sheet, payslips, declarations 1 and 6, the amounts to pay and garnishments.'
+    buyers: [company, sole_trader, association]
+    recurrence: monthly
+    documents:
+      [
+        timesheet,
+        leave_order,
+        sick_note,
+        employment_contract,
+        employment_amendment,
+        bailiff_garnishment,
+        management_contract,
+      ]
+    deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly]
+    dueRule: declaration_1_monthly
+    dueDays: 25
+    leadDays: 20
+    preparedBy: assistant
+    review: second_person
+    clientApproves: true
+    records: [job, deadline, request, file, poa]
+    verify: true
+    suggest:
+      employees: true
+      reason:
+        {
+          bg: 'Има служители: заплати и осигуровки всеки месец.',
+          en: 'It has employees: pay and contributions every month.',
+        }
+    steps:
+      - {
+          bg: 'Поискайте присъствените форми и промените',
+          en: 'Ask for the timesheets and the changes',
+        }
+      - {
+          bg: 'Проверете дали всеки нов договор е вписан в регистъра',
+          en: 'Check that each new contract is entered in the register',
+        }
+      - { bg: 'Въведете отпуските и болничните', en: 'Enter the leave and the sick days' }
+      - {
+          bg: 'Приложете запорите в допустимия размер',
+          en: 'Apply the garnishments within the limit',
+        }
+      - { bg: 'Изчислете заплатите', en: 'Compute the pay' }
+      - {
+          bg: 'Проверете минималния и максималния осигурителен доход',
+          en: 'Check the minimum and maximum insurable income',
+        }
+      - { bg: 'Сравнете с миналия месец', en: 'Compare with last month' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - {
+          bg: 'Изпратете фишовете и списъка за плащане',
+          en: 'Send the payslips and the payment list',
+        }
+      - { bg: 'Подайте двете декларации', en: 'File both declarations' }
+      - { bg: 'Засечете плащанията', en: 'Match the payments' }
+  - key: civil_contracts
+    name: { bg: 'Граждански договори', en: 'Civil contracts' }
+    group: payroll
+    description:
+      bg: 'Договор, осигуровки и данък, сметка за изплатени суми и декларации.'
+      en: 'The contract, contributions and tax, the statement of paid sums and the declarations.'
+    buyers: [company, sole_trader, association]
+    recurrence: event
+    documents:
+      [civil_contract, contractor_insurance_declaration, acceptance_protocol, payment_order]
+    deadlines: [declaration_1_monthly, declaration_6_monthly, withholding_tax_declaration]
+    dueDays: 5
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, file, request]
+    verify: true
+    steps:
+      - {
+          bg: 'Проверете, че работата не е трудово правоотношение',
+          en: 'Check that the work is not employment',
+        }
+      - {
+          bg: 'Вземете декларацията на изпълнителя за осигуряване',
+          en: "Get the contractor's insurance declaration",
+        }
+      - { bg: 'Съставете договора', en: 'Draw up the contract' }
+      - {
+          bg: 'При плащане изчислете осигуровките и данъка',
+          en: 'On payment, compute the contributions and the tax',
+        }
+      - { bg: 'Издайте сметката за изплатени суми', en: 'Issue the statement of paid sums' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Включете сумите в декларациите', en: 'Include it in the declarations' }
+      - { bg: 'Изпратете сумите за плащане', en: 'Send the payment amounts' }
+      - { bg: 'Пазете данните за годишната справка', en: 'Keep the data for the yearly report' }
+  - key: employment_contract_docs
+    name:
+      { bg: 'Назначаване, промяна и освобождаване', en: 'Hiring, change and termination papers' }
+    group: payroll
+    description:
+      bg: 'Договор, допълнително споразумение, заповед за прекратяване, вписване в регистъра на заетостта и разрешения за чужденци.'
+      en: 'The contract, the additional agreement, the termination order, the entry in the employment register and permits for foreigners.'
+    buyers: [company, sole_trader, association]
+    recurrence: event
+    documents:
+      [
+        employment_contract,
+        employment_amendment,
+        termination_order,
+        work_fitness_certificate,
+        foreign_worker_permit,
+        job_description,
+        employment_record_protocol,
+      ]
+    deadlines: [employment_record_change, employment_record_termination, permit_expiry]
+    dueDays: 0
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, file, request, poa]
+    verify: true
+    verifyNote:
+      bg: 'Задайте датата на събитието: вписването е преди първия работен ден.'
+      en: 'Set the event date: the entry comes before the first working day.'
+    steps:
+      - {
+          bg: 'Съберете данните, без да копирате личната карта',
+          en: 'Collect the data without copying the identity card',
+        }
+      - { bg: 'Проверете разрешението и медицинското', en: 'Check the permit and the medical note' }
+      - {
+          bg: 'Проверете възнаграждението спрямо минимума',
+          en: 'Check the pay against the minimum',
+        }
+      - { bg: 'Подгответе документа', en: 'Prepare the document' }
+      - { bg: 'Осигурете подписите на двете страни', en: 'Have both parties sign' }
+      - {
+          bg: 'Впишете в регистъра преди първия работен ден',
+          en: 'Enter it in the register before the first working day',
+        }
+      - { bg: 'Запазете приетия протокол', en: 'Store the accepted protocol' }
+      - {
+          bg: 'При прекратяване изчислете обезщетенията и проверете основанието',
+          en: 'On termination, compute the compensation and check the ground',
+        }
+      - { bg: 'Обновете данните за заплати', en: 'Update the payroll' }
+  - key: hr_files
+    name: { bg: 'Трудови досиета и вътрешни правила', en: 'Personnel files and internal rules' }
+    group: payroll
+    description:
+      bg: 'Пълни досиета, правилник за вътрешния трудов ред, правила за работната заплата и график за отпуските.'
+      en: 'Complete files, the internal labour rules, the pay rules and the leave schedule.'
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents:
+      [
+        internal_labour_rules,
+        job_description,
+        employment_contract,
+        leave_request,
+        work_book,
+        work_fitness_certificate,
+      ]
+    deadlines: []
+    dueDays: 90
+    leadDays: 60
+    preparedBy: assistant
+    review: accountant
+    clientApproves: true
+    records: [job, file, request]
+    verify: true
+    verifyNote:
+      bg: 'Срокът за пазене на ведомостите е за проверка, преди да се зададе в досието.'
+      en: 'How long pay records are kept is to be verified before it is set on the file.'
+    steps:
+      - {
+          bg: 'Опишете служителите и нужните документи',
+          en: 'List the employees and the required papers',
+        }
+      - { bg: 'Отбележете какво липсва', en: 'Mark what is missing' }
+      - { bg: 'Поискайте го от клиента', en: 'Ask the client for it' }
+      - {
+          bg: 'Подгответе правилата по образеца на кантората',
+          en: "Prepare the rules from the firm's template",
+        }
+      - { bg: 'Клиентът приема правилата', en: 'The client adopts the rules' }
+      - { bg: 'Служителите се подписват', en: 'The employees sign' }
+      - { bg: 'Ограничете достъпа до досиетата', en: 'Restrict the access to the files' }
+      - { bg: 'Проверете сроковете за съхранение', en: 'Check the retention periods' }
+      - { bg: 'Повторете прегледа след година', en: 'Repeat the review yearly' }
+  - key: sick_leave_processing
+    name:
+      { bg: 'Болнични, майчинство и НОИ', en: 'Sick notes, maternity and the insurance institute' }
+    group: payroll
+    description:
+      bg: 'Удостоверения към НОИ, корекции и получените отговори.'
+      en: 'Certificates to the institute, corrections and the answers received.'
+    buyers: [company, sole_trader, association, person]
+    recurrence: monthly
+    documents:
+      [
+        sick_note,
+        noi_annex_1,
+        maternity_application,
+        child_birth_certificate,
+        bank_account_certificate,
+      ]
+    deadlines: [noi_certificates_monthly]
+    dueRule: noi_certificates_monthly
+    dueDays: 10
+    leadDays: 15
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, file, deadline]
+    verify: true
+    steps:
+      - { bg: 'Впишете документа и датата му', en: 'Register the paper and its date' }
+      - {
+          bg: 'Проверете номер, дати и работодател, без да четете диагнозата',
+          en: 'Check the number, dates and employer without reading the diagnosis',
+        }
+      - {
+          bg: 'Проверете дали е продължение на предишен болничен',
+          en: 'Check whether it continues an earlier one',
+        }
+      - { bg: 'Начислете дните за сметка на работодателя', en: "Pay the employer's days" }
+      - { bg: 'Съставете удостоверението', en: 'Build the certificate' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте до 10-о число', en: 'File by the 10th' }
+      - {
+          bg: 'Прочетете отговора и коригирайте до 3 работни дни',
+          en: 'Read the answer and correct within 3 working days',
+        }
+      - { bg: 'Запазете номера', en: 'Store the number' }
+  - key: employer_annual_reports
+    name: { bg: 'Годишни задължения на работодателя', en: "Employer's yearly reports" }
+    group: payroll
+    description:
+      bg: 'Годишно изравняване на данъка, справки за изплатени доходи и служебни бележки при поискване.'
+      en: 'The yearly tax reconciliation, the income reports and certificates on request.'
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents:
+      [sb_45_1, donation, voluntary_pension_certificate, telk_decision, children_relief_declaration]
+    deadlines: [employer_annual_reconciliation, declaration_6_reconciliation, income_report_art73]
+    dueRule: employer_annual_reconciliation
+    dueDays: 31
+    leadDays: 60
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, file]
+    verify: true
+    suggest:
+      employees: true
+      reason:
+        {
+          bg: 'Има служители: годишно изравняване и справка по чл. 73.',
+          en: 'It has employees: the yearly reconciliation and the art. 73 report.',
+        }
+    steps:
+      - {
+          bg: 'През декември поискайте от служителите документите за облекчения',
+          en: 'Ask the employees for their relief papers in December',
+        }
+      - {
+          bg: 'Проверете къде е основният трудов договор на всеки',
+          en: 'Check where each has the main contract',
+        }
+      - { bg: 'Преизчислете годишния данък', en: 'Recompute the yearly tax' }
+      - { bg: 'Удръжте или върнете разликата', en: 'Withhold or return the difference' }
+      - { bg: 'Подайте декларация образец № 6 за нея', en: 'File declaration 6 for it' }
+      - { bg: 'Съставете двете справки за доходите', en: 'Build both income reports' }
+      - {
+          bg: 'Равнете ги с декларациите за годината',
+          en: 'Agree them with the declarations of the year',
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте справките', en: 'File the reports' }
+      - {
+          bg: 'Издайте служебните бележки до 14 дни от поискването',
+          en: 'Issue certificates within 14 days of a request',
+        }
+  - key: health_and_safety_file
+    name: { bg: 'Документи по безопасност и здраве при работа', en: 'Health and safety papers' }
+    group: payroll
+    description:
+      bg: 'Годишна декларация, инструктажи, връзка със службата по трудова медицина и документи при злополука. Оценката на риска прави специалист.'
+      en: "The yearly declaration, briefing records, the occupational health service and accident papers. The risk assessment is a specialist's work."
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents:
+      [osh_declaration, safety_briefing_record, service_contract, work_accident_declaration]
+    deadlines: [working_conditions_declaration, work_accident_report]
+    dueRule: working_conditions_declaration
+    dueDays: 120
+    leadDays: 60
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, file, deadline]
+    verify: true
+    suggest:
+      employees: true
+      reason:
+        {
+          bg: 'Има служители: документи по безопасност и здраве.',
+          en: 'It has employees: health and safety papers.',
+        }
+    steps:
+      - {
+          bg: 'Проверете за промени от последната декларация',
+          en: 'Check for changes since the last declaration',
+        }
+      - { bg: 'Подайте декларация, ако има промени', en: 'File the declaration if there are any' }
+      - {
+          bg: 'Проверете договора със службата по трудова медицина',
+          en: 'Check the health-service contract',
+        }
+      - {
+          bg: 'Проверете инструктажите по служители',
+          en: 'Check the briefing records per employee',
+        }
+      - { bg: 'Опишете пропуските за клиента', en: 'List the gaps for the client' }
+      - {
+          bg: 'При злополука запишете часа и започнете съобщението',
+          en: 'For an accident, note the time and start the report',
+        }
+      - { bg: 'Подайте го в срок', en: 'File it within the term' }
+      - { bg: 'Запазете разпореждането', en: 'Store the decision' }
+  - key: annual_accounts
+    name:
+      {
+        bg: 'Годишно приключване, ГФО и декларация по чл. 92 ЗКПО',
+        en: 'Annual accounts and corporate return',
+      }
+    group: year_end
+    description:
+      bg: 'Приключване, финансови отчети, годишна декларация, данък върху разходите и обявяване в Търговския регистър.'
+      en: 'The closing, the statements, the corporate return, the expense tax and the publication in the register.'
+    buyers: [company, association]
+    recurrence: yearly
+    documents:
+      [
+        trial_balance,
+        inventory_list,
+        balance_confirmation,
+        loan_schedule,
+        depreciation_schedule,
+        owner_decision,
+        insurance_policy,
+      ]
+    deadlines:
+      [
+        annual_corporate_return,
+        financial_statements_publication,
+        annual_corporate_tax_payment,
+        expense_tax_annual,
+      ]
+    dueRule: annual_corporate_return
+    dueDays: 180
+    leadDays: 150
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [job, deadline, request, entity, journal, poa]
+    verify: true
+    suggest:
+      kinds: [company]
+      reason:
+        {
+          bg: 'Дружество: годишен отчет и декларация по чл. 92 ЗКПО.',
+          en: 'A company: annual accounts and the corporate return.',
+        }
+    steps:
+      - {
+          bg: 'Определете категорията на предприятието и дали подлежи на одит',
+          en: 'Set the size class and the audit duty',
+        }
+      - { bg: 'Изпратете искането за годишното приключване', en: 'Send the year-end request' }
+      - { bg: 'Равнете банка, данъци и заеми', en: 'Agree the bank, tax and loan balances' }
+      - { bg: 'Пребройте наличностите и касата', en: 'Count the stock and the cash' }
+      - { bg: 'Прегледайте вземанията', en: 'Review the receivables' }
+      - { bg: 'Приключете годината', en: 'Close the year' }
+      - { bg: 'Преобразувайте резултата за данъчни цели', en: 'Adjust the result for tax' }
+      - {
+          bg: 'Изчислете данъка върху разходите, включително при загуба',
+          en: 'Compute the expense tax, also with a loss',
+        }
+      - { bg: 'Съставете отчетите и приложенията', en: 'Build the statements and the notes' }
+      - { bg: 'Преглед от съдружник', en: 'A partner reviews' }
+      - {
+          bg: 'Клиентът подписва, декларацията се подава',
+          en: 'The client signs and the return is filed',
+        }
+      - {
+          bg: 'След приемане от собствениците обявете отчета',
+          en: 'After the owners approve, publish the statements',
+        }
+  - key: no_activity
+    name: { bg: 'Декларация за липса на дейност', en: 'No-activity declaration' }
+    group: year_end
+    description:
+      bg: 'Проверка, че няма дейност, декларация в регистъра и какво друго остава дължимо.'
+      en: 'The test that there was no activity, the declaration in the register and what else stays due.'
+    buyers: [company]
+    recurrence: yearly
+    documents: [bank_statement, company_status_certificate, trial_balance, power_of_attorney]
+    deadlines: [no_activity_declaration]
+    dueRule: no_activity_declaration
+    dueDays: 180
+    leadDays: 90
+    preparedBy: assistant
+    review: second_person
+    clientApproves: true
+    records: [entity, job, deadline, poa]
+    verify: true
+    verifyNote:
+      bg: 'Декларацията се подава веднъж, за първата година без дейност; после се проверява всяка година. Дали се отнася за ЕТ е за проверка.'
+      en: 'Filed once, for the first inactive year; after that it is checked yearly. Whether it covers sole traders is to be verified.'
+    suggest:
+      kinds: [company]
+      dormant: true
+      reason:
+        {
+          bg: 'Дружество без дейност: декларация за липса на дейност.',
+          en: 'A dormant company: the no-activity declaration.',
+        }
+    steps:
+      - {
+          bg: 'Проверете банка, ДДС и заплати за движение',
+          en: 'Check the bank, VAT and pay for any movement',
+        }
+      - {
+          bg: 'Проверете за по-ранна декларация',
+          en: 'Check whether an earlier declaration exists',
+        }
+      - {
+          bg: 'Ако е имало дейност, преминете към годишно приключване',
+          en: 'If there was activity, switch to the annual accounts',
+        }
+      - { bg: 'Подгответе декларацията', en: 'Prepare the declaration' }
+      - { bg: 'Клиентът подписва', en: 'The client signs' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Запазете доказателството', en: 'Store the proof' }
+      - { bg: 'Насрочете проверката за следващата година', en: "Set next year's check" }
+  - key: corporate_advances
+    name: { bg: 'Авансови вноски за корпоративен данък', en: 'Corporate-tax advances' }
+    group: year_end
+    description:
+      bg: 'Вид на вноските, прогноза, декларация, напомняния и промяна през есента.'
+      en: 'The class of the payer, the forecast, the declaration, reminders and a change in autumn.'
+    buyers: [company, association]
+    recurrence: yearly
+    documents: [corporate_tax_return, trial_balance, corporate_advance_declaration]
+    deadlines:
+      [
+        corporate_advance_declaration,
+        corporate_advance_monthly,
+        corporate_advance_monthly_q1,
+        corporate_advance_monthly_december,
+        corporate_advance_quarterly,
+        corporate_advance_quarterly_q3,
+        corporate_advance_change,
+      ]
+    dueRule: corporate_advance_declaration
+    dueDays: 105
+    leadDays: 45
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [entity, job, deadline]
+    verify: true
+    verifyNote:
+      bg: 'Вноските са месечни или тримесечни според приходите; задачата е годишна, а сроковете за вноските идват от правилата.'
+      en: 'The instalments are monthly or quarterly by sales; the job is yearly and the instalment dates come from the rules.'
+    steps:
+      - {
+          bg: 'Вижте нетните приходи отпреди две години',
+          en: 'Read the net sales of two years back',
+        }
+      - { bg: 'Определете вида на вноските', en: 'Set the class of the payer' }
+      - { bg: 'Прогнозирайте печалбата', en: 'Forecast the profit' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Изпратете сумите и сроковете', en: 'Send the amounts and the dates' }
+      - { bg: 'Засечете плащанията', en: 'Match the payments' }
+      - {
+          bg: 'През есента сравнете прогнозата с резултата',
+          en: 'In autumn, compare the forecast with the result',
+        }
+      - { bg: 'Подайте промяна, ако е изгодно', en: 'File a change when it pays' }
+  - key: dividend_distribution
+    name: { bg: 'Разпределяне на дивидент', en: 'Dividend distribution' }
+    group: year_end
+    description:
+      bg: 'Проверка дали печалбата може да се разпредели, решение, данък, декларация и документи за плащане.'
+      en: 'The test that profit may be paid out, the decision, the tax, the declaration and the payment papers.'
+    buyers: [company]
+    recurrence: event
+    documents:
+      [financial_statements, owner_decision, bank_account_certificate, tax_declaration_4001]
+    deadlines: [dividend_tax_payment, withholding_tax_declaration]
+    dueRule: dividend_tax_payment
+    dueDays: 28
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [entity, job, file, deadline]
+    verify: true
+    steps:
+      - { bg: 'Проверете дали отчетът е приет', en: 'Check that the statements are approved' }
+      - { bg: 'Проверете печалба, загуби и резерви', en: 'Check the profit, losses and reserves' }
+      - { bg: 'Подгответе решението', en: 'Draft the decision' }
+      - { bg: 'Изчислете данъка според получателя', en: 'Compute the tax by kind of recipient' }
+      - { bg: 'Преглед от съдружник', en: 'A partner reviews' }
+      - { bg: 'Собственикът подписва', en: 'The owner signs' }
+      - { bg: 'Изплатете и запазете доказателството', en: 'Pay and store the proof' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Платете данъка', en: 'Pay the tax' }
+      - { bg: 'Осчетоводете разпределението', en: 'Post the distribution' }
+  - key: withholding_tax
+    name: { bg: 'Данък при източника и спогодби', en: 'Withholding tax and treaty relief' }
+    group: year_end
+    description:
+      bg: 'Вид на дохода, ставка, доказателства по спогодбата и декларация.'
+      en: 'The kind of income, the rate, the treaty proof and the declaration.'
+    buyers: [company, sole_trader, association]
+    recurrence: quarterly
+    documents:
+      [
+        foreign_invoice,
+        foreign_residence_certificate,
+        service_contract,
+        rental_contract,
+        payment_order,
+      ]
+    deadlines: [withholding_tax_declaration]
+    dueRule: withholding_tax_declaration
+    dueDays: 28
+    leadDays: 30
+    preparedBy: accountant
+    review: second_person
+    clientApproves: false
+    records: [job, deadline, file]
+    verify: true
+    verifyNote:
+      bg: 'Прагът, под който доказателствата се пазят, а не се подават, е за проверка. При спогодба преглежда съдружник.'
+      en: 'The limit under which the proof is kept and not filed is to be verified. A partner reviews when a treaty is used.'
+    steps:
+      - {
+          bg: 'Опишете плащанията за тримесечието към чужбина и към физически лица',
+          en: "List the quarter's payments abroad and to people",
+        }
+      - { bg: 'Определете вида на дохода', en: 'Name the kind of income' }
+      - {
+          bg: 'Проверете спогодбата и удостоверението за местно лице',
+          en: 'Check the treaty and the residence certificate',
+        }
+      - {
+          bg: 'Проверете прага, под който доказателствата само се пазят',
+          en: 'Test the limit under which the proof is only kept',
+        }
+      - { bg: 'Изчислете данъка', en: 'Compute the tax' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Подайте декларацията', en: 'File the declaration' }
+      - { bg: 'Изпратете данните за плащане', en: 'Send the payment details' }
+      - { bg: 'Издайте удостоверение на получателя', en: 'Give the recipient a certificate' }
+  - key: nsi_annual_report
+    name: { bg: 'Годишен отчет за дейността пред НСИ', en: 'Statistical annual report' }
+    group: year_end
+    description:
+      bg: 'Формулярите според размера, данни за персонала и дейността и подаване.'
+      en: "The forms of the entity's size, staff and activity data and the filing."
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents: [trial_balance, payroll, financial_statements, nsi_report]
+    deadlines: [annual_activity_report_nsi, consolidated_activity_report_nsi]
+    dueRule: annual_activity_report_nsi
+    dueDays: 180
+    leadDays: 90
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [entity, job, deadline, file]
+    verify: true
+    suggest:
+      kinds: [company, sole_trader, association]
+      reason:
+        {
+          bg: 'Предприятие с дейност: годишен отчет пред НСИ.',
+          en: 'An active enterprise: the statistical annual report.',
+        }
+    steps:
+      - { bg: 'Изберете комплекта формуляри', en: 'Pick the set of forms' }
+      - { bg: 'Попълнете от приключеното счетоводство', en: 'Fill it from the closed ledger' }
+      - { bg: 'Добавете данните за персонала', en: 'Add the staff numbers' }
+      - {
+          bg: 'Разделете продажбите по дейност и място',
+          en: 'Split the sales by activity and place',
+        }
+      - { bg: 'Пуснете проверките на портала', en: "Run the portal's checks" }
+      - { bg: 'Преглед от счетоводител', en: 'The accountant reviews' }
+      - { bg: 'Подайте отчета', en: 'File the report' }
+      - { bg: 'Запазете номера', en: 'Store the number' }
+  - key: company_formation
+    name: { bg: 'Учредяване на ЕООД или ООД', en: 'Company formation' }
+    group: registrations
+    description:
+      bg: 'Име, документи, заявление от лице с право да подава и първите регистрации. Правните документи са работа на адвокат.'
+      en: 'The name, the documents, the application by a person entitled to file and the first registrations. Legal drafting belongs to a lawyer.'
+    buyers: [company]
+    recurrence: once
+    documents:
+      [
+        beneficial_owner_declaration,
+        source_of_funds_declaration,
+        power_of_attorney,
+        bank_account_certificate,
+        articles_of_association,
+      ]
+    deadlines: [register_change]
+    dueDays: 14
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [proposal, aml, entity, job, poa]
+    verify: true
+    verifyNote:
+      bg: 'Кой може да подава заявлението и с какво пълномощно се проверява преди подаване.'
+      en: 'Who may file the application and with what authority is checked before filing.'
+    steps:
+      - { bg: 'Направете проверките на клиента', en: 'Run the client checks' }
+      - {
+          bg: 'Уточнете име, седалище, дейност, капитал и управител',
+          en: 'Agree the name, seat, activity, capital and manager',
+        }
+      - { bg: 'Проверете името', en: 'Check the name' }
+      - { bg: 'Подгответе документите', en: 'Prepare the documents' }
+      - { bg: 'Нотариална заверка и набирателна сметка', en: 'The notary and the capital account' }
+      - { bg: 'Платете държавната такса', en: 'Pay the state fee' }
+      - { bg: 'Подайте заявлението', en: 'File the application' }
+      - { bg: 'Отговорете на указанията още същия ден', en: 'Answer the instructions the same day' }
+      - {
+          bg: 'След вписването уредете правата в НАП',
+          en: 'After the entry, set the rights at the NRA',
+        }
+      - {
+          bg: 'Проверете ДДС, осигуровките на собственика и действителните собственици',
+          en: "Check VAT, the owner's contributions and the beneficial owners",
+        }
+      - { bg: 'Подпишете договора за месечно обслужване', en: 'Sign the monthly engagement' }
+  - key: commercial_register_change
+    name: { bg: 'Промени в Търговския регистър', en: 'Changes in the Commercial Register' }
+    group: registrations
+    description:
+      bg: 'Управител, адрес, дейност, капитал, прехвърляне на дялове и действителни собственици.'
+      en: 'Manager, address, activity, capital, share transfer and beneficial owners.'
+    buyers: [company, sole_trader, association]
+    recurrence: event
+    documents:
+      [
+        company_status_certificate,
+        articles_of_association,
+        owner_decision,
+        share_transfer_agreement,
+        beneficial_owner_declaration,
+        register_refusal,
+      ]
+    deadlines: [register_change, beneficial_owner_change, manager_resignation, articles_in_euro]
+    dueRule: register_change
+    dueDays: 7
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [entity, job, poa, file]
+    verify: true
+    verifyNote:
+      bg: 'Кой може да подава заявлението и с какво пълномощно се проверява преди подаване.'
+      en: 'Who may file the application and with what authority is checked before filing.'
+    steps:
+      - { bg: 'Прегледайте актуалното вписване', en: 'Read the present entry' }
+      - { bg: 'Опишете променените обстоятелства', en: 'List the changed facts' }
+      - {
+          bg: 'Подгответе решението и декларациите',
+          en: 'Prepare the decision and the declarations',
+        }
+      - {
+          bg: 'При дялове проверете за неизплатени заплати и осигуровки',
+          en: 'For shares, check for unpaid wages and contributions',
+        }
+      - { bg: 'Нотариална заверка', en: 'The notary' }
+      - { bg: 'Платете таксата', en: 'Pay the fee' }
+      - { bg: 'Подайте в 7-дневен срок', en: 'File within 7 days' }
+      - { bg: 'Следете преписката всеки ден', en: 'Watch the case daily' }
+      - { bg: 'Отговорете на указанията', en: 'Answer the instructions' }
+      - {
+          bg: 'Обновете данните на фирмата, банката и лицензите',
+          en: 'Update the entity, the bank and the licences',
+        }
+  - key: company_liquidation
+    name: { bg: 'Ликвидация и закриване', en: 'Liquidation and closing' }
+    group: registrations
+    description:
+      bg: 'Решение, покана до кредиторите, баланси, декларации, предаване на архива и заличаване.'
+      en: 'The decision, the notice to creditors, balance sheets, returns, the archive handover and the deletion.'
+    buyers: [company]
+    recurrence: once
+    documents:
+      [
+        owner_decision,
+        trial_balance,
+        nra_obligations_statement,
+        payroll,
+        termination_order,
+        register_application,
+      ]
+    deadlines: [last_period_return, register_change]
+    dueDays: 210
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [proposal, job, entity, deadline, file]
+    verify: true
+    verifyNote:
+      bg: 'Ликвидацията трае месеци; крайната дата е на кантората.'
+      en: "A liquidation takes months; the end date is the firm's own."
+    steps:
+      - {
+          bg: 'Проверете задълженията, персонала и активите',
+          en: 'Check the debts, the staff and the assets',
+        }
+      - { bg: 'Изберете обикновения или бързия ред', en: 'Choose the ordinary or the fast way' }
+      - { bg: 'Решение и ликвидатор', en: 'The decision and the liquidator' }
+      - { bg: 'Уведомете НАП', en: 'Notify the NRA' }
+      - { bg: 'Покана до кредиторите', en: 'The invitation to the creditors' }
+      - { bg: 'Начален ликвидационен баланс', en: 'The opening balance' }
+      - {
+          bg: 'Съберете вземанията, платете задълженията и прекратете договорите',
+          en: 'Collect, pay and end the contracts',
+        }
+      - {
+          bg: 'Предайте ведомостите на НОИ',
+          en: 'Hand over the pay records to the insurance institute',
+        }
+      - { bg: 'Краен баланс и декларации', en: 'The final balance and the returns' }
+      - {
+          bg: 'Дерегистрирайте ДДС и касовите апарати',
+          en: 'Deregister VAT and the cash registers',
+        }
+      - { bg: 'Заявете заличаване', en: 'Ask for the deletion' }
+      - {
+          bg: 'Приключете ангажимента и задайте срок за съхранение',
+          en: 'Close the engagement and set the retention',
+        }
+  - key: registered_address
+    name: { bg: 'Адрес на управление и кореспонденция', en: 'Registered address and mail' }
+    group: registrations
+    description:
+      bg: 'Адрес, получаване на писма и известие в същия ден.'
+      en: 'The address, the receipt of letters and a same-day notice.'
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents: [accounting_engagement_contract, beneficial_owner_declaration, power_of_attorney]
+    deadlines: [letter_response]
+    dueDays: 30
+    leadDays: 45
+    preparedBy: reception
+    review: partner
+    clientApproves: false
+    records: [engagement, aml, letter, invoice]
+    verify: true
+    steps:
+      - { bg: 'Направете проверките на клиента', en: 'Run the client checks' }
+      - { bg: 'Подпишете договора', en: 'Sign the contract' }
+      - { bg: 'Впишете адреса', en: 'Register the address' }
+      - { bg: 'Сканирайте всяко писмо в деня на получаване', en: 'Scan each letter on the day' }
+      - { bg: 'Запишете датата на връчване', en: 'Note the date of service' }
+      - {
+          bg: 'Отворете задача за писмата от органи',
+          en: 'Open a job for letters from authorities',
+        }
+      - {
+          bg: 'Подновете или накрая поискайте промяна на адреса',
+          en: 'Renew or, at the end, ask the client to change the address',
+        }
+  - key: certificates
+    name: { bg: 'Удостоверения и справки', en: 'Certificates' }
+    group: registrations
+    description:
+      bg: 'Задължения, местно лице, актуално състояние, оборот и доходи.'
+      en: 'Debts, tax residence, register status, turnover and income.'
+    buyers: [company, sole_trader, person, association]
+    recurrence: event
+    documents: [power_of_attorney, nra_obligations_statement, foreign_tax_proof]
+    deadlines: []
+    dueDays: 14
+    preparedBy: assistant
+    review: second_person
+    clientApproves: false
+    records: [job, poa, file]
+    verify: true
+    steps:
+      - { bg: 'Попитайте кой го иска и до кога', en: 'Ask who needs it and by when' }
+      - { bg: 'Изберете точното удостоверение и година', en: 'Pick the right certificate and year' }
+      - {
+          bg: 'Проверете данъчната сметка и погасете малките задължения',
+          en: 'Check the tax account and clear small debts',
+        }
+      - { bg: 'Проверете пълномощното', en: 'Check the power of attorney' }
+      - { bg: 'Подайте искането', en: 'File the request' }
+      - { bg: 'Запишете срока', en: 'Note the due date' }
+      - { bg: 'Проверете текста', en: 'Check the text' }
+      - { bg: 'Предайте и запазете копие', en: 'Hand it over and store a copy' }
+  - key: authority_letters
+    name: { bg: 'Писма и искания от НАП, НОИ и общината', en: 'Letters from authorities' }
+    group: authorities
+    description:
+      bg: 'Прочитане, срок, отговор и доказателство за изпращане.'
+      en: 'Reading, the term, the answer and the proof of sending.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents:
+      [
+        nra_letter,
+        nra_document_request,
+        nra_mismatch_notice,
+        noi_order,
+        municipality_letter,
+        power_of_attorney,
+      ]
+    deadlines: [letter_response]
+    dueRule: letter_response
+    dueDays: 7
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [letter, job, poa, file]
+    verify: true
+    verifyNote:
+      bg: 'Срокът е посочен в самото писмо и тече от връчването: проверете датата.'
+      en: 'The term is printed in the letter and runs from its service: check the date.'
+    steps:
+      - {
+          bg: 'Впишете писмото с датата на връчване',
+          en: 'Register the letter with the date of service',
+        }
+      - { bg: 'Задайте срока', en: 'Set the term' }
+      - { bg: 'Проверете кой може да отговори', en: 'Check who may answer' }
+      - { bg: 'Опишете какво се иска', en: 'List what is asked' }
+      - { bg: 'Съберете го от досиетата', en: 'Collect it from the files' }
+      - { bg: 'Подгответе отговора', en: 'Draft the answer' }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - {
+          bg: 'Клиентът потвърждава фактите и документите',
+          en: 'The client agrees to the facts and documents',
+        }
+      - { bg: 'Изпратете и запазете номера', en: 'Send it and store the number' }
+      - { bg: 'Проследете резултата', en: 'Follow the result' }
+  - key: authority_inspection
+    name:
+      {
+        bg: 'Съдействие при проверка на НАП, НОИ или Инспекцията по труда',
+        en: 'Support during an inspection',
+      }
+    group: authorities
+    description:
+      bg: 'Подготовка, присъствие, отговори и изпълнение на предписанията.'
+      en: 'Preparation, presence, answers and the measures ordered.'
+    buyers: [company, sole_trader, association]
+    recurrence: event
+    documents:
+      [
+        nra_check_order,
+        nra_check_protocol,
+        labour_inspection_protocol,
+        payroll,
+        employment_contract,
+        cash_register_period_report,
+      ]
+    deadlines: [letter_response, inspection_measure_due]
+    dueDays: 7
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [letter, job, meeting, poa, file]
+    verify: true
+    steps:
+      - { bg: 'Прочетете обхвата и периода', en: 'Read the scope and the period' }
+      - { bg: 'Определете един човек за контакт', en: 'Name one contact' }
+      - { bg: 'Съберете документите с опис', en: 'Collect the papers with a list' }
+      - {
+          bg: 'Потърсете слабите места и кажете на клиента',
+          en: 'Look for weak points and tell the client',
+        }
+      - { bg: 'Предайте с протокол', en: 'Hand over against a protocol' }
+      - { bg: 'Присъствайте на проверката', en: 'Attend the inspection' }
+      - { bg: 'Прочетете протокола преди подписване', en: 'Read the protocol before it is signed' }
+      - {
+          bg: 'Въведете всяко предписание със срока му',
+          en: 'Enter each ordered measure with its date',
+        }
+      - { bg: 'Отчетете изпълнението', en: 'Report that it is done' }
+  - key: tax_audit_representation
+    name: { bg: 'Защита при ревизия', en: 'Representation in a tax audit' }
+    group: authorities
+    description:
+      bg: 'Стратегия, документи, обяснения и възражение.'
+      en: 'The strategy, documents, explanations and the objection.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents:
+      [
+        nra_audit_order,
+        nra_audit_report,
+        nra_document_request,
+        trial_balance,
+        sales_ledger,
+        purchase_ledger,
+        power_of_attorney,
+      ]
+    deadlines: [letter_response, audit_objection]
+    dueRule: audit_objection
+    dueDays: 14
+    preparedBy: partner
+    review: second_person
+    clientApproves: true
+    records: [proposal, letter, job, meeting, poa, file]
+    verify: true
+    verifyNote:
+      bg: 'Срокът за възражение тече от връчването на ревизионния доклад.'
+      en: 'The term for the objection runs from the service of the audit report.'
+    steps:
+      - { bg: 'Впишете заповедта и срока ѝ', en: 'Register the order and its term' }
+      - { bg: 'Подпишете отделен договор', en: 'Sign a separate engagement' }
+      - {
+          bg: 'Подгответе досието за ревизирания период',
+          en: 'Build the file for the audited period',
+        }
+      - { bg: 'Отговаряйте на всяко искане в срок', en: 'Answer each request in time' }
+      - { bg: 'Водете опис на предадените документи', en: 'Keep a list of all papers handed over' }
+      - {
+          bg: 'Прегледайте констатациите в доклада една по една',
+          en: "Review the report's findings one by one",
+        }
+      - { bg: 'Напишете възражението в 14-дневен срок', en: 'Write the objection within 14 days' }
+      - { bg: 'Одобрение от клиента', en: 'The client approves' }
+      - { bg: 'Подайте възражението', en: 'File the objection' }
+      - {
+          bg: 'Прочетете акта и посъветвайте за обжалване',
+          en: 'Read the act and advise on an appeal',
+        }
+  - key: tax_appeal
+    name: { bg: 'Обжалване на актове и наказателни постановления', en: 'Appeals' }
+    group: authorities
+    description:
+      bg: 'Срок, основания, документи за адвоката и обезпечение на дълга. Делото пред съд е работа на адвокат.'
+      en: 'The term, the grounds, the papers for the lawyer and security for the debt. Court work belongs to a lawyer.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents: [nra_audit_act, nra_assessment_act, penalty_act, payment_order, power_of_attorney]
+    deadlines: [audit_act_appeal, penalty_appeal_term]
+    dueRule: audit_act_appeal
+    dueDays: 14
+    preparedBy: partner
+    review: partner
+    clientApproves: true
+    records: [letter, job, proposal, file]
+    verify: true
+    verifyNote:
+      bg: 'Срокът за наказателно постановление е за проверка.'
+      en: 'The term for a penalty decree is to be verified.'
+    steps:
+      - {
+          bg: 'Запишете датата на връчване и изчислете последния ден',
+          en: 'Note the date of service and compute the last day',
+        }
+      - { bg: 'Прочетете мотивите', en: 'Read the reasons' }
+      - { bg: 'Оценете шанса и разходите', en: 'Estimate the chance and the cost' }
+      - { bg: 'Клиентът решава писмено', en: 'The client decides in writing' }
+      - { bg: 'При нужда поискайте спиране на изпълнението', en: 'Ask for a suspension if needed' }
+      - { bg: 'Подгответе жалбата с адвоката', en: 'Draft the appeal with the lawyer' }
+      - { bg: 'Подайте чрез органа, издал акта', en: 'File through the issuing office' }
+      - { bg: 'Запазете доказателството', en: 'Store the proof' }
+      - { bg: 'Проследете решението', en: 'Follow the decision' }
+      - { bg: 'Осчетоводете резултата', en: 'Post the result' }
+  - key: tax_account_review
+    name:
+      {
+        bg: 'Проверка на данъчно-осигурителната сметка и разсрочване',
+        en: 'Tax account review and rescheduling',
+      }
+    group: authorities
+    description:
+      bg: 'Задължения по видове, сгрешени плащания, прихващане, липсващи здравни осигуровки и план за плащане.'
+      en: 'Debts by kind, misplaced payments, set-off, missing health contributions and a payment plan.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents:
+      [
+        nra_obligations_statement,
+        health_insurance_status,
+        contribution_payment_order,
+        nra_payment_invitation,
+        power_of_attorney,
+      ]
+    deadlines: [letter_response]
+    dueDays: 14
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [job, poa, letter, file]
+    verify: true
+    steps:
+      - { bg: 'Вземете справката за задълженията', en: 'Get the statement' }
+      - { bg: 'Сверете я с подадените декларации', en: 'Match it with the returns filed' }
+      - {
+          bg: 'Засечете плащанията и намерете грешните кодове',
+          en: 'Match the payments and find the wrong codes',
+        }
+      - { bg: 'Опишете какво наистина се дължи', en: 'List what is truly due' }
+      - {
+          bg: 'Изчислете липсващите здравни осигуровки',
+          en: 'Compute the missing health contributions',
+        }
+      - { bg: 'Предложете плащане, прихващане или план', en: 'Propose payment, set-off or a plan' }
+      - { bg: 'Клиентът решава', en: 'The client decides' }
+      - { bg: 'Подайте искането', en: 'File the request' }
+      - { bg: 'Проверете сметката отново след 30 дни', en: 'Check the account again after 30 days' }
+  - key: tax_consultation
+    name: { bg: 'Данъчна и счетоводна консултация', en: 'Consultation' }
+    group: advice
+    description:
+      bg: 'Среща и кратко писмено обобщение.'
+      en: 'A meeting and a short written summary.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents: [other]
+    deadlines: []
+    dueDays: 7
+    preparedBy: accountant
+    review: none
+    clientApproves: false
+    records: [meeting, job, invoice]
+    verify: true
+    steps:
+      - { bg: 'Вземете въпроса писмено', en: 'Take the question in writing' }
+      - {
+          bg: 'Проверете за конфликт на интереси и статуса на клиента',
+          en: "Check for conflicts and the client's status",
+        }
+      - { bg: 'Договорете цена и време', en: 'Agree the fee and the time' }
+      - {
+          bg: 'Прочетете документите и действащия закон',
+          en: 'Read the papers and the law in force',
+        }
+      - { bg: 'Проведете срещата', en: 'Hold the meeting' }
+      - {
+          bg: 'Изпратете обобщение с фактите, отговора и уговорките',
+          en: 'Send a summary with the facts, the answer and its limits',
+        }
+      - { bg: 'Издайте фактура', en: 'Invoice' }
+      - { bg: 'Предложете услугата, която следва', en: 'Offer the service that follows' }
+  - key: tax_planning
+    name: { bg: 'Данъчно планиране и писмено становище', en: 'Tax planning and written opinion' }
+    group: advice
+    description:
+      bg: 'Сравнени варианти с числа, рискове и подписано становище.'
+      en: 'Compared options with figures, the risks and a signed opinion.'
+    buyers: [person, sole_trader, company]
+    recurrence: once
+    documents: [financial_statements, corporate_tax_return, articles_of_association, contract]
+    deadlines: []
+    dueDays: 30
+    preparedBy: partner
+    review: second_person
+    clientApproves: false
+    records: [proposal, meeting, job, file]
+    verify: true
+    steps:
+      - { bg: 'Запишете фактите и целта', en: 'Write down the facts and the goal' }
+      - {
+          bg: 'Проверете досието и целите на клиента за рискови признаци',
+          en: "Check the client's file and aims for red flags",
+        }
+      - { bg: 'Опишете вариантите', en: 'List the options' }
+      - { bg: 'Изчислете данъка и разходите при всеки', en: 'Compute the tax and cost for each' }
+      - { bg: 'Проверете правилата срещу злоупотреби', en: 'Check the anti-abuse rules' }
+      - { bg: 'Отбележете какво е несигурно', en: 'Note what is uncertain' }
+      - { bg: 'Втори човек оспорва изводите', en: 'A second person challenges it' }
+      - { bg: 'Представете становището', en: 'Present the opinion' }
+      - { bg: 'Клиентът избира писмено', en: 'The client chooses in writing' }
+      - { bg: 'Отворете задачи за стъпките', en: 'Open jobs for the steps' }
+  - key: bank_credit_file
+    name: { bg: 'Документи за банков кредит или лизинг', en: 'File for a loan or a lease' }
+    group: advice
+    description:
+      bg: 'Отчети по образеца на банката, удостоверения за оборот и задължения и прогноза.'
+      en: "Statements in the bank's form, turnover and debt certificates and a forecast."
+    buyers: [company, sole_trader, person]
+    recurrence: event
+    documents:
+      [
+        financial_statements,
+        trial_balance,
+        corporate_tax_return,
+        tax_clearance_certificate,
+        company_status_certificate,
+        loan_schedule,
+      ]
+    deadlines: []
+    dueDays: 10
+    preparedBy: accountant
+    review: second_person
+    clientApproves: true
+    records: [job, file, journal]
+    verify: true
+    steps:
+      - { bg: 'Вземете списъка на банката', en: "Get the bank's list" }
+      - { bg: 'Подгответе междинните отчети', en: 'Prepare the interim statements' }
+      - { bg: 'Поръчайте удостоверенията', en: 'Order the certificates' }
+      - { bg: 'Опишете съществуващите кредити и залози', en: 'List the existing loans and pledges' }
+      - {
+          bg: 'Съставете прогнозата с данните на клиента',
+          en: "Build the forecast with the client's figures",
+        }
+      - { bg: 'Преглед от втори човек', en: 'A second person reviews' }
+      - { bg: 'Клиентът подписва', en: 'The client signs' }
+      - {
+          bg: 'Предайте документите и отговорете на въпросите',
+          en: 'Hand over the papers and answer questions',
+        }
+  - key: document_digitisation
+    name: { bg: 'Сканиране и архивиране на документи', en: 'Scanning and archive' }
+    group: advice
+    description:
+      bg: 'Събиране, сканиране, опис, съхранение, връщане или унищожаване.'
+      en: 'Collection, scanning, the index, storage, return or destruction.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: once
+    documents: [invoice, payroll, contract, bank_statement, trial_balance]
+    deadlines: [retention_review]
+    dueDays: 30
+    preparedBy: assistant
+    review: accountant
+    clientApproves: false
+    records: [file, job, request]
+    verify: true
+    steps:
+      - { bg: 'Пребройте и опишете кутиите', en: 'Count and list the boxes' }
+      - {
+          bg: 'Уточнете полетата на описа и качеството',
+          en: 'Agree the index fields and the quality',
+        }
+      - { bg: 'Приемете документите с протокол', en: 'Take the papers over by protocol' }
+      - { bg: 'Сканирайте и разпознайте текста', en: 'Scan and read the text' }
+      - { bg: 'Подредете по вид, година и контрагент', en: 'Sort by kind, year and party' }
+      - { bg: 'Проверете 5% за грешки', en: 'Sample 5% for errors' }
+      - { bg: 'Задайте срок за съхранение и достъп', en: 'Set the retention and the access' }
+      - { bg: 'Върнете хартиените документи', en: 'Return the paper' }
+      - {
+          bg: 'Унищожавайте само с писмено съгласие и след законовия срок',
+          en: 'Destroy only with written consent and after the legal term',
+        }
+  - key: aml_onboarding
+    name:
+      {
+        bg: 'Мерки по ЗМИП: проверка на клиент и вътрешни правила',
+        en: 'AML checks and internal rules',
+      }
+    group: advice
+    description:
+      bg: 'Идентификация, собственици, ниво на риск, запис за обучение и вътрешни правила.'
+      en: 'Identification, owners, the risk level, the training record and the internal rules.'
+    buyers: [person, sole_trader, company, association]
+    recurrence: event
+    documents:
+      [
+        beneficial_owner_declaration,
+        source_of_funds_declaration,
+        company_status_certificate,
+        articles_of_association,
+      ]
+    deadlines: [aml_review]
+    dueDays: 7
+    preparedBy: accountant
+    review: partner
+    clientApproves: false
+    records: [aml, entity, contact, job]
+    verify: true
+    verifyNote:
+      bg: 'Документът за самоличност се вижда при проверката и не се иска като файл.'
+      en: 'The identity document is seen in the compliance record and not requested as a file.'
+    steps:
+      - { bg: 'Идентифицирайте лицето или фирмата', en: 'Identify the person or entity' }
+      - { bg: 'Посочете собствениците', en: 'Name the owners' }
+      - {
+          bg: 'Проверете за видна политическа личност и в санкционните списъци',
+          en: 'Check political exposure and the sanctions lists',
+        }
+      - {
+          bg: 'Попитайте за произхода на средствата, когато рискът го изисква',
+          en: 'Ask for the origin of funds when the risk asks',
+        }
+      - { bg: 'Определете нивото на риск с мотив', en: 'Set the risk level with a reason' }
+      - { bg: 'Одобрение от съдружник', en: 'A partner approves' }
+      - { bg: 'Задайте дата за следващ преглед', en: 'Set the review date' }
+      - { bg: 'Обучете служителите и пазете записа', en: 'Train the staff and keep the record' }
+      - {
+          bg: 'Пазете данните пет години след края',
+          en: 'Keep the data for five years after the end',
+        }
+  - key: gdpr_documentation
+    name: { bg: 'Документи по защита на личните данни', en: 'Data-protection papers' }
+    group: advice
+    description:
+      bg: 'Договор с обработващ, регистър на дейностите, уведомления и план при нарушение. Правните становища са работа на адвокат.'
+      en: 'The processor contract, the records of processing, notices and the breach plan. Legal opinions belong to a lawyer.'
+    buyers: [company, sole_trader, association]
+    recurrence: yearly
+    documents: [data_processing_agreement, service_contract, internal_labour_rules]
+    deadlines: [gdpr_yearly_review]
+    dueDays: 90
+    leadDays: 60
+    preparedBy: accountant
+    review: partner
+    clientApproves: true
+    records: [job, file, engagement]
+    verify: true
+    steps:
+      - {
+          bg: 'Опишете какви данни се обработват и защо',
+          en: 'List what data is processed and why',
+        }
+      - {
+          bg: 'Посочете обработващите и проверете договорите',
+          en: 'Name the processors and check the contracts',
+        }
+      - {
+          bg: 'Съставете регистъра на дейностите по обработване',
+          en: 'Write the records of processing',
+        }
+      - {
+          bg: 'Подгответе уведомленията за служители и клиенти',
+          en: 'Prepare the notices for staff and customers',
+        }
+      - { bg: 'Задайте достъп и срокове за съхранение', en: 'Set the access and the retention' }
+      - { bg: 'Напишете плана при нарушение', en: 'Write the breach plan' }
+      - { bg: 'Клиентът приема документите', en: 'The client adopts the papers' }
+      - {
+          bg: 'Подпишете договора за обработване с кантората',
+          en: 'Sign the processor contract with the firm',
+        }
+      - { bg: 'Преглеждайте всяка година', en: 'Review yearly' }

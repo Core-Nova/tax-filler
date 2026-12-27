@@ -15,6 +15,8 @@ include(
     "libs:flags",
     "libs:testing",
     "libs:records",
+    // TX04: the services a firm sells, as data per country; practice-service and work-service read it
+    "libs:service-catalogue",
     "libs:jurisdiction",
     "libs:pdf",
     // F02: typed clients generated from the contracts by scripts/contract-clients.mjs

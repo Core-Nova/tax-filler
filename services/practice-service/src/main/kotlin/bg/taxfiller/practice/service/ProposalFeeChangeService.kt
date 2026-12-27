@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.service
 
 import bg.taxfiller.practice.model.Caller
+import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.RecordView
@@ -51,8 +52,8 @@ class ProposalFeeChangeService(
                 throw bg.taxfiller.records.TransitionNotAllowedException(current.status, ProposalKind.DRAFT)
             }
             val data = current.data.deepCopy()
-            data.path(ProposalRules.LINES).forEach { line -> changeLine(line as ObjectNode, percent) }
-            val total = totalOf(data.path(ProposalRules.LINES).map { it.path(ProposalRules.FEE) }, data)
+            data.path(ProposalRules.LINES).forEach { line -> changeLine(caller, line as ObjectNode, percent) }
+            val total = FeeTerms.total(data.path(ProposalRules.LINES), data)
             if (total == null) data.remove(ProposalRules.TOTAL) else data.set<ObjectNode>(ProposalRules.TOTAL, total)
             val now = clock.instant()
             letters.draft(LetterSubject(caller.firmId, current.clientId, id, data, now))
@@ -66,12 +67,16 @@ class ProposalFeeChangeService(
         }
 
     private fun changeLine(
+        caller: Caller,
         line: ObjectNode,
         percent: BigDecimal,
     ) {
         val previous = line.path("previousFee").takeIf { it.isObject } ?: return
         val fee = RenewalFees.changed(BigDecimal(previous.path("amount").asText("0")), percent)
         (line.path(ProposalRules.FEE) as? ObjectNode)?.put("amount", fee.toPlainString())
+        // from the engagement the line renews, so a second change starts from the same terms as the fee does
+        val engagement = uuidIn(line, "engagementId")?.let { store.reader.find(EngagementKind.table, caller.firmId, it) } ?: return
+        FeeTerms.renew(store.rows.toModel(engagement).data, line, percent)
     }
 
     private companion object {

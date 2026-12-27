@@ -1378,7 +1378,7 @@ operations:
   work-service_receivePracticeEngagementCreated:
     action: receive
     channel: { $ref: '#/channels/practiceEngagementCreated' }
-    title: work-service consumes practice.engagement.created.v1 (design, AX01, not built; durable `work-practice-engagement-created`)
+    title: work-service consumes practice.engagement.created.v1 (TX04, recurring jobs of engagements without a job; durable `work-practice-engagement-created`)
   billing-service_receivePracticeEngagementCreated:
     action: receive
     channel: { $ref: '#/channels/practiceEngagementCreated' }
@@ -1390,7 +1390,7 @@ operations:
   work-service_receivePracticeEngagementEnded:
     action: receive
     channel: { $ref: '#/channels/practiceEngagementEnded' }
-    title: work-service consumes practice.engagement.ended.v1 (design, AX01, not built; durable `work-practice-engagement-ended`)
+    title: work-service consumes practice.engagement.ended.v1 (TX04, no recurring jobs after the end; durable `work-practice-engagement-ended`)
   billing-service_receivePracticeEngagementEnded:
     action: receive
     channel: { $ref: '#/channels/practiceEngagementEnded' }
@@ -3274,6 +3274,10 @@ components:
         entityId: { type: string, format: uuid }
         serviceKey: { type: string, description: Service code }
         period: { type: string, description: "The period the engagement starts in, after the service's recurrence: 2026-03 (monthly), 2026-Q1 (quarterly), 2026 (yearly or one-off); an engagement that names its period (AF59: the tax year of a personal return) is for that one" }
+        clientId: { type: [string, 'null'], format: uuid, description: 'TX04, additive: the client group of the entity (absent in older events)' }
+        startsOn: { type: [string, 'null'], format: date, description: 'TX04, additive: the day it started' }
+        endsOn: { type: [string, 'null'], format: date, description: 'TX04, additive: null here; the day it ended is on practice.engagement.ended.v1' }
+        singlePeriod: { type: boolean, description: 'TX04, additive: true when the engagement is for `period` only (AF59)' }
     PracticeEngagementEnded:
       type: object
       description: "An engagement ended. Published by practice-service through its outbox (AX06)."
@@ -3288,6 +3292,10 @@ components:
         entityId: { type: string, format: uuid }
         serviceKey: { type: string, description: Service code }
         period: { type: string, description: "The period the engagement ends in, after the service's recurrence: 2026-03, 2026-Q1 or 2026" }
+        clientId: { type: [string, 'null'], format: uuid, description: 'TX04, additive: the client group of the entity (absent in older events)' }
+        startsOn: { type: [string, 'null'], format: date, description: 'TX04, additive: the day it started' }
+        endsOn: { type: [string, 'null'], format: date, description: 'TX04, additive: the day it ended' }
+        singlePeriod: { type: boolean, description: 'TX04, additive: true when the engagement is for `period` only (AF59)' }
     PracticeProposalSent:
       type: object
       description: "A proposal was sent to a client. Published by practice-service through its outbox (AX06)."

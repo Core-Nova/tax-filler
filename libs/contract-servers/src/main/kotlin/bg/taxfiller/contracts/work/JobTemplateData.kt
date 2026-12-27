@@ -15,4 +15,10 @@ data class JobTemplateData(
     val leadDays: Int? = null,
     val checklist: List<String>? = null,
     val tasks: List<JobTemplateTask>? = null,
+    val requestItems: List<JobTemplateRequestItem>? = null,
+    val requestDaysBefore: Int? = null,
+    val preparedBy: String? = null,
+    val review: String? = null,
+    val clientApproves: Boolean? = null,
+    val pendingDueRule: String? = null,
 )

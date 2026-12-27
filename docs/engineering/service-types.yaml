@@ -39,6 +39,7 @@ folders:
   libs/messaging: library
   libs/pdf: library
   libs/records: library
+  libs/service-catalogue: library
   libs/security: library
   libs/testing: library
   libs/validation: library

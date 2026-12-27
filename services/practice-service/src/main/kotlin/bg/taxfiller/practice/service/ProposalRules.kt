@@ -1,6 +1,5 @@
 package bg.taxfiller.practice.service
 
-import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.model.Caller
 import bg.taxfiller.practice.model.PracticePermissions
 import bg.taxfiller.practice.model.ProposalKind
@@ -19,13 +18,13 @@ import java.util.UUID
  * Proposals: of a client group the caller may write proposals for, its entity and its signer (a contact of the same
  * group) optional while it is a draft. Each line names a service the catalogue offers, an entity of the group (or the
  * proposal's) and a fee in the currency of the year the line starts; `total` is the lines' sum when they share a
- * currency. A draft offers the `send` command; reopening a declined or withdrawn proposal clears `sentAt`.
+ * currency and none is per hour, employee, return or a percentage. A draft offers the `send` command; reopening a declined or withdrawn proposal clears `sentAt`.
  */
 class ProposalRules(
     private val clients: ClientReferences,
     private val reader: RecordReader,
     private val catalogue: ServiceCatalogue,
-    private val currencies: CurrencyCalendar,
+    private val terms: FeeTermsRules,
 ) : NoRules(ProposalKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val caller = draft.caller
@@ -35,14 +34,15 @@ class ProposalRules(
         clients.requireEntity(caller, client.id, uuidIn(draft.data, ENTITY_ID), ENTITY_ID)
         uuidIn(draft.data, RECIPIENT_ID)?.let { requireContact(caller.firmId, client.id, it) }
         val lines = draft.data.path(LINES)
+        val before = draft.before?.data?.path(LINES)
         lines.forEachIndexed { i, line ->
             val field = "$LINES[$i]"
             catalogue.requireLive(caller.firmId, line.path(SERVICE_KEY).asText(), "$field.$SERVICE_KEY")
             clients.requireEntity(caller, client.id, uuidIn(line, ENTITY_ID), "$field.$ENTITY_ID")
-            requireCurrencyOfYear(line.path(FEE), dateIn(line, FROM), "$field.$FEE", currencies)
+            terms.check(caller, line, before?.path(i), dateIn(line, FROM), "$field.")
         }
         val data = draft.data.deepCopy()
-        val total = totalOf(lines.map { it.path(FEE) }, data)
+        val total = FeeTerms.total(lines, data)
         if (total == null) data.remove(TOTAL) else data.set<ObjectNode>(TOTAL, total)
         return data
     }

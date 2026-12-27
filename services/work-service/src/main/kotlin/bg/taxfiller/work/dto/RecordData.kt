@@ -65,6 +65,8 @@ data class JobData(
     val caseId: UUID? = null,
     /** AF59 (server): why the job may not start yet (`aml`: the client is still a prospect at signing). */
     @field:Size(max = 5) val holds: List<String>? = null,
+    /** TX04 (server): the job template it was made from. */
+    val templateId: UUID? = null,
 )
 
 /** `TaskData`: a to-do, of a client group (and entity, job) or of the firm when [clientId] is left out; [coveredFor] is the system's (AF05). */
@@ -167,6 +169,8 @@ data class RequestData(
     @field:Pattern(regexp = "return|general") val kind: String? = null,
     /** AF58 (server): the return's case (filing-service). */
     val caseId: UUID? = null,
+    /** TX04 (server): the job template whose document list this is. */
+    val templateId: UUID? = null,
     @field:NotNull @field:Size(min = 1, max = 100) @field:Valid val items: List<RequestItem>? = null,
 )
 
@@ -245,6 +249,8 @@ data class DeadlineData(
     @field:NotNull val due: LocalDate? = null,
     val jobId: UUID? = null,
     val generated: Boolean? = null,
+    /** TX14 (server): the registration whose date it is. */
+    val registrationId: UUID? = null,
     /** The pack's fine upper bound, its currency, article and verify flag (AF42, `firm.penalty_risk`); set by generation only. */
     val penaltyMax: String? = null,
     val penaltyCurrency: String? = null,

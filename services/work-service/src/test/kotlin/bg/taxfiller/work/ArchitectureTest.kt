@@ -33,6 +33,7 @@ class ArchitectureTest {
             "timesheet",
             "automation",
             "job_template",
+            "registration",
         ).forEach { RecordKinds.ALL.of(it)?.type shouldBe it }
     }
 }

@@ -27,6 +27,7 @@ import bg.taxfiller.practice.service.EngagementPeriods
 import bg.taxfiller.practice.service.EngagementRules
 import bg.taxfiller.practice.service.EntityRules
 import bg.taxfiller.practice.service.FactRules
+import bg.taxfiller.practice.service.FeeTermsRules
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.FlaggedAmlGate
 import bg.taxfiller.practice.service.FormerClientPortal
@@ -190,16 +191,16 @@ class PracticeConfig {
         catalogue: ServiceCatalogue,
         effects: EngagementEffects,
         clock: Clock,
-        currencies: CurrencyCalendar,
-    ): RecordRules = EngagementRules(clients, store.reader, catalogue, effects, clock, currencies)
+        terms: FeeTermsRules,
+    ): RecordRules = EngagementRules(clients, store.reader, catalogue, effects, clock, terms)
 
     @Bean
     fun proposalRules(
         store: RecordStore,
         clients: ClientReferences,
         catalogue: ServiceCatalogue,
-        currencies: CurrencyCalendar,
-    ): RecordRules = ProposalRules(clients, store.reader, catalogue, currencies)
+        terms: FeeTermsRules,
+    ): RecordRules = ProposalRules(clients, store.reader, catalogue, terms)
 
     /** One rules object per record type (the beans above); a new type registers its own as a bean. */
     @Bean

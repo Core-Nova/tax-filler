@@ -154,6 +154,7 @@ class JdbcRecordRepository(
             "dueFrom" to f.dueFrom,
             "dueTo" to f.dueTo,
             "coveredFor" to f.coveredFor,
+            "kind" to f.kind,
             "q" to q.q?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" },
             "viewer" to filter.viewerSub,
             "seeRestricted" to filter.seeRestricted,
@@ -174,6 +175,7 @@ class JdbcRecordRepository(
             "and (cast(:dueFrom as text) is null or t.data ->> 'due' >= cast(:dueFrom as text)) " +
             "and (cast(:dueTo as text) is null or t.data ->> 'due' <= cast(:dueTo as text)) " +
             "and (cast(:coveredFor as text) is null or t.data ->> 'coveredFor' = cast(:coveredFor as text)) " +
+            "and (cast(:kind as text) is null or t.data ->> 'kind' = cast(:kind as text)) " +
             "and (cast(:q as text) is null or t.label ilike cast(:q as text)) " +
             "and (cast(:assignee as text) is null or $ASSIGNEE_MATCH) " +
             "and (cast(:seeRestricted as boolean) or not $HIDDEN_CLIENT)"
@@ -218,7 +220,7 @@ class JdbcRecordRepository(
          * member of a slot, time entry or timesheet, the entity of a deadline, (AF58-AF60) the return's case of a job,
          * request or approval and a job's client group.
          */
-        val FIELDS = setOf("jobId", "engagementId", "memberId", "entityId", "caseId", "clientId")
+        val FIELDS = setOf("jobId", "engagementId", "memberId", "entityId", "caseId", "clientId", "registrationId")
 
         /** `sort` keys the lists accept and their columns (`due`: ISO dates sort as text). */
         val SORTS =

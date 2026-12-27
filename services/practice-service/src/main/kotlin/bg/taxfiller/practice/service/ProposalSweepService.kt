@@ -7,6 +7,7 @@ import bg.taxfiller.practice.model.Actor
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.RecordDataShape
+import bg.taxfiller.practice.model.RecordTables
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.repository.OutProposal
 import bg.taxfiller.practice.repository.ProposalFlow
@@ -155,8 +156,8 @@ class ProposalSweepService(
         data.put(CLIENT_ID, clientId.toString()).put(TITLE, RENEWAL_TITLE).put(KIND, RENEWAL)
         data.put(ProposalRules.VALID_UNTIL, terms.minOf { it.to }.toString())
         val lines = data.putArray(ProposalRules.LINES)
-        terms.forEach { lines.add(line(it)) }
-        totalOf(lines.map { it.path(ProposalRules.FEE) }, data)?.let { data.set<ObjectNode>(ProposalRules.TOTAL, it) }
+        terms.forEach { lines.add(line(firm, it)) }
+        FeeTerms.total(lines, data)?.let { data.set<ObjectNode>(ProposalRules.TOTAL, it) }
         val record =
             StoredRecord(UUID.randomUUID(), firm, clientId, 1, ProposalKind.DRAFT, parts.shape.normalise(ProposalKind.type, data), now, now)
         store.writer.insert(ProposalKind.table, store.rows.toRow(record))
@@ -166,7 +167,10 @@ class ProposalSweepService(
         return 1
     }
 
-    private fun line(term: TermEnding): ObjectNode {
+    private fun line(
+        firm: UUID,
+        term: TermEnding,
+    ): ObjectNode {
         val previous = BigDecimal(term.amount)
         val fee = RenewalFees.changed(previous, settings.renewalPercent)
         val from = term.to.plusDays(1)
@@ -179,6 +183,9 @@ class ProposalSweepService(
             "previousFee",
             NODES.objectNode().put(AMOUNT, previous.setScale(2).toPlainString()).put(CURRENCY, term.currency),
         )
+        store.reader.find(RecordTables.ENGAGEMENT, firm, term.id)?.let {
+            FeeTerms.renew(store.rows.toModel(it).data, line, settings.renewalPercent)
+        }
         return line
     }
 

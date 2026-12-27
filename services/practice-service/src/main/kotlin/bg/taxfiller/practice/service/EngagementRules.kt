@@ -1,7 +1,7 @@
 package bg.taxfiller.practice.service
 
-import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.practice.event.EngagementFacts
+import bg.taxfiller.practice.event.EngagementScope
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.PracticePermissions
@@ -30,6 +30,7 @@ class EngagementPeriods(
     fun facts(
         engagement: StoredRecord,
         date: LocalDate,
+        endsOn: LocalDate? = null,
     ): EngagementFacts {
         val serviceKey = engagement.data.path(SERVICE_KEY).asText()
         val recurrence =
@@ -44,7 +45,8 @@ class EngagementPeriods(
                 .path(PERIOD)
                 .takeIf { it.isTextual }
                 ?.asText()
-        return EngagementFacts(engagement.id, entityId, serviceKey, named ?: period(date, recurrence))
+        val scope = EngagementScope(engagement.clientId, dateIn(engagement.data, FROM), endsOn, named != null)
+        return EngagementFacts(engagement.id, entityId, serviceKey, named ?: period(date, recurrence), scope)
     }
 
     private fun period(
@@ -85,7 +87,7 @@ class EngagementEvents(
         actorId: String?,
         engagement: StoredRecord,
         date: LocalDate,
-    ) = events.engagementEnded(engagement.firmId, actorId, periods.facts(engagement, date))
+    ) = events.engagementEnded(engagement.firmId, actorId, periods.facts(engagement, date, date))
 }
 
 /** What starting and ending an engagement sets off: its events and, for a prospect, becoming a client. */
@@ -116,7 +118,7 @@ class EngagementRules(
     private val catalogue: ServiceCatalogue,
     effects: EngagementEffects,
     private val clock: Clock,
-    private val currencies: CurrencyCalendar,
+    private val terms: FeeTermsRules,
 ) : RecordRules {
     override val type = EngagementKind.type
 
@@ -142,7 +144,7 @@ class EngagementRules(
         clients.requireClient(draft.caller, entity?.clientId, PracticePermissions.CLIENT_WRITE, EngagementPeriods.ENTITY_ID)
         if (before == null) catalogue.requireLive(draft.caller.firmId, serviceKey, EngagementPeriods.SERVICE_KEY)
         requireOrderedDates(data)
-        requireCurrencyOfYear(data.path(FEE), dateIn(data, FROM), FEE, currencies)
+        terms.check(draft.caller, data, before?.data, dateIn(data, FROM))
         return data
     }
 
@@ -192,7 +194,6 @@ class EngagementRules(
     }
 
     private companion object {
-        const val FEE = "fee"
         const val PROPOSAL_ID = "proposalId"
     }
 }

@@ -106,6 +106,8 @@ data class RecordFilters(
     val dueFrom: String? = null,
     val dueTo: String? = null,
     val coveredFor: String? = null,
+    /** TX14: the kind of a registration. */
+    val kind: String? = null,
 )
 
 /** The list query of the contract: status, the filters, `q`, `sort` and the page. */

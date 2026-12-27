@@ -54,7 +54,7 @@ fun databaseProperties(registry: DynamicPropertyRegistry) {
 const val CONSUMERS_OFF = "taxfiller.practice.consumers-enabled=false"
 const val RELAY_OFF = "taxfiller.practice.outbox.relay-enabled=false"
 const val PRACTICE_ON =
-    "taxfiller.practice.flags.enabled=firm.practice,firm.crm,firm.authorities,firm.proposals,firm.data_protection,firm.portal_branding"
+    "taxfiller.practice.flags.enabled=firm.practice,firm.crm,firm.service_catalogue,firm.authorities,firm.proposals,firm.data_protection,firm.portal_branding"
 
 /** AF56, AF59, AF62: the individual client journey on as well (its own Spring context). */
 const val JOURNEY_ON = "$PRACTICE_ON,portal.public_page,portal.self_signup,portal.journey"

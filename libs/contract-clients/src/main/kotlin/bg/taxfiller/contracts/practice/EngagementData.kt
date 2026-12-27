@@ -15,6 +15,10 @@ data class EngagementData(
     val to: LocalDate? = null,
     val fee: Money,
     val feeUnit: String? = null,
+    val minimumFee: Money? = null,
+    val percent: String? = null,
+    val percentOf: String? = null,
+    val documentBands: List<DocumentBand>? = null,
     val period: String? = null,
     val proposalId: UUID? = null,
 )

@@ -68,6 +68,9 @@ data class ClientAccessChanged(
  * Payload of `practice.engagement.created.v1` and `practice.engagement.ended.v1`: [period] is the period code the
  * engagement starts (created) or ends (ended) in, after the service's recurrence: `2026`, `2026-Q1` or `2026-03`.
  * [actorId] is null when the provider's callback or the system acted.
+ *
+ * Added for the recurring work (TX04, minor and additive, absent in older events): the client group, the engagement's own dates
+ * ([endsOn] only when it ended) and [singlePeriod], true for one that names its period (AF59: a personal return's tax year).
  */
 data class EngagementChanged(
     val eventId: UUID,
@@ -78,6 +81,10 @@ data class EngagementChanged(
     val entityId: UUID,
     val serviceKey: String,
     val period: String,
+    val clientId: UUID? = null,
+    val startsOn: LocalDate? = null,
+    val endsOn: LocalDate? = null,
+    val singlePeriod: Boolean = false,
 )
 
 /** Payload of `practice.proposal.sent.v1` (ids only). */

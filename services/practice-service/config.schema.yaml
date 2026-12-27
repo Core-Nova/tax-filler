@@ -32,6 +32,7 @@ keys:
       reader: libs/messaging NatsCredentials,
       secret: true,
     }
+  PRACTICE_COUNTRY: { property: taxfiller.practice.country, type: string, default: 'BG' }
   PRACTICE_IDENTITY_URL:
     { property: taxfiller.practice.identity-url, type: url, default: 'http://localhost:8081' }
   # AF56: this service's OAuth client in identity-service, for the sign-up read (scope signups:read). Empty secret: no read.

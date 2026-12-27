@@ -1,0 +1,639 @@
+# Registrations and certificates of a client before the authorities, as data (TX14): the form, the documents, the term after the
+# event, the state fee and the work that follows the entry. Source: skills/tax-law/bg/registrations-and-local-taxes/SKILL.md
+# and, for VAT, skills/tax-law/bg/vat-and-ledgers/SKILL.md. Read by work-service (/v1/registration-types, /v1/registrations).
+#
+# `version` rises with every change of content; keys are never renamed. What the skill does not say is left out, never guessed.
+#   form       the application's code as printed; left out when the skill found none
+#   newEntity  the company does not exist yet, so a record needs no entity
+#   event      what the event date of a record means
+#   term       how long after that day the application is due by law; a date on a weekend or holiday is not moved
+#   fee        the state fee by the way of filing, in `currency`; left out when the skill names none
+#   answerDays days in which the authority issues the act or certificate
+#   documents  `type` is a key of the document catalogue; `notarised` as the skill says; `optional`: only in some cases
+#   followUps  the work after the entry: a name, the service it belongs to (left out: the type's) and its own term when a law
+#              sets one, counted from the entry; a type lists the keys
+#   verify     true: checked against secondary sources only, or not yet read by a practising accountant
+country: BG
+version: 1
+verify: true
+currency: EUR
+followUps:
+  nra_access: { name: { bg: 'Права на кантората в НАП', en: "The firm's rights at the NRA" } }
+  self_insurance:
+    {
+      name:
+        {
+          bg: 'Осигуряване като самоосигуряващо се лице (ОКД-5)',
+          en: 'Insurance as a self-employed person (OKD-5)',
+        },
+      serviceKey: self_insured,
+      term: { days: 7, verify: true },
+    }
+  beneficial_owner:
+    {
+      name: { bg: 'Проверка за действителните собственици', en: 'Beneficial owner check' },
+      serviceKey: commercial_register_change,
+      term: { rule: beneficial_owner_change, days: 7, law: 'ЗМИП чл. 63, ал. 3', verify: true },
+    }
+  vat_check:
+    {
+      name: { bg: 'Преценка за регистрация по ДДС', en: 'VAT registration check' },
+      serviceKey: vat_registration,
+    }
+  aml_file:
+    {
+      name: { bg: 'Досие по мерките срещу изпиране на пари', en: 'Anti-money-laundering file' },
+      serviceKey: aml_onboarding,
+    }
+  bank: { name: { bg: 'Нови данни в банката', en: 'New data at the bank' } }
+  kep: { name: { bg: 'Нов електронен подпис (КЕП)', en: 'New qualified electronic signature' } }
+  power_of_attorney:
+    { name: { bg: 'Ново нотариално пълномощно', en: 'New notarised power of attorney' } }
+  person_insurance:
+    {
+      name: { bg: 'Осигурителна декларация на лицето', en: "The person's insurance declaration" },
+      serviceKey: self_insured,
+    }
+  licences:
+    {
+      name: { bg: 'Нови данни в лицензите и договорите', en: 'New data in licences and contracts' },
+    }
+  creditors_notice: { name: { bg: 'Покана до кредиторите', en: 'Invitation to the creditors' } }
+  end_contracts:
+    {
+      name: { bg: 'Прекратяване на трудовите договори', en: 'Ending the labour contracts' },
+      serviceKey: employment_contract_docs,
+    }
+  vat_deregistration:
+    { name: { bg: 'Дерегистрация по ДДС', en: 'VAT deregistration' }, serviceKey: vat_registration }
+  payroll_archive:
+    {
+      name:
+        { bg: 'Предаване на ведомостите в НОИ', en: 'Payroll records to the insurance institute' },
+    }
+  deletion:
+    { name: { bg: 'Заключителен баланс и заличаване', en: 'Closing balance sheet and deletion' } }
+  last_period_return:
+    {
+      name:
+        { bg: 'Декларация и данък за последния период', en: 'Return and tax for the last period' },
+      serviceKey: annual_accounts,
+      term: { rule: last_period_return, days: 30, law: 'ЗКПО чл. 162', verify: true },
+    }
+  archive: { name: { bg: 'Архив и срок за съхранение', en: 'Archive and retention' } }
+  vat_monthly:
+    {
+      name: { bg: 'Месечни дневници и декларация по ДДС', en: 'Monthly VAT ledgers and return' },
+      serviceKey: vat_monthly,
+    }
+  last_vat_return:
+    { name: { bg: 'Последна декларация по ДДС', en: 'Last VAT return' }, serviceKey: vat_monthly }
+types:
+  - key: company_formation
+    group: registration
+    name: { bg: 'Учредяване на ЕООД или ООД', en: 'Company formation' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: company_formation
+    newEntity: true
+    event: { bg: 'Дата на учредителния акт', en: 'Day of the founding act' }
+    fee: { paper: '56.24', electronic: '28.12', verify: true }
+    note:
+      bg: 'Подава търговецът, адвокат с изрично пълномощно или друго лице с нотариално заверено пълномощно; кантората не подава от свое име.'
+      en: 'Filed by the trader, a lawyer with an explicit power of attorney or another person with a notarised one; the firm does not file in its own name.'
+    documents:
+      - {
+          type: articles_of_association,
+          name: { bg: 'Учредителен акт или дружествен договор', en: 'Articles of association' },
+        }
+      - {
+          name:
+            {
+              bg: 'Препис на акта със заличени лични данни',
+              en: 'Copy of the articles without personal data',
+            },
+        }
+      - {
+          type: owner_decision,
+          name: { bg: 'Решение за избор на управител', en: 'Decision appointing the manager' },
+        }
+      - {
+          name:
+            {
+              bg: 'Съгласие и образец от подпис на управителя',
+              en: "Manager's consent with specimen signature",
+            },
+          notarised: true,
+        }
+      - {
+          name:
+            {
+              bg: 'Декларация на управителя по чл. 141, ал. 8 и 9 ТЗ',
+              en: "Manager's declaration under art. 141(8) and (9) of the Commerce Act",
+            },
+        }
+      - {
+          name:
+            { bg: 'Банков документ за внесен капитал', en: 'Bank document for the paid capital' },
+        }
+      - {
+          type: beneficial_owner_declaration,
+          name:
+            {
+              bg: 'Декларация за действителен собственик (Б7)',
+              en: 'Beneficial owner declaration (form B7)',
+            },
+          optional: true,
+        }
+      - {
+          type: activity_licence,
+          name: { bg: 'Лиценз или разрешение за дейността', en: 'Licence for the activity' },
+          optional: true,
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Изрично пълномощно', en: 'Explicit power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps: [nra_access, self_insurance, beneficial_owner, vat_check, aml_file]
+  - key: manager_change
+    group: registration
+    name: { bg: 'Смяна на управител', en: 'Change of manager' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на решението', en: 'Day of the decision' }
+    term: { rule: register_change, days: 7, law: 'ЗТРРЮЛНЦ чл. 6, ал. 2', verify: true }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    note:
+      bg: 'Промяната има действие от вписването, не от решението.'
+      en: 'The change has effect from the entry, not from the decision.'
+    documents:
+      - {
+          type: owner_decision,
+          name:
+            {
+              bg: 'Решение или протокол за избор на управител (заверка, освен ако договорът допуска писмена форма)',
+              en: 'Decision or minutes electing the manager (notarised unless the articles allow written form)',
+            },
+          notarised: true,
+        }
+      - {
+          name:
+            {
+              bg: 'Съгласие и образец от подпис на новия управител',
+              en: "New manager's consent with specimen signature",
+            },
+          notarised: true,
+        }
+      - {
+          name:
+            {
+              bg: 'Декларация на управителя по чл. 141, ал. 8 и 9 ТЗ',
+              en: "Manager's declaration under art. 141(8) and (9) of the Commerce Act",
+            },
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Изрично пълномощно', en: 'Explicit power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps:
+      [bank, kep, nra_access, power_of_attorney, person_insurance, beneficial_owner, aml_file]
+  - key: manager_resignation
+    group: registration
+    name: { bg: 'Напускане на управител', en: 'Resignation of a manager' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на получаване на уведомлението', en: 'Day the notice was received' }
+    term: { rule: manager_resignation, months: 1, law: 'ТЗ чл. 141, ал. 5', verify: true }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    note:
+      bg: 'Ако дружеството не подаде заявлението в срока, управителят може да го подаде сам.'
+      en: 'When the company does not file in time, the manager may file alone.'
+    documents:
+      - { name: { bg: 'Писмено уведомление от управителя', en: "The manager's written notice" } }
+      - {
+          name:
+            {
+              bg: 'Доказателство, че уведомлението е получено',
+              en: 'Proof that the notice was received',
+            },
+        }
+    followUps:
+      [bank, kep, nra_access, power_of_attorney, person_insurance, beneficial_owner, aml_file]
+  - key: address_change
+    group: registration
+    name: { bg: 'Промяна на адреса на управление', en: 'Change of registered address' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на решението', en: 'Day of the decision' }
+    term: { rule: register_change, days: 7, law: 'ЗТРРЮЛНЦ чл. 6, ал. 2', verify: true }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    documents:
+      - {
+          type: owner_decision,
+          name: { bg: 'Решение за промяна на адреса', en: 'Decision on the new address' },
+        }
+      - {
+          type: articles_of_association,
+          name: { bg: 'Нов учредителен акт или договор', en: 'New articles of association' },
+        }
+      - {
+          name:
+            {
+              bg: 'Препис на акта със заличени лични данни',
+              en: 'Copy of the articles without personal data',
+            },
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Изрично пълномощно', en: 'Explicit power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps: [bank, licences]
+  - key: capital_change
+    group: registration
+    name: { bg: 'Промяна на капитала', en: 'Change of capital' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на решението', en: 'Day of the decision' }
+    term: { rule: register_change, days: 7, law: 'ЗТРРЮЛНЦ чл. 6, ал. 2', verify: true }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    note:
+      bg: 'Промяната има действие от вписването, не от решението.'
+      en: 'The change has effect from the entry, not from the decision.'
+    documents:
+      - {
+          type: owner_decision,
+          name: { bg: 'Решение на всички съдружници', en: 'Decision of all partners' },
+        }
+      - {
+          type: articles_of_association,
+          name: { bg: 'Нов учредителен акт или договор', en: 'New articles of association' },
+        }
+      - {
+          name:
+            {
+              bg: 'Препис на акта със заличени лични данни',
+              en: 'Copy of the articles without personal data',
+            },
+        }
+      - {
+          name:
+            {
+              bg: 'Банков документ, заключение на вещи лица или баланс',
+              en: 'Bank document, expert report or balance sheet',
+            },
+        }
+      - {
+          name:
+            {
+              bg: 'При намаляване: доказателства по чл. 150 и 151 ТЗ',
+              en: 'For a decrease: proof under art. 150 and 151 of the Commerce Act',
+            },
+          optional: true,
+        }
+    followUps: [bank, licences]
+  - key: share_transfer
+    group: registration
+    name: { bg: 'Прехвърляне на дружествени дялове', en: 'Transfer of shares' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на договора', en: 'Day of the contract' }
+    term: { rule: register_change, days: 7, law: 'ЗТРРЮЛНЦ чл. 6, ал. 2', verify: true }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    note:
+      bg: 'От 2 април 2027 г. регистърът проверява в НАП за публични задължения на дружеството и продавача: проверете ги преди датата при нотариуса.'
+      en: 'From 2 April 2027 the register asks the NRA about public debts of the company and the seller: check them before the notary date.'
+    documents:
+      - {
+          name: { bg: 'Молба на новия съдружник', en: "The new partner's request" },
+          optional: true,
+        }
+      - {
+          type: owner_decision,
+          name: { bg: 'Решение за приемане на съдружник', en: 'Decision accepting the partner' },
+          optional: true,
+        }
+      - {
+          type: share_transfer_agreement,
+          name: { bg: 'Договор за прехвърляне на дялове', en: 'Share transfer agreement' },
+          notarised: true,
+        }
+      - {
+          name:
+            {
+              bg: 'Декларация за липса на неизплатени заплати и осигуровки',
+              en: 'Declaration of no unpaid wages and contributions',
+            },
+        }
+      - {
+          type: articles_of_association,
+          name: { bg: 'Нов учредителен акт или договор', en: 'New articles of association' },
+        }
+      - {
+          type: beneficial_owner_declaration,
+          name:
+            {
+              bg: 'Декларация за действителен собственик (Б7)',
+              en: 'Beneficial owner declaration (form B7)',
+            },
+          optional: true,
+        }
+    followUps:
+      [bank, kep, nra_access, power_of_attorney, person_insurance, beneficial_owner, aml_file]
+  - key: beneficial_owner
+    group: registration
+    name: { bg: 'Вписване на действителен собственик', en: 'Entry of a beneficial owner' }
+    authority: registry_agency
+    form: 'Б7'
+    serviceKey: commercial_register_change
+    event: { bg: 'Дата на промяната', en: 'Day of the change' }
+    term: { rule: beneficial_owner_change, days: 7, law: 'ЗМИП чл. 63, ал. 3', verify: true }
+    note:
+      bg: 'Не се подава, когато собствениците са физически лица, вписани като съдружници или едноличен собственик.'
+      en: 'Not needed when the owners are natural persons already entered as partners or sole owner.'
+    documents:
+      - {
+          type: beneficial_owner_declaration,
+          name:
+            {
+              bg: 'Декларация по чл. 63, ал. 4 ЗМИП',
+              en: 'Declaration under art. 63(4) of the Anti-Money-Laundering Act',
+            },
+        }
+      - {
+          name: { bg: 'Съгласие на лицето за контакт', en: "The contact person's consent" },
+          notarised: true,
+          optional: true,
+        }
+    followUps: [aml_file]
+  - key: liquidation
+    group: registration
+    name: { bg: 'Прекратяване и ликвидация', en: 'Dissolution and liquidation' }
+    authority: registry_agency
+    form: 'Б6'
+    serviceKey: company_liquidation
+    event: { bg: 'Дата на решението за прекратяване', en: 'Day of the decision to dissolve' }
+    term: { rule: register_change, days: 7, law: 'ЗТРРЮЛНЦ чл. 6, ал. 2', verify: true }
+    note:
+      bg: 'НАП се уведомява преди подаването; без удостоверението ѝ няма вписване (ДОПК чл. 77, ал. 1).'
+      en: 'The NRA is notified before the filing; without its certificate there is no entry (Tax and Social Insurance Procedure Code art. 77(1)).'
+    documents:
+      - {
+          name:
+            {
+              bg: 'Удостоверение от НАП за уведомяването по чл. 77 ДОПК',
+              en: 'NRA certificate of the notice under art. 77',
+            },
+        }
+      - {
+          type: owner_decision,
+          name:
+            {
+              bg: 'Решение за прекратяване, ликвидатор и срок',
+              en: 'Decision to dissolve, with liquidator and term',
+            },
+        }
+      - {
+          name:
+            {
+              bg: 'Съгласие и образец от подпис на ликвидатора',
+              en: "Liquidator's consent with specimen signature",
+            },
+          notarised: true,
+        }
+    followUps: [creditors_notice, end_contracts, vat_deregistration, payroll_archive, deletion]
+  - key: company_deletion
+    group: registration
+    name: { bg: 'Заличаване след ликвидация', en: 'Deletion after liquidation' }
+    authority: registry_agency
+    form: 'А4'
+    serviceKey: company_liquidation
+    event: { bg: 'Дата на заключителния баланс', en: 'Day of the closing balance sheet' }
+    note:
+      bg: 'Имуществото се разпределя не по-рано от 6 месеца след поканата до кредиторите (ТЗ чл. 272).'
+      en: 'Property is divided not earlier than 6 months after the invitation to the creditors (Commerce Act art. 272).'
+    documents:
+      - {
+          name:
+            {
+              bg: 'Заключителен ликвидационен баланс и отчет',
+              en: 'Closing liquidation balance sheet and report',
+            },
+        }
+      - {
+          name:
+            {
+              bg: 'Декларация по чл. 273, ал. 1 ТЗ',
+              en: 'Declaration under art. 273(1) of the Commerce Act',
+            },
+        }
+      - {
+          name:
+            {
+              bg: 'Удостоверение от НОИ за предадени ведомости',
+              en: 'Certificate of the insurance institute for the payroll records',
+            },
+        }
+    followUps: [last_period_return, archive]
+  - key: fast_closing
+    group: registration
+    name: { bg: 'Бързо закриване на фирма без дейност', en: 'Fast closing of a dormant company' }
+    authority: registry_agency
+    serviceKey: company_liquidation
+    event: { bg: 'Дата на решението', en: 'Day of the decision' }
+    note:
+      bg: 'Процедура по чл. 274а ТЗ. НАП отговаря на регистъра до 30 дни; имуществото може да се разпредели 3 месеца след поканата.'
+      en: 'Procedure under art. 274a of the Commerce Act. The NRA answers the register within 30 days; property may be divided 3 months after the invitation.'
+    checks:
+      - {
+          bg: 'Няма дейност повече от 12 месеца или никога не е имало',
+          en: 'No activity for more than 12 months, or never',
+        }
+      - { bg: 'Няма персонал', en: 'No staff' }
+      - { bg: 'Няма регистрация по ДДС', en: 'No VAT registration' }
+      - { bg: 'Няма публични задължения', en: 'No public debts' }
+      - { bg: 'Няма открито производство в НАП', en: 'No open proceedings at the NRA' }
+      - { bg: 'Не е ответник или длъжник по дело', en: 'Not a defendant or debtor in a case' }
+    documents:
+      - {
+          type: owner_decision,
+          name: { bg: 'Решение за прекратяване', en: 'Decision to dissolve' },
+        }
+      - {
+          name:
+            {
+              bg: 'Декларация за условията по чл. 274а ТЗ',
+              en: 'Declaration of the conditions of art. 274a',
+            },
+        }
+    followUps: [last_period_return, archive]
+  - key: sole_trader
+    group: registration
+    name: { bg: 'Регистрация на едноличен търговец', en: 'Registration of a sole trader' }
+    authority: registry_agency
+    form: 'А1'
+    serviceKey: commercial_register_change
+    newEntity: true
+    event: { bg: 'Дата на заявлението', en: 'Day of the application' }
+    fee: { paper: '15.34', electronic: '7.67', verify: true }
+    note:
+      bg: 'Едно лице може да има само една фирма като ЕТ и отговаря с цялото си имущество.'
+      en: 'A person can have one sole-trader firm and is liable with all their property.'
+    documents:
+      - { name: { bg: 'Образец от подпис', en: 'Specimen signature' } }
+      - {
+          name:
+            {
+              bg: 'Декларация по чл. 57 и 58 ТЗ',
+              en: 'Declaration under art. 57 and 58 of the Commerce Act',
+            },
+        }
+      - {
+          type: activity_licence,
+          name: { bg: 'Лиценз или разрешение за дейността', en: 'Licence for the activity' },
+          optional: true,
+        }
+    followUps: [self_insurance, vat_check]
+  - key: freelancer
+    group: registration
+    name: { bg: 'Свободна професия: вписване в БУЛСТАТ', en: 'Freelancer: entry in BULSTAT' }
+    authority: registry_agency
+    serviceKey: freelancer_registration
+    event: { bg: 'Дата на започване на дейността', en: 'Day the activity started' }
+    term: { rule: bulstat_registration, days: 7, law: 'ЗРБ чл. 12', verify: true }
+    documents:
+      - {
+          name:
+            {
+              bg: 'Доказателство за дейността: диплома, вписване или договор',
+              en: 'Proof of the activity: diploma, register entry or contract',
+            },
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Изрично пълномощно', en: 'Explicit power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps: [self_insurance, vat_check]
+  - key: vat_registration
+    group: registration
+    name: { bg: 'Регистрация по ДДС', en: 'VAT registration' }
+    authority: nra
+    form: 'Приложение № 1 към ППЗДДС'
+    serviceKey: vat_registration
+    event: { bg: 'Ден, в който е надхвърлен прагът', en: 'Day the threshold was exceeded' }
+    term: { rule: vat_registration_application, days: 7, law: 'ЗДДС чл. 96, ал. 6', verify: true }
+    answerDays: 7
+    note:
+      bg: 'Срокът е за задължителната регистрация по оборот. При доброволна няма срок; при доставки и придобивания от ЕС заявлението се подава поне 7 дни преди данъкът да стане изискуем.'
+      en: 'The term is for the obligatory registration by turnover. A voluntary one has no term; for EU services and acquisitions the application is due at least 7 days before the tax becomes due.'
+    documents:
+      - {
+          type: vat_registration_application,
+          name:
+            {
+              bg: 'Заявление за регистрация с оборота по месеци',
+              en: 'Application with the turnover by month',
+            },
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Пълномощно', en: 'Power of attorney' },
+          optional: true,
+        }
+    followUps: [vat_monthly]
+  - key: vat_deregistration
+    group: registration
+    name: { bg: 'Дерегистрация по ДДС', en: 'VAT deregistration' }
+    authority: nra
+    form: 'Приложение № 8 към ППЗДДС'
+    serviceKey: vat_registration
+    event: { bg: 'Ден, в който е възникнало основанието', en: 'Day the ground arose' }
+    term:
+      { rule: vat_deregistration_application, days: 14, law: 'ЗДДС чл. 109, ал. 1', verify: true }
+    note:
+      bg: 'Срокът е за задължителната дерегистрация. Наличните активи с ползван данъчен кредит се облагат (чл. 111).'
+      en: 'The term is for the obligatory deregistration. Assets on hand for which credit was used are taxed (art. 111).'
+    documents:
+      - {
+          name:
+            {
+              bg: 'Опис на наличните активи (Приложение № 9)',
+              en: 'Inventory of the assets on hand (appendix 9)',
+            },
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Пълномощно', en: 'Power of attorney' },
+          optional: true,
+        }
+    followUps: [last_vat_return]
+  - key: certificate_no_debts
+    group: certificate
+    name:
+      {
+        bg: 'Удостоверение за задължения или липса на задължения',
+        en: 'Certificate of debts or no debts',
+      }
+    authority: nra
+    form: 'ОКд-51'
+    serviceKey: certificates
+    event: { bg: 'Дата, за която е нужно', en: 'Day it is needed for' }
+    answerDays: 7
+    note:
+      bg: 'Искайте го поне 14 дни предварително и първо проверете данъчната сметка. В друг офис срокът е 14 дни. Номерът на образеца е за проверка.'
+      en: 'Ask at least 14 days ahead and check the tax account first. At another office it takes 14 days. The form number is to be verified.'
+    documents:
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Нотариално заверено пълномощно', en: 'Notarised power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps: []
+  - key: certificate_status
+    group: certificate
+    name: { bg: 'Удостоверение за актуално състояние', en: 'Certificate of good standing' }
+    authority: registry_agency
+    serviceKey: certificates
+    event: { bg: 'Дата, за която е нужно', en: 'Day it is needed for' }
+    documents: []
+    followUps: []
+  - key: certificate_tax_residence
+    group: certificate
+    name:
+      {
+        bg: 'Удостоверение за местно лице по спогодба',
+        en: 'Certificate of tax residence under a treaty',
+      }
+    authority: nra
+    form: 'ОКд-273'
+    serviceKey: certificates
+    event: { bg: 'Дата, за която е нужно', en: 'Day it is needed for' }
+    answerDays: 7
+    note:
+      bg: 'Отделно искане за всяка държава и календарна година. В друг офис срокът е 14 дни. Версията на образеца е за проверка.'
+      en: 'One request per country and calendar year. At another office it takes 14 days. The version of the form is to be verified.'
+    documents:
+      - {
+          name: { bg: 'Образец на чуждата администрация', en: "The foreign authority's form" },
+          optional: true,
+        }
+      - {
+          type: power_of_attorney,
+          name: { bg: 'Нотариално заверено пълномощно', en: 'Notarised power of attorney' },
+          notarised: true,
+          optional: true,
+        }
+    followUps: []

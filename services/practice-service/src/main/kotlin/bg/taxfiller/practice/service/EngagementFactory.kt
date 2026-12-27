@@ -17,7 +17,7 @@ import java.util.UUID
 /**
  * The engagements a signed proposal makes, in the transaction of the signature: one per line, for the line's entity
  * (or the proposal's), from the line's date (or the day it was signed), at the line's fee, with `proposalId` set and
- * the line's `period` when it names one (AF59: the tax year of a personal return).
+ * the line's `period` when it names one (AF59: the tax year of a personal return) and its fee unit and terms (TX04).
  * Each is announced as `practice.engagement.created.v1` and returned as the facts it named; nobody acted, so history and events name the system.
  */
 class EngagementFactory(
@@ -67,6 +67,7 @@ class EngagementFactory(
         line.path(TO).takeIf { it.isTextual }?.let { data.put(TO, it.asText()) }
         line.path(PERIOD).takeIf { it.isTextual }?.let { data.put(PERIOD, it.asText()) }
         data.set<ObjectNode>(FEE, line.path(ProposalRules.FEE).deepCopy())
+        FeeTerms.copy(line, data)
         val now = clock.instant()
         val record =
             StoredRecord(

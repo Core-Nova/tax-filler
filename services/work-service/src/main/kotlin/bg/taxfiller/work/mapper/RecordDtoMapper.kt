@@ -130,6 +130,7 @@ class RecordDtoMapper(
                 "timesheet" to "timesheets",
                 "automation" to "automations",
                 "job_template" to "job-templates",
+                "registration" to "registrations",
             )
     }
 }

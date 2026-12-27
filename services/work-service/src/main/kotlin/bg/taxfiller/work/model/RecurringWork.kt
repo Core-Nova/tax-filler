@@ -12,6 +12,7 @@ import java.util.UUID
  * ahead for every engagement of its service. Firm-wide (no client group); every member reads it (`job.read`), writing
  * and moving it is `firm.manage`. Its due dates come from the rule pack's compliance calendar (`dueRule`), or from the
  * firm's own number of days after the period (`dueDaysAfterPeriod`, for work no rule sets): never from this code.
+ * `once` and `event` templates (TX04) make nothing by themselves: a member starts a job of them for a client on a date.
  */
 object JobTemplateKind : RecordKind {
     const val ACTIVE = "active"
@@ -26,6 +27,21 @@ object JobTemplateKind : RecordKind {
     const val CHECKLIST = "checklist"
     const val TASKS = "tasks"
 
+    /** TX04: what to ask the client for, how long before the due date, who prepares, reviews and approves. */
+    const val REQUEST_ITEMS = "requestItems"
+    const val REQUEST_DAYS = "requestDaysBefore"
+    const val PREPARED_BY = "preparedBy"
+    const val REVIEW = "review"
+    const val CLIENT_APPROVES = "clientApproves"
+
+    /** TX04 (server): the rule the template is to follow once a pack holds it. */
+    const val PENDING_RULE = "pendingDueRule"
+
+    /** Work started on demand for a client: on the day it begins, or on the day of an event. */
+    const val ONCE = "once"
+    const val EVENT = "event"
+    val ON_DEMAND = setOf(ONCE, EVENT)
+
     /** Days ahead of the due date a job is made when the template names none. */
     const val DEFAULT_LEAD_DAYS = 45
 
@@ -33,6 +49,7 @@ object JobTemplateKind : RecordKind {
     override val table = RecordTables.JOB_TEMPLATE
     override val initialStatus = ACTIVE
     override val writePermission = WorkPermissions.FIRM_MANAGE
+    override val readOnlyFields = setOf(PENDING_RULE)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -85,6 +102,7 @@ object RecurrencePeriods {
     private const val MONTHS = 12
     private const val MONTHS_PER_QUARTER = 3
     private const val QUARTERS = 4
+    private const val YEAR_LENGTH = 4
 
     fun of(
         recurrence: Recurrence,
@@ -97,6 +115,18 @@ object RecurrencePeriods {
                 (1..QUARTERS).map { q -> due("$year-Q$q", YearMonth.of(year, q * MONTHS_PER_QUARTER), daysAfter) }
             Recurrence.YEARLY -> listOf(due(year.toString(), YearMonth.of(year, MONTHS), daysAfter))
         }
+
+    /** The last day of a period code (`2026`, `2026-Q1`, `2026-03`). */
+    fun lastDay(period: String): LocalDate {
+        val year = period.take(YEAR_LENGTH).toInt()
+        val month =
+            when {
+                Recurrence.YEARLY.fits(period) -> MONTHS
+                Recurrence.QUARTERLY.fits(period) -> period.takeLast(1).toInt() * MONTHS_PER_QUARTER
+                else -> period.takeLast(2).toInt()
+            }
+        return YearMonth.of(year, month).atEndOfMonth()
+    }
 
     private fun due(
         period: String,
@@ -111,6 +141,22 @@ data class EngagementSubject(
     val entityId: UUID,
     val engagementId: UUID,
 )
+
+/**
+ * An engagement as practice-service's events told it (TX04). Its jobs are those due from [startsOn], and once it ended only
+ * those of the periods over by [endsOn]; one with an [onlyPeriod] gets that period alone.
+ */
+data class KnownEngagement(
+    val subject: EngagementSubject,
+    val startsOn: LocalDate? = null,
+    val endsOn: LocalDate? = null,
+    val onlyPeriod: String? = null,
+) {
+    fun wants(period: DuePeriod): Boolean =
+        (onlyPeriod == null || onlyPeriod == period.period) &&
+            (startsOn == null || !period.due.isBefore(startsOn)) &&
+            (endsOn == null || !RecurrencePeriods.lastDay(period.period).isAfter(endsOn))
+}
 
 /**
  * What one generation made: jobs [created], periods that already had a job ([existing]), the active [templates] read,

@@ -63,7 +63,7 @@ const val WORK_ON = "taxfiller.work.flags.enabled=firm.work"
 /** `firm.work`, deadline generation and recurring work from rule packs on (both read [FakeDeadlineSource]). */
 const val WORK_AND_DEADLINES_ON =
     "taxfiller.work.flags.enabled=firm.work,firm.deadline_generation,firm.templates,firm.absence_cover,firm.penalty_risk," +
-        "firm.reports,firm.recurring_work"
+        "firm.reports,firm.recurring_work,firm.service_catalogue,firm.registrations"
 const val SWEEP_OFF = "taxfiller.work.automations.sweep-enabled=false"
 
 /** Stands in for tax-engine's rule packs: the deadlines a test sets for a year (none by default). */

@@ -13,6 +13,7 @@ import bg.taxfiller.messaging.WorkEvents
 import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.work.event.BillingEventsListener
+import bg.taxfiller.work.event.EngagementEventsListener
 import bg.taxfiller.work.event.MemberEventsListener
 import bg.taxfiller.work.event.PracticeEventsListener
 import bg.taxfiller.work.event.ReturnEventsListener
@@ -81,6 +82,7 @@ class EventConsumerConfig {
         commands: WorkCommandListener,
         billing: BillingEventsListener,
         returns: ReturnEventsListener,
+        engagements: EngagementEventsListener,
     ): WorkEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -142,7 +144,7 @@ class EventConsumerConfig {
                     BillingEvents.FIRM_INVOICE_CREDITED,
                     billing::onInvoiceCredited,
                 ),
-            ) + returnRunners(props, returns),
+            ) + returnRunners(props, returns) + engagementRunners(props, engagements),
         )
     }
 
@@ -165,6 +167,18 @@ class EventConsumerConfig {
                 PracticeEvents.CLIENT_STATUS_CHANGED,
                 returns::onClientStatusChanged,
             ),
+        )
+    }
+
+    /** TX04: practice's engagements, so recurring work comes back for one without a job. */
+    private fun engagementRunners(
+        props: WorkProperties,
+        engagements: EngagementEventsListener,
+    ): List<ConsumerRunner> {
+        val stream = PracticeEvents.streamSpec
+        return listOf(
+            runner(props, stream, "work-practice-engagement-created", PracticeEvents.ENGAGEMENT_CREATED, engagements::onCreated),
+            runner(props, stream, "work-practice-engagement-ended", PracticeEvents.ENGAGEMENT_ENDED, engagements::onEnded),
         )
     }
 

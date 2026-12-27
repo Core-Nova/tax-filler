@@ -5,6 +5,7 @@ import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.SearchEvents
 import bg.taxfiller.practice.event.AccessFacts
 import bg.taxfiller.practice.event.EngagementFacts
+import bg.taxfiller.practice.event.EngagementScope
 import bg.taxfiller.practice.event.OutboxPracticeEventRecorder
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.event.SearchDocFacts
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -38,7 +40,8 @@ class EventContractTest {
     private val firm = id()
     private val actor = id().toString()
     private val client = id()
-    private val facts = EngagementFacts(id(), id(), "income_tax_return", "2026")
+    private val facts =
+        EngagementFacts(id(), id(), "income_tax_return", "2026", EngagementScope(client, LocalDate.of(2026, 1, 1), null, true))
 
     private fun assertAllValid(vararg expected: String) {
         sent.map { it.first }.distinct() shouldContainAll expected.toList()
@@ -57,7 +60,8 @@ class EventContractTest {
     @Test
     fun `the engagement and proposal events match the catalogue`() {
         recorder.engagementCreated(firm, actor, facts)
-        recorder.engagementEnded(firm, null, facts)
+        recorder.engagementEnded(firm, null, facts.copy(scope = facts.scope!!.copy(endsOn = LocalDate.of(2026, 6, 30))))
+        recorder.engagementCreated(firm, actor, facts.copy(scope = null))
         recorder.proposalSent(firm, actor, id(), client)
         recorder.proposalSigned(firm, null, id(), client, listOf(facts, facts.copy(engagementId = id())))
         recorder.proposalSigned(firm, null, id(), client, emptyList())

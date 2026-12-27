@@ -954,6 +954,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/clients/{id}` | `client.write` | @Requires |
 | POST | `/v1/clients/{id}/transitions` | `client.offboard` | @Requires |
 | GET | `/v1/clients/{id}/history` | `client.read`; restricted clients are hidden (404) unless the caller also holds `client.restricted.read` | @Requires |
+| GET | `/v1/clients/{id}/service-suggestions` | `client.read` | @Requires |
 | POST | `/v1/clients/bulk` | `client.assign` | @Requires |
 | GET | `/v1/entities` | `client.read` | @Requires |
 | POST | `/v1/entities` | `client.write` | @Requires |
@@ -988,6 +989,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/assignments/{id}/history` | `client.read` | @Requires |
 | GET | `/v1/services` | `client.read` | @Requires |
 | POST | `/v1/services` | `firm.manage` | @Requires |
+| POST | `/v1/services/seed` | `firm.manage` | @Requires |
+| GET | `/v1/service-catalogue` | `client.read` | @Requires |
+| GET | `/v1/service-catalogue/{key}` | `client.read` | @Requires |
 | GET | `/v1/services/{id}` | `client.read` | @Requires |
 | DELETE | `/v1/services/{id}` | `firm.manage` | @Requires |
 | PATCH | `/v1/services/{id}` | `firm.manage` | @Requires |
@@ -1140,6 +1144,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/jobs/{id}` | `job.read` | @Requires |
 | DELETE | `/v1/jobs/{id}` | `job.write` | @Requires |
 | PATCH | `/v1/jobs/{id}` | `job.write` | @Requires |
+| POST | `/v1/jobs/{id}/document-request` | `job.write` | @Requires |
 | GET | `/v1/jobs/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/jobs/bulk` | `job.write` | @Requires |
 | GET | `/v1/tasks` | `job.read` | @Requires |
@@ -1192,6 +1197,15 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/nra-letters/{id}` | `job.write` | @Requires |
 | POST | `/v1/nra-letters/{id}/transitions` | `job.write` | @Requires |
 | GET | `/v1/nra-letters/{id}/history` | `job.read` | @Requires |
+| GET | `/v1/registrations` | `job.read` | @Requires |
+| POST | `/v1/registrations` | `job.write` | @Requires |
+| GET | `/v1/registrations/{id}` | `job.read` | @Requires |
+| DELETE | `/v1/registrations/{id}` | `job.write` | @Requires |
+| PATCH | `/v1/registrations/{id}` | `job.write` | @Requires |
+| POST | `/v1/registrations/{id}/transitions` | `job.write` | @Requires |
+| GET | `/v1/registrations/{id}/history` | `job.read` | @Requires |
+| POST | `/v1/registrations/{id}/follow-ups` | `job.write` | @Requires |
+| GET | `/v1/registration-types` | `job.read` | @Requires |
 | GET | `/v1/approvals` | `job.read` | @Requires |
 | POST | `/v1/approvals` | `job.write` | @Requires |
 | GET | `/v1/approvals/{id}` | `job.read` | @Requires |
@@ -1241,6 +1255,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/automations/{id}/history` | `automation.manage` | @Requires |
 | GET | `/v1/job-templates` | `job.read` | @Requires |
 | POST | `/v1/job-templates` | `firm.manage` | @Requires |
+| POST | `/v1/job-templates/seed` | `firm.manage` | @Requires |
+| POST | `/v1/job-templates/{id}/start` | `job.write` | @Requires |
 | POST | `/v1/job-templates/generate` | `firm.manage` | @Requires |
 | GET | `/v1/job-templates/{id}` | `job.read` | @Requires |
 | DELETE | `/v1/job-templates/{id}` | `firm.manage` | @Requires |

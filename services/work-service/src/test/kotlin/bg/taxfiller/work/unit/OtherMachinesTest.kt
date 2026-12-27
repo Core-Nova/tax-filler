@@ -180,7 +180,7 @@ class OtherMachinesTest {
     @Test
     fun `every record table has one kind and no other`() {
         val tables = RecordKinds.ALL.let { kinds -> RecordTables.ALL.map { table -> table to kinds } }
-        tables.size shouldBe 12
+        tables.size shouldBe 13
         listOf(
             "job",
             "task",
@@ -194,6 +194,7 @@ class OtherMachinesTest {
             "timesheet",
             "automation",
             "job_template",
+            "registration",
         ).forEach { RecordKinds.ALL.of(it)?.type shouldBe it }
         RecordKinds.ALL.of("invoice") shouldBe null
     }

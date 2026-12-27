@@ -103,6 +103,8 @@ tags:
     description: Automation rules
   - name: recurring-work
     description: Job templates of recurring work and the jobs generated from them (AF08, behind firm.recurring_work)
+  - name: registrations
+    description: Registrations and certificates before the registers and the NRA (TX14, behind firm.registrations; off, 404)
   - name: ops
     description: Health and build
   - name: record-kinds
@@ -305,6 +307,48 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/jobs/{id}/document-request:
+    post:
+      tags:
+        - jobs
+      operationId: sendJobDocumentRequest
+      summary: Send the document list of the job's template to the client
+      description: >-
+        TX04, flag `firm.service_catalogue` (off: 404). One request on the portal with a line per `requestItems` entry of
+        the job's template (`docType` and `kind` kept), wanted by `due`, else `requestDaysBefore` days before the job's due
+        date. Once per job: 409 `already_requested` while a request of the template or of the return is not cancelled; 409
+        `no_request_list` for a job without such a template; 409 `record_locked` for a filed job.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobDocumentRequest"
+      responses:
+        "201":
+          description: The request made
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Request"
+        "400":
+          $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
         "403":
@@ -2232,6 +2276,326 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/registrations:
+    get:
+      tags:
+        - registrations
+      operationId: listRegistrations
+      summary: List registrations and certificates
+      description: Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the
+        token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: A status key
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: A key of `GET /v1/registration-types`
+          schema:
+            type: string
+        - name: assignee
+          in: query
+          required: false
+          description: Member id
+          schema:
+            type: string
+            format: uuid
+        - name: client
+          in: query
+          required: false
+          description: Client (group) id
+          schema:
+            type: string
+            format: uuid
+        - name: entity
+          in: query
+          required: false
+          description: Company or person id
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Query"
+        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    post:
+      tags:
+        - registrations
+      operationId: createRegistration
+      summary: Create registration
+      description: Only `kind` and `clientId` are needed, and `entityId` unless the kind makes a new company or trader. The kind
+        gives the title and the documents when none are sent, the form, the authority, the fee by `channel` and, from
+        `eventDate`, the day it is due. That day is also a deadline of the entity until the application is filed. A
+        retry with the same `Idempotency-Key` returns the first answer. The firm comes from the token `ws`; a record of another firm or of a restricted client
+        answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationData"
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/registrations/{id}:
+    get:
+      tags:
+        - registrations
+      operationId: getRegistration
+      summary: Read registration
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      responses:
+        "200":
+          description: The record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    patch:
+      tags:
+        - registrations
+      operationId: editRegistration
+      summary: Edit registration
+      description: Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`.
+        `kind`, `clientId` and a set `entityId` never change (400 `immutable`); another `eventDate` moves the deadline.
+        The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/RegistrationData"
+      responses:
+        "200":
+          description: The updated record
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+    delete:
+      tags:
+        - registrations
+      operationId: deleteRegistration
+      summary: Delete registration
+      description: "One that has reached the authority stays: 409 `delete_not_allowed`, `reason` `filed`. Its open deadlines go with it."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/registrations/{id}/transitions:
+    post:
+      tags:
+        - registrations
+      operationId: transitionRegistration
+      summary: Move registration to another status
+      description: "The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets, optional input unless said): `waiting_client` (`ask-client`), `preparing` (`back`; `prepare-again` from refused or withdrawn clears dates and numbers), `signed` (`sign`, `signedOn`), `filed` (`file` from signed, `job.file`: `incomingNumber` required, `filedOn`; `answer` from instructions, `job.file`), `instructions` (`instruct`: `instructionsDue` required, `comment`), `entered` (`enter`, also a certificate issued: `enteredOn`, `entryNumber`), `refused` (`refuse`: `refusedOn`, `comment`), `withdrawn` (`withdraw`, `comment`). Dates are ISO dates, today when left out, and not in the future (400 `in_future`)."
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransitionRequest"
+      responses:
+        "200":
+          description: The record in its new status
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/registrations/{id}/history:
+    get:
+      tags:
+        - registrations
+      operationId: getRegistrationHistory
+      summary: History of registration
+      x-permission: job.read
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/registrations/{id}/follow-ups:
+    post:
+      tags:
+        - registrations
+      operationId: makeRegistrationFollowUps
+      summary: Make the jobs of the work after the entry
+      description: One job per chosen follow-up of the kind (all when `keys` is left out), due by its own term from the day of the
+        entry when a law sets one. One that has its job is left alone. Before the entry 409 `not_entered`; an unknown key is
+        400 `not_found` on `keys[i]`; without an entity 400 `required` on `entityId`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpsRequest"
+      responses:
+        "200":
+          description: The registration with `followUps`
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/registration-types:
+    get:
+      tags:
+        - registrations
+      operationId: listRegistrationTypes
+      summary: The kinds of registrations and certificates
+      description: The country's data (libs/service-catalogue), the same for every firm; form, documents, term, state fee and the work
+        after the entry of each kind. What no source gave is left out; `verify` marks what must still be checked.
+      x-permission: job.read
+      responses:
+        "200":
+          description: The kinds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationTypes"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/approvals:
     get:
       tags:
@@ -3951,6 +4315,85 @@ paths:
           $ref: "#/components/responses/Conflict"
         "503":
           $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/seed:
+    post:
+      tags:
+        - recurring-work
+      operationId: seedJobTemplates
+      summary: Make job templates from the ready-made services
+      description: >-
+        TX04, flags `firm.recurring_work` and `firm.service_catalogue` (off: 404). One template per chosen key of
+        practice-service's `GET /v1/service-catalogue`, with checklist, tasks, the documents to ask for, who prepares and
+        reviews, and the deadline rule. A service the firm has a template for (active or paused) is left alone and reported
+        in `skipped`; an unknown key is 400 `not_found` on `keys[i]` and nothing is made. A rule that no rule pack of this
+        or the next year holds becomes `pendingDueRule`, the template counts `dueDaysAfterPeriod` meanwhile, and
+        `ruleFallbacks` names it. tax-engine not answering is 503 `engine_unavailable`.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobTemplateSeedRequest"
+      responses:
+        "201":
+          description: What was made, skipped and dated by days
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobTemplateSeedResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/job-templates/{id}/start:
+    post:
+      tags:
+        - recurring-work
+      operationId: startJobFromTemplate
+      summary: Start the work of a once or event template for a client
+      description: >-
+        TX04, flags `firm.recurring_work` and `firm.service_catalogue` (off: 404). `date` is the day the work begins (`once`)
+        or the event happened (`event`). The due date is the first date of the template's rule whose period holds that day and
+        that is not before it (`dueSource` `rule`), else `dueDaysAfterPeriod` days after it (`days`), else none (`none`: the rule has no date for the
+        day). The job gets the checklist, the tasks and the period of the rule's date (or the month of `date`); with
+        `sendRequest` its document list is sent to the client in the same step. The caller needs `job.write` on the client.
+        A periodic template is 409 `not_on_demand`, a paused one 409 `template_paused`; an engagement's second job of a period 409 `duplicate`.
+      x-permission: job.write
+      parameters:
+        - $ref: "#/components/parameters/RecordId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartJobRequest"
+      responses:
+        "201":
+          description: The job made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartedJob"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
   /v1/job-templates/generate:
     post:
       tags:
@@ -3966,6 +4409,8 @@ paths:
         `period` and `due`, gets the checklist steps and one task per template task (`source` template, `templateKey`
         `recurring:<id>@<version>`, due `dueOffsetDays` from the job's). Idempotent: an engagement and period with a job,
         or made by generation before (even if deleted since), counts as `existing`. History names the caller.
+        With `firm.recurring_schedule` a sweep does the same every six hours, and engagements known only from
+        practice-service's events count too, within their start and end. `once` and `event` templates make nothing here.
         `missingRules` lists rule keys no rule pack read holds. tax-engine not answering is 503 `engine_unavailable`;
         `asOf` outside the years 2020-2100 is 400."
       x-permission: firm.manage
@@ -5959,6 +6404,27 @@ components:
                     - approval
                     - filed
                     - closed
+    Registration:
+      allOf:
+        - $ref: "#/components/schemas/RecordEnvelope"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/RegistrationData"
+            status:
+              type: object
+              properties:
+                key:
+                  type: string
+                  enum:
+                    - preparing
+                    - waiting_client
+                    - signed
+                    - filed
+                    - instructions
+                    - entered
+                    - refused
+                    - withdrawn
     Approval:
       allOf:
         - $ref: "#/components/schemas/RecordEnvelope"
@@ -6113,6 +6579,11 @@ components:
           format: uuid
           readOnly: true
           description: "AF59: the return's case (filing-service) of a personal return job; set by the service from `case.created`"
+        templateId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "TX04: the job template it was made from"
         holds:
           type: array
           maxItems: 5
@@ -6225,6 +6696,11 @@ components:
           type: boolean
           readOnly: true
           description: Made by `/deadlines/generate`
+        registrationId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "TX14: the registration whose date it is"
         penaltyMax:
           type: string
           readOnly: true
@@ -6287,6 +6763,9 @@ components:
             - monthly
             - quarterly
             - yearly
+            - once
+            - event
+          description: "`once` and `event` (TX04, flag `firm.service_catalogue`, off: 400 `not_available`) make nothing by themselves: a member starts them for a client on a date (`/start`)"
         dueRule:
           type: string
           pattern: ^[a-z][a-z0-9_]{0,59}$
@@ -6295,11 +6774,12 @@ components:
           type: integer
           minimum: 0
           maximum: 366
+          description: Days after the period ends, or after the start or event of on-demand work
         leadDays:
           type: integer
           minimum: 1
           maximum: 366
-          description: How many days before its due date a job is made (default 45)
+          description: How many days before its due date a job is made (default 45); refused (400 `unexpected`) with `once` and `event`
         checklist:
           type: array
           maxItems: 50
@@ -6312,6 +6792,183 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/JobTemplateTask"
+        requestItems:
+          type: array
+          maxItems: 100
+          description: "TX04: the documents asked from the client in one step (`POST /v1/jobs/{id}/document-request`)"
+          items:
+            $ref: "#/components/schemas/JobTemplateRequestItem"
+        requestDaysBefore:
+          type: integer
+          minimum: 0
+          maximum: 366
+          description: "TX04: how many days before the job's due date the documents are wanted"
+        preparedBy:
+          type: string
+          enum:
+            - assistant
+            - accountant
+            - partner
+            - reception
+          description: "TX04: who usually does the work; information for the team"
+        review:
+          type: string
+          enum:
+            - none
+            - second_person
+            - accountant
+            - partner
+          description: "TX04: the review it needs; information for the team (the job's own rules decide who may approve)"
+        clientApproves:
+          type: boolean
+          description: "TX04: whether the client confirms before it is filed; information for the team"
+        pendingDueRule:
+          type: string
+          readOnly: true
+          description: "TX04: the rule the template follows as soon as a rule pack holds it; until then `dueDaysAfterPeriod` counts. Dropped when the firm edits the due date"
+    JobTemplateRequestItem:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        docType:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,59}$
+          description: Document type of the document catalogue
+          example: bank_statement
+        kind:
+          type: string
+          enum:
+            - sales_invoices
+            - purchase_invoices
+            - bank_statements
+            - payroll
+            - contracts
+            - nra_letters
+            - filings
+            - other
+        required:
+          type: boolean
+          description: Left out is required
+        note:
+          type: string
+          maxLength: 500
+    JobTemplateSeedRequest:
+      type: object
+      required:
+        - keys
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+          example:
+            - vat_monthly
+        language:
+          type: string
+          enum:
+            - bg
+            - en
+          default: bg
+    JobTemplateSeedResult:
+      type: object
+      required:
+        - created
+        - skipped
+        - ruleFallbacks
+      properties:
+        created:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - serviceKey
+              - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              serviceKey:
+                type: string
+              name:
+                type: string
+        skipped:
+          type: array
+          description: Services the firm has a template for already
+          items:
+            type: string
+        ruleFallbacks:
+          type: array
+          description: Templates dated by days because no rule pack holds their rule yet
+          items:
+            type: object
+            required:
+              - serviceKey
+              - dueRule
+              - dueDaysAfterPeriod
+            properties:
+              serviceKey:
+                type: string
+              dueRule:
+                type: string
+              dueDaysAfterPeriod:
+                type: integer
+    StartJobRequest:
+      type: object
+      required:
+        - clientId
+        - entityId
+        - date
+      properties:
+        clientId:
+          type: string
+          format: uuid
+        entityId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        engagementId:
+          type: string
+          format: uuid
+        sendRequest:
+          type: boolean
+          default: false
+    StartedJob:
+      type: object
+      required:
+        - jobId
+        - dueSource
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+        dueSource:
+          type: string
+          enum:
+            - rule
+            - days
+            - none
+        requestId:
+          type: string
+          format: uuid
+    JobDocumentRequest:
+      type: object
+      properties:
+        due:
+          type: string
+          format: date
+          description: The day the documents are wanted by
     JobTemplateTask:
       type: object
       required:
@@ -6470,6 +7127,11 @@ components:
               - email
               - viber
               - sms
+        templateId:
+          type: string
+          format: uuid
+          readOnly: true
+          description: "TX04: the job template whose document list this is"
         reminders:
           type: integer
           readOnly: true
@@ -6947,6 +7609,294 @@ components:
           type: string
           format: uuid
           readOnly: true
+    RegistrationData:
+      type: object
+      description: "Work before the Registry Agency or the NRA. `kind` is a key of `GET /v1/registration-types`."
+      required:
+        - kind
+        - clientId
+      properties:
+        kind:
+          type: string
+          example: manager_change
+        title:
+          type: string
+          maxLength: 200
+          description: "Default: the kind's Bulgarian name"
+        clientId:
+          type: string
+          format: uuid
+        entityId:
+          type: string
+          format: uuid
+          description: "Required unless the kind makes a new company or trader; set once"
+        assigneeId:
+          type: string
+          format: uuid
+        jobId:
+          type: string
+          format: uuid
+          description: "The job it is part of"
+        eventDate:
+          type: string
+          format: date
+          description: "The day the kind's `event` names; the term counts from it"
+        channel:
+          type: string
+          enum:
+            - electronic
+            - paper
+          description: "How it is filed; decides the fee (default electronic)"
+        documents:
+          type: array
+          maxItems: 50
+          description: "Default: the kind's documents"
+          items:
+            $ref: "#/components/schemas/RegistrationDocument"
+        note:
+          type: string
+          maxLength: 2000
+        form:
+          type: string
+          readOnly: true
+        authority:
+          type: string
+          enum:
+            - registry_agency
+            - nra
+            - nssi
+          readOnly: true
+        due:
+          type: string
+          format: date
+          readOnly: true
+          description: "The last day of the term after `eventDate`; a weekend or holiday is not moved"
+        fee:
+          readOnly: true
+          description: The state fee by `channel`; absent when no source gave it
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        feeVerify:
+          type: boolean
+          readOnly: true
+          description: "The fee must be checked against the current tariff"
+        signedOn:
+          type: string
+          format: date
+          readOnly: true
+        incomingNumber:
+          type: string
+          readOnly: true
+        filedOn:
+          type: string
+          format: date
+          readOnly: true
+        expectedOn:
+          type: string
+          format: date
+          readOnly: true
+          description: "When the act or certificate is due from the authority"
+        instructionsDue:
+          type: string
+          format: date
+          readOnly: true
+          description: "The officer's date while instructions wait"
+        enteredOn:
+          type: string
+          format: date
+          readOnly: true
+        entryNumber:
+          type: string
+          readOnly: true
+        refusedOn:
+          type: string
+          format: date
+          readOnly: true
+        followUps:
+          type: array
+          readOnly: true
+          description: Which follow-up has which job
+          items:
+            type: object
+            required:
+              - key
+              - jobId
+            properties:
+              key:
+                type: string
+              jobId:
+                type: string
+                format: uuid
+    RegistrationDocument:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        docType:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,59}$
+          description: "Document type of the document catalogue"
+        notarised:
+          type: boolean
+        optional:
+          type: boolean
+        receivedOn:
+          type: string
+          format: date
+        documentId:
+          type: string
+          format: uuid
+          description: "The file in the firm archive"
+    FollowUpsRequest:
+      type: object
+      properties:
+        keys:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    RegistrationTypes:
+      type: object
+      required:
+        - country
+        - version
+        - verify
+        - types
+      properties:
+        country:
+          type: string
+        version:
+          type: integer
+        verify:
+          type: boolean
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationType"
+    RegistrationText:
+      type: object
+      required:
+        - bg
+        - en
+      properties:
+        bg:
+          type: string
+        en:
+          type: string
+    RegistrationTerm:
+      type: object
+      required:
+        - verify
+      properties:
+        rule:
+          type: string
+          description: "Key of the rule in the pack's deadlines, when it has one"
+        days:
+          type: integer
+        months:
+          type: integer
+        law:
+          type: string
+        verify:
+          type: boolean
+    RegistrationType:
+      type: object
+      required:
+        - key
+        - group
+        - name
+        - authority
+        - serviceKey
+        - newEntity
+        - event
+        - checks
+        - documents
+        - followUps
+      properties:
+        key:
+          type: string
+        group:
+          type: string
+          enum:
+            - registration
+            - certificate
+        name:
+          $ref: "#/components/schemas/RegistrationText"
+        authority:
+          type: string
+          enum:
+            - registry_agency
+            - nra
+            - nssi
+        form:
+          type: string
+        serviceKey:
+          type: string
+        newEntity:
+          type: boolean
+        event:
+          $ref: "#/components/schemas/RegistrationText"
+        term:
+          $ref: "#/components/schemas/RegistrationTerm"
+        fee:
+          type: object
+          required:
+            - paper
+            - electronic
+            - verify
+          properties:
+            paper:
+              $ref: "#/components/schemas/Money"
+            electronic:
+              $ref: "#/components/schemas/Money"
+            verify:
+              type: boolean
+        answerDays:
+          type: integer
+        note:
+          $ref: "#/components/schemas/RegistrationText"
+        checks:
+          type: array
+          description: "Conditions to check before the work"
+          items:
+            $ref: "#/components/schemas/RegistrationText"
+        documents:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - notarised
+              - optional
+            properties:
+              name:
+                $ref: "#/components/schemas/RegistrationText"
+              docType:
+                type: string
+              notarised:
+                type: boolean
+              optional:
+                type: boolean
+        followUps:
+          type: array
+          items:
+            type: object
+            required:
+              - key
+              - name
+              - serviceKey
+            properties:
+              key:
+                type: string
+              name:
+                $ref: "#/components/schemas/RegistrationText"
+              serviceKey:
+                type: string
+              term:
+                $ref: "#/components/schemas/RegistrationTerm"
     ApprovalData:
       type: object
       required:

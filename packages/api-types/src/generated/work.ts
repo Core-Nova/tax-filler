@@ -53,6 +53,26 @@ export interface paths {
         patch: operations["editJob"];
         trace?: never;
     };
+    "/v1/jobs/{id}/document-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the document list of the job's template to the client
+         * @description TX04, flag `firm.service_catalogue` (off: 404). One request on the portal with a line per `requestItems` entry of the job's template (`docType` and `kind` kept), wanted by `due`, else `requestDaysBefore` days before the job's due date. Once per job: 409 `already_requested` while a request of the template or of the return is not cancelled; 409 `no_request_list` for a job without such a template; 409 `record_locked` for a filed job.
+         */
+        post: operations["sendJobDocumentRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{id}/history": {
         parameters: {
             query?: never;
@@ -793,6 +813,132 @@ export interface paths {
         };
         /** History of NRA letter */
         get: operations["getNraLetterHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List registrations and certificates
+         * @description Pages of `limit` records (default 50) with `counts` per status on the first page. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        get: operations["listRegistrations"];
+        put?: never;
+        /**
+         * Create registration
+         * @description Only `kind` and `clientId` are needed, and `entityId` unless the kind makes a new company or trader. The kind gives the title and the documents when none are sent, the form, the authority, the fee by `channel` and, from `eventDate`, the day it is due. That day is also a deadline of the entity until the application is filed. A retry with the same `Idempotency-Key` returns the first answer. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        post: operations["createRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read registration */
+        get: operations["getRegistration"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete registration
+         * @description One that has reached the authority stays: 409 `delete_not_allowed`, `reason` `filed`. Its open deadlines go with it.
+         */
+        delete: operations["deleteRegistration"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit registration
+         * @description Merge patch of `data`; a history line is written. A locked record is 409 `record_locked` with `lockReason`. `kind`, `clientId` and a set `entityId` never change (400 `immutable`); another `eventDate` moves the deadline. The firm comes from the token `ws`; a record of another firm or of a restricted client answers 404.
+         */
+        patch: operations["editRegistration"];
+        trace?: never;
+    };
+    "/v1/registrations/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move registration to another status
+         * @description The target must be one of the record's `actions`, otherwise 409 `transition_not_allowed`. Target status keys (action key in brackets, optional input unless said): `waiting_client` (`ask-client`), `preparing` (`back`; `prepare-again` from refused or withdrawn clears dates and numbers), `signed` (`sign`, `signedOn`), `filed` (`file` from signed, `job.file`: `incomingNumber` required, `filedOn`; `answer` from instructions, `job.file`), `instructions` (`instruct`: `instructionsDue` required, `comment`), `entered` (`enter`, also a certificate issued: `enteredOn`, `entryNumber`), `refused` (`refuse`: `refusedOn`, `comment`), `withdrawn` (`withdraw`, `comment`). Dates are ISO dates, today when left out, and not in the future (400 `in_future`).
+         */
+        post: operations["transitionRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registrations/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of registration */
+        get: operations["getRegistrationHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registrations/{id}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the jobs of the work after the entry
+         * @description One job per chosen follow-up of the kind (all when `keys` is left out), due by its own term from the day of the entry when a law sets one. One that has its job is left alone. Before the entry 409 `not_entered`; an unknown key is 400 `not_found` on `keys[i]`; without an entity 400 `required` on `entityId`.
+         */
+        post: operations["makeRegistrationFollowUps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registration-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of registrations and certificates
+         * @description The country's data (libs/service-catalogue), the same for every firm; form, documents, term, state fee and the work after the entry of each kind. What no source gave is left out; `verify` marks what must still be checked.
+         */
+        get: operations["listRegistrationTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1571,6 +1717,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-templates/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make job templates from the ready-made services
+         * @description TX04, flags `firm.recurring_work` and `firm.service_catalogue` (off: 404). One template per chosen key of practice-service's `GET /v1/service-catalogue`, with checklist, tasks, the documents to ask for, who prepares and reviews, and the deadline rule. A service the firm has a template for (active or paused) is left alone and reported in `skipped`; an unknown key is 400 `not_found` on `keys[i]` and nothing is made. A rule that no rule pack of this or the next year holds becomes `pendingDueRule`, the template counts `dueDaysAfterPeriod` meanwhile, and `ruleFallbacks` names it. tax-engine not answering is 503 `engine_unavailable`.
+         */
+        post: operations["seedJobTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-templates/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the work of a once or event template for a client
+         * @description TX04, flags `firm.recurring_work` and `firm.service_catalogue` (off: 404). `date` is the day the work begins (`once`) or the event happened (`event`). The due date is the first date of the template's rule whose period holds that day and that is not before it (`dueSource` `rule`), else `dueDaysAfterPeriod` days after it (`days`), else none (`none`: the rule has no date for the day). The job gets the checklist, the tasks and the period of the rule's date (or the month of `date`); with `sendRequest` its document list is sent to the client in the same step. The caller needs `job.write` on the client. A periodic template is 409 `not_on_demand`, a paused one 409 `template_paused`; an engagement's second job of a period 409 `duplicate`.
+         */
+        post: operations["startJobFromTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/job-templates/generate": {
         parameters: {
             query?: never;
@@ -1582,7 +1768,7 @@ export interface paths {
         put?: never;
         /**
          * Make the jobs of recurring work due within each template's lead days
-         * @description For every active job template: one `waiting` job per engagement of its `serviceKey` (the engagements the firm's jobs name, made from signed proposals) and per period due from `asOf` (default today, Europe/Sofia) to `leadDays` after it. The due date is the compliance calendar's: the date of `dueRule` in the `deadlines` section of the tax-engine rule pack of each year read (`GET /v1/{country}/{year}/deadlines`, the caller's token forwarded; every date `[verify]` there; a date on a weekend or holiday is not moved), else `dueDaysAfterPeriod` days after the period ends. Each job is titled `<name> <period>`, carries `engagementId`, `period` and `due`, gets the checklist steps and one task per template task (`source` template, `templateKey` `recurring:<id>@<version>`, due `dueOffsetDays` from the job's). Idempotent: an engagement and period with a job, or made by generation before (even if deleted since), counts as `existing`. History names the caller. `missingRules` lists rule keys no rule pack read holds. tax-engine not answering is 503 `engine_unavailable`; `asOf` outside the years 2020-2100 is 400.
+         * @description For every active job template: one `waiting` job per engagement of its `serviceKey` (the engagements the firm's jobs name, made from signed proposals) and per period due from `asOf` (default today, Europe/Sofia) to `leadDays` after it. The due date is the compliance calendar's: the date of `dueRule` in the `deadlines` section of the tax-engine rule pack of each year read (`GET /v1/{country}/{year}/deadlines`, the caller's token forwarded; every date `[verify]` there; a date on a weekend or holiday is not moved), else `dueDaysAfterPeriod` days after the period ends. Each job is titled `<name> <period>`, carries `engagementId`, `period` and `due`, gets the checklist steps and one task per template task (`source` template, `templateKey` `recurring:<id>@<version>`, due `dueOffsetDays` from the job's). Idempotent: an engagement and period with a job, or made by generation before (even if deleted since), counts as `existing`. History names the caller. With `firm.recurring_schedule` a sweep does the same every six hours, and engagements known only from practice-service's events count too, within their start and end. `once` and `event` templates make nothing here. `missingRules` lists rule keys no rule pack read holds. tax-engine not answering is 503 `engine_unavailable`; `asOf` outside the years 2020-2100 is 400.
          */
         post: operations["generateRecurringJobs"];
         delete?: never;
@@ -2497,6 +2683,13 @@ export interface components {
                 key?: "received" | "drafting" | "approval" | "filed" | "closed";
             };
         };
+        Registration: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["RegistrationData"];
+            status?: {
+                /** @enum {string} */
+                key?: "preparing" | "waiting_client" | "signed" | "filed" | "instructions" | "entered" | "refused" | "withdrawn";
+            };
+        };
         Approval: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["ApprovalData"];
             status?: {
@@ -2574,6 +2767,11 @@ export interface components {
              * @description AF59: the return's case (filing-service) of a personal return job; set by the service from `case.created`
              */
             readonly caseId?: string;
+            /**
+             * Format: uuid
+             * @description TX04: the job template it was made from
+             */
+            readonly templateId?: string;
             /** @description AF59: why the job may not start yet (409 `job_on_hold` on `start`): `aml` while the client group is a prospect and the firm requires an AML file; cleared when practice-service makes it a client. Left out when none. */
             readonly holds?: "aml"[];
         };
@@ -2629,6 +2827,11 @@ export interface components {
             jobId?: string;
             /** @description Made by `/deadlines/generate` */
             readonly generated?: boolean;
+            /**
+             * Format: uuid
+             * @description TX14: the registration whose date it is
+             */
+            readonly registrationId?: string;
             /** @description Upper bound of the fine for a late filing, from the rule pack (AF42, `firm.penalty_risk`); absent when the pack gives no amount */
             readonly penaltyMax?: string;
             /** @description Currency of `penaltyMax` (the pack's) */
@@ -2656,15 +2859,108 @@ export interface components {
              * @example vat_monthly
              */
             serviceKey: string;
-            /** @enum {string} */
-            recurrence: "monthly" | "quarterly" | "yearly";
+            /**
+             * @description `once` and `event` (TX04, flag `firm.service_catalogue`, off: 400 `not_available`) make nothing by themselves: a member starts them for a client on a date (`/start`)
+             * @enum {string}
+             */
+            recurrence: "monthly" | "quarterly" | "yearly" | "once" | "event";
             /** @example vat_return_monthly */
             dueRule?: string;
+            /** @description Days after the period ends, or after the start or event of on-demand work */
             dueDaysAfterPeriod?: number;
-            /** @description How many days before its due date a job is made (default 45) */
+            /** @description How many days before its due date a job is made (default 45); refused (400 `unexpected`) with `once` and `event` */
             leadDays?: number;
             checklist?: string[];
             tasks?: components["schemas"]["JobTemplateTask"][];
+            /** @description TX04: the documents asked from the client in one step (`POST /v1/jobs/{id}/document-request`) */
+            requestItems?: components["schemas"]["JobTemplateRequestItem"][];
+            /** @description TX04: how many days before the job's due date the documents are wanted */
+            requestDaysBefore?: number;
+            /**
+             * @description TX04: who usually does the work; information for the team
+             * @enum {string}
+             */
+            preparedBy?: "assistant" | "accountant" | "partner" | "reception";
+            /**
+             * @description TX04: the review it needs; information for the team (the job's own rules decide who may approve)
+             * @enum {string}
+             */
+            review?: "none" | "second_person" | "accountant" | "partner";
+            /** @description TX04: whether the client confirms before it is filed; information for the team */
+            clientApproves?: boolean;
+            /** @description TX04: the rule the template follows as soon as a rule pack holds it; until then `dueDaysAfterPeriod` counts. Dropped when the firm edits the due date */
+            readonly pendingDueRule?: string;
+        };
+        JobTemplateRequestItem: {
+            title: string;
+            /**
+             * @description Document type of the document catalogue
+             * @example bank_statement
+             */
+            docType?: string;
+            /** @enum {string} */
+            kind?: "sales_invoices" | "purchase_invoices" | "bank_statements" | "payroll" | "contracts" | "nra_letters" | "filings" | "other";
+            /** @description Left out is required */
+            required?: boolean;
+            note?: string;
+        };
+        JobTemplateSeedRequest: {
+            /**
+             * @example [
+             *       "vat_monthly"
+             *     ]
+             */
+            keys: string[];
+            /**
+             * @default bg
+             * @enum {string}
+             */
+            language: "bg" | "en";
+        };
+        JobTemplateSeedResult: {
+            created: {
+                /** Format: uuid */
+                id: string;
+                serviceKey: string;
+                name: string;
+            }[];
+            /** @description Services the firm has a template for already */
+            skipped: string[];
+            /** @description Templates dated by days because no rule pack holds their rule yet */
+            ruleFallbacks: {
+                serviceKey: string;
+                dueRule: string;
+                dueDaysAfterPeriod: number;
+            }[];
+        };
+        StartJobRequest: {
+            /** Format: uuid */
+            clientId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            engagementId?: string;
+            /** @default false */
+            sendRequest: boolean;
+        };
+        StartedJob: {
+            /** Format: uuid */
+            jobId: string;
+            /** Format: date */
+            due?: string;
+            /** @enum {string} */
+            dueSource: "rule" | "days" | "none";
+            /** Format: uuid */
+            requestId?: string;
+        };
+        JobDocumentRequest: {
+            /**
+             * Format: date
+             * @description The day the documents are wanted by
+             */
+            due?: string;
         };
         JobTemplateTask: {
             title: string;
@@ -2729,6 +3025,11 @@ export interface components {
             /** Format: date */
             due?: string;
             channels?: ("portal" | "email" | "viber" | "sms")[];
+            /**
+             * Format: uuid
+             * @description TX04: the job template whose document list this is
+             */
+            readonly templateId?: string;
             /** @description Reminders sent by hand (`/remind`) */
             readonly reminders?: number;
             /**
@@ -2976,6 +3277,147 @@ export interface components {
             nraReference?: string;
             /** Format: uuid */
             readonly partnerApprovedBy?: string;
+        };
+        /** @description Work before the Registry Agency or the NRA. `kind` is a key of `GET /v1/registration-types`. */
+        RegistrationData: {
+            /** @example manager_change */
+            kind: string;
+            /** @description Default: the kind's Bulgarian name */
+            title?: string;
+            /** Format: uuid */
+            clientId: string;
+            /**
+             * Format: uuid
+             * @description Required unless the kind makes a new company or trader; set once
+             */
+            entityId?: string;
+            /** Format: uuid */
+            assigneeId?: string;
+            /**
+             * Format: uuid
+             * @description The job it is part of
+             */
+            jobId?: string;
+            /**
+             * Format: date
+             * @description The day the kind's `event` names; the term counts from it
+             */
+            eventDate?: string;
+            /**
+             * @description How it is filed; decides the fee (default electronic)
+             * @enum {string}
+             */
+            channel?: "electronic" | "paper";
+            /** @description Default: the kind's documents */
+            documents?: components["schemas"]["RegistrationDocument"][];
+            note?: string;
+            readonly form?: string;
+            /** @enum {string} */
+            readonly authority?: "registry_agency" | "nra" | "nssi";
+            /**
+             * Format: date
+             * @description The last day of the term after `eventDate`; a weekend or holiday is not moved
+             */
+            readonly due?: string;
+            /** @description The state fee by `channel`; absent when no source gave it */
+            readonly fee?: components["schemas"]["Money"];
+            /** @description The fee must be checked against the current tariff */
+            readonly feeVerify?: boolean;
+            /** Format: date */
+            readonly signedOn?: string;
+            readonly incomingNumber?: string;
+            /** Format: date */
+            readonly filedOn?: string;
+            /**
+             * Format: date
+             * @description When the act or certificate is due from the authority
+             */
+            readonly expectedOn?: string;
+            /**
+             * Format: date
+             * @description The officer's date while instructions wait
+             */
+            readonly instructionsDue?: string;
+            /** Format: date */
+            readonly enteredOn?: string;
+            readonly entryNumber?: string;
+            /** Format: date */
+            readonly refusedOn?: string;
+            /** @description Which follow-up has which job */
+            readonly followUps?: {
+                key: string;
+                /** Format: uuid */
+                jobId: string;
+            }[];
+        };
+        RegistrationDocument: {
+            title: string;
+            /** @description Document type of the document catalogue */
+            docType?: string;
+            notarised?: boolean;
+            optional?: boolean;
+            /** Format: date */
+            receivedOn?: string;
+            /**
+             * Format: uuid
+             * @description The file in the firm archive
+             */
+            documentId?: string;
+        };
+        FollowUpsRequest: {
+            keys?: string[];
+        };
+        RegistrationTypes: {
+            country: string;
+            version: number;
+            verify: boolean;
+            types: components["schemas"]["RegistrationType"][];
+        };
+        RegistrationText: {
+            bg: string;
+            en: string;
+        };
+        RegistrationTerm: {
+            /** @description Key of the rule in the pack's deadlines, when it has one */
+            rule?: string;
+            days?: number;
+            months?: number;
+            law?: string;
+            verify: boolean;
+        };
+        RegistrationType: {
+            key: string;
+            /** @enum {string} */
+            group: "registration" | "certificate";
+            name: components["schemas"]["RegistrationText"];
+            /** @enum {string} */
+            authority: "registry_agency" | "nra" | "nssi";
+            form?: string;
+            serviceKey: string;
+            newEntity: boolean;
+            event: components["schemas"]["RegistrationText"];
+            term?: components["schemas"]["RegistrationTerm"];
+            fee?: {
+                paper: components["schemas"]["Money"];
+                electronic: components["schemas"]["Money"];
+                verify: boolean;
+            };
+            answerDays?: number;
+            note?: components["schemas"]["RegistrationText"];
+            /** @description Conditions to check before the work */
+            checks: components["schemas"]["RegistrationText"][];
+            documents: {
+                name: components["schemas"]["RegistrationText"];
+                docType?: string;
+                notarised: boolean;
+                optional: boolean;
+            }[];
+            followUps: {
+                key: string;
+                name: components["schemas"]["RegistrationText"];
+                serviceKey: string;
+                term?: components["schemas"]["RegistrationTerm"];
+            }[];
         };
         ApprovalData: {
             /** Format: uuid */
@@ -3881,6 +4323,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    sendJobDocumentRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JobDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description The request made */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -5587,6 +6062,295 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listRegistrations: {
+        parameters: {
+            query?: {
+                /** @description A status key */
+                status?: string;
+                /** @description A key of `GET /v1/registration-types` */
+                kind?: string;
+                /** @description Member id */
+                assignee?: string;
+                /** @description Client (group) id */
+                client?: string;
+                /** @description Company or person id */
+                entity?: string;
+                /** @description Free text, matched against names and numbers (PostgreSQL full text with trigram) */
+                q?: components["parameters"]["Query"];
+                /** @description A field name, `-` in front for descending (`-due`) */
+                sort?: components["parameters"]["Sort"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    createRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationData"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    editRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["RegistrationData"];
+            };
+        };
+        responses: {
+            /** @description The updated record */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    transitionRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The record in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getRegistrationHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    makeRegistrationFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FollowUpsRequest"];
+            };
+        };
+        responses: {
+            /** @description The registration with `followUps` */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listRegistrationTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationTypes"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listApprovals: {
         parameters: {
             query?: {
@@ -7074,6 +7838,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobTemplate"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    seedJobTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobTemplateSeedRequest"];
+            };
+        };
+        responses: {
+            /** @description What was made, skipped and dated by days */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTemplateSeedResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    startJobFromTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartJobRequest"];
+            };
+        };
+        responses: {
+            /** @description The job made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedJob"];
                 };
             };
             400: components["responses"]["Problem"];

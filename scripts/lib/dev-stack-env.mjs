@@ -39,6 +39,9 @@ const FIRM = [
   'firm.insights',
   'firm.notifications',
   'firm.recurring_work',
+  'firm.service_catalogue',
+  'firm.recurring_schedule',
+  'firm.registrations',
   'firm.portal_branding',
 ];
 const ACCOUNTANT = [

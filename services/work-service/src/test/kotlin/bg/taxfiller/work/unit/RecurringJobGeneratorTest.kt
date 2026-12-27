@@ -5,12 +5,15 @@ import bg.taxfiller.work.entity.RecurringJobRow
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.EngagementSubject
+import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.JobKind
+import bg.taxfiller.work.model.KnownEngagement
 import bg.taxfiller.work.model.RecordKind
 import bg.taxfiller.work.model.RuleDeadline
 import bg.taxfiller.work.model.StoredRecord
 import bg.taxfiller.work.model.TaskKind
 import bg.taxfiller.work.model.ValidationFailedException
+import bg.taxfiller.work.repository.EngagementProjection
 import bg.taxfiller.work.repository.RecurringWorkStore
 import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.RecordCommandService
@@ -19,6 +22,7 @@ import bg.taxfiller.work.service.RecordRulesRegistry
 import bg.taxfiller.work.service.RecordViews
 import bg.taxfiller.work.service.RecurringJobGenerator
 import bg.taxfiller.work.service.RecurringPorts
+import bg.taxfiller.work.service.TemplateJobMaker
 import com.fasterxml.jackson.databind.node.ObjectNode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -42,6 +46,10 @@ class RecurringJobGeneratorTest {
         val claimed = mutableSetOf<Pair<UUID, String>>()
 
         override fun activeTemplates(firmId: UUID) = templates
+
+        override fun firmsWithTemplates() = listOf(FIRM)
+
+        override fun templatedServices(firmId: UUID) = emptySet<String>()
 
         override fun engagements(
             firmId: UUID,
@@ -67,7 +75,30 @@ class RecurringJobGeneratorTest {
     private val made = mutableListOf<Pair<RecordKind, ObjectNode>>()
     private val clock = Clock.fixed(Instant.parse("2027-01-05T23:30:00Z"), ZoneOffset.UTC)
     private val core = RecordCore(store.store, inlineTransactions(), RecordRulesRegistry(emptyList()), mock(RecordViews::class.java), clock)
-    private val generator = RecurringJobGenerator(core, commands, checklists, RecurringPorts(memory, source, Json.mapper))
+    private var known: List<KnownEngagement> = emptyList()
+    private val projection =
+        object : EngagementProjection {
+            override fun started(
+                firmId: UUID,
+                serviceKey: String,
+                engagement: KnownEngagement,
+            ) = Unit
+
+            override fun ended(
+                firmId: UUID,
+                serviceKey: String,
+                engagement: KnownEngagement,
+            ) = Unit
+
+            override fun of(
+                firmId: UUID,
+                serviceKey: String,
+            ) = known
+        }
+    private var scheduled = false
+    private val flags = FeatureFlags { _, _, _ -> scheduled }
+    private val maker = TemplateJobMaker(commands, checklists, Json.mapper)
+    private val generator = RecurringJobGenerator(core, RecurringPorts(memory, source, maker, projection, flags))
     private val caller = member(UUID.randomUUID().toString(), "partner")
     private val subject = EngagementSubject(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())
 
@@ -101,6 +132,20 @@ class RecurringJobGeneratorTest {
         result.created shouldBe 2
         jobs().map { it.path("period").asText() } shouldBe listOf("2026-12", "2027-01")
         jobs().map { it.path("due").asText() } shouldBe listOf("2027-01-10", "2027-02-10")
+    }
+
+    @Test
+    fun `an engagement known from the events has work without a job, within its own dates, once the schedule is on`() {
+        template(monthly)
+        val other = EngagementSubject(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())
+        known = listOf(KnownEngagement(other), KnownEngagement(subject, endsOn = LocalDate.of(2027, 1, 15)))
+        generator.generate(caller, LocalDate.of(2027, 1, 5), null).second.created shouldBe 2
+        jobs().map { it.path("engagementId").asText() }.toSet() shouldBe setOf(subject.engagementId.toString())
+        scheduled = true
+        val second = generator.generate(caller, LocalDate.of(2027, 1, 5), null).second
+        second.created shouldBe 2
+        second.existing shouldBe 1
+        jobs().takeLast(2).map { it.path("engagementId").asText() }.toSet() shouldBe setOf(other.engagementId.toString())
     }
 
     @Test

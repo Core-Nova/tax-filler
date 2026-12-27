@@ -55,6 +55,8 @@ data class EntityData(
      */
     @field:Pattern(regexp = SIZE_CLASSES) val sizeClass: String? = null,
     val sizeClassAsOf: LocalDate? = null,
+    /** TX04: how many people it employs, entered by a person; absent: not known. Decides which services are suggested. */
+    @field:Min(0) @field:Max(100000) val employees: Int? = null,
 )
 
 /** AF41: the size categories of an entity, the values document-service's SAF-T readiness check takes. */
@@ -133,10 +135,15 @@ data class EngagementData(
     @field:NotNull val from: LocalDate? = null,
     val to: LocalDate? = null,
     @field:NotNull @field:Valid val fee: MoneyData? = null,
-    @field:Pattern(regexp = "per_period|one_off|per_hour") val feeUnit: String? = null,
+    @field:Pattern(regexp = FEE_UNITS) val feeUnit: String? = null,
     val proposalId: UUID? = null,
     /** AF59: the period the work is for (a tax year for a personal return); absent: the period of [from]. */
     @field:Pattern(regexp = PERIOD_PATTERN) val period: String? = null,
+    /** TX04: the terms beside [fee] for the wider units, checked by `FeeTermsRules`. */
+    @field:Valid val minimumFee: MoneyData? = null,
+    @field:Pattern(regexp = PERCENT_PATTERN) val percent: String? = null,
+    @field:Size(max = 120) val percentOf: String? = null,
+    @field:Size(max = 10) @field:Valid val documentBands: List<DocumentBandData>? = null,
 )
 
 /** One line of a proposal: a service for an entity (or the proposal's entity) from a date, at a fee. */
@@ -154,6 +161,12 @@ data class ProposalLineData(
     val engagementId: UUID? = null,
     /** AF59: the period the work is for when not the period of [from] (the tax year of a personal return). */
     @field:Pattern(regexp = PERIOD_PATTERN) val period: String? = null,
+    /** TX04: the unit of [fee]; absent: after the service's recurrence. The terms beside it are the engagement's. */
+    @field:Pattern(regexp = FEE_UNITS) val feeUnit: String? = null,
+    @field:Valid val minimumFee: MoneyData? = null,
+    @field:Pattern(regexp = PERCENT_PATTERN) val percent: String? = null,
+    @field:Size(max = 120) val percentOf: String? = null,
+    @field:Size(max = 10) @field:Valid val documentBands: List<DocumentBandData>? = null,
 )
 
 /**

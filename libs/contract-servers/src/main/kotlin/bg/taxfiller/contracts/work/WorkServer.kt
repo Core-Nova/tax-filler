@@ -201,6 +201,15 @@ interface CreateNraLetterEndpoint {
     ): ResponseEntity<NraLetter>
 }
 
+/** `POST /v1/registrations` of work-service (`createRegistration`). */
+interface CreateRegistrationEndpoint {
+    @PostMapping("/registrations")
+    fun createRegistration(
+        @RequestBody request: RegistrationData,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): ResponseEntity<Registration>
+}
+
 /** `POST /v1/requests` of work-service (`createRequest`). */
 interface CreateRequestEndpoint {
     @PostMapping("/requests")
@@ -300,6 +309,16 @@ interface DeleteMeetingEndpoint {
     @DeleteMapping("/meetings/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteMeeting(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    )
+}
+
+/** `DELETE /v1/registrations/{id}` of work-service (`deleteRegistration`). */
+interface DeleteRegistrationEndpoint {
+    @DeleteMapping("/registrations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteRegistration(
         @PathVariable("id") id: UUID,
         @RequestHeader("If-Match") ifMatch: String,
     )
@@ -420,6 +439,16 @@ interface EditNraLetterEndpoint {
         @RequestBody request: NraLetterData,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<NraLetter>
+}
+
+/** `PATCH /v1/registrations/{id}` of work-service (`editRegistration`). */
+interface EditRegistrationEndpoint {
+    @PatchMapping("/registrations/{id}")
+    fun editRegistration(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: RegistrationData,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Registration>
 }
 
 /** `PATCH /v1/requests/{id}` of work-service (`editRequest`). */
@@ -665,6 +694,24 @@ interface GetPlannerWeekEndpoint {
     fun getPlannerWeek(
         @RequestParam("week") week: String,
     ): PlannerWeek
+}
+
+/** `GET /v1/registrations/{id}` of work-service (`getRegistration`). */
+interface GetRegistrationEndpoint {
+    @GetMapping("/registrations/{id}")
+    fun getRegistration(
+        @PathVariable("id") id: UUID,
+    ): ResponseEntity<Registration>
+}
+
+/** `GET /v1/registrations/{id}/history` of work-service (`getRegistrationHistory`). */
+interface GetRegistrationHistoryEndpoint {
+    @GetMapping("/registrations/{id}/history")
+    fun getRegistrationHistory(
+        @PathVariable("id") id: UUID,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): HistoryPage
 }
 
 /** `GET /v1/requests/{id}` of work-service (`getRequest`). */
@@ -924,6 +971,29 @@ interface ListRecordKindsEndpoint {
     fun listRecordKinds(): RecordKindsPage
 }
 
+/** `GET /v1/registrations` of work-service (`listRegistrations`). */
+interface ListRegistrationsEndpoint {
+    @Suppress("LongParameterList") // the contract has this many parameters
+    @GetMapping("/registrations")
+    fun listRegistrations(
+        @RequestParam("status", required = false) status: String?,
+        @RequestParam("kind", required = false) kind: String?,
+        @RequestParam("assignee", required = false) assignee: UUID?,
+        @RequestParam("client", required = false) client: UUID?,
+        @RequestParam("entity", required = false) entity: UUID?,
+        @RequestParam("q", required = false) q: String?,
+        @RequestParam("sort", required = false) sort: String?,
+        @RequestParam("limit", required = false) limit: Int?,
+        @RequestParam("cursor", required = false) cursor: String?,
+    ): RecordPage
+}
+
+/** `GET /v1/registration-types` of work-service (`listRegistrationTypes`). */
+interface ListRegistrationTypesEndpoint {
+    @GetMapping("/registration-types")
+    fun listRegistrationTypes(): RegistrationTypes
+}
+
 /** `GET /v1/requests` of work-service (`listRequests`). */
 interface ListRequestsEndpoint {
     @Suppress("LongParameterList") // the contract has this many parameters
@@ -1024,6 +1094,15 @@ interface ListTimesheetsEndpoint {
         @RequestParam("limit", required = false) limit: Int?,
         @RequestParam("cursor", required = false) cursor: String?,
     ): RecordPage
+}
+
+/** `POST /v1/registrations/{id}/follow-ups` of work-service (`makeRegistrationFollowUps`). */
+interface MakeRegistrationFollowUpsEndpoint {
+    @PostMapping("/registrations/{id}/follow-ups")
+    fun makeRegistrationFollowUps(
+        @PathVariable("id") id: UUID,
+        @RequestBody(required = false) request: FollowUpsRequest?,
+    ): ResponseEntity<Registration>
 }
 
 /** `POST /v1/requests/{id}/items/{itemId}/received` of work-service (`markRequestItemReceived`). */
@@ -1201,11 +1280,29 @@ interface SaveChecklistEndpoint {
     ): ResponseEntity<Checklist>
 }
 
+/** `POST /v1/job-templates/seed` of work-service (`seedJobTemplates`). */
+interface SeedJobTemplatesEndpoint {
+    @PostMapping("/job-templates/seed")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun seedJobTemplates(
+        @RequestBody request: JobTemplateSeedRequest,
+    ): JobTemplateSeedResult
+}
+
 /** `POST /v1/templates/seed` of work-service (`seedTemplates`). */
 interface SeedTemplatesEndpoint {
     @PostMapping("/templates/seed")
     @ResponseStatus(HttpStatus.CREATED)
     fun seedTemplates(): TemplateList
+}
+
+/** `POST /v1/jobs/{id}/document-request` of work-service (`sendJobDocumentRequest`). */
+interface SendJobDocumentRequestEndpoint {
+    @PostMapping("/jobs/{id}/document-request")
+    fun sendJobDocumentRequest(
+        @PathVariable("id") id: UUID,
+        @RequestBody(required = false) request: JobDocumentRequest?,
+    ): ResponseEntity<Request>
 }
 
 /** `POST /v1/timesheets/{memberId}/{week}/sendback` of work-service (`sendTimesheetBack`). */
@@ -1265,6 +1362,17 @@ interface SetTimeRoundingEndpoint {
     fun setTimeRounding(
         @RequestBody request: RoundingInput,
     )
+}
+
+/** `POST /v1/job-templates/{id}/start` of work-service (`startJobFromTemplate`). */
+interface StartJobFromTemplateEndpoint {
+    @PostMapping("/job-templates/{id}/start")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun startJobFromTemplate(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: StartJobRequest,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+    ): StartedJob
 }
 
 /** `POST /v1/timer/start` of work-service (`startTimer`). */
@@ -1361,6 +1469,16 @@ interface TransitionNraLetterEndpoint {
         @RequestBody request: TransitionRequest,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<NraLetter>
+}
+
+/** `POST /v1/registrations/{id}/transitions` of work-service (`transitionRegistration`). */
+interface TransitionRegistrationEndpoint {
+    @PostMapping("/registrations/{id}/transitions")
+    fun transitionRegistration(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: TransitionRequest,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Registration>
 }
 
 /** `POST /v1/requests/{id}/transitions` of work-service (`transitionRequest`). */

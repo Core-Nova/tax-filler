@@ -331,6 +331,14 @@ interface GetAssignmentEndpoint {
     ): ResponseEntity<Assignment>
 }
 
+/** `GET /v1/service-catalogue/{key}` of practice-service (`getCatalogueService`). */
+interface GetCatalogueServiceEndpoint {
+    @GetMapping("/service-catalogue/{key}")
+    fun getCatalogueService(
+        @PathVariable("key") key: String,
+    ): CatalogueServiceDetail
+}
+
 /** `GET /v1/clients/{id}` of practice-service (`getClientGroup`). */
 interface GetClientGroupEndpoint {
     @GetMapping("/clients/{id}")
@@ -496,6 +504,23 @@ interface GetServiceEndpoint {
     fun getService(
         @PathVariable("id") id: UUID,
     ): ResponseEntity<Service>
+}
+
+/** `GET /v1/service-catalogue` of practice-service (`getServiceCatalogue`). */
+interface GetServiceCatalogueEndpoint {
+    @GetMapping("/service-catalogue")
+    fun getServiceCatalogue(
+        @RequestParam("group", required = false) group: String?,
+        @RequestParam("q", required = false) q: String?,
+    ): ServiceCatalogue
+}
+
+/** `GET /v1/clients/{id}/service-suggestions` of practice-service (`getServiceSuggestions`). */
+interface GetServiceSuggestionsEndpoint {
+    @GetMapping("/clients/{id}/service-suggestions")
+    fun getServiceSuggestions(
+        @PathVariable("id") id: UUID,
+    ): ServiceSuggestions
 }
 
 /** `POST /v1/portal-access/{id}/invite` of practice-service (`invitePortalAccess`). */
@@ -949,6 +974,15 @@ interface ProposalSignCallbackEndpoint {
         @RequestBody request: SignCallback,
         @RequestHeader("X-Signature") xSignature: String,
     )
+}
+
+/** `POST /v1/services/seed` of practice-service (`seedServices`). */
+interface SeedServicesEndpoint {
+    @PostMapping("/services/seed")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun seedServices(
+        @RequestBody request: ServiceSeedRequest,
+    ): ServiceSeedResult
 }
 
 /** `POST /v1/proposals/{id}/send` of practice-service (`sendProposal`). */

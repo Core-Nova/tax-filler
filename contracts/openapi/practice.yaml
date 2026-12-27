@@ -221,6 +221,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/clients/{id}/service-suggestions:
+    get:
+      tags: [clients]
+      operationId: getServiceSuggestions
+      summary: Services a client could need, with the reason
+      description: >-
+        TX04, flag `firm.service_catalogue` (off: 404). From the facts of the client group's entities (kind, VAT, employees,
+        dormant) and the catalogue's rules, without the services an entity is engaged for already. Nothing is made: a person
+        decides. `missingFacts` says what nobody entered.
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The suggestions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceSuggestions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/clients/bulk:
     post:
       tags: [clients]
@@ -1009,6 +1031,75 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/services/seed:
+    post:
+      tags: [services]
+      operationId: seedServices
+      summary: Add ready-made services to the firm's catalogue
+      description: >-
+        TX04, flag `firm.service_catalogue` (off: 404). Makes one ordinary service record for each chosen key of
+        `GET /v1/service-catalogue`, without a fee (the firm sets its own); `once` and `event` services get the recurrence
+        `none`. A key the firm has already is left alone and reported in `skipped`; an unknown key is 400 `not_found` on
+        `keys[i]` and nothing is made.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceSeedRequest' }
+      responses:
+        '201':
+          description: What was made and what was skipped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceSeedResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/service-catalogue:
+    get:
+      tags: [services]
+      operationId: getServiceCatalogue
+      summary: Ready-made services of the firm's country
+      description: >-
+        TX04, flag `firm.service_catalogue` (off: 404). The services accounting firms sell, by group, with `firmService` for
+        the ones the firm has already. No prices: a fee is the firm's own decision.
+      x-permission: client.read
+      parameters:
+        - { name: group, in: query, required: false, description: Only this group (400 `not_found` for an unknown one), schema: { type: string } }
+        - { name: q, in: query, required: false, description: 'Text in the key, the names or the descriptions, in either language', schema: { type: string } }
+      responses:
+        '200':
+          description: The catalogue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceCatalogue' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/service-catalogue/{key}:
+    get:
+      tags: [services]
+      operationId: getCatalogueService
+      summary: One ready-made service with its steps, documents and dates
+      description: 'TX04, flag `firm.service_catalogue` (off: 404).'
+      x-permission: client.read
+      parameters:
+        - { name: key, in: path, required: true, description: Service key, schema: { type: string } }
+      responses:
+        '200':
+          description: The service
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CatalogueServiceDetail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/services/{id}:
     get:
       tags: [services]
@@ -3678,6 +3769,7 @@ components:
             AF41: the balance-sheet date the size class was determined for; required with `sizeClass`, not after today
             (400 `in_future`).
           example: '2025-12-31'
+        employees: { type: [integer, 'null'], minimum: 0, maximum: 100000, description: 'TX04: how many people it employs, entered by a person; absent or null: not known. Read by the service suggestions' }
     Entity:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -3942,6 +4034,124 @@ components:
         counts:
           type: object
           additionalProperties: { type: integer }
+    DocumentBand:
+      type: object
+      required: [fee]
+      properties:
+        upTo: { type: integer, minimum: 1, description: The most documents of this band; left out in the last one for no limit }
+        fee: { $ref: '#/components/schemas/Money' }
+    LocalisedText:
+      type: object
+      description: A text in Bulgarian and English
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    FirmServiceRef:
+      type: object
+      description: The firm's own service with this key
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [live, retired] }
+    CatalogueGroup:
+      type: object
+      required: [key, name, count]
+      properties:
+        key: { type: string, example: vat }
+        name: { $ref: '#/components/schemas/LocalisedText' }
+        count: { type: integer, description: Services of the group in this answer }
+    CatalogueService:
+      type: object
+      required: [key, name, group, description, buyers, recurrence, stepCount, documentCount, verify]
+      properties:
+        key: { type: string, example: vat_monthly }
+        name: { $ref: '#/components/schemas/LocalisedText' }
+        group: { type: string, example: vat }
+        description: { $ref: '#/components/schemas/LocalisedText' }
+        buyers: { type: array, items: { type: string, enum: [person, sole_trader, company, association] } }
+        recurrence: { type: string, enum: [monthly, quarterly, yearly, once, event], description: '`once` and `event` work is started for a client on a date' }
+        stepCount: { type: integer }
+        documentCount: { type: integer }
+        verify: { type: boolean, description: True while no practising accountant has confirmed the steps, roles and dates }
+        firmService: { $ref: '#/components/schemas/FirmServiceRef' }
+    ServiceCatalogue:
+      type: object
+      required: [country, version, verify, groups, items]
+      properties:
+        country: { type: string, example: BG }
+        version: { type: integer, description: Version of the country's catalogue file }
+        verify: { type: boolean }
+        groups: { type: array, items: { $ref: '#/components/schemas/CatalogueGroup' } }
+        items: { type: array, items: { $ref: '#/components/schemas/CatalogueService' } }
+    CatalogueDocument:
+      type: object
+      required: [type, name, kind]
+      properties:
+        type: { type: string, example: bank_statement, description: Document type of the document catalogue }
+        name: { $ref: '#/components/schemas/LocalisedText' }
+        kind: { type: string, enum: [sales_invoices, purchase_invoices, bank_statements, payroll, contracts, nra_letters, filings, other], description: The firm-file kind such a file is kept as }
+    CatalogueServiceDetail:
+      type: object
+      required: [service, steps, documents, deadlines, dueDays, preparedBy, review, clientApproves, records]
+      properties:
+        service: { $ref: '#/components/schemas/CatalogueService' }
+        steps: { type: array, items: { $ref: '#/components/schemas/LocalisedText' } }
+        documents: { type: array, description: What the client is asked for, items: { $ref: '#/components/schemas/CatalogueDocument' } }
+        deadlines: { type: array, description: Rule keys of tax-engine's calendar that concern the service; not every one is in a pack yet, items: { type: string } }
+        dueRule: { type: string, description: The rule its job is due on; absent when the date is the firm's own }
+        dueDays: { type: integer, description: 'Days after the period (or the start or event) used while the calendar does not know `dueRule`: a planning date, not a statutory one' }
+        leadDays: { type: integer, description: How many days before its due date a recurring job is made }
+        preparedBy: { type: string, enum: [assistant, accountant, partner, reception] }
+        review: { type: string, enum: [none, second_person, accountant, partner] }
+        clientApproves: { type: boolean }
+        records: { type: array, description: Product records the service uses, items: { type: string } }
+        verifyNote: { $ref: '#/components/schemas/LocalisedText' }
+    ServiceSeedRequest:
+      type: object
+      required: [keys]
+      properties:
+        keys: { type: array, minItems: 1, maxItems: 100, items: { type: string }, example: [vat_monthly, payroll] }
+        language: { type: string, enum: [bg, en], default: bg, description: Language of the names and descriptions }
+    ServiceSeedResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created:
+          type: array
+          items:
+            type: object
+            required: [id, key]
+            properties:
+              id: { type: string, format: uuid }
+              key: { type: string }
+        skipped: { type: array, description: 'Keys the firm had already, live or retired', items: { type: string } }
+    ServiceSuggestion:
+      type: object
+      required: [serviceKey, name, group, recurrence, entityId, reason]
+      properties:
+        serviceKey: { type: string }
+        name: { $ref: '#/components/schemas/LocalisedText' }
+        group: { type: string }
+        recurrence: { type: string, enum: [monthly, quarterly, yearly, once, event] }
+        entityId: { type: string, format: uuid }
+        reason: { $ref: '#/components/schemas/LocalisedText' }
+        firmService: { $ref: '#/components/schemas/FirmServiceRef' }
+    ServiceSuggestions:
+      type: object
+      required: [clientId, items, missingFacts]
+      properties:
+        clientId: { type: string, format: uuid }
+        items: { type: array, items: { $ref: '#/components/schemas/ServiceSuggestion' } }
+        missingFacts:
+          type: array
+          description: Facts nobody entered that could add suggestions
+          items:
+            type: object
+            required: [entityId, fact]
+            properties:
+              entityId: { type: string, format: uuid }
+              fact: { type: string, enum: [vatRegistered, employees] }
     EngagementData:
       type: object
       description: Entity x service x period x fee
@@ -3952,7 +4162,15 @@ components:
         from: { type: string, format: date }
         to: { type: [string, 'null'], format: date }
         fee: { $ref: '#/components/schemas/Money' }
-        feeUnit: { type: string, enum: [per_period, one_off, per_hour] }
+        feeUnit: { type: string, enum: [per_period, one_off, per_hour, per_document_band, per_employee, per_return, percentage], description: 'What `fee` is the price of: the last four (TX04) need the flag `firm.service_catalogue` (off: 400 `not_available`). `fee` stays required: the price of one employee or return, the agreed band, or the fixed part of a percentage (0.00 when there is none)' }
+        minimumFee: { $ref: '#/components/schemas/Money', description: 'TX04: the least that is charged; only with `per_hour`, `per_employee`, `per_return`, `per_document_band` and `percentage`' }
+        percent: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '2.50', description: 'TX04: above 0 and at most 100; required with `percentage`, refused with any other unit' }
+        percentOf: { type: string, maxLength: 120, description: 'TX04: what the percentage is of, in words; only with `percentage`' }
+        documentBands:
+          type: array
+          maxItems: 10
+          description: 'TX04: the fee by number of documents in a period; required with `per_document_band`, refused with any other unit. `upTo` rises; only the last band may leave it out (no limit)'
+          items: { $ref: '#/components/schemas/DocumentBand' }
         period: { type: [string, 'null'], pattern: '^[0-9]{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$', description: 'AF59: the period the work is for (`2026`, `2026-Q1`, `2026-03`), from the proposal line; absent: the period of `from`' }
         proposalId: { type: [string, 'null'], format: uuid, description: The signed proposal that created it, readOnly: true }
     Engagement:
@@ -4000,6 +4218,15 @@ components:
               previousFee: { $ref: '#/components/schemas/Money' }
               engagementId: { type: string, format: uuid }
               period: { type: string, pattern: '^[0-9]{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$', description: 'AF59: the period the work is for (a tax year for a personal return), when not the period of `from`; the engagement keeps it' }
+              feeUnit: { type: string, enum: [per_period, one_off, per_hour, per_document_band, per_employee, per_return, percentage], description: 'TX04: absent, the engagement''s unit follows the recurrence of the service. What `fee` is the price of: the last four (TX04) need the flag `firm.service_catalogue` (off: 400 `not_available`). `fee` stays required: the price of one employee or return, the agreed band, or the fixed part of a percentage (0.00 when there is none)' }
+              minimumFee: { $ref: '#/components/schemas/Money', description: 'TX04: the least that is charged; only with `per_hour`, `per_employee`, `per_return`, `per_document_band` and `percentage`' }
+              percent: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '2.50', description: 'TX04: above 0 and at most 100; required with `percentage`, refused with any other unit' }
+              percentOf: { type: string, maxLength: 120, description: 'TX04: what the percentage is of, in words; only with `percentage`' }
+              documentBands:
+                type: array
+                maxItems: 10
+                description: 'TX04: the fee by number of documents in a period; required with `per_document_band`, refused with any other unit. `upTo` rises; only the last band may leave it out (no limit)'
+                items: { $ref: '#/components/schemas/DocumentBand' }
         total: { anyOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ], readOnly: true }
         sentAt: { type: [string, 'null'], format: date-time, readOnly: true }
         signedAt: { type: [string, 'null'], format: date-time, readOnly: true }

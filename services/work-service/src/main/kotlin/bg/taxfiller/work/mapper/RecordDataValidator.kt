@@ -7,6 +7,7 @@ import bg.taxfiller.work.dto.JobData
 import bg.taxfiller.work.dto.JobTemplateData
 import bg.taxfiller.work.dto.MeetingData
 import bg.taxfiller.work.dto.NraLetterData
+import bg.taxfiller.work.dto.RegistrationData
 import bg.taxfiller.work.dto.RequestData
 import bg.taxfiller.work.dto.SlotData
 import bg.taxfiller.work.dto.TaskData
@@ -21,6 +22,7 @@ import bg.taxfiller.work.model.JobTemplateKind
 import bg.taxfiller.work.model.MeetingKind
 import bg.taxfiller.work.model.NraLetterKind
 import bg.taxfiller.work.model.RecordDataShape
+import bg.taxfiller.work.model.RegistrationKind
 import bg.taxfiller.work.model.RequestKind
 import bg.taxfiller.work.model.SlotKind
 import bg.taxfiller.work.model.TaskKind
@@ -83,6 +85,7 @@ class RecordDataValidator(
                 TimesheetKind.type to TimesheetData::class.java,
                 AutomationKind.type to AutomationData::class.java,
                 JobTemplateKind.type to JobTemplateData::class.java,
+                RegistrationKind.type to RegistrationData::class.java,
             )
     }
 }

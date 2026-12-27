@@ -19,7 +19,7 @@ and the NATS JetStream implementation (`Bus`, `DurableConsumer`). Commands are p
 (`MemberAbsenceRemoved`); ids, firm role keys and dates only.
 `PracticeEvents` (AX06): stream `PRACTICE` (`practice.>`, 30 days), `practice.client.status_changed.v1`
 (`ClientStatusChanged`), `practice.client.access_changed.v1` (`ClientAccessChanged`: `restricted` and the account ids
-assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`: entity, service key, period code),
+assigned), `practice.engagement.created.v1` and `.ended.v1` (`EngagementChanged`: entity, service key, period code; client, start, end and `singlePeriod` since TX04),
 `practice.proposal.sent.v1` (`ProposalChanged`) and `.signed.v1` (`ProposalSigned`, with the `engagements` the signature made, AX07), `practice.poa.signed.v1` (`PoaSigned`),
 `practice.portal.access_changed.v1` (`PortalAccessChanged`: the access's state after the change, account id, rights
 and entity ids; feeds `AccessProjection.portalAccessChanged`); ids and status codes only, never an amount.

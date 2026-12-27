@@ -3,7 +3,8 @@
 The firm's work (AX07): jobs and their pipeline (preparer, reviewer, client approval, filing with the NRA number),
 tasks and checklists per job, with jobs made from signed proposals, document requests with items and reminders,
 meetings and booking slots, the NRA letters register and client approvals answered through the portal, time entries
-and weekly timesheets, capacity, automation rules and deadlines made from tax-engine rule packs, on the record pattern
+and weekly timesheets, capacity, automation rules and deadlines made from tax-engine rule packs, job templates (also from
+the ready-made services) with recurring jobs made on a schedule, registrations and certificates, on the record pattern
 of [libs/records](../../libs/records/README.md).
 Contract: [openapi/work.yaml](../../contracts/openapi/work.yaml); rules and what is built: [SKILL.md](SKILL.md).
 
@@ -25,17 +26,17 @@ outbox relay are switched off and driven by the tests.
 
 ## Configuration
 
-| Property / variable                               | Default                                                            | Meaning                                                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `WORK_DB_URL`, `WORK_DB_USER`, `WORK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/work`, `work_svc`, `dev-service` | Database                                                                                                   |
-| `NATS_URL`                                        | `nats://localhost:4222`                                            | JetStream (outbox relay, consumers)                                                                        |
+| Property / variable                               | Default                                                            | Meaning                                                                                                                                                           |
+| ------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORK_DB_URL`, `WORK_DB_USER`, `WORK_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/work`, `work_svc`, `dev-service` | Database                                                                                                                                                          |
+| `NATS_URL`                                        | `nats://localhost:4222`                                            | JetStream (outbox relay, consumers)                                                                                                                               |
 | `WORK_CONSUMERS_ENABLED`                          | `true`                                                             | Consumers of identity's member and absence events, practice's access and proposal events, the work command, billing's issued, overdue, paid and credited invoices |
-| `WORK_OUTBOX_RELAY_ENABLED`                       | `true`                                                             | Publishes `work.*` events and `audit.decision.v1` from the outbox                                          |
-| `WORK_FLAGS_ENABLED`                              | empty                                                              | Flags on for everyone here, e.g. `firm.work` (default off: 404), `firm.deadline_generation`                |
-| `TAX_ENGINE_URL`                                  | `http://localhost:8083`                                            | tax-engine, for the rule packs' `deadlines` section (`/v1/deadlines/generate`)                             |
-| `WORK_CAPACITY_HOURS_PER_DAY`                     | `8`                                                                | Working hours per weekday in `/v1/capacity`                                                                |
-| `WORK_AUTOMATIONS_SWEEP_ENABLED`                  | `true`                                                             | Fires automation runs that wait for their day (`afterDays`, `repeatEveryDays`), every minute               |
-| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`            | `http://localhost:8081/...`                                        | Token verification                                                                                         |
+| `WORK_OUTBOX_RELAY_ENABLED`                       | `true`                                                             | Publishes `work.*` events and `audit.decision.v1` from the outbox                                                                                                 |
+| `WORK_FLAGS_ENABLED`                              | empty                                                              | Flags on for everyone here, e.g. `firm.work` (default off: 404), `firm.deadline_generation`                                                                       |
+| `TAX_ENGINE_URL`                                  | `http://localhost:8083`                                            | tax-engine, for the rule packs' `deadlines` section (`/v1/deadlines/generate`)                                                                                    |
+| `WORK_CAPACITY_HOURS_PER_DAY`                     | `8`                                                                | Working hours per weekday in `/v1/capacity`                                                                                                                       |
+| `WORK_AUTOMATIONS_SWEEP_ENABLED`                  | `true`                                                             | Every sweep: automation runs that wait for their day (every minute), reminders, recurring jobs (six hours)                                                        |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`            | `http://localhost:8081/...`                                        | Token verification                                                                                                                                                |
 
 ## Layout
 

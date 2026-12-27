@@ -7,6 +7,8 @@ dependencies {
     // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
     testImplementation(libs.json.schema.validator)
     implementation(project(":libs:records"))
+    // TX04: the ready-made services
+    implementation(project(":libs:service-catalogue"))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
     implementation(project(":libs:contract-clients"))

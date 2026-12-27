@@ -19,11 +19,15 @@ object DeadlineKind : RecordKind {
 
     const val GENERATED = "generated"
 
+    /** TX14 (server): the registration whose date it is. */
+    const val REGISTRATION_ID = "registrationId"
+
     override val type = "deadline"
     override val table = RecordTables.DEADLINE
     override val initialStatus = UPCOMING
     override val writePermission = WorkPermissions.JOB_WRITE
-    override val readOnlyFields = setOf(GENERATED, PenaltyRisk.MAX, PenaltyRisk.CURRENCY, PenaltyRisk.REF, PenaltyRisk.VERIFY)
+    override val readOnlyFields =
+        setOf(GENERATED, REGISTRATION_ID, PenaltyRisk.MAX, PenaltyRisk.CURRENCY, PenaltyRisk.REF, PenaltyRisk.VERIFY)
 
     override val machine =
         StateMachine<TransitionContext>(

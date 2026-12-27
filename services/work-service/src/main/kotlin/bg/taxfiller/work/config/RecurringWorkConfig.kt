@@ -6,16 +6,15 @@ import bg.taxfiller.web.BearerAuthFilter
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.FeatureFlags
+import bg.taxfiller.work.repository.EngagementProjection
 import bg.taxfiller.work.repository.JdbcRecurringWorkStore
 import bg.taxfiller.work.repository.RecurringWorkStore
-import bg.taxfiller.work.service.ChecklistService
 import bg.taxfiller.work.service.JobTemplateRules
-import bg.taxfiller.work.service.RecordCommandService
 import bg.taxfiller.work.service.RecordCore
 import bg.taxfiller.work.service.RecordRules
 import bg.taxfiller.work.service.RecurringJobGenerator
 import bg.taxfiller.work.service.RecurringPorts
-import com.fasterxml.jackson.databind.ObjectMapper
+import bg.taxfiller.work.service.TemplateJobMaker
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
@@ -46,7 +45,7 @@ class RecurringWorkFlagGate(
 @Configuration
 class RecurringWorkConfig {
     @Bean
-    fun jobTemplateRules(): RecordRules = JobTemplateRules()
+    fun jobTemplateRules(flags: FeatureFlags): RecordRules = JobTemplateRules(flags)
 
     @Bean
     fun recurringWorkStore(jdbc: JdbcClient): RecurringWorkStore = JdbcRecurringWorkStore(jdbc)
@@ -55,16 +54,16 @@ class RecurringWorkConfig {
     fun recurringPorts(
         store: RecurringWorkStore,
         source: DeadlineSource,
-        json: ObjectMapper,
-    ): RecurringPorts = RecurringPorts(store, source, json)
+        maker: TemplateJobMaker,
+        engagements: EngagementProjection,
+        flags: FeatureFlags,
+    ): RecurringPorts = RecurringPorts(store, source, maker, engagements, flags)
 
     @Bean
     fun recurringJobGenerator(
         core: RecordCore,
-        commands: RecordCommandService,
-        checklists: ChecklistService,
         ports: RecurringPorts,
-    ): RecurringJobGenerator = RecurringJobGenerator(core, commands, checklists, ports)
+    ): RecurringJobGenerator = RecurringJobGenerator(core, ports)
 
     @Bean
     fun recurringWorkFlagGate(flags: FeatureFlags): WebMvcConfigurer =

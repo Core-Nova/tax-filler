@@ -80,7 +80,23 @@ object RecordTables {
     const val TIMESHEET = "timesheet"
     const val AUTOMATION = "automation"
     const val JOB_TEMPLATE = "job_template"
-    val ALL = setOf(JOB, TASK, REQUEST, MEETING, SLOT, NRA_LETTER, APPROVAL, DEADLINE, TIME_ENTRY, TIMESHEET, AUTOMATION, JOB_TEMPLATE)
+    const val REGISTRATION = "registration"
+    val ALL =
+        setOf(
+            JOB,
+            TASK,
+            REQUEST,
+            MEETING,
+            SLOT,
+            NRA_LETTER,
+            APPROVAL,
+            DEADLINE,
+            TIME_ENTRY,
+            TIMESHEET,
+            AUTOMATION,
+            JOB_TEMPLATE,
+            REGISTRATION,
+        )
 }
 
 /** Catalogue keys used here (contracts/permissions/catalogue.yaml). */
@@ -146,6 +162,9 @@ object JobKind : RecordKind {
     const val HOLDS = "holds"
     const val HOLD_AML = "aml"
 
+    /** TX04 (system): the job template it was made from; its document list is sent with one command. */
+    const val TEMPLATE_ID = "templateId"
+
     /** AF60: the system's move when filing sends the return to the client (`case.awaiting_approval`). */
     const val AWAIT_CLIENT = "await-client"
 
@@ -154,7 +173,7 @@ object JobKind : RecordKind {
     override val initialStatus = WAITING
     override val writePermission = WorkPermissions.JOB_WRITE
     override val readOnlyFields =
-        setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD, RecordKind.COVERED_FOR, CASE_ID, HOLDS)
+        setOf("spentHours", "documents", NRA_NUMBER, FILED_AT, BILLING_HOLD, RecordKind.COVERED_FOR, CASE_ID, HOLDS, TEMPLATE_ID)
     override val assigneeField = PREPARER_ID
 
     private val tones =
@@ -287,6 +306,7 @@ class RecordKinds(
                     TimesheetKind,
                     AutomationKind,
                     JobTemplateKind,
+                    RegistrationKind,
                 ),
             )
     }

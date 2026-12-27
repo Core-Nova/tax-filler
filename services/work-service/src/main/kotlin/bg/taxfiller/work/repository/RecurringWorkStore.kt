@@ -13,8 +13,14 @@ import java.util.UUID
  * period of an engagement that already has a job, and the ledger of what generation made. Callers bind the firm first.
  */
 interface RecurringWorkStore {
+    /** The firms with an active job template (the sweep: no firm bound). */
+    fun firmsWithTemplates(): List<UUID>
+
     /** The firm's active job templates, oldest first. */
     fun activeTemplates(firmId: UUID): List<RecordRow>
+
+    /** The service keys the firm has a job template for, active or paused. */
+    fun templatedServices(firmId: UUID): Set<String>
 
     /** Every engagement of [serviceKey] that a job of the firm names (made from a signed proposal), in a stable order. */
     fun engagements(
@@ -39,6 +45,18 @@ interface RecurringWorkStore {
 class JdbcRecurringWorkStore(
     private val jdbc: JdbcClient,
 ) : RecurringWorkStore {
+    override fun firmsWithTemplates(): List<UUID> {
+        jdbc
+            .sql("select set_config('app.recurring_sweep', 'on', true)")
+            .query(String::class.java)
+            .single()
+        return jdbc
+            .sql("select distinct firm_id from job_template where status = ? order by 1")
+            .param(JobTemplateKind.ACTIVE)
+            .query(UUID::class.java)
+            .list()
+    }
+
     override fun activeTemplates(firmId: UUID): List<RecordRow> =
         jdbc
             .sql(
@@ -46,6 +64,13 @@ class JdbcRecurringWorkStore(
             ).params(firmId, JobTemplateKind.ACTIVE)
             .query { rs, _ -> JdbcRecordRepository.readRow(rs) }
             .list()
+
+    override fun templatedServices(firmId: UUID): Set<String> =
+        jdbc
+            .sql("select distinct t.data ->> 'serviceKey' from job_template t where t.firm_id = ?")
+            .param(firmId)
+            .query(String::class.java)
+            .set()
 
     override fun engagements(
         firmId: UUID,
