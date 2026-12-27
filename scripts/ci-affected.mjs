@@ -90,6 +90,7 @@ const SERVED_CONTRACTS = [
   ['audit', 'services/audit-service', 'bg/taxfiller/audit'],
   ['billing', 'services/billing-service', 'bg/taxfiller/billing'],
   ['compliance', 'services/compliance-service', 'bg/taxfiller/compliance'],
+  ['accounting', 'services/accounting-service', 'bg/taxfiller/accounting'],
   ['conversation', 'services/conversation-service', 'bg/taxfiller/conversation'],
   ['filing', 'services/filing-service', 'bg/taxfiller/filing'],
   ['identity', 'services/identity-service', 'bg/taxfiller/identity'],

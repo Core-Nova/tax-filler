@@ -3,7 +3,14 @@
 - name: A, an ordinary month
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: AFTER_1959, floorRow: 70, professionGroup: 2, accidentActivity: '62' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 70,
+        professionGroup: 2,
+        accidentActivity: '62',
+      }
     basicPay: '1500.00'
     seniority: { fullYears: 10 }
   lines: { BASIC: '1500.00', SENIORITY: '90.00' }
@@ -13,12 +20,29 @@
     ACCIDENT: ['1590.00', '6.36', '0.00']
     UNIVERSAL: ['1590.00', '44.52', '34.98']
     HEALTH: ['1590.00', '76.32', '50.88']
-  totals: { gross: '1590.00', nonTaxable: '0.00', employeeContributions: '219.10', tax: '137.09', deductions: '0.00', net: '1233.81', employerContributions: '300.83', employerCost: '1890.83' }
+  totals:
+    {
+      gross: '1590.00',
+      nonTaxable: '0.00',
+      employeeContributions: '219.10',
+      tax: '137.09',
+      deductions: '0.00',
+      net: '1233.81',
+      employerContributions: '300.83',
+      employerCost: '1890.83',
+    }
   findings: []
 - name: B, above the cap
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: AFTER_1959, floorRow: 70, professionGroup: 2, accidentActivity: '62' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 70,
+        professionGroup: 2,
+        accidentActivity: '62',
+      }
     basicPay: '3000.00'
   lines: { BASIC: '3000.00' }
   insurable: ['2300.00', CAP]
@@ -27,12 +51,29 @@
     ACCIDENT: ['2300.00', '9.20', '0.00']
     UNIVERSAL: ['2300.00', '64.40', '50.60']
     HEALTH: ['2300.00', '110.40', '73.60']
-  totals: { gross: '3000.00', nonTaxable: '0.00', employeeContributions: '316.94', tax: '268.31', deductions: '0.00', net: '2414.75', employerContributions: '435.16', employerCost: '3435.16' }
+  totals:
+    {
+      gross: '3000.00',
+      nonTaxable: '0.00',
+      employeeContributions: '316.94',
+      tax: '268.31',
+      deductions: '0.00',
+      net: '2414.75',
+      employerContributions: '435.16',
+      employerCost: '3435.16',
+    }
   findings: []
 - name: C, an older worker
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: BEFORE_1960, floorRow: 61, professionGroup: 9, accidentActivity: '56' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: BEFORE_1960,
+        floorRow: 61,
+        professionGroup: 9,
+        accidentActivity: '56',
+      }
     basicPay: '620.20'
   lines: { BASIC: '620.20' }
   insurable: ['620.20', PAY]
@@ -40,12 +81,30 @@
     SOCIAL: ['620.20', '85.09', '65.62']
     ACCIDENT: ['620.20', '3.10', '0.00']
     HEALTH: ['620.20', '29.77', '19.85']
-  totals: { gross: '620.20', nonTaxable: '0.00', employeeContributions: '85.47', tax: '53.47', deductions: '0.00', net: '481.26', employerContributions: '117.96', employerCost: '738.16' }
+  totals:
+    {
+      gross: '620.20',
+      nonTaxable: '0.00',
+      employeeContributions: '85.47',
+      tax: '53.47',
+      deductions: '0.00',
+      net: '481.26',
+      employerContributions: '117.96',
+      employerCost: '738.16',
+    }
   findings: []
 - name: D, a manager on half time below the minimum insurable income
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: AFTER_1959, floorRow: 58, professionGroup: 1, accidentActivity: '47', agreedDailyHours: '4' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 58,
+        professionGroup: 1,
+        accidentActivity: '47',
+        agreedDailyHours: '4',
+      }
     basicPay: '500.00'
   lines: { BASIC: '500.00' }
   insurable: ['564.50', FLOOR]
@@ -54,12 +113,29 @@
     ACCIDENT: ['564.50', '2.82', '0.00']
     UNIVERSAL: ['564.50', '15.81', '12.42']
     HEALTH: ['564.50', '27.10', '18.06']
-  totals: { gross: '500.00', nonTaxable: '0.00', employeeContributions: '77.79', tax: '42.22', deductions: '0.00', net: '379.99', employerContributions: '107.37', employerCost: '607.37' }
+  totals:
+    {
+      gross: '500.00',
+      nonTaxable: '0.00',
+      employeeContributions: '77.79',
+      tax: '42.22',
+      deductions: '0.00',
+      net: '379.99',
+      employerContributions: '107.37',
+      employerCost: '607.37',
+    }
   findings: []
 - name: E, five sick days, two of them paid by the employer
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: AFTER_1959, floorRow: 70, professionGroup: 2, accidentActivity: '62' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 70,
+        professionGroup: 2,
+        accidentActivity: '62',
+      }
     basicPay: '1500.00'
     seniority: { fullYears: 10 }
     absences: [{ kind: EMPLOYER_SICK, days: 2 }, { kind: SICK_BENEFIT, days: 3 }]
@@ -71,12 +147,29 @@
     UNIVERSAL: ['1317.43', '36.89', '28.98']
     HEALTH: ['1317.43', '63.24', '42.16']
     HEALTH_BENEFIT: ['88.60', '4.25', '0.00']
-  totals: { gross: '1211.43', nonTaxable: '106.00', employeeContributions: '181.54', tax: '102.99', deductions: '0.00', net: '1032.90', employerContributions: '253.51', employerCost: '1570.94' }
+  totals:
+    {
+      gross: '1211.43',
+      nonTaxable: '106.00',
+      employeeContributions: '181.54',
+      tax: '102.99',
+      deductions: '0.00',
+      net: '1032.90',
+      employerContributions: '253.51',
+      employerCost: '1570.94',
+    }
   findings: []
 - name: unpaid leave at the request of the worker, who owes the health insurance
   input:
     period: '2026-11'
-    contract: { insuredKind: '01', birthGroup: AFTER_1959, floorRow: 70, professionGroup: 2, accidentActivity: '62' }
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 70,
+        professionGroup: 2,
+        accidentActivity: '62',
+      }
     basicPay: '2100.00'
     absences: [{ kind: UNPAID_REQUESTED, days: 5 }]
   lines: { BASIC: '1600.00' }
@@ -87,7 +180,17 @@
     UNIVERSAL: ['1600.00', '44.80', '35.20']
     HEALTH: ['1600.00', '76.80', '51.20']
     HEALTH_UNPAID: ['73.83', '0.00', '5.91']
-  totals: { gross: '1600.00', nonTaxable: '0.00', employeeContributions: '226.39', tax: '137.36', deductions: '0.00', net: '1236.25', employerContributions: '302.72', employerCost: '1902.72' }
+  totals:
+    {
+      gross: '1600.00',
+      nonTaxable: '0.00',
+      employeeContributions: '226.39',
+      tax: '137.36',
+      deductions: '0.00',
+      net: '1236.25',
+      employerContributions: '302.72',
+      employerCost: '1902.72',
+    }
   findings: []
 - name: a civil servant in July, all paid by the budget
   input:
@@ -101,7 +204,17 @@
     ACCIDENT: ['2000.00', '14.00', '0.00']
     UNIVERSAL: ['2000.00', '100.00', '0.00']
     HEALTH: ['2000.00', '160.00', '0.00']
-  totals: { gross: '2000.00', nonTaxable: '0.00', employeeContributions: '0.00', tax: '200.00', deductions: '0.00', net: '1800.00', employerContributions: '660.00', employerCost: '2660.00' }
+  totals:
+    {
+      gross: '2000.00',
+      nonTaxable: '0.00',
+      employeeContributions: '0.00',
+      tax: '200.00',
+      deductions: '0.00',
+      net: '1800.00',
+      employerContributions: '660.00',
+      employerCost: '2660.00',
+    }
   findings: []
 - name: the same civil servant in November, who pays a part
   input:
@@ -115,5 +228,15 @@
     ACCIDENT: ['2000.00', '14.00', '0.00']
     UNIVERSAL: ['2000.00', '80.00', '20.00']
     HEALTH: ['2000.00', '128.00', '32.00']
-  totals: { gross: '2000.00', nonTaxable: '0.00', employeeContributions: '130.00', tax: '187.00', deductions: '0.00', net: '1683.00', employerContributions: '530.00', employerCost: '2530.00' }
+  totals:
+    {
+      gross: '2000.00',
+      nonTaxable: '0.00',
+      employeeContributions: '130.00',
+      tax: '187.00',
+      deductions: '0.00',
+      net: '1683.00',
+      employerContributions: '530.00',
+      employerCost: '2530.00',
+    }
   findings: []

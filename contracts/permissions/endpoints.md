@@ -10,6 +10,44 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 `@NoPermission`, "framework" (served by Spring: actuator, OIDC, form login), "pending" (a later slice builds it),
 "not compared" (BFF, document-service).
 
+## accounting-service ([accounting.yaml](../openapi/accounting.yaml))
+
+| Method | Path | Permission | Declared in code |
+| --- | --- | --- | --- |
+| GET | `/v1/accounting-profiles` | `accounting.read` | @Requires |
+| POST | `/v1/accounting-profiles` | `accounting.write` | @Requires |
+| GET | `/v1/accounting-profiles/{id}` | `accounting.read` | @Requires |
+| PATCH | `/v1/accounting-profiles/{id}` | `accounting.write` | @Requires |
+| POST | `/v1/accounting-profiles/{id}/transitions` | `accounting.write` | @Requires |
+| GET | `/v1/accounting-profiles/{id}/history` | `accounting.read` | @Requires |
+| GET | `/v1/accounting-profiles/{id}/on` | `accounting.read` | @Requires |
+| POST | `/v1/accounting-profiles/{id}/erasure` | `client.offboard` | @Requires |
+| GET | `/v1/accounting-settings` | `accounting.read` | @Requires |
+| PUT | `/v1/accounting-settings` | `firm.manage` | @Requires |
+| GET | `/v1/vat/periods` | `accounting.read` | @Requires |
+| POST | `/v1/vat/periods` | `accounting.write` | @Requires |
+| GET | `/v1/vat/periods/{id}` | `accounting.read` | @Requires |
+| DELETE | `/v1/vat/periods/{id}` | `accounting.write` | @Requires |
+| PATCH | `/v1/vat/periods/{id}` | `accounting.write` | @Requires |
+| POST | `/v1/vat/periods/{id}/transitions` | `accounting.write` | @Requires |
+| GET | `/v1/vat/periods/{id}/history` | `accounting.read` | @Requires |
+| GET | `/v1/vat/periods/{id}/view` | `accounting.read` | @Requires |
+| POST | `/v1/vat/periods/{id}/entries/bulk` | `accounting.write` | @Requires |
+| POST | `/v1/vat/periods/{id}/postings` | `accounting.write` | @Requires |
+| POST | `/v1/vat/periods/{id}/imports` | `accounting.write` | @Requires |
+| GET | `/v1/vat/periods/{id}/snapshots` | `accounting.read` | @Requires |
+| GET | `/v1/vat/periods/{id}/snapshots/{revision}/files/{name}` | `accounting.read` | @Requires |
+| GET | `/v1/vat/entries` | `accounting.read` | @Requires |
+| POST | `/v1/vat/entries` | `accounting.write` | @Requires |
+| GET | `/v1/vat/entries/{id}` | `accounting.read` | @Requires |
+| DELETE | `/v1/vat/entries/{id}` | `accounting.write` | @Requires |
+| PATCH | `/v1/vat/entries/{id}` | `accounting.write` | @Requires |
+| POST | `/v1/vat/entries/{id}/transitions` | `accounting.write` | @Requires |
+| GET | `/v1/vat/entries/{id}/history` | `accounting.read` | @Requires |
+| GET | `/actuator/health/liveness` | none (liveness or readiness probe; no data) | framework (no controller) |
+| GET | `/version` | none (build identity only; no data) | framework (no controller) |
+| GET | `/v1/record-kinds` | `firm.read` | @Requires |
+
 ## admin-service ([admin.yaml](../openapi/admin.yaml))
 
 | Method | Path | Permission | Declared in code |

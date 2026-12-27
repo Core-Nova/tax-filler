@@ -33,7 +33,7 @@ interface GetEngagementApi {
 
 /**
  * `GET /v1/entities/{id}` of practice-service (`getEntity`).
- * Call map: billing-client-names, conversation-client-names.
+ * Call map: billing-client-names, accounting-entities, conversation-client-names.
  */
 interface GetEntityApi {
     fun getEntity(

@@ -1,0 +1,1712 @@
+openapi: 3.1.0
+info:
+  title: accounting-service
+  version: 1.0.0-draft
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  description: |
+    Built (TX09), behind the flag `firm.accounting` (off: every `/v1` route answers 404): the accounting profile of each client
+    entity, its VAT ledgers, months, closes and files. Payroll records (TX12) and company tax papers (TX13) come next.
+
+    **Why it exists.** It owns the bookkeeping data an accounting firm keeps for its client companies; no other service has it. It
+    never computes tax: rates, columns, formulas, file formats and checks come from tax-engine's rule pack. The codes and column
+    numbers here are the pack's (`GET /v1/{country}/{year}/vat/layout` of tax-engine gives their names).
+
+    **One owner per fact.** The dated VAT registration here is the one that counts wherever VAT is computed or filed;
+    practice-service's `vatRegistered` stays a simple flag for lists.
+
+    **Money.** Amounts are decimal strings with two places in the pack's currency (`currency` beside them); numbers are accepted too.
+
+    **Records.** The firm record pattern (libs/records): list, read with `ETag`, create with `Idempotency-Key`, edit with `If-Match`
+    (428 without it) and merge patch, transitions, history. A month that is checked, approved, closed or filed does not change.
+
+    **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; a record of another
+    firm or of a client the caller may not see answers 404. Every operation is checked with the shared decision function
+    (`x-permission`); a request whose decision record cannot be written is refused with 503 `audit_unavailable`.
+
+    **No personal or tax data in logs, events or examples.** Errors are problem details (`application/problem+json`, RFC 9457) with a
+    stable `code`.
+servers:
+  - url: http://localhost:8097
+    description: Local development
+tags:
+  - name: accounting-profiles
+    description: The bookkeeping facts of each client entity, with their history by date
+  - name: accounting-settings
+    description: The firm's choices
+  - name: vat-periods
+    description: VAT months, their view, closes and files
+  - name: vat-entries
+    description: Sales and purchase ledger entries
+  - name: ops
+    description: Health and build
+  - name: record-kinds
+    description: The lifecycles of the record types
+security:
+  - bearer: []
+paths:
+  /v1/accounting-profiles:
+    get:
+      tags: [accounting-profiles]
+      operationId: listAccountingProfiles
+      summary: List accounting profiles
+      description: |
+        Profiles of the firm that the caller may see. `counts` (first page) holds profiles per status.
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id of practice-service, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [active, archived] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of profiles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfilePage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [accounting-profiles]
+      operationId: createAccountingProfile
+      summary: Start the accounting profile of an entity
+      description: |
+        One profile per entity (409 `duplicate`). The client group comes from practice-service, read with the caller's own token: an
+        entity it does not show is 400 `not_found` on `entityId`, and 503 `practice_unavailable` when it does not answer.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountingProfileCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-profiles/{id}:
+    get:
+      tags: [accounting-profiles]
+      operationId: getAccountingProfile
+      summary: Read one profile with its whole history of facts
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The profile
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [accounting-profiles]
+      operationId: updateAccountingProfile
+      summary: Edit the facts
+      description: |
+        Merge patch; a list is replaced as a whole. Periods of one list may not overlap (`overlaps`), an end may not come before its
+        start (`before_from`), and a year stands once (`duplicate_year`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/AccountingProfilePatch' }
+      responses:
+        '200':
+          description: The updated profile
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-profiles/{id}/transitions:
+    post:
+      tags: [accounting-profiles]
+      operationId: transitionAccountingProfile
+      summary: Archive or restore a profile
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The profile in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfile' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-profiles/{id}/history:
+    get:
+      tags: [accounting-profiles]
+      operationId: listAccountingProfileHistory
+      summary: History of one profile
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-profiles/{id}/on:
+    get:
+      tags: [accounting-profiles]
+      operationId: getAccountingProfileOnDay
+      summary: What the profile says on one day
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The facts that hold on the day; null where none does
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingProfileOnDay' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-profiles/{id}/erasure:
+    post:
+      tags: [accounting-profiles]
+      operationId: eraseAccountingProfile
+      summary: Erase an entity's bookkeeping after its retention
+      description: |
+        A dry run unless `dryRun` is false. Removes the profile, its VAT months, entries, closes and files for good. Refused with 409
+        `retention_running` until the client is `former` and the retention is over (10 years from the end of the year `[verify]`).
+      x-permission: client.offboard
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ErasureRequest' }
+      responses:
+        '200':
+          description: What is removed, or would be in a dry run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErasureResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/accounting-settings:
+    get:
+      tags: [accounting-settings]
+      operationId: getAccountingSettings
+      summary: The firm's choices for its bookkeeping
+      x-permission: accounting.read
+      responses:
+        '200':
+          description: The settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingSettings' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    put:
+      tags: [accounting-settings]
+      operationId: changeAccountingSettings
+      summary: Change the choices
+      description: |
+        `version` is the one read (0 before the first change); an older one is 409 `record_changed`.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountingSettingsChange' }
+      responses:
+        '200':
+          description: The settings as they are now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountingSettings' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods:
+    get:
+      tags: [vat-periods]
+      operationId: listVatPeriods
+      summary: List VAT months
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id of practice-service, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, checked, approved, closed, filed] } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of months
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPeriodPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [vat-periods]
+      operationId: openVatPeriod
+      summary: Open a VAT month of an entity
+      description: |
+        Needs an active accounting profile (400 `no_profile` on `entityId`) and a VAT registration on at least one day of the month
+        (422 `not_vat_registered`). One month per entity (409 `duplicate`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatPeriodCreate' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}:
+    get:
+      tags: [vat-periods]
+      operationId: getVatPeriod
+      summary: Read one VAT month
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPeriod' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [vat-periods]
+      operationId: updateVatPeriod
+      summary: Enter the cells and the credit a person gives
+      description: |
+        Only while the month is `open`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/VatPeriodPatch' }
+      responses:
+        '200':
+          description: The updated month
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [vat-periods]
+      operationId: deleteVatPeriod
+      summary: Delete a month opened by mistake
+      description: |
+        Only an open month without entries that was never closed.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/transitions:
+    post:
+      tags: [vat-periods]
+      operationId: transitionVatPeriod
+      summary: Check, approve, close, file or reopen a month
+      description: |
+        `to` is one of the month's `actions`:
+        - `checked` (from `open`): no drafts and no duplicates left (422 `period_incomplete` with `missing`), and tax-engine finds nothing
+          that blocks filing (422 `return_blocked` with `findings`, the codes).
+        - `open` (from `checked` or `approved`): back to work; from `closed` or `filed` a reopening that needs `input.reason`.
+        - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+        - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): numbers the entries and
+          keeps the computed return and the files. `input.declarantId` (optional) is the filer's personal number; it goes into the files only.
+        - `filed` (from `closed`): needs `input.incomingNumber` and `input.filedOn` (a day that has come).
+        
+        `approved`, `closed`, `filed` and a reopening also need `accounting.close`. 409 `entries_changed` when an entry changed while the
+        return was computed; 503 `engine_unavailable` when tax-engine does not answer.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The month in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPeriod' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/history:
+    get:
+      tags: [vat-periods]
+      operationId: listVatPeriodHistory
+      summary: History of one month
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/view:
+    get:
+      tags: [vat-periods]
+      operationId: getVatMonthView
+      summary: Totals, findings, return and what is missing
+      description: |
+        The return is computed now by tax-engine from the `ready` entries. When it does not answer, `return` is null and `engineProblem`
+        says why; the rest of the view is still served.
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The month as its screen shows it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatMonthView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/entries/bulk:
+    post:
+      tags: [vat-periods]
+      operationId: bulkVatEntries
+      summary: One action for many entries of the month
+      description: |
+        At most 500 entries. Each is decided on its own; `problem` says why one was left as it was: `not_found`, `duplicate_entry`,
+        `needs_person` (open it and look first) or `transition_not_allowed`.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatBulkRequest' }
+      responses:
+        '200':
+          description: How it ended for each entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatBulkResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/postings:
+    post:
+      tags: [vat-periods]
+      operationId: postVatDocument
+      summary: Put a confirmed document into the ledgers
+      description: |
+        The caller sends the facts of a firm document a person confirmed, with its id and version. tax-engine proposes the rows; they are
+        kept as `draft` entries with the reasons a person must look at (`needsPerson`). `dryRun` keeps nothing. A document stands once in
+        each ledger (409 `duplicate_entry`). A refusal of tax-engine is 422 with its own code.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: Idempotency-Key, in: header, required: false, description: Required unless `dryRun`, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatPostingRequest' }
+      responses:
+        '200':
+          description: The proposal and the drafts made from it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatPostedDocument' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/imports:
+    post:
+      tags: [vat-periods]
+      operationId: importVatFiles
+      summary: Read another program's files into the month
+      description: |
+        The files must be of the same month (`other_period`) and VAT number (`other_vat_number`), each row in a shape that can be kept (`invalid_row`). Entries come in `ready`; one that looks
+        like an entry already there comes in as `draft`. The same files twice are 409 `duplicate`. The uploaded files are not kept.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatImportRequest' }
+      responses:
+        '201':
+          description: What was read
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatImport' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/snapshots:
+    get:
+      tags: [vat-periods]
+      operationId: listVatSnapshots
+      summary: What the month was closed with, newest first
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: Every close
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatSnapshotList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/periods/{id}/snapshots/{revision}/files/{name}:
+    get:
+      tags: [vat-periods]
+      operationId: getVatSnapshotFile
+      summary: One file of one close, byte for byte
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/entries:
+    get:
+      tags: [vat-entries]
+      operationId: listVatEntries
+      summary: List ledger entries
+      description: |
+        By document date, undated last. `counts` (first page) holds entries per status.
+      x-permission: accounting.read
+      parameters:
+        - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
+        - { name: entity, in: query, required: false, description: Entity id of practice-service, schema: { type: string, format: uuid } }
+        - { name: period, in: query, required: false, description: VAT month id, schema: { type: string, format: uuid } }
+        - { name: ledger, in: query, required: false, schema: { $ref: '#/components/schemas/VatLedgerKey' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, ready, excluded] } }
+        - { name: source, in: query, required: false, schema: { $ref: '#/components/schemas/VatEntrySource' } }
+        - { name: q, in: query, required: false, description: 'Part of a document number, partner name or partner number', schema: { type: string, maxLength: 200 } }
+        - { name: duplicates, in: query, required: false, description: Only entries with a twin, schema: { type: boolean, default: false } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 50 } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatEntryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      tags: [vat-entries]
+      operationId: createVatEntry
+      summary: Type an entry
+      description: |
+        Shape only is checked here; whether a type, a column or a sum is right is tax-engine's to say in the month view.
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VatEntryCreate' }
+      responses:
+        '201':
+          description: Created (a draft)
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/entries/{id}:
+    get:
+      tags: [vat-entries]
+      operationId: getVatEntry
+      summary: Read one entry
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The entry
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatEntry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    patch:
+      tags: [vat-entries]
+      operationId: updateVatEntry
+      summary: Edit an entry
+      description: |
+        Only while its month is `open` (409 `record_locked`, `lockReason` `vat_period_checked` or `vat_period_closed`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/VatEntryPatch' }
+      responses:
+        '200':
+          description: The updated entry
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    delete:
+      tags: [vat-entries]
+      operationId: deleteVatEntry
+      summary: Delete an entry
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/entries/{id}/transitions:
+    post:
+      tags: [vat-entries]
+      operationId: transitionVatEntry
+      summary: Mark ready, exclude or take back to draft
+      description: |
+        `ready` clears `needsPerson`: a person has looked. An entry with a twin needs `acceptDuplicate` first (409 `duplicate_entry`).
+      x-permission: accounting.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransitionRequest' }
+      responses:
+        '200':
+          description: The entry in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VatEntry' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/vat/entries/{id}/history:
+    get:
+      tags: [vat-entries]
+      operationId: listVatEntryHistory
+      summary: History of one entry
+      x-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page of changes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /actuator/health/liveness:
+    get:
+      tags: [ops]
+      operationId: healthLive
+      summary: Spring Boot health (public, as are `/actuator/health/**` and `/actuator/info`)
+      security: []
+      x-permission: none
+      x-permission-reason: 'liveness or readiness probe; no data'
+      responses:
+        '200': { description: Up }
+        '503': { description: Down }
+  /version:
+    get:
+      tags: [ops]
+      operationId: version
+      summary: Which build is running (public)
+      description: |
+        Build identity for the admin System page: `version` and `commit` come from `TAXFILLER_VERSION` and
+        `TAXFILLER_COMMIT`, `builtAt` from `TAXFILLER_BUILT_AT`; unset values are `dev` and `unknown`. No token.
+      security: []
+      x-permission: none
+      x-permission-reason: 'build identity only; no data'
+      responses:
+        '200':
+          description: The running build
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionInfo' }
+  /v1/record-kinds:
+    get:
+      tags:
+        - record-kinds
+      operationId: listRecordKinds
+      summary: The lifecycles of the record types this service owns (AF52)
+      description: "Every record type of this service with its statuses (the one a record starts in first; `terminal`
+        when no move leaves it) and its moves as the service enforces them: the state machine of `/transitions` and the
+        moves the service makes itself (a client's answer, a payment, an event), the latter with `automatic` naming what
+        makes them. Read from the code, the same for every firm; any member of the active firm may read it. The BFF's
+        Workflows page reads it instead of keeping its own list."
+      x-permission: firm.read
+      responses:
+        "200":
+          description: The record kinds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordKindsPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token from identity-service (RS256, audience `taxfiller-api`). Firm members carry `ws` (the active firm)
+        and `ws_roles` (their firm roles); portal contacts carry `ws` and `ws_roles: [contact]`.
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`.
+      schema: { type: string, example: '"7"' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A client-made UUID; a retry with the same key returns the first answer and creates nothing new.
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page (opaque)
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+  headers:
+    ETag:
+      description: The record `version`, quoted
+      schema: { type: string, example: '"7"' }
+  responses:
+    Unavailable:
+      description: "Try again shortly: `audit_unavailable` (the decision record could not be written), `practice_unavailable` or `engine_unavailable`"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Refused by the permission check or a state machine guard; `code` is a deny reason (`DenyReason`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/DenyProblem' }
+    NotFound:
+      description: "`not_found`: no such record, or the caller may not know it exists (another firm, a restricted client)"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
+        `delete_not_allowed` (with `reason`), `duplicate`, `duplicate_entry` (the same document, or the same partner, type
+        and number), `entries_changed` (the month changed while its return was computed) or `retention_running` (with `keepUntil`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ConflictProblem' }
+    Problem:
+      description: Error (problem details with a stable `code`)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    RecordKindsPage:
+      type: object
+      required:
+        - kinds
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordKindLifecycle"
+    RecordKindLifecycle:
+      type: object
+      description: One record type's lifecycle (AF52)
+      required:
+        - type
+        - initialStatus
+        - statuses
+        - transitions
+      properties:
+        type:
+          type: string
+          description: The record `type` on the wire
+          example: job
+        initialStatus:
+          type: string
+          example: waiting
+        statuses:
+          type: array
+          description: The initial status first, then the others in the machine's order
+          items:
+            $ref: "#/components/schemas/LifecycleStatus"
+        transitions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LifecycleTransition"
+    LifecycleStatus:
+      type: object
+      required:
+        - key
+        - tone
+        - terminal
+      properties:
+        key:
+          type: string
+        tone:
+          type: string
+          enum:
+            - neutral
+            - info
+            - success
+            - warning
+            - danger
+        terminal:
+          type: boolean
+          description: No move leaves this status
+    LifecycleTransition:
+      type: object
+      required:
+        - key
+        - from
+        - to
+        - permission
+        - input
+      properties:
+        key:
+          type: string
+          example: approve
+        from:
+          type: array
+          items:
+            type: string
+        to:
+          type: string
+        permission:
+          type: string
+          description: The catalogue key the move needs
+          example: job.review
+        input:
+          type: array
+          description: The input fields the move asks for
+          items:
+            type: string
+        automatic:
+          type: string
+          description: Set when only the service makes the move, naming what makes it (an event key, a sweep, a received
+            item); a member is never offered it
+          example: billing.firm_invoice.issued.v1
+    VersionInfo:
+      type: object
+      required: [service, version, commit, builtAt]
+      properties:
+        service: { type: string, example: accounting-service }
+        version: { type: string, example: 1.0.0, description: "`dev` when not set" }
+        commit: { type: string, example: abc1234, description: "`unknown` when not set" }
+        builtAt: { type: string, example: '2026-12-01T10:00:00Z', description: "`unknown` when not set" }
+    DenyReason:
+      type: string
+      description: |
+        Why the request was refused: the closed list `denyReasons` of contracts/permissions/catalogue.yaml
+        (`pnpm contracts:check` keeps this enum equal to it). `not_found` is answered 404; every other reason is a
+        403 with the reason as `code`. `reviewer_must_differ` comes from a state machine guard, not the permission check.
+      enum: [not_found, permission_missing, owner_in_person_required, second_factor_required, grant_expired, grant_year_mismatch, staff_role_required, staff_client_required, break_glass_required, case_locked, member_inactive, partner_only, reviewer_must_differ, accountant_not_verified, grant_country_mismatch, slot_limit_reached, jurisdiction_not_open, tier_required, workspace_mismatch, filer_not_authorised]
+    DenyProblem:
+      description: A 403 from the permission check or a guard
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { $ref: '#/components/schemas/DenyReason' }
+    LockReason:
+      type: string
+      description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
+      enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked, aml_submitted, aml_approved, aml_rejected, vat_period_checked, vat_period_closed]
+    ConflictProblem:
+      description: A 409
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate] }
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            reason: { type: string, description: 'Why a delete is not allowed (`not_draft`)' }
+            currentVersion: { type: integer, description: With `record_changed` }
+    Status:
+      type: object
+      description: The record's state. `key` is an open enum per record type; `label` comes from the BFF copy catalogue (services send the key only and leave `label` out).
+      required: [key, tone]
+      properties:
+        key: { type: string, example: review }
+        label: { type: string, example: In review }
+        tone: { type: string, enum: [neutral, info, success, warning, danger] }
+    Action:
+      type: object
+      description: Something this caller may do to the record now. The server decides; the client never hard-codes guards.
+      required: [key, kind]
+      properties:
+        key: { type: string, example: approve }
+        label: { type: string, description: Added by the BFF }
+        kind: { type: string, enum: [transition, edit, delete, command] }
+        to: { type: string, description: Target status key of a transition }
+        input:
+          type: array
+          description: Fields the action asks for (`comment`, `nraNumber`, `filedAt`)
+          items: { type: string }
+    Lock:
+      type: [object, 'null']
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/LockReason' }
+        since: { type: string, format: date-time }
+    RecordEnvelope:
+      type: object
+      description: |
+        Every firm record has this shape (libs/records). `data` holds the record's own fields (the `*Data` schema
+        of its type); `version` goes back in `If-Match`; `links` are relative paths.
+      required: [id, type, version, firmId, data, status, actions, lock]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, example: job }
+        version: { type: integer, minimum: 1 }
+        firmId: { type: string, format: uuid }
+        data: { type: object }
+        status: { $ref: '#/components/schemas/Status' }
+        actions:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        lock: { $ref: '#/components/schemas/Lock' }
+        links:
+          type: object
+          additionalProperties: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    RecordPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RecordEnvelope' }
+        nextCursor: { type: [string, 'null'] }
+        counts:
+          type: object
+          description: Records per status key for the filter chips (first page only)
+          additionalProperties: { type: integer }
+    TransitionRequest:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string, description: Target status key (one of the record's `actions`) }
+        input:
+          type: object
+          description: The fields the action asks for
+          additionalProperties: true
+    HistoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryLine' }
+        nextCursor: { type: [string, 'null'] }
+    HistoryLine:
+      type: object
+      description: One change. Field values are not repeated here when they hold personal data; `changes` names the fields.
+      required: [at, actorId, kind]
+      properties:
+        at: { type: string, format: date-time }
+        actorId: { type: string, description: 'Member id, contact id or `system`' }
+        kind: { type: string, enum: [created, edited, transition, deleted, restored, comment, system] }
+        from: { type: string, description: Status key before a transition }
+        to: { type: string, description: Status key after a transition }
+        changes:
+          type: array
+          items: { type: string, description: Changed field name }
+        note: { type: string, maxLength: 500 }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: 'Stable machine-readable code' }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+    Decimal:
+      type: string
+      description: An amount with two places
+      pattern: '^-?[0-9]{1,12}([.][0-9]{1,2})?$'
+      example: '100.00'
+    DecimalMap:
+      type: object
+      description: "Amounts by the pack's column or cell number"
+      additionalProperties: { $ref: '#/components/schemas/Decimal' }
+      example: { '11': '100.00', '12': '20.00' }
+    BgEn:
+      type: object
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    EngineNote:
+      type: object
+      description: "Something tax-engine wants said: an unconfirmed rule, a check it could not make, a question for a person"
+      required: [key, text]
+      properties:
+        key: { type: string }
+        text: { $ref: '#/components/schemas/BgEn' }
+    VatRegistration:
+      type: object
+      required: [vatNumber, ground, from]
+      properties:
+        vatNumber: { type: string, maxLength: 15 }
+        ground: { type: string, maxLength: 40, description: The pack's code of the ground of registration }
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+        address: { type: [string, 'null'] }
+    VatSettings:
+      type: object
+      required: [from]
+      properties:
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+        periodKind: { type: string, enum: [monthly, quarterly], default: monthly }
+        cashAccounting: { type: boolean }
+        intrastatArrivals: { type: boolean }
+        intrastatDispatches: { type: boolean }
+        oss: { type: boolean }
+    CreditCoefficient:
+      type: object
+      description: "The coefficient of partial credit, 0 to 1, as the accountant determined it"
+      required: [year, value]
+      properties:
+        year: { type: integer }
+        value: { $ref: '#/components/schemas/Decimal' }
+        final: { type: boolean, description: Set once the year is over; it wins over the running one }
+    Branch:
+      type: object
+      required: [number, from]
+      properties:
+        number: { type: integer, minimum: 0, maximum: 9999 }
+        name: { type: [string, 'null'] }
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+    Representative:
+      type: object
+      description: "Who signs for the entity. The personal number is never kept"
+      required: [name, capacity, from]
+      properties:
+        name: { type: string }
+        capacity: { type: string, enum: [authorised, representative] }
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+        town: { type: [string, 'null'] }
+        postCode: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+    PayrollFacts:
+      type: object
+      required: [hasEmployees, from]
+      properties:
+        hasEmployees: { type: boolean }
+        activityCode: { type: [string, 'null'] }
+        from: { type: string, format: date }
+        to: { type: [string, 'null'], format: date }
+    CompanyYear:
+      type: object
+      required: [year]
+      properties:
+        year: { type: integer }
+        netSales: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        assets: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        averageStaff: { type: [integer, 'null'] }
+    AccountingProfileData:
+      type: object
+      required: [entityId, clientId, vatRegistrations, vatSettings, creditCoefficients, branches, representatives, payroll, companyYears, firstInactiveYear]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        vatRegistrations: { type: array, items: { $ref: '#/components/schemas/VatRegistration' } }
+        vatSettings: { type: array, items: { $ref: '#/components/schemas/VatSettings' } }
+        creditCoefficients: { type: array, items: { $ref: '#/components/schemas/CreditCoefficient' } }
+        branches: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+        representatives: { type: array, items: { $ref: '#/components/schemas/Representative' } }
+        payroll: { type: array, items: { $ref: '#/components/schemas/PayrollFacts' } }
+        companyYears: { type: array, items: { $ref: '#/components/schemas/CompanyYear' } }
+        firstInactiveYear: { type: [integer, 'null'] }
+    AccountingProfileCreate:
+      type: object
+      required: [entityId]
+      properties:
+        entityId: { type: string, format: uuid }
+        vatRegistrations: { type: array, items: { $ref: '#/components/schemas/VatRegistration' } }
+        vatSettings: { type: array, items: { $ref: '#/components/schemas/VatSettings' } }
+        creditCoefficients: { type: array, items: { $ref: '#/components/schemas/CreditCoefficient' } }
+        branches: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+        representatives: { type: array, items: { $ref: '#/components/schemas/Representative' } }
+        payroll: { type: array, items: { $ref: '#/components/schemas/PayrollFacts' } }
+        companyYears: { type: array, items: { $ref: '#/components/schemas/CompanyYear' } }
+        firstInactiveYear: { type: [integer, 'null'] }
+    AccountingProfilePatch:
+      type: object
+      properties:
+        vatRegistrations: { type: array, items: { $ref: '#/components/schemas/VatRegistration' } }
+        vatSettings: { type: array, items: { $ref: '#/components/schemas/VatSettings' } }
+        creditCoefficients: { type: array, items: { $ref: '#/components/schemas/CreditCoefficient' } }
+        branches: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+        representatives: { type: array, items: { $ref: '#/components/schemas/Representative' } }
+        payroll: { type: array, items: { $ref: '#/components/schemas/PayrollFacts' } }
+        companyYears: { type: array, items: { $ref: '#/components/schemas/CompanyYear' } }
+        firstInactiveYear: { type: [integer, 'null'] }
+    AccountingProfile:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/AccountingProfileData' }
+            status:
+              properties:
+                key: { enum: [active, archived] }
+    AccountingProfilePage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/AccountingProfile' }
+    AccountingProfileOnDay:
+      type: object
+      required: [on, branches]
+      properties:
+        on: { type: string, format: date }
+        vatRegistration: { oneOf: [{ $ref: '#/components/schemas/VatRegistration' }, { type: 'null' }] }
+        vatSettings: { oneOf: [{ $ref: '#/components/schemas/VatSettings' }, { type: 'null' }] }
+        creditCoefficient: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        branches: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+        representative: { oneOf: [{ $ref: '#/components/schemas/Representative' }, { type: 'null' }] }
+        payroll: { oneOf: [{ $ref: '#/components/schemas/PayrollFacts' }, { type: 'null' }] }
+        companyYear: { oneOf: [{ $ref: '#/components/schemas/CompanyYear' }, { type: 'null' }] }
+    ErasureRequest:
+      type: object
+      properties:
+        dryRun: { type: boolean, default: true }
+    ErasureResult:
+      type: object
+      required: [dryRun, periods, entries, snapshots, keepUntil]
+      properties:
+        dryRun: { type: boolean }
+        periods: { type: integer }
+        entries: { type: integer }
+        snapshots: { type: integer }
+        keepUntil: { type: [string, 'null'], format: date, description: The last day of the retention; null while the client is active }
+    AccountingSettings:
+      type: object
+      required: [version, requireApproval]
+      properties:
+        version: { type: integer }
+        requireApproval: { type: boolean, description: A second person approves a month before it is closed (default true) }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    AccountingSettingsChange:
+      type: object
+      required: [version, requireApproval]
+      properties:
+        version: { type: integer }
+        requireApproval: { type: boolean }
+    Month:
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      example: 2026-03
+    VatStep:
+      type: object
+      required: [at, by]
+      properties:
+        at: { type: string, format: date-time }
+        by: { type: string, description: Member id }
+    VatFiling:
+      type: object
+      required: [incomingNumber, date, at, by]
+      properties:
+        incomingNumber: { type: string }
+        date: { type: string, format: date }
+        at: { type: string, format: date-time }
+        by: { type: string }
+    VatPeriodData:
+      type: object
+      required: [entityId, clientId, period, enteredCells, closes, filedBefore]
+      properties:
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Month' }
+        enteredCells: { $ref: '#/components/schemas/DecimalMap' }
+        carriedCredit: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: Null means the amount the previous month's close carried on }
+        checked: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        approved: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        closed: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
+        filed: { oneOf: [{ $ref: '#/components/schemas/VatFiling' }, { type: 'null' }] }
+        reopenReason: { type: [string, 'null'] }
+        closes: { type: integer, description: How often it was closed }
+        filedBefore: { type: boolean, description: A return of the month was filed before it was reopened }
+    VatPeriodCreate:
+      type: object
+      required: [entityId, period]
+      properties:
+        entityId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/Month' }
+    VatPeriodPatch:
+      type: object
+      properties:
+        enteredCells: { $ref: '#/components/schemas/DecimalMap' }
+        carriedCredit: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+    VatPeriod:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/VatPeriodData' }
+            status:
+              properties:
+                key: { enum: [open, checked, approved, closed, filed] }
+    VatPeriodPage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/VatPeriod' }
+    VatLedgerKey:
+      type: string
+      enum: [sales, purchases]
+    VatEntrySource:
+      type: string
+      enum: [typed, document, import]
+    VatEntryData:
+      type: object
+      required: [periodId, entityId, clientId, ledger, documentType, documentNumber, amounts, acceptDuplicate, duplicates, source, needsPerson, createdBy]
+      properties:
+        periodId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        ledger: { $ref: '#/components/schemas/VatLedgerKey' }
+        documentType: { type: string, description: The pack's code of the document type, example: '01' }
+        documentNumber: { type: string, maxLength: 40 }
+        documentDate: { type: [string, 'null'], format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        branch: { type: [integer, 'null'] }
+        partnerId: { type: [string, 'null'], maxLength: 20 }
+        partnerName: { type: [string, 'null'], maxLength: 200 }
+        subject: { type: [string, 'null'], maxLength: 200 }
+        operationKind: { type: [string, 'null'], maxLength: 40 }
+        expenseKind: { type: [string, 'null'], maxLength: 40 }
+        amounts: { $ref: '#/components/schemas/DecimalMap' }
+        acceptDuplicate: { type: boolean }
+        duplicates: { type: integer, description: 'Other entries of the entity with the same partner, type and number' }
+        source: { $ref: '#/components/schemas/VatEntrySource' }
+        documentId: { type: [string, 'null'], format: uuid }
+        documentVersion: { type: [integer, 'null'] }
+        importId: { type: [string, 'null'], format: uuid }
+        needsPerson: { type: array, items: { type: string } }
+        orderNo: { type: [integer, 'null'], description: Given when the month is closed }
+        createdBy: { type: string }
+    VatEntryCreate:
+      type: object
+      required: [periodId, ledger, documentType]
+      properties:
+        periodId: { type: string, format: uuid }
+        ledger: { $ref: '#/components/schemas/VatLedgerKey' }
+        documentType: { type: string, description: The pack's code of the document type, example: '01' }
+        documentNumber: { type: string, maxLength: 40 }
+        documentDate: { type: [string, 'null'], format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        branch: { type: [integer, 'null'] }
+        partnerId: { type: [string, 'null'], maxLength: 20 }
+        partnerName: { type: [string, 'null'], maxLength: 200 }
+        subject: { type: [string, 'null'], maxLength: 200 }
+        operationKind: { type: [string, 'null'], maxLength: 40 }
+        expenseKind: { type: [string, 'null'], maxLength: 40 }
+        amounts: { $ref: '#/components/schemas/DecimalMap' }
+        acceptDuplicate: { type: boolean }
+        documentId: { type: [string, 'null'], format: uuid }
+        documentVersion: { type: [integer, 'null'] }
+    VatEntryPatch:
+      type: object
+      properties:
+        ledger: { $ref: '#/components/schemas/VatLedgerKey' }
+        documentType: { type: string, description: The pack's code of the document type, example: '01' }
+        documentNumber: { type: string, maxLength: 40 }
+        documentDate: { type: [string, 'null'], format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        branch: { type: [integer, 'null'] }
+        partnerId: { type: [string, 'null'], maxLength: 20 }
+        partnerName: { type: [string, 'null'], maxLength: 200 }
+        subject: { type: [string, 'null'], maxLength: 200 }
+        operationKind: { type: [string, 'null'], maxLength: 40 }
+        expenseKind: { type: [string, 'null'], maxLength: 40 }
+        amounts: { $ref: '#/components/schemas/DecimalMap' }
+        acceptDuplicate: { type: boolean }
+    VatEntry:
+      allOf:
+        - $ref: '#/components/schemas/RecordEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/VatEntryData' }
+            status:
+              properties:
+                key: { enum: [draft, ready, excluded] }
+    VatEntryPage:
+      allOf:
+        - $ref: '#/components/schemas/RecordPage'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/VatEntry' }
+    VatBulkRequest:
+      type: object
+      required: [action, ids]
+      properties:
+        action: { type: string, enum: [mark_ready, exclude, mark_draft] }
+        ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+    VatBulkEntryResult:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: [string, 'null'] }
+        problem: { type: [string, 'null'] }
+    VatBulkResult:
+      type: object
+      required: [done, failed, results]
+      properties:
+        done: { type: integer }
+        failed: { type: integer }
+        results: { type: array, items: { $ref: '#/components/schemas/VatBulkEntryResult' } }
+    VatPostingPartner:
+      type: object
+      properties:
+        country: { type: [string, 'null'] }
+        vatNumber: { type: [string, 'null'] }
+        identifier: { type: [string, 'null'] }
+        name: { type: [string, 'null'] }
+    VatPostingLine:
+      type: object
+      required: [base]
+      properties:
+        rate: { type: [string, 'null'] }
+        base: { $ref: '#/components/schemas/Decimal' }
+        vat: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        noVatReason: { type: [string, 'null'] }
+    VatPostingRequest:
+      type: object
+      description: "A confirmed document's facts in the codes of tax-engine's `VatPostingRequest`"
+      required: [documentId, documentVersion, kind, side, documentNumber, documentDate, partner, lines]
+      properties:
+        documentId: { type: string, format: uuid }
+        documentVersion: { type: integer, minimum: 1 }
+        kind: { type: string, description: The document kind of tax-engine `VatPostingRequest` }
+        side: { type: string }
+        documentNumber: { type: string, maxLength: 40 }
+        documentDate: { type: string, format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        partner: { $ref: '#/components/schemas/VatPostingPartner' }
+        subject: { type: [string, 'null'] }
+        supply: { type: [string, 'null'] }
+        privateUse: { type: [boolean, 'null'] }
+        operationKind: { type: [string, 'null'] }
+        credit: { type: [string, 'null'] }
+        expenseKind: { type: [string, 'null'] }
+        lines: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/VatPostingLine' } }
+        protocolNumber: { type: [string, 'null'] }
+        protocolDate: { type: [string, 'null'], format: date }
+        dryRun: { type: [boolean, 'null'], description: Only show the proposal }
+    VatRowFields:
+      type: object
+      required: [ledger, documentType, documentNumber, amounts]
+      properties:
+        ledger: { $ref: '#/components/schemas/VatLedgerKey' }
+        documentType: { type: string, description: The pack's code of the document type, example: '01' }
+        documentNumber: { type: string, maxLength: 40 }
+        documentDate: { type: [string, 'null'], format: date }
+        taxEventDate: { type: [string, 'null'], format: date }
+        branch: { type: [integer, 'null'] }
+        partnerId: { type: [string, 'null'], maxLength: 20 }
+        partnerName: { type: [string, 'null'], maxLength: 200 }
+        subject: { type: [string, 'null'], maxLength: 200 }
+        operationKind: { type: [string, 'null'], maxLength: 40 }
+        expenseKind: { type: [string, 'null'], maxLength: 40 }
+        amounts: { $ref: '#/components/schemas/DecimalMap' }
+        acceptDuplicate: { type: boolean }
+    VatProposedRow:
+      type: object
+      required: [fields, reasons, legalRefs, verify]
+      properties:
+        fields: { $ref: '#/components/schemas/VatRowFields' }
+        month: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }] }
+        reasons: { type: array, items: { $ref: '#/components/schemas/BgEn' } }
+        legalRefs: { type: array, items: { type: string } }
+        verify: { type: boolean, description: The rule behind it is not confirmed yet }
+    VatPostedDocument:
+      type: object
+      required: [currency, packVersion, rows, protocolRequired, needsPerson, personReasons, entries]
+      properties:
+        currency: { type: string }
+        packVersion: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/VatProposedRow' } }
+        protocolRequired: { type: boolean }
+        needsPerson: { type: boolean }
+        personReasons: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        entries: { type: array, items: { $ref: '#/components/schemas/VatEntry' } }
+    VatSourceFile:
+      type: object
+      required: [name, contentBase64]
+      properties:
+        name: { type: string, maxLength: 100 }
+        contentBase64: { type: string, contentEncoding: base64 }
+    VatImportRequest:
+      type: object
+      required: [files]
+      properties:
+        files: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/VatSourceFile' } }
+    VatFinding:
+      type: object
+      required: [code, severity, text]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [blocks_filing, warning] }
+        ledger: { type: [string, 'null'] }
+        row: { type: [integer, 'null'] }
+        entryId: { type: [string, 'null'] }
+        column: { type: [string, 'null'] }
+        cell: { type: [string, 'null'] }
+        file: { type: [string, 'null'] }
+        text: { $ref: '#/components/schemas/BgEn' }
+        legalRef: { type: [string, 'null'] }
+    VatImport:
+      type: object
+      required: [id, periodId, checksum, files, entries, duplicates, declaredCells, findings, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        periodId: { type: string, format: uuid }
+        checksum: { type: string }
+        files: { type: array, items: { type: string } }
+        entries: { type: integer }
+        duplicates: { type: integer }
+        declaredCells: { $ref: '#/components/schemas/DecimalMap' }
+        findings: { type: array, items: { $ref: '#/components/schemas/VatFinding' } }
+        createdAt: { type: string, format: date-time }
+    VatReturnCell:
+      type: object
+      required: [cell, name, amount, entered, explanation, verify]
+      properties:
+        cell: { type: string }
+        name: { $ref: '#/components/schemas/BgEn' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        entered: { type: boolean, description: A person gave it }
+        explanation: { $ref: '#/components/schemas/BgEn' }
+        verify: { type: boolean }
+    VatLedgerTotals:
+      type: object
+      required: [rows, columns]
+      properties:
+        rows: { type: integer }
+        columns: { $ref: '#/components/schemas/DecimalMap' }
+    VatViesLine:
+      type: object
+      required: [number, partnerVatNumber, goods, triangular, services]
+      properties:
+        number: { type: integer }
+        partnerVatNumber: { type: string }
+        goods: { $ref: '#/components/schemas/Decimal' }
+        triangular: { $ref: '#/components/schemas/Decimal' }
+        services: { $ref: '#/components/schemas/Decimal' }
+    VatReturnOutcome:
+      type: object
+      required: [outcome, payable, refundRequested, carriedBefore, carriedAfter]
+      properties:
+        outcome: { type: string }
+        payable: { $ref: '#/components/schemas/Decimal' }
+        refundRequested: { $ref: '#/components/schemas/Decimal' }
+        carriedBefore: { $ref: '#/components/schemas/Decimal' }
+        carriedAfter: { $ref: '#/components/schemas/Decimal' }
+    VatReturn:
+      type: object
+      description: "The return as tax-engine computed it; nothing here is computed by this service"
+      required: [currency, packVersion, packChecksum, blocked, cells, sales, purchases, viesRequired, vies, outcome, findings, verify, notChecked]
+      properties:
+        currency: { type: string, example: EUR }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        blocked: { type: boolean, description: A finding blocks filing }
+        cells: { type: array, items: { $ref: '#/components/schemas/VatReturnCell' } }
+        sales: { $ref: '#/components/schemas/VatLedgerTotals' }
+        purchases: { $ref: '#/components/schemas/VatLedgerTotals' }
+        viesRequired: { type: boolean }
+        vies: { type: array, items: { $ref: '#/components/schemas/VatViesLine' } }
+        outcome: { $ref: '#/components/schemas/VatReturnOutcome' }
+        findings: { type: array, items: { $ref: '#/components/schemas/VatFinding' } }
+        verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+        notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
+    VatLedgerSummary:
+      type: object
+      description: "One ledger; totals are the plain sums of the ready entries"
+      required: [counts, duplicates, totals]
+      properties:
+        counts: { type: object, additionalProperties: { type: integer }, description: Entries by status }
+        duplicates: { type: integer }
+        totals: { $ref: '#/components/schemas/DecimalMap' }
+    VatMissingItem:
+      type: object
+      required: [code, count, blocking]
+      properties:
+        code: { type: string, description: 'Open list: draft_entries, duplicate_entries, previous_month_open, representative, no_entries' }
+        count: { type: integer }
+        blocking: { type: boolean, description: The month cannot be checked without it }
+    VatMonthView:
+      type: object
+      required: [period, sales, purchases, missing, return]
+      properties:
+        period: { $ref: '#/components/schemas/VatPeriod' }
+        sales: { $ref: '#/components/schemas/VatLedgerSummary' }
+        purchases: { $ref: '#/components/schemas/VatLedgerSummary' }
+        missing: { type: array, items: { $ref: '#/components/schemas/VatMissingItem' } }
+        return: { oneOf: [{ $ref: '#/components/schemas/VatReturn' }, { type: 'null' }] }
+        engineProblem: { type: [string, 'null'] }
+        snapshotRevision: { type: [integer, 'null'] }
+    VatSnapshotFileInfo:
+      type: object
+      required: [name, records, sha256]
+      properties:
+        name: { type: string }
+        records: { type: integer }
+        sha256: { type: string }
+    VatSnapshot:
+      type: object
+      required: [revision, packVersion, packChecksum, currency, checksum, closedAt, closedBy, files, return]
+      properties:
+        revision: { type: integer }
+        packVersion: { type: string }
+        packChecksum: { type: string }
+        currency: { type: string }
+        checksum: { type: string, description: SHA-256 over the cells and the files }
+        closedAt: { type: string, format: date-time }
+        closedBy: { type: string }
+        files: { type: array, items: { $ref: '#/components/schemas/VatSnapshotFileInfo' } }
+        return: { $ref: '#/components/schemas/VatReturn' }
+    VatSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/VatSnapshot' } }

@@ -224,6 +224,15 @@ enum class Permission(
     /** Approve a high-risk AML file before work starts */
     AML_APPROVE("aml.approve", Audience.FIRM, false),
 
+    /** Read clients' accounting profiles, VAT ledgers, months and returns */
+    ACCOUNTING_READ("accounting.read", Audience.FIRM, false),
+
+    /** Edit accounting profiles, enter and import ledger entries and check a VAT month */
+    ACCOUNTING_WRITE("accounting.write", Audience.FIRM, false),
+
+    /** Approve, close, file and reopen a VAT month */
+    ACCOUNTING_CLOSE("accounting.close", Audience.FIRM, false),
+
     /** Read shared mailboxes, threads and client messages */
     MAIL_READ("mail.read", Audience.FIRM, false),
 
@@ -389,6 +398,9 @@ object FirmRoleBundles {
                     Permission.AML_READ,
                     Permission.AML_WRITE,
                     Permission.AML_APPROVE,
+                    Permission.ACCOUNTING_READ,
+                    Permission.ACCOUNTING_WRITE,
+                    Permission.ACCOUNTING_CLOSE,
                     Permission.MAIL_READ,
                     Permission.MAIL_SEND,
                     Permission.TRIAGE_MANAGE,
@@ -419,6 +431,9 @@ object FirmRoleBundles {
                     Permission.INVOICE_READ,
                     Permission.AML_READ,
                     Permission.AML_WRITE,
+                    Permission.ACCOUNTING_READ,
+                    Permission.ACCOUNTING_WRITE,
+                    Permission.ACCOUNTING_CLOSE,
                     Permission.MAIL_READ,
                     Permission.MAIL_SEND,
                     Permission.TRIAGE_MANAGE,
@@ -443,6 +458,8 @@ object FirmRoleBundles {
                     Permission.INVOICE_READ,
                     Permission.AML_READ,
                     Permission.AML_WRITE,
+                    Permission.ACCOUNTING_READ,
+                    Permission.ACCOUNTING_WRITE,
                     Permission.MAIL_READ,
                     Permission.MAIL_SEND,
                     Permission.TRIAGE_MANAGE,
@@ -479,6 +496,7 @@ object FirmRoleBundles {
                     Permission.CLIENT_READ,
                     Permission.JOB_READ,
                     Permission.INVOICE_READ,
+                    Permission.ACCOUNTING_READ,
                     Permission.REPORT_READ,
                 ),
             conditional = emptyMap(),

@@ -21,6 +21,7 @@ folders:
   services/audit-service: REST service
   services/billing-service: REST service
   services/compliance-service: REST service
+  services/accounting-service: REST service
   services/conversation-service: REST service
   services/document-service: REST service # also runs the NATS scan worker (docscan.worker)
   services/filing-service: REST service

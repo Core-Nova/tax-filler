@@ -1,0 +1,54 @@
+# F02: every environment variable accounting-service takes. Checked by `pnpm config:check` (scripts/config-schema.mjs)
+# against src/main/resources/application.yml, deploy/k8s/base/apps/accounting-service/deployment.yaml, the overlays' patches
+# and the overlays' secret templates. Types: string, int, boolean, duration, url, list (comma separated).
+# A key without `default` must be set by the deployment; `secret: true` may only come from a Secret.
+service: accounting-service
+keys:
+  ACCOUNTING_DB_URL:
+    {
+      property: spring.datasource.url,
+      type: url,
+      default: 'jdbc:postgresql://localhost:5432/accounting',
+    }
+  ACCOUNTING_DB_USER:
+    { property: spring.datasource.username, type: string, default: 'accounting_svc' }
+  ACCOUNTING_DB_PASSWORD:
+    { property: spring.datasource.password, type: string, default: 'dev-service', secret: true }
+  IDENTITY_JWKS_URI:
+    {
+      property: taxfiller.security.jwks-uri,
+      type: url,
+      default: 'http://localhost:8081/oauth2/jwks',
+    }
+  IDENTITY_ISSUER:
+    { property: taxfiller.security.issuer, type: url, default: 'http://localhost:8081' }
+  NATS_URL: { property: taxfiller.accounting.nats-url, type: url, default: 'nats://localhost:4222' }
+  # P06a: the service's NATS user and password, read from the environment by libs/messaging (not through Spring)
+  NATS_USER: { type: string, default: '', binding: env, reader: libs/messaging NatsCredentials }
+  NATS_PASSWORD:
+    {
+      type: string,
+      default: '',
+      binding: env,
+      reader: libs/messaging NatsCredentials,
+      secret: true,
+    }
+  ACCOUNTING_CONSUMERS_ENABLED:
+    { property: taxfiller.accounting.consumers-enabled, type: boolean, default: 'true' }
+  # the country whose rule pack is asked (ISO 3166-1 alpha-2)
+  ACCOUNTING_COUNTRY: { property: taxfiller.accounting.country, type: string, default: 'BG' }
+  ACCOUNTING_PRACTICE_URL:
+    { property: taxfiller.accounting.practice-url, type: url, default: 'http://localhost:8091' }
+  TAX_ENGINE_URL:
+    { property: taxfiller.accounting.engine-url, type: url, default: 'http://localhost:8083' }
+  ACCOUNTING_CALL_TIMEOUT:
+    { property: taxfiller.accounting.call-timeout, type: duration, default: '10s' }
+  # [verify] years the books are kept after their last year (accounting registers)
+  ACCOUNTING_RETENTION_YEARS:
+    { property: taxfiller.accounting.retention.years, type: int, default: '10' }
+  ACCOUNTING_OUTBOX_RELAY_ENABLED:
+    { property: taxfiller.accounting.outbox.relay-enabled, type: boolean, default: 'true' }
+  ACCOUNTING_FLAGS_ENABLED:
+    { property: taxfiller.accounting.flags.enabled, type: list, default: '' }
+  TAXFILLER_ENVIRONMENT:
+    { property: taxfiller.accounting.flags.environment, type: string, default: 'local' }

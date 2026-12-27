@@ -2313,6 +2313,7 @@ export interface components {
              * @example 000000000
              */
             registerId?: string | null;
+            /** @description A simple flag for lists; where VAT is computed or filed the dated registration of accounting-service counts (contracts/openapi/accounting.yaml) */
             vatRegistered?: boolean;
             /**
              * @description MM-DD

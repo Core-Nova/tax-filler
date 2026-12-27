@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: accounting-service-config
+  namespace: taxfiller
+  labels: { app: accounting-service }
+data:
+  SERVER_PORT: '8097'
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: 'true'
+  # Y15: finish requests in flight on SIGTERM instead of cutting them (Spring default is immediate)
+  SERVER_SHUTDOWN: graceful
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+  ACCOUNTING_DB_URL: jdbc:postgresql://postgres.taxfiller-data.svc:5432/accounting
+  NATS_URL: nats://nats.taxfiller-data.svc:4222
+  IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
+  IDENTITY_ISSUER: https://taxfiller.localhost
+  ACCOUNTING_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
+  TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounting-service
+  namespace: taxfiller
+  labels: { app: accounting-service }
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: accounting-service }
+  template:
+    metadata:
+      labels: { app: accounting-service }
+    spec:
+      enableServiceLinks: false # a Service named kong would inject KONG_PORT, which Kong reads as config
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: accounting-service
+          image: localhost:5000/taxfiller/accounting-service:dev
+          imagePullPolicy: Always
+          ports:
+            - { name: http, containerPort: 8097 }
+          envFrom:
+            - configMapRef: { name: accounting-service-config }
+          env:
+            # P06a: this service's NATS user; its permissions come from contracts/asyncapi/events.yaml (pnpm k8s:gen)
+            - name: NATS_USER
+              value: accounting-service
+            - name: NATS_PASSWORD
+              valueFrom:
+                { secretKeyRef: { name: nats-credentials, key: NATS_PASSWORD_ACCOUNTING_SERVICE } }
+            - name: ACCOUNTING_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: data-credentials, key: SERVICE_DB_PASSWORD } }
+          # Y15: keep serving for a few seconds after the pod leaves the Service endpoints, so no request reaches a closed port
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 128Mi }

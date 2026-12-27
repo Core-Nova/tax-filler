@@ -135,6 +135,19 @@ spec:
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
 metadata:
+  name: pg-accounting
+  namespace: taxfiller-data
+  annotations: { argocd.argoproj.io/sync-wave: '3' }
+spec:
+  cluster: { name: pg }
+  name: accounting
+  owner: accounting_svc
+  encoding: UTF8
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
   name: pg-billing
   namespace: taxfiller-data
   annotations: { argocd.argoproj.io/sync-wave: '3' }

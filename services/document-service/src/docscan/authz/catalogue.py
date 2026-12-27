@@ -445,6 +445,24 @@ PERMISSIONS: Final[dict[str, Permission]] = {
         audience="firm",
         in_person=False,
     ),
+    "accounting.read": Permission(
+        key="accounting.read",
+        description="Read clients' accounting profiles, VAT ledgers, months and returns",
+        audience="firm",
+        in_person=False,
+    ),
+    "accounting.write": Permission(
+        key="accounting.write",
+        description="Edit accounting profiles, enter and import ledger entries and check a VAT month",
+        audience="firm",
+        in_person=False,
+    ),
+    "accounting.close": Permission(
+        key="accounting.close",
+        description="Approve, close, file and reopen a VAT month",
+        audience="firm",
+        in_person=False,
+    ),
     "mail.read": Permission(
         key="mail.read",
         description="Read shared mailboxes, threads and client messages",
@@ -568,17 +586,17 @@ ROLE_NAMES: Final[frozenset[str]] = frozenset(ROLES)
 FIRM_ROLES: Final[dict[str, Bundle]] = {
     "partner": Bundle(
         description="Runs the firm; approves high-risk clients, credits and other members' time",
-        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
+        permissions=frozenset({"firm.read", "firm.manage", "firm.members.manage", "audit.read.firm", "client.read", "client.write", "client.assign", "client.offboard", "client.restricted.read", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "time.approve", "invoice.read", "invoice.issue", "invoice.credit", "aml.read", "aml.write", "aml.approve", "accounting.read", "accounting.write", "accounting.close", "mail.read", "mail.send", "triage.manage", "comment.write", "automation.manage", "report.read"}),
         conditional={},
     ),
     "accountant": Bundle(
         description="Prepares and reviews clients' work, files it and talks to clients",
-        permissions=frozenset({"firm.read", "client.read", "client.write", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
+        permissions=frozenset({"firm.read", "client.read", "client.write", "proposal.write", "poa.write", "job.read", "job.write", "job.review", "job.file", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "accounting.read", "accounting.write", "accounting.close", "mail.read", "mail.send", "triage.manage", "comment.write", "report.read"}),
         conditional={},
     ),
     "assistant": Bundle(
         description="Collects documents, keeps tasks moving and books meetings",
-        permissions=frozenset({"firm.read", "client.read", "job.read", "job.write", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
+        permissions=frozenset({"firm.read", "client.read", "job.read", "job.write", "meeting.write", "time.submit", "invoice.read", "aml.read", "aml.write", "accounting.read", "accounting.write", "mail.read", "mail.send", "triage.manage", "comment.write"}),
         conditional={},
     ),
     "reception": Bundle(
@@ -588,7 +606,7 @@ FIRM_ROLES: Final[dict[str, Bundle]] = {
     ),
     "read-only": Bundle(
         description="Reads clients, work, invoices and reports; changes nothing",
-        permissions=frozenset({"firm.read", "client.read", "job.read", "invoice.read", "report.read"}),
+        permissions=frozenset({"firm.read", "client.read", "job.read", "invoice.read", "accounting.read", "report.read"}),
         conditional={},
     ),
 }

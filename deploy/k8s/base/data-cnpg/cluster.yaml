@@ -148,6 +148,15 @@ spec:
         inherit: false
         connectionLimit: 60
         passwordSecret: { name: pg-role-compliance }
+      - name: accounting_svc
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        inherit: false
+        connectionLimit: 60
+        passwordSecret: { name: pg-role-accounting }
       - name: billing_svc
         ensure: present
         login: true

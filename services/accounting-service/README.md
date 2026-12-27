@@ -1,0 +1,59 @@
+# accounting-service
+
+The bookkeeping data an accounting firm keeps for its client companies (TX09): the accounting profile of each client
+entity with its history by date, the VAT sales and purchase ledgers, the VAT months with their checks, approval, close,
+filing and reopening, and the return and files each month was closed with. Contract:
+[openapi/accounting.yaml](../../contracts/openapi/accounting.yaml); rules: [SKILL.md](SKILL.md).
+
+## Why this service exists
+
+- **It owns data no other service has.** practice-service knows who the clients are, work-service what has to be done,
+  document-service holds the papers. None of them holds the books: ledger rows, closed months, dated registrations.
+- **It never computes tax.** Rates, columns, formulas, file formats and checks belong to a tax year, so they live in
+  tax-engine's rule pack. This service sends a month's rows there, shows the answer and keeps it when the month closes.
+- **One owner per fact.** The dated VAT registration here is the one that counts wherever VAT is computed or filed.
+  practice-service keeps `vatRegistered` as a simple flag for lists and proposals; when the two differ, the profile here
+  is right and the flag is out of date. Nothing copies one into the other.
+
+## Run, build, test
+
+Port **8097**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `accounting`, NATS). On a
+PostgreSQL volume created before this service existed, create the database and role once with
+`pnpm vm vm-service-db.sh accounting`. Write `./gradlew` on macOS and Linux, `.\gradlew.bat` on Windows.
+
+| What                                   | Command                                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Run it with everything else            | `pnpm dev:stack`, or `pnpm dev:stack -- --only accounting`                                                        |
+| Run from Gradle                        | `./gradlew :services:accounting-service:bootRun` (set `ACCOUNTING_FLAGS_ENABLED=firm.accounting` to switch it on) |
+| Build, tests, ktlint, detekt, ArchUnit | `./gradlew :services:accounting-service:check` (needs PostgreSQL)                                                 |
+| Image (build context: repository root) | `docker build -f services/accounting-service/Dockerfile -t taxfiller/accounting-service:dev .`                    |
+
+Tests use the local database `accounting` (role `accounting_svc`), each JVM in a throwaway schema; without that database,
+`ACCOUNTING_TEST_DB_URL` and `ACCOUNTING_TEST_DB_USER` name another one whose role may create a schema. tax-engine and
+practice-service are fakes there; the adapters are tested over HTTP against a stub.
+
+## Configuration
+
+Every variable is in [config.schema.yaml](config.schema.yaml), checked by `pnpm config:check`.
+
+| Variable                                                            | Default                                                                        | Meaning                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `ACCOUNTING_DB_URL`, `ACCOUNTING_DB_USER`, `ACCOUNTING_DB_PASSWORD` | `jdbc:postgresql://localhost:5432/accounting`, `accounting_svc`, `dev-service` | Database                                                              |
+| `NATS_URL`                                                          | `nats://localhost:4222`                                                        | JetStream (outbox relay, consumers)                                   |
+| `ACCOUNTING_CONSUMERS_ENABLED`                                      | `true`                                                                         | Consumers of identity's member and practice's client events           |
+| `ACCOUNTING_OUTBOX_RELAY_ENABLED`                                   | `true`                                                                         | Publishes `accounting.*` events and `audit.decision.v1`               |
+| `ACCOUNTING_COUNTRY`                                                | `BG`                                                                           | Whose rule pack is asked                                              |
+| `ACCOUNTING_PRACTICE_URL`, `TAX_ENGINE_URL`                         | `http://localhost:8091`, `http://localhost:8083`                               | The two services it asks, with the caller's token                     |
+| `ACCOUNTING_CALL_TIMEOUT`                                           | `10s`                                                                          | Connect and read timeout of those calls                               |
+| `ACCOUNTING_RETENTION_YEARS`                                        | `10`                                                                           | Years a former client's books are kept `[verify]`                     |
+| `ACCOUNTING_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`                 | empty, `local`                                                                 | Flags on for everyone here, e.g. `firm.accounting` (default off: 404) |
+| `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                              | `http://localhost:8081/...`                                                    | Token verification                                                    |
+
+## Layout
+
+The layers of the code guidelines (`controller`, `service`, `repository`, `entity`, `dto`, `model`, `mapper`, `client`,
+`event`, `metrics`, `config`), each with a package per subject: `profile` and `vat` now, `payroll` (TX12) and `corporate`
+(TX13) next. What every record needs (record support, firm transactions, access projection, settings) stays at the top of
+its layer. Migrations are in `src/main/resources/db/migration`.
+
+Metrics: `accounting.vat.entries{source}`, `accounting.vat.periods{status}`, `accounting.engine.calls{operation,outcome}`.

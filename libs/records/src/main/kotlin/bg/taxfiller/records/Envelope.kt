@@ -61,6 +61,12 @@ enum class LockReason(
 
     /** A rejected AML file; the client group needs a new file. */
     AML_REJECTED("aml_rejected"),
+
+    /** A VAT month that was checked: its ledgers change again after `back_to_open` (accounting-service). */
+    VAT_PERIOD_CHECKED("vat_period_checked"),
+
+    /** A closed or filed VAT month; reopening it needs a reason. */
+    VAT_PERIOD_CLOSED("vat_period_closed"),
 }
 
 data class RecordLock(

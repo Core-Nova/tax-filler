@@ -7,6 +7,9 @@ attorney, the KEP register with expiry dates, intake forms and portal access, on
 Contract: [openapi/practice.yaml](../../contracts/openapi/practice.yaml); rules and what is built:
 [SKILL.md](SKILL.md).
 
+An entity's `vatRegistered` is a simple flag for lists. Where VAT is computed or filed, the dated registration in
+[accounting-service](../accounting-service/README.md) counts (TX09); nothing copies one into the other.
+
 ## Run, build, test
 
 Port **8091**. Needs JDK 21 and, from the repository root, `pnpm infra:up` (PostgreSQL database `practice`, NATS). On

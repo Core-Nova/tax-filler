@@ -101,6 +101,16 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: accounting-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: accounting-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: insights-service
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

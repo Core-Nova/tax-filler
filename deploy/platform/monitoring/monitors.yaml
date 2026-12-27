@@ -25,6 +25,7 @@ spec:
       - key: app
         operator: In
         values:
+          - accounting-service
           - admin-service
           - audit-service
           - billing-service

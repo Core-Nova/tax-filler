@@ -598,6 +598,16 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # Firm workspace (TX09): accounting-service as a whole; off, every /v1 route of the service answers 404. Targeting key
+  # is the firm (token `ws`).
+  firm.accounting:
+    description: accounting-service (accounting profiles of client entities, VAT ledgers, months, returns and files) for firm members
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm workspace (AX10): billing-service's firm invoicing as a whole; off, every /v1 route of the service answers 404.
   # Targeting key is the firm (token `ws`).
   firm.billing:

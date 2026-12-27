@@ -242,6 +242,15 @@ permissions:
   aml.approve:
     description: Approve a high-risk AML file before work starts
     audience: firm
+  accounting.read:
+    description: Read clients' accounting profiles, VAT ledgers, months and returns
+    audience: firm
+  accounting.write:
+    description: Edit accounting profiles, enter and import ledger entries and check a VAT month
+    audience: firm
+  accounting.close:
+    description: Approve, close, file and reopen a VAT month
+    audience: firm
   mail.read:
     description: Read shared mailboxes, threads and client messages
     audience: firm
@@ -358,6 +367,9 @@ firmRoles:
       - aml.read
       - aml.write
       - aml.approve
+      - accounting.read
+      - accounting.write
+      - accounting.close
       - mail.read
       - mail.send
       - triage.manage
@@ -381,6 +393,9 @@ firmRoles:
       - invoice.read
       - aml.read
       - aml.write
+      - accounting.read
+      - accounting.write
+      - accounting.close
       - mail.read
       - mail.send
       - triage.manage
@@ -398,6 +413,8 @@ firmRoles:
       - invoice.read
       - aml.read
       - aml.write
+      - accounting.read
+      - accounting.write
       - mail.read
       - mail.send
       - triage.manage
@@ -420,6 +437,7 @@ firmRoles:
       - client.read
       - job.read
       - invoice.read
+      - accounting.read
       - report.read
 
 relationships:

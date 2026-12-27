@@ -31,6 +31,7 @@ info:
     | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`); conversation-service publishes the command `work.create_task` here (AX08) |
     | `CONVERSATION` | `conversation.>` | 30 days | conversation-service (AX08; triage item and message events, ids and channel codes only) |
     | `COMPLIANCE` | `compliance.>` | 30 days | compliance-service (AX09; AML file events, ids and the rating code only) |
+    | `ACCOUNTING` | `accounting.>` | 30 days | accounting-service (TX09; profile and VAT month events, ids, codes and the month only) |
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
@@ -64,11 +65,12 @@ x-nats:
     WORK: ['work.>']
     CONVERSATION: ['conversation.>']
     COMPLIANCE: ['compliance.>']
+    ACCOUNTING: ['accounting.>']
     BILLING: ['billing.>']
     SEARCH: ['search.>']
   groups:
     flagReaders: []
-    firmServices: [work-service, practice-service, billing-service, compliance-service, conversation-service]
+    firmServices: [work-service, practice-service, billing-service, compliance-service, conversation-service, accounting-service]
     automations: [work-service]
     search-feed: [practice-service, work-service, billing-service, document-service, conversation-service]
   # insights-service's rebuild reads a stream again through a named consumer `<durable>-rebuild` per durable, deleted after
@@ -606,6 +608,18 @@ channels:
       A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ConversationMentionCreated' }
+  accountingProfileChanged:
+    address: accounting.profile.changed.v1
+    description: |
+      An entity's accounting profile was created, edited, archived, restored or erased. Published by accounting-service through its outbox (TX09). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/AccountingProfileChanged' }
+  accountingVatPeriodStatusChanged:
+    address: accounting.vat_period.status_changed.v1
+    description: |
+      A VAT month of an entity moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX09). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/AccountingVatPeriodStatusChanged' }
   complianceAmlSubmitted:
     address: compliance.aml.submitted.v1
     description: |
@@ -1138,6 +1152,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/auditDecision' }
     title: conversation-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
+  accounting-service_publishDecision:
+    action: send
+    channel: { $ref: '#/channels/auditDecision' }
+    title: accounting-service, every access decision (firm workspace decisions; outbox, Nats-Msg-Id = decisionId)
   compliance-service_publishDecision:
     action: send
     channel: { $ref: '#/channels/auditDecision' }
@@ -1207,6 +1225,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
     title: conversation-service consumes identity.member.joined.v1 (AX08; durable `conversation-identity-member-joined`)
+  accounting-service_receiveIdentityMemberJoined:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberJoined' }
+    title: accounting-service consumes identity.member.joined.v1 (TX09; durable `accounting-identity-member-joined`)
   compliance-service_receiveIdentityMemberJoined:
     action: receive
     channel: { $ref: '#/channels/identityMemberJoined' }
@@ -1259,6 +1281,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
     title: conversation-service consumes identity.member.deactivated.v1 (AX08; durable `conversation-identity-member-deactivated`)
+  accounting-service_receiveIdentityMemberDeactivated:
+    action: receive
+    channel: { $ref: '#/channels/identityMemberDeactivated' }
+    title: accounting-service consumes identity.member.deactivated.v1 (TX09; durable `accounting-identity-member-deactivated`)
   compliance-service_receiveIdentityMemberDeactivated:
     action: receive
     channel: { $ref: '#/channels/identityMemberDeactivated' }
@@ -1327,6 +1353,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
     title: conversation-service consumes practice.client.status_changed.v1 (design, AX01, not built; durable `conversation-practice-client-status-changed`)
+  accounting-service_receivePracticeClientStatusChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientStatusChanged' }
+    title: accounting-service consumes practice.client.status_changed.v1 (TX09; durable `accounting-practice-client-status-changed`)
   compliance-service_receivePracticeClientStatusChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientStatusChanged' }
@@ -1355,6 +1385,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
     title: conversation-service consumes practice.client.access_changed.v1 (AX08; durable `conversation-practice-client-access-changed`)
+  accounting-service_receivePracticeClientAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practiceClientAccessChanged' }
+    title: accounting-service consumes practice.client.access_changed.v1 (TX09; durable `accounting-practice-client-access-changed`)
   compliance-service_receivePracticeClientAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practiceClientAccessChanged' }
@@ -1463,6 +1497,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
     title: conversation-service consumes practice.portal.access_changed.v1 (AX08; durable `conversation-practice-portal-access-changed`)
+  accounting-service_receivePracticePortalAccessChanged:
+    action: receive
+    channel: { $ref: '#/channels/practicePortalAccessChanged' }
+    title: accounting-service consumes practice.portal.access_changed.v1 (TX09; durable `accounting-practice-portal-access-changed`)
   compliance-service_receivePracticePortalAccessChanged:
     action: receive
     channel: { $ref: '#/channels/practicePortalAccessChanged' }
@@ -1779,6 +1817,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/conversationMentionCreated' }
     title: insights-service consumes conversation.mention.created.v1 (design, AX01, not built; durable `insights-conversation-mention-created`)
+  accounting-service_publishAccountingProfileChanged:
+    action: send
+    channel: { $ref: '#/channels/accountingProfileChanged' }
+    title: accounting-service publishes accounting.profile.changed.v1 (TX09, outbox; Nats-Msg-Id = eventId)
+  accounting-service_publishAccountingVatPeriodStatusChanged:
+    action: send
+    channel: { $ref: '#/channels/accountingVatPeriodStatusChanged' }
+    title: accounting-service publishes accounting.vat_period.status_changed.v1 (TX09, outbox; Nats-Msg-Id = eventId)
   compliance-service_publishComplianceAmlSubmitted:
     action: send
     channel: { $ref: '#/channels/complianceAmlSubmitted' }
@@ -2574,6 +2620,16 @@ components:
       name: conversation.mention.created.v1
       summary: "A member was mentioned. Design (AX01, not built): AX08 notifies mentions through the command `notify.requested` instead; this event is kept for insights-service."
       payload: { $ref: '#/components/schemas/ConversationMentionCreated' }
+    AccountingProfileChanged:
+      x-schema-version: 1
+      name: accounting.profile.changed.v1
+      summary: "An entity's accounting profile was created, edited, archived, restored or erased. Published by accounting-service through its outbox (TX09)."
+      payload: { $ref: '#/components/schemas/AccountingProfileChanged' }
+    AccountingVatPeriodStatusChanged:
+      x-schema-version: 1
+      name: accounting.vat_period.status_changed.v1
+      summary: "A VAT month of an entity moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX09)."
+      payload: { $ref: '#/components/schemas/AccountingVatPeriodStatusChanged' }
     ComplianceAmlSubmitted:
       x-schema-version: 1
       name: compliance.aml.submitted.v1
@@ -3756,6 +3812,36 @@ components:
         memberId: { type: string, format: uuid }
         threadId: { type: string, format: uuid }
         channel: { type: string, enum: [email, sms, chat, portal, phone], description: Channel code }
+    AccountingProfileChanged:
+      type: object
+      description: "An entity's accounting profile was created, edited, archived, restored or erased. Published by accounting-service through its outbox (TX09)."
+      required: [eventId, occurredAt, firmId, profileId, clientId, entityId, change]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the system' }
+        profileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        change: { type: string, enum: [created, edited, archived, restored, erased] }
+    AccountingVatPeriodStatusChanged:
+      type: object
+      description: "A VAT month of an entity moved to another status (checked, approved, closed, filed, reopened). Published by accounting-service through its outbox (TX09)."
+      required: [eventId, occurredAt, firmId, vatPeriodId, clientId, entityId, period, from, to]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the system' }
+        vatPeriodId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
+        entityId: { type: string, format: uuid }
+        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: The month }
+        from: { type: string, enum: [open, checked, approved, closed, filed] }
+        to: { type: string, enum: [open, checked, approved, closed, filed] }
     ComplianceAmlSubmitted:
       type: object
       description: "An AML file was submitted for approval (every check done, rated). Published by compliance-service through its outbox (AX09)."

@@ -70,6 +70,9 @@ export type Permission =
   | 'aml.read'
   | 'aml.write'
   | 'aml.approve'
+  | 'accounting.read'
+  | 'accounting.write'
+  | 'accounting.close'
   | 'mail.read'
   | 'mail.send'
   | 'triage.manage'
@@ -484,6 +487,21 @@ export const PERMISSIONS: Readonly<Record<Permission, PermissionInfo>> = {
     audience: 'firm',
     inPerson: false,
   },
+  'accounting.read': {
+    description: "Read clients' accounting profiles, VAT ledgers, months and returns",
+    audience: 'firm',
+    inPerson: false,
+  },
+  'accounting.write': {
+    description: 'Edit accounting profiles, enter and import ledger entries and check a VAT month',
+    audience: 'firm',
+    inPerson: false,
+  },
+  'accounting.close': {
+    description: 'Approve, close, file and reopen a VAT month',
+    audience: 'firm',
+    inPerson: false,
+  },
   'mail.read': {
     description: 'Read shared mailboxes, threads and client messages',
     audience: 'firm',
@@ -638,6 +656,9 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'aml.read',
       'aml.write',
       'aml.approve',
+      'accounting.read',
+      'accounting.write',
+      'accounting.close',
       'mail.read',
       'mail.send',
       'triage.manage',
@@ -664,6 +685,9 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'invoice.read',
       'aml.read',
       'aml.write',
+      'accounting.read',
+      'accounting.write',
+      'accounting.close',
       'mail.read',
       'mail.send',
       'triage.manage',
@@ -684,6 +708,8 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
       'invoice.read',
       'aml.read',
       'aml.write',
+      'accounting.read',
+      'accounting.write',
       'mail.read',
       'mail.send',
       'triage.manage',
@@ -707,7 +733,14 @@ export const FIRM_ROLES: Readonly<Record<FirmRoleName, Bundle>> = {
   },
   'read-only': {
     description: 'Reads clients, work, invoices and reports; changes nothing',
-    permissions: ['firm.read', 'client.read', 'job.read', 'invoice.read', 'report.read'],
+    permissions: [
+      'firm.read',
+      'client.read',
+      'job.read',
+      'invoice.read',
+      'accounting.read',
+      'report.read',
+    ],
     conditional: {},
   },
 };

@@ -32,6 +32,10 @@ export const PERMISSION_GROUPS: readonly { key: string; permissions: readonly Pe
   { key: 'time', permissions: ['time.submit', 'time.approve'] },
   { key: 'invoices', permissions: ['invoice.read', 'invoice.issue', 'invoice.credit'] },
   { key: 'aml', permissions: ['aml.read', 'aml.write', 'aml.approve'] },
+  {
+    key: 'accounting',
+    permissions: ['accounting.read', 'accounting.write', 'accounting.close'],
+  },
   { key: 'mail', permissions: ['mail.read', 'mail.send', 'triage.manage', 'comment.write'] },
   { key: 'automations', permissions: ['automation.manage'] },
   { key: 'reports', permissions: ['report.read'] },
@@ -88,6 +92,7 @@ export const GROUP_COPY: Record<string, Copy> = {
   time: { bg: 'Отчитане на време', en: 'Time' },
   invoices: { bg: 'Фактури', en: 'Invoices' },
   aml: { bg: 'Мерки срещу изпирането на пари', en: 'Anti-money laundering' },
+  accounting: { bg: 'Счетоводство и ДДС', en: 'Accounting and VAT' },
   mail: { bg: 'Поща и съобщения', en: 'Mail and messages' },
   automations: { bg: 'Автоматизации', en: 'Automations' },
   reports: { bg: 'Справки', en: 'Reports' },
@@ -131,6 +136,18 @@ export const PERMISSION_COPY: Partial<Record<Permission, Copy>> = {
   'aml.read': { bg: 'Вижда досиетата по ЗМИП', en: 'See AML files' },
   'aml.write': { bg: 'Попълва досиета по ЗМИП', en: 'Fill in AML files' },
   'aml.approve': { bg: 'Одобрява високорискови клиенти', en: 'Approve high-risk clients' },
+  'accounting.read': {
+    bg: 'Вижда дневниците и декларациите по ДДС',
+    en: 'See VAT ledgers and returns',
+  },
+  'accounting.write': {
+    bg: 'Въвежда записи в дневниците по ДДС',
+    en: 'Enter records in the VAT ledgers',
+  },
+  'accounting.close': {
+    bg: 'Одобрява, приключва и отваря отново месец по ДДС',
+    en: 'Approve, close and reopen a VAT month',
+  },
   'mail.read': { bg: 'Чете общите пощи', en: 'Read shared inboxes' },
   'mail.send': { bg: 'Пише на клиенти от името на кантората', en: 'Write to clients for the firm' },
   'triage.manage': { bg: 'Разпределя входящите', en: 'Sort incoming items' },

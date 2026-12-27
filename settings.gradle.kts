@@ -40,4 +40,5 @@ include(
     "services:compliance-service",
     "services:billing-service",
     "services:insights-service",
+    "services:accounting-service",
 )

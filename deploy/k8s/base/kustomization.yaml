@@ -21,6 +21,7 @@ resources:
   - apps/work-service
   - apps/conversation-service
   - apps/compliance-service
+  - apps/accounting-service
   - apps/insights-service
   - apps/billing-service
   - apps/bff

@@ -8,6 +8,19 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 
 /**
+ * `POST /v1/{country}/{year}/vat/returns/files` of tax-engine (`buildVatFiles`).
+ * Call map: accounting-vat-rules.
+ */
+interface BuildVatFilesApi {
+    fun buildVatFiles(
+        country: String,
+        year: Int,
+        request: VatReturnInput,
+        bearer: String,
+    ): VatFiles
+}
+
+/**
  * `POST /v1/{country}/{year}/compute` of tax-engine (`compute`).
  * Call map: filing-engine.
  */
@@ -18,6 +31,19 @@ interface ComputeApi {
         request: CaseInput,
         bearer: String,
     ): Computation
+}
+
+/**
+ * `POST /v1/{country}/{year}/vat/returns/compute` of tax-engine (`computeVatReturn`).
+ * Call map: accounting-vat-rules.
+ */
+interface ComputeVatReturnApi {
+    fun computeVatReturn(
+        country: String,
+        year: Int,
+        request: VatReturnInput,
+        bearer: String,
+    ): VatReturn
 }
 
 /**
@@ -80,6 +106,32 @@ interface NextStepApi {
 }
 
 /**
+ * `POST /v1/{country}/{year}/vat/postings/propose` of tax-engine (`proposeVatPostings`).
+ * Call map: accounting-vat-rules.
+ */
+interface ProposeVatPostingsApi {
+    fun proposeVatPostings(
+        country: String,
+        year: Int,
+        request: VatPostingRequest,
+        bearer: String,
+    ): VatPostingProposal
+}
+
+/**
+ * `POST /v1/{country}/{year}/vat/files/read` of tax-engine (`readVatFiles`).
+ * Call map: accounting-vat-rules.
+ */
+interface ReadVatFilesApi {
+    fun readVatFiles(
+        country: String,
+        year: Int,
+        request: VatReadRequest,
+        bearer: String,
+    ): VatReadResult
+}
+
+/**
  * `POST /v1/{country}/{year}/documents/required` of tax-engine (`requiredDocuments`).
  * Call map: filing-document-rules, filing-engine.
  */
@@ -111,14 +163,34 @@ interface ValidateAnswerApi {
  */
 class TaxEngineRestClient(
     private val http: RestClient,
-) : ComputeApi,
+) : BuildVatFilesApi,
+    ComputeApi,
+    ComputeVatReturnApi,
     DocumentFieldsApi,
     GetDeadlinesApi,
     ListJurisdictionsApi,
     MissingApi,
     NextStepApi,
+    ProposeVatPostingsApi,
+    ReadVatFilesApi,
     RequiredDocumentsApi,
     ValidateAnswerApi {
+    override fun buildVatFiles(
+        country: String,
+        year: Int,
+        request: VatReturnInput,
+        bearer: String,
+    ): VatFiles =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/vat/returns/files", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(VatFiles::class.java)
+            ?: throw RestClientException("tax-engine buildVatFiles: empty answer")
+
     override fun compute(
         country: String,
         year: Int,
@@ -134,6 +206,22 @@ class TaxEngineRestClient(
             .retrieve()
             .body(Computation::class.java)
             ?: throw RestClientException("tax-engine compute: empty answer")
+
+    override fun computeVatReturn(
+        country: String,
+        year: Int,
+        request: VatReturnInput,
+        bearer: String,
+    ): VatReturn =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/vat/returns/compute", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(VatReturn::class.java)
+            ?: throw RestClientException("tax-engine computeVatReturn: empty answer")
 
     override fun documentFields(
         country: String,
@@ -202,6 +290,38 @@ class TaxEngineRestClient(
             .retrieve()
             .body(InterviewStep::class.java)
             ?: throw RestClientException("tax-engine nextStep: empty answer")
+
+    override fun proposeVatPostings(
+        country: String,
+        year: Int,
+        request: VatPostingRequest,
+        bearer: String,
+    ): VatPostingProposal =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/vat/postings/propose", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(VatPostingProposal::class.java)
+            ?: throw RestClientException("tax-engine proposeVatPostings: empty answer")
+
+    override fun readVatFiles(
+        country: String,
+        year: Int,
+        request: VatReadRequest,
+        bearer: String,
+    ): VatReadResult =
+        http
+            .post()
+            .uri("/v1/{country}/{year}/vat/files/read", country, year)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $bearer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(VatReadResult::class.java)
+            ?: throw RestClientException("tax-engine readVatFiles: empty answer")
 
     override fun requiredDocuments(
         country: String,

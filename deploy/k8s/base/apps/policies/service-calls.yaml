@@ -35,6 +35,7 @@ spec:
         - podSelector: { matchLabels: { app: work-service } } # keys-work
         - podSelector: { matchLabels: { app: conversation-service } } # keys-conversation
         - podSelector: { matchLabels: { app: compliance-service } } # keys-compliance
+        - podSelector: { matchLabels: { app: accounting-service } } # keys-accounting
         - podSelector: { matchLabels: { app: insights-service } } # keys-insights
         - podSelector: { matchLabels: { app: kong } } # edge-identity
       ports:
@@ -53,6 +54,7 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: filing-service } } # filing-reminder-deadlines, filing-document-rules, filing-correction-windows, filing-jurisdictions, filing-engine
         - podSelector: { matchLabels: { app: work-service } } # work-deadlines, work-deadlines-service
+        - podSelector: { matchLabels: { app: accounting-service } } # accounting-vat-rules
         - podSelector: { matchLabels: { app: bff } } # bff-tax-engine
       ports:
         - { protocol: TCP, port: 8083 }
@@ -168,6 +170,7 @@ spec:
         - podSelector: { matchLabels: { app: conversation-service } } # conversation-contact-matches, conversation-client-names
         - podSelector: { matchLabels: { app: work-service } } # work-practice-filers
         - podSelector: { matchLabels: { app: billing-service } } # billing-engagement-fees, billing-client-names
+        - podSelector: { matchLabels: { app: accounting-service } } # accounting-entities
         - podSelector: { matchLabels: { app: bff } } # bff-practice
         - podSelector: { matchLabels: { app: kong } } # edge-esign
       ports:
@@ -253,6 +256,21 @@ spec:
         - podSelector: { matchLabels: { app: kong } } # edge-payments
       ports:
         - { protocol: TCP, port: 8096 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-calls-to-accounting-service
+  namespace: taxfiller
+spec:
+  podSelector:
+    matchLabels: { app: accounting-service }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: bff } } # bff-accounting
+      ports:
+        - { protocol: TCP, port: 8097 }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

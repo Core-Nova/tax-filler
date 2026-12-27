@@ -3754,7 +3754,7 @@ components:
         name: { type: string, maxLength: 160, example: Example Ltd }
         entityKind: { type: string, enum: [company, sole_trader, person, association] }
         registerId: { type: [string, 'null'], maxLength: 20, description: Company register number (no personal identifier), example: '000000000' }
-        vatRegistered: { type: boolean }
+        vatRegistered: { type: boolean, description: 'A simple flag for lists; where VAT is computed or filed the dated registration of accounting-service counts (contracts/openapi/accounting.yaml)' }
         yearEnd: { type: [string, 'null'], pattern: '^[0-9]{2}-[0-9]{2}$', description: MM-DD, example: 12-31 }
         sizeClass:
           type: [string, 'null']

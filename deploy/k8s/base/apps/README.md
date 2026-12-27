@@ -8,7 +8,7 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
   OCR languages, `python -m docscan.worker`, no Service, `/metrics` on 9102 for the queue depth, CY14); ConfigMap
   `document-service-config`. A worker's egress is limited by `policies` to DNS, PostgreSQL, NATS and S3; only
   `monitoring` and `keda` may reach its metrics port. Images: `scripts/docker-build-all.sh --push document-service
-  document-worker-bg`
+document-worker-bg`
 - `notification-service/`: Deployment (port 8086, actuator probes), Service, ConfigMap; consumes `notify.email.requested`
   from NATS and sends over SMTP (Mailpit in the data namespace until a mail provider is chosen). Nothing may reach
   it (no ingress rule); egress is limited to DNS, PostgreSQL, NATS, Mailpit and identity-service (signing keys, the recipient's address) by `policies`. `/dev/templates`
@@ -21,6 +21,7 @@ One folder per component, all in namespace `taxfiller`, each applicable alone (`
 - `work-service/`: Deployment, Service, ConfigMap (port 8092, database `work`, AX07)
 - `conversation-service/`: Deployment, Service, ConfigMap (port 8093, database `conversation`, AX08); needs `CONVERSATION_BODY_KEYS` and `CONVERSATION_BODY_KEY_ACTIVE` in `app-credentials` and the optional secrets `conversation-inbound` and `conversation-delivery` (each with `SIGNING_SECRET`)
 - `compliance-service/`: Deployment, Service, ConfigMap (port 8094, database `compliance`, AX09); needs `COMPLIANCE_FIELD_KEYS` and `COMPLIANCE_FIELD_KEY_ACTIVE` in `app-credentials`
+- `accounting-service/`: Deployment, Service, ConfigMap (port 8097, database `accounting`, TX09); asks practice-service (`ACCOUNTING_PRACTICE_URL`) and tax-engine (`TAX_ENGINE_URL`) with the caller's token
 - `billing-service/`: Deployment, Service, ConfigMap (port 8096, database `billing`, AX10 firm invoicing and payments; reads engagement fees from practice-service at `BILLING_PRACTICE_URL` and, AF41c, the firm's own bank statement from document-service at `BILLING_DOCUMENT_URL`; the optional secret `billing-payments` (`WEBHOOK_SECRET`) signs the payment provider's webhook)
 - `insights-service/`: Deployment, Service, ConfigMap (port 8095, database `insights`, AX12 read models fed by the firm events; set `INSIGHTS_REBUILD_ON_START=true` once to replay the streams)
 - `kong/`: DB-less Kong, declarative config in `kong.yml` (ConfigMap generated with a hash suffix)

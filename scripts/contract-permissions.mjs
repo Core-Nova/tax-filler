@@ -18,6 +18,7 @@ export const KOTLIN_SOURCES = {
   'audit.yaml': 'services/audit-service/src/main/kotlin',
   'billing.yaml': 'services/billing-service/src/main/kotlin',
   'compliance.yaml': 'services/compliance-service/src/main/kotlin',
+  'accounting.yaml': 'services/accounting-service/src/main/kotlin',
   'conversation.yaml': 'services/conversation-service/src/main/kotlin',
   'filing.yaml': 'services/filing-service/src/main/kotlin',
   'identity.yaml': 'services/identity-service/src/main/kotlin',

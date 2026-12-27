@@ -38,6 +38,7 @@ export const HEALTH = [
   ['work', 8092, '/actuator/health'],
   ['conversation', 8093, '/actuator/health'],
   ['compliance', 8094, '/actuator/health'],
+  ['accounting', 8097, '/actuator/health'],
   ['insights', 8095, '/actuator/health'],
   ['billing', 8096, '/actuator/health'],
 ].map(([name, port, urlPath]) => ({ name, port, url: `http://localhost:${port}${urlPath}` }));

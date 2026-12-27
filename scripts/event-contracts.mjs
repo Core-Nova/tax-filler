@@ -25,6 +25,7 @@ const UUID = '3f2b8c1e-5d4a-4b7e-9a10-0c1d2e3f4a5b';
 /** Example values for the `pattern` keywords the catalogue uses; a new pattern needs a line here. */
 export const PATTERN_SAMPLES = {
   '^[A-Z]{2}$': 'BG',
+  '^[0-9]{4}-(0[1-9]|1[0-2])$': '2027-01',
   '^[A-Za-z0-9._:-]{8,100}$': 'mail-0001-0001',
   '^mi-[0-9a-f]{32}$': 'mi-0123456789abcdef0123456789abcdef',
   '^[a-z]+:[a-z-]+:[0-9a-f-]{36}$': `conversation:triage-item:${UUID}`,

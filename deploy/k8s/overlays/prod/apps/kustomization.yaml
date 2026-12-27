@@ -24,6 +24,7 @@ replicas:
   - { name: work-service, count: 2 }
   - { name: conversation-service, count: 2 }
   - { name: compliance-service, count: 2 }
+  - { name: accounting-service, count: 2 }
   - { name: insights-service, count: 2 }
   - { name: billing-service, count: 2 }
   - { name: bff, count: 2 }
@@ -526,6 +527,40 @@ patches:
           "value": "nats://nats.taxfiller-prod-data.svc:4222"
         }
       ]
+  - target: { kind: ConfigMap, name: accounting-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/ACCOUNTING_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-prod-data.svc:5432/accounting"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://prod.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-prod.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-prod-data.svc:4222"
+        },
+        {
+          "op": "replace",
+          "path": "/data/ACCOUNTING_PRACTICE_URL",
+          "value": "http://practice-service.taxfiller-prod.svc:8091"
+        },
+        {
+          "op": "replace",
+          "path": "/data/TAX_ENGINE_URL",
+          "value": "http://tax-engine.taxfiller-prod.svc:8083"
+        }
+      ]
   - target: { kind: ConfigMap, name: insights-service-config }
     patch: |-
       [
@@ -686,6 +721,9 @@ patches:
   - target: { kind: Deployment, name: compliance-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"compliance-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: accounting-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"accounting-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: insights-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"insights-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}

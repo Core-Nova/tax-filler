@@ -13,6 +13,7 @@ resources:
   - work-service
   - conversation-service
   - compliance-service
+  - accounting-service
   - insights-service
   - billing-service
   - bff

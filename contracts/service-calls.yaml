@@ -36,6 +36,7 @@ services:
   compliance-service: { port: 8094 }
   insights-service: { port: 8095 }
   billing-service: { port: 8096 }
+  accounting-service: { port: 8097 }
   bff: { port: 8080 }
   client: { port: 8080 }
   admin-web: { port: 8080 }
@@ -310,6 +311,25 @@ calls:
     caller: services/billing-service/src/main/kotlin/bg/taxfiller/billing/client/HttpClientNames.kt
     handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/EntityController.kt
     mapping: '@GetMapping("/{id}")'
+  # TX09: accounting-service asks which client group an entity belongs to and how the register names it (for the VAT
+  # files), and sends a month's ledgers to the rule pack; both with the member's own token
+  - id: accounting-entities
+    from: accounting-service
+    to: practice-service
+    auth: user
+    route: GET /v1/entities/{id}
+    caller: services/accounting-service/src/main/kotlin/bg/taxfiller/accounting/client/HttpEntityDirectory.kt
+    handler: services/practice-service/src/main/kotlin/bg/taxfiller/practice/controller/EntityController.kt
+    mapping: '@GetMapping("/{id}")'
+  - id: accounting-vat-rules
+    from: accounting-service
+    to: tax-engine
+    auth: user
+    route: POST /v1/{country}/{year}/vat/returns/compute, POST /v1/{country}/{year}/vat/returns/files, POST /v1/{country}/{year}/vat/files/read, POST /v1/{country}/{year}/vat/postings/propose
+    caller: services/accounting-service/src/main/kotlin/bg/taxfiller/accounting/client/HttpVatEngine.kt
+    handler: services/tax-engine/src/main/kotlin/bg/taxfiller/engine/controller/VatController.kt
+    mapping: '@PostMapping("/{country}/{year}/vat/returns/compute")'
+    data: rule-pack # @NoPermission: stateless, the ledgers travel in the request and nothing is stored; any valid person's token
   - id: conversation-client-names
     from: conversation-service
     to: practice-service
@@ -364,6 +384,7 @@ calls:
   - { id: bff-work, from: bff, to: work-service, auth: user, route: '*' }
   - { id: bff-conversation, from: bff, to: conversation-service, auth: user, route: '*' }
   - { id: bff-compliance, from: bff, to: compliance-service, auth: user, route: '*' }
+  - { id: bff-accounting, from: bff, to: accounting-service, auth: user, route: '*' }
   - { id: bff-insights, from: bff, to: insights-service, auth: user, route: '*' }
   - { id: bff-billing, from: bff, to: billing-service, auth: user, route: '*' }
 
@@ -385,6 +406,7 @@ calls:
   - { id: keys-work, from: work-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
   - { id: keys-conversation, from: conversation-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
   - { id: keys-compliance, from: compliance-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
+  - { id: keys-accounting, from: accounting-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
   - { id: keys-insights, from: insights-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
   - { id: keys-billing, from: billing-service, to: identity-service, auth: keys, route: GET /oauth2/jwks }
 

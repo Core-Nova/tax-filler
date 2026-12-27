@@ -46,6 +46,7 @@ const KOTLIN = {
   work: ['work-service', 8092],
   conversation: ['conversation-service', 8093],
   compliance: ['compliance-service', 8094],
+  accounting: ['accounting-service', 8097],
   insights: ['insights-service', 8095],
   billing: ['billing-service', 8096],
 };

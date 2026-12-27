@@ -6,6 +6,9 @@ configMapGenerator:
   - name: dashboard-platform-overview
     files: [platform-overview.json]
     options: { disableNameSuffixHash: true, labels: { grafana_dashboard: '1' }, annotations: { grafana_folder: Taxfiller } }
+  - name: dashboard-accounting-service
+    files: [accounting-service.json]
+    options: { disableNameSuffixHash: true, labels: { grafana_dashboard: '1' }, annotations: { grafana_folder: Taxfiller } }
   - name: dashboard-admin-service
     files: [admin-service.json]
     options: { disableNameSuffixHash: true, labels: { grafana_dashboard: '1' }, annotations: { grafana_folder: Taxfiller } }

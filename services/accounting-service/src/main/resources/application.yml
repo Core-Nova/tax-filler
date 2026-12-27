@@ -1,0 +1,59 @@
+server:
+  port: 8097
+
+spring:
+  application:
+    name: accounting-service
+  datasource:
+    url: ${ACCOUNTING_DB_URL:jdbc:postgresql://localhost:5432/accounting}
+    username: ${ACCOUNTING_DB_USER:accounting_svc}
+    password: ${ACCOUNTING_DB_PASSWORD:dev-service}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # health (liveness and readiness probes), info and the Prometheus scrape (deploy/platform/monitoring/monitors.yaml)
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      # buckets for the p95 panels and the latency alert
+      percentiles-histogram:
+        http.server.requests: true
+
+taxfiller:
+  security:
+    jwks-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/oauth2/jwks}
+    issuer: ${IDENTITY_ISSUER:http://localhost:8081}
+    audience: taxfiller-api
+    # No token on the probes and the scrape. The ingress and Kong route only /v1 paths, and the NetworkPolicy lets only
+    # the monitoring namespace reach this port besides the gateway (deploy/k8s/base/apps/policies).
+    public-paths: /actuator/health/**,/actuator/info,/actuator/prometheus
+  accounting:
+    nats-url: ${NATS_URL:nats://localhost:4222}
+    # the durable consumers of identity's member events and practice's client events
+    consumers-enabled: ${ACCOUNTING_CONSUMERS_ENABLED:true}
+    # the firm product's country: tax-engine's /v1/{country}/{year}/vat (CY05)
+    country: ${ACCOUNTING_COUNTRY:BG}
+    # asked with the caller's own token (contracts/service-calls.yaml: accounting-entities, accounting-vat-rules)
+    practice-url: ${ACCOUNTING_PRACTICE_URL:http://localhost:8091}
+    engine-url: ${TAX_ENGINE_URL:http://localhost:8083}
+    call-timeout: ${ACCOUNTING_CALL_TIMEOUT:10s}
+    retention:
+      # [verify] years the books are kept after their last year (accounting registers, ЗСч чл. 12)
+      years: ${ACCOUNTING_RETENTION_YEARS:10}
+    outbox:
+      # publishes the accounting events and the audit.decision.v1 records of access decisions; tests switch it off
+      relay-enabled: ${ACCOUNTING_OUTBOX_RELAY_ENABLED:true}
+      interval-ms: 2000
+    flags:
+      # Flags switched on for everyone in this environment (comma-separated keys of flags/registry.yaml); every other
+      # flag keeps its registry default. Replace with libs/flags HttpSnapshotSource once the service has a service token.
+      enabled: ${ACCOUNTING_FLAGS_ENABLED:}
+      environment: ${TAXFILLER_ENVIRONMENT:local}

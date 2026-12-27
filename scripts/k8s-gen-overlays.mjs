@@ -106,6 +106,7 @@ const IMAGE_SERVICES = [
   'work-service',
   'conversation-service',
   'compliance-service',
+  'accounting-service',
   'billing-service',
   'insights-service',
 ];
@@ -123,6 +124,7 @@ const DEPLOYMENTS = {
   'work-service': 1,
   'conversation-service': 1,
   'compliance-service': 1,
+  'accounting-service': 1,
   'insights-service': 1,
   'billing-service': 1,
   bff: 2,
@@ -373,7 +375,7 @@ function firmUrl(app, name, port) {
   return `http://${name}-service.${app}.svc:${port}`;
 }
 
-/** Config patches of the six firm services (AX06 to AX12): database, NATS, identity keys and the hops between them. */
+/** Config patches of the seven firm services (AX06 to AX12, TX09): database, NATS, identity keys and the hops between them. */
 function firmConfigPatches(app, data, issuer, jwks, pg) {
   const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
   const common = [issuer, jwks, nats];
@@ -422,6 +424,16 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
       pg,
     ),
     firmPatch('compliance', 'compliance', common, pg),
+    firmPatch(
+      'accounting',
+      'accounting',
+      [
+        ...common,
+        replaceOp('/data/ACCOUNTING_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
+        replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+      ],
+      pg,
+    ),
     firmPatch(
       'insights',
       'insights',

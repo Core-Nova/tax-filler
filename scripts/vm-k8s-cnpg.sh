@@ -27,7 +27,7 @@ OPERATOR_CHART_SHA256=9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887
 PLUGIN_CHART_VERSION=0.9.0
 PLUGIN_CHART_SHA256=7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd # plugin-barman-cloud-0.9.0.tgz
 # the services of the database layout (infra/postgres/init/01-service-databases.sh); the role of each is <name>_svc
-SERVICES="identity filing document submission audit notification admin practice work conversation compliance billing insights engine"
+SERVICES="identity filing document submission audit notification admin practice work conversation compliance accounting billing insights engine"
 MODE="${1:-all}"
 case "$MODE" in all | --secrets-only | --ours-only) ;; *)
   echo "usage: vm-k8s-cnpg.sh [--secrets-only|--ours-only]" >&2
