@@ -989,7 +989,8 @@ paths:
         to a fact this service does not have (`conditions`, TX02), an optional one and one that comes once are not
         created: they are in `conditional`, for a person to decide and create with `POST /v1/deadlines`. Behind the flag
         `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section
-        makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400."
+        makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400. An entry the
+        firm said does not apply (`PUT /v1/deadlines/decisions`) stays in the list with `notApplicable: true`."
       x-permission: firm.manage
       parameters:
         - name: year
@@ -1006,6 +1007,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GenerateResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuditUnavailable"
+  /v1/deadlines/decisions:
+    put:
+      tags:
+        - deadlines
+      operationId: decideDeadline
+      summary: Keep or take back that an open deadline does not apply (TX31)
+      description: >-
+        For a deadline of `conditional` in the answer of `/v1/deadlines/generate`: `notApplicable: true` keeps for the year
+        that the rule does not apply to the company or person, with who said so and when; `false` takes that back. No
+        deadline is made, changed or deleted by it. Repeating it changes nothing. 404 for a company or person the firm has
+        no job for, and while the flag `firm.deadline_generation` is off.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeadlineDecisionInput"
+      responses:
+        "204":
+          description: Kept, or taken back
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -7056,6 +7088,7 @@ components:
         - optional
         - once
         - periods
+        - notApplicable
       properties:
         entityId:
           type: string
@@ -7078,6 +7111,30 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConditionalDeadlinePeriod"
+        notApplicable:
+          type: boolean
+          description: The firm said it does not apply to this company or person in the year (TX31)
+    DeadlineDecisionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - entityId
+        - ruleKey
+        - year
+        - notApplicable
+      properties:
+        entityId:
+          type: string
+          format: uuid
+        ruleKey:
+          type: string
+          pattern: "^[a-z][a-z0-9_-]{0,59}$"
+        year:
+          type: integer
+          minimum: 2020
+          maximum: 2100
+        notApplicable:
+          type: boolean
     ConditionalDeadlineCondition:
       type: object
       required:

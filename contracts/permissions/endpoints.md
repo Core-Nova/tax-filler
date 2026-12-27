@@ -225,6 +225,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/job-templates/{id}/start` | `job.write` | not compared |
 | POST | `/api/firm/v1/jobs/{id}/document-request` | `job.write` | not compared |
 | POST | `/api/firm/v1/deadlines/generate` | `firm.manage` | not compared |
+| PUT | `/api/firm/v1/deadlines/decisions` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/registration-types` | `job.read` | not compared |
 | POST | `/api/firm/v1/registrations/{id}/follow-ups` | `job.write` | not compared |
 | GET | `/api/firm/v1/booking/settings` | `job.read` | not compared |
@@ -1502,6 +1503,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/deadlines/{id}/transitions` | `job.write` | @Requires |
 | GET | `/v1/deadlines/{id}/history` | `job.read` | @Requires |
 | POST | `/v1/deadlines/generate` | `firm.manage` | @Requires |
+| PUT | `/v1/deadlines/decisions` | `firm.manage` | @Requires |
 | GET | `/v1/requests` | `job.read` | @Requires |
 | POST | `/v1/requests` | `job.write` | @Requires |
 | GET | `/v1/requests/{id}` | `job.read` | @Requires |

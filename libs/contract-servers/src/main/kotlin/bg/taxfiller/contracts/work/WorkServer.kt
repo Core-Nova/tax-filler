@@ -254,6 +254,15 @@ interface CreateTimeEntryEndpoint {
     ): ResponseEntity<TimeEntry>
 }
 
+/** `PUT /v1/deadlines/decisions` of work-service (`decideDeadline`). */
+interface DecideDeadlineEndpoint {
+    @PutMapping("/deadlines/decisions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun decideDeadline(
+        @RequestBody request: DeadlineDecisionInput,
+    )
+}
+
 /** `DELETE /v1/approvals/{id}` of work-service (`deleteApproval`). */
 interface DeleteApprovalEndpoint {
     @DeleteMapping("/approvals/{id}")

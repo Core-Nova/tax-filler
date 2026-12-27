@@ -109,12 +109,63 @@ function EntryRow({
           testID={`cond-hide-${id}`}
           label={copyOf('firm.cond.hide')}
           accessibilityLabel={`${copyOf('firm.cond.hide')}: ${title}, ${entity}`}
-          disabled={flow.adding}
+          disabled={flow.adding || flow.deciding}
           onPress={() => {
-            flow.hide(entry);
+            flow.decide({ entry, notApplicable: true });
           }}
         />
       </View>
+    </View>
+  );
+}
+
+/** What the firm said does not apply this year, closed at first; each can be taken back. */
+function NotApplicable({ flow, entities }: Readonly<{ flow: Flow; entities: RecordEnvelope[] }>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  const { lang } = useI18n();
+  const { clientName } = useDirectory();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: space.md }} testID="cond-not-applicable">
+      <LinkButton
+        align="flex-start"
+        testID="cond-show-hidden"
+        label={copyOf(open ? 'firm.cond.closeHidden' : 'firm.cond.showHidden', {
+          count: String(flow.notApplicable.length),
+        })}
+        onPress={() => {
+          setOpen(!open);
+        }}
+      />
+      {open ? (
+        <Text variant="answer" accessibilityRole="header" aria-level={3}>
+          {copyOf('firm.cond.hiddenTitle', { year: String(flow.result?.year ?? '') })}
+        </Text>
+      ) : null}
+      {open
+        ? flow.notApplicable.map((entry) => {
+            const title = localText(entry.title, lang) || copyOf('firm.cond.untitled');
+            const whose = `${clientName(entry.clientId)} · ${nameIn(entities, entry.entityId)}`;
+            return (
+              <View key={entryId(entry)} style={{ gap: space.xs, alignItems: 'flex-start' }}>
+                <Text>{title}</Text>
+                <Text variant="caption" color={colors.textSecondary}>
+                  {whose}
+                </Text>
+                <ChipButton
+                  testID={`cond-back-${entryId(entry)}`}
+                  label={copyOf('firm.cond.back')}
+                  accessibilityLabel={`${copyOf('firm.cond.back')}: ${title}, ${whose}`}
+                  disabled={flow.deciding}
+                  onPress={() => {
+                    flow.decide({ entry, notApplicable: false });
+                  }}
+                />
+              </View>
+            );
+          })
+        : null}
     </View>
   );
 }
@@ -158,14 +209,12 @@ function ToDecide({ flow, entities }: Readonly<{ flow: Flow; entities: RecordEnv
           {copyOf('firm.cond.addFailed')}
         </Text>
       ) : null}
-      {flow.hiddenCount > 0 ? (
-        <LinkButton
-          align="flex-start"
-          testID="cond-show-hidden"
-          label={copyOf('firm.cond.showHidden', { count: String(flow.hiddenCount) })}
-          onPress={flow.showHidden}
-        />
+      {flow.decideFailed ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="cond-decide-failed">
+          {copyOf('firm.cond.decideFailed')}
+        </Text>
       ) : null}
+      {flow.notApplicable.length > 0 ? <NotApplicable flow={flow} entities={entities} /> : null}
     </View>
   );
 }
@@ -223,7 +272,7 @@ function Generation({ year, onChanged }: Readonly<{ year: number; onChanged: () 
 /**
  * On Deadlines and fines (TX15, flag `firm.deadline_generation`), for those who manage the firm: makes the deadlines of
  * the year that surely apply, then lists by client those that depend on something nobody recorded. A person adds one,
- * which makes an ordinary deadline, or hides it.
+ * which makes an ordinary deadline, or says that it does not apply, which is kept for the year.
  */
 export function DeadlineGenerationCard(props: Readonly<{ year: number; onChanged: () => void }>) {
   const { me } = useFirm();

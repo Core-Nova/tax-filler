@@ -26,7 +26,7 @@ every assert of the journey is made; "part" says what is not.
 | 2   | Employee with two children claims relief      | `journey-employee.spec.ts`, `children.spec.ts`, `milestone-2.spec.ts`                  | Full (typed certificate, relief, review amounts, PDF). The certificate is typed, not scanned: the scanned upload is journey 5/6 and `documents-desktop.spec.ts`.                           |
 | 3   | Freelancer with civil-contract income         | `journey-freelancer.spec.ts`, `freelancer.spec.ts`, `smoke-review.spec.ts`             | Full for 25% expenses, contributions and tax due. Payment slips are not uploaded (income from private people needs no document).                                                           |
 | 4   | Landlord, tenant is a private person          | `journey-landlord.spec.ts`                                                             | Full: answers only, no document, 10% expenses, tax due 540,00.                                                                                                                             |
-| 5   | Document the scanner cannot identify          | `journey-unknown-document.spec.ts`                                                     | Written, **not run end to end**: needs the scan worker; skips with the status it saw when the worker does not answer within 2 minutes.                                                     |
+| 5   | Document the scanner cannot identify          | `journey-unknown-document.spec.ts`                                                     | Passes on the local stack (2026-12-27); needs the scan worker, skips with the status it saw when the worker does not answer within 2 minutes.                                              |
 | 6   | Low-confidence field                          | `journey-low-confidence.spec.ts`, `documents-desktop.spec.ts`                          | Full on the real check screen with a served proposal (empty field, highlight, confirm disabled until typed). A scanned low-confidence sample is not used.                                  |
 | 7   | Pay, approve, guided filing, NRA number       | `journey-filing.spec.ts`                                                               | Part: prepared, approved, marked filed on the review screen, PDF downloadable, locked. Paying (no checkout in the BFF) and the guided filing with the NRA number (no field) are not built. |
 | 8   | Accountant invites client; client grants edit | `accountant-network.spec.ts`, `isolation/lifecycle.spec.ts` (claim)                    | Full for invitation mail, grant and both views.                                                                                                                                            |
@@ -60,8 +60,8 @@ Written without a GitHub run: the first run on a runner has not happened yet.
 ### Status of the Q03 specs (2026-12-18, local stack)
 
 Run and passing on the desktop project: `journey-estimate`, `journey-landlord`, `journey-session`, `journey-two-editors`,
-`journey-change-after-approval`, `journey-low-confidence`. `journey-unknown-document` skipped itself: the scan worker of the local
-stack did not take the upload (the document stayed "reading"), so journey 5 and the upload smoke test (`documents-desktop.spec.ts`, which failed waiting for "check values") have **not run end to end yet**. Smoke and `@pr` that ran and passed: sign-in, questionnaire and review (both projects), `journey-employee`, `journey-freelancer`, `journey-filing`. The firm Today smoke test (`firm/phone.spec.ts`) did **not** finish within 7 minutes while making its firm, so it is unconfirmed; `accountant-network.spec.ts` was not run in this pass.
+`journey-change-after-approval`, `journey-low-confidence` and, since 2026-12-27, `journey-unknown-document` and the upload smoke test
+(`documents-desktop.spec.ts`). Smoke and `@pr` that ran and passed: sign-in, questionnaire and review (both projects), `journey-employee`, `journey-freelancer`, `journey-filing`. The firm Today smoke test (`firm/phone.spec.ts`) did **not** finish within 7 minutes while making its firm, so it is unconfirmed; `accountant-network.spec.ts` was not run in this pass.
 
 ## Help center and support inbox (OP08)
 
@@ -572,7 +572,7 @@ one-time code ticks every 30 seconds).
 ## Ready-made services and registrations (TX16, TX19)
 
 `tests/firm/ready-made-services.spec.ts` (desktop and phone projects): adding a ready-made service; starting one-off work and sending its document
-list once; making the deadlines of 2026 and adding a conditional one; a registration from the documents to the entry. The client flags are
+list once; making the deadlines of 2026, saying that a conditional one does not apply, taking that back and adding it; a registration from the documents to the entry. The client flags are
 pinned in the browser; the services need `firm.service_catalogue`, `firm.recurring_work`, `firm.deadline_generation` and `firm.registrations`
 (`pnpm dev:stack -- --e2e` sets them; a test skips itself and names the flag when the service answers 404). On the phone each screen is
 also checked for sideways scroll, cut-off text and small tap targets (`mobile-audit.ts`). Passes on the local stack, desktop and phone (2026-12-27).

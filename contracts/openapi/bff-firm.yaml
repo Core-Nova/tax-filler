@@ -595,6 +595,35 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/deadlines/decisions:
+    put:
+      tags: [firm-records]
+      operationId: firmDecideDeadline
+      summary: 'Keeps or takes back that an open deadline does not apply (TX31)'
+      description: >-
+        work-service's `PUT /v1/deadlines/decisions` for an entry of `conditional`: kept for the year, so the next generation
+        marks the entry `notApplicable`. It makes and deletes no deadline.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [entityId, ruleKey, year, notApplicable]
+              properties:
+                entityId: { type: string, format: uuid }
+                ruleKey: { type: string, pattern: '^[a-z][a-z0-9_-]{0,59}$' }
+                year: { type: integer, minimum: 2020, maximum: 2100 }
+                notApplicable: { type: boolean }
+      responses:
+        '204': { description: 'Kept, or taken back' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/registration-types:
     get:
       tags: [firm-records]
@@ -12690,7 +12719,7 @@ components:
         partial: { type: array, items: { type: string, enum: [titles] } }
     FirmConditionalDeadline:
       type: object
-      required: [entityId, clientId, ruleKey, title, conditions, optional, once, periods]
+      required: [entityId, clientId, ruleKey, title, conditions, optional, once, periods, notApplicable]
       properties:
         entityId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
@@ -12719,6 +12748,7 @@ components:
             properties:
               period: { type: [string, 'null'] }
               due: { type: string, format: date, description: The rule pack's statutory date }
+        notApplicable: { type: boolean, description: The firm said it does not apply in this year (TX31) }
     FirmRegistrationTerm:
       type: object
       required: [verify]

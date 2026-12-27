@@ -14,6 +14,8 @@ import bg.taxfiller.work.model.RuleDeadline
 import bg.taxfiller.work.model.RulePenalty
 import bg.taxfiller.work.model.ValidationFailedException
 import bg.taxfiller.work.model.WorkPermissions
+import bg.taxfiller.work.repository.DeadlineDecisionStore
+import bg.taxfiller.work.repository.EntityRule
 import bg.taxfiller.work.repository.PlanningReader
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -85,6 +87,7 @@ data class DeadlineGeneratorPorts(
     val rules: DeadlineRules,
     val flags: FeatureFlags,
     val json: ObjectMapper,
+    val decisions: DeadlineDecisionStore,
 )
 
 /** How many deadlines a generation made and found, and those it did not make because the pack asks what is not known here. */
@@ -103,6 +106,16 @@ data class PossibleDeadline(
     val optional: Boolean,
     val once: Boolean,
     val periods: List<PossiblePeriod>,
+    /** Somebody of the firm said it does not apply this year (TX31). */
+    val notApplicable: Boolean = false,
+)
+
+/** What a member decided about the open deadline [ruleKey] of [entityId] in [year] (TX31). */
+data class DeadlineDecision(
+    val entityId: UUID,
+    val ruleKey: String,
+    val year: Int,
+    val notApplicable: Boolean,
 )
 
 /** One period of a [PossibleDeadline] with the rule pack's date. */
@@ -125,26 +138,58 @@ class DeadlineGenerator(
     private val ports: DeadlineGeneratorPorts,
 ) {
     private val transactions = core.transactions
+    private val clock = core.clock
 
     fun generate(
         caller: Caller,
         year: Int,
         bearerToken: String?,
     ): Generated {
-        if (year !in MIN_YEAR..MAX_YEAR) throw ValidationFailedException(YEAR, "out_of_range")
-        val roles = caller.principal?.wsRoles.orEmpty()
-        if (!ports.flags.enabled(FeatureFlags.DEADLINE_GENERATION, caller.firmId.toString(), roles)) throw NotFoundException()
-        val withPenalty = ports.flags.enabled(FeatureFlags.PENALTY_RISK, caller.firmId.toString(), roles)
+        requireOpen(caller, year)
+        val withPenalty = ports.flags.enabled(FeatureFlags.PENALTY_RISK, caller.firmId.toString(), rolesOf(caller))
         val deadlines = ports.source.deadlines(year, bearerToken)
         val system = Caller.systemFor(caller.firmId, caller.actorId)
         return transactions.inFirm(caller.firmId) {
             val applicability = DeadlineApplicability(deadlines)
             val subjects = ports.planning.jobSubjects(caller.firmId).map { GenerationSubject(it, system, year) }
-            subjects.map { makeFor(it, applicability, withPenalty) }.fold(Generated(0, 0)) { all, one ->
-                Generated(all.created + one.created, all.existing + one.existing, all.conditional + one.conditional)
+            val made =
+                subjects.map { makeFor(it, applicability, withPenalty) }.fold(Generated(0, 0)) { all, one ->
+                    Generated(all.created + one.created, all.existing + one.existing, all.conditional + one.conditional)
+                }
+            val without = ports.decisions.notApplicable(caller.firmId, year)
+            made.copy(conditional = made.conditional.map { it.copy(notApplicable = EntityRule(it.entityId, it.ruleKey) in without) })
+        }
+    }
+
+    /**
+     * Keeps that an open deadline does not apply to a company or person in a year, or takes that back (TX31). It changes no
+     * deadline: only the next generation says so. An entity the firm has no job for is 404.
+     */
+    fun decide(
+        caller: Caller,
+        decision: DeadlineDecision,
+    ) {
+        requireOpen(caller, decision.year)
+        val rule = EntityRule(decision.entityId, decision.ruleKey)
+        transactions.inFirm(caller.firmId) {
+            if (ports.planning.jobSubjects(caller.firmId).none { it.entityId == rule.entityId }) throw NotFoundException()
+            if (decision.notApplicable) {
+                ports.decisions.save(caller.firmId, decision.year, rule, caller.actorId, clock.instant())
+            } else {
+                ports.decisions.remove(caller.firmId, decision.year, rule)
             }
         }
     }
+
+    private fun requireOpen(
+        caller: Caller,
+        year: Int,
+    ) {
+        if (year !in MIN_YEAR..MAX_YEAR) throw ValidationFailedException(YEAR, "out_of_range")
+        if (!ports.flags.enabled(FeatureFlags.DEADLINE_GENERATION, caller.firmId.toString(), rolesOf(caller))) throw NotFoundException()
+    }
+
+    private fun rolesOf(caller: Caller) = caller.principal?.wsRoles.orEmpty()
 
     /** One company or person of a generation, with the system caller that makes its records. */
     private data class GenerationSubject(

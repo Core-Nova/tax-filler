@@ -313,9 +313,29 @@ export interface paths {
         put?: never;
         /**
          * Make the deadline instances of a year from the rule packs
-         * @description Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`, expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates, periods and fines are never computed here. Running it twice creates nothing twice. A deadline the rule pack ties to a fact this service does not have (`conditions`, TX02), an optional one and one that comes once are not created: they are in `conditional`, for a person to decide and create with `POST /v1/deadlines`. Behind the flag `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400.
+         * @description Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`, expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates, periods and fines are never computed here. Running it twice creates nothing twice. A deadline the rule pack ties to a fact this service does not have (`conditions`, TX02), an optional one and one that comes once are not created: they are in `conditional`, for a person to decide and create with `POST /v1/deadlines`. Behind the flag `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400. An entry the firm said does not apply (`PUT /v1/deadlines/decisions`) stays in the list with `notApplicable: true`.
          */
         post: operations["generateDeadlines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deadlines/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep or take back that an open deadline does not apply (TX31)
+         * @description For a deadline of `conditional` in the answer of `/v1/deadlines/generate`: `notApplicable: true` keeps for the year that the rule does not apply to the company or person, with who said so and when; `false` takes that back. No deadline is made, changed or deleted by it. Repeating it changes nothing. 404 for a company or person the firm has no job for, and while the flag `firm.deadline_generation` is off.
+         */
+        put: operations["decideDeadline"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3003,6 +3023,15 @@ export interface components {
             optional: boolean;
             once: boolean;
             periods: components["schemas"]["ConditionalDeadlinePeriod"][];
+            /** @description The firm said it does not apply to this company or person in the year (TX31) */
+            notApplicable: boolean;
+        };
+        DeadlineDecisionInput: {
+            /** Format: uuid */
+            entityId: string;
+            ruleKey: string;
+            year: number;
+            notApplicable: boolean;
         };
         ConditionalDeadlineCondition: {
             /** @description A key of the rule pack's `facts` */
@@ -4946,6 +4975,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GenerateResult"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    decideDeadline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeadlineDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Kept, or taken back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

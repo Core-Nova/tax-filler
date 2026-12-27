@@ -187,7 +187,9 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   deadlines whose `serviceKeys` name one of its jobs' services are made (`generated: true`, as the system for the
   caller), but only when nothing about it is open (TX02, `DeadlineApplicability`): a rule with `conditions` on facts of the
   entity, `optional` or `once` comes back in `conditional` (entity, rule, conditions, periods) and creates nothing, so the
-  no-activity declaration is offered and not made. The stored `due` is the statutory date; dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
+  no-activity declaration is offered and not made. `PUT /v1/deadlines/decisions` (TX31, `firm.manage`, table `deadline_not_applicable`,
+  V31) keeps for a year that such a rule does not apply to an entity, or takes it back; the entry then stays in `conditional` with
+  `notApplicable: true` and no deadline is touched. The stored `due` is the statutory date; dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
   penalty risk (AF42, flag `firm.penalty_risk`, off): generation also copies the pack's fine of the deadline onto the record
   (`penaltyMax`, `penaltyCurrency`, `penaltyRef`, `penaltyVerify`, read-only, from `TaxEngineDeadlineSource` joining `penalty` to `penalties`);
   reads add `riskScore` = `penaltyMax / (1 + days left)` (days never below 0; 0 when met or no amount; `model/PenaltyRisk`, no

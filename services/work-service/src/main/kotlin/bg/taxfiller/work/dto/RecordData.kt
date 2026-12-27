@@ -338,6 +338,15 @@ data class ConditionalDeadline(
     val optional: Boolean,
     val once: Boolean,
     val periods: List<ConditionalDeadlinePeriod>,
+    val notApplicable: Boolean,
+)
+
+/** `DeadlineDecisionInput` (TX31): whether the open deadline [ruleKey] of [entityId] does not apply in [year]. */
+data class DeadlineDecisionInput(
+    @field:NotNull val entityId: UUID? = null,
+    @field:NotBlank @field:Pattern(regexp = "^[a-z][a-z0-9_-]{0,59}$") val ruleKey: String? = null,
+    @field:NotNull @field:Min(2020) @field:Max(2100) val year: Int? = null,
+    @field:NotNull val notApplicable: Boolean? = null,
 )
 
 /** An open condition of the rule pack: a fact of its closed list, a comparison and a value. */

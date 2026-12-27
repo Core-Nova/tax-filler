@@ -806,6 +806,7 @@ member's token; the services decide and their 404 (flag off) and 409 codes come 
 - `POST /deadlines/generate` (flag `firm.deadline_generation`) passes work-service's result on. The names of the rules and
   of the facts a condition asks come from tax-engine's calendar of the year (`calendarTitles.ts`); a name the pack does not
   hold is null, and `partial` says when tax-engine did not answer. The client never gets a raw key as the only text.
+- `PUT /deadlines/decisions` (TX31) passes on that an entry does not apply this year, or takes it back.
 - `routes/firmRegistrations.ts` (flag `firm.registrations`): the kinds and the follow-up jobs. The registrations are the
   record type `registrations` (owner work-service) of the generic record routes, filter `kind`, and part of a client export.
 

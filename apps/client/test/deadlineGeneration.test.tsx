@@ -9,6 +9,7 @@ import {
   byClient,
   conditionLine,
   deadlineBody,
+  notApplicableIds,
 } from '../src/features/firm/model/conditionalDeadlines';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { copy } from '../src/i18n/copy';
@@ -22,6 +23,7 @@ vi.mock('expo-router', () => ({
 
 const CLIENT = '00000000-0000-4000-8000-0000000000c1';
 const ENTITY = '00000000-0000-4000-8000-0000000000e1';
+const DECIDE = 'PUT /api/firm/v1/deadlines/decisions';
 const RUN = 'POST /api/firm/v1/deadlines/generate?year=2026';
 const manager = me({ permissions: ['firm.read', 'job.read', 'job.write', 'firm.manage'] });
 const click = (id: string) => fireEvent.click(dom.getByTestId(id));
@@ -50,6 +52,7 @@ const entry = (over: Partial<ConditionalDeadline> = {}): ConditionalDeadline => 
     { period: '2026-Q1', due: '2026-04-30' },
     { period: '2026-Q2', due: '2026-07-31' },
   ],
+  notApplicable: false,
   ...over,
 });
 
@@ -103,8 +106,8 @@ describe('conditions in words (TX15)', () => {
     expect(line({})).toBe('Взето решение за дивидент: да');
     expect(line({ op: 'ne' })).toBe('Взето решение за дивидент: не');
     const money = { type: 'money' as const, title: { bg: 'Каса', en: 'Cash' }, value: '25564.59' };
-    expect(line({ ...money, op: 'gt' })).toBe('Каса: над 25564.59 EUR');
-    expect(line({ ...money, op: 'lte' })).toBe('Каса: до 25564.59 EUR включително');
+    expect(line({ ...money, op: 'gt' })).toMatch(/^Каса: над 25\s564,59\s€$/);
+    expect(line({ ...money, op: 'lte' })).toMatch(/^Каса: до 25\s564,59\s€ включително$/);
     const kind = { type: 'entity_kind' as const, title: { bg: 'Вид', en: 'Kind' } };
     expect(line({ ...kind, value: 'sole_trader' })).toBe('Вид е едноличен търговец');
   });
@@ -124,6 +127,16 @@ describe('what is left to decide (TX15)', () => {
     const less = byClient(generation(), new Set([ONCE]), new Set([`${Q1}|2026-Q1`]));
     expect(less[0]?.entries[0]?.periods.map((p) => p.period)).toEqual(['2026-Q2']);
     expect(byClient(generation({ conditional: [single] }), new Set([ONCE]), new Set())).toEqual([]);
+  });
+
+  it('takes what the service keeps, corrected by what was decided since', () => {
+    const kept = generation({ conditional: [entry({ notApplicable: true }), single] });
+    expect([...notApplicableIds(kept, new Map())]).toEqual([Q1]);
+    const since = new Map([
+      [Q1, false],
+      [ONCE, true],
+    ]);
+    expect([...notApplicableIds(kept, since)]).toEqual([ONCE]);
   });
 
   it('makes an ordinary deadline with the date of the rule pack', () => {
@@ -173,18 +186,39 @@ describe('the yearly deadlines on the page (TX15)', () => {
     expect(changed).toHaveBeenCalled();
   });
 
-  it('hides an entry for this visit and shows it again', async () => {
-    fakeBff({ [RUN]: generation({ conditional: [single] }) });
+  it('keeps that an entry does not apply, and takes it back', async () => {
+    const answers: Record<string, unknown> = {
+      [RUN]: generation({ conditional: [single, entry({ notApplicable: true })] }),
+      [DECIDE]: new Refusal(503, 'audit_unavailable'),
+    };
+    const calls = fakeBff(answers);
     const create = vi.fn(() => Promise.resolve(record()));
     const api = apiWith(create);
     renderFirmOverBff(<DeadlineGenerationCard year={2026} onChanged={vi.fn()} />, api, manager);
     click('cond-run');
     await dom.findByTestId(`cond-${ONCE}`);
+    expect(dom.queryByTestId(`cond-${Q1}`)).toBeNull();
     click(`cond-hide-${ONCE}`);
-    expect(dom.queryByTestId(`cond-${ONCE}`)).toBeNull();
+    expect(await dom.findByTestId('cond-decide-failed')).toBeTruthy();
+    expect(dom.getByTestId(`cond-${ONCE}`)).toBeTruthy();
+    answers[DECIDE] = {};
+    click(`cond-hide-${ONCE}`);
+    await waitFor(() => {
+      expect(dom.queryByTestId(`cond-${ONCE}`)).toBeNull();
+    });
+    const sent = calls.filter((c) => `${c.method} ${c.path}` === DECIDE);
+    expect(sent.at(-1)?.body).toEqual({
+      entityId: ENTITY,
+      ruleKey: 'first_return',
+      year: 2026,
+      notApplicable: true,
+    });
     expect(create).not.toHaveBeenCalled();
     click('cond-show-hidden');
-    expect(dom.getByTestId(`cond-${ONCE}`)).toBeTruthy();
+    click(`cond-back-${Q1}`);
+    expect(await dom.findByTestId(`cond-${Q1}`)).toBeTruthy();
+    expect(dom.queryByTestId(`cond-back-${Q1}`)).toBeNull();
+    expect(dom.getByTestId(`cond-back-${ONCE}`)).toBeTruthy();
   });
 
   it('counts a deadline somebody else added as added and keeps the ones refused', async () => {

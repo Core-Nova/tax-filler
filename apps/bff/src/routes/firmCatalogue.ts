@@ -4,6 +4,7 @@ import {
   CatalogueDetailQuery,
   CatalogueKeyParams,
   CatalogueQuery,
+  DeadlineDecisionBody,
   GenerateDeadlinesQuery,
   IdempotencyKey,
   JobDocumentRequestBody,
@@ -122,6 +123,20 @@ function registerDeadlineRoute(app: FastifyInstance, records: RecordProxy): void
       const titles = await readCalendarTitles(records.upstream, token, country, year);
       return { ...made, body: namedGeneration(made.body, titles) };
     });
+  });
+
+  app.put('/api/firm/v1/deadlines/decisions', async (req, reply) => {
+    const body = DeadlineDecisionBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    const path = '/v1/deadlines/decisions';
+    return upstreamOr502(req, reply, () =>
+      passCall(records, 'work', callerOf(req).token, {
+        method: 'PUT',
+        path,
+        body: body.data,
+        headers: {},
+      }),
+    );
   });
 }
 

@@ -15,4 +15,5 @@ data class ConditionalDeadline(
     val optional: Boolean,
     val once: Boolean,
     val periods: List<ConditionalDeadlinePeriod>,
+    val notApplicable: Boolean,
 )

@@ -230,7 +230,8 @@ amounts lives in the client: all of it is the BFF's answer.
 - **Job sheet**: `JobDocumentListCard.tsx` sends the list of the job's template once; afterwards the button stays disabled with the reason.
 - **Deadlines and fines**: `DeadlineGenerationCard.tsx`, model `conditionalDeadlines.ts`, for `firm.manage`. Conditions are put into words by
   `conditionLine`; a fact without a title is said to be unnamed, never shown as its key. Adding creates an ordinary `deadlines` record with the
-  rule pack's date. Hiding lasts for the visit: no service stores "does not apply".
+  rule pack's date. "Does not apply" is kept for the year by work-service (TX31,
+  `PUT /deadlines/decisions`) and is taken back from the closed list under the open ones.
 
 Pages behind a flag are listed in `model/pageFlags.ts`; menus and the palette take the predicate from `usePageFlags`. Tests
 `serviceCatalogue.test.tsx`, `deadlineGeneration.test.tsx` (helpers `test/firmBff.tsx`: a fake BFF under `fetch`).

@@ -187,6 +187,15 @@ test('a deadline that depends on a condition is explained and added by the perso
   await expect(entry).toContainText('Тест Услуги ООД', LOADED);
   await expect(entry).not.toContainText('cash_');
   await check(page, 'firm-conditional-deadlines');
+  // "does not apply" is kept: the next run lists it apart, and it can be taken back (TX31)
+  await page.getByTestId(`cond-hide-${id}`).click();
+  await expect(entry).toHaveCount(0, LOADED);
+  await page.getByTestId('cond-run').click();
+  await page.getByTestId('cond-show-hidden').click(LOADED);
+  await expect(entry).toHaveCount(0);
+  await check(page, 'firm-deadlines-not-applicable');
+  await page.getByTestId(`cond-back-${id}`).click();
+  await expect(entry).toBeVisible(LOADED);
   await expect(page.getByTestId(`cond-add-${id}`)).toBeDisabled();
   await page.locator(`[data-testid^="cond-period-${id}-"]`).first().click();
   await page.getByTestId(`cond-add-${id}`).click();

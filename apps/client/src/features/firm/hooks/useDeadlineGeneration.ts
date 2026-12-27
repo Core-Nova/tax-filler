@@ -9,6 +9,7 @@ import {
   byClient,
   deadlineBody,
   entryId,
+  notApplicableIds,
   optionId,
 } from '../model/conditionalDeadlines';
 import { useFirm } from './FirmProvider';
@@ -19,6 +20,11 @@ interface Choice {
   title: string;
 }
 
+interface Decision {
+  entry: ConditionalDeadline;
+  notApplicable: boolean;
+}
+
 /** The copy key of a refused run. */
 function runError(error: unknown): string {
   if (hasStatus(error, 404)) return 'firm.cond.off';
@@ -27,14 +33,14 @@ function runError(error: unknown): string {
 }
 
 /**
- * The deadlines of a year (TX15): the run makes the sure ones, a person adds or hides the others. Hiding is only for
- * this visit: the service keeps no "does not apply", so the next run lists the entry again, and the page says so.
+ * The deadlines of a year (TX15): the run makes the sure ones, a person adds the others or says
+ * that they do not apply. The service keeps the latter for the year (TX31) and it can be taken back.
  */
 export function useDeadlineGeneration(year: number, onChanged: () => void) {
   const { api: shared } = useAuth();
   const { api } = useFirm();
   const { lang } = useI18n();
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [decided, setDecided] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const run = useApiMutation({
     mutationFn: () => serviceCatalogueCalls(shared, lang).generateDeadlines(year),
@@ -55,25 +61,35 @@ export function useDeadlineGeneration(year: number, onChanged: () => void) {
     },
     onSuccess: onChanged,
   });
+  const decide = useApiMutation({
+    mutationFn: ({ entry, notApplicable }: Decision) =>
+      serviceCatalogueCalls(shared, lang).decideDeadline({
+        entityId: entry.entityId,
+        ruleKey: entry.ruleKey,
+        year,
+        notApplicable,
+      }),
+    onSuccess: (_, { entry, notApplicable }) => {
+      setDecided((current) => new Map(current).set(entryId(entry), notApplicable));
+    },
+  });
   const result = run.data;
+  const hidden = result ? notApplicableIds(result, decided) : new Set<string>();
   return {
     result,
     running: run.isPending,
     error: run.isError ? runError(run.error) : null,
     run: () => {
-      setHidden(new Set());
+      setDecided(new Map());
       setAdded(new Set());
       run.mutate();
     },
     groups: result ? byClient(result, hidden, added) : [],
-    hiddenCount: hidden.size,
+    notApplicable: result ? result.conditional.filter((e) => hidden.has(entryId(e))) : [],
     addedCount: added.size,
-    hide: (entry: ConditionalDeadline) => {
-      setHidden((current) => new Set(current).add(entryId(entry)));
-    },
-    showHidden: () => {
-      setHidden(new Set());
-    },
+    decide: decide.mutate,
+    deciding: decide.isPending,
+    decideFailed: decide.isError,
     add: add.mutate,
     adding: add.isPending,
     addFailed: add.isError,

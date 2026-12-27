@@ -410,6 +410,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/deadlines/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keeps or takes back that an open deadline does not apply (TX31)
+         * @description work-service's `PUT /v1/deadlines/decisions` for an entry of `conditional`: kept for the year, so the next generation marks the entry `notApplicable`. It makes and deletes no deadline.
+         */
+        put: operations["firmDecideDeadline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/registration-types": {
         parameters: {
             query?: never;
@@ -8692,6 +8712,8 @@ export interface components {
                  */
                 due: string;
             }[];
+            /** @description The firm said it does not apply in this year (TX31) */
+            notApplicable: boolean;
         };
         FirmRegistrationTerm: {
             rule?: string;
@@ -12922,6 +12944,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FirmDeadlineGeneration"];
                 };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmDecideDeadline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    entityId: string;
+                    ruleKey: string;
+                    year: number;
+                    notApplicable: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Kept, or taken back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];

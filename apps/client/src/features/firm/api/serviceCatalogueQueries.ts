@@ -82,4 +82,11 @@ export const serviceCatalogueCalls = (api: Requester, language: 'bg' | 'en') => 
       undefined,
       { language },
     ),
+  /** Keeps for the year that an open deadline does not apply, or takes that back. */
+  decideDeadline: (body: {
+    entityId: string;
+    ruleKey: string;
+    year: number;
+    notApplicable: boolean;
+  }) => api.request<unknown>('PUT', `${BASE}/deadlines/decisions`, body, { language }),
 });

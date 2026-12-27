@@ -9,6 +9,8 @@ import bg.taxfiller.work.event.WorkEventRecorder
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.repository.AutomationStore
+import bg.taxfiller.work.repository.DeadlineDecisionStore
+import bg.taxfiller.work.repository.JdbcDeadlineDecisionStore
 import bg.taxfiller.work.repository.PlanningReader
 import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.repository.TimesheetStore
@@ -42,6 +44,7 @@ import bg.taxfiller.work.service.TimesheetService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.web.client.RestClient
 import java.time.Clock
 
@@ -141,13 +144,18 @@ class PlanningConfig {
         )
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun deadlineGeneratorPorts(
         source: DeadlineSource,
         planning: PlanningReader,
         rules: DeadlineRules,
         flags: FeatureFlags,
         json: ObjectMapper,
-    ): DeadlineGeneratorPorts = DeadlineGeneratorPorts(source, planning, rules, flags, json)
+        decisions: DeadlineDecisionStore,
+    ): DeadlineGeneratorPorts = DeadlineGeneratorPorts(source, planning, rules, flags, json, decisions)
+
+    @Bean
+    fun deadlineDecisionStore(jdbc: JdbcClient): DeadlineDecisionStore = JdbcDeadlineDecisionStore(jdbc)
 
     @Bean
     fun deadlineGenerator(

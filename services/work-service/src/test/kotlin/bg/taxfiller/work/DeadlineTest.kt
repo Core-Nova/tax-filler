@@ -137,4 +137,39 @@ class DeadlineTest : WorkTestBase() {
         val again = post("deadlines/generate?year=2033", partner, emptyMap<String, Any>()).body!!
         again["conditional"].single()["periods"].map { it["period"].asText() } shouldBe listOf("2033-02")
     }
+
+    @Test
+    fun `an open deadline said not to apply is remembered for the entity and the year, and can be taken back (TX31)`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val entities = List(2) { someone() }
+        entities.forEach { newJob(partner, extra = mapOf("entityId" to it, "serviceKey" to "vat_monthly")) }
+        val condition = listOf(RuleCondition("eu_business_supplies", "eq", "true"))
+        listOf(2034, 2035).forEach { year ->
+            val due = LocalDate.parse("$year-02-14")
+            rulePacks.byYear[year] = listOf(RuleDeadline("vies", setOf("vat_monthly"), "$year-01", due, conditions = condition))
+        }
+        val decision = mapOf("entityId" to entities[0], "ruleKey" to "vies", "year" to 2034, "notApplicable" to true)
+        without(partner, 2034) shouldBe emptyList()
+        put("deadlines/decisions", accountant(firm), null, decision).status shouldBe 403
+        put("deadlines/decisions", partner(newFirm()), null, decision).status shouldBe 404
+        put("deadlines/decisions", partner, null, decision + ("entityId" to someone())).status shouldBe 404
+        put("deadlines/decisions", partner, null, decision - "year").status shouldBe 400
+        repeat(2) { put("deadlines/decisions", partner, null, decision).status shouldBe 204 }
+        without(partner, 2034) shouldBe listOf(entities[0])
+        without(partner, 2035) shouldBe emptyList()
+        get("deadlines?entity=${entities[0]}", partner).body!!["items"].size() shouldBe 0
+        put("deadlines/decisions", partner, null, decision + ("notApplicable" to false)).status shouldBe 204
+        without(partner, 2034) shouldBe emptyList()
+    }
+
+    /** The entities a generation of [year] marks as having no such deadline. */
+    private fun without(
+        partner: Member,
+        year: Int,
+    ): List<String> =
+        post("deadlines/generate?year=$year", partner, emptyMap<String, Any>())
+            .body!!["conditional"]
+            .filter { it["notApplicable"].asBoolean() }
+            .map { it["entityId"].asText() }
 }

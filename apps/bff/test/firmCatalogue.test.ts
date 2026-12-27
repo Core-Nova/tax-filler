@@ -22,7 +22,11 @@ interface Answer {
   templates: { status: string };
   deadlineTitles: unknown;
   items: { status: { label: string }; actions: { label: string }[] }[];
-  conditional: { title: { en: string }; conditions: { title: { en: string } | null }[] }[];
+  conditional: {
+    notApplicable: boolean;
+    title: { en: string };
+    conditions: { title: { en: string } | null }[];
+  }[];
 }
 
 const contract = new OpenApiContract('bff-firm.yaml');
@@ -36,6 +40,9 @@ const ENTITY = '7d2c4c1e-1111-4a4a-9b9b-000000000011';
 const TEMPLATE = '7d2c4c1e-1111-4a4a-9b9b-000000000012';
 const SERVICE = '7d2c4c1e-1111-4a4a-9b9b-000000000013';
 const text = (bg: string, en: string) => ({ bg, en });
+const DECISIONS = '/api/firm/v1/deadlines/decisions';
+const decide = (payload: object) =>
+  ctx.app.inject({ method: 'PUT', url: DECISIONS, headers: write, payload });
 
 const service = {
   key: 'vat_monthly',
@@ -347,6 +354,7 @@ describe('deadlines of a year with those a person decides on (TX15)', () => {
         optional: false,
         once: false,
         periods: [{ period: '2026-03', due: '2026-04-14' }],
+        notApplicable: true,
       },
     ],
   };
@@ -367,6 +375,24 @@ describe('deadlines of a year with those a person decides on (TX15)', () => {
       title: { en: 'Dividend decided' },
     });
     expect(entry?.conditions[1]).toMatchObject({ type: null, title: null });
+    expect(entry?.notApplicable).toBe(true);
+  });
+
+  it('keeps that a deadline does not apply, and refuses a body with anything missing', async () => {
+    ctx = await firmApp();
+    const body = {
+      entityId: ENTITY,
+      ruleKey: 'vat_return_monthly',
+      year: 2026,
+      notApplicable: true,
+    };
+    ctx.upstream.answers['work PUT /v1/deadlines/decisions'] = { status: 204, body: undefined };
+    const res = await decide(body);
+    expect(res.statusCode).toBe(204);
+    contract.check('put', DECISIONS, res);
+    ctx.upstream.answers['work PUT /v1/deadlines/decisions'] = { status: 404, body: off };
+    expect((await decide(body)).statusCode).toBe(404);
+    expect((await decide({ ...body, year: undefined })).statusCode).toBe(400);
   });
 
   it('gives the result without names when tax-engine is away; a refusal of work-service goes back', async () => {

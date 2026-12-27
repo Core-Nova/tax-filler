@@ -48,4 +48,13 @@ export const GenerateDeadlinesQuery = z.object({
   country: Country,
 });
 
+export const DeadlineDecisionBody = z
+  .object({
+    entityId: z.string().uuid(),
+    ruleKey: z.string().regex(/^[a-z][a-z0-9_-]{0,59}$/),
+    year: z.number().int().min(2020).max(2100),
+    notApplicable: z.boolean(),
+  })
+  .strict();
+
 export const FollowUpsBody = z.object({ keys: z.array(Key).min(1).max(50).optional() }).strict();

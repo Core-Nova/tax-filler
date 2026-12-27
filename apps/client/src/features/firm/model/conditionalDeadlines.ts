@@ -1,6 +1,7 @@
 import type { ConditionalDeadline, DeadlineGeneration } from '@taxfiller/api-types';
 import type { Language } from '../../../i18n/messages';
 import { localText } from '../../../interview/logic';
+import { formatMoney } from '../../finish';
 
 export type Condition = ConditionalDeadline['conditions'][number];
 export type Period = ConditionalDeadline['periods'][number];
@@ -29,6 +30,10 @@ function wantedAnswer(condition: Condition): boolean | null {
   return (condition.value === 'true') === (condition.op === 'eq');
 }
 
+/** The amount of a condition as the app writes amounts; without a currency of the pack, the bare number. */
+const moneyText = (amount: string, currency: string | null, lang: Language): string =>
+  currency ? formatMoney(amount, currency, lang) : amount;
+
 /** The value of an entity-kind condition as words, or '' for a kind this client does not know. */
 const kindText = (value: string, copyOf: (key: string) => string): string =>
   ENTITY_KINDS.has(value) ? copyOf(`firm.cond.kind.${value}`) : '';
@@ -54,10 +59,10 @@ export function conditionLine(
   }
   const comparison = COMPARISONS[condition.op];
   if (comparison === undefined) return unknown;
-  const money = condition.type === 'money';
-  const value = money
-    ? `${condition.value} ${currency ?? ''}`.trim()
-    : kindText(condition.value, copyOf);
+  const value =
+    condition.type === 'money'
+      ? moneyText(condition.value, currency, lang)
+      : kindText(condition.value, copyOf);
   return value === '' ? unknown : { key: `firm.cond.${comparison}`, values: { fact, value } };
 }
 
@@ -72,7 +77,16 @@ export interface ClientDeadlines {
   entries: ConditionalDeadline[];
 }
 
-/** The entries still to decide by client, without the hidden ones and the periods already added. */
+/** The entries said not to apply: what the service keeps, corrected by what was decided since the run. */
+export function notApplicableIds(
+  generation: DeadlineGeneration,
+  decided: ReadonlyMap<string, boolean>,
+): Set<string> {
+  const ids = generation.conditional.filter((e) => decided.get(entryId(e)) ?? e.notApplicable);
+  return new Set(ids.map(entryId));
+}
+
+/** The entries still to decide by client, without those that do not apply and the periods already added. */
 export function byClient(
   generation: DeadlineGeneration,
   hidden: ReadonlySet<string>,

@@ -11,12 +11,14 @@ import bg.taxfiller.work.dto.ConditionalDeadline
 import bg.taxfiller.work.dto.ConditionalDeadlineCondition
 import bg.taxfiller.work.dto.ConditionalDeadlinePeriod
 import bg.taxfiller.work.dto.DeadlineData
+import bg.taxfiller.work.dto.DeadlineDecisionInput
 import bg.taxfiller.work.dto.DeadlineListParams
 import bg.taxfiller.work.dto.GenerateResult
 import bg.taxfiller.work.dto.TransitionRequest
 import bg.taxfiller.work.mapper.PageParams
 import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.RecordFilters
+import bg.taxfiller.work.service.DeadlineDecision
 import bg.taxfiller.work.service.DeadlineGenerator
 import bg.taxfiller.work.service.DeadlineRiskView
 import bg.taxfiller.work.service.PossibleDeadline
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
@@ -127,6 +130,19 @@ class DeadlineController(
         return GenerateResult(year, result.created, result.existing, result.conditional.map(::conditionalOf))
     }
 
+    /** Keeps or takes back that an open deadline does not apply to a company or person in a year (TX31). */
+    @PutMapping("/decisions")
+    @Requires("firm.manage", resource = ResourceTypes.ACTIVE_FIRM)
+    fun decide(
+        principal: Principal,
+        @Valid @RequestBody body: DeadlineDecisionInput,
+    ): ResponseEntity<Void> {
+        // the four fields are required: a body without one is refused before this line
+        val decision = DeadlineDecision(body.entityId!!, body.ruleKey!!, body.year!!, body.notApplicable!!)
+        generator.decide(records.mapper.caller(principal), decision)
+        return ResponseEntity.noContent().build()
+    }
+
     private fun conditionalOf(d: PossibleDeadline): ConditionalDeadline =
         ConditionalDeadline(
             entityId = d.entityId,
@@ -136,6 +152,7 @@ class DeadlineController(
             optional = d.optional,
             once = d.once,
             periods = d.periods.map { ConditionalDeadlinePeriod(it.period, it.due) },
+            notApplicable = d.notApplicable,
         )
 
     private companion object {
