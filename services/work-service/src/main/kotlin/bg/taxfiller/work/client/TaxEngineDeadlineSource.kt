@@ -1,16 +1,23 @@
 package bg.taxfiller.work.client
 
 import bg.taxfiller.contracts.taxengine.Deadline
+import bg.taxfiller.contracts.taxengine.DeadlineCondition
+import bg.taxfiller.contracts.taxengine.Deadlines
 import bg.taxfiller.contracts.taxengine.GetDeadlinesApi
+import bg.taxfiller.contracts.taxengine.Obligation
 import bg.taxfiller.contracts.taxengine.Penalty
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.ServiceTokenUnavailableException
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.DeadlinesUnavailableException
+import bg.taxfiller.work.model.RuleCondition
 import bg.taxfiller.work.model.RuleDeadline
 import bg.taxfiller.work.model.RulePenalty
+import bg.taxfiller.work.model.ServiceTerms
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClientException
+import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * [DeadlineSource] over tax-engine's `GET /v1/{country}/{year}/deadlines` (the generated [GetDeadlinesApi], call map
@@ -39,8 +46,8 @@ class TaxEngineDeadlineSource(
             } catch (_: RestClientException) {
                 throw DeadlinesUnavailableException()
             }
-        val penalties = answer.penalties.map { penaltyOf(it, answer.currency) }.associateBy { it.key }
-        return answer.deadlines.mapNotNull { deadlineOf(it, penalties) }
+        val penalties = answer.penalties.associateBy { it.key }
+        return answer.deadlines.filter { it.ruleKey.isNotBlank() }.map { deadlineOf(it, answer, penalties[it.penalty.orEmpty()]) }
     }
 
     private fun serviceToken(): String {
@@ -52,16 +59,55 @@ class TaxEngineDeadlineSource(
         }
     }
 
+    /**
+     * The fine for missing [due]: of the amounts apart by date (TX02) the highest one in force the day after it that the
+     * entity itself pays; none in force is no amount, never the one of another year. An older pack has one range.
+     */
     private fun penaltyOf(
         penalty: Penalty,
         currency: String,
-    ): RulePenalty = RulePenalty(penalty.key, penalty.legalRef, penalty.max?.toBigDecimalOrNull(), currency, penalty.verify)
+        due: LocalDate,
+    ): RulePenalty {
+        val amounts = penalty.amounts.orEmpty()
+        val breach = due.plusDays(1)
+        val row =
+            amounts
+                .filter { it.who == null && (it.validFrom ?: breach) <= breach && (it.validTo ?: breach) >= breach }
+                .maxByOrNull { it.max?.toBigDecimalOrNull() ?: BigDecimal.ZERO }
+        val max = if (amounts.isEmpty()) penalty.max else row?.max
+        return RulePenalty(penalty.key, penalty.legalRef, max?.toBigDecimalOrNull(), currency, row?.verify ?: penalty.verify)
+    }
 
     private fun deadlineOf(
         deadline: Deadline,
-        penalties: Map<String, RulePenalty>,
-    ): RuleDeadline? =
-        deadline.ruleKey.takeIf { it.isNotBlank() }?.let {
-            RuleDeadline(it, deadline.serviceKeys.toSet(), deadline.period, deadline.due, penalties[deadline.penalty.orEmpty()])
+        answer: Deadlines,
+        penalty: Penalty?,
+    ): RuleDeadline =
+        RuleDeadline(
+            ruleKey = deadline.ruleKey,
+            serviceKeys = deadline.serviceKeys.toSet(),
+            period = deadline.period,
+            due = deadline.due,
+            penalty = penalty?.let { penaltyOf(it, answer.currency, deadline.due) },
+            conditions = deadline.conditions.orEmpty().map(::conditionOf),
+            optional = deadline.optional == true,
+            once = deadline.once == true,
+            services = if (deadline.conditions == null) emptyMap() else termsOf(deadline.ruleKey, answer.obligations),
+        )
+
+    /** By service what narrows [ruleKey]; asked only of a pack that sends `conditions` (TX02). */
+    private fun termsOf(
+        ruleKey: String,
+        obligations: List<Obligation>,
+    ): Map<String, ServiceTerms> =
+        obligations.filter { ruleKey in it.deadlines }.associate { o ->
+            val extra =
+                o.conditions
+                    .orEmpty()
+                    .filter { it.deadline == ruleKey }
+                    .flatMap { it.conditions }
+            o.serviceKey to ServiceTerms(o.entityKinds.toSet(), extra.map(::conditionOf))
         }
+
+    private fun conditionOf(c: DeadlineCondition): RuleCondition = RuleCondition(c.fact, c.op, c.value)
 }

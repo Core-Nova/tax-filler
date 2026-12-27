@@ -2,12 +2,14 @@ package bg.taxfiller.work.service
 
 import bg.taxfiller.records.DuplicateRecordException
 import bg.taxfiller.web.NotFoundException
+import bg.taxfiller.work.entity.JobSubject
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.DeadlineSource
 import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.PenaltyRisk
 import bg.taxfiller.work.model.RecordTables
+import bg.taxfiller.work.model.RuleCondition
 import bg.taxfiller.work.model.RuleDeadline
 import bg.taxfiller.work.model.RulePenalty
 import bg.taxfiller.work.model.ValidationFailedException
@@ -16,6 +18,7 @@ import bg.taxfiller.work.repository.PlanningReader
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
+import java.time.LocalDate
 import java.util.UUID
 
 /**
@@ -84,17 +87,36 @@ data class DeadlineGeneratorPorts(
     val json: ObjectMapper,
 )
 
-/** How many deadlines a generation made and found. */
+/** How many deadlines a generation made and found, and those it did not make because the pack asks what is not known here. */
 data class Generated(
     val created: Int,
     val existing: Int,
+    val conditional: List<PossibleDeadline> = emptyList(),
+)
+
+/** A deadline an entity may have (TX02): somebody decides on its open [conditions], or whether to use an [optional] one. */
+data class PossibleDeadline(
+    val entityId: UUID,
+    val clientId: UUID,
+    val ruleKey: String,
+    val conditions: List<RuleCondition>,
+    val optional: Boolean,
+    val once: Boolean,
+    val periods: List<PossiblePeriod>,
+)
+
+/** One period of a [PossibleDeadline] with the rule pack's date. */
+data class PossiblePeriod(
+    val period: String?,
+    val due: LocalDate,
 )
 
 /**
  * `/deadlines/generate?year=`: the deadlines of the tax-engine rule pack of [year] (its `deadlines` section, AX11),
  * one per company or person the firm has jobs for whose service the deadline names. Behind `firm.deadline_generation`
  * (off: 404) until that section exists; dates, periods and fines are the rule pack's (`[verify]` there), never made
- * here. Running it twice creates nothing twice. The records are made by the system for the caller (their history
+ * here. Running it twice creates nothing twice. A deadline the pack ties to a fact this service does not have, an optional
+ * one and one that comes once are not made but answered in `conditional` ([DeadlineApplicability]). The records are made by the system for the caller (their history
  * names the caller) and carry `generated: true`.
  */
 class DeadlineGenerator(
@@ -116,32 +138,59 @@ class DeadlineGenerator(
         val deadlines = ports.source.deadlines(year, bearerToken)
         val system = Caller.systemFor(caller.firmId, caller.actorId)
         return transactions.inFirm(caller.firmId) {
-            var created = 0
-            var existing = 0
-            ports.planning.jobSubjects(caller.firmId).forEach { subject ->
-                deadlines.filter { it.serviceKeys.any(subject.serviceKeys::contains) }.forEach { deadline ->
-                    val data = dataOf(subject.entityId, subject.clientId, year, deadline)
-                    if (ports.rules.taken(system, null, data)) {
-                        existing++
-                    } else {
-                        commands.createIn(DeadlineKind, system, data, serverData(deadline, withPenalty))
-                        created++
-                    }
-                }
+            val applicability = DeadlineApplicability(deadlines)
+            val subjects = ports.planning.jobSubjects(caller.firmId).map { GenerationSubject(it, system, year) }
+            subjects.map { makeFor(it, applicability, withPenalty) }.fold(Generated(0, 0)) { all, one ->
+                Generated(all.created + one.created, all.existing + one.existing, all.conditional + one.conditional)
             }
-            Generated(created, existing)
         }
     }
 
+    /** One company or person of a generation, with the system caller that makes its records. */
+    private data class GenerationSubject(
+        val subject: JobSubject,
+        val system: Caller,
+        val year: Int,
+    )
+
+    private fun makeFor(
+        run: GenerationSubject,
+        applicability: DeadlineApplicability,
+        withPenalty: Boolean,
+    ): Generated {
+        val decided = applicability.of(run.subject.serviceKeys)
+        val (existing, missing) = decided.applies.partition { ports.rules.taken(run.system, null, dataOf(run.subject, run.year, it)) }
+        missing.forEach { commands.createIn(DeadlineKind, run.system, dataOf(run.subject, run.year, it), serverData(it, withPenalty)) }
+        val open = decided.possible.filterNot { ports.rules.taken(run.system, null, dataOf(run.subject, run.year, it.deadline)) }
+        return Generated(missing.size, existing.size, possibleOf(run.subject, open))
+    }
+
+    /** The open deadlines of [subject], one entry per rule with its periods. */
+    private fun possibleOf(
+        subject: JobSubject,
+        open: List<OpenDeadline>,
+    ): List<PossibleDeadline> =
+        open.groupBy { it.deadline.ruleKey }.map { (ruleKey, rows) ->
+            val first = rows.first()
+            PossibleDeadline(
+                entityId = subject.entityId,
+                clientId = subject.clientId,
+                ruleKey = ruleKey,
+                conditions = first.conditions,
+                optional = first.deadline.optional,
+                once = first.deadline.once,
+                periods = rows.map { PossiblePeriod(it.deadline.period, it.deadline.due) },
+            )
+        }
+
     private fun dataOf(
-        entityId: UUID,
-        clientId: UUID,
+        subject: JobSubject,
         year: Int,
         deadline: RuleDeadline,
     ): ObjectNode =
         ports.json.createObjectNode().apply {
-            put(ENTITY_ID, entityId.toString())
-            put(RecordRules.CLIENT_ID, clientId.toString())
+            put(ENTITY_ID, subject.entityId.toString())
+            put(RecordRules.CLIENT_ID, subject.clientId.toString())
             put(RULE_KEY, deadline.ruleKey)
             put(YEAR, year)
             deadline.period?.let { put(PERIOD, it) }

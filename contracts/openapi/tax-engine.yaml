@@ -55,6 +55,8 @@ tags:
     description: The anonymous quick estimate (public)
   - name: deadlines
     description: Filing deadlines, obligations and fines of a tax year for the firm product (AX11)
+  - name: obligations
+    description: What a person files, pays and registers, from a short profile (TX03)
   - name: payment
     description: How the tax of a year's return is paid, from the rule pack (AF60)
   - name: registry
@@ -204,9 +206,15 @@ paths:
         (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
         a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
         `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
-        false; the pack holds no holiday calendar), so the real deadline is never earlier but may be later.
-        `verify: true` marks a date rule or fine that was not checked against the primary source; in the 2026 pack
-        every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
+        false). `effectiveDue` (TX02) is the working day the term really ends on, by the pack's `holidays.yaml`; the same
+        as `due` for a rule with `moves` false, null for a pack without a calendar (`holidays` null).
+        A deadline with `conditions` exists only when all of them hold (`facts` is the closed list of what they ask); an
+        `obligations` entry may add conditions of its own to one of its deadlines. `optional` is a possibility (a discount,
+        a correction), not a duty; `once` comes once, not every year. A reader that cannot answer a condition shows the
+        deadline as possible and never creates it silently. `events` are the terms that start from a date somebody enters
+        (`GET .../deadlines/events/{ruleKey}` counts them).
+        `verify: true` marks a date rule or fine that was not checked against the primary source. A fine amount that is not
+        known is null, never invented. 404 `tax_year_not_supported` for a
         year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
       x-permission: none
       x-permission-reason: 'rule pack data (questions, document fields); no user data'
@@ -223,6 +231,101 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{country}/{year}/deadlines/events/{ruleKey}:
+    get:
+      tags: [deadlines]
+      operationId: getEventTerm
+      summary: The last day of a term that starts from an event (TX02)
+      description: |
+        Counts one entry of the pack's `events` from the date of the event: `due` is the statutory last day (the day of the
+        event is not counted), `effectiveDue` the working day it ends on. A term counted back from the event
+        (`term.before`) and one that `moves` false never move. The date is used for the count and kept nowhere.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters:
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Year' }
+        - { name: ruleKey, in: path, required: true, description: A `ruleKey` of `events`, schema: { type: string, pattern: '^[a-z][a-z0-9_]*$' } }
+        - { name: date, in: query, required: true, description: 'The date of the event, within five years of the tax year', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The last day of the term
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventTerm' }
+        '400':
+          description: "`validation_failed`: no date, not a date, or too far from the tax year"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404':
+          description: "`jurisdiction_not_supported`, `tax_year_not_supported`, `deadlines_not_defined` or `event_rule_unknown`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /v1/{country}/{year}/obligation-questions:
+    get:
+      tags: [obligations]
+      operationId: getObligationQuestions
+      summary: The questions of a person's short profile (TX03)
+      description: |
+        The `questions` of the pack's `obligations.yaml`, in the order to ask, in plain words in every language of the pack.
+        Ask a question when one of `askWhen` holds (empty: always); `amounts` are the numbers to show beside it, because
+        the texts hold none. An `optional` question left out means "no"; any other one left out means "not known", and
+        `POST .../obligations` answers `undecided` for what depends on it. A client needs no question of its own.
+        404 `obligations_not_defined` for a pack without the file. Behind flag `portal.obligations` for the token's `sub`:
+        404 `not_found` while it is off.
+      x-permission: none
+      x-permission-reason: 'rule pack data (questions, document fields); no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      responses:
+        '200':
+          description: The questions of the year
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObligationQuestions' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/ObligationsNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
+  /v1/{country}/{year}/obligations:
+    post:
+      tags: [obligations]
+      operationId: getPersonObligations
+      summary: What a person files, pays and registers, and when (TX03)
+      description: |
+        Applies the pack's `obligations.yaml` to the answers of the short profile. Every obligation says what to do, why it
+        applies (`reasons`, with the questions that gave them), its dates (`due` statutory, `effectiveDue` the working day it
+        ends on), the documents, the fine for missing the next date and what the product does for it today. An answer that is
+        missing never counts as "no": what depends on it is in `undecided`. `annualReturn` never says that no return is
+        needed: `not_found` means no reason was found in these answers.
+        Stateless: answers are not stored, logged or repeated in an error. Amounts and fines are the pack's; one that is not
+        known is left out or null, never invented. `verify: true` marks what was not checked against the primary source.
+        Engineering reference, not legal advice. Behind flag `portal.obligations` for the token's `sub`: 404 `not_found`
+        while it is off.
+      x-permission: none
+      x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
+      parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonObligationsRequest' }
+            example: { asOf: '2027-01-10', answers: { resident: 'yes', work: [employed], employer_settled: all, relief_missed: 'no' } }
+      responses:
+        '200':
+          description: The obligations, the next date first, those without a date last
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonObligations' }
+        '400':
+          description: "`malformed_request`, or `validation_failed`: `asOf` is missing, not a date or over five years from the tax year; `errors` names a question whose answer does not fit (`not_an_option`, `not_a_date`), or `answers` with `unknown_question`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/ObligationsNotFound' }
+        '409': { $ref: '#/components/responses/NotOpen' }
   /v1/{country}/{year}/payment:
     get:
       tags: [payment]
@@ -1005,6 +1108,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    ObligationsNotFound:
+      description: "`jurisdiction_not_supported`, `tax_year_not_supported`, `obligations_not_defined` (a pack without the file), or `not_found` while the flag `portal.obligations` is off"
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     JurisdictionNotFound:
       description: "`jurisdiction_not_supported` (a country without packs) or `tax_year_not_supported` (no pack for the year)"
       content:
@@ -1237,7 +1345,7 @@ components:
         status: { type: integer }
         code:
           type: string
-          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error.
+          description: Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error.
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -1576,6 +1684,11 @@ components:
         verify:
           type: array
           items: { type: string }
+    OptionalLocalText:
+      description: A text of the pack, or null when there is none
+      oneOf:
+        - { $ref: '#/components/schemas/LocalText' }
+        - { type: 'null' }
     LocalText:
       type: object
       description: |
@@ -1912,9 +2025,71 @@ components:
           items: { type: string, enum: [company, sole_trader, person, association] }
         period: { type: string, description: '`2026-03` (month), `2026-Q1` (quarter) or `2026` (year)', examples: ['2026-03'] }
         due: { type: string, format: date, description: 'Statutory date, not moved off weekends or holidays' }
+        effectiveDue: { type: [string, 'null'], format: date, description: 'TX02: the working day the term ends on; null when the pack has no holiday calendar' }
+        moves: { type: boolean, description: 'false: the date never moves off a weekend or holiday (the one stop shop)' }
+        once: { type: boolean, description: 'true: the duty comes once, not every year' }
+        optional: { type: boolean, description: 'true: a possibility (a discount, a correction), not a duty' }
+        conditions:
+          type: array
+          description: All must hold for the entity to have this deadline; empty when it always has it
+          items: { $ref: '#/components/schemas/DeadlineCondition' }
         legalRef: { type: string, description: The article that sets the date }
         penalty: { type: [string, 'null'], description: Key of the fine in `penalties` }
         verify: { type: boolean, description: 'true: not checked against the primary source' }
+    DeadlineCondition:
+      type: object
+      description: One comparison with a fact of `facts` (TX02)
+      required: [fact, op, value]
+      properties:
+        fact: { type: string, description: A `key` of `facts` }
+        op: { type: string, enum: [eq, ne, lt, lte, gt, gte] }
+        value: { type: string, description: '`true` or `false`, a decimal amount in the pack currency, or an entity kind' }
+    DeadlineFact:
+      type: object
+      description: What a condition may ask about an entity (TX02); a closed list
+      required: [key, type, title, perPeriod]
+      properties:
+        key: { type: string }
+        type: { type: string, enum: [boolean, money, entity_kind] }
+        title: { $ref: '#/components/schemas/LocalText' }
+        perPeriod: { type: boolean, description: 'true: the answer belongs to one month or quarter, not to the year' }
+    EventTermRule:
+      type: object
+      description: 'How a term is counted: one of `days`, `workingDays`, `months`, `dueInMonths` with `dueDay`, or `given`'
+      required: [given, before]
+      properties:
+        days: { type: [integer, 'null'], description: Calendar days after the event }
+        workingDays: { type: [integer, 'null'] }
+        months: { type: [integer, 'null'] }
+        dueInMonths: { type: [integer, 'null'], description: Whole months after the month of the event }
+        dueDay: { type: [string, 'null'], description: 'Day of that month, or `last`' }
+        given: { type: boolean, description: 'true: the entered date is itself the last day (printed in a letter)' }
+        before: { type: boolean, description: 'true: counted back from the event' }
+    DeadlineEvent:
+      type: object
+      description: A term that starts from an event whose date somebody enters (TX02)
+      required: [ruleKey, title, event, serviceKeys, term, moves, legalRef, penalty, verify]
+      properties:
+        ruleKey: { type: string }
+        title: { $ref: '#/components/schemas/LocalText' }
+        event: { $ref: '#/components/schemas/LocalText', description: Which date to enter }
+        serviceKeys: { type: array, items: { type: string } }
+        term: { $ref: '#/components/schemas/EventTermRule' }
+        moves: { type: boolean }
+        legalRef: { type: string }
+        penalty: { type: [string, 'null'] }
+        verify: { type: boolean }
+    EventTerm:
+      type: object
+      required: [ruleKey, eventDate, due, effectiveDue, legalRef, penalty, verify]
+      properties:
+        ruleKey: { type: string }
+        eventDate: { type: string, format: date }
+        due: { type: string, format: date, description: Statutory last day }
+        effectiveDue: { type: [string, 'null'], format: date, description: The working day the term ends on; null without a holiday calendar }
+        legalRef: { type: string }
+        penalty: { type: [string, 'null'], description: Key of the fine in `penalties` }
+        verify: { type: boolean }
     Obligation:
       type: object
       required: [serviceKey, entityKinds, deadlines]
@@ -1927,12 +2102,232 @@ components:
           type: array
           description: Rule keys
           items: { type: string }
+        events:
+          type: array
+          description: 'TX02: rule keys of `events` this service brings'
+          items: { type: string }
+        conditions:
+          type: array
+          description: 'TX02: extra conditions of a deadline when it comes from this service'
+          items:
+            type: object
+            required: [deadline, conditions]
+            properties:
+              deadline: { type: string }
+              conditions: { type: array, items: { $ref: '#/components/schemas/DeadlineCondition' } }
     OptionalMoney:
       type: [string, 'null']
       pattern: '^-?[0-9]+\.[0-9]{2}$'
       description: A decimal amount with 2 places as a string, or null when it is not known
+    ObligationAmountHint:
+      type: object
+      description: 'TX03: a number to show beside a question or an obligation'
+      required: [key, title, value, unit, verify]
+      properties:
+        key: { type: string }
+        title: { $ref: '#/components/schemas/LocalText' }
+        value: { type: string, description: 'Decimal string: money with 2 decimals, a percentage as it is', examples: ['51130.00', '19.8'] }
+        unit: { type: string, description: 'The currency code, or `percent`', examples: [EUR, percent] }
+        legalRef: { type: [string, 'null'] }
+        verify: { type: boolean }
+    ObligationQuestion:
+      type: object
+      description: 'TX03: one question of the short profile'
+      required: [key, type, text, options, askWhen, optional, amounts]
+      properties:
+        key: { type: string, description: The key of the answer }
+        type:
+          type: string
+          enum: [yes_no, choice, multi_choice, date]
+          description: '`yes_no`: `yes` or `no`; `choice`: one option; `multi_choice`: a list of options, empty = none of them; `date`: an ISO date'
+        text: { $ref: '#/components/schemas/LocalText' }
+        help: { $ref: '#/components/schemas/OptionalLocalText' }
+        options:
+          type: array
+          description: Empty for `yes_no` and `date`
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: { type: string }
+              label: { $ref: '#/components/schemas/LocalText' }
+        askWhen:
+          type: array
+          description: Ask when one of these earlier questions was answered with one of `any`; empty = always
+          items:
+            type: object
+            required: [question, any]
+            properties:
+              question: { type: string }
+              any: { type: array, items: { type: string } }
+        optional: { type: boolean, description: 'Left out means "no" (a date that has not come), not "not known"' }
+        amounts: { type: array, items: { $ref: '#/components/schemas/ObligationAmountHint' } }
+    ObligationQuestions:
+      type: object
+      required: [taxYear, packVersion, currency, languages, questions]
+      properties:
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        currency: { type: string }
+        languages: { type: array, items: { type: string } }
+        questions: { type: array, items: { $ref: '#/components/schemas/ObligationQuestion' } }
+    PersonObligationsRequest:
+      type: object
+      required: [asOf, answers]
+      properties:
+        asOf: { type: string, format: date, description: 'The day the answer is for; decides which dates have passed and which amounts are in force' }
+        answers:
+          type: object
+          description: 'By question key: `yes` or `no`, an option, a list of options or an ISO date. Leave out what is not answered.'
+          additionalProperties: true
+    ObligationDate:
+      type: object
+      required: [ruleKey, title, due, effectiveDue, passed, optional]
+      properties:
+        ruleKey: { type: string, description: 'The `ruleKey` in `deadlines.yaml`' }
+        title: { $ref: '#/components/schemas/LocalText' }
+        period: { type: [string, 'null'], description: '`2026`, `2026-Q1` or `2026-01`; null for a term from an event' }
+        due: { type: string, format: date, description: The statutory date }
+        effectiveDue: { type: string, format: date, description: The working day it ends on }
+        passed: { type: boolean, description: '`effectiveDue` is before `asOf`' }
+        optional: { type: boolean, description: 'A discount or another possibility, not a duty' }
+    PersonObligationPenalty:
+      type: object
+      description: 'TX03: the fine for missing the next date, by the amounts in force on the day after it for this kind of person; null = not known'
+      required: [key, legalRef, verify]
+      properties:
+        key: { type: string }
+        legalRef: { type: string }
+        min: { $ref: '#/components/schemas/OptionalMoney' }
+        max: { $ref: '#/components/schemas/OptionalMoney' }
+        repeatMin: { $ref: '#/components/schemas/OptionalMoney' }
+        repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
+        interest: { type: [string, 'null'], description: 'As in `Penalty`' }
+        note: { $ref: '#/components/schemas/OptionalLocalText' }
+        verify: { type: boolean }
+    PersonObligation:
+      type: object
+      description: 'TX03: one thing a person files, pays or registers'
+      required: [key, code, title, actions, authority, recurrence, optional, reasons, dates, legalRef, documents, amounts, support, verify]
+      properties:
+        key: { type: string }
+        code: { type: string, description: 'The code of the skill filing-obligations-by-person, section 2', examples: [A1, L10] }
+        title: { $ref: '#/components/schemas/LocalText' }
+        actions: { type: array, items: { type: string, enum: [file, pay, register] } }
+        authority: { type: string, enum: [nra, bnb, nsi, municipality, registry_agency, farm_register, employer] }
+        recurrence: { type: string, enum: [once, month, quarter, year] }
+        optional: { type: boolean, description: 'A choice, not a duty' }
+        reasons:
+          type: array
+          description: Why it applies
+          items:
+            type: object
+            required: [text, questions]
+            properties:
+              text: { $ref: '#/components/schemas/LocalText' }
+              questions: { type: array, description: The questions whose answers gave the reason, items: { type: string } }
+        next:
+          description: 'The first duty that has not passed, else the first possibility; null: none is left or known'
+          oneOf:
+            - { $ref: '#/components/schemas/ObligationDate' }
+            - { type: 'null' }
+        dates: { type: array, items: { $ref: '#/components/schemas/ObligationDate' } }
+        needsDate: { type: [string, 'null'], description: 'The date question to answer before the dates are known' }
+        legalRef: { type: string }
+        note: { $ref: '#/components/schemas/OptionalLocalText' }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [docType, title, known]
+            properties:
+              docType: { type: string }
+              title: { $ref: '#/components/schemas/LocalText' }
+              known: { type: boolean, description: 'The product has this document type (`documents.yaml`)' }
+        amounts: { type: array, items: { $ref: '#/components/schemas/ObligationAmountHint' } }
+        penalty:
+          oneOf:
+            - { $ref: '#/components/schemas/PersonObligationPenalty' }
+            - { type: 'null' }
+        support:
+          type: object
+          required: [level]
+          properties:
+            level: { type: string, enum: ['yes', partly, 'no'], description: What the product does for it today }
+            note: { $ref: '#/components/schemas/OptionalLocalText' }
+        verify: { type: boolean, description: 'Something in it, a date included, was not checked against the primary source' }
+    PersonObligations:
+      type: object
+      required: [taxYear, packVersion, currency, asOf, annualReturn, obligations, undecided, hints]
+      properties:
+        taxYear: { type: integer }
+        packVersion: { type: string }
+        currency: { type: string }
+        asOf: { type: string, format: date }
+        annualReturn:
+          type: object
+          required: [status, text]
+          properties:
+            status: { type: string, enum: [required, undecided, not_found], description: 'Never "not needed"' }
+            text: { $ref: '#/components/schemas/LocalText' }
+        obligations: { type: array, items: { $ref: '#/components/schemas/PersonObligation' } }
+        undecided:
+          type: array
+          description: What the answers do not settle yet
+          items:
+            type: object
+            required: [key, title, missing]
+            properties:
+              key: { type: string }
+              title: { $ref: '#/components/schemas/LocalText' }
+              missing: { type: array, description: The questions to answer, items: { type: string } }
+        hints:
+          type: array
+          items:
+            type: object
+            required: [key, text]
+            properties:
+              key: { type: string }
+              text: { $ref: '#/components/schemas/LocalText' }
+    PenaltyAmount:
+      type: object
+      description: 'TX02: the range of a fine for a breach between two dates, for some entity kinds and one payer'
+      required: [verify]
+      properties:
+        validFrom: { type: [string, 'null'], format: date, description: 'First day of a breach it applies to; null: open' }
+        validTo: { type: [string, 'null'], format: date, description: 'Last day; null: open' }
+        entityKinds:
+          type: [array, 'null']
+          description: 'null: every kind'
+          items: { type: string, enum: [company, sole_trader, person, association] }
+        who:
+          description: 'Who pays it when it is not the entity (the manager); null: the entity'
+          oneOf:
+            - { $ref: '#/components/schemas/LocalText' }
+            - { type: 'null' }
+        min: { $ref: '#/components/schemas/OptionalMoney' }
+        max: { $ref: '#/components/schemas/OptionalMoney' }
+        repeatMin: { $ref: '#/components/schemas/OptionalMoney' }
+        repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
+        convertedFrom:
+          description: The amounts in the currency of the act, before conversion
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [currency]
+              properties:
+                currency: { type: string }
+                min: { $ref: '#/components/schemas/OptionalMoney' }
+                max: { $ref: '#/components/schemas/OptionalMoney' }
+                repeatMin: { $ref: '#/components/schemas/OptionalMoney' }
+                repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
+        verify: { type: boolean }
     Penalty:
       type: object
+      description: |
+        `min`, `max` and `repeatMax` are one range on the last day of the tax year (or the first one known after it), for
+        a reader that knows neither the payer nor the day. The fine for a late yearly return falls in the next year: read
+        `amounts` for it.
       required: [key, legalRef, min, max, repeatMax, convertedFrom, verify]
       properties:
         key: { type: string }
@@ -1952,6 +2347,15 @@ components:
                 max: { $ref: '#/components/schemas/OptionalMoney' }
                 repeatMax: { $ref: '#/components/schemas/OptionalMoney' }
         interest: { type: [string, 'null'], description: 'The basis of late-payment interest (AF42), for example the ДОПК article; null when none' }
+        note:
+          description: 'TX02: what the numbers do not say (a share of sales, per person); null when nothing'
+          oneOf:
+            - { $ref: '#/components/schemas/LocalText' }
+            - { type: 'null' }
+        amounts:
+          type: array
+          description: 'TX02: the ranges apart by day of the breach and payer; empty when only one range or none is known'
+          items: { $ref: '#/components/schemas/PenaltyAmount' }
         verify: { type: boolean }
     Payment:
       type: object
@@ -1996,7 +2400,7 @@ components:
         packChecksum: { type: string, description: SHA-256 of the pack files (H02) }
         nonWorkingDaysApplied:
           type: boolean
-          description: Always false today; dates are not moved off weekends or public holidays
+          description: 'Always false: `due` is never moved off weekends or public holidays; the moved date is `effectiveDue`'
         deadlines:
           type: array
           items: { $ref: '#/components/schemas/Deadline' }
@@ -2010,6 +2414,26 @@ components:
           type: array
           description: 'PV20: how long a filed yearly return may be corrected; empty when the pack says nothing'
           items: { $ref: '#/components/schemas/CorrectionWindow' }
+        events:
+          type: array
+          description: 'TX02: terms that start from an event; empty for a pack without them'
+          items: { $ref: '#/components/schemas/DeadlineEvent' }
+        facts:
+          type: array
+          description: 'TX02: the closed list of facts the conditions ask'
+          items: { $ref: '#/components/schemas/DeadlineFact' }
+        holidays:
+          description: 'TX02: the working-day calendar of `effectiveDue`; null for a pack without one'
+          oneOf:
+            - { $ref: '#/components/schemas/HolidayCalendar' }
+            - { type: 'null' }
+    HolidayCalendar:
+      type: object
+      required: [legalRef, shiftRef, verify]
+      properties:
+        legalRef: { type: string, description: The article that names the holidays }
+        shiftRef: { type: string, description: The article that moves a term to the next working day }
+        verify: { type: boolean }
     CorrectionWindow:
       type: object
       description: |

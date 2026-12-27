@@ -1,24 +1,19 @@
 package bg.taxfiller.engine.service
 
-import bg.taxfiller.engine.dto.ConvertedAmounts
-import bg.taxfiller.engine.dto.CorrectionItem
-import bg.taxfiller.engine.dto.DeadlineItem
 import bg.taxfiller.engine.dto.DeadlinesResponse
-import bg.taxfiller.engine.dto.ObligationItem
-import bg.taxfiller.engine.dto.PenaltyItem
-import bg.taxfiller.engine.rules.CorrectionWindow
+import bg.taxfiller.engine.dto.EventTermResponse
+import bg.taxfiller.engine.mapper.DeadlineMapper
 import bg.taxfiller.engine.rules.DeadlineCalendar
-import bg.taxfiller.engine.rules.DeadlineOccurrence
-import bg.taxfiller.engine.rules.DeadlinePack
-import bg.taxfiller.engine.rules.PenaltyRange
 import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.jurisdiction.JurisdictionKey
+import bg.taxfiller.web.NotFoundException
 import org.springframework.stereotype.Service
 
 /**
  * The deadlines of a tax year (AX11) as work-service turns them into records: every rule of the year's
  * `deadlines.yaml` expanded into one deadline per period, with the service keys and entity kinds of the obligations
- * that bring it. Dates are the statutory ones, not moved off weekends or holidays. Stores and reads no user data.
+ * that bring it. `due` is the statutory date, `effectiveDue` the working day it ends on (TX02). Also the last day of one
+ * event term. Stores and reads no user data.
  */
 @Service
 class DeadlineService(
@@ -26,56 +21,44 @@ class DeadlineService(
 ) {
     fun deadlines(key: JurisdictionKey): DeadlinesResponse {
         val pack = packs.deadlines(key)
+        val mapper = DeadlineMapper(pack, packs.holidays(key))
         return DeadlinesResponse(
             taxYear = pack.taxYear,
             currency = pack.currency,
             packVersion = packs.pack(key).version,
             packChecksum = packs.checksum(key),
             nonWorkingDaysApplied = false,
-            deadlines = DeadlineCalendar.occurrences(pack).map { itemOf(pack, it) },
-            obligations = pack.obligations.map { ObligationItem(it.serviceKey, it.entityKinds, it.deadlines) },
-            penalties = pack.penalties.map(::penaltyOf),
-            corrections = DeadlineCalendar.correctionWindows(pack).map(::correctionOf),
+            deadlines = DeadlineCalendar.occurrences(pack).map(mapper::deadline),
+            obligations = pack.obligations.map(mapper::obligation),
+            penalties = pack.penalties.map(mapper::penalty),
+            corrections = DeadlineCalendar.correctionWindows(pack).map(mapper::correction),
+            events = pack.events.map(mapper::event),
+            facts = pack.facts.map(mapper::fact),
+            holidays = mapper.holidayCalendar(),
         )
     }
 
-    private fun itemOf(
-        pack: DeadlinePack,
-        occurrence: DeadlineOccurrence,
-    ): DeadlineItem {
-        val rule = occurrence.rule
-        return DeadlineItem(
+    /**
+     * The last day of the term [ruleKey] for an event on [eventDate] (ISO text). 404 `event_rule_unknown` for a key the
+     * pack does not have, 400 `validation_failed` for a missing or impossible date or one far from the pack's year.
+     */
+    fun eventTerm(
+        key: JurisdictionKey,
+        ruleKey: String,
+        eventDate: String?,
+    ): EventTermResponse {
+        val rule = packs.deadlines(key).event(ruleKey) ?: throw NotFoundException("event_rule_unknown")
+        val date = IsoDates.parse(eventDate, key.taxYear)
+        val holidays = packs.holidays(key)
+        val end = DeadlineCalendar.termEnd(rule, date, holidays)
+        return EventTermResponse(
             ruleKey = rule.key,
-            title = rule.title,
-            serviceKeys = pack.serviceKeysOf(rule.key),
-            entityKinds = pack.entityKindsOf(rule.key),
-            period = occurrence.period,
-            due = occurrence.due,
+            eventDate = date,
+            due = end.statutory,
+            effectiveDue = end.effective.takeIf { holidays != null },
             legalRef = rule.legalRef,
             penalty = rule.penalty,
             verify = rule.verify,
         )
     }
-
-    private fun correctionOf(w: CorrectionWindow): CorrectionItem =
-        CorrectionItem(
-            returnRule = w.correction.returnRule,
-            period = w.period,
-            filingDeadline = w.filingDeadline,
-            correctionLimit = w.correctionLimit,
-            legalRef = w.correction.legalRef,
-            verify = w.correction.verify,
-        )
-
-    private fun penaltyOf(p: PenaltyRange): PenaltyItem =
-        PenaltyItem(
-            key = p.key,
-            legalRef = p.legalRef,
-            min = p.min,
-            max = p.max,
-            repeatMax = p.repeatMax,
-            convertedFrom = p.convertedFrom?.let { ConvertedAmounts(it.currency, it.min, it.max, it.repeatMax) },
-            interest = p.interest,
-            verify = p.verify,
-        )
 }

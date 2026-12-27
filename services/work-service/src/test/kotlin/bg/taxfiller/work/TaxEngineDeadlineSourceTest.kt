@@ -3,8 +3,10 @@ package bg.taxfiller.work
 import bg.taxfiller.contracts.taxengine.TaxEngineRestClient
 import bg.taxfiller.work.client.TaxEngineDeadlineSource
 import bg.taxfiller.work.model.DeadlinesUnavailableException
+import bg.taxfiller.work.model.RuleCondition
 import bg.taxfiller.work.model.RuleDeadline
 import bg.taxfiller.work.model.RulePenalty
+import bg.taxfiller.work.model.ServiceTerms
 import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -64,6 +66,23 @@ class TaxEngineDeadlineSourceTest {
     }
 
     @Test
+    fun `reads conditions, services and the fine in force the day after the deadline (TX02)`() {
+        body = CONDITIONAL_ANSWER
+        val (vies, late) = source().deadlines(2026, "tok")
+        vies.conditions shouldContainExactly listOf(RuleCondition("eu_business_supplies", "eq", "true"))
+        vies.optional shouldBe true
+        vies.once shouldBe false
+        vies.services shouldBe
+            mapOf("vies_monthly" to ServiceTerms(setOf("company"), listOf(RuleCondition("individuals_paid", "eq", "true"))))
+        // due 14 February 2026: the range of 2026; due 14 January 2027: the highest one of 2027 the entity pays
+        vies.penalty!!.max shouldBe java.math.BigDecimal("5112.92")
+        vies.penalty!!.verify shouldBe true
+        late.penalty!!.max shouldBe java.math.BigDecimal("10000.00")
+        late.penalty!!.verify shouldBe false
+        late.once shouldBe true
+    }
+
+    @Test
     fun `no section is no deadlines and a failing engine is unavailable`() {
         status = 404
         body = """{"code":"deadlines_not_defined"}"""
@@ -82,6 +101,25 @@ class TaxEngineDeadlineSourceTest {
     }
 
     private companion object {
+        /** The same answer from a pack with TX02: conditions, conditions of a service and amounts apart by date and payer. */
+        const val CONDITIONAL_ANSWER = """
+            {"taxYear":2026,"currency":"EUR","packVersion":"2026.2.0","packChecksum":"abc","nonWorkingDaysApplied":false,
+             "deadlines":[
+               {"ruleKey":"vies","title":{"bg":"V","en":"V"},"serviceKeys":["vies_monthly"],"entityKinds":["company"],
+                "period":"2026-01","due":"2026-02-14","effectiveDue":"2026-02-16","moves":true,"once":false,"optional":true,
+                "conditions":[{"fact":"eu_business_supplies","op":"eq","value":"true"}],"legalRef":"a","penalty":"late","verify":true},
+               {"ruleKey":"other","title":{"bg":"O","en":"O"},"serviceKeys":["vies_monthly"],"entityKinds":["company"],
+                "period":"2026-12","due":"2027-01-14","effectiveDue":"2027-01-14","moves":true,"once":true,"optional":false,
+                "conditions":[],"legalRef":"a","penalty":"late","verify":true}],
+             "obligations":[{"serviceKey":"vies_monthly","entityKinds":["company"],"deadlines":["vies"],"events":[],
+               "conditions":[{"deadline":"vies","conditions":[{"fact":"individuals_paid","op":"eq","value":"true"}]}]}],
+             "penalties":[{"key":"late","legalRef":"b","min":null,"max":"1.00","repeatMax":null,"convertedFrom":null,"verify":true,
+               "amounts":[{"validTo":"2026-12-31","max":"5112.92","verify":true},
+                          {"validFrom":"2027-01-01","entityKinds":["company"],"max":"10000.00","verify":false},
+                          {"validFrom":"2027-01-01","entityKinds":["person"],"max":"5000.00","verify":true},
+                          {"validFrom":"2027-01-01","who":{"bg":"у","en":"m"},"max":"90000.00","verify":true}]}]}
+        """
+
         /** An excerpt of tax-engine's answer for 2026, shape as in contracts/openapi/tax-engine.yaml `Deadlines`. */
         const val ENGINE_ANSWER = """
             {"taxYear":2026,"currency":"EUR","packVersion":"2026.0.13","packChecksum":"abc","nonWorkingDaysApplied":false,

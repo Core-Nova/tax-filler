@@ -293,7 +293,7 @@ export interface paths {
         put?: never;
         /**
          * Make the deadline instances of a year from the rule packs
-         * @description Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`, expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates, periods and fines are never computed here. Running it twice creates nothing twice. Behind the flag `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400.
+         * @description Reads the `deadlines` section of the year's tax-engine rule pack (`GET /v1/{year}/deadlines`, expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates, periods and fines are never computed here. Running it twice creates nothing twice. A deadline the rule pack ties to a fact this service does not have (`conditions`, TX02), an optional one and one that comes once are not created: they are in `conditional`, for a person to decide and create with `POST /v1/deadlines`. Behind the flag `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400.
          */
         post: operations["generateDeadlines"];
         delete?: never;
@@ -2687,6 +2687,35 @@ export interface components {
             year: number;
             created: number;
             existing: number;
+            /** @description TX02: deadlines a company or person may have, not created; empty for a rule pack without conditions */
+            conditional?: components["schemas"]["ConditionalDeadline"][];
+        };
+        /** @description A deadline not created because the rule pack asks a fact this service does not have, or because it is optional or comes once. Titles of rules and facts are in tax-engine's `GET /v1/{country}/{year}/deadlines`. */
+        ConditionalDeadline: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            ruleKey: string;
+            /** @description The open conditions, all of which must hold; empty when it is only optional or once */
+            conditions: components["schemas"]["ConditionalDeadlineCondition"][];
+            optional: boolean;
+            once: boolean;
+            periods: components["schemas"]["ConditionalDeadlinePeriod"][];
+        };
+        ConditionalDeadlineCondition: {
+            /** @description A key of the rule pack's `facts` */
+            fact: string;
+            op: string;
+            value: string;
+        };
+        ConditionalDeadlinePeriod: {
+            period?: string | null;
+            /**
+             * Format: date
+             * @description The rule pack's statutory date
+             */
+            due: string;
         };
         /** @description Client and job: a `jobId` must be a job of the same client group (400 `not_job_client`). An edit keeps an item by sending its `id`; an item without a known `id` is new. The items of a complete or cancelled request no longer change (400 `closed` on `items`). */
         RequestData: {

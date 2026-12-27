@@ -97,6 +97,9 @@ export const NO_PERMISSION = {
   'tax-engine POST /v1/{}/{}/validate': STATELESS,
   'tax-engine POST /v1/{}/{}/missing': STATELESS,
   'tax-engine GET /v1/{}/{}/deadlines': RULE_PACK,
+  'tax-engine GET /v1/{}/{}/deadlines/events/{}': RULE_PACK,
+  'tax-engine GET /v1/{}/{}/obligation-questions': RULE_PACK,
+  'tax-engine POST /v1/{}/{}/obligations': STATELESS,
   'tax-engine GET /v1/{}/{}/payment': RULE_PACK,
   // AF58: also a person's route (@DecidedInService document.read, decided and recorded in RequiredDocumentsService)
   'filing-service GET /v1/cases/{}/documents/required':

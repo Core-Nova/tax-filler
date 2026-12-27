@@ -51,36 +51,36 @@ Checked on 27 December 2026 in the consolidated acts on lex.bg; every other obli
 ## What the engine knows (firm product, AX11)
 
 tax-engine's `rulepacks/BG/2026/deadlines.yaml` (served as `GET /v1/BG/2026/deadlines`, read by work-service to make deadline
-records for a firm's clients) holds the obligations below. **Every row is still `verify: true`** in the pack: the
-first group is stated in these skills, the second is only the article we believe applies and was not checked at all.
+records for a firm's clients) holds the obligations below and, since pack 2026.2.0 (TX02), every periodic row and event term of
+corporate-tax-and-accounts, registrations-and-local-taxes, service-catalogue, payroll-and-insurance and vat-and-ledgers.
+A row is `verify: false` only where these skills say the act itself was read. The first rows:
 
 | Rule key                            | Period, statutory date                                                    | Article                                                                                                                                        | Source                                      |
 | ----------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `annual_personal_return`            | year, 30 April of Y+1                                                     | ЗДДФЛ чл. 50, чл. 53, ал. 1                                                                                                                    | this skill                                  |
-| `declaration_6_self_insured_annual` | year, 30 April of Y+1                                                     | КСО чл. 6, ал. 9; Наредба Н-13 чл. 4, ал. 3, т. 2 (read; the pack still says ал. 8). For ЕТ and чл. 29а farmers it follows their term, 30 June | this skill, bg-social-security-self-insured |
+| `declaration_6_self_insured_annual` | year, 30 April of Y+1                                                     | КСО чл. 6, ал. 9; Наредба Н-13 чл. 4, ал. 3, т. 2 (read). For ЕТ and чл. 29а farmers it is `declaration_6_self_insured_annual_trader`, 30 June | this skill, bg-social-security-self-insured |
 | `advance_tax_quarterly`             | Q1 to Q3, last day of the month after the quarter (no Q4)                 | ЗДДФЛ чл. 55, 56, 67, ал. 1 and 2 (read)                                                                                                       | this skill                                  |
 | `declaration_1_monthly`             | month, 25th of the next month                                             | КСО чл. 5, ал. 4; Наредба Н-13 чл. 4, ал. 1, т. 1 and 2 (read); once a year is possible for the self-insured (чл. 6)                           | bg-social-security-self-insured             |
-| `annual_return_sole_trader`         | year, 30 June of Y+1                                                      | ЗДДФЛ чл. 53, ал. 1; payment чл. 67, ал. 5 (read; the pack still says чл. 53, ал. 2)                                                           | this skill (window ending 30 June)          |
+| `annual_return_sole_trader`         | year, 30 June of Y+1                                                      | ЗДДФЛ чл. 53, ал. 1; payment чл. 67, ал. 5 (read)                                                                                              | this skill (window ending 30 June)          |
 | `vat_return_monthly`                | month, 14th of the next month                                             | ЗДДС чл. 125, ал. 5                                                                                                                            | not in the skills                           |
 | `declaration_6_monthly`             | month, 25th of the next month                                             | КСО чл. 7; Наредба Н-13 чл. 4, ал. 3, т. 1 and 5 (read; Н-8 repealed, ДВ бр. 1/2020)                                                           | not in the skills                           |
 | `annual_corporate_return`           | year, 30 June of Y+1                                                      | ЗКПО чл. 92, ал. 1                                                                                                                             | not in the skills                           |
 | `financial_statements_publication`  | year, 30 September of Y+1 (pack 2026.0.22, 2025.1.3; was wrongly 30 June) | Закон за счетоводството чл. 38, ал. 1                                                                                                          | not in the skills                           |
-| `no_activity_declaration`           | year, 30 June of Y+1                                                      | Закон за счетоводството чл. 38, ал. 9, т. 2                                                                                                    | not in the skills                           |
+| `no_activity_declaration`           | once, 30 June of Y+1; never a sole trader                                 | Закон за счетоводството чл. 38, ал. 9, т. 2                                                                                                    | not in the skills                           |
 
 Penalty risk (AF42): ЗДДС чл. 179, ал. 1 is 500 to 10 000 лв (€255.65 to €5 112.92, `verify`, from a 2015 text on trudipravo.bg, not the act in
 force; from 1 January 2027 it is €500 to €10 000 for traders and €250 to €5 000 for other individuals, ДВ 110/2026, read on lex.bg);
 the work service ranks upcoming deadlines by this upper bound, closeness and status. Interest on late tax payment (ДОПК чл. 175) is named in the pack, its rate is not.
 
-Fines: only the late annual return (ЗДДФЛ чл. 80, the BGN amounts above converted at 1.95583 to €255.65 and €511.29
-on repeat) has amounts; **they are out of date for a return that is late in 2027** (€500 and €1 000, see above). The VAT (ЗДДС чл. 179), insurance declarations (КСО чл. 355), corporate return
-(ЗКПО чл. 261) and publication (Закон за счетоводството чл. 74) fines are listed with their article and no amount.
+Fines (TX02): the pack keeps each range with the days it is in force (`amounts`), so a return late in 2026 and one late in 2027
+give different sums. A fine these skills name without an amount has none in the pack.
 Corrections (PV20): the pack's `corrections` section says the annual return may be replaced by a new full return
 until 30 April of Y+1 and corrected once until 30 September of Y+1 (ЗДДФЛ чл. 53, ал. 2), after which only ДОПК
 чл. 103-104 applies (bg-form-2001-and-appendices, "Corrective returns"). Confirmed in the act (lex.bg, 27 December 2026).
 The product only informs ("check the deadline with the NRA") and never refuses a correction.
 
-The engine gives the statutory date and does **not** move it off a weekend or holiday (no official holiday calendar
-in the pack yet): a reminder built on it is early, never late.
+The engine gives the statutory date (`due`) and beside it the working day the term ends on (`effectiveDue`), from the pack's
+`holidays.yaml`. Reminders and stored deadline records still use the statutory date: early, never late.
 
 ## Rules for product and notifications
 

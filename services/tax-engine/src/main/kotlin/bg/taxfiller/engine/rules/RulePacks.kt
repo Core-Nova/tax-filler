@@ -29,6 +29,8 @@ class RulePacks {
     private val checksums = ConcurrentHashMap<JurisdictionKey, String>()
     private val deadlinePacks = ConcurrentHashMap<JurisdictionKey, DeadlinePack>()
     private val carryOverMaps = ConcurrentHashMap<JurisdictionKey, CarryOverMap>()
+    private val holidayCalendars = ConcurrentHashMap<JurisdictionKey, HolidayCalendar>()
+    private val obligationPacks = ConcurrentHashMap<JurisdictionKey, ObligationPack>()
     private val paymentPacks = ConcurrentHashMap<JurisdictionKey, PaymentPack>()
 
     /** The countries that have at least one pack on the classpath, read once. */
@@ -111,8 +113,20 @@ class RulePacks {
         return deadlinePacks.computeIfAbsent(key) {
             DeadlinePack.load(it).also { d ->
                 require(d.currency == pack(it).currency) { "deadlines.yaml of $it says currency ${d.currency}" }
+                require(HolidayCalendar.exists(it) || d.events.none { e -> e.term.workingDays != null }) {
+                    "deadlines.yaml of $it counts working days without a ${HolidayCalendar.FILE}"
+                }
             }
         }
+    }
+
+    /**
+     * The working-day calendar of a pack (`holidays.yaml`, TX02), or null: then dates have no effective date and a term in
+     * working days cannot be counted.
+     */
+    fun holidays(key: JurisdictionKey): HolidayCalendar? {
+        if (!HolidayCalendar.exists(key)) return null
+        return holidayCalendars.computeIfAbsent(key, HolidayCalendar::load)
     }
 
     /**
@@ -125,6 +139,21 @@ class RulePacks {
         return paymentPacks.computeIfAbsent(key) {
             require(DeadlinePack.exists(it)) { "payment.yaml of $it needs the pack's deadlines.yaml" }
             PaymentPack.load(it).also { p -> p.validate(deadlines(it), it.taxYear) }
+        }
+    }
+
+    /**
+     * What a person files and pays (`obligations.yaml`, TX03), checked against the pack's `deadlines.yaml` and
+     * `documents.yaml`. A year without a pack is 404 `tax_year_not_supported`; a pack without the file is 404
+     * `obligations_not_defined`.
+     */
+    fun obligations(key: JurisdictionKey): ObligationPack {
+        pack(key)
+        if (!ObligationPack.exists(key)) throw NotFoundException("obligations_not_defined")
+        return obligationPacks.computeIfAbsent(key) {
+            require(DeadlinePack.exists(it)) { "${ObligationPack.FILE} of $it needs the pack's deadlines.yaml" }
+            val docTypes = documents(it).documents.map { d -> d.docType }.toSet()
+            ObligationPack.load(it).also { o -> ObligationChecks(o, deadlines(it), docTypes).run() }
         }
     }
 
@@ -169,19 +198,14 @@ class RulePacks {
         interview(key)
         PackLanguages.require("documents.yaml of $key", languages, documents(key).texts())
         if (DeadlinePack.exists(key)) {
-            PackLanguages.require(
-                "deadlines.yaml of $key",
-                languages,
-                deadlines(key).deadlines.map {
-                    "deadlines.${it.key}.title" to
-                        it.title
-                },
-            )
+            PackLanguages.require("deadlines.yaml of $key", languages, deadlines(key).texts())
         }
+        holidays(key)
         val messages = RulePacks::class.java.getResourceAsStream(key.file(PackUi.FILE))?.use { it.readBytes() }
         PackLanguages.require("${PackUi.FILE} of $key", languages, PackLanguages.messageTexts(messages))
         if (CarryOverMap.exists(key)) carryOver(key)
         if (PaymentPack.exists(key)) PackLanguages.require("${PaymentPack.FILE} of $key", languages, payment(key).texts())
+        if (ObligationPack.exists(key)) PackLanguages.require("${ObligationPack.FILE} of $key", languages, obligations(key).texts())
         PackVersions.validate(PackVersions.loadHistory(key) + pack(key))
         log.info("rule pack {} version {} checksum {}", key, pack(key).version, checksum(key))
     }

@@ -36,7 +36,8 @@ class DeadlineBoundaryUnitTest {
     @Test
     fun `zero and twenty-four months after the period are accepted, twenty-five is not`() {
         val vat = "{ monthsAfterPeriod: 1, day: 14 }"
-        due(base.replace(vat, "{ monthsAfterPeriod: 0, day: 14 }"), "vat", "2031-01") shouldBe LocalDate.parse("2031-01-14")
+        due(base.replace(vat, "{ monthsAfterPeriod: 0, day: 14 }\n    duringPeriod: true"), "vat", "2031-01") shouldBe
+            LocalDate.parse("2031-01-14")
         due(base.replace(vat, "{ monthsAfterPeriod: 24, day: 14 }"), "vat", "2031-01") shouldBe LocalDate.parse("2033-01-14")
         reason(base.replace(vat, "{ monthsAfterPeriod: 25, day: 14 }")) shouldContain "monthsAfterPeriod must be 0 to 24"
         reason(base.replace(vat, "{ monthsAfterPeriod: -1, day: 14 }")) shouldContain "monthsAfterPeriod must be 0 to 24"

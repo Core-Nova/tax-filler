@@ -224,6 +224,7 @@ test('the real BG/2026 pack survives a merge: every value but the changed ones i
     'form.yaml',
     'documents.yaml',
     'deadlines.yaml',
+    'obligations.yaml',
   ]) {
     const same = parse(mergeYamlText(name, read(name), 'zzz_marker: 1\n', 'BG/2026'));
     delete same.zzz_marker;

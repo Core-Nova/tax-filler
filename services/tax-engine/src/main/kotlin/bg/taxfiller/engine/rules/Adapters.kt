@@ -9,6 +9,7 @@ import bg.taxfiller.web.NotFoundException
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import java.time.LocalDate
 
 /** The calculator of a jurisdiction together with the pack it computes with. */
 data class PackCalculator(
@@ -47,6 +48,7 @@ class Adapters(
             val served = calculator(key)
             served.calculator.estimate(served.pack, EstimateRequest())
             if (PaymentPack.exists(key)) checkPaymentParameters(key, served)
+            if (ObligationPack.exists(key)) checkObligationParameters(key, served)
             val module = registry.module(key)
             log.info("rule pack {} served by adapter {}@{}", key, module.adapterId, module.version)
         }
@@ -62,6 +64,16 @@ class Adapters(
             requireNotNull(served.calculator.parameter(served.pack, name, null)?.value) {
                 "payment.yaml of $key: discount parameter $name has no value in parameters.yaml"
             }
+        }
+    }
+
+    /** TX03: the parameters the obligations show are in the pack's `parameters.yaml`. */
+    private fun checkObligationParameters(
+        key: JurisdictionKey,
+        served: PackCalculator,
+    ) = packs.obligations(key).amounts.mapNotNull { it.parameter }.forEach { name ->
+        requireNotNull(served.calculator.parameter(served.pack, name, LocalDate.of(key.taxYear, 1, 1))?.value) {
+            "${ObligationPack.FILE} of $key: parameter $name has no value in parameters.yaml"
         }
     }
 

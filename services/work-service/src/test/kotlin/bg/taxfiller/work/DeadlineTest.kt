@@ -1,5 +1,6 @@
 package bg.taxfiller.work
 
+import bg.taxfiller.work.model.RuleCondition
 import bg.taxfiller.work.model.RuleDeadline
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -98,5 +99,34 @@ class DeadlineTest : WorkTestBase() {
         get("deadlines/${made[0]["id"].asText()}/history", partner).body!!["items"][0]["actorId"].asText() shouldBe partner.sub
         post("deadlines/generate?year=2032", partner, emptyMap<String, Any>()).body!!["created"].asInt() shouldBe 0
         post("deadlines/generate?year=1999", partner, emptyMap<String, Any>()).status shouldBe 400
+    }
+
+    @Test
+    fun `a deadline the pack ties to an unknown fact is answered, not created, until somebody creates it (TX02)`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val entity = someone()
+        newJob(partner, extra = mapOf("entityId" to entity, "serviceKey" to "vat_monthly"))
+        val condition = RuleCondition("eu_business_supplies", "eq", "true")
+        rulePacks.byYear[2033] =
+            listOf(
+                RuleDeadline("example-vat", setOf("vat_monthly"), "2033-01", LocalDate.parse("2033-02-14")),
+                RuleDeadline("vies", setOf("vat_monthly"), "2033-01", LocalDate.parse("2033-02-14"), conditions = listOf(condition)),
+                RuleDeadline("vies", setOf("vat_monthly"), "2033-02", LocalDate.parse("2033-03-14"), conditions = listOf(condition)),
+            )
+        val body = post("deadlines/generate?year=2033", partner, emptyMap<String, Any>()).body!!
+        body["created"].asInt() shouldBe 1
+        val open = body["conditional"].single()
+        open["entityId"].asText() shouldBe entity
+        open["ruleKey"].asText() shouldBe "vies"
+        open["conditions"][0]["fact"].asText() shouldBe "eu_business_supplies"
+        open["periods"].map { it["due"].asText() } shouldBe listOf("2033-02-14", "2033-03-14")
+        get("deadlines?entity=$entity", partner).body!!["items"].size() shouldBe 1
+        val january =
+            mapOf("entityId" to entity, "clientId" to open["clientId"].asText(), "ruleKey" to "vies", "year" to 2033) +
+                mapOf("period" to "2033-01", "title" to "vies 2033-01", "due" to "2033-02-14")
+        create("deadlines", partner, january).status shouldBe 201
+        val again = post("deadlines/generate?year=2033", partner, emptyMap<String, Any>()).body!!
+        again["conditional"].single()["periods"].map { it["period"].asText() } shouldBe listOf("2033-02")
     }
 }

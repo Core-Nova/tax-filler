@@ -9,7 +9,7 @@ description: Contract and rules for the stateless tax engine — per-year rule p
 tests). Computations store nothing. Rule packs are versioned artifacts bundled in the image; the pack registry (CY07,
 PostgreSQL database `engine`, bundles in S3) says which versions are served (section "Pack registry").
 
-**Property tests (TP07):** `DeadlinePropertyTest` (kotest-property, fixed seed): a due date is after its period end and offsets repeat every year.
+**Property tests (TP07):** `DeadlinePropertyTest` (kotest-property, fixed seed): a due date is after its period end unless the rule says `duringPeriod`, offsets repeat every year, and an effective date is a working day on or after the statutory one.
 
 **Builds alone:** `.\gradlew.bat :services:tax-engine:check`; it depends on `libs/*` and, at run time only, on the country adapters `jurisdictions/*` (CY04); never on another service, and CI runs it only when it or a lib it uses changes (also on `contracts/` changes, for its contract test).
 
@@ -34,23 +34,24 @@ Pure function: same input and rule-pack version → same output, forever.
 
 ```
 controller/   HTTP only: InterviewController, DocumentsController, ComputationController, EstimateController,
-              PackController (header), PackUiController, PackDetailsController, DeadlineController, PaymentController, CarryOverController,
+              PackController (header), PackUiController, PackDetailsController, DeadlineController, ObligationController, PaymentController, CarryOverController,
               JurisdictionController, PackAdminController, LegacyYearController (deprecated /v1/{year} alias),
               PackServingGate (interceptor). Each resolves the path with RulePacks.key and calls one service method.
 service/      InterviewService, DocumentService, PackHeaderService (header and ui), ComputationService,
-              EstimateService, DeadlineService, PaymentService, CarryOverService, PackDetailsService, JurisdictionService,
+              EstimateService, DeadlineService, ObligationService (ProfileAnswerReader), PaymentService, CarryOverService, PackDetailsService, JurisdictionService,
               PackPublishService
 repository/   pack registry (PackRegistryRepository, JdbcPackRegistryRepository)
 dto/          request and response shapes of contracts/openapi/tax-engine.yaml
 model/        domain types (computation input, registry, EngineAccess reasons)
-mapper/       NeutralMapper, RegistryMapper
+mapper/       NeutralMapper, RegistryMapper, DeadlineMapper, ObligationMapper, AmountHints
 client/       BundleStore (S3)
 event/        registry start-up and audit outbox
 config/       wiring (jurisdiction registry, flags, JSON, registry, outbox, authz)
 rules/        domain module, used by services: RulePacks (loading, caches, start-up validation), PackPaths,
               PackHeaders, PackChecksum, PackVersions, PackLanguages, PackUi, PackBundles, ClasspathPack, Adapters
               (the calculator of a jurisdiction), the interview engine (Questions: RulePack and Conditions;
-              Interview; Documents), LocalTextJson, DeadlinePack, DeadlineCalendar, CarryOverMap, PaymentPack, PlainText
+              Interview; Documents), LocalTextJson, DeadlinePack (DeadlineModel, DeadlineChecks), DeadlineCalendar, HolidayCalendar,
+              ObligationPack (ObligationModel, ObligationChecks, ObligationEvaluator, ObligationDates), CarryOverMap, PaymentPack, PlainText
 ```
 
 `ArchitectureTest` enforces the layer rules (libs/testing), that the root package holds only the application class and
@@ -85,7 +86,11 @@ rulepacks/BG/2026/     # rulepacks/<country>/<year>/ (CY02): ISO 3166-1 alpha-2 
   CHANGELOG.md         # one entry per released version and per change of a golden result (PV17)
   form.yaml            # form 2001 (parts I-V as on the official form) and appendices as rows: code, label, `from` path into the computation, `formRow`, `round` (H21)
   deadlines.yaml       # optional (AX11): filing deadlines of a firm's clients (`deadlines`), which catalogue services of which
-                       # entity kinds bring them (`obligations`), fine ranges (`penalties`); every rule `verify` in 2026
+                       # entity kinds bring them (`obligations`), fine ranges (`penalties`); TX02: conditions on `facts`,
+                       # terms from an event (`events`), fines by date (`amounts`); `verify: false` = the act was read
+  holidays.yaml        # TX02: days off (fixed, from Orthodox Easter, declared) and the rule for a holiday on a weekend
+  obligations.yaml     # optional (TX03): what one person files, pays and registers: the short profile, the obligations with
+                       # their reasons, dates, documents and support, hints, amounts; format in the head of the file
   templates/           # CY13: document-service's scanner templates, <doc_type>/<layout>.yaml, each with `validYears`
                        # (years, or `any`);
                        # tax-engine does not read them, but they are pack files (checksum, release); format in
@@ -223,28 +228,45 @@ currency there (CY06). `POST /v1/estimate` takes an optional `country` (default 
 - `GET /v1/{taxYear}/questions` (the whole pack, with `packChecksum`), `POST /v1/{taxYear}/documents/required`,
   `GET /v1/{taxYear}/documents/fields/{docType}`. There is no form-model endpoint: the form is served as `formRows` of
   `compute`; `form.yaml` is read and checked at start by the adapter (jurisdictions/bg `FormModel`).
-- Penalties (AF42): every deadline names a `penalties` entry (a pack test checks it for 2025 and 2026; `interest` is the optional
-  late-payment interest basis, ДОПК чл. 175, no rate). Only ЗДДФЛ чл. 80 and ЗДДС чл. 179 have amounts (secondary sources, `verify`); the
-  others are empty, never invented. Packs 2026.0.23 and 2025.1.4.
+- Penalties (AF42): a deadline names a `penalties` entry when a fine is known ( `interest` is the optional
+  late-payment interest basis, ДОПК чл. 175, no rate). Amounts and their dates are the skills' (TX02); one that is not known is empty, never invented. Packs 2026.0.23 and 2025.1.4.
 - `GET /v1/{taxYear}/deadlines` (AX11, `@NoPermission` rule pack data; read by work-service's deadline generation with
   the caller's token; the country route `GET /v1/{country}/{year}/deadlines` is also `@ServiceCall(scope = deadlines:read,
-  people = true)`, P06: filing-service's reminder job reads it with its own machine token, `aud` tax-engine) -> `{ taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations,
+people = true)`, P06: filing-service's reminder job reads it with its own machine token, `aud` tax-engine) -> `{ taxYear, currency, packVersion, packChecksum, nonWorkingDaysApplied, deadlines, obligations,
 penalties }`. `deadlines` are the rules of `deadlines.yaml` expanded by `rules/DeadlineCalendar` into one per period
   of the tax year (`2026-03`, `2026-Q1`, `2026`), each `{ ruleKey, title, serviceKeys, entityKinds, period, due,
-legalRef, penalty, verify }`; `serviceKeys` and `entityKinds` come from the `obligations` that name the rule. A rule's
-  `due` is `{ monthsAfterPeriod, day }` (a day or `last` of the month that many months after the period's last month):
-  the statutory date, **not** moved off weekends or public holidays (the skill wants the official holiday calendar,
-  which the pack does not hold), so the real deadline is never earlier but may be later; `nonWorkingDaysApplied` is
-  false. `rules/DeadlinePack` checks the file at start: known period, quarters only for quarterly rules, day 1 to 31 or
-  `last`, every date of the year exists, known penalty and deadline keys, catalogue-shaped service keys (each once),
-  entity kinds of practice-service, every rule in an obligation, fines non-negative with 2 places, min <= max <=
-  repeatMax, a fine without an amount or a converted one stays `verify`. Fine amounts that the skills do not give are
-  null, never invented. A pack without the file answers 404 `deadlines_not_defined` (work-service: no deadlines).
+legalRef, penalty, verify }`; `serviceKeys` and `entityKinds` come from the `obligations` that name the rule.
+  **Dates (TX02).** A rule's `due` is `{ monthsAfterPeriod, day }` (a day or `last` of the month that many months after the
+  period's last month; `from: year_end` counts from the end of the year), or fixed `dates`; `quarters` and `months` narrow
+  the periods; `duringPeriod: true` is needed for a date inside its own period. `due` stays the statutory date
+  (`nonWorkingDaysApplied` is false); `effectiveDue` is the working day it ends on (ДОПК чл. 22, ал. 7, `HolidayCalendar`
+  from `holidays.yaml`), equal to `due` for a rule with `moves: false` (OSS). `once`, `optional` and `conditions` (facts of
+  the entity from the closed list `facts`: `is`, `in`, `above`, `upTo`) tell a reader what it cannot assume: work-service
+  answers such a rule as conditional and creates no record. `events` are terms from an event the firm enters;
+  `GET .../deadlines/events/{ruleKey}?date=` counts one (calendar days, working days or months; `before` counts back;
+  400 `validation_failed` for a date that is missing, unreadable or over five years away).
+  **Fines.** `penalties[].amounts` holds ranges by day of the breach, entity kind and payer; the top-level `min`, `max`,
+  `repeatMax` are the entity's on 31 December of the tax year, else the first later one. Not given by the skills = null.
+  `rules/DeadlineChecks` checks the file at start: periods, dates, keys, facts, entity kinds, every rule in an
+  obligation, fines non-negative with 2 places and in order. A pack without the file answers 404 `deadlines_not_defined`
+  (work-service: no deadlines). Dates of tax year 2027 need a BG/2027 pack.
   **Corrections (PV20)**: the response also has `corrections`, one per `corrections` entry of `deadlines.yaml`:
   `{ returnRule, period, filingDeadline, correctionLimit, legalRef, verify }` (`DeadlineCalendar.correctionWindows`).
   2026: `annual_personal_return`, corrected once until 30 September of Y+1 (ЗДДФЛ чл. 53, ал. 2; after it ДОПК
   чл. 103-104), `verify: true` `[verify deadline]`. `DeadlinePack` checks: a known yearly deadline, a legal reference,
   a limit after the deadline. Read by filing-service for the correction phase (informational, never refuses).
+- **A person's obligations (TX03)**, flag `portal.obligations` (off: 404 `not_found`), country paths only, `@NoPermission`.
+  `GET /v1/{country}/{year}/obligation-questions` -> the short profile in plain words: `{ key, type (yes_no, choice,
+multi_choice, date), text, help, options, askWhen, optional, amounts }`. `POST /v1/{country}/{year}/obligations` body
+  `{ asOf, answers }` -> `{ annualReturn { status: required | undecided | not_found, text }, obligations, undecided, hints }`;
+  each obligation has what to do, `reasons`, `dates` and `next` (statutory and effective), `needsDate`, documents, amounts,
+  the fine for missing the next date (`PenaltyRange.amountOn`: the day after it, for a sole trader or a person) and
+  `support`. All rules are in `obligations.yaml`; `ObligationEvaluator` applies them in three values, so an answer that is
+  missing makes an obligation `undecided` and never absent. **No answer says that no return is needed**: `not_found` says
+  no reason was found. Answers are not stored, logged or repeated in an error (400 `validation_failed` names the question).
+  A pack without the file is 404 `obligations_not_defined`. Tests: `ObligationProfilesTest` (every profile of section 1 of
+  the skill `filing-obligations-by-person`, table `src/test/resources/obligations/BG/2026/profiles.yaml`),
+  `ObligationDatesTest`, `ObligationEvaluatorTest`, `ObligationApiTest`. Not read by the BFF or the client yet.
 - `POST /v1/estimate` - anonymous quick estimate (H23): **the only call without a token** (listed in
   `taxfiller.security.public-paths` in `application.yml`; the BFF rate-limits it). Body `{ taxYear, employmentTaxable?,
 employmentTaxWithheld?, freelanceGross?, rentGross?, rentTaxPaid?, children?, otherReliefs? }`, answer

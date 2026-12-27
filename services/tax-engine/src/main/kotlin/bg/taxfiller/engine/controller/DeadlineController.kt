@@ -1,6 +1,7 @@
 package bg.taxfiller.engine.controller
 
 import bg.taxfiller.engine.dto.DeadlinesResponse
+import bg.taxfiller.engine.dto.EventTermResponse
 import bg.taxfiller.engine.model.EngineAccess
 import bg.taxfiller.engine.rules.RulePacks
 import bg.taxfiller.engine.service.DeadlineService
@@ -10,6 +11,7 @@ import bg.taxfiller.security.authz.NoPermission
 import bg.taxfiller.security.authz.ServiceCall
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
@@ -30,4 +32,15 @@ class DeadlineController(
         @PathVariable year: Int,
         @Suppress("UNUSED_PARAMETER") principal: Principal,
     ): DeadlinesResponse = service.deadlines(packs.key(country, year))
+
+    /** The last day of one event term (TX02) for an event on [date]; [ruleKey] is an entry of the pack's `events`. */
+    @GetMapping("/{country}/{year}/deadlines/events/{ruleKey}")
+    @NoPermission(EngineAccess.RULE_PACK)
+    fun eventTerm(
+        @PathVariable country: String,
+        @PathVariable year: Int,
+        @PathVariable ruleKey: String,
+        @RequestParam(required = false) date: String?,
+        @Suppress("UNUSED_PARAMETER") principal: Principal,
+    ): EventTermResponse = service.eventTerm(packs.key(country, year), ruleKey, date)
 }

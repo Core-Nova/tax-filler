@@ -6,6 +6,7 @@ import bg.taxfiller.engine.rules.PackChecksum
 import bg.taxfiller.engine.rules.PackPaths
 import bg.taxfiller.security.TestTokens
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -55,7 +56,7 @@ class DeadlinePackTest {
     fun `annual deadlines fall in the next year and are not moved off a weekend`() {
         due("annual_personal_return", "2026") shouldBe LocalDate.parse("2027-04-30")
         due("annual_corporate_return", "2026") shouldBe LocalDate.parse("2027-06-30")
-        // 14 March 2026 is a Saturday: the statutory date is kept, no holiday calendar is applied
+        // 14 March 2026 is a Saturday: `due` stays the statutory date, `effectiveDue` moves (HolidayCalendarTest)
         due("vat_return_monthly", "2026-02") shouldBe LocalDate.parse("2026-03-14")
     }
 
@@ -67,13 +68,13 @@ class DeadlinePackTest {
     }
 
     @Test
-    fun `every deadline kind of 2025 and 2026 names a penalty entry and each entry is used (AF42)`() {
+    fun `every penalty entry is used and marked verify, and every return and payment of 2025 names one (AF42)`() {
         listOf(2025, 2026).forEach { year ->
             val p = DeadlinePack.load(PackPaths.of(year))
-            p.deadlines.forEach { it.penalty shouldNotBe null }
-            p.penalties.map { it.key }.toSet() shouldBe p.deadlines.mapNotNull { it.penalty }.toSet()
+            p.penalties.map { it.key }.toSet() shouldBe (p.deadlines.mapNotNull { it.penalty } + p.events.mapNotNull { it.penalty }).toSet()
             p.penalties.all { it.verify } shouldBe true
         }
+        DeadlinePack.load(PackPaths.of(2025)).deadlines.forEach { it.penalty shouldNotBe null }
     }
 
     @Test
@@ -84,12 +85,14 @@ class DeadlinePackTest {
     }
 
     @Test
-    fun `every date rule and fine of 2026 is marked verify and no fine amount is made up`() {
-        pack.deadlines.all { it.verify } shouldBe true
-        pack.penalties.all { it.verify } shouldBe true
-        pack.penalties.filter { it.max != null }.map { it.key } shouldContainExactly listOf("annual_return_late", "vat_return_late")
-        pack.penalties.first { it.key == "vat_return_late" }.max shouldBe java.math.BigDecimal("5112.92")
-        pack.serviceKeysOf("declaration_1_monthly") shouldContainExactly listOf("payroll", "self_insured")
+    fun `a rule from an ordinance or practice stays marked verify, and one read in the act does not`() {
+        val open = pack.deadlines.filter { it.verify }.map { it.key }
+        open shouldContainAll
+            listOf("declaration_1_monthly", "declaration_6_monthly", "saft_monthly", "cash_declaration_quarterly", "bnb_annual_report")
+        pack.deadlines.filter { it.legalRef.contains("Н-13") || it.legalRef.contains("НООСЛБГРЧМЛ") }.all { it.verify } shouldBe true
+        pack.deadlines.first { it.key == "annual_personal_return" }.verify shouldBe false
+        pack.penalty("tax_payment_late")!!.amounts shouldHaveSize 0
+        pack.serviceKeysOf("declaration_1_monthly") shouldContainExactly listOf("self_insured", "payroll", "civil_contracts")
         pack.entityKindsOf("declaration_1_monthly") shouldContainExactly listOf("company", "sole_trader", "person", "association")
     }
 
@@ -129,15 +132,15 @@ class DeadlinePackTest {
     }
 
     @Test
-    fun `the annual return can be replaced until 30 April and corrected once until 30 September, all verify`() {
+    fun `the annual return can be replaced until 30 April and corrected once until 30 September`() {
         val window = DeadlineCalendar.correctionWindows(pack).single()
         window.correction.returnRule shouldBe "annual_personal_return"
         window.period shouldBe "2026"
         window.filingDeadline shouldBe LocalDate.parse("2027-04-30")
         window.correctionLimit shouldBe LocalDate.parse("2027-09-30")
         window.correction.legalRef shouldContain "чл. 53, ал. 2"
-        // [verify deadline]: from the skill and the NRA handbook, not the act
-        window.correction.verify shouldBe true
+        // read in the act on 27 December 2026 (skill filing-obligations-by-person)
+        window.correction.verify shouldBe false
     }
 
     @Test
@@ -205,9 +208,10 @@ class DeadlinesApiTest {
             jsonPath("$.deadlines[0].serviceKeys[0]") { value("vat_monthly") }
             jsonPath("$.deadlines[0].period") { value("2026-01") }
             jsonPath("$.deadlines[0].due") { value("2026-02-14") }
-            jsonPath("$.deadlines[0].verify") { value(true) }
+            jsonPath("$.deadlines[0].effectiveDue") { value("2026-02-16") }
+            jsonPath("$.deadlines[0].verify") { value(false) }
             jsonPath("$.deadlines[?(@.ruleKey == 'annual_personal_return')].due") { value("2027-04-30") }
-            jsonPath("$.obligations[0].serviceKey") { value("vat_monthly") }
+            jsonPath("$.obligations[?(@.serviceKey == 'vat_monthly')].deadlines[0]") { value("vat_return_monthly") }
             jsonPath("$.penalties[?(@.key == 'annual_return_late')].max") { value("255.65") }
             jsonPath("$.penalties[1].key") { value("vat_return_late") }
             jsonPath("$.penalties[?(@.key == 'vat_return_late')].max") { value("5112.92") }
@@ -216,7 +220,8 @@ class DeadlinesApiTest {
             jsonPath("$.corrections[0].period") { value("2026") }
             jsonPath("$.corrections[0].filingDeadline") { value("2027-04-30") }
             jsonPath("$.corrections[0].correctionLimit") { value("2027-09-30") }
-            jsonPath("$.corrections[0].verify") { value(true) }
+            jsonPath("$.corrections[0].verify") { value(false) }
+            jsonPath("$.holidays.shiftRef") { value("ДОПК чл. 22, ал. 7") }
         }
     }
 
@@ -227,6 +232,26 @@ class DeadlinesApiTest {
             jsonPath("$.code") { value("tax_year_not_supported") }
         }
         mvc.get("/v1/BG/2026/deadlines").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `an event term answers its statutory and working day, an unknown event or a missing date does not`() {
+        // 15 April 2026 plus 7 days is a Wednesday; 25 April 2026 plus 7 days is Saturday 2 May, moved to Monday
+        get("/v1/BG/2026/deadlines/events/vat_registration_application?date=2026-04-15").andExpect {
+            status { isOk() }
+            jsonPath("$.due") { value("2026-04-22") }
+            jsonPath("$.effectiveDue") { value("2026-04-22") }
+        }
+        get("/v1/BG/2026/deadlines/events/vat_registration_application?date=2026-04-25").andExpect {
+            jsonPath("$.due") { value("2026-05-02") }
+            jsonPath("$.effectiveDue") { value("2026-05-04") }
+        }
+        get("/v1/BG/2026/deadlines/events/unknown?date=2026-04-25").andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("event_rule_unknown") }
+        }
+        get("/v1/BG/2026/deadlines/events/register_change").andExpect { status { is4xxClientError() } }
+        get("/v1/BG/2026/deadlines/events/register_change?date=soon").andExpect { status { is4xxClientError() } }
     }
 
     private fun asService(

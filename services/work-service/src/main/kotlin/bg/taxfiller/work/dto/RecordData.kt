@@ -313,11 +313,36 @@ data class AutomationData(
     @field:Min(1) @field:Max(365) val repeatEveryDays: Int? = null,
 )
 
-/** `GenerateResult`: deadlines made for [year] and those that already existed. */
+/** `GenerateResult`: deadlines made for [year], those that already existed and those somebody has to decide on (TX02). */
 data class GenerateResult(
     val year: Int,
     val created: Int,
     val existing: Int,
+    val conditional: List<ConditionalDeadline>,
+)
+
+/** A deadline an entity may have: the pack asks a fact this service does not have, or it is optional or comes once. */
+data class ConditionalDeadline(
+    val entityId: UUID,
+    val clientId: UUID,
+    val ruleKey: String,
+    val conditions: List<ConditionalDeadlineCondition>,
+    val optional: Boolean,
+    val once: Boolean,
+    val periods: List<ConditionalDeadlinePeriod>,
+)
+
+/** An open condition of the rule pack: a fact of its closed list, a comparison and a value. */
+data class ConditionalDeadlineCondition(
+    val fact: String,
+    val op: String,
+    val value: String,
+)
+
+/** One period of a [ConditionalDeadline] and the rule pack's statutory date. */
+data class ConditionalDeadlinePeriod(
+    val period: String?,
+    val due: LocalDate,
 )
 
 /** One row of `CapacityReport`: a member's ISO week, hours available (after absences) and hours planned. */

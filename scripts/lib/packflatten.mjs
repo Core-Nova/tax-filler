@@ -45,6 +45,16 @@ export const MERGE_RULES = {
     obligations: 'serviceKey',
     corrections: 'returnRule',
     penalties: 'key',
+    facts: 'key',
+    events: 'key',
+  },
+  // TX03; `amounts` has one key per date range, so it is replaced whole
+  'obligations.yaml': {
+    questions: 'key',
+    groups: 'key',
+    obligations: 'key',
+    hints: 'key',
+    documents: null,
   },
 };
 

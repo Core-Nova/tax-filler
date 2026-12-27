@@ -4,78 +4,12 @@ import bg.taxfiller.jurisdiction.JurisdictionKey
 import bg.taxfiller.jurisdiction.LocalText
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
-import java.math.BigDecimal
 import java.time.DateTimeException
 
 /**
- * When a deadline falls: [day] (a day of the month as text, or `last`) of the month [monthsAfterPeriod] whole months
- * after the month its period ends in. Monthly VAT for March with 1 and 14 is 14 April; the year 2026 with 4 and 30 is
- * 30 April 2027. The statutory date only: no move off weekends or holidays (see [DeadlineCalendar]).
- */
-data class DueRule(
-    val monthsAfterPeriod: Int,
-    val day: String,
-)
-
-/**
- * One filing obligation of a tax year (`deadlines` in `deadlines.yaml`). [period] is `month`, `quarter` or `year`;
- * [quarters] narrows a quarterly one (advance tax has no Q4). [penalty] names an entry of `penalties`. [verify]: the
- * rule was not checked against the primary source.
- */
-data class DeadlineRule(
-    val key: String,
-    val title: LocalText,
-    val period: String,
-    val quarters: List<Int>? = null,
-    val due: DueRule,
-    val legalRef: String,
-    val penalty: String? = null,
-    val verify: Boolean = true,
-)
-
-/** Which deadlines a service of the firm's catalogue ([serviceKey]) brings, for which entity kinds. */
-data class Obligation(
-    val serviceKey: String,
-    val entityKinds: List<String>,
-    val deadlines: List<String>,
-)
-
-/**
- * How long a filed return may be corrected (PV20, `corrections` in `deadlines.yaml`): [returnRule] names the yearly
- * deadline of the return (until then a new full return replaces the filed one); [correctionDue] is the last day of the
- * one correction allowed after it; later only the NRA's own correction procedure is left. [verify]: not checked against
- * the primary source.
- */
-data class CorrectionRule(
-    val returnRule: String,
-    val correctionDue: DueRule,
-    val legalRef: String,
-    val verify: Boolean = true,
-)
-
-/** Amounts of a fine as the skills give them in another currency, before conversion. */
-data class ConvertedFrom(
-    val currency: String,
-    val min: BigDecimal? = null,
-    val max: BigDecimal? = null,
-    val repeatMax: BigDecimal? = null,
-)
-
-/** A fine range in the pack currency; an amount the law or the skills do not give stays null, never invented. */
-data class PenaltyRange(
-    val key: String,
-    val legalRef: String,
-    val min: BigDecimal? = null,
-    val max: BigDecimal? = null,
-    val repeatMax: BigDecimal? = null,
-    val convertedFrom: ConvertedFrom? = null,
-    val interest: String? = null,
-    val verify: Boolean = true,
-)
-
-/**
- * `rulepacks/<country>/<year>/deadlines.yaml` (AX11): deadlines, obligations and penalties of a tax year, checked when built.
- * Every deadline of the year is computed once here as well, so a date that does not exist (31 April) fails at load.
+ * `rulepacks/<country>/<year>/deadlines.yaml` (AX11, TX02): the facts conditions may ask, the deadlines and event terms, the
+ * services that bring them and the fines, checked when built ([DeadlineChecks]). Every deadline of the year is computed once
+ * here as well, so a date that does not exist (31 April) fails at load.
  */
 data class DeadlinePack(
     val taxYear: Int,
@@ -84,115 +18,74 @@ data class DeadlinePack(
     val obligations: List<Obligation>,
     val penalties: List<PenaltyRange> = emptyList(),
     val corrections: List<CorrectionRule> = emptyList(),
+    val facts: List<Fact> = emptyList(),
+    val events: List<EventRule> = emptyList(),
 ) {
     init {
-        require(deadlines.isNotEmpty()) { "deadlines.yaml lists no deadlines" }
-        requireUnique("deadline", deadlines.map { it.key })
-        requireUnique("penalty", penalties.map { it.key })
-        requireUnique("obligation service", obligations.map { it.serviceKey })
-        val penaltyKeys = penalties.map { it.key }.toSet()
-        deadlines.forEach { checkDeadline(it, penaltyKeys) }
-        val deadlineKeys = deadlines.map { it.key }.toSet()
-        obligations.forEach { checkObligation(it, deadlineKeys) }
-        val used = obligations.flatMap { it.deadlines }.toSet()
-        deadlines.forEach { require(it.key in used) { "deadline ${it.key} is in no obligation, so nothing would make it" } }
-        penalties.forEach { checkPenalty(it) }
-        DeadlineCalendar.occurrences(this)
-        requireUnique("correction", corrections.map { it.returnRule })
-        corrections.forEach { checkCorrection(it) }
+        DeadlineChecks(this).run()
     }
+
+    /** The rule named [key], or null. */
+    fun deadline(key: String): DeadlineRule? = deadlines.firstOrNull { it.key == key }
+
+    /** The event rule named [key], or null. */
+    fun event(key: String): EventRule? = events.firstOrNull { it.key == key }
+
+    /** The fine named [key], or null. */
+    fun penalty(key: String?): PenaltyRange? = penalties.firstOrNull { it.key == key }
 
     /** Service keys whose obligations bring [deadlineKey], in file order. */
     fun serviceKeysOf(deadlineKey: String): List<String> = obligations.filter { deadlineKey in it.deadlines }.map { it.serviceKey }
 
-    /** Entity kinds of the obligations that bring [deadlineKey], in the order of [ENTITY_KINDS]. */
+    /** Service keys whose obligations bring the event [eventKey], in file order. */
+    fun serviceKeysOfEvent(eventKey: String): List<String> = obligations.filter { eventKey in it.events }.map { it.serviceKey }
+
+    /**
+     * Entity kinds of the obligations that bring [deadlineKey], in the order of [ENTITY_KINDS], without the kinds its own
+     * condition on `entity_kind` rules out.
+     */
     fun entityKindsOf(deadlineKey: String): List<String> {
         val kinds = obligations.filter { deadlineKey in it.deadlines }.flatMap { it.entityKinds }.toSet()
-        return ENTITY_KINDS.filter { it in kinds }
+        val asked = deadline(deadlineKey)?.conditions.orEmpty().filter { it.fact == ENTITY_KIND }
+        return ENTITY_KINDS.filter { kind -> kind in kinds && asked.all { (it.op == "eq") == (it.value == kind) } }
     }
 
-    private fun checkDeadline(
-        rule: DeadlineRule,
-        penaltyKeys: Set<String>,
-    ) {
-        require(KEY.matches(rule.key)) { "deadline key '${rule.key}' is not snake_case" }
-        require(rule.legalRef.isNotBlank()) { "deadline ${rule.key} needs a legalRef" }
-        require(rule.period in PERIODS) { "deadline ${rule.key}: unknown period '${rule.period}' (${PERIODS.sorted()})" }
-        require(rule.quarters == null || rule.period == QUARTER) { "deadline ${rule.key}: quarters only with period quarter" }
-        rule.quarters?.let { q ->
-            require(q.isNotEmpty() && q.all { it in 1..QUARTERS } && q.toSet().size == q.size) {
-                "deadline ${rule.key}: quarters must be distinct numbers 1 to 4"
+    /** Every text people read, with its path, for the language check at start. */
+    fun texts(): List<Pair<String, LocalText>> =
+        facts.map { "facts.${it.key}.title" to it.title } +
+            deadlines.map { "deadlines.${it.key}.title" to it.title } +
+            events.flatMap { listOf("events.${it.key}.title" to it.title, "events.${it.key}.event" to it.event) } +
+            penalties.flatMap { p ->
+                listOfNotNull(p.note?.let { "penalties.${p.key}.note" to it }) +
+                    p.amounts.mapNotNull { a -> a.who?.let { "penalties.${p.key}.who" to it } }
             }
-        }
-        checkDue("deadline ${rule.key}", rule.due)
-        require(rule.penalty == null || rule.penalty in penaltyKeys) { "deadline ${rule.key}: unknown penalty '${rule.penalty}'" }
-    }
-
-    private fun checkObligation(
-        obligation: Obligation,
-        deadlineKeys: Set<String>,
-    ) {
-        val name = obligation.serviceKey
-        require(SERVICE_KEY.matches(name)) { "obligation service key '$name' is not a catalogue key" }
-        require(obligation.entityKinds.isNotEmpty() && obligation.entityKinds.all { it in ENTITY_KINDS }) {
-            "obligation $name: entity kinds must be some of $ENTITY_KINDS"
-        }
-        require(obligation.deadlines.isNotEmpty()) { "obligation $name lists no deadlines" }
-        obligation.deadlines.forEach { require(it in deadlineKeys) { "obligation $name: unknown deadline '$it'" } }
-    }
-
-    /** A correction window belongs to a yearly return and ends after that return's own deadline. */
-    private fun checkCorrection(correction: CorrectionRule) {
-        val name = correction.returnRule
-        val rule = deadlines.firstOrNull { it.key == name } ?: throw IllegalArgumentException("correction: unknown deadline '$name'")
-        require(rule.period == YEAR) { "correction $name: only a yearly return can be corrected" }
-        require(correction.legalRef.isNotBlank()) { "correction $name needs a legalRef" }
-        require(correction.correctionDue.monthsAfterPeriod in 0..MAX_MONTHS_AFTER) {
-            "correction $name: monthsAfterPeriod must be 0 to $MAX_MONTHS_AFTER"
-        }
-        val window = DeadlineCalendar.correctionWindow(rule, correction, taxYear)
-        require(window.correctionLimit.isAfter(window.filingDeadline)) { "correction $name: the limit must be after the return's deadline" }
-    }
-
-    private fun checkPenalty(penalty: PenaltyRange) {
-        require(KEY.matches(penalty.key)) { "penalty key '${penalty.key}' is not snake_case" }
-        require(penalty.legalRef.isNotBlank()) { "penalty ${penalty.key} needs a legalRef" }
-        val amounts = listOfNotNull(penalty.min, penalty.max, penalty.repeatMax)
-        amounts.forEach {
-            require(it.signum() >= 0 && it.scale() <= 2) { "penalty ${penalty.key}: amounts are non-negative with at most 2 decimals" }
-        }
-        require(penalty.min == null || penalty.max == null || penalty.min <= penalty.max) { "penalty ${penalty.key}: min above max" }
-        require(penalty.max == null || penalty.repeatMax == null || penalty.max <= penalty.repeatMax) {
-            "penalty ${penalty.key}: repeatMax below max"
-        }
-        require(penalty.max != null || penalty.verify) { "penalty ${penalty.key} has no amount and is not marked verify" }
-        require(penalty.convertedFrom == null || penalty.verify) { "penalty ${penalty.key}: a converted amount stays verify" }
-    }
 
     companion object {
         const val MONTH = "month"
         const val QUARTER = "quarter"
         const val YEAR = "year"
         const val LAST = "last"
+        const val YEAR_BEFORE = "year_before"
         const val QUARTERS = 4
+        const val MONTHS = 12
+
+        /** The length of a fixed date without a year (`MM-DD`). */
+        const val MONTH_DAY_LENGTH = 5
+
+        /** The fact answered by the entity itself, with one of [ENTITY_KINDS]. */
+        const val ENTITY_KIND = "entity_kind"
         val PERIODS = setOf(MONTH, QUARTER, YEAR)
+        val EQUALITY = listOf("eq", "ne")
+        val OPS = EQUALITY + listOf("lt", "lte", "gt", "gte")
+
+        /** Stands for "no `due`": the rule then lists `dates`. */
+        val NO_DUE = DueRule(0, "")
 
         /** The entity kinds of practice-service (`EntityData.entityKind`). */
         val ENTITY_KINDS = listOf("company", "sole_trader", "person", "association")
         private const val MAX_MONTHS_AFTER = 24
         private const val MAX_DAY = 31
-        private val KEY = Regex("^[a-z][a-z0-9_]*$")
-
-        /** The catalogue key pattern of practice-service services (`serviceKey`). */
-        private val SERVICE_KEY = Regex("^[a-z][a-z0-9_]{1,39}$")
         private val mapper = ObjectMapper().registerKotlinModule().registerModule(LocalTextJson.module)
-
-        private fun requireUnique(
-            what: String,
-            keys: List<String>,
-        ) = require(
-            keys.toSet().size == keys.size,
-        ) { "two ${what}s with one key: ${keys.groupBy { it }.filter { it.value.size > 1 }.keys}" }
 
         /**
          * A due shape that can make a date: 0 to 24 months after the period, a day 1 to 31 or `last`. Shared by the

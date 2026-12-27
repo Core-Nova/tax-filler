@@ -941,7 +941,9 @@ paths:
         expected as `{deadlines: [{ruleKey, serviceKeys, period, due}]}`, AX11; the caller's token is forwarded) and
         creates, for each company or person the firm has jobs for, the deadlines whose `serviceKeys` name one of those
         jobs' services, with the rule pack's `due` and `period` (`generated: true`, history actor the caller). Dates,
-        periods and fines are never computed here. Running it twice creates nothing twice. Behind the flag
+        periods and fines are never computed here. Running it twice creates nothing twice. A deadline the rule pack ties
+        to a fact this service does not have (`conditions`, TX02), an optional one and one that comes once are not
+        created: they are in `conditional`, for a person to decide and create with `POST /v1/deadlines`. Behind the flag
         `firm.deadline_generation` (off: 404) until the rule pack section exists; a rule pack without the section
         makes nothing; tax-engine not answering is 503 `engine_unavailable`. `year` outside 2020-2100 is 400."
       x-permission: firm.manage
@@ -6365,6 +6367,73 @@ components:
           type: integer
         existing:
           type: integer
+        conditional:
+          type: array
+          description: "TX02: deadlines a company or person may have, not created; empty for a rule pack without conditions"
+          items:
+            $ref: "#/components/schemas/ConditionalDeadline"
+    ConditionalDeadline:
+      type: object
+      description: >-
+        A deadline not created because the rule pack asks a fact this service does not have, or because it is optional or
+        comes once. Titles of rules and facts are in tax-engine's `GET /v1/{country}/{year}/deadlines`.
+      required:
+        - entityId
+        - clientId
+        - ruleKey
+        - conditions
+        - optional
+        - once
+        - periods
+      properties:
+        entityId:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        ruleKey:
+          type: string
+        conditions:
+          type: array
+          description: The open conditions, all of which must hold; empty when it is only optional or once
+          items:
+            $ref: "#/components/schemas/ConditionalDeadlineCondition"
+        optional:
+          type: boolean
+        once:
+          type: boolean
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionalDeadlinePeriod"
+    ConditionalDeadlineCondition:
+      type: object
+      required:
+        - fact
+        - op
+        - value
+      properties:
+        fact:
+          type: string
+          description: A key of the rule pack's `facts`
+        op:
+          type: string
+        value:
+          type: string
+    ConditionalDeadlinePeriod:
+      type: object
+      required:
+        - due
+      properties:
+        period:
+          type:
+            - string
+            - "null"
+        due:
+          type: string
+          format: date
+          description: The rule pack's statutory date
     RequestData:
       type: object
       description: "Client and job: a `jobId` must be a job of the same client group (400 `not_job_client`). An edit

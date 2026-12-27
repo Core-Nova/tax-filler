@@ -132,7 +132,10 @@ fun interface WorkEventObserver {
 /**
  * One deadline of a tax-engine rule pack's `deadlines` section: [ruleKey] (`vat-return`), the services it applies to
  * ([serviceKeys], matched against the firm's jobs), its [period] and the [due] date the rule pack states. Dates and
- * fines are the rule pack's (`[verify]` there); this service never computes one.
+ * fines are the rule pack's (`[verify]` there); this service never computes one. A pack from before TX02 sends none of
+ * the fields after [penalty]: such a deadline applies to every entity with a job of its services. [conditions] must hold
+ * for the entity, [services] narrows by service (entity kinds, more conditions); [optional] is a possibility, [once] comes
+ * once and not every year.
  */
 data class RuleDeadline(
     val ruleKey: String,
@@ -140,6 +143,23 @@ data class RuleDeadline(
     val period: String?,
     val due: LocalDate,
     val penalty: RulePenalty? = null,
+    val conditions: List<RuleCondition> = emptyList(),
+    val optional: Boolean = false,
+    val once: Boolean = false,
+    val services: Map<String, ServiceTerms> = emptyMap(),
+)
+
+/** One comparison with a fact of the rule pack (`net_sales gt 130000.00`); only `entity_kind` can be decided here. */
+data class RuleCondition(
+    val fact: String,
+    val op: String,
+    val value: String,
+)
+
+/** What the rule pack says of a deadline under one catalogue service: the entity kinds of the service and extra conditions. */
+data class ServiceTerms(
+    val entityKinds: Set<String>,
+    val conditions: List<RuleCondition> = emptyList(),
 )
 
 /**

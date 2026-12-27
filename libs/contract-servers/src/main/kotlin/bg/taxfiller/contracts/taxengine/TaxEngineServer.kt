@@ -2,13 +2,16 @@
 // Do not edit: change the contract and run `pnpm contracts:servers`.
 package bg.taxfiller.contracts.taxengine
 
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
+import java.time.LocalDate
 import java.util.UUID
 
 // Not generated (implement these by hand):
@@ -60,6 +63,26 @@ interface GetDeadlinesEndpoint {
     ): Deadlines
 }
 
+/** `GET /v1/{country}/{year}/deadlines/events/{ruleKey}` of tax-engine (`getEventTerm`). */
+interface GetEventTermEndpoint {
+    @GetMapping("/{country}/{year}/deadlines/events/{ruleKey}")
+    fun getEventTerm(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @PathVariable("ruleKey") ruleKey: String,
+        @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate,
+    ): EventTerm
+}
+
+/** `GET /v1/{country}/{year}/obligation-questions` of tax-engine (`getObligationQuestions`). */
+interface GetObligationQuestionsEndpoint {
+    @GetMapping("/{country}/{year}/obligation-questions")
+    fun getObligationQuestions(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+    ): ObligationQuestions
+}
+
 /** `GET /v1/{country}/{year}/details` of tax-engine (`getPackDetails`). */
 interface GetPackDetailsEndpoint {
     @GetMapping("/{country}/{year}/details")
@@ -100,6 +123,16 @@ interface GetPaymentEndpoint {
         @PathVariable("country") country: String,
         @PathVariable("year") year: Int,
     ): Payment
+}
+
+/** `POST /v1/{country}/{year}/obligations` of tax-engine (`getPersonObligations`). */
+interface GetPersonObligationsEndpoint {
+    @PostMapping("/{country}/{year}/obligations")
+    fun getPersonObligations(
+        @PathVariable("country") country: String,
+        @PathVariable("year") year: Int,
+        @RequestBody request: PersonObligationsRequest,
+    ): PersonObligations
 }
 
 /** `GET /v1/{country}/{year}/questions` of tax-engine (`getRulePack`). */

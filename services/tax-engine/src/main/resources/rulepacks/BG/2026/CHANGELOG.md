@@ -8,6 +8,21 @@ change (rule and details: services/tax-engine/README.md, "Released versions"). N
 
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
+## 2026.2.0
+
+- TX02, the deadline engine: `deadlines.yaml` holds the periodic obligations and event terms of the practice skills for
+  companies, sole traders, people and associations: 69 periodic rules, 38 terms from an event, 50 services. New, additive
+  shapes: `months`, `dates`, `from` (year end), `once`, `optional`, `conditions` on `facts`, `events`, penalty `amounts` by
+  date and payer. New `holidays.yaml`: the days off of КТ чл. 154 and Orthodox Easter; a date on a day off ends on the next
+  working day (ДОПК чл. 22, ал. 7) beside the statutory one, so 30 April 2027 ends on 5 May 2027 `[verify]`.
+  Corrected: `no_activity_declaration` is once and only for companies and associations; articles of
+  `annual_return_sole_trader` (ЗДДФЛ чл. 53, ал. 1) and `declaration_6_self_insured_annual` (Н-13 чл. 4, ал. 3, т. 2), with
+  a separate rule for sole traders (30 June); fines in force from 2027 kept apart by date. `verify: false` only where the
+  skill says the act itself was read.
+- TX03, a person's obligations: new `obligations.yaml`: the short profile (45 questions), 52 obligations with their reasons,
+  dates, documents and support, hints, amounts. Read by `GET .../obligation-questions` and `POST .../obligations`, behind
+  flag `portal.obligations`. No interview question, document, parameter, form row or golden result changed.
+
 ## 2026.1.0
 
 - AF58 and AF60 (individual client portal), a minor version: new optional data only. `documents.yaml`: every listed

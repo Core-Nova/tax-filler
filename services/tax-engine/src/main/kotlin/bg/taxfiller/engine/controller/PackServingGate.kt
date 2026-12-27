@@ -13,7 +13,7 @@ import org.springframework.web.servlet.HandlerMapping
  * tax year (`/v1/{country}/{year}/...` and the deprecated `/v1/{year}/...`, which means BG) answers 409
  * `jurisdiction_not_open` for a draft, retired or not yet open pack. Closed packs are still served: existing cases of a
  * closed year are recomputed and reprinted (only new cases are refused, by filing-service with the registry). The
- * deadline calendar (`.../deadlines`) is calendar data for firms and is not gated. An unknown country stays 404
+ * deadline calendar (`.../deadlines` and the event terms under it) is calendar data for firms and is not gated. An unknown country stays 404
  * `jurisdiction_not_supported` and a year without a pack keeps the endpoint's own 404.
  */
 class PackServingGate(
@@ -28,7 +28,7 @@ class PackServingGate(
         @Suppress("UNCHECKED_CAST")
         val variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) as? Map<String, String>
         val year = variables?.get("year")?.toIntOrNull() ?: return true
-        if (request.requestURI.endsWith(DEADLINES)) return true
+        if (request.requestURI.endsWith(DEADLINES) || request.requestURI.contains("$DEADLINES/")) return true
         val key = packs.key(variables["country"] ?: PackPaths.DEFAULT_COUNTRY, year)
         if (packs.has(key)) jurisdictions.requireServed(key)
         return true

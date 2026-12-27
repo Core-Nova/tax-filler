@@ -363,6 +363,17 @@ flags:
     client: true
     removeBy: '2027-12-31'
 
+  # Individual client journey (TX03): what a person files, pays and registers, from a short profile. tax-engine serves the
+  # questions and the obligations (GET obligation-questions, POST obligations); nothing is stored. Off: both are 404.
+  # Targeting key is the caller (ENGINE_FLAGS_ENABLED).
+  portal.obligations:
+    description: What a person must file and pay and when - the questions of the short profile and the obligations from the answers
+    owner: client
+    type: boolean
+    default: false
+    client: true
+    removeBy: '2027-12-31'
+
   # Individual client journey (AF56, AF62): a firm's public page. practice-service serves the page settings
   # (GET|PUT /v1/public-page), the tokenless read at its address (/v1/public/firms/{slug}) and the individual proposal
   # drafted from its services; the BFF and the client show the page and its settings. Off: those routes are 404.

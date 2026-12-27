@@ -179,13 +179,15 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   `jobId` gives the client group. `POST /v1/deadlines/generate?year=` (`firm.manage`) reads the year's rule pack
   `deadlines` section through `DeadlineSource` (`TaxEngineDeadlineSource`: tax-engine `GET /v1/{country}/{year}/deadlines`, country `taxfiller.work.country`,
   generated `GetDeadlinesApi`, so the answer must be of the contract's shape, the caller's token forwarded; 404 = no section, other
-  failures, an unreadable answer and no token 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack, every rule `[verify]`; its
+  failures, an unreadable answer and no token 503 `engine_unavailable`). tax-engine serves the section since AX11 (2026 pack; its
   service keys are `vat_monthly`, `payroll`, `self_insured`, `advance_tax`, `personal_return`, `sole_trader_return`,
   `annual_accounts`, `no_activity`, so a firm's catalogue needs those keys for generation to match); the route still
   sits behind the flag `firm.deadline_generation` (off: 404) until the owner turns it on, and tests use
   `FakeDeadlineSource` (`TaxEngineDeadlineSourceTest` reads the real response shape). For each entity the firm has jobs for, the
   deadlines whose `serviceKeys` name one of its jobs' services are made (`generated: true`, as the system for the
-  caller); dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
+  caller), but only when nothing about it is open (TX02, `DeadlineApplicability`): a rule with `conditions` on facts of the
+  entity, `optional` or `once` comes back in `conditional` (entity, rule, conditions, periods) and creates nothing, so the
+  no-activity declaration is offered and not made. The stored `due` is the statutory date; dates, periods and fines are the rule pack's (`[verify]` there) and never computed or invented here. The
   penalty risk (AF42, flag `firm.penalty_risk`, off): generation also copies the pack's fine of the deadline onto the record
   (`penaltyMax`, `penaltyCurrency`, `penaltyRef`, `penaltyVerify`, read-only, from `TaxEngineDeadlineSource` joining `penalty` to `penalties`);
   reads add `riskScore` = `penaltyMax / (1 + days left)` (days never below 0; 0 when met or no amount; `model/PenaltyRisk`, no
@@ -389,9 +391,9 @@ writing, moving and generating `firm.manage`; history lines and `audit.decision.
   (calendar arithmetic from the period end, firm data, not tax law); `leadDays` (default 45), `checklist` (up to 50
   distinct steps) and `tasks` (`title`, `dueOffsetDays` from the job's due date, `priority`).
 - **Compliance calendar.** No new data: the per-country, per-year `deadlines.yaml` of the tax-engine rule packs
-  (`rulepacks/BG/<year>/deadlines.yaml`, versioned with the pack, every date `verify: true`) through the same
-  `DeadlineSource` as `/deadlines/generate`. Dates are the statutory ones; the pack says a weekend or holiday date is not
-  moved (no holiday calendar in the pack), so neither does this. A rule's periods that do not fit the recurrence are left
+  (`rulepacks/BG/<year>/deadlines.yaml`, versioned with the pack) through the same
+  `DeadlineSource` as `/deadlines/generate`. Dates are the statutory ones (`due`); the working day a date ends on is
+  `effectiveDue` in tax-engine's answer (TX02) and is not stored here yet. A rule's periods that do not fit the recurrence are left
   out. A year without a pack (404) gives nothing; a rule no pack read holds is listed in `missingRules`.
 - **Generation** (`POST /v1/job-templates/generate?asOf=`, default today Europe/Sofia, years 2020-2100): for every active
   template, the engagements of its service as the firm's jobs know them (jobs with `engagementId`, made from

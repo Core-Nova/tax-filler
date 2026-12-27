@@ -52,7 +52,11 @@ class PackChecksumTest {
                 "details.yaml",
                 "documents.yaml",
                 "form.yaml",
+                // TX02: the days off
+                "holidays.yaml",
                 "messages.yaml",
+                // TX03: what one person files and pays
+                "obligations.yaml",
                 "pack.yaml",
                 "parameters.yaml",
                 // AF60: the payment details

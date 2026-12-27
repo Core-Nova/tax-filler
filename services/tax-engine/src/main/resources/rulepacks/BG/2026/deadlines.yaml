@@ -1,152 +1,1201 @@
-# Filing obligations of tax year 2026 that an accounting firm's clients have (AX11). work-service turns them into
-# deadline records (`GET /v1/2026/deadlines`, `/deadlines/generate?year=2026`); nothing here is about one person.
+# Filing obligations of tax year 2026 (AX11, TX02). work-service turns the ones of a firm's clients into deadline records
+# (`GET /v1/BG/2026/deadlines`, `/deadlines/generate?year=2026`); `obligations.yaml` (TX03) uses the same dates for one person.
 #
-# NOTHING IN THIS FILE IS CHECKED. Every date rule and every fine is `verify: true`: the tax-law skills
-# (skills/tax-law/bg-deadlines-and-penalties, bg-social-security-self-insured) state only a few of them, and the
-# rest are the articles we believe apply. Check each against the act in force (and the State Budget Act, the euro
-# changeover rules for fines) before the firm product relies on it. A rule may lose `verify` only after that check.
+# WHAT IS CHECKED. `verify: false` = the skill named beside the row says the article itself was read in the consolidated act
+# or in the State Gazette on 27 December 2026 (lex.bg: ЗДДФЛ, ЗКПО, ЗСч, ЗДДС, ЗМДТ, КСО, ЗЗО, ДОПК, ТЗ, ЗМИП, ЗЮЛНЦ, ЗЗБУТ, КТ).
+# `verify: true` = not read there: ordinances and acts read only in a reprint (Н-13, Н-27, Н-4, НООСЛБГРЧМЛ, НПОПДОО, ЗРБ,
+# ЗТРРЮЛНЦ, ЗСт, ЗАДС), practice, conversions from leva, or marked [verify] in the skill. Skills: skills/tax-law/bg/
+# {deadlines-and-penalties, corporate-tax-and-accounts, registrations-and-local-taxes, service-catalogue,
+# payroll-and-insurance, vat-and-ledgers, filing-obligations-by-person}.
 #
+# facts         what conditions may ask about an entity: a closed list. type: boolean, money (pack currency) or entity_kind.
+#               perPeriod: true = the answer belongs to one month or quarter, not to the whole year
 # deadlines     one rule per obligation
 #   key         stable name (snake_case); the deadline record's `ruleKey`
 #   title       bilingual name
 #   period      month, quarter or year: one deadline per period of the tax year (months 01-12, quarters Q1-Q4, the year)
+#   months      only with period month: which months have the obligation (default all twelve)
 #   quarters    only with period quarter: which quarters have the obligation (default all four)
-#   due         monthsAfterPeriod: whole months after the month the period ends in; day: day of that month or `last`.
-#               The date is the statutory one. A date on a weekend or public holiday is NOT moved to the next working
-#               day here: the skill says to use the official holiday calendar, which the pack does not hold. The real
-#               deadline is therefore never earlier than the one given, but may be later.
+#   due         monthsAfterPeriod: whole months after the month the period ends in (0 = the same month); day: day of that
+#               month or `last`. `from: year_before` (yearly rules only) counts from the end of the year BEFORE the tax year:
+#               { from: year_before, monthsAfterPeriod: 4, day: 15 } of 2026 is 15 April 2026
+#   dates       instead of `due`: fixed dates, one per period, in period order. `MM-DD` is in the tax year, `YYYY-MM-DD` as it is
+#   duringPeriod  true = the date may fall before the period ends. Without it such a date stops the engine at start
+#   once        true = the duty comes once, not every year
+#   optional    true = a possibility (a discount, a correction), not a duty
+#   moves       false = the date never moves off a weekend or holiday. Default true: `effectiveDue` is the next working day
+#               by holidays.yaml (ДОПК чл. 22, ал. 7); `due` stays the statutory date
+#   conditions  all must hold: { fact, op, value }, op one of eq, ne, lt, lte, gt, gte. A condition that nobody can answer
+#               from known facts makes the deadline conditional: it is shown, never created silently
+#   people      true = no service of a firm brings it; only obligations.yaml uses it
 #   legalRef    the article that sets the date
 #   penalty     key of the fine for missing it (optional)
 #   verify      true = not checked against the primary source
+# events        terms that start from an event whose date somebody enters: { key, title, event, term, ... }. term is one of
+#               days, workingDays, months (counted after the event; `before: true` = before it, and then never moved),
+#               due (a `due` counted from the month of the event) or given: true (the date itself is written in a document)
 # obligations   which services (the firm's catalogue `serviceKey`) of which entity kinds (company, sole_trader,
-#               person, association) bring which deadlines. A service key appears once: work-service matches on it.
+#               person, association) bring which deadlines and events. A service key appears once: work-service matches on it.
+#               conditions: extra conditions of one deadline when it comes from this service
 # corrections   (PV20) how long a filed yearly return may be corrected, per return rule:
 #   returnRule  the deadline key of the return; until its date a new full return replaces the filed one
 #   correctionDue  as `due`: the last day of the one correction allowed after the return's deadline; later only the
 #               NRA's correction procedure (ДОПК чл. 103-104) is left. Not a deadline record: work-service ignores it.
-#   legalRef, verify  as for a deadline. [verify deadline]
-# penalties     fine ranges in the pack currency. min/max/repeatMax are decimal text or empty (not known: never
-#               invented); an amount the skills give in BGN is converted at 1 EUR = 1.95583 BGN, rounded to cents,
-#               and the original is kept in `convertedFrom`.
+# penalties     fines in the pack currency, `amounts` apart by the day of the breach (validFrom, validTo) and by who pays it
+#               (entityKinds, who). min/max/repeatMin/repeatMax are decimal text or missing (not known: never invented); an
+#               amount the act gives in BGN is converted at 1 EUR = 1.95583 BGN, rounded to cents, the original is in
+#               `convertedFrom`, and it stays verify.
+#
+# Not here because the law gives no single date: the waste fee (ЗМДТ чл. 69, dates of each municipality; the event
+# `waste_fee_payment` takes the date from the notice) and packaging reports (ЗУО, terms [verify]).
 taxYear: 2026
 currency: EUR
 
+facts:
+  - { key: entity_kind, type: entity_kind, title: { bg: 'Вид на лицето', en: 'Kind of entity' } }
+  - { key: had_activity, type: boolean, title: { bg: 'Имало е дейност през годината', en: 'Had activity in the year' } }
+  - { key: first_inactive_year, type: boolean, title: { bg: 'Първа година без дейност', en: 'First year without activity' } }
+  - { key: net_sales, type: money, title: { bg: 'Нетни приходи от продажби за годината', en: 'Net sales of the year' } }
+  - { key: net_sales_two_years_before, type: money, title: { bg: 'Нетни приходи от продажби за годината преди предходната', en: 'Net sales of the year before the previous one' } }
+  - { key: founded_this_or_last_year, type: boolean, title: { bg: 'Новоучредено през тази или предходната година', en: 'Founded this year or last year' } }
+  - { key: audit_required, type: boolean, title: { bg: 'Подлежи на задължителен одит', en: 'Subject to statutory audit' } }
+  - { key: consolidated_group_parent, type: boolean, title: { bg: 'Предприятие майка с консолидиран отчет', en: 'Parent company with consolidated statements' } }
+  - { key: has_taxable_expenses, type: boolean, title: { bg: 'Има представителни, социални или лични разходи за облагане', en: 'Has expenses under the expense tax' } }
+  - { key: withholding_income_paid, type: boolean, perPeriod: true, title: { bg: 'Начислени дивиденти или доходи на чуждестранни лица', en: 'Dividends or income of foreign persons accrued' } }
+  - { key: dividend_decided, type: boolean, perPeriod: true, title: { bg: 'Взето решение за дивидент', en: 'Dividend decided' } }
+  - { key: individuals_paid, type: boolean, perPeriod: true, title: { bg: 'Изплатени хонорари или наеми на физически лица', en: 'Fees or rent paid to individuals' } }
+  - { key: employs_people, type: boolean, title: { bg: 'Има работници или служители', en: 'Has employees' } }
+  - { key: working_conditions_changed, type: boolean, title: { bg: 'Променени условия на труд', en: 'Working conditions changed' } }
+  - { key: sick_papers_received, type: boolean, perPeriod: true, title: { bg: 'Получени болнични или заявления за обезщетение', en: 'Sick notes or benefit applications received' } }
+  - { key: insured_for_pension_only, type: boolean, title: { bg: 'Осигурява се само за пенсия, без болест и майчинство', en: 'Insured for pension only, not for sickness and maternity' } }
+  - { key: eu_business_supplies, type: boolean, perPeriod: true, title: { bg: 'Доставки към фирми в други държави от ЕС', en: 'Supplies to businesses in other EU states' } }
+  - { key: cash_and_owner_receivables, type: money, perPeriod: true, title: { bg: 'Каса и вземания от собственици, служители и подотчетни лица', en: 'Cash and receivables from owners, staff and accountable persons' } }
+  - { key: saft_required, type: boolean, title: { bg: 'Задължено да подава SAF-T', en: 'Obliged to file SAF-T' } }
+  - { key: owns_property, type: boolean, title: { bg: 'Притежава недвижим имот', en: 'Owns real estate' } }
+  - { key: owns_vehicle, type: boolean, title: { bg: 'Притежава превозно средство', en: 'Owns a vehicle' } }
+  - { key: waste_collection_not_used, type: boolean, title: { bg: 'Имотът няма да се ползва или отпадъците се извозват от собствен изпълнител', en: 'Property unused, or waste handled by an own contractor' } }
+  - { key: provides_accommodation, type: boolean, title: { bg: 'Предоставя нощувки', en: 'Provides accommodation' } }
+  - { key: occupancy_below_minimum, type: boolean, title: { bg: 'Туристическият данък е под 30% от пълния капацитет', en: 'Tourist tax below 30% of full capacity' } }
+  - { key: bnb_quarterly_threshold_met, type: boolean, title: { bg: 'Над праг за тримесечна отчетност пред БНБ', en: 'Over a threshold of the quarterly reports to the national bank' } }
+  - { key: bnb_annual_threshold_met, type: boolean, title: { bg: 'Над праг за годишна отчетност пред БНБ', en: 'Over a threshold of the yearly reports to the national bank' } }
+  - { key: foreign_claims_or_debts, type: money, title: { bg: 'Вземания от чужбина или задължения към чужбина в края на годината', en: 'Claims on, or debts to, foreign persons at year end' } }
+  - { key: excise_registered, type: boolean, title: { bg: 'Регистрирано по Закона за акцизите', en: 'Registered for excise' } }
+  - { key: platform_operator, type: boolean, title: { bg: 'Оператор на цифрова платформа', en: 'Operates a digital platform' } }
+  - { key: public_benefit, type: boolean, title: { bg: 'Организация в обществена полза', en: 'Public-benefit organisation' } }
+
 deadlines:
+  # VAT: skill vat-and-ledgers, sections 2.4, 3 and 4
   - key: vat_return_monthly
     title: { bg: 'Справка-декларация по ЗДДС', en: 'VAT return' }
     period: month
     due: { monthsAfterPeriod: 1, day: 14 }
     legalRef: 'ЗДДС чл. 125, ал. 5'
     penalty: vat_return_late
+    verify: false
+  - key: vat_payment_monthly
+    title: { bg: 'Плащане на ДДС', en: 'VAT payment' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 14 }
+    legalRef: 'ЗДДС чл. 89'
+    penalty: tax_payment_late
+    verify: false
+  - key: vies_declaration_monthly
+    title: { bg: 'VIES-декларация', en: 'VIES declaration' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 14 }
+    conditions: [{ fact: eu_business_supplies, op: eq, value: 'true' }]
+    legalRef: 'ЗДДС чл. 125, ал. 2 и 5'
+    penalty: vat_return_late
+    verify: false
+  # also with no trade (zero declaration); the first one after a threshold is crossed: event intrastat_first_declaration
+  - key: intrastat_declaration_monthly
+    title: { bg: 'Интрастат декларация', en: 'Intrastat declaration' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 14 }
+    legalRef: 'Закон за статистиката на вътресъюзната търговия със стоки; Наредба № Н-4'
     verify: true
+  # does not move for a non-working day (чл. 159, ал. 4)
+  - key: oss_return_quarterly
+    title: { bg: 'Декларация и плащане по режим OSS', en: 'OSS return and payment' }
+    period: quarter
+    due: { monthsAfterPeriod: 1, day: last }
+    moves: false
+    legalRef: 'ЗДДС чл. 159, ал. 4'
+    penalty: vat_return_late
+    verify: false
+  # 50 000 лв at the end of a quarter of 2026 (€25 564.59); €25 000 from 2027
+  - key: cash_declaration_quarterly
+    title: { bg: 'Декларация за касова наличност и вземания', en: 'Declaration of cash and receivables' }
+    period: quarter
+    due: { monthsAfterPeriod: 1, day: last }
+    conditions: [{ fact: cash_and_owner_receivables, op: gt, value: '25564.59' }]
+    legalRef: 'ЗДДС чл. 123, ал. 10'
+    verify: true
+  # stages by size from 2026 to 2030, read in a secondary source; the date is ДОПК чл. 71к, ал. 1
+  - key: saft_monthly
+    title: { bg: 'Стандартизиран одиторски файл (SAF-T)', en: 'Standard audit file (SAF-T)' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: last }
+    conditions: [{ fact: saft_required, op: eq, value: 'true' }]
+    legalRef: 'ДОПК чл. 71к, ал. 1'
+    verify: true
+  - key: foreign_vat_refund_claim
+    title: { bg: 'Искане за възстановяване на ДДС от друга държава от ЕС', en: 'Claim for VAT paid in another EU state' }
+    period: year
+    due: { monthsAfterPeriod: 9, day: 30 }
+    optional: true
+    legalRef: 'Член не е посочен, срокът се проверява'
+    verify: true
+
+  # Insurance and payroll: skill payroll-and-insurance, sections 3, 4.1 and 5
   - key: declaration_1_monthly
     title: { bg: 'Декларация образец 1', en: 'Declaration 1 (insurance data)' }
     period: month
     due: { monthsAfterPeriod: 1, day: 25 }
-    legalRef: 'КСО чл. 5, ал. 4; Наредба № Н-13 от 17.12.2019 г.'
+    legalRef: 'КСО чл. 5, ал. 4; Наредба № Н-13 от 17.12.2019 г., чл. 4, ал. 1'
     penalty: insurance_declaration_late
     verify: true
   - key: declaration_6_monthly
     title: { bg: 'Декларация образец 6', en: 'Declaration 6 (contributions and tax due)' }
     period: month
     due: { monthsAfterPeriod: 1, day: 25 }
-    legalRef: 'КСО чл. 7; Наредба № Н-13 от 17.12.2019 г.'
+    legalRef: 'Наредба № Н-13 от 17.12.2019 г., чл. 4, ал. 3, т. 1 и 5'
     penalty: insurance_declaration_late
     verify: true
+  - key: contributions_payment_monthly
+    title: { bg: 'Плащане на осигурителни вноски', en: 'Payment of insurance contributions' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 25 }
+    legalRef: 'КСО чл. 7; ЗЗО чл. 40'
+    penalty: contributions_late
+    verify: false
+  - key: employment_tax_payment_monthly
+    title: { bg: 'Плащане на данъка върху заплатите', en: 'Payment of the tax on wages' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 25 }
+    legalRef: 'ЗДДФЛ чл. 65, ал. 11'
+    penalty: tax_payment_late
+    verify: false
+  - key: noi_certificates_monthly
+    title: { bg: 'Удостоверения до НОИ за болнични и обезщетения', en: 'Certificates to the NSSI for sick pay and benefits' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 10 }
+    conditions: [{ fact: sick_papers_received, op: eq, value: 'true' }]
+    legalRef: 'КСО чл. 40а; НПОПДОО чл. 12, т. 1'
+    verify: true
+  - key: employer_annual_reconciliation
+    title: { bg: 'Годишно изравняване на данъка на служителите', en: 'Yearly reconciliation of employees'' tax' }
+    period: year
+    due: { monthsAfterPeriod: 1, day: 31 }
+    legalRef: 'ЗДДФЛ чл. 49, ал. 1, 5 и 6'
+    verify: false
+  - key: declaration_6_reconciliation
+    title: { bg: 'Декларация образец 6 и внасяне на данъка от изравняването', en: 'Declaration 6 and payment of the reconciled tax' }
+    period: year
+    due: { monthsAfterPeriod: 2, day: 25 }
+    legalRef: 'ЗДДФЛ чл. 49 и 65; Наредба № Н-13, чл. 4'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: income_report_art73
+    title: { bg: 'Справки по чл. 73 ЗДДФЛ за изплатени доходи', en: 'Reports under Art. 73 of income paid' }
+    period: year
+    due: { monthsAfterPeriod: 2, day: 28 }
+    legalRef: 'ЗДДФЛ чл. 73, ал. 4 и 7'
+    penalty: income_report_late
+    verify: false
+  - key: income_report_art73_correction
+    title: { bg: 'Корекция на справките по чл. 73 ЗДДФЛ', en: 'Correction of the reports under Art. 73' }
+    period: year
+    due: { monthsAfterPeriod: 9, day: 30 }
+    optional: true
+    legalRef: 'ЗДДФЛ чл. 73, ал. 9'
+    verify: false
+  - key: working_conditions_declaration
+    title: { bg: 'Декларация за условията на труд', en: 'Declaration on working conditions' }
+    period: year
+    due: { monthsAfterPeriod: 4, day: 30 }
+    conditions: [{ fact: working_conditions_changed, op: eq, value: 'true' }]
+    legalRef: 'ЗЗБУТ чл. 15'
+    penalty: labour_rules_breach
+    verify: false
+
+  # The self-insured: skills social-security-self-insured and filing-obligations-by-person (A3, M1, R3)
+  - key: declaration_6_self_insured_annual
+    title: { bg: 'Декларация образец 6 на самоосигуряващ се за годината', en: 'Declaration 6 of the self-insured for the year' }
+    period: year
+    due: { monthsAfterPeriod: 4, day: 30 }
+    conditions: [{ fact: entity_kind, op: ne, value: sole_trader }]
+    legalRef: 'КСО чл. 6, ал. 9; Наредба № Н-13 от 17.12.2019 г., чл. 4, ал. 3, т. 2'
+    penalty: insurance_declaration_late
+    verify: true
+  # follows the term of the return: 30 June for a sole trader (and a farmer who chose чл. 29а)
+  - key: declaration_6_self_insured_annual_trader
+    title: { bg: 'Декларация образец 6 на едноличен търговец за годината', en: 'Declaration 6 of a sole trader for the year' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    conditions: [{ fact: entity_kind, op: eq, value: sole_trader }]
+    legalRef: 'КСО чл. 6, ал. 9; Наредба № Н-13 от 17.12.2019 г., чл. 4, ал. 3, т. 2'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: declaration_1_self_insured_annual
+    title: { bg: 'Декларация образец 1 веднъж за годината', en: 'Declaration 1 once for the year' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 2, day: 25 }
+    duringPeriod: true
+    optional: true
+    conditions: [{ fact: insured_for_pension_only, op: eq, value: 'true' }]
+    legalRef: 'Наредба № Н-13 от 17.12.2019 г., чл. 6'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: self_insured_insurance_type_change
+    title: { bg: 'Промяна на вида осигуряване на самоосигуряващ се', en: 'Change of the type of insurance of a self-insured person' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 1, day: 31 }
+    duringPeriod: true
+    optional: true
+    legalRef: 'НООСЛБГРЧМЛ чл. 1, ал. 4'
+    verify: true
+  - key: health_contribution_uninsured_monthly
+    title: { bg: 'Здравна вноска на неосигурен', en: 'Health contribution of an uninsured person' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 25 }
+    people: true
+    legalRef: 'ЗЗО чл. 40, ал. 5, т. 1'
+    penalty: contributions_late
+    verify: false
+
+  # Personal income tax: skills deadlines-and-penalties and filing-obligations-by-person
+  # not for the business income of a sole trader: that follows ЗКПО (ЗДДФЛ чл. 43, ал. 8), rows corporate_advance_*
   - key: advance_tax_quarterly
     title: { bg: 'Авансов данък за тримесечие', en: 'Quarterly advance tax' }
     period: quarter
     quarters: [1, 2, 3]
     due: { monthsAfterPeriod: 1, day: last }
-    legalRef: 'ЗДДФЛ чл. 55, чл. 67'
+    legalRef: 'ЗДДФЛ чл. 55, 56 и чл. 67, ал. 1 и 2'
     penalty: advance_tax_late
-    verify: true
+    verify: false
+  # what a payer files for fees and rent paid to individuals; Q4 only when the recipient asked in writing (чл. 65, ал. 13)
+  - key: payer_tax_declaration_quarterly
+    title: { bg: 'Декларация по чл. 55 ЗДДФЛ за удържан данък', en: 'Declaration under Art. 55 of tax withheld' }
+    period: quarter
+    quarters: [1, 2, 3]
+    due: { monthsAfterPeriod: 1, day: last }
+    conditions: [{ fact: individuals_paid, op: eq, value: 'true' }]
+    legalRef: 'ЗДДФЛ чл. 55, 56 и чл. 65, ал. 12 и 13'
+    penalty: advance_tax_late
+    verify: false
+  # final taxes of a non-resident: every quarter, the fourth too (чл. 67, ал. 2 exempts only advance tax)
+  - key: final_tax_nonresident_quarterly
+    title: { bg: 'Окончателен данък на чуждестранно лице', en: 'Final tax of a non-resident' }
+    period: quarter
+    due: { monthsAfterPeriod: 1, day: last }
+    people: true
+    legalRef: 'ЗДДФЛ чл. 37, 46, 55 и чл. 67, ал. 1'
+    penalty: advance_tax_late
+    verify: false
   - key: annual_personal_return
     title: { bg: 'Годишна данъчна декларация по чл. 50 ЗДДФЛ', en: 'Annual personal tax return (Art. 50)' }
     period: year
     due: { monthsAfterPeriod: 4, day: 30 }
     legalRef: 'ЗДДФЛ чл. 50, чл. 53, ал. 1'
     penalty: annual_return_late
-    verify: true
-  - key: declaration_6_self_insured_annual
-    title: { bg: 'Декларация образец 6 на самоосигуряващ се за годината', en: 'Declaration 6 of the self-insured for the year' }
+    verify: false
+  - key: early_filing_discount
+    title: { bg: 'Отстъпка за ранно подаване и плащане', en: 'Discount for filing and paying early' }
     period: year
-    due: { monthsAfterPeriod: 4, day: 30 }
-    legalRef: 'КСО чл. 6, ал. 8; Наредба № Н-13 от 17.12.2019 г.'
-    penalty: insurance_declaration_late
-    verify: true
+    due: { monthsAfterPeriod: 3, day: 31 }
+    optional: true
+    legalRef: 'ЗДДФЛ чл. 53, ал. 6'
+    verify: false
   - key: annual_return_sole_trader
     title: { bg: 'Годишна данъчна декларация на едноличен търговец', en: 'Annual tax return of a sole trader' }
     period: year
     due: { monthsAfterPeriod: 6, day: 30 }
-    legalRef: 'ЗДДФЛ чл. 53, ал. 2'
+    legalRef: 'ЗДДФЛ чл. 53, ал. 1; чл. 67, ал. 5'
     penalty: annual_return_late
-    verify: true
+    verify: false
+  # чл. 49, ал. 4: papers for the employer's reconciliation; чл. 22в, ал. 8 for the children's relief
+  - key: employee_relief_papers
+    title: { bg: 'Документи за облекчения при работодателя', en: 'Relief papers for the employer' }
+    period: year
+    due: { monthsAfterPeriod: 0, day: 31 }
+    duringPeriod: true
+    people: true
+    legalRef: 'ЗДДФЛ чл. 49, ал. 4; чл. 22в, ал. 8'
+    verify: false
+
+  # чл. 29а, ал. 4: by 31 December of the year before the first one, so in the tax year for the next one
+  - key: trader_taxation_choice
+    title: { bg: 'Избор земеделски стопанин да се облага като едноличен търговец', en: 'A farmer''s choice to be taxed as a sole trader' }
+    period: year
+    due: { monthsAfterPeriod: 0, day: 31 }
+    duringPeriod: true
+    optional: true
+    people: true
+    legalRef: 'ЗДДФЛ чл. 29а, ал. 4 и 5'
+    verify: false
+
+  # Corporate tax and accounts: skill corporate-tax-and-accounts, "Periodic obligations"
   - key: annual_corporate_return
     title: { bg: 'Годишна данъчна декларация по чл. 92 ЗКПО', en: 'Annual corporate tax return (Art. 92)' }
     period: year
     due: { monthsAfterPeriod: 6, day: 30 }
-    legalRef: 'ЗКПО чл. 92, ал. 1'
+    legalRef: 'ЗКПО чл. 92, ал. 2'
     penalty: corporate_return_late
+    verify: false
+  - key: annual_corporate_tax_payment
+    title: { bg: 'Плащане на годишния корпоративен данък', en: 'Payment of the annual corporate tax' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    legalRef: 'ЗКПО чл. 93'
+    penalty: tax_payment_late
+    verify: false
+  - key: expense_tax_annual
+    title: { bg: 'Данък върху разходите', en: 'Tax on expenses' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    conditions: [{ fact: has_taxable_expenses, op: eq, value: 'true' }]
+    legalRef: 'ЗКПО чл. 217'
+    penalty: corporate_return_late
+    verify: false
+  - key: annual_activity_report_nsi
+    title: { bg: 'Годишен отчет за дейността (НСИ)', en: 'Annual activity report (NSI)' }
+    period: year
+    due: { monthsAfterPeriod: 6, day: 30 }
+    conditions: [{ fact: had_activity, op: eq, value: 'true' }]
+    legalRef: 'ЗКПО чл. 92, ал. 3; Закон за статистиката чл. 20'
+    penalty: activity_report_late
+    verify: false
+  # the NSI's page for 2025; the window for 2026 is announced each December
+  - key: consolidated_activity_report_nsi
+    title: { bg: 'Консолидиран отчет за дейността (НСИ)', en: 'Consolidated activity report (NSI)' }
+    period: year
+    due: { monthsAfterPeriod: 9, day: 30 }
+    conditions: [{ fact: consolidated_group_parent, op: eq, value: 'true' }]
+    legalRef: 'Закон за статистиката чл. 20'
+    penalty: activity_report_late
     verify: true
+  # advance instalments: limits 300 000 and 3 000 000 лв (€153 387.56 and €1 533 875.64) of the net sales of the year before
+  # the previous one (чл. 83, ал. 2). For companies and for the business income of a sole trader (ЗДДФЛ чл. 43, ал. 8)
+  - key: corporate_advance_declaration
+    title: { bg: 'Декларация за авансови вноски (чл. 87а ЗКПО)', en: 'Declaration of advance instalments (Art. 87a)' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 4, day: 15 }
+    duringPeriod: true
+    conditions:
+      - { fact: net_sales_two_years_before, op: gt, value: '153387.56' }
+      - { fact: founded_this_or_last_year, op: eq, value: 'false' }
+    legalRef: 'ЗКПО чл. 87а, ал. 1'
+    penalty: corporate_return_late
+    verify: false
+  - key: corporate_advance_change
+    title: { bg: 'Промяна на авансовите вноски (чл. 88 ЗКПО)', en: 'Change of the advance instalments (Art. 88)' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 11, day: 15 }
+    duringPeriod: true
+    optional: true
+    legalRef: 'ЗКПО чл. 88, ал. 1'
+    verify: false
+  - key: corporate_advance_monthly_q1
+    title: { bg: 'Месечна авансова вноска за януари до март', en: 'Monthly advance instalment, January to March' }
+    period: month
+    months: [1, 2, 3]
+    dates: ['04-15', '04-15', '04-15']
+    conditions: &monthly_advance
+      - { fact: net_sales_two_years_before, op: gt, value: '1533875.64' }
+      - { fact: founded_this_or_last_year, op: eq, value: 'false' }
+    legalRef: 'ЗКПО чл. 84 и 90'
+    penalty: tax_payment_late
+    verify: false
+  - key: corporate_advance_monthly
+    title: { bg: 'Месечна авансова вноска', en: 'Monthly advance instalment' }
+    period: month
+    months: [4, 5, 6, 7, 8, 9, 10, 11]
+    due: { monthsAfterPeriod: 0, day: 15 }
+    duringPeriod: true
+    conditions: *monthly_advance
+    legalRef: 'ЗКПО чл. 84 и 90'
+    penalty: tax_payment_late
+    verify: false
+  - key: corporate_advance_monthly_december
+    title: { bg: 'Месечна авансова вноска за декември', en: 'Monthly advance instalment for December' }
+    period: month
+    months: [12]
+    due: { monthsAfterPeriod: 0, day: 1 }
+    duringPeriod: true
+    conditions: *monthly_advance
+    legalRef: 'ЗКПО чл. 84 и 90'
+    penalty: tax_payment_late
+    verify: false
+  - key: corporate_advance_quarterly
+    title: { bg: 'Тримесечна авансова вноска', en: 'Quarterly advance instalment' }
+    period: quarter
+    quarters: [1, 2]
+    due: { monthsAfterPeriod: 1, day: 15 }
+    conditions: &quarterly_advance
+      - { fact: net_sales_two_years_before, op: gt, value: '153387.56' }
+      - { fact: net_sales_two_years_before, op: lte, value: '1533875.64' }
+      - { fact: founded_this_or_last_year, op: eq, value: 'false' }
+    legalRef: 'ЗКПО чл. 85 и 90'
+    penalty: tax_payment_late
+    verify: false
+  - key: corporate_advance_quarterly_q3
+    title: { bg: 'Тримесечна авансова вноска за третото тримесечие', en: 'Quarterly advance instalment, third quarter' }
+    period: quarter
+    quarters: [3]
+    due: { monthsAfterPeriod: 3, day: 1 }
+    conditions: *quarterly_advance
+    legalRef: 'ЗКПО чл. 85 и 90'
+    penalty: tax_payment_late
+    verify: false
+  - key: withholding_tax_declaration
+    title: { bg: 'Декларация за данък при източника', en: 'Declaration of withholding tax' }
+    period: quarter
+    due: { monthsAfterPeriod: 1, day: last }
+    conditions: [{ fact: withholding_income_paid, op: eq, value: 'true' }]
+    legalRef: 'ЗКПО чл. 201, ал. 1; ЗДДФЛ чл. 55'
+    penalty: corporate_return_late
+    verify: false
+  - key: dividend_tax_payment
+    title: { bg: 'Плащане на данъка върху дивидента', en: 'Payment of the tax on the dividend' }
+    period: quarter
+    due: { monthsAfterPeriod: 1, day: last }
+    conditions: [{ fact: dividend_decided, op: eq, value: 'true' }]
+    legalRef: 'ЗДДФЛ чл. 65, ал. 2; ЗКПО чл. 202, ал. 1'
+    penalty: tax_payment_late
+    verify: false
   - key: financial_statements_publication
     title: { bg: 'Публикуване на годишния финансов отчет', en: 'Publication of the annual financial statements' }
     period: year
     due: { monthsAfterPeriod: 9, day: 30 }
     legalRef: 'Закон за счетоводството чл. 38, ал. 1'
     penalty: accounts_publication_late
-    verify: true
+    verify: false
+  # filed once, for the first inactive period; never by a sole trader (чл. 38, ал. 10)
   - key: no_activity_declaration
     title: { bg: 'Декларация за липса на дейност', en: 'Declaration of no activity' }
     period: year
     due: { monthsAfterPeriod: 6, day: 30 }
+    once: true
+    conditions: [{ fact: first_inactive_year, op: eq, value: 'true' }]
     legalRef: 'Закон за счетоводството чл. 38, ал. 9, т. 2'
     penalty: no_activity_declaration_late
+    verify: false
+  # the duty is in the act; the date is accounting practice
+  - key: inventory_annual
+    title: { bg: 'Годишна инвентаризация', en: 'Yearly stocktaking' }
+    period: year
+    due: { monthsAfterPeriod: 0, day: 31 }
+    duringPeriod: true
+    moves: false
+    conditions: [{ fact: net_sales, op: gt, value: '130000.00' }]
+    legalRef: 'Закон за счетоводството чл. 28'
+    verify: true
+  - key: corporate_return_correction
+    title: { bg: 'Еднократна корекция на декларацията по чл. 92 ЗКПО', en: 'One correction of the return under Art. 92' }
+    period: year
+    due: { monthsAfterPeriod: 9, day: 30 }
+    optional: true
+    legalRef: 'ЗКПО чл. 75, ал. 3'
+    verify: false
+  - key: public_benefit_report
+    title: { bg: 'Доклад на организация в обществена полза', en: 'Report of a public-benefit organisation' }
+    period: year
+    due: { monthsAfterPeriod: 9, day: 30 }
+    conditions:
+      - { fact: entity_kind, op: eq, value: association }
+      - { fact: public_benefit, op: eq, value: 'true' }
+    legalRef: 'ЗЮЛНЦ чл. 40, ал. 3'
+    verify: false
+
+  # Local taxes: skill registrations-and-local-taxes. Amounts are the municipality's; moved 30 April terms [verify per municipality]
+  - key: property_tax_first_instalment
+    title: { bg: 'Данък върху имотите, първа вноска', en: 'Property tax, first instalment' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 6, day: 30 }
+    duringPeriod: true
+    conditions: [{ fact: owns_property, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 28'
+    penalty: tax_payment_late
+    verify: false
+  - key: property_tax_second_instalment
+    title: { bg: 'Данък върху имотите, втора вноска', en: 'Property tax, second instalment' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 10, day: 31 }
+    duringPeriod: true
+    conditions: [{ fact: owns_property, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 28'
+    penalty: tax_payment_late
+    verify: false
+  - key: property_tax_discount
+    title: { bg: 'Отстъпка при плащане на данъка върху имотите наведнъж', en: 'Discount for paying the property tax at once' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 4, day: 30 }
+    duringPeriod: true
+    optional: true
+    conditions: [{ fact: owns_property, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 28'
+    verify: true
+  - key: vehicle_tax_first_instalment
+    title: { bg: 'Данък върху превозните средства, първа вноска', en: 'Vehicle tax, first instalment' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 6, day: 30 }
+    duringPeriod: true
+    conditions: [{ fact: owns_vehicle, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 60'
+    penalty: tax_payment_late
+    verify: false
+  - key: vehicle_tax_second_instalment
+    title: { bg: 'Данък върху превозните средства, втора вноска', en: 'Vehicle tax, second instalment' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 10, day: 31 }
+    duringPeriod: true
+    conditions: [{ fact: owns_vehicle, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 60'
+    penalty: tax_payment_late
+    verify: false
+  - key: vehicle_tax_discount
+    title: { bg: 'Отстъпка при плащане на данъка върху превозните средства наведнъж', en: 'Discount for paying the vehicle tax at once' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 4, day: 30 }
+    duringPeriod: true
+    optional: true
+    conditions: [{ fact: owns_vehicle, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 60'
+    verify: true
+  # for the waste fee of the next year
+  - key: waste_fee_exemption_declaration
+    title: { bg: 'Декларация за освобождаване от такса битови отпадъци', en: 'Declaration for exemption from the waste fee' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 10, day: 31 }
+    duringPeriod: true
+    optional: true
+    conditions:
+      - { fact: owns_property, op: eq, value: 'true' }
+      - { fact: waste_collection_not_used, op: eq, value: 'true' }
+    legalRef: 'ЗМДТ чл. 71, т. 2 и 3'
+    verify: false
+  - key: patent_tax_declaration
+    title: { bg: 'Декларация за патентен данък', en: 'Patent tax declaration' }
+    period: year
+    due: { from: year_before, monthsAfterPeriod: 1, day: 31 }
+    duringPeriod: true
+    legalRef: 'ЗМДТ чл. 61н, ал. 1'
+    penalty: patent_declaration_late
+    verify: false
+  - key: patent_tax_instalment
+    title: { bg: 'Вноска за патентен данък', en: 'Patent tax instalment' }
+    period: quarter
+    dates: ['01-31', '04-30', '07-31', '10-31']
+    duringPeriod: true
+    legalRef: 'ЗМДТ чл. 61п'
+    penalty: tax_payment_late
+    verify: false
+  - key: tourist_tax_monthly
+    title: { bg: 'Туристически данък', en: 'Tourist tax' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 15 }
+    conditions: [{ fact: provides_accommodation, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 61с, ал. 7'
+    penalty: tax_payment_late
+    verify: false
+  - key: tourist_tax_annual_declaration
+    title: { bg: 'Годишна декларация за туристически данък', en: 'Yearly tourist tax declaration' }
+    period: year
+    due: { monthsAfterPeriod: 1, day: 31 }
+    conditions: [{ fact: provides_accommodation, op: eq, value: 'true' }]
+    legalRef: 'ЗМДТ чл. 61р, ал. 5'
+    penalty: local_tax_declaration_late
+    verify: false
+  - key: tourist_tax_capacity_difference
+    title: { bg: 'Доплащане на туристически данък до 30% от капацитета', en: 'Top-up of the tourist tax to 30% of capacity' }
+    period: year
+    due: { monthsAfterPeriod: 3, day: 1 }
+    conditions:
+      - { fact: provides_accommodation, op: eq, value: 'true' }
+      - { fact: occupancy_below_minimum, op: eq, value: 'true' }
+    legalRef: 'ЗМДТ чл. 61с, ал. 4'
+    penalty: tax_payment_late
+    verify: false
+
+  # Statistics of the national bank, excise, platforms: skill registrations-and-local-taxes, "Other periodic reports"
+  - key: bnb_quarterly_report
+    title: { bg: 'Тримесечен отчет до БНБ', en: 'Quarterly report to the national bank' }
+    period: quarter
+    quarters: [1, 2, 3]
+    due: { monthsAfterPeriod: 1, day: 20 }
+    conditions: [{ fact: bnb_quarterly_threshold_met, op: eq, value: 'true' }]
+    legalRef: 'Наредба № 27 на БНБ чл. 12, ал. 2'
+    penalty: bnb_report_late
+    verify: true
+  - key: bnb_quarterly_report_q4
+    title: { bg: 'Тримесечен отчет до БНБ за четвъртото тримесечие', en: 'Quarterly report to the national bank, fourth quarter' }
+    period: quarter
+    quarters: [4]
+    due: { monthsAfterPeriod: 1, day: 25 }
+    conditions: [{ fact: bnb_quarterly_threshold_met, op: eq, value: 'true' }]
+    legalRef: 'Наредба № 27 на БНБ чл. 12, ал. 3'
+    penalty: bnb_report_late
+    verify: true
+  - key: bnb_annual_report
+    title: { bg: 'Годишен отчет до БНБ', en: 'Yearly report to the national bank' }
+    period: year
+    due: { monthsAfterPeriod: 1, day: 25 }
+    conditions: [{ fact: bnb_annual_threshold_met, op: eq, value: 'true' }]
+    legalRef: 'Наредба № 27 на БНБ чл. 12, ал. 4'
+    penalty: bnb_report_late
+    verify: true
+  - key: bnb_annual_report_person
+    title: { bg: 'Годишна форма СПБ-8 до БНБ', en: 'Yearly form SPB-8 to the national bank' }
+    period: year
+    due: { monthsAfterPeriod: 3, day: 31 }
+    conditions: [{ fact: foreign_claims_or_debts, op: gte, value: '25000.00' }]
+    legalRef: 'Валутен закон чл. 10, ал. 2; Наредба № 27 на БНБ чл. 13'
+    penalty: bnb_report_late
+    verify: true
+  - key: excise_declaration
+    title: { bg: 'Акцизна декларация', en: 'Excise declaration' }
+    period: month
+    due: { monthsAfterPeriod: 1, day: 14 }
+    conditions: [{ fact: excise_registered, op: eq, value: 'true' }]
+    legalRef: 'ЗАДС чл. 44 и 87'
+    verify: true
+  - key: dac7_platform_report
+    title: { bg: 'Отчет на оператор на платформа', en: 'Report of a platform operator' }
+    period: year
+    due: { monthsAfterPeriod: 1, day: 31 }
+    conditions: [{ fact: platform_operator, op: eq, value: 'true' }]
+    legalRef: 'ДОПК чл. 143я11'
+    verify: false
+  # ЗВЕРБ чл. 32, ал. 1 as amended by ДВ бр. 82/2026, read only in secondary sources
+  - key: articles_in_euro
+    title: { bg: 'Капитал в евро в учредителния акт', en: 'Capital in euro in the articles' }
+    period: year
+    dates: ['2028-12-31']
+    once: true
+    legalRef: 'ЗВЕРБ чл. 32, ал. 1'
     verify: true
 
-obligations:
-  - { serviceKey: vat_monthly, entityKinds: [company, sole_trader], deadlines: [vat_return_monthly] }
-  - { serviceKey: payroll, entityKinds: [company, sole_trader, association], deadlines: [declaration_1_monthly, declaration_6_monthly] }
-  - { serviceKey: self_insured, entityKinds: [person, sole_trader], deadlines: [declaration_1_monthly, declaration_6_self_insured_annual] }
-  - { serviceKey: advance_tax, entityKinds: [person, sole_trader], deadlines: [advance_tax_quarterly] }
-  - { serviceKey: personal_return, entityKinds: [person], deadlines: [annual_personal_return] }
-  - { serviceKey: sole_trader_return, entityKinds: [sole_trader], deadlines: [annual_return_sole_trader] }
-  - { serviceKey: annual_accounts, entityKinds: [company], deadlines: [annual_corporate_return, financial_statements_publication] }
-  - { serviceKey: no_activity, entityKinds: [company, sole_trader], deadlines: [no_activity_declaration] }
+events:
+  # skill registrations-and-local-taxes, "Event terms"
+  - key: register_change
+    title: { bg: 'Вписване на промяна в търговския регистър', en: 'Entry of a change in the commercial register' }
+    event: { bg: 'Дата на промяната', en: 'Date of the change' }
+    term: { days: 7 }
+    legalRef: 'ЗТРРЮЛНЦ чл. 6, ал. 2'
+    verify: true
+  - key: bulstat_registration
+    title: { bg: 'Регистрация в регистър БУЛСТАТ', en: 'Registration in the BULSTAT register' }
+    event: { bg: 'Начало или промяна на дейността', en: 'Start or change of the activity' }
+    term: { days: 7 }
+    legalRef: 'Закон за регистър БУЛСТАТ чл. 12'
+    verify: true
+  - key: beneficial_owner_change
+    title: { bg: 'Деклариране на действителен собственик', en: 'Declaration of the beneficial owner' }
+    event: { bg: 'Дата на вписването или промяната', en: 'Date of the entry or change' }
+    term: { days: 7 }
+    legalRef: 'ЗМИП чл. 63, ал. 3 и 4'
+    penalty: beneficial_owner_late
+    verify: false
+  - key: manager_resignation
+    title: { bg: 'Заличаване на напуснал управител', en: 'Removal of a manager who resigned' }
+    event: { bg: 'Дата на получаване на предизвестието', en: 'Date the notice was received' }
+    term: { months: 1 }
+    legalRef: 'ТЗ чл. 141, ал. 5'
+    verify: false
+  - key: property_declaration
+    title: { bg: 'Декларация за недвижим имот', en: 'Property declaration' }
+    event: { bg: 'Придобиване, построяване или промяна на имота', en: 'Property bought, built or changed' }
+    term: { months: 2 }
+    legalRef: 'ЗМДТ чл. 14'
+    penalty: property_declaration_late
+    verify: false
+  - key: vehicle_declaration
+    title: { bg: 'Декларация за превозно средство', en: 'Vehicle declaration' }
+    event: { bg: 'Придобиване на превозното средство', en: 'Vehicle acquired' }
+    term: { months: 2 }
+    legalRef: 'ЗМДТ чл. 54, ал. 3 и 4'
+    penalty: local_tax_declaration_late
+    verify: false
+  - key: patent_change
+    title: { bg: 'Промяна в обстоятелствата за патентен данък', en: 'Change of facts for the patent tax' }
+    event: { bg: 'Дата на промяната', en: 'Date of the change' }
+    term: { days: 7 }
+    legalRef: 'ЗМДТ чл. 61н, ал. 3'
+    penalty: patent_declaration_late
+    verify: false
+  - key: patent_limit_passed
+    title: { bg: 'Отпадане на патентния данък', en: 'End of the patent tax' }
+    event: { bg: 'Надхвърлен оборот или регистрация по ДДС', en: 'Turnover limit passed or VAT registration' }
+    term: { due: { monthsAfterPeriod: 1, day: last } }
+    legalRef: 'ЗМДТ чл. 61н, ал. 4'
+    penalty: patent_declaration_late
+    verify: false
+  - key: bnb_declaration
+    title: { bg: 'Декларация до БНБ за сделка с чужбина', en: 'Declaration to the national bank of a foreign transaction' }
+    event: { bg: 'Дата на договора, сметката или инвестицията', en: 'Date of the loan, account or investment' }
+    term: { workingDays: 15 }
+    legalRef: 'Наредба № 27 на БНБ чл. 6'
+    penalty: bnb_report_late
+    verify: true
+  - key: insolvency_petition
+    title: { bg: 'Молба за откриване на производство по несъстоятелност', en: 'Petition for insolvency' }
+    event: { bg: 'Дата на неплатежоспособността или свръхзадължеността', en: 'Date of insolvency or over-indebtedness' }
+    term: { days: 30 }
+    legalRef: 'ТЗ чл. 626'
+    verify: false
+  - key: last_period_return
+    title: { bg: 'Данъчна декларация за последния период', en: 'Tax return for the last period' }
+    event: { bg: 'Дата на заличаването', en: 'Date of the deletion' }
+    term: { days: 30 }
+    legalRef: 'ЗКПО чл. 162 и 163'
+    penalty: corporate_return_late
+    verify: false
+  - key: waste_fee_payment
+    title: { bg: 'Такса битови отпадъци', en: 'Waste fee' }
+    event: { bg: 'Срок от съобщението на общината', en: 'Date in the notice of the municipality' }
+    term: { given: true }
+    legalRef: 'ЗМДТ чл. 69'
+    penalty: tax_payment_late
+    verify: true
 
-# PV20 [verify deadline]: skills/tax-law/bg-form-2001-and-appendices ("Corrective returns") and
-# docs/legal/form-2001-check-2026-11.md item 14 (NRA handbook, a secondary source): before 30 April a new full return
-# replaces the old one; after it one correction until 30 September of the following year, marked in the box at the
-# top of the first page; after that only via ДОПК чл. 103-104. Not read in the act itself: stays verify.
+  # skill service-catalogue, "New deadline rules"; vat-and-ledgers, section 1; filing-obligations-by-person, section 2.4
+  - key: vat_registration_application
+    title: { bg: 'Заявление за регистрация по ДДС', en: 'Application for VAT registration' }
+    event: { bg: 'Ден, в който оборотът е надхвърлен', en: 'Day the turnover limit was passed' }
+    term: { days: 7 }
+    legalRef: 'ЗДДС чл. 96, ал. 1 и 6'
+    penalty: vat_registration_late
+    verify: false
+  # чл. 97а: at least 7 days before the tax becomes due, at any amount. A term counted back does not move forward
+  - key: vat_registration_services
+    title: { bg: 'Регистрация по ДДС за услуги от или към ЕС', en: 'VAT registration for services from or to the EU' }
+    event: { bg: 'Ден, в който данъкът става изискуем', en: 'Day the tax becomes chargeable' }
+    term: { days: 7, before: true }
+    legalRef: 'ЗДДС чл. 97а'
+    penalty: vat_registration_late
+    verify: false
+  - key: vat_registration_goods
+    title: { bg: 'Регистрация по ДДС за стоки от ЕС', en: 'VAT registration for goods from the EU' }
+    event: { bg: 'Ден, в който прагът ще бъде надхвърлен', en: 'Day the threshold will be passed' }
+    term: { days: 7, before: true }
+    legalRef: 'ЗДДС чл. 99'
+    penalty: vat_registration_late
+    verify: false
+  - key: vat_deregistration_application
+    title: { bg: 'Заявление за дерегистрация по ДДС', en: 'Application for VAT deregistration' }
+    event: { bg: 'Ден, в който е възникнало основанието', en: 'Day the ground arose' }
+    term: { days: 14 }
+    legalRef: 'ЗДДС чл. 107 и чл. 109, ал. 1'
+    verify: false
+  - key: new_vehicle_from_eu
+    title: { bg: 'Декларация и ДДС за ново превозно средство от ЕС', en: 'Declaration and VAT for a new vehicle from the EU' }
+    event: { bg: 'Ден, в който данъкът е станал изискуем', en: 'Day the tax became chargeable' }
+    term: { due: { monthsAfterPeriod: 1, day: 14 } }
+    people: true
+    legalRef: 'ЗДДС чл. 91 и 168'
+    verify: false
+  - key: intrastat_first_declaration
+    title: { bg: 'Първа Интрастат декларация', en: 'First Intrastat declaration' }
+    event: { bg: 'Месец, в който прагът е надхвърлен', en: 'Month the threshold was passed' }
+    term: { due: { monthsAfterPeriod: 1, day: 20 } }
+    legalRef: 'Наредба № Н-4 чл. 11'
+    verify: true
+  - key: self_insured_event
+    title: { bg: 'Декларация за самоосигуряващо се лице (ОКд-5)', en: 'Declaration of a self-insured person (OKd-5)' }
+    event: { bg: 'Начало, прекъсване, възобновяване или край', en: 'Start, pause, resumption or end' }
+    term: { days: 7 }
+    legalRef: 'НООСЛБГРЧМЛ чл. 1, ал. 2 и 3'
+    penalty: insurance_declaration_late
+    verify: true
+  - key: uninsured_declaration_7
+    title: { bg: 'Декларация образец 7', en: 'Declaration 7 (own health insurance)' }
+    event: { bg: 'Първи ден без осигуряване', en: 'First day without insurance' }
+    term: { due: { monthsAfterPeriod: 1, day: 25 } }
+    people: true
+    legalRef: 'ЗЗО чл. 40, ал. 5, т. 2; Наредба № Н-13, чл. 4, ал. 4'
+    penalty: health_declaration_late
+    verify: true
+  # 3 days, and before the person starts work. Calendar or working days was not confirmed [verify]
+  - key: employment_record_change
+    title: { bg: 'Вписване на трудов договор или промяна', en: 'Entry of an employment contract or a change' }
+    event: { bg: 'Дата на сключване или промяна на договора', en: 'Date the contract was made or changed' }
+    term: { days: 3 }
+    legalRef: 'КТ чл. 62, ал. 3; наредба за регистъра на заетостта'
+    penalty: employment_record_late
+    verify: true
+  - key: employment_record_termination
+    title: { bg: 'Вписване на прекратен трудов договор', en: 'Entry of an ended employment contract' }
+    event: { bg: 'Дата на прекратяване', en: 'Date the contract ended' }
+    term: { days: 7 }
+    legalRef: 'КТ чл. 62, ал. 3; наредба за регистъра на заетостта'
+    penalty: employment_record_late
+    verify: true
+  - key: work_accident_report
+    title: { bg: 'Декларация за трудова злополука', en: 'Report of a work accident' }
+    event: { bg: 'Дата на злополуката', en: 'Date of the accident' }
+    term: { workingDays: 3 }
+    legalRef: 'Декларация за трудова злополука, образец О-11 на НОИ'
+    verify: true
+  - key: letter_response
+    title: { bg: 'Отговор на писмо от институция', en: 'Reply to a letter of an authority' }
+    event: { bg: 'Последен ден по писмото, считано от връчването', en: 'Last day by the letter, counted from service' }
+    term: { given: true }
+    legalRef: 'Срокът е посочен в писмото'
+    verify: true
+  - key: inspection_measure_due
+    title: { bg: 'Изпълнение на предписание от проверка', en: 'Measure ordered by an inspection' }
+    event: { bg: 'Срок в протокола', en: 'Date in the protocol' }
+    term: { given: true }
+    legalRef: 'Срокът е посочен в протокола'
+    verify: true
+  - key: audit_objection
+    title: { bg: 'Възражение срещу ревизионен доклад', en: 'Objection to an audit report' }
+    event: { bg: 'Дата на връчване на доклада', en: 'Date the report was served' }
+    term: { days: 14 }
+    legalRef: 'ДОПК чл. 117'
+    verify: true
+  - key: audit_act_appeal
+    title: { bg: 'Обжалване на ревизионен акт', en: 'Appeal against an audit act' }
+    event: { bg: 'Дата на връчване на акта', en: 'Date the act was served' }
+    term: { days: 14 }
+    legalRef: 'ДОПК чл. 120'
+    verify: true
+  # the skill gives no term: the date is the one the person enters
+  - key: penalty_appeal_term
+    title: { bg: 'Обжалване на наказателно постановление', en: 'Appeal against a penalty decision' }
+    event: { bg: 'Последен ден за обжалване', en: 'Last day to appeal' }
+    term: { given: true }
+    legalRef: 'Срокът е посочен в постановлението'
+    verify: true
+  - key: a1_expiry
+    title: { bg: 'Изтичащо удостоверение A1', en: 'A1 certificate expiring' }
+    event: { bg: 'Последен ден на удостоверението', en: 'Last day of the certificate' }
+    term: { given: true }
+    moves: false
+    legalRef: 'Срокът е посочен в удостоверението'
+    verify: true
+  - key: permit_expiry
+    title: { bg: 'Изтичащо разрешение за работа или пребиваване', en: 'Work or residence permit expiring' }
+    event: { bg: 'Последен ден на разрешението', en: 'Last day of the permit' }
+    term: { given: true }
+    moves: false
+    legalRef: 'Срокът е посочен в разрешението'
+    verify: true
+  - key: aml_review
+    title: { bg: 'Преглед на мерките срещу изпирането на пари', en: 'Anti-money-laundering review' }
+    event: { bg: 'Дата по плана на кантората', en: 'Date in the firm''s plan' }
+    term: { given: true }
+    legalRef: 'Вътрешно правило на кантората'
+    verify: true
+  - key: gdpr_yearly_review
+    title: { bg: 'Годишен преглед на защитата на личните данни', en: 'Yearly data protection review' }
+    event: { bg: 'Дата по плана на кантората', en: 'Date in the firm''s plan' }
+    term: { given: true }
+    legalRef: 'Вътрешно правило на кантората'
+    verify: true
+  - key: retention_review
+    title: { bg: 'Преглед на сроковете за съхранение', en: 'Review of retention periods' }
+    event: { bg: 'Дата по плана на кантората', en: 'Date in the firm''s plan' }
+    term: { given: true }
+    legalRef: 'Вътрешно правило на кантората'
+    verify: true
+
+  # Events of a person: skill filing-obligations-by-person, sections 2.1, 2.4 and 2.5
+  - key: inheritance_declaration
+    title: { bg: 'Декларация за наследство', en: 'Inheritance declaration' }
+    event: { bg: 'Дата на смъртта', en: 'Date of death' }
+    term: { months: 6 }
+    people: true
+    legalRef: 'ЗМДТ чл. 32'
+    verify: false
+  - key: deceased_final_return
+    title: { bg: 'Годишна декларация за починал', en: 'Annual return of a deceased person' }
+    event: { bg: 'Дата на смъртта', en: 'Date of death' }
+    term: { months: 6 }
+    people: true
+    legalRef: 'ЗДДФЛ чл. 50, ал. 9; чл. 53, ал. 3 до 5'
+    penalty: annual_return_late
+    verify: false
+  - key: deceased_declaration_1
+    title: { bg: 'Последна декларация образец 1 на починал', en: 'Last declaration 1 of a deceased person' }
+    event: { bg: 'Дата на смъртта', en: 'Date of death' }
+    term: { due: { monthsAfterPeriod: 6, day: last } }
+    people: true
+    legalRef: 'Наредба № Н-13, чл. 4, ал. 1, т. 6'
+    verify: true
+  # чл. 125, ал. 13: 2 months after accepting the inheritance, at the latest this date
+  - key: deceased_vat_return
+    title: { bg: 'Последна справка-декларация по ДДС на починал', en: 'Last VAT return of a deceased person' }
+    event: { bg: 'Дата на смъртта', en: 'Date of death' }
+    term: { due: { monthsAfterPeriod: 7, day: 14 } }
+    people: true
+    legalRef: 'ЗДДС чл. 125, ал. 13'
+    verify: false
+  - key: gift_declaration
+    title: { bg: 'Декларация и данък за дарение', en: 'Declaration and tax for a gift' }
+    event: { bg: 'Дата на получаване', en: 'Date received' }
+    term: { months: 2 }
+    people: true
+    legalRef: 'ЗМДТ чл. 44, 48 и чл. 49, ал. 3 и 4'
+    penalty: local_tax_declaration_late
+    verify: false
+
+obligations:
+  # personal returns
+  - serviceKey: personal_return
+    entityKinds: [person]
+    deadlines: [annual_personal_return, early_filing_discount]
+  - { serviceKey: rental_income_return, entityKinds: [person], deadlines: [annual_personal_return, early_filing_discount] }
+  - { serviceKey: property_sale_return, entityKinds: [person], deadlines: [annual_personal_return, early_filing_discount] }
+  - { serviceKey: investments_return, entityKinds: [person], deadlines: [annual_personal_return, early_filing_discount, bnb_annual_report_person] }
+  - { serviceKey: foreign_income_return, entityKinds: [person], deadlines: [annual_personal_return, early_filing_discount] }
+  - { serviceKey: farmer_return, entityKinds: [person], deadlines: [annual_personal_return, declaration_6_self_insured_annual] }
+  - serviceKey: sole_trader_return
+    entityKinds: [sole_trader]
+    deadlines: [annual_return_sole_trader, declaration_6_self_insured_annual_trader, annual_activity_report_nsi, expense_tax_annual, financial_statements_publication]
+    conditions:
+      # a sole trader publishes only when subject to audit (Закон за счетоводството чл. 38, ал. 9, т. 1)
+      - { deadline: financial_statements_publication, conditions: [{ fact: audit_required, op: eq, value: 'true' }] }
+  - { serviceKey: patent_tax, entityKinds: [person, sole_trader], deadlines: [patent_tax_declaration, patent_tax_instalment], events: [patent_change, patent_limit_passed] }
+  - { serviceKey: advance_tax, entityKinds: [person], deadlines: [advance_tax_quarterly] }
+  - serviceKey: self_insured
+    entityKinds: [person, sole_trader]
+    deadlines:
+      - declaration_1_monthly
+      - contributions_payment_monthly
+      - declaration_6_self_insured_annual
+      - declaration_6_self_insured_annual_trader
+      - declaration_1_self_insured_annual
+      - self_insured_insurance_type_change
+      - noi_certificates_monthly
+    events: [self_insured_event]
+  - { serviceKey: freelancer_registration, entityKinds: [person], events: [bulstat_registration, self_insured_event] }
+  - { serviceKey: a1_certificates, entityKinds: [company, sole_trader, person], events: [a1_expiry] }
+  - serviceKey: local_taxes
+    entityKinds: [company, sole_trader, person, association]
+    deadlines:
+      - property_tax_discount
+      - property_tax_first_instalment
+      - property_tax_second_instalment
+      - vehicle_tax_discount
+      - vehicle_tax_first_instalment
+      - vehicle_tax_second_instalment
+      - waste_fee_exemption_declaration
+      - tourist_tax_monthly
+      - tourist_tax_annual_declaration
+      - tourist_tax_capacity_difference
+    events: [property_declaration, vehicle_declaration, waste_fee_payment]
+  - { serviceKey: corrective_filing, entityKinds: [company, sole_trader, person, association], deadlines: [corporate_return_correction], events: [letter_response] }
+  # bookkeeping
+  - { serviceKey: bookkeeping_monthly, entityKinds: [company, sole_trader, association], deadlines: [saft_monthly, excise_declaration] }
+  - { serviceKey: stock_accounting, entityKinds: [company, sole_trader], deadlines: [inventory_annual] }
+  - { serviceKey: fixed_assets_monthly, entityKinds: [company, sole_trader, association], events: [vehicle_declaration, property_declaration] }
+  - serviceKey: loan_lease_schedules
+    entityKinds: [company, sole_trader]
+    deadlines: [bnb_quarterly_report, bnb_quarterly_report_q4, bnb_annual_report]
+    events: [bnb_declaration]
+  # VAT
+  - { serviceKey: vat_monthly, entityKinds: [company, sole_trader, person, association], deadlines: [vat_return_monthly, vat_payment_monthly, cash_declaration_quarterly] }
+  - { serviceKey: vies_monthly, entityKinds: [company, sole_trader, person, association], deadlines: [vies_declaration_monthly] }
+  - { serviceKey: intrastat_monthly, entityKinds: [company, sole_trader], deadlines: [intrastat_declaration_monthly], events: [intrastat_first_declaration] }
+  - { serviceKey: oss_quarterly, entityKinds: [company, sole_trader, person], deadlines: [oss_return_quarterly] }
+  - { serviceKey: ecommerce_accounting, entityKinds: [company, sole_trader], deadlines: [vat_return_monthly, vat_payment_monthly, oss_return_quarterly, dac7_platform_report] }
+  - serviceKey: vat_registration
+    entityKinds: [company, sole_trader, person, association]
+    events: [vat_registration_application, vat_registration_services, vat_registration_goods, vat_deregistration_application]
+  - { serviceKey: vat_refund, entityKinds: [company, sole_trader], deadlines: [foreign_vat_refund_claim], events: [letter_response] }
+  - { serviceKey: customs_import_file, entityKinds: [company, sole_trader], deadlines: [vat_return_monthly, vat_payment_monthly] }
+  # payroll
+  - serviceKey: payroll
+    entityKinds: [company, sole_trader, person, association]
+    deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly, employment_tax_payment_monthly]
+  - serviceKey: civil_contracts
+    entityKinds: [company, sole_trader, association]
+    deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly, payer_tax_declaration_quarterly]
+    conditions:
+      # only for months in which people were paid
+      - { deadline: declaration_1_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
+      - { deadline: declaration_6_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
+      - { deadline: contributions_payment_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
+  - { serviceKey: employment_contract_docs, entityKinds: [company, sole_trader, association], events: [employment_record_change, employment_record_termination, permit_expiry] }
+  - { serviceKey: sick_leave_processing, entityKinds: [company, sole_trader, person, association], deadlines: [noi_certificates_monthly] }
+  - serviceKey: employer_annual_reports
+    entityKinds: [company, sole_trader, person, association]
+    deadlines: [employer_annual_reconciliation, declaration_6_reconciliation, income_report_art73, income_report_art73_correction]
+    conditions:
+      - { deadline: employer_annual_reconciliation, conditions: [{ fact: employs_people, op: eq, value: 'true' }] }
+      - { deadline: declaration_6_reconciliation, conditions: [{ fact: employs_people, op: eq, value: 'true' }] }
+  - { serviceKey: health_and_safety_file, entityKinds: [company, sole_trader, association], deadlines: [working_conditions_declaration], events: [work_accident_report] }
+  # year end; an association buys it when it has trade (service-catalogue)
+  - serviceKey: annual_accounts
+    entityKinds: [company, association]
+    deadlines: [annual_corporate_return, annual_corporate_tax_payment, financial_statements_publication, expense_tax_annual, public_benefit_report]
+  - { serviceKey: no_activity, entityKinds: [company, association], deadlines: [no_activity_declaration] }
+  - serviceKey: corporate_advances
+    entityKinds: [company, sole_trader, association]
+    deadlines:
+      - corporate_advance_declaration
+      - corporate_advance_change
+      - corporate_advance_monthly_q1
+      - corporate_advance_monthly
+      - corporate_advance_monthly_december
+      - corporate_advance_quarterly
+      - corporate_advance_quarterly_q3
+  - { serviceKey: dividend_distribution, entityKinds: [company], deadlines: [dividend_tax_payment, withholding_tax_declaration] }
+  - { serviceKey: withholding_tax, entityKinds: [company, sole_trader, association], deadlines: [withholding_tax_declaration, payer_tax_declaration_quarterly] }
+  - { serviceKey: nsi_annual_report, entityKinds: [company, sole_trader, association], deadlines: [annual_activity_report_nsi, consolidated_activity_report_nsi] }
+  # registrations, letters, compliance
+  - { serviceKey: company_formation, entityKinds: [company, sole_trader, association], events: [register_change, beneficial_owner_change] }
+  - { serviceKey: commercial_register_change, entityKinds: [company, association], deadlines: [articles_in_euro], events: [register_change, beneficial_owner_change, manager_resignation] }
+  - { serviceKey: company_liquidation, entityKinds: [company, association], events: [last_period_return, register_change, insolvency_petition] }
+  - { serviceKey: registered_address, entityKinds: [company], events: [letter_response] }
+  - { serviceKey: authority_letters, entityKinds: [company, sole_trader, person, association], events: [letter_response] }
+  - { serviceKey: authority_inspection, entityKinds: [company, sole_trader, association], events: [letter_response, inspection_measure_due] }
+  - { serviceKey: tax_audit_representation, entityKinds: [company, sole_trader, person, association], events: [letter_response, audit_objection] }
+  - { serviceKey: tax_appeal, entityKinds: [company, sole_trader, person, association], events: [audit_act_appeal, penalty_appeal_term] }
+  - { serviceKey: tax_account_review, entityKinds: [company, sole_trader, person, association], events: [letter_response] }
+  - { serviceKey: document_digitisation, entityKinds: [company, sole_trader, association], events: [retention_review] }
+  - { serviceKey: aml_onboarding, entityKinds: [company, sole_trader, person, association], events: [aml_review] }
+  - { serviceKey: gdpr_documentation, entityKinds: [company, sole_trader, association], events: [gdpr_yearly_review] }
+
+# PV20: until 30 April any number of new returns (ДОПК чл. 104, ал. 1 and 2); then one correction until 30 September of the
+# following year (ЗДДФЛ чл. 53, ал. 2); after it only via ДОПК чл. 103-104. Read in the act on lex.bg on 27 December 2026
+# (skill filing-obligations-by-person, "Corrections of A1").
 corrections:
   - returnRule: annual_personal_return
     correctionDue: { monthsAfterPeriod: 9, day: 30 }
     legalRef: 'ЗДДФЛ чл. 53, ал. 2; ДОПК чл. 103-104'
-    verify: true
+    verify: false
 
+# A return for 2026 that is late is late IN 2027, so the amounts from 1 January 2027 (ДВ бр. 110 and 113/2026) apply to it.
 penalties:
-  # skills/tax-law/bg-deadlines-and-penalties: "Fine up to 500 лв; up to 1 000 лв on repeat [verify EUR]", ЗДДФЛ чл. 80.
   - key: annual_return_late
-    legalRef: 'ЗДДФЛ чл. 80'
-    max: '255.65'
-    repeatMax: '511.29'
-    convertedFrom: { currency: BGN, max: '500', repeatMax: '1000' }
+    legalRef: 'ЗДДФЛ чл. 80, ал. 1 и 3'
     verify: true
-  # No primary source for the amounts below was found: left empty, never invented. Late payment of tax carries interest
-  # under ДОПК чл. 175 (`interest`), whose rate is not in the pack.
-  # ЗДДС чл. 179, ал. 1: 500 to 10 000 лв, a fine (глоба) for a person who is not a trader, a property sanction (имуществена
-  # санкция) for a company or sole trader. Text of the 2015 amendment as quoted on trudipravo.bg; not the act in force, so verify.
+    amounts:
+      - { validTo: '2026-12-31', max: '255.65', repeatMax: '511.29', convertedFrom: { currency: BGN, max: '500', repeatMax: '1000' } }
+      - { validFrom: '2027-01-01', max: '500.00', repeatMax: '1000.00', verify: false }
   - key: vat_return_late
     legalRef: 'ЗДДС чл. 179, ал. 1'
-    min: '255.65'
-    max: '5112.92'
-    convertedFrom: { currency: BGN, min: '500', max: '10000' }
     interest: 'ДОПК чл. 175: лихва за забава върху недеклариран и невнесен данък'
     verify: true
-  - { key: insurance_declaration_late, legalRef: 'КСО чл. 355', verify: true }
-  - { key: corporate_return_late, legalRef: 'ЗКПО чл. 261', verify: true }
-  - { key: accounts_publication_late, legalRef: 'Закон за счетоводството чл. 74', verify: true }
-  # Quarterly advance tax: no fine for a late advance payment is known to the skills; late payment bears interest (ДОПК чл. 175).
-  - { key: advance_tax_late, legalRef: 'ЗДДФЛ чл. 67; ДОПК чл. 175', interest: 'ДОПК чл. 175: лихва за забава върху невнесения авансов данък', verify: true }
-  # Declaration of no activity (Закон за счетоводството чл. 38, ал. 9, т. 2): the fine for missing it is that of чл. 74, amount unknown.
-  - { key: no_activity_declaration_late, legalRef: 'Закон за счетоводството чл. 74', verify: true }
+    amounts:
+      - { validTo: '2026-12-31', min: '255.65', max: '5112.92', convertedFrom: { currency: BGN, min: '500', max: '10000' } }
+      - { validFrom: '2027-01-01', entityKinds: [company, sole_trader], min: '500.00', max: '10000.00', verify: false }
+      - { validFrom: '2027-01-01', entityKinds: [person, association], min: '250.00', max: '5000.00', verify: false }
+  # КСО чл. 355, ал. 1 and 4, already in euro. The skills agree on the repeat for companies; for a person only
+  # filing-obligations-by-person gives it
+  - key: insurance_declaration_late
+    legalRef: 'КСО чл. 355, ал. 1 и 4'
+    verify: true
+    amounts:
+      - { entityKinds: [person], min: '25.56', max: '255.65', repeatMin: '255.65', repeatMax: '1022.58', verify: false }
+      - { entityKinds: [company, sole_trader, association], min: '255.65', max: '2556.46', repeatMin: '511.29', repeatMax: '5112.92', verify: false }
+  # the amounts before 2027 are [verify] in the skill: not given
+  - key: corporate_return_late
+    legalRef: 'ЗКПО чл. 261 и 264'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', min: '500.00', max: '3000.00', repeatMin: '1000.00', repeatMax: '6000.00', verify: false }
+      - validFrom: '2027-01-01'
+        who: { bg: 'управителят', en: 'the manager' }
+        min: '200.00'
+        max: '1000.00'
+        repeatMin: '400.00'
+        repeatMax: '2000.00'
+        verify: false
+  - key: accounts_publication_late
+    legalRef: 'Закон за счетоводството чл. 74'
+    note: { bg: 'За предприятието: 0,1% до 0,5% от нетните приходи от продажби, при повторно нарушение двойно.', en: 'For the enterprise: 0.1% to 0.5% of net sales, double when repeated.' }
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', who: { bg: 'отговорното лице', en: 'the responsible person' }, min: '100.00', max: '1500.00' }
+      - { validFrom: '2027-01-01', who: { bg: 'предприятието', en: 'the enterprise' }, min: '100.00' }
+  # the declaration under чл. 55 is fined as the yearly return; a late payment bears interest until 31 December of the year
+  - key: advance_tax_late
+    legalRef: 'ЗДДФЛ чл. 80, ал. 1 и 3; ДОПК чл. 175, ал. 2, т. 2'
+    interest: 'ДОПК чл. 175: лихва за забава върху невнесения авансов данък'
+    verify: true
+    amounts:
+      - { validTo: '2026-12-31', max: '255.65', repeatMax: '511.29', convertedFrom: { currency: BGN, max: '500', repeatMax: '1000' } }
+      - { validFrom: '2027-01-01', max: '500.00', repeatMax: '1000.00', verify: false }
+  # [verify that чл. 77 applies to a missing declaration of no activity]
+  - key: no_activity_declaration_late
+    legalRef: 'Закон за счетоводството чл. 77'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', who: { bg: 'отговорното лице', en: 'the responsible person' }, min: '200.00', max: '1000.00' }
+      - { validFrom: '2027-01-01', who: { bg: 'предприятието', en: 'the enterprise' }, min: '300.00', max: '2000.00' }
+  - { key: tax_payment_late, legalRef: 'ДОПК чл. 175', interest: 'ДОПК чл. 175: законна лихва за всеки ден забава', verify: true }
+  - key: contributions_late
+    legalRef: 'ДОПК чл. 175; ЗЗО чл. 104, ал. 3'
+    interest: 'ДОПК чл. 175: законна лихва за всеки ден забава'
+    note: { bg: 'При здравни вноски, неплатени повече от три месеца, има и глоба по ЗЗО чл. 104, ал. 3.', en: 'Health contributions unpaid for over three months also bring a fine under the Health Insurance Act, Art. 104(3).' }
+    verify: true
+  - key: health_declaration_late
+    legalRef: 'ЗЗО чл. 104, ал. 4'
+    verify: true
+    amounts:
+      - { min: '255.65', max: '511.29', repeatMin: '511.29', repeatMax: '1533.88', convertedFrom: { currency: BGN, min: '500', max: '1000', repeatMin: '1000', repeatMax: '3000' } }
+  # for each person not reported
+  - key: income_report_late
+    legalRef: 'ЗДДФЛ чл. 82'
+    note: { bg: 'Глобата е за всяко лице, за което липсват данни.', en: 'The fine is for each person whose data are missing.' }
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', max: '250.00', repeatMax: '500.00' }
+  - key: activity_report_late
+    legalRef: 'ЗКПО чл. 276; ЗДДФЛ чл. 83; Закон за статистиката чл. 52'
+    verify: true
+    amounts:
+      - { validTo: '2026-12-31', min: '102.26', max: '1022.58', convertedFrom: { currency: BGN, min: '200', max: '2000' } }
+      - { validFrom: '2027-01-01', entityKinds: [company, association], min: '500.00', max: '2000.00', repeatMin: '1500.00', repeatMax: '5000.00', verify: false }
+      - { validFrom: '2027-01-01', entityKinds: [sole_trader], max: '500.00', verify: false }
+  - key: bnb_report_late
+    legalRef: 'Валутен закон чл. 19'
+    verify: true
+    amounts:
+      - { entityKinds: [company, sole_trader, association], min: '1022.58', max: '5112.92', convertedFrom: { currency: BGN, min: '2000', max: '10000' } }
+      - { entityKinds: [person], min: '102.26', max: '511.29', convertedFrom: { currency: BGN, min: '200', max: '1000' } }
+  - key: labour_rules_breach
+    legalRef: 'КТ чл. 413'
+    verify: true
+    amounts:
+      - { min: '766.94', max: '7669.38', repeatMin: '7669.38', repeatMax: '10225.84', convertedFrom: { currency: BGN, min: '1500', max: '15000', repeatMin: '15000', repeatMax: '20000' } }
+  - key: employment_record_late
+    legalRef: 'КТ чл. 414, ал. 3'
+    note: { bg: 'Санкцията е за всеки отделен случай.', en: 'The sanction is for each separate case.' }
+    verify: true
+    amounts:
+      - { min: '766.94', max: '7669.38', convertedFrom: { currency: BGN, min: '1500', max: '15000' } }
+  - key: beneficial_owner_late
+    legalRef: 'ЗМИП чл. 118, ал. 4 и 5'
+    verify: true
+    amounts:
+      - { min: '2556.46', max: '2556.46', convertedFrom: { currency: BGN, min: '5000', max: '5000' } }
+  # only the amounts of a person who is not a trader are in the skills
+  - key: vat_registration_late
+    legalRef: 'ЗДДС чл. 178'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', entityKinds: [person], min: '250.00', max: '2500.00', verify: false }
+  - key: property_declaration_late
+    legalRef: 'ЗМДТ чл. 123, ал. 1'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', entityKinds: [person], min: '10.00', max: '400.00', verify: false }
+      - { validFrom: '2027-01-01', entityKinds: [company, sole_trader, association], min: '500.00', max: '3000.00', verify: false }
+  - key: local_tax_declaration_late
+    legalRef: 'ЗМДТ чл. 127'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', entityKinds: [person], min: '20.00', max: '200.00', verify: false }
+      - { validFrom: '2027-01-01', entityKinds: [company, sole_trader, association], min: '100.00', max: '500.00', verify: false }
+  # The skills disagree: filing-obligations-by-person reads чл. 126а (500 for a late declaration, 1 000 for a wrong one),
+  # registrations-and-local-taxes names чл. 127. The special article is used; [verify]
+  - key: patent_declaration_late
+    legalRef: 'ЗМДТ чл. 126а'
+    verify: true
+    amounts:
+      - { validFrom: '2027-01-01', max: '500.00' }

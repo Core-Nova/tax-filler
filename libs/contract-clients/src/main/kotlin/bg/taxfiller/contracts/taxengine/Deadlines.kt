@@ -16,4 +16,7 @@ data class Deadlines(
     val obligations: List<Obligation>,
     val penalties: List<Penalty>,
     val corrections: List<CorrectionWindow>? = null,
+    val events: List<DeadlineEvent>? = null,
+    val facts: List<DeadlineFact>? = null,
+    val holidays: HolidayCalendar? = null,
 )

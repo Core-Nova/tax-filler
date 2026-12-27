@@ -152,7 +152,7 @@ test('--e2e turns on the flags of the individual client journey in each service 
       'FILING_FLAGS_ENABLED',
       ['portal.questionnaire', 'portal.return_summary', 'privacy.taxpayer_keys'],
     ],
-    'tax-engine': ['ENGINE_FLAGS_ENABLED', ['portal.return_summary']],
+    'tax-engine': ['ENGINE_FLAGS_ENABLED', ['portal.return_summary', 'portal.obligations']],
     notification: [
       'NOTIFICATION_FLAGS_ENABLED',
       ['portal.notices_page', 'firm.notifications', 'notifications.account_events'],

@@ -118,14 +118,95 @@ export interface paths {
          *     (`2026-03`, `2026-Q1`, `2026`). work-service reads `{deadlines: [{ruleKey, serviceKeys, period, due}]}` and makes
          *     a deadline record per company or person with a job of one of the `serviceKeys` (`/deadlines/generate`).
          *     `due` is the statutory date: it is **not** moved off weekends or public holidays (`nonWorkingDaysApplied`
-         *     false; the pack holds no holiday calendar), so the real deadline is never earlier but may be later.
-         *     `verify: true` marks a date rule or fine that was not checked against the primary source; in the 2026 pack
-         *     every one is. A fine amount that is not known is null, never invented. 404 `tax_year_not_supported` for a
+         *     false). `effectiveDue` (TX02) is the working day the term really ends on, by the pack's `holidays.yaml`; the same
+         *     as `due` for a rule with `moves` false, null for a pack without a calendar (`holidays` null).
+         *     A deadline with `conditions` exists only when all of them hold (`facts` is the closed list of what they ask); an
+         *     `obligations` entry may add conditions of its own to one of its deadlines. `optional` is a possibility (a discount,
+         *     a correction), not a duty; `once` comes once, not every year. A reader that cannot answer a condition shows the
+         *     deadline as possible and never creates it silently. `events` are the terms that start from a date somebody enters
+         *     (`GET .../deadlines/events/{ruleKey}` counts them).
+         *     `verify: true` marks a date rule or fine that was not checked against the primary source. A fine amount that is not
+         *     known is null, never invented. 404 `tax_year_not_supported` for a
          *     year without a pack, `deadlines_not_defined` for a pack without the section (work-service: no deadlines).
          */
         get: operations["getDeadlines"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/deadlines/events/{ruleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last day of a term that starts from an event (TX02)
+         * @description Counts one entry of the pack's `events` from the date of the event: `due` is the statutory last day (the day of the
+         *     event is not counted), `effectiveDue` the working day it ends on. A term counted back from the event
+         *     (`term.before`) and one that `moves` false never move. The date is used for the count and kept nowhere.
+         */
+        get: operations["getEventTerm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/obligation-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The questions of a person's short profile (TX03)
+         * @description The `questions` of the pack's `obligations.yaml`, in the order to ask, in plain words in every language of the pack.
+         *     Ask a question when one of `askWhen` holds (empty: always); `amounts` are the numbers to show beside it, because
+         *     the texts hold none. An `optional` question left out means "no"; any other one left out means "not known", and
+         *     `POST .../obligations` answers `undecided` for what depends on it. A client needs no question of its own.
+         *     404 `obligations_not_defined` for a pack without the file. Behind flag `portal.obligations` for the token's `sub`:
+         *     404 `not_found` while it is off.
+         */
+        get: operations["getObligationQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{country}/{year}/obligations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a person files, pays and registers, and when (TX03)
+         * @description Applies the pack's `obligations.yaml` to the answers of the short profile. Every obligation says what to do, why it
+         *     applies (`reasons`, with the questions that gave them), its dates (`due` statutory, `effectiveDue` the working day it
+         *     ends on), the documents, the fine for missing the next date and what the product does for it today. An answer that is
+         *     missing never counts as "no": what depends on it is in `undecided`. `annualReturn` never says that no return is
+         *     needed: `not_found` means no reason was found in these answers.
+         *     Stateless: answers are not stored, logged or repeated in an error. Amounts and fines are the pack's; one that is not
+         *     known is left out or null, never invented. `verify: true` marks what was not checked against the primary source.
+         *     Engineering reference, not legal advice. Behind flag `portal.obligations` for the token's `sub`: 404 `not_found`
+         *     while it is off.
+         */
+        post: operations["getPersonObligations"];
         delete?: never;
         options?: never;
         head?: never;
@@ -950,7 +1031,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, internal_error. */
+            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -1248,6 +1329,8 @@ export interface components {
             high: components["schemas"]["Money"];
             verify: string[];
         };
+        /** @description A text of the pack, or null when there is none */
+        OptionalLocalText: components["schemas"]["LocalText"] | null;
         /**
          * @description A text of the pack in each of its languages (CY19): BCP-47 language tag to text, for example
          *     `{"bg": "Данък", "en": "Tax"}`. The languages are the pack's (`languages` of the pack header, the first being
@@ -1520,6 +1603,19 @@ export interface components {
              * @description Statutory date, not moved off weekends or holidays
              */
             due: string;
+            /**
+             * Format: date
+             * @description TX02: the working day the term ends on; null when the pack has no holiday calendar
+             */
+            effectiveDue?: string | null;
+            /** @description false: the date never moves off a weekend or holiday (the one stop shop) */
+            moves?: boolean;
+            /** @description true: the duty comes once, not every year */
+            once?: boolean;
+            /** @description true: a possibility (a discount, a correction), not a duty */
+            optional?: boolean;
+            /** @description All must hold for the entity to have this deadline; empty when it always has it */
+            conditions?: components["schemas"]["DeadlineCondition"][];
             /** @description The article that sets the date */
             legalRef: string;
             /** @description Key of the fine in `penalties` */
@@ -1527,14 +1623,293 @@ export interface components {
             /** @description true: not checked against the primary source */
             verify: boolean;
         };
+        /** @description One comparison with a fact of `facts` (TX02) */
+        DeadlineCondition: {
+            /** @description A `key` of `facts` */
+            fact: string;
+            /** @enum {string} */
+            op: "eq" | "ne" | "lt" | "lte" | "gt" | "gte";
+            /** @description `true` or `false`, a decimal amount in the pack currency, or an entity kind */
+            value: string;
+        };
+        /** @description What a condition may ask about an entity (TX02); a closed list */
+        DeadlineFact: {
+            key: string;
+            /** @enum {string} */
+            type: "boolean" | "money" | "entity_kind";
+            title: components["schemas"]["LocalText"];
+            /** @description true: the answer belongs to one month or quarter, not to the year */
+            perPeriod: boolean;
+        };
+        /** @description How a term is counted: one of `days`, `workingDays`, `months`, `dueInMonths` with `dueDay`, or `given` */
+        EventTermRule: {
+            /** @description Calendar days after the event */
+            days?: number | null;
+            workingDays?: number | null;
+            months?: number | null;
+            /** @description Whole months after the month of the event */
+            dueInMonths?: number | null;
+            /** @description Day of that month, or `last` */
+            dueDay?: string | null;
+            /** @description true: the entered date is itself the last day (printed in a letter) */
+            given: boolean;
+            /** @description true: counted back from the event */
+            before: boolean;
+        };
+        /** @description A term that starts from an event whose date somebody enters (TX02) */
+        DeadlineEvent: {
+            ruleKey: string;
+            title: components["schemas"]["LocalText"];
+            /** @description Which date to enter */
+            event: components["schemas"]["LocalText"];
+            serviceKeys: string[];
+            term: components["schemas"]["EventTermRule"];
+            moves: boolean;
+            legalRef: string;
+            penalty: string | null;
+            verify: boolean;
+        };
+        EventTerm: {
+            ruleKey: string;
+            /** Format: date */
+            eventDate: string;
+            /**
+             * Format: date
+             * @description Statutory last day
+             */
+            due: string;
+            /**
+             * Format: date
+             * @description The working day the term ends on; null without a holiday calendar
+             */
+            effectiveDue: string | null;
+            legalRef: string;
+            /** @description Key of the fine in `penalties` */
+            penalty: string | null;
+            verify: boolean;
+        };
         Obligation: {
             serviceKey: string;
             entityKinds: ("company" | "sole_trader" | "person" | "association")[];
             /** @description Rule keys */
             deadlines: string[];
+            /** @description TX02: rule keys of `events` this service brings */
+            events?: string[];
+            /** @description TX02: extra conditions of a deadline when it comes from this service */
+            conditions?: {
+                deadline: string;
+                conditions: components["schemas"]["DeadlineCondition"][];
+            }[];
         };
         /** @description A decimal amount with 2 places as a string, or null when it is not known */
         OptionalMoney: string | null;
+        /** @description TX03: a number to show beside a question or an obligation */
+        ObligationAmountHint: {
+            key: string;
+            title: components["schemas"]["LocalText"];
+            /**
+             * @description Decimal string: money with 2 decimals, a percentage as it is
+             * @example 51130.00
+             * @example 19.8
+             */
+            value: string;
+            /**
+             * @description The currency code, or `percent`
+             * @example EUR
+             * @example percent
+             */
+            unit: string;
+            legalRef?: string | null;
+            verify: boolean;
+        };
+        /** @description TX03: one question of the short profile */
+        ObligationQuestion: {
+            /** @description The key of the answer */
+            key: string;
+            /**
+             * @description `yes_no`: `yes` or `no`; `choice`: one option; `multi_choice`: a list of options, empty = none of them; `date`: an ISO date
+             * @enum {string}
+             */
+            type: "yes_no" | "choice" | "multi_choice" | "date";
+            text: components["schemas"]["LocalText"];
+            help?: components["schemas"]["OptionalLocalText"];
+            /** @description Empty for `yes_no` and `date` */
+            options: {
+                value: string;
+                label: components["schemas"]["LocalText"];
+            }[];
+            /** @description Ask when one of these earlier questions was answered with one of `any`; empty = always */
+            askWhen: {
+                question: string;
+                any: string[];
+            }[];
+            /** @description Left out means "no" (a date that has not come), not "not known" */
+            optional: boolean;
+            amounts: components["schemas"]["ObligationAmountHint"][];
+        };
+        ObligationQuestions: {
+            taxYear: number;
+            packVersion: string;
+            currency: string;
+            languages: string[];
+            questions: components["schemas"]["ObligationQuestion"][];
+        };
+        PersonObligationsRequest: {
+            /**
+             * Format: date
+             * @description The day the answer is for; decides which dates have passed and which amounts are in force
+             */
+            asOf: string;
+            /** @description By question key: `yes` or `no`, an option, a list of options or an ISO date. Leave out what is not answered. */
+            answers: {
+                [key: string]: unknown;
+            };
+        };
+        ObligationDate: {
+            /** @description The `ruleKey` in `deadlines.yaml` */
+            ruleKey: string;
+            title: components["schemas"]["LocalText"];
+            /** @description `2026`, `2026-Q1` or `2026-01`; null for a term from an event */
+            period?: string | null;
+            /**
+             * Format: date
+             * @description The statutory date
+             */
+            due: string;
+            /**
+             * Format: date
+             * @description The working day it ends on
+             */
+            effectiveDue: string;
+            /** @description `effectiveDue` is before `asOf` */
+            passed: boolean;
+            /** @description A discount or another possibility, not a duty */
+            optional: boolean;
+        };
+        /** @description TX03: the fine for missing the next date, by the amounts in force on the day after it for this kind of person; null = not known */
+        PersonObligationPenalty: {
+            key: string;
+            legalRef: string;
+            min?: components["schemas"]["OptionalMoney"];
+            max?: components["schemas"]["OptionalMoney"];
+            repeatMin?: components["schemas"]["OptionalMoney"];
+            repeatMax?: components["schemas"]["OptionalMoney"];
+            /** @description As in `Penalty` */
+            interest?: string | null;
+            note?: components["schemas"]["OptionalLocalText"];
+            verify: boolean;
+        };
+        /** @description TX03: one thing a person files, pays or registers */
+        PersonObligation: {
+            key: string;
+            /**
+             * @description The code of the skill filing-obligations-by-person, section 2
+             * @example A1
+             * @example L10
+             */
+            code: string;
+            title: components["schemas"]["LocalText"];
+            actions: ("file" | "pay" | "register")[];
+            /** @enum {string} */
+            authority: "nra" | "bnb" | "nsi" | "municipality" | "registry_agency" | "farm_register" | "employer";
+            /** @enum {string} */
+            recurrence: "once" | "month" | "quarter" | "year";
+            /** @description A choice, not a duty */
+            optional: boolean;
+            /** @description Why it applies */
+            reasons: {
+                text: components["schemas"]["LocalText"];
+                /** @description The questions whose answers gave the reason */
+                questions: string[];
+            }[];
+            /** @description The first duty that has not passed, else the first possibility; null: none is left or known */
+            next?: components["schemas"]["ObligationDate"] | null;
+            dates: components["schemas"]["ObligationDate"][];
+            /** @description The date question to answer before the dates are known */
+            needsDate?: string | null;
+            legalRef: string;
+            note?: components["schemas"]["OptionalLocalText"];
+            documents: {
+                docType: string;
+                title: components["schemas"]["LocalText"];
+                /** @description The product has this document type (`documents.yaml`) */
+                known: boolean;
+            }[];
+            amounts: components["schemas"]["ObligationAmountHint"][];
+            penalty?: components["schemas"]["PersonObligationPenalty"] | null;
+            support: {
+                /**
+                 * @description What the product does for it today
+                 * @enum {string}
+                 */
+                level: "yes" | "partly" | "no";
+                note?: components["schemas"]["OptionalLocalText"];
+            };
+            /** @description Something in it, a date included, was not checked against the primary source */
+            verify: boolean;
+        };
+        PersonObligations: {
+            taxYear: number;
+            packVersion: string;
+            currency: string;
+            /** Format: date */
+            asOf: string;
+            annualReturn: {
+                /**
+                 * @description Never "not needed"
+                 * @enum {string}
+                 */
+                status: "required" | "undecided" | "not_found";
+                text: components["schemas"]["LocalText"];
+            };
+            obligations: components["schemas"]["PersonObligation"][];
+            /** @description What the answers do not settle yet */
+            undecided: {
+                key: string;
+                title: components["schemas"]["LocalText"];
+                /** @description The questions to answer */
+                missing: string[];
+            }[];
+            hints: {
+                key: string;
+                text: components["schemas"]["LocalText"];
+            }[];
+        };
+        /** @description TX02: the range of a fine for a breach between two dates, for some entity kinds and one payer */
+        PenaltyAmount: {
+            /**
+             * Format: date
+             * @description First day of a breach it applies to; null: open
+             */
+            validFrom?: string | null;
+            /**
+             * Format: date
+             * @description Last day; null: open
+             */
+            validTo?: string | null;
+            /** @description null: every kind */
+            entityKinds?: ("company" | "sole_trader" | "person" | "association")[] | null;
+            /** @description Who pays it when it is not the entity (the manager); null: the entity */
+            who?: components["schemas"]["LocalText"] | null;
+            min?: components["schemas"]["OptionalMoney"];
+            max?: components["schemas"]["OptionalMoney"];
+            repeatMin?: components["schemas"]["OptionalMoney"];
+            repeatMax?: components["schemas"]["OptionalMoney"];
+            /** @description The amounts in the currency of the act, before conversion */
+            convertedFrom?: null | {
+                currency: string;
+                min?: components["schemas"]["OptionalMoney"];
+                max?: components["schemas"]["OptionalMoney"];
+                repeatMin?: components["schemas"]["OptionalMoney"];
+                repeatMax?: components["schemas"]["OptionalMoney"];
+            };
+            verify: boolean;
+        };
+        /**
+         * @description `min`, `max` and `repeatMax` are one range on the last day of the tax year (or the first one known after it), for
+         *     a reader that knows neither the payer nor the day. The fine for a late yearly return falls in the next year: read
+         *     `amounts` for it.
+         */
         Penalty: {
             key: string;
             legalRef: string;
@@ -1550,6 +1925,10 @@ export interface components {
             };
             /** @description The basis of late-payment interest (AF42), for example the ДОПК article; null when none */
             interest?: string | null;
+            /** @description TX02: what the numbers do not say (a share of sales, per person); null when nothing */
+            note?: components["schemas"]["LocalText"] | null;
+            /** @description TX02: the ranges apart by day of the breach and payer; empty when only one range or none is known */
+            amounts?: components["schemas"]["PenaltyAmount"][];
             verify: boolean;
         };
         Payment: {
@@ -1596,13 +1975,26 @@ export interface components {
             packVersion: string;
             /** @description SHA-256 of the pack files (H02) */
             packChecksum: string;
-            /** @description Always false today; dates are not moved off weekends or public holidays */
+            /** @description Always false: `due` is never moved off weekends or public holidays; the moved date is `effectiveDue` */
             nonWorkingDaysApplied: boolean;
             deadlines: components["schemas"]["Deadline"][];
             obligations: components["schemas"]["Obligation"][];
             penalties: components["schemas"]["Penalty"][];
             /** @description PV20: how long a filed yearly return may be corrected; empty when the pack says nothing */
             corrections?: components["schemas"]["CorrectionWindow"][];
+            /** @description TX02: terms that start from an event; empty for a pack without them */
+            events?: components["schemas"]["DeadlineEvent"][];
+            /** @description TX02: the closed list of facts the conditions ask */
+            facts?: components["schemas"]["DeadlineFact"][];
+            /** @description TX02: the working-day calendar of `effectiveDue`; null for a pack without one */
+            holidays?: components["schemas"]["HolidayCalendar"] | null;
+        };
+        HolidayCalendar: {
+            /** @description The article that names the holidays */
+            legalRef: string;
+            /** @description The article that moves a term to the next working day */
+            shiftRef: string;
+            verify: boolean;
         };
         /**
          * @description PV20 `[verify deadline]`. Until `filingDeadline` a new full return replaces the filed one; until
@@ -1625,6 +2017,15 @@ export interface components {
     responses: {
         /** @description Error (problem details with a stable `code`) */
         Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, `obligations_not_defined` (a pack without the file), or `not_found` while the flag `portal.obligations` is off */
+        ObligationsNotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1889,6 +2290,137 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getEventTerm: {
+        parameters: {
+            query: {
+                /** @description The date of the event, within five years of the tax year */
+                date: string;
+            };
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+                /** @description A `ruleKey` of `events` */
+                ruleKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last day of the term */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTerm"];
+                };
+            };
+            /** @description `validation_failed`: no date, not a date, or too far from the tax year */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `jurisdiction_not_supported`, `tax_year_not_supported`, `deadlines_not_defined` or `event_rule_unknown` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getObligationQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions of the year */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObligationQuestions"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["ObligationsNotFound"];
+            409: components["responses"]["NotOpen"];
+        };
+    };
+    getPersonObligations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ISO 3166-1 alpha-2 country code (CY05); lower case is accepted. Selects the rule pack with the year. A country without any pack is 404 `jurisdiction_not_supported`. Today BG has packs. */
+                country: components["parameters"]["Country"];
+                /** @description Tax year; selects the rule pack. Today 2026 has a pack. */
+                year: components["parameters"]["Year"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "asOf": "2027-01-10",
+                 *       "answers": {
+                 *         "resident": "yes",
+                 *         "work": [
+                 *           "employed"
+                 *         ],
+                 *         "employer_settled": "all",
+                 *         "relief_missed": "no"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["PersonObligationsRequest"];
+            };
+        };
+        responses: {
+            /** @description The obligations, the next date first, those without a date last */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonObligations"];
+                };
+            };
+            /** @description `malformed_request`, or `validation_failed`: `asOf` is missing, not a date or over five years from the tax year; `errors` names a question whose answer does not fit (`not_an_option`, `not_a_date`), or `answers` with `unknown_question` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["ObligationsNotFound"];
+            409: components["responses"]["NotOpen"];
         };
     };
     getPayment: {

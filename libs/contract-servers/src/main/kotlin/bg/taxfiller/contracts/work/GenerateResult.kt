@@ -10,4 +10,5 @@ data class GenerateResult(
     val year: Int,
     val created: Int,
     val existing: Int,
+    val conditional: List<ConditionalDeadline>? = null,
 )

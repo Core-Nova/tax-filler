@@ -334,7 +334,9 @@ export function release(root, key) {
   if (stale.length > 0) throw new Error(`${stale[0]}; a pack is released only as its flat bundle`);
   const crlf = windowsLineEndings(dir);
   if (crlf.length > 0)
-    throw new Error(`${label}: Windows line endings in ${crlf.join(', ')}; save them with LF first`);
+    throw new Error(
+      `${label}: Windows line endings in ${crlf.join(', ')}; save them with LF first`,
+    );
   const version = versionOfDir(dir);
   const checksum = checksumOfDir(dir);
   const manifest = readManifest(root, key);

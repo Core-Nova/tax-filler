@@ -10,4 +10,6 @@ data class Obligation(
     val serviceKey: String,
     val entityKinds: List<String>,
     val deadlines: List<String>,
+    val events: List<String>? = null,
+    val conditions: List<ObligationConditionsItem>? = null,
 )

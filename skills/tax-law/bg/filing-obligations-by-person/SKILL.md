@@ -300,13 +300,11 @@ Read from `questions.yaml`, `deadlines.yaml`, `documents.yaml` and `form.yaml` o
 | Correction to 30 September                                    | `corrections` in the pack, information only                      | The matching декларация образец 6                                                        |
 | Weekend and holiday shift                                     | Not computed                                                     | Needed for 5 May 2027                                                                    |
 
-Pack values that this reading contradicts or completes (not edited here):
-
-- `annual_return_sole_trader`: the article is ЗДДФЛ чл. 53, **ал. 1** (payment чл. 67, ал. 5), not ал. 2.
-- `declaration_6_self_insured_annual`: Наредба Н-13 чл. 4, ал. 3, т. 2; for ЕТ and чл. 29а farmers the date is 30 June.
-- `advance_tax_quarterly`: confirmed, чл. 56, ал. 1 and чл. 67, ал. 1 and 2.
-- `annual_return_late`: €500 and €1 000 from 2027. `insurance_declaration_late`: КСО чл. 355 amounts above.
-- `corrections`: confirmed, ЗДДФЛ чл. 53, ал. 2.
+Since pack 2026.2.0 the dates of every row above are in the pack, with the weekend and holiday shift (TX02), and
+`obligations.yaml` applies sections 1 to 3 to a person's answers (TX03: `POST /v1/BG/2026/obligations`, flag
+`portal.obligations`). The table says what the product prepares, not what it knows the date of. The pack values this reading
+contradicted are corrected there. Not modelled: L8 (nothing to file), H3, and the advance-tax limit of people with reduced
+working capacity (it would ask for health data).
 
 ## 6. Traps for the code
 

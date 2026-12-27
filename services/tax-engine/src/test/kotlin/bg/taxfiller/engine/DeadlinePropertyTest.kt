@@ -2,6 +2,7 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.engine.rules.DeadlineCalendar
 import bg.taxfiller.engine.rules.DeadlinePack
+import bg.taxfiller.engine.rules.DeadlineRule
 import bg.taxfiller.engine.rules.DueRule
 import bg.taxfiller.engine.rules.PackPaths
 import io.kotest.common.ExperimentalKotest
@@ -21,8 +22,11 @@ import java.time.YearMonth
 class DeadlinePropertyTest {
     private val config = PropTestConfig(seed = 20261218L, iterations = 1500)
     private val years = listOf(2025, 2026)
-    private val rules = years.flatMap { DeadlinePack.load(PackPaths.of(it)).deadlines }.distinctBy { it.key }
+    private val rules = years.flatMap { DeadlinePack.load(PackPaths.of(it)).deadlines }.distinctBy { it.key }.filterNot(::isAbsolute)
     private val days = Arb.element((1..28).map { it.toString() } + DeadlinePack.LAST)
+
+    /** A date with its own year (`2028-12-31`) does not follow the tax year. */
+    private fun isAbsolute(rule: DeadlineRule) = rule.dates.orEmpty().any { it.length > DeadlinePack.MONTH_DAY_LENGTH }
 
     private fun months(
         year: Int,
@@ -30,12 +34,12 @@ class DeadlinePropertyTest {
     ) = YearMonth.of(year, month)
 
     @Test
-    fun `a deadline is never on or before the end of its period, in any year`() =
+    fun `a deadline is never before the end of its period unless the rule says so, in any year`() =
         runBlocking<Unit> {
             checkAll(config, Arb.element(rules), Arb.int(1990..2100)) { rule, year ->
                 DeadlineCalendar.occurrencesOf(rule, year).forEach { o ->
-                    val end = if (rule.period == DeadlinePack.YEAR) months(year, 12) else months(year, periodEndMonth(o.period))
-                    if (rule.due.monthsAfterPeriod >= 1) o.due shouldBeGreaterThan end.atEndOfMonth()
+                    o.periodEnd shouldBe months(year, periodEndMonth(o.period)).atEndOfMonth()
+                    if (!rule.duringPeriod) o.due shouldBeGreaterThan o.periodEnd
                 }
             }
         }
@@ -73,12 +77,12 @@ class DeadlinePropertyTest {
         }
 
     @Test
-    fun `occurrences are in period order and a monthly rule has twelve, a yearly one has one`() =
+    fun `occurrences are in period order and a rule has one per period it names`() =
         runBlocking<Unit> {
             checkAll(config, Arb.element(rules), Arb.int(1990..2100)) { rule, year ->
                 val o = DeadlineCalendar.occurrencesOf(rule, year)
                 o.map { it.due } shouldBe o.map { it.due }.sorted()
-                if (rule.period == DeadlinePack.MONTH) o.size shouldBe 12
+                if (rule.period == DeadlinePack.MONTH) o.size shouldBe (rule.months?.size ?: 12)
                 if (rule.period == DeadlinePack.YEAR) o.size shouldBe 1
             }
         }

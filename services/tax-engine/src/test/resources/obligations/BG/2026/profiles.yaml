@@ -1,0 +1,381 @@
+# The profiles of section 1 of skills/tax-law/bg/filing-obligations-by-person against obligations.yaml of BG 2026 (TX03).
+# Invented people. Read by ObligationProfilesTest, which answers every other question asked with "no" (or "none").
+#   answers   what is special about the profile
+#   duties    exactly the obligations that apply as a duty
+#   optional  exactly those that are a choice
+#   status    of the annual return: required (default) or not_found
+
+- profile: Employee, one employer all year
+  answers: { work: [employed], employer_settled: all }
+  status: not_found
+- profile: Employee, one employer, a relief not applied
+  answers: { work: [employed], employer_settled: all, relief_missed: 'yes' }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Employee, a change of job not reconciled
+  answers: { work: [employed], employer_settled: not_all }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Civil contracts, not self-insured
+  answers: { work: [civil_contract] }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Civil contracts, paid by a private person
+  answers: { work: [civil_contract], paid_without_tax: 'yes' }
+  duties: [annual_return, advance_tax]
+  optional: [early_filing_discount]
+- profile: Freelancer who started in the year
+  answers: { work: [freelance], activity_from: '2026-04-13', paid_without_tax: 'yes' }
+  duties:
+    [
+      annual_return,
+      self_insured_registration,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      advance_tax,
+      bulstat_registration,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Freelancer of earlier years, pension only
+  answers:
+    { work: [freelance], activity_from: '2020-02-01', pension_only: 'yes', paid_without_tax: 'yes' }
+  duties:
+    [annual_return, yearly_declaration_1, monthly_contributions, yearly_declaration_6, advance_tax]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Lawyer or notary who started in the year
+  answers: { work: [freelance], bar_member: 'yes', activity_from: '2026-04-13' }
+  duties:
+    [
+      annual_return,
+      self_insured_registration,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Freelancer who stopped
+  answers: { work: [freelance], activity_from: '2020-02-01', activity_until: '2026-06-30' }
+  duties:
+    [
+      annual_return,
+      self_insured_pause,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Sole trader, small sales
+  answers: { work: [sole_trader], activity_from: '2020-02-01', trader_sales: low }
+  duties:
+    [
+      annual_return_trader,
+      activity_report,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6_trader,
+    ]
+  optional: [insurance_type_change]
+- profile: Sole trader, quarterly instalments, VAT, staff
+  answers:
+    {
+      work: [sole_trader],
+      activity_from: '2020-02-01',
+      trader_sales: middle,
+      vat: full,
+      paid_people: [wages, rent],
+    }
+  duties:
+    [
+      annual_return_trader,
+      activity_report,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6_trader,
+      trader_advance_declaration,
+      trader_advance_quarterly,
+      vat_return,
+      paid_people_report,
+      employer_monthly,
+      payer_tax_declaration,
+    ]
+  optional: [insurance_type_change]
+- profile: Sole trader, monthly instalments
+  answers: { work: [sole_trader], activity_from: '2020-02-01', trader_sales: high }
+  duties:
+    [
+      annual_return_trader,
+      activity_report,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6_trader,
+      trader_advance_declaration,
+      trader_advance_monthly,
+    ]
+  optional: [insurance_type_change]
+- profile: Patent-tax trader, a person who started in the year
+  answers: { work: [patent], activity_from: '2026-04-13' }
+  duties:
+    [
+      annual_return,
+      self_insured_registration,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      bulstat_registration,
+      patent_declaration,
+      patent_instalments,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Patent-tax trader, a sole trader
+  answers: { work: [sole_trader, patent], activity_from: '2020-02-01', trader_sales: low }
+  duties:
+    [
+      annual_return_trader,
+      activity_report,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6_trader,
+      patent_declaration,
+      patent_instalments,
+    ]
+  optional: [insurance_type_change]
+- profile: Registered farmer, only unprocessed produce
+  answers:
+    {
+      work: [farmer],
+      farmer_type: registered,
+      only_unprocessed: 'yes',
+      activity_from: '2020-02-01',
+    }
+  duties: [annual_return, monthly_declaration_1, monthly_contributions, farm_register_update]
+  optional: [early_filing_discount, trader_taxation_choice, insurance_type_change]
+- profile: Registered farmer with processed produce too
+  answers: { work: [farmer], farmer_type: registered, activity_from: '2020-02-01' }
+  duties:
+    [
+      annual_return,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      farm_register_update,
+    ]
+  optional: [early_filing_discount, trader_taxation_choice, insurance_type_change]
+- profile: Farmer who chose to be taxed as a sole trader
+  answers:
+    { work: [farmer], farmer_type: as_trader, activity_from: '2020-02-01', trader_sales: middle }
+  duties:
+    [
+      annual_return_trader,
+      activity_report,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6_trader,
+      trader_advance_declaration,
+      trader_advance_quarterly,
+      farm_register_update,
+    ]
+  optional: [insurance_type_change]
+- profile: Produce grower, not registered
+  answers: { work: [farmer], farmer_type: not_registered, paid_without_tax: 'yes' }
+  duties: [annual_return, advance_tax]
+  optional: [early_filing_discount]
+- profile: Landlord to private people, not insured otherwise
+  answers:
+    { rent: [to_people], paid_without_tax: 'yes', uninsured: 'yes', uninsured_from: '2026-02-01' }
+  duties:
+    [
+      annual_return,
+      advance_tax,
+      uninsured_declaration,
+      uninsured_contributions,
+      uninsured_settlement,
+    ]
+  optional: [early_filing_discount]
+- profile: Landlord to companies
+  answers: { rent: [to_companies] }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Landlord of farm land
+  answers: { rent: [farm_land] }
+  status: not_found
+  hints: [farm_land_rent]
+- profile: Short-term rental through a foreign platform
+  answers: { rent: [by_night], eu_services: 'yes', eu_services_from: '2026-05-04' }
+  duties:
+    [
+      annual_return,
+      vat_registration_services,
+      patent_declaration,
+      patent_instalments,
+      guest_registration,
+      tourist_tax,
+      tourist_tax_declaration,
+    ]
+  optional: [early_filing_discount]
+  hints: [platform_data]
+- profile: Seller of real estate, taxable
+  answers: { sold: [property], property_exempt: 'no' }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Seller of real estate, exempt
+  answers: { sold: [property], property_exempt: 'yes' }
+  status: not_found
+- profile: Seller of a car held under a year
+  answers: { sold: [new_vehicle] }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Seller of a car held longer
+  answers: { sold: [old_vehicle] }
+  status: not_found
+- profile: Seller of crypto or shares outside a regulated market
+  answers: { sold: [other_investments] }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Seller of shares on a regulated market
+  answers: { sold: [listed] }
+  status: not_found
+- profile: Foreign broker and foreign dividends
+  answers: { foreign: [holdings, dividends, accounts], foreign_total: 'yes' }
+  duties: [annual_return, foreign_assets_report]
+  optional: [early_filing_discount]
+- profile: Worked abroad, tax resident in Bulgaria
+  answers: { work: [abroad], long_abroad: 'yes' }
+  duties: [annual_return]
+  optional: [early_filing_discount, long_abroad_application]
+- profile: Employee in Bulgaria of a foreign employer
+  answers: { work: [foreign_employer] }
+  duties: [annual_return, foreign_employer_registration]
+  optional: [early_filing_discount]
+- profile: Digital platform seller who passed the VAT limit
+  answers:
+    {
+      work: [freelance],
+      activity_from: '2025-02-03',
+      paid_without_tax: 'yes',
+      vat_limit_passed: 'yes',
+      vat_limit_passed_on: '2026-09-10',
+    }
+  duties:
+    [
+      annual_return,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      advance_tax,
+      vat_registration,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Pensioner who works for himself
+  answers:
+    { work: [freelance], pensioner: 'yes', activity_from: '2026-04-13', paid_without_tax: 'yes' }
+  duties: [annual_return, advance_tax, bulstat_registration]
+  optional:
+    [
+      early_filing_discount,
+      self_insured_registration,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      insurance_type_change,
+    ]
+  hints: [pension_not_taxed]
+- profile: Student with no income
+  answers: {}
+  status: not_found
+- profile: Company owner who works in the company
+  answers: { work: [own_company], activity_from: '2020-02-01' }
+  duties: [annual_return, monthly_declaration_1, monthly_contributions, yearly_declaration_6]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Lender or borrower above the thresholds
+  answers: { loans: 'yes' }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+- profile: Holder of foreign accounts only
+  answers: { foreign: [accounts], foreign_total: 'yes' }
+  duties: [foreign_assets_report]
+  status: not_found
+- profile: Holder of foreign accounts below the threshold
+  answers: { foreign: [accounts] }
+  status: not_found
+- profile: Non-resident with Bulgarian work income
+  answers: { resident: 'no', bg_income: [work] }
+  duties: [annual_return_nonresident]
+- profile: Non-resident who sold property
+  answers: { resident: 'no', bg_income: [sale] }
+  duties: [nonresident_final_tax]
+  status: not_found
+- profile: Moved residence during the year
+  answers: { resident: moved, work: [abroad] }
+  duties: [annual_return]
+  optional: [early_filing_discount]
+  hints: [residence_changed]
+- profile: Heir of a person who had income, was self-insured and VAT registered
+  answers: { inherited: 'yes', death_on: '2026-08-20', deceased_had: [income, self_insured, vat] }
+  duties: [inheritance_declaration, deceased_return, deceased_declaration_1, deceased_vat_return]
+  status: not_found
+- profile: Parent whose employer did not apply the whole relief
+  answers: { work: [employed], employer_settled: all, children: 'yes', child_relief_applied: 'no' }
+  duties: [annual_return]
+  optional: [early_filing_discount, child_relief_papers]
+- profile: Parent whose employer applied it
+  answers: { work: [employed], employer_settled: all, children: 'yes', child_relief_applied: 'yes' }
+  optional: [child_relief_papers]
+  status: not_found
+- profile: VAT-registered individual
+  answers: { work: [freelance], activity_from: '2020-02-01', vat: full }
+  duties:
+    [annual_return, monthly_declaration_1, monthly_contributions, yearly_declaration_6, vat_return]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Freelancer who buys services from the EU
+  answers:
+    {
+      work: [freelance],
+      activity_from: '2020-02-01',
+      eu_services: 'yes',
+      eu_services_from: '2026-05-04',
+    }
+  duties:
+    [
+      annual_return,
+      monthly_declaration_1,
+      monthly_contributions,
+      yearly_declaration_6,
+      vat_registration_services,
+    ]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Uninsured with no income
+  answers: { uninsured: 'yes', uninsured_from: '2026-02-01', uninsured_until: '2026-09-30' }
+  duties: [uninsured_declaration, uninsured_contributions]
+  status: not_found
+  hints: [health_without_work]
+- profile: Owner of a home and a car, a new one from the EU
+  answers:
+    {
+      owns: [property, vehicle],
+      property_change: 'yes',
+      property_change_on: '2026-03-02',
+      vehicle_case: 'yes',
+      vehicle_case_on: '2026-03-02',
+      new_vehicle_eu: 'yes',
+      new_vehicle_eu_on: '2026-03-02',
+    }
+  duties:
+    [
+      property_tax,
+      waste_fee,
+      vehicle_tax,
+      property_declaration,
+      vehicle_declaration,
+      new_vehicle_declaration,
+    ]
+  status: not_found
+- profile: Taxi driver
+  answers: { work: [taxi], activity_from: '2020-02-01' }
+  duties:
+    [annual_return, monthly_declaration_1, monthly_contributions, yearly_declaration_6, taxi_tax]
+  optional: [early_filing_discount, insurance_type_change]
+- profile: Given a gift, and found a mistake in a filed return
+  answers: { gift: 'yes', gift_on: '2026-10-05', mistake: 'yes' }
+  duties: [gift_declaration, return_correction]
+  status: not_found

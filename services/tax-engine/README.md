@@ -8,7 +8,8 @@ Rule packs live in `src/main/resources/rulepacks/<country>/<year>/` (CY02: keyed
 `pack.yaml` the header, `questions.yaml`, `documents.yaml`, `parameters.yaml`, `messages.yaml`,
 `form.yaml`, and `deadlines.yaml` with the filing deadlines, obligations and fines of the firm product, AX11, served by
 `GET /v1/{country}/{year}/deadlines` (CY05: every pack path names the country; the year-only paths are a deprecated BG alias); see [SKILL.md](SKILL.md#api),
-the optional `payment.yaml` (AF60: how the year's tax is paid, served by `GET /v1/{country}/{year}/payment`, BG/2026 only,
+`holidays.yaml` (TX02: the days off that move a due date), the optional `obligations.yaml` (TX03: what one person files
+and pays, from a short profile, BG/2026 only, behind flag `portal.obligations`), the optional `payment.yaml` (AF60: how the year's tax is paid, served by `GET /v1/{country}/{year}/payment`, BG/2026 only,
 every value `[verify]`), and `templates/`, document-service's scanner templates, CY13:
 pack files tax-engine does not read, see [document-service](../document-service/README.md#templates-from-the-rule-packs));
 formats are
@@ -65,7 +66,8 @@ the files and entries that change. The files beside `overlay/` are its **flat bu
   `questions.yaml` (`blocks`, `questions`, `outcomes` by `key`), `documents.yaml` (`documents` by `docType`, `fields` by
   document type), `parameters.yaml` (`parameters` by `key`, or by name when written as a map), `messages.yaml` (each
   section by key), `form.yaml` (`parts`, `appendices`, `attachments` by `id`) and `deadlines.yaml` (`deadlines` and
-  `penalties` by `key`, `obligations` by `serviceKey`, `corrections` by `returnRule`), and replaced whole otherwise
+  `penalties`, `facts` and `events` by `key`, `obligations` by `serviceKey`, `corrections` by `returnRule`) and
+  `obligations.yaml` (`questions`, `groups`, `obligations`, `hints` by `key`, `documents` by name), and replaced whole otherwise
   (`templates/...`). Any other top-level key is replaced whole. An entry is always replaced whole, never field by field
   (a question's `when`, a text's languages); a new list entry is appended or placed with `$after: <id>` / `$before:
 <id>`; `{ <id>: X, $remove: true }` in a list, `X: { $remove: true }` in a map and an overlay file holding only

@@ -14,5 +14,11 @@ fun interface FeatureFlags {
          * return summary. Targeting key: the taxpayer. Off (default): the route is 404 `not_found`.
          */
         const val RETURN_SUMMARY = "portal.return_summary"
+
+        /**
+         * TX03: what a person files and pays (`obligation-questions` and `obligations`). Targeting key: the caller. Off
+         * (default): both routes are 404 `not_found`.
+         */
+        const val OBLIGATIONS = "portal.obligations"
     }
 }

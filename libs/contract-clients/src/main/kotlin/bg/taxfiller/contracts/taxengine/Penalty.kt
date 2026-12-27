@@ -14,5 +14,7 @@ data class Penalty(
     val repeatMax: String?,
     val convertedFrom: PenaltyConvertedFrom?,
     val interest: String? = null,
+    val note: Map<String, String>? = null,
+    val amounts: List<PenaltyAmount>? = null,
     val verify: Boolean,
 )

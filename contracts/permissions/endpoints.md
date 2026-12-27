@@ -1100,6 +1100,9 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/{country}/{year}/documents/required` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/documents/fields/{docType}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/deadlines` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/deadlines/events/{ruleKey}` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| GET | `/v1/{country}/{year}/obligation-questions` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
+| POST | `/v1/{country}/{year}/obligations` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | GET | `/v1/{country}/{year}/payment` | none (rule pack data (questions, document fields); no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/compute` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |
 | POST | `/v1/{country}/{year}/validate` | none (stateless computation on the request body; tax-engine stores and reads no user data) | @NoPermission |

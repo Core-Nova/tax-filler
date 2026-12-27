@@ -7,6 +7,9 @@ import bg.taxfiller.records.RecordPage
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
+import bg.taxfiller.work.dto.ConditionalDeadline
+import bg.taxfiller.work.dto.ConditionalDeadlineCondition
+import bg.taxfiller.work.dto.ConditionalDeadlinePeriod
 import bg.taxfiller.work.dto.DeadlineData
 import bg.taxfiller.work.dto.DeadlineListParams
 import bg.taxfiller.work.dto.GenerateResult
@@ -16,6 +19,7 @@ import bg.taxfiller.work.model.DeadlineKind
 import bg.taxfiller.work.model.RecordFilters
 import bg.taxfiller.work.service.DeadlineGenerator
 import bg.taxfiller.work.service.DeadlineRiskView
+import bg.taxfiller.work.service.PossibleDeadline
 import com.fasterxml.jackson.databind.JsonNode
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
@@ -120,8 +124,19 @@ class DeadlineController(
     ): GenerateResult {
         val token = request.getHeader(HttpHeaders.AUTHORIZATION)?.removePrefix(BEARER)
         val result = generator.generate(records.mapper.caller(principal), year, token)
-        return GenerateResult(year, result.created, result.existing)
+        return GenerateResult(year, result.created, result.existing, result.conditional.map(::conditionalOf))
     }
+
+    private fun conditionalOf(d: PossibleDeadline): ConditionalDeadline =
+        ConditionalDeadline(
+            entityId = d.entityId,
+            clientId = d.clientId,
+            ruleKey = d.ruleKey,
+            conditions = d.conditions.map { ConditionalDeadlineCondition(it.fact, it.op, it.value) },
+            optional = d.optional,
+            once = d.once,
+            periods = d.periods.map { ConditionalDeadlinePeriod(it.period, it.due) },
+        )
 
     private companion object {
         const val BEARER = "Bearer "
