@@ -864,38 +864,38 @@ All read on 27 December 2026.
 
 Acts, consolidated text (lex.bg):
 
-- КСО https://lex.bg/laws/ldoc/1597824512 · КТ https://lex.bg/laws/ldoc/1594373121
-- ЗЗО https://lex.bg/laws/ldoc/2134412800 · ЗДДФЛ https://lex.bg/laws/ldoc/2135538631
+- КСО <https://lex.bg/laws/ldoc/1597824512> · КТ <https://lex.bg/laws/ldoc/1594373121>
+- ЗЗО <https://lex.bg/laws/ldoc/2134412800> · ЗДДФЛ <https://lex.bg/laws/ldoc/2135538631>
 
 Acts, full text on kik-info.com (a private site that reprints them; compare with dv.parliament.bg before a rule ships):
 
-- ЗБДОО 2026, ДВ бр. 68/2026: https://kik-info.com/normativna-baza/darzhaven-vestnik/2026/68/
-- ЗБДОО 2027, ДВ бр. 115/2026: https://kik-info.com/normativna-baza/darzhaven-vestnik/2026/115/
-- Наредба № Н-13: https://kik-info.com/normativna-baza/naredbi/h-13/
-- НСОРЗ: https://kik-info.com/normativna-baza/naredbi/nsorz/
-- НПОПДОО: https://kik-info.com/normativna-baza/naredbi/npopdoo/
-- Наредба за работното време, почивките и отпуските: https://kik-info.com/normativna-baza/naredbi/nrvpo/
-- Наредба № 5/2002 (old notifications): https://kik-info.com/normativna-baza/naredbi/n-5/
+- ЗБДОО 2026, ДВ бр. 68/2026: <https://kik-info.com/normativna-baza/darzhaven-vestnik/2026/68/>
+- ЗБДОО 2027, ДВ бр. 115/2026: <https://kik-info.com/normativna-baza/darzhaven-vestnik/2026/115/>
+- Наредба № Н-13: <https://kik-info.com/normativna-baza/naredbi/h-13/>
+- НСОРЗ: <https://kik-info.com/normativna-baza/naredbi/nsorz/>
+- НПОПДОО: <https://kik-info.com/normativna-baza/naredbi/npopdoo/>
+- Наредба за работното време, почивките и отпуските: <https://kik-info.com/normativna-baza/naredbi/nrvpo/>
+- Наредба № 5/2002 (old notifications): <https://kik-info.com/normativna-baza/naredbi/n-5/>
 
 Official documents:
 
-- Contributions ordinance, ПМС № 175/2018 (rounding, чл. 3): https://www.nssi.bg/wp-content/uploads/nriovrzovvfgvrsoi.pdf
-- Payment documents, МФ and БНБ, ДДС № 03/25.06.2025: https://www.ccbank.bg/bg/files/2449-dds-03-25-06-2025.pdf (copy at a bank)
+- Contributions ordinance, ПМС № 175/2018 (rounding, чл. 3): <https://www.nssi.bg/wp-content/uploads/nriovrzovvfgvrsoi.pdf>
+- Payment documents, МФ and БНБ, ДДС № 03/25.06.2025: <https://www.ccbank.bg/bg/files/2449-dds-03-25-06-2025.pdf> (copy at a bank)
 
 NRA handbooks for 2026, reprinted on kik-info.com:
 
-- Declarations: https://kik-info.com/trz/naruchnik-osiguriavane/v/2026/FISH-IV.I.2.php (fields), `…/FISH-IV.I.3.php` (dates),
+- Declarations: <https://kik-info.com/trz/naruchnik-osiguriavane/v/2026/FISH-IV.I.2.php> (fields), `…/FISH-IV.I.3.php` (dates),
   `…/FISH-IV.I.5.php` (equality and the test vector); insurable income `…/FISH-I.I.8.2.php`; ЕТЗ `…/FISH-IV.II.2.php`
-- Tax: https://kik-info.com/files/naruchnik-zddfl-2026/FISH-V.3.pdf (чл. 49, 45),
-  https://kik-info.com/danatsi/naruchnik-zddfl/v/2026/FISH-VI.1.php (чл. 73)
+- Tax: <https://kik-info.com/files/naruchnik-zddfl-2026/FISH-V.3.pdf> (чл. 49, 45),
+  <https://kik-info.com/danatsi/naruchnik-zddfl/v/2026/FISH-VI.1.php> (чл. 73)
 
 Secondary, marked (2nd) above:
 
-- Minimum wage 2026: https://trudipravo.bg/izbrani-statii/izbrani-statii-ot-epi-trud-i-sotsialno-osiguryavane/opredelen-e-noviyat-razmer-na-minimalnata-rabotna-zaplata-za-2026-godina/
-- Seniority minimum: https://trudipravo.bg/izbrani-statii/mat07/
-- 2027 changes: https://kik-info.com/novini/novini-i-akcenti/2027-Osigurovki-MRZ-MOD-TZPB-bolnichni-oblekcheniya.209049.php
-- 1 August 2026 changes: https://kik-info.com/novini/novini-i-akcenti/Ot-01082026-Osigurovki-MOD-TZPB-bolnichni.208156.php
-- Payment codes: https://kik-info.com/spravochnik/kodove-za-plashtane-na-osigurovki-i-danaci
-- NRA accounts: https://kik-info.com/spravochnik/bankovi-smetki-na-nap.php
+- Minimum wage 2026: <https://trudipravo.bg/izbrani-statii/izbrani-statii-ot-epi-trud-i-sotsialno-osiguryavane/opredelen-e-noviyat-razmer-na-minimalnata-rabotna-zaplata-za-2026-godina/>
+- Seniority minimum: <https://trudipravo.bg/izbrani-statii/mat07/>
+- 2027 changes: <https://kik-info.com/novini/novini-i-akcenti/2027-Osigurovki-MRZ-MOD-TZPB-bolnichni-oblekcheniya.209049.php>
+- 1 August 2026 changes: <https://kik-info.com/novini/novini-i-akcenti/Ot-01082026-Osigurovki-MOD-TZPB-bolnichni.208156.php>
+- Payment codes: <https://kik-info.com/spravochnik/kodove-za-plashtane-na-osigurovki-i-danaci>
+- NRA accounts: <https://kik-info.com/spravochnik/bankovi-smetki-na-nap.php>
 
 Not read: nra.bg (bot check), so also the file specifications, the current specimens of чл. 73 and the software notes.
