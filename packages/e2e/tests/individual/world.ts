@@ -292,8 +292,12 @@ export async function walkQuestionnaire(
   limit = 60,
 ): Promise<QuestionnaireWalk | undefined> {
   const scope = `client=${clientId}&year=${RETURN_YEAR}`;
-  const started = await bffCall(tokens, 'POST', `/api/portal/v1/return/start?client=${clientId}`, {
-    year: RETURN_YEAR,
+  // filing-service learns of her portal access by event: a run that starts within a fraction of a second may be earlier
+  const started = await eventually('filing-service to know her portal access', async () => {
+    const res = await bffCall(tokens, 'POST', `/api/portal/v1/return/start?client=${clientId}`, {
+      year: RETURN_YEAR,
+    });
+    return res.body?.code === 'not_client_contact' ? undefined : res;
   });
   if (started.status === 404) return undefined; // portal.questionnaire is off
   must(started, 'start the questionnaire', [200, 201]);
