@@ -12,6 +12,9 @@ interface LiveContextValue {
   subscribe(listener: Listener): () => void;
 }
 
+/** The browser refuses its own `setTimeout` when it is called as a method of another object, so it is wrapped. */
+const later: Schedule = (run, ms) => setTimeout(run, ms);
+
 const LiveContext = createContext<LiveContextValue | null>(null);
 
 /**
@@ -24,7 +27,7 @@ export function FirmLiveProvider({
   url,
   active,
   children,
-  schedule = setTimeout as Schedule,
+  schedule = later,
 }: {
   source: LiveEvents;
   url: string;

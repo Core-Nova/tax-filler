@@ -676,6 +676,14 @@ function Probe({ refresh }: { refresh: () => void }) {
   return createElement('div', { 'data-testid': 'probe' });
 }
 
+const realTimer = globalThis.setTimeout;
+
+/** `setTimeout` as a browser has it: called as a method of another object it throws. */
+function strictTimer(this: unknown, run: () => void, ms?: number) {
+  if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+  return realTimer(run, ms);
+}
+
 describe('Live updates (stream)', () => {
   it('refreshes the screens that show the changed record type, once for a burst', async () => {
     const platform = createFakePlatform();
@@ -725,6 +733,26 @@ describe('Live updates (stream)', () => {
     expect(platform.live).toHaveLength(2);
     act(() => platform.live[1]!.handlers.onOpen());
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it('reopens the stream with the timer of the browser, which refuses to be called as a method', async () => {
+    vi.stubGlobal('setTimeout', strictTimer);
+    const platform = createFakePlatform();
+    renderDom(
+      <FirmLiveProvider source={platform.liveEvents} url="https://x/events" active>
+        <Probe refresh={() => undefined} />
+      </FirmLiveProvider>,
+    );
+    act(() => {
+      platform.live[0]?.handlers.onClosed();
+    });
+    await waitFor(
+      () => {
+        expect(platform.live).toHaveLength(2);
+      },
+      { timeout: 3_000 },
+    );
+    vi.unstubAllGlobals();
   });
 
   it('opens no stream when signed out, and closes it on unmount', () => {
