@@ -151,6 +151,7 @@ const firmUpstream = new HttpRecordUpstream({
   conversation: config.CONVERSATION_URL,
   compliance: config.COMPLIANCE_URL,
   billing: config.BILLING_URL,
+  accounting: config.ACCOUNTING_URL,
   document: config.DOCUMENT_URL,
   insights: config.INSIGHTS_URL,
   notification: config.NOTIFICATION_URL,
@@ -330,6 +331,11 @@ const app = await buildApp({
       log: (entry) => logger.warn({ msg: 'firm screen part failed', ...entry }),
     }),
     account: new FirmAccountService(firmUpstream, config.FIRM_SCREEN_TIMEOUT_MS),
+    vatImports: {
+      limiter,
+      limit: config.VAT_IMPORT_RATE_LIMIT,
+      windowSeconds: config.VAT_IMPORT_RATE_WINDOW_SECONDS,
+    },
     events: { hub },
   },
   portalLive: {

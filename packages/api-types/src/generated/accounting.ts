@@ -1143,7 +1143,7 @@ export interface components {
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "payroll_month_locked" | "payroll_not_computed";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "duplicate_entry" | "entries_changed" | "retention_running" | "payroll_month_locked" | "payroll_not_computed";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`not_draft`) */
             reason?: string;
@@ -2667,6 +2667,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2916,6 +2917,7 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -2978,6 +2980,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -3397,6 +3400,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

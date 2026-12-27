@@ -33,6 +33,7 @@ import { conditionalDeadlineMessages } from './conditionalDeadlineMessages';
 import { registrationMessages } from './registrationMessages';
 import { serviceCatalogueMessages } from './serviceCatalogueMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
+import { vatMessages } from './vatMessages';
 import { workflowMessages } from './workflowMessages';
 
 export const firmTables = {
@@ -68,6 +69,7 @@ export const firmTables = {
     ...serviceCatalogueMessages.bg,
     ...conditionalDeadlineMessages.bg,
     ...registrationMessages.bg,
+    ...vatMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -101,6 +103,7 @@ export const firmTables = {
     ...serviceCatalogueMessages.en,
     ...conditionalDeadlineMessages.en,
     ...registrationMessages.en,
+    ...vatMessages.en,
   },
 } as const;
 

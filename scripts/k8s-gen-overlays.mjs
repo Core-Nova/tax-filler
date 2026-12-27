@@ -476,6 +476,7 @@ function bffPatches(env, app, data, issuer, identity) {
       replaceOp('/data/COMPLIANCE_URL', `http://compliance-service.${app}.svc:8094`),
       replaceOp('/data/INSIGHTS_URL', `http://insights-service.${app}.svc:8095`),
       replaceOp('/data/BILLING_URL', `http://billing-service.${app}.svc:8096`),
+      replaceOp('/data/ACCOUNTING_URL', `http://accounting-service.${app}.svc:8097`),
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/ADMIN_APP_ORIGIN', `https://${adminHost(env)}`),
     ]),

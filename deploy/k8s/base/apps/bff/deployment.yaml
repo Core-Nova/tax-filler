@@ -23,6 +23,7 @@ data:
   COMPLIANCE_URL: http://compliance-service.taxfiller.svc:8094
   INSIGHTS_URL: http://insights-service.taxfiller.svc:8095
   BILLING_URL: http://billing-service.taxfiller.svc:8096
+  ACCOUNTING_URL: http://accounting-service.taxfiller.svc:8097
   # firm event stream (SSE) and the portal access projection read JetStream
   NATS_URL: nats://nats.taxfiller-data.svc:4222
   # /api/admin answers only to this origin (the admin host); the admin sign-in returns to it

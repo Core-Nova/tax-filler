@@ -80,6 +80,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
       tags: [accounting-profiles]
@@ -273,6 +274,7 @@ paths:
               schema: { $ref: '#/components/schemas/AccountingSettings' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
     put:
       tags: [accounting-settings]
@@ -318,6 +320,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
       tags: [vat-periods]
@@ -655,6 +658,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
       tags: [vat-entries]
@@ -2047,7 +2051,7 @@ components:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, payroll_month_locked, payroll_not_computed] }
+            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, duplicate_entry, entries_changed, retention_running, payroll_month_locked, payroll_not_computed] }
             lockReason: { $ref: '#/components/schemas/LockReason' }
             reason: { type: string, description: 'Why a delete is not allowed (`not_draft`)' }
             currentVersion: { type: integer, description: With `record_changed` }

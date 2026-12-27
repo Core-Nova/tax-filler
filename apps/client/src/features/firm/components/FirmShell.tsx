@@ -68,6 +68,7 @@ export const HIDDEN_TABS = [
   ['proposals', 'firm.prop.title'],
   ['planner', 'firm.plannerPage.title'],
   ['covering', 'firm.covering.titlePlain'],
+  ['vat', 'firm.vat.title'],
 ] as const;
 
 /** The tab that leads to the notices on the phone: More, which lists Notifications (the same notices as Updates on the web). */

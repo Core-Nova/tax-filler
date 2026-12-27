@@ -19,6 +19,8 @@ import {
 import type { RecordProxy } from '../services/records.js';
 import { roleMatrix } from '../services/firmRoles.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
+import { registerFirmAccountingRoutes } from './firmAccounting.js';
+import { registerFirmVatRoutes, type VatImportLimit } from './firmVat.js';
 import { registerFirmChatRoutes } from './firmChat.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
 import { registerFirmPartRoutes } from './firmParts.js';
@@ -40,6 +42,8 @@ export interface FirmDeps {
   account: FirmAccountService;
   /** The event stream `GET /api/firm/v1/events` (slice B); absent: the route does not exist. */
   events?: FirmEventDeps;
+  /** TX15: how many ledger packages one member may send in a window; absent: counted in the process. */
+  vatImports?: VatImportLimit;
   /** Today's date (`YYYY-MM-DD`) for the planner's default week; tests fix it. */
   today?: () => string;
 }
@@ -188,5 +192,7 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmRequestLineRoutes(app, deps.records);
   registerFirmCatalogueRoutes(app, deps.records, deps.today ?? utcToday);
   registerFirmRegistrationRoutes(app, deps.records);
+  registerFirmAccountingRoutes(app, deps.records);
+  registerFirmVatRoutes(app, deps.records, deps.vatImports);
   registerFirmRecordRoutes(app, deps.records);
 }

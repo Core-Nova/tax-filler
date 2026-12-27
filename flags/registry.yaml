@@ -639,7 +639,7 @@ flags:
     owner: firm
     type: boolean
     default: false
-    client: false
+    client: true
     removeBy: '2027-12-31'
 
   # Firm workspace (TX12): payroll in accounting-service; off, every `/v1/payroll` route answers 404. Needs

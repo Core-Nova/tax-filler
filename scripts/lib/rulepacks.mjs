@@ -116,7 +116,7 @@ export function topScalar(text, name) {
  * True for a pack with only the rules of a month (TX26: `scope: monthly` in pack.yaml): deadlines, VAT and payroll of a
  * year whose return is not written yet, so it has no questions.yaml and its header is the only place with the version.
  */
-export function isMonthlyDir(dir) {
+function isMonthlyDir(dir) {
   const file = join(dir, HEADER_FILE);
   return existsSync(file) && topScalar(readFileSync(file, 'utf8'), 'scope') === 'monthly';
 }

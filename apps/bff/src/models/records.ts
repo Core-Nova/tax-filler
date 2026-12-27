@@ -20,7 +20,9 @@ export type FirmService =
   | 'audit'
   | 'taxengine'
   /** AF57: a firm's client's questionnaire (her case, read by the firm under her firm grant). */
-  | 'filing';
+  | 'filing'
+  /** TX15: accounting profiles and the VAT months of client entities (routes/firmAccounting.ts, routes/firmVat.ts). */
+  | 'accounting';
 
 /** The owner of every record type; the service answers the same path under `/v1/<type>`. */
 export const RECORD_OWNERS: Record<RecordType, FirmService> = {
@@ -100,4 +102,6 @@ export interface RecordCall {
   headers: Record<string, string>;
   /** Deadline of the call (composed screens: 2 s); the default of `callJson` otherwise. */
   timeoutMs?: number;
+  /** How long the first byte may take, for a call that works before it answers (a VAT month is computed); else the default. */
+  connectTimeoutMs?: number;
 }

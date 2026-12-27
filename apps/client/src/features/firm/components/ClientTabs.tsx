@@ -8,7 +8,7 @@ import { useColors } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { FirmClientChat } from '../../chat/components/FirmClientChat';
 import { useFirm } from '../hooks/FirmProvider';
-import { CLIENT_TABS, type ClientTab, clientTabHref, tabLinks } from '../model/clientTabs';
+import { type ClientTab, clientTabHref, tabLinks, tabsFor } from '../model/clientTabs';
 import { can } from '../model/more';
 
 interface TabNavProps {
@@ -49,6 +49,7 @@ export function ClientTabStrip({
   const colors = useColors();
   const copyOf = useCopy();
   const router = useRouter();
+  const { me } = useFirm();
   return (
     <View
       accessibilityRole="navigation"
@@ -56,7 +57,7 @@ export function ClientTabStrip({
       testID="client-tabs"
       style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
     >
-      {CLIENT_TABS.map((key) => {
+      {tabsFor(me).map((key) => {
         const current = key === tab;
         return (
           <Tap
@@ -91,9 +92,10 @@ export function ClientPageList({ clientId, company, workCount }: Readonly<TabNav
   const colors = useColors();
   const copyOf = useCopy();
   const router = useRouter();
+  const { me } = useFirm();
   return (
     <View style={{ gap: space.sm }} accessibilityRole="list" testID="client-page-list">
-      {CLIENT_TABS.map((key) => (
+      {tabsFor(me).map((key) => (
         <View key={key} accessibilityRole="listitem">
           <Tap
             testID={`client-row-${key}`}

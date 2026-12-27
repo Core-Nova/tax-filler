@@ -110,6 +110,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/ACCOUNTING_URL",
+          "value": "http://accounting-service.taxfiller-staging.svc:8097"
+        },
+        {
+          "op": "replace",
           "path": "/data/NATS_URL",
           "value": "nats://nats.taxfiller-staging-data.svc:4222"
         },

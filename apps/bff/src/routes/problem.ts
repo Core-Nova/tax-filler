@@ -112,6 +112,8 @@ const UNAVAILABLE_CODES = new Set([
   'keys_unavailable',
   'grants_unavailable',
   'engine_unavailable',
+  // TX15: accounting-service asks practice-service whose client an entity is
+  'practice_unavailable',
 ]);
 
 /**

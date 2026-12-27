@@ -1447,12 +1447,13 @@ laid out to sit beside every tab when they come (AF51). Tests: `test/clientRail.
   title and one line each) and a tab page shows its own title with a back link (`area-back`); no strip. Components:
   `components/AreaTabs.tsx`, `SettingsTabs.tsx`, `BillingScreen.tsx` (prop `tab`; the in-page chips are gone).
 - **The client page is tabbed the same way** (design `docs/demo/firm-workspace-v2.html`, client page; `model/clientTabs.ts`):
-  `/firm/clients/<id>/<overview|work|documents|messages|compliance|billing>` with `?company=<id>` for the company switch,
+  `/firm/clients/<id>/<overview|work|documents|messages|accounting|compliance|billing>` with `?company=<id>` for the company switch,
   routes `app/firm/clients/[id]/{index,[tab]}.tsx` (screens of the clients stack, so each tab is a history entry; an unknown
   tab redirects to `/firm/clients/<id>`). Overview: group, companies, people, facts, assignment, pinned facts, contacts,
   portal access, referral, related people. Work: jobs (the tab shows their count), requests, questionnaire. Documents:
   bookkeeping bridges and a link to `/firm/documents?client=&entity=` (the screen now opens on them). Messages: the client
-  conversation (`mail.read`, otherwise one line). Compliance: authorities (powers of attorney), links to AML files and NRA
+  conversation (`mail.read`, otherwise one line). Accounting (only with `firm.accounting` and `accounting.read`, `tabsFor`):
+  the section "VAT workspace". Compliance: authorities (powers of attorney), links to AML files and NRA
   letters. Engagement and billing: invoices, the individual proposal, links to billing and engagements (`tabLinks` keeps
   only the links the member may open). Wide: header, strip `client-tab-<key>`, rail beside (desktop) or above (tablet);
   `/firm/clients/<id>` shows Overview. Phone: the client address is the rail summary and a list of pages
@@ -1560,6 +1561,37 @@ and bumps the version. The banner links to `/legal/cookies` (V08).
 ## Error reports (OP01b, ADR 0005)
 
 `features/errorReporting` sends unexpected JavaScript errors to the self-hosted GlitchTip with an own sender (no SDK). Off unless `EXPO_PUBLIC_ERROR_TRACKING_DSN` holds a public DSN (a key, never a secret; a DSN with a password is refused). `ops.error_reporting` is a server-side flag (`client: false`), so the app gates on configuration and on the person's `analytics` cookie consent (assumption, ADR 0005; phones have no consent record and send nothing). `installErrorReporting()` runs in `app/_layout.tsx`: web `error` and `unhandledrejection`, native `ErrorUtils` global handler (the previous handler still runs); `AppErrorBoundary` reports render errors and shows an apology with a retry; `RouteTracker` keeps the route template (`/documents/[id]`, groups left out). Expected errors (`ApiError`, failed or aborted requests) are never reported; one error object is reported once. Scrubbing (`model/scrubber.ts`) mirrors the BFF: the log patterns (generated into `model/patterns.generated.ts` by `node scripts/error-patterns-gen.mjs`, then prettier; a test compares them with the JSON) plus names, Cyrillic, UUIDs and digit runs; an event that still matches is dropped. The event has no URL, user, request, breadcrumbs or component stack. At most 10 a minute, 2 s timeout, no retry, a failed send is dropped, `report` never throws. Tests: `test/errorReporting.test.ts`, `test/errorReportingBoundary.test.tsx`.
+
+## VAT workspace (TX17, flag `firm.accounting`, `client: true`)
+
+`features/firm/vat/` (`api`, `hooks`, `model`, `components`), text `i18n/vatMessages.ts`. Calls: `accountingCalls`
+(`useAccountingApi`), with no automatic repeat of a write. Links (sidebar and palette `vat`, More, the client tab) show only
+with the flag and `accounting.read` (`model/access.ts`); a page opened by its address says why it is closed
+(`AccountingGate`). The service decides on every call.
+
+- **Client page, tab Accounting** (`ClientAccounting`): one company is chosen by itself, several are asked. `ProfileCard`: VAT
+  number, ground, period, schemes, coefficient of the year, who files; the form changes the latest period and keeps the
+  earlier ones (`model/profileDraft.ts`). `VatMonthsCard`: months newest first with state, last day, result and what blocks.
+- **`/firm/vat?month=YYYY-MM`** (`VatFirmScreen`): the month across the firm with a filter per step. State only: the page
+  says that amounts and errors are in the month of each company. `firm.manage` switches the second person's approval.
+- **`/firm/vat/<id>?section=`** (`VatMonthScreen`): Overview (result, blockers, moves), Sales, Purchases, Checks, Return, VIES,
+  Files, History. Every change reads the month again; the rows on screen stay until the new ones are there.
+- **Ledgers**: `LedgerTable` keeps the heading, the sums and the row for typing in place and draws only the rows in view; rows
+  come 200 at a time. Enter saves the typed row (`EntryRow`) and the next keeps the type and the date. A total column follows
+  its parts until a person writes another total (`amountsWith`; which column is a total comes from the layout). A row opens
+  in the side sheet, on a phone instead of the list of cards. Amounts are decimal text, never a number.
+- **Nothing of the law is here.** Column names, document types, cells, rates and grounds come from `vat/layout`; the return,
+  its explanations and the findings from tax-engine. `verify` and `notChecked` are always shown. Only two things are display
+  choices of ours: under which heading a cell stands (its first digit, `model/returnCells.ts`) and the sentences for the
+  stored `needsPerson` keys (`model/reasons.ts`; keep them like `personReasons` in the pack's `vat-postings.yaml`).
+- **Files from another program** (`ImportPanel`): preview first (sums now and after, rows that are there already), then the
+  import. **From a document** (`PostingPanel`): a person types the facts, the rules propose rows with their reason and ground,
+  and the rows are stored as drafts; the scanner gives no facts for firm files yet.
+- **Moves** (`model/moves.ts`): the service's `actions` decide; a move that is not offered stays visible with its reason. The
+  product submits nothing, and Overview and Files say so.
+
+Tests: `test/vatModels.test.ts`, `test/vatMonth.test.tsx`, `test/vatClient.test.tsx` (fixtures `test/vatFixtures.tsx`); browser:
+`packages/e2e/tests/firm/vat-month.spec.ts`.
 
 ## Bank matches (AF41d, flag `billing.statement_matching`, `client: true`)
 

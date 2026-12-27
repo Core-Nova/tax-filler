@@ -12,15 +12,17 @@ export interface JsonCall {
   raw?: Buffer;
   /** Deadline of the whole call, retries included; the service's configured limit or the default without it. */
   timeoutMs?: number;
+  /** How long the answer's first byte may take; the default (about a second) without it. */
+  connectTimeoutMs?: number;
   /** Extra request headers such as `if-match`, `idempotency-key` or a `content-type` other than JSON. */
   headers?: Record<string, string>;
   /** A POST that changes nothing and may be repeated (a pure calculation); other calls follow the method. */
   retry?: boolean;
 }
 
-/** An answer that is a file, not JSON: a CSV export, or a stored document (PDF, JPEG, PNG; AF11). */
+/** An answer that is a file, not JSON: a CSV export, a stored document (PDF, JPEG, PNG; AF11) or a VAT file (TX15). */
 function isFileType(contentType: string): boolean {
-  return /^(text\/csv|application\/pdf|image\/(jpeg|png))\b/.test(contentType);
+  return /^(text\/csv|application\/(pdf|octet-stream)|image\/(jpeg|png))\b/.test(contentType);
 }
 
 /** One JSON call to an internal service with the caller's bearer token; the body is parsed if it is JSON. */
@@ -45,6 +47,7 @@ export async function callJson(call: JsonCall): Promise<UpstreamResponse> {
     {
       ...(call.timeoutMs !== undefined ? { timeoutMs: call.timeoutMs } : {}),
       ...(call.retry !== undefined ? { retry: call.retry } : {}),
+      ...(call.connectTimeoutMs !== undefined ? { connectTimeoutMs: call.connectTimeoutMs } : {}),
     },
   );
   if (isFileType(res.headers.get('content-type') ?? '') && res.ok) {

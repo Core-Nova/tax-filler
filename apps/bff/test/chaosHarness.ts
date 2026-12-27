@@ -159,6 +159,7 @@ export async function chaosApp(world: World): Promise<FastifyInstance> {
     conversation: config.CONVERSATION_URL,
     compliance: config.COMPLIANCE_URL,
     billing: config.BILLING_URL,
+    accounting: config.ACCOUNTING_URL,
     document: config.DOCUMENT_URL,
     insights: config.INSIGHTS_URL,
     notification: config.NOTIFICATION_URL,

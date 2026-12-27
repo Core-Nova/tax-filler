@@ -43,6 +43,7 @@ import { AuthoritiesCard } from './AuthoritiesCard';
 import { BridgesCard } from './BridgesCard';
 import { JournalImportCard } from './JournalImportCard';
 import { storedSizeClass } from '../model/bridges';
+import { ClientAccounting } from '../vat/components/ClientAccounting';
 import { ClientQuestionnaire } from './ClientQuestionnaire';
 import { IndividualProposalCard } from '../../publicPageSettings';
 import { PortalAccessCard } from './PortalAccessCard';
@@ -457,6 +458,8 @@ function cardsOf(tab: ClientTab, { clientId, screen, entityId, onReload }: FileP
           <JournalImportCard clientId={clientId} entityId={entityId} />
         </>
       );
+    case 'accounting':
+      return <ClientAccounting screen={screen} entityId={entityId} />;
     case 'compliance':
       return <AuthoritiesCard clientId={clientId} screen={screen} entityId={entityId} />;
     case 'billing':

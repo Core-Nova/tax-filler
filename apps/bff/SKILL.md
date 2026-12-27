@@ -63,6 +63,7 @@ POST /api/analytics/view {route} → Umami POST /api/send, server-side; 204 alwa
 
 /api/firm/v1/today|triage|planner|reports/{name}|search|onboarding|clients/{id}/overview|clients/{id}/rail|me|firm → composed (section "Firm workspace")
 /api/firm/v1/{records}[/{id}[/transitions|/history]|/bulk] → owning firm service (record pattern, AX13)
+/api/firm/v1/accounting-profiles|accounting-settings|vat/... → accounting-service, tax-engine for names and dates (section "Accounting and VAT months")
 /api/firm/v1/billing-settings → billing /v1/settings (GET, PUT strict partial; AF40 pause on overdue, debit notice days)
 
 GET  /api/v1/health · GET /api/v1/flags      → flags for the caller (anonymous allowed)
@@ -814,6 +815,32 @@ statuses; the page is never failed for it. There is no BFF-side status table any
 `name`, `on`, `event`, `afterDays`, `command`). A 403 from work-service is `access: forbidden` (no `automation.manage`),
 no answer is `unavailable`; both keep the kinds. A 404 passes through. Tests `firmServices.test.ts`, `workflows.test.ts`,
 `contract/firmPortalContract.test.ts`.
+
+## Accounting and VAT months (TX15, TX17, flag `firm.accounting`)
+
+`routes/firmAccounting.ts` (profiles, settings, entries) and `routes/firmVat.ts` (months), bodies in
+`schemas/firmAccounting.ts`, calls in `services/vatCalls.ts`. accounting-service (`ACCOUNTING_URL`) decides every call with
+the member's own token and answers 404 while the flag is off for the firm; the flag is `client: true` only so the app can
+hide its links.
+
+- **Passed on**: `accounting-profiles` (list, create, read, edit, transitions, history, `/{id}/on?date=`),
+  `accounting-settings`, `vat/entries`, `vat/periods` with `transitions`, `history`, `view`, `entries/bulk`, `postings`,
+  `imports`, `snapshots` and the file of a close (a download, never stored here). `If-Match` and `Idempotency-Key` go along.
+  `accounting-profiles/{id}/erasure` is not served. Statuses get labels from `models/recordCopy.ts`.
+- **From the rule pack** (tax-engine): `vat/layout?year=` (names of columns, document types and cells, so no screen holds
+  them) and `vat/due/{YYYY-MM}` (`vatDue.ts`: the last day; null, never a guess, when the rules do not answer).
+- **`vat/months?entity=`** (`vatMonths.ts`): the months of one company with the last day, the result and what blocks each.
+  accounting-service has no amounts in its list, so the `view` of each month on the page is read: at most 12, 4 at a time.
+  A month whose view fails keeps its state with `result: null`.
+- **`vat/months/{YYYY-MM}`**: the month across the firm in a fixed number of calls, not one per client: the months, the
+  active profiles (a registered company without a month is `periodId: null`) and the names. State only: amounts and
+  findings would be a computation per company. At most 1,000 of each are read, then `truncated`.
+- **`vat/periods/{id}/imports/preview`** (`vatImportPreview.ts`): tax-engine reads the package, and the BFF compares it with the
+  company's entries by the service's rule for the same document. Nothing is stored; the declarant's name is dropped. Past
+  10,000 entries `comparedAll` is false. The import itself is decided by accounting-service again.
+- **Limits**: 1 to 4 files, 12 MiB as sent (413), `VAT_IMPORT_RATE_LIMIT` per member (429), 30 s for calls that compute.
+- File contents, partner names, numbers and amounts are never logged. Tests: `firmAccounting.test.ts`, `firmVatScreens.test.ts`
+  (answers checked against bff-firm.yaml).
 
 ## Firm event stream (AX13 slice B)
 

@@ -475,6 +475,18 @@ Written without a free stack, **not run yet**; the test ids come from the code a
 with one worker because Kong limits `/login`. Details and caveats: [repository README](../../README.md),
 section End-to-end tests. The HTML report goes to `playwright-report/` (git-ignored).
 
+## The VAT month of a company (TX17)
+
+`tests/firm/vat-month.spec.ts` (desktop and phone projects) makes a firm, a client and a company through the services' APIs, switches the
+second person's approval off for the firm, and signs the partner in. On the client's Accounting tab the partner fills in the accounting
+profile and opens November 2026; in the month they add a sale (typed in the table on the desktop, in the form on the phone), mark it
+ready, read the return and the explanation of a cell, send the month to review, close it and download a file; the firm's list `/firm/vat`
+then shows the company. The service is read after each step and axe runs on each screen. The client flag `firm.accounting` is pinned in
+the browser; accounting-service reads its own from `ACCOUNTING_FLAGS_ENABLED` (set by `pnpm dev:stack -- --e2e`), and the spec skips itself
+when it is off.
+
+**Status (2026-12-27): written, not run yet.** The stack that was up served an older version without these screens.
+
 ## Bookkeeping bridges of a client file (AF41)
 
 `tests/firm/bookkeeping-bridges.spec.ts` (desktop and phone projects; helpers of `tests/firm/world.ts` and `files-world.ts`) makes a firm,

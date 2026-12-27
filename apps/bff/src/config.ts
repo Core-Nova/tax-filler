@@ -41,6 +41,10 @@ const Schema = z.object({
   COMPLIANCE_URL: z.string().url().default('http://localhost:8094'),
   INSIGHTS_URL: z.string().url().default('http://localhost:8095'),
   BILLING_URL: z.string().url().default('http://localhost:8096'),
+  ACCOUNTING_URL: z.string().url().default('http://localhost:8097'),
+  /** TX15: ledger packages (a preview or an import) one firm member may send in one window; each is read by two services. */
+  VAT_IMPORT_RATE_LIMIT: z.coerce.number().int().positive().default(30),
+  VAT_IMPORT_RATE_WINDOW_SECONDS: z.coerce.number().int().positive().default(600),
   /**
    * OP14: host names (comma separated) a payment's customer step (`actionUrl`, 3-D Secure) may point to. Empty (the
    * default) drops the address and the attempt's status is still shown. https only; http for localhost when

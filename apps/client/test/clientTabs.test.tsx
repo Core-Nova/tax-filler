@@ -15,6 +15,7 @@ import {
   parseCompany,
   tabLinks,
   tabSections,
+  tabsFor,
   workCount,
 } from '../src/features/firm/model/clientTabs';
 import { OVERVIEW_SECTIONS } from '../src/features/firm/model/overview';
@@ -95,12 +96,13 @@ afterEach(() => {
 });
 
 describe('client tab model', () => {
-  it('has the six tabs of the design, each with an address, and only those names resolve', () => {
+  it('has the tabs of the design and Accounting, each with an address, and only those names resolve', () => {
     expect(CLIENT_TABS).toEqual([
       'overview',
       'work',
       'documents',
       'messages',
+      'accounting',
       'compliance',
       'billing',
     ]);
@@ -177,7 +179,8 @@ describe('client tab routes', () => {
     params.tab = 'work';
     renderFirm(createElement(FirmClientTab), api(), full);
     await waitFor(() => dom.getByTestId('row-j1'));
-    for (const key of CLIENT_TABS) expect(dom.getByTestId(`client-tab-${key}`)).toBeTruthy();
+    for (const key of tabsFor(full)) expect(dom.getByTestId(`client-tab-${key}`)).toBeTruthy();
+    expect(dom.queryByTestId('client-tab-accounting')).toBeNull();
     expect(dom.getByTestId('client-tab-work').getAttribute('aria-current')).toBe('page');
     expect(dom.getByTestId('client-tab-overview').getAttribute('aria-current')).toBeNull();
     expect(dom.getByTestId('client-tab-work').textContent).toMatch(/\(2( бр\.)?\)/);
@@ -231,7 +234,8 @@ describe('client tabs on a phone', () => {
     await waitFor(() => dom.getByTestId('client-page-list'));
     expect(dom.queryByTestId('client-tabs')).toBeNull();
     expect(dom.getByTestId('rail-card')).toBeTruthy();
-    for (const key of CLIENT_TABS) expect(dom.getByTestId(`client-row-${key}`)).toBeTruthy();
+    for (const key of tabsFor(full)) expect(dom.getByTestId(`client-row-${key}`)).toBeTruthy();
+    expect(dom.queryByTestId('client-row-accounting')).toBeNull();
     click('client-row-compliance');
     expect(router.push).toHaveBeenCalledWith('/firm/clients/c1/compliance');
   });

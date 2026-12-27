@@ -6,11 +6,13 @@ import { type PageFlag, type PageOn, pageOnWith } from '../model/pageFlags';
 export function usePageFlags(): PageOn {
   const catalogue = useFlag('firm.service_catalogue');
   const registrations = useFlag('firm.registrations');
+  const accounting = useFlag('firm.accounting');
   return useMemo(() => {
     const values: Record<PageFlag, boolean> = {
       'firm.service_catalogue': catalogue,
       'firm.registrations': registrations,
+      'firm.accounting': accounting,
     };
     return pageOnWith((flag) => values[flag]);
-  }, [catalogue, registrations]);
+  }, [catalogue, registrations, accounting]);
 }

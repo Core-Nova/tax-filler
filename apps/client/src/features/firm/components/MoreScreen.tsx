@@ -15,6 +15,7 @@ import { useCovering } from '../hooks/useCovering';
 import { usePageFlags } from '../hooks/usePageFlags';
 import type { PageOn } from '../model/pageFlags';
 import { useCrmOn } from '../hooks/useCrmOn';
+import { seesAccounting } from '../vat/model/access';
 import { MoreView, SettingsCard } from './MoreView';
 import { PortalBrandingCard } from './PortalBrandingCard';
 
@@ -32,9 +33,10 @@ function FirmSettingsSection() {
   );
 }
 
-/** The record screens of More, with the onboarding board first while the CRM is on (`client.read`, as the sidebar). */
+/** The record screens of More, with the VAT months and the onboarding board first where they are on (as the sidebar). */
 function moreRecords(me: FirmMe, crmOn: boolean, pages: PageOn): string[] {
-  return [...(crmOn ? ['onboarding'] : []), ...recordLinks(me, pages)];
+  const vat = seesAccounting(me, pages) ? ['vat'] : [];
+  return [...vat, ...(crmOn ? ['onboarding'] : []), ...recordLinks(me, pages)];
 }
 
 /**

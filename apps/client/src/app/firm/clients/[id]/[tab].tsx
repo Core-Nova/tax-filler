@@ -8,7 +8,7 @@ import {
 } from '../../../../features/firm/model/clientTabs';
 
 /**
- * `/firm/clients/<id>/<overview|work|documents|messages|compliance|billing>`, with `?company=<id>` for the company
+ * `/firm/clients/<id>/<overview|work|documents|messages|accounting|compliance|billing>`, with `?company=<id>` for the company
  * switch; any other tab goes to the client's own page. Each tab is a screen of the clients stack (its own history entry).
  */
 export default function FirmClientTab() {

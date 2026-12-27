@@ -1,4 +1,5 @@
 import type { FirmMe, FirmScreen } from '@taxfiller/api-types';
+import { seesAccounting } from '../vat/model/access';
 import { can } from './more';
 import { type OverviewSection, overviewSections } from './overview';
 
@@ -11,6 +12,7 @@ export const CLIENT_TABS = [
   'work',
   'documents',
   'messages',
+  'accounting',
   'compliance',
   'billing',
 ] as const;
@@ -23,9 +25,14 @@ export const TAB_SECTIONS: Readonly<Record<ClientTab, readonly string[]>> = {
   work: ['jobs', 'requests'],
   documents: [],
   messages: [],
+  accounting: [],
   compliance: [],
   billing: ['invoices'],
 };
+
+/** The tabs offered to a member: Accounting only where the firm uses it and the member may read it. */
+export const tabsFor = (me: FirmMe): ClientTab[] =>
+  CLIENT_TABS.filter((tab) => tab !== 'accounting' || seesAccounting(me));
 
 /** The tab an address names, or null when it is none of the client tabs. */
 export function parseClientTab(value: unknown): ClientTab | null {
@@ -77,6 +84,7 @@ const LINKS: Readonly<Record<ClientTab, readonly [string, string | null, boolean
   work: [['pipelines', 'job.read', false]],
   documents: [['documents', 'client.read', true]],
   messages: [['inbox', 'mail.read', true]],
+  accounting: [],
   compliance: [
     ['aml', 'aml.read', false],
     ['nra', 'job.read', false],

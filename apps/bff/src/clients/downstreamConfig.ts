@@ -27,6 +27,7 @@ function addresses(config: Config): Record<string, string | undefined> {
     compliance: config.COMPLIANCE_URL,
     insights: config.INSIGHTS_URL,
     billing: config.BILLING_URL,
+    accounting: config.ACCOUNTING_URL,
     taxengine: config.TAX_ENGINE_URL,
     admin: config.ADMIN_URL,
   };

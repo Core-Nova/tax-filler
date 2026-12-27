@@ -146,6 +146,13 @@ export const FLAG_DEFINITIONS = {
       'document-service imports journal entries from a neutral CSV file with a per-client account mapping, after a member confirms a preview',
     removeBy: '2027-12-31',
   },
+  'firm.accounting': {
+    default: false,
+    owner: 'firm',
+    description:
+      'accounting-service (accounting profiles of client entities, VAT ledgers, months, returns and files) for firm members',
+    removeBy: '2027-12-31',
+  },
   'cookies.consent_banner': {
     default: false,
     owner: 'client',
@@ -255,6 +262,12 @@ export const FLAG_DEFINITIONS = {
     owner: 'notifications',
     description:
       'The portal Notifications page and its two routes in notification-service (sent list and catalogue texts)',
+    removeBy: '2027-12-31',
+  },
+  'portal.advance_tax': {
+    default: false,
+    owner: 'client',
+    description: "A person's quarterly advance tax (form 4001), computed by tax-engine",
     removeBy: '2027-12-31',
   },
   'portal.obligations': {

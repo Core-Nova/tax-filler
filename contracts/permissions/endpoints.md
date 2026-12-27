@@ -371,6 +371,40 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/portal/v1/colleagues` | `portal.colleagues` | not compared |
 | POST | `/api/portal/v1/colleagues` | `portal.colleagues` | not compared |
 | GET | `/api/portal/v1/account` | `portal.read` | not compared |
+| GET | `/api/firm/v1/accounting-profiles` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/accounting-profiles` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/accounting-profiles/{id}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| PATCH | `/api/firm/v1/accounting-profiles/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/accounting-profiles/{id}/transitions` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/accounting-profiles/{id}/history` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/accounting-profiles/{id}/on` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/accounting-settings` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| PUT | `/api/firm/v1/accounting-settings` | `firm.manage`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods/{id}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| DELETE | `/api/firm/v1/vat/periods/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| PATCH | `/api/firm/v1/vat/periods/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods/{id}/transitions` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods/{id}/history` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods/{id}/view` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods/{id}/entries/bulk` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods/{id}/postings` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods/{id}/imports` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods/{id}/snapshots` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/periods/{id}/snapshots/{revision}/files/{name}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/entries` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/entries` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/entries/{id}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| DELETE | `/api/firm/v1/vat/entries/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| PATCH | `/api/firm/v1/vat/entries/{id}` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/entries/{id}/transitions` | `accounting.write`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/entries/{id}/history` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/due/{period}` | `firm.read`; Rule pack data, no firm data; every member of a firm. | not compared |
+| GET | `/api/firm/v1/vat/layout` | `firm.read`; Rule pack data, no firm data; every member of a firm. | not compared |
+| GET | `/api/firm/v1/vat/months` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| GET | `/api/firm/v1/vat/months/{period}` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
+| POST | `/api/firm/v1/vat/periods/{id}/imports/preview` | `accounting.read`; accounting-service decides on the client group and records the decision; 404 while the flag `firm.accounting` is off. | not compared |
 
 ## tax-filler BFF ([bff.yaml](../openapi/bff.yaml))
 

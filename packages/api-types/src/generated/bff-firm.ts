@@ -3970,6 +3970,532 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/accounting-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List accounting profiles
+         * @description Profiles of the firm that the caller may see. `counts` (first page) holds profiles per status.
+         */
+        get: operations["firmListAccountingProfiles"];
+        put?: never;
+        /**
+         * Start the accounting profile of an entity
+         * @description One profile per entity (409 `duplicate`). The client group comes from practice-service, read with the caller's own token: an
+         *     entity it does not show is 400 `not_found` on `entityId`, and 503 `practice_unavailable` when it does not answer.
+         */
+        post: operations["firmCreateAccountingProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/accounting-profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one profile with its whole history of facts */
+        get: operations["firmGetAccountingProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the facts
+         * @description Merge patch; a list is replaced as a whole. Periods of one list may not overlap (`overlaps`), an end may not come before its
+         *     start (`before_from`), and a year stands once (`duplicate_year`).
+         */
+        patch: operations["firmUpdateAccountingProfile"];
+        trace?: never;
+    };
+    "/api/firm/v1/accounting-profiles/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive or restore a profile */
+        post: operations["firmTransitionAccountingProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/accounting-profiles/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one profile */
+        get: operations["firmListAccountingProfileHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/accounting-profiles/{id}/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the profile says on one day */
+        get: operations["firmGetAccountingProfileOnDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/accounting-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The firm's choices for its bookkeeping */
+        get: operations["firmGetAccountingSettings"];
+        /**
+         * Change the choices
+         * @description `version` is the one read (0 before the first change); an older one is 409 `record_changed`.
+         */
+        put: operations["firmChangeAccountingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List VAT months */
+        get: operations["firmListVatPeriods"];
+        put?: never;
+        /**
+         * Open a VAT month of an entity
+         * @description Needs an active accounting profile (400 `no_profile` on `entityId`) and a VAT registration on at least one day of the month
+         *     (422 `not_vat_registered`). One month per entity (409 `duplicate`).
+         */
+        post: operations["firmOpenVatPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one VAT month */
+        get: operations["firmGetVatPeriod"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a month opened by mistake
+         * @description Only an open month without entries that was never closed.
+         */
+        delete: operations["firmDeleteVatPeriod"];
+        options?: never;
+        head?: never;
+        /**
+         * Enter the cells and the credit a person gives
+         * @description Only while the month is `open`.
+         */
+        patch: operations["firmUpdateVatPeriod"];
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check, approve, close, file or reopen a month
+         * @description `to` is one of the month's `actions`:
+         *     - `checked` (from `open`): no drafts and no duplicates left (422 `period_incomplete` with `missing`), and tax-engine finds nothing
+         *       that blocks filing (422 `return_blocked` with `findings`, the codes).
+         *     - `open` (from `checked` or `approved`): back to work; from `closed` or `filed` a reopening that needs `input.reason`.
+         *     - `approved` (from `checked`): by a second person (403 `reviewer_must_differ`); the only active member of a firm may approve alone.
+         *     - `closed` (from `approved`; from `checked` when the firm needs no approval, else 403 `approval_required`): numbers the entries and
+         *       keeps the computed return and the files. `input.declarantId` (optional) is the filer's personal number; it goes into the files only.
+         *     - `filed` (from `closed`): needs `input.incomingNumber` and `input.filedOn` (a day that has come).
+         *
+         *     `approved`, `closed`, `filed` and a reopening also need `accounting.close`. 409 `entries_changed` when an entry changed while the
+         *     return was computed; 503 `engine_unavailable` when tax-engine does not answer.
+         */
+        post: operations["firmTransitionVatPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one month */
+        get: operations["firmListVatPeriodHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals, findings, return and what is missing
+         * @description The return is computed now by tax-engine from the `ready` entries. When it does not answer, `return` is null and `engineProblem`
+         *     says why; the rest of the view is still served.
+         */
+        get: operations["firmGetVatMonthView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/entries/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One action for many entries of the month
+         * @description At most 500 entries. Each is decided on its own; `problem` says why one was left as it was: `not_found`, `duplicate_entry`,
+         *     `needs_person` (open it and look first) or `transition_not_allowed`.
+         */
+        post: operations["firmBulkVatEntries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a confirmed document into the ledgers
+         * @description The caller sends the facts of a firm document a person confirmed, with its id and version. tax-engine proposes the rows; they are
+         *     kept as `draft` entries with the reasons a person must look at (`needsPerson`). `dryRun` keeps nothing. A document stands once in
+         *     each ledger (409 `duplicate_entry`). A refusal of tax-engine is 422 with its own code.
+         */
+        post: operations["firmPostVatDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read another program's files into the month
+         * @description The files must be of the same month (`other_period`) and VAT number (`other_vat_number`), each row in a shape that can be kept (`invalid_row`). Entries come in `ready`; one that looks
+         *     like an entry already there comes in as `draft`. The same files twice are 409 `duplicate`. The uploaded files are not kept.
+         *     At most 12 MiB as sent (413 `file_too_large`) and 30 packages per member in 10 minutes, previews included (429 `rate_limited`).
+         */
+        post: operations["firmImportVatFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the month was closed with, newest first */
+        get: operations["firmListVatSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/snapshots/{revision}/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file of one close, byte for byte */
+        get: operations["firmGetVatSnapshotFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List ledger entries
+         * @description By document date, undated last. `counts` (first page) holds entries per status.
+         */
+        get: operations["firmListVatEntries"];
+        put?: never;
+        /**
+         * Type an entry
+         * @description Shape only is checked here; whether a type, a column or a sum is right is tax-engine's to say in the month view.
+         */
+        post: operations["firmCreateVatEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one entry */
+        get: operations["firmGetVatEntry"];
+        put?: never;
+        post?: never;
+        /** Delete an entry */
+        delete: operations["firmDeleteVatEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit an entry
+         * @description Only while its month is `open` (409 `record_locked`, `lockReason` `vat_period_checked` or `vat_period_closed`).
+         */
+        patch: operations["firmUpdateVatEntry"];
+        trace?: never;
+    };
+    "/api/firm/v1/vat/entries/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark ready, exclude or take back to draft
+         * @description `ready` clears `needsPerson`: a person has looked. An entry with a twin needs `acceptDuplicate` first (409 `duplicate_entry`).
+         */
+        post: operations["firmTransitionVatEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/entries/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of one entry */
+        get: operations["firmListVatEntryHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/due/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last day to file the return of a month (TX17)
+         * @description From the deadlines of the rule pack; `due` null when the year has none or tax-engine does not answer. It is the same
+         *     for every client and holds nothing of any of them.
+         */
+        get: operations["firmGetVatDue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ledger columns, document types, operation kinds and return cells of a year
+         * @description tax-engine's `GET /v1/BG/{year}/vat/layout`: the names and codes a screen needs, so it holds none itself. 404
+         *     `tax_year_not_supported` or `vat_not_defined` for a year whose rule pack has no VAT rules.
+         */
+        get: operations["firmGetVatLayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VAT months of one entity with due date, result and what blocks each (TX17)
+         * @description Newest first, at most 12 a page: every month is computed (accounting-service's `view`). `due` is tax-engine's
+         *     `vat_return_monthly` for the month (null when the rules have none). `result` is null for a month that could not be
+         *     read now; its state is still right.
+         */
+        get: operations["firmListVatMonths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/months/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One month across the firm's clients (TX17)
+         * @description The entities the caller may see that are VAT registered in the month, each with the state of its month; `periodId`
+         *     null means nobody has opened it. Amounts and findings are not here: they are computed month by month
+         *     (`/vat/months?entity=`). `truncated`: the firm has more months or profiles than the 1,000 of each that are read.
+         */
+        get: operations["firmGetVatFirmMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/vat/periods/{id}/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an import of another program's files would change in the month (TX17)
+         * @description Reads the package (tax-engine, stateless) and compares it with the entity's entries by the rule accounting-service
+         *     uses for the same document. Nothing is stored. `refusals` are the reasons the import itself would refuse with;
+         *     `comparedAll` false: the entity has more than 10,000 entries and only those were compared. The declarant's name in a
+         *     package is dropped. Limits as for the import: 12 MiB as sent (413 `file_too_large`), 30 packages per member in 10
+         *     minutes (429 `rate_limited`). 400 `vat_file_unknown` or `vat_file_unreadable` from tax-engine.
+         */
+        post: operations["firmPreviewVatImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3994,7 +4520,7 @@ export interface components {
          * @description Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
          * @enum {string}
          */
-        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected";
+        LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked" | "aml_submitted" | "aml_approved" | "aml_rejected" | "vat_period_checked" | "vat_period_closed";
         /** @description A 429 from the invoice reminder route; no personal data */
         ReminderRateLimitedProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
@@ -4015,7 +4541,7 @@ export interface components {
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "duplicate_entry" | "entries_changed" | "retention_running";
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
             reason?: string;
@@ -6575,8 +7101,737 @@ export interface components {
             /** Format: uuid */
             mailboxId?: string;
         };
+        /**
+         * @description An amount with two places
+         * @example 100.00
+         */
+        VatDecimal: string;
+        /**
+         * @description Amounts by the pack's column or cell number
+         * @example {
+         *       "11": "100.00",
+         *       "12": "20.00"
+         *     }
+         */
+        VatDecimalMap: {
+            [key: string]: components["schemas"]["VatDecimal"];
+        };
+        VatText: {
+            bg: string;
+            en: string;
+        };
+        /** @description Something tax-engine wants said: an unconfirmed rule, a check it could not make, a question for a person */
+        VatEngineNote: {
+            key: string;
+            text: components["schemas"]["VatText"];
+        };
+        VatRegistration: {
+            vatNumber: string;
+            /** @description The pack's code of the ground of registration */
+            ground: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to?: string | null;
+            address?: string | null;
+        };
+        VatSettings: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to?: string | null;
+            /**
+             * @default monthly
+             * @enum {string}
+             */
+            periodKind: "monthly" | "quarterly";
+            cashAccounting?: boolean;
+            intrastatArrivals?: boolean;
+            intrastatDispatches?: boolean;
+            oss?: boolean;
+        };
+        /** @description The coefficient of partial credit, 0 to 1, as the accountant determined it */
+        VatCreditCoefficient: {
+            year: number;
+            value: components["schemas"]["VatDecimal"];
+            /** @description Set once the year is over; it wins over the running one */
+            final?: boolean;
+        };
+        AccountingBranch: {
+            number: number;
+            name?: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to?: string | null;
+        };
+        /** @description Who signs for the entity. The personal number is never kept */
+        AccountingRepresentative: {
+            name: string;
+            /** @enum {string} */
+            capacity: "authorised" | "representative";
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to?: string | null;
+            town?: string | null;
+            postCode?: string | null;
+            address?: string | null;
+        };
+        AccountingPayrollFacts: {
+            hasEmployees: boolean;
+            activityCode?: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to?: string | null;
+        };
+        AccountingCompanyYear: {
+            year: number;
+            netSales?: components["schemas"]["VatDecimal"] | null;
+            assets?: components["schemas"]["VatDecimal"] | null;
+            averageStaff?: number | null;
+        };
+        AccountingProfileData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            vatRegistrations: components["schemas"]["VatRegistration"][];
+            vatSettings: components["schemas"]["VatSettings"][];
+            creditCoefficients: components["schemas"]["VatCreditCoefficient"][];
+            branches: components["schemas"]["AccountingBranch"][];
+            representatives: components["schemas"]["AccountingRepresentative"][];
+            payroll: components["schemas"]["AccountingPayrollFacts"][];
+            companyYears: components["schemas"]["AccountingCompanyYear"][];
+            firstInactiveYear: number | null;
+        };
+        AccountingProfileCreate: {
+            /** Format: uuid */
+            entityId: string;
+            vatRegistrations?: components["schemas"]["VatRegistration"][];
+            vatSettings?: components["schemas"]["VatSettings"][];
+            creditCoefficients?: components["schemas"]["VatCreditCoefficient"][];
+            branches?: components["schemas"]["AccountingBranch"][];
+            representatives?: components["schemas"]["AccountingRepresentative"][];
+            payroll?: components["schemas"]["AccountingPayrollFacts"][];
+            companyYears?: components["schemas"]["AccountingCompanyYear"][];
+            firstInactiveYear?: number | null;
+        };
+        AccountingProfilePatch: {
+            vatRegistrations?: components["schemas"]["VatRegistration"][];
+            vatSettings?: components["schemas"]["VatSettings"][];
+            creditCoefficients?: components["schemas"]["VatCreditCoefficient"][];
+            branches?: components["schemas"]["AccountingBranch"][];
+            representatives?: components["schemas"]["AccountingRepresentative"][];
+            payroll?: components["schemas"]["AccountingPayrollFacts"][];
+            companyYears?: components["schemas"]["AccountingCompanyYear"][];
+            firstInactiveYear?: number | null;
+        };
+        AccountingProfile: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["AccountingProfileData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "active" | "archived";
+            };
+        };
+        AccountingProfilePage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["AccountingProfile"][];
+        };
+        AccountingProfileOnDay: {
+            /** Format: date */
+            on: string;
+            vatRegistration?: components["schemas"]["VatRegistration"] | null;
+            vatSettings?: components["schemas"]["VatSettings"] | null;
+            creditCoefficient?: components["schemas"]["VatDecimal"] | null;
+            branches: components["schemas"]["AccountingBranch"][];
+            representative?: components["schemas"]["AccountingRepresentative"] | null;
+            payroll?: components["schemas"]["AccountingPayrollFacts"] | null;
+            companyYear?: components["schemas"]["AccountingCompanyYear"] | null;
+        };
+        AccountingSettings: {
+            version: number;
+            /** @description A second person approves a month before it is closed (default true) */
+            requireApproval: boolean;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        AccountingSettingsChange: {
+            version: number;
+            requireApproval: boolean;
+        };
+        /** @example 2026-03 */
+        VatMonthKey: string;
+        VatStep: {
+            /** Format: date-time */
+            at: string;
+            /** @description Member id */
+            by: string;
+        };
+        VatFiling: {
+            incomingNumber: string;
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            at: string;
+            by: string;
+        };
+        VatPeriodData: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            period: components["schemas"]["VatMonthKey"];
+            enteredCells: components["schemas"]["VatDecimalMap"];
+            /** @description Null means the amount the previous month's close carried on */
+            carriedCredit?: components["schemas"]["VatDecimal"] | null;
+            checked?: components["schemas"]["VatStep"] | null;
+            approved?: components["schemas"]["VatStep"] | null;
+            closed?: components["schemas"]["VatStep"] | null;
+            filed?: components["schemas"]["VatFiling"] | null;
+            reopenReason?: string | null;
+            /** @description How often it was closed */
+            closes: number;
+            /** @description A return of the month was filed before it was reopened */
+            filedBefore: boolean;
+        };
+        VatPeriodCreate: {
+            /** Format: uuid */
+            entityId: string;
+            period: components["schemas"]["VatMonthKey"];
+        };
+        VatPeriodPatch: {
+            enteredCells?: components["schemas"]["VatDecimalMap"];
+            carriedCredit?: components["schemas"]["VatDecimal"] | null;
+        };
+        VatPeriod: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["VatPeriodData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "open" | "checked" | "approved" | "closed" | "filed";
+            };
+        };
+        VatPeriodPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["VatPeriod"][];
+        };
+        /** @enum {string} */
+        VatLedgerKey: "sales" | "purchases";
+        /** @enum {string} */
+        VatEntrySource: "typed" | "document" | "import";
+        VatEntryData: {
+            /** Format: uuid */
+            periodId: string;
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            ledger: components["schemas"]["VatLedgerKey"];
+            /**
+             * @description The pack's code of the document type
+             * @example 01
+             */
+            documentType: string;
+            documentNumber: string;
+            /** Format: date */
+            documentDate?: string | null;
+            /** Format: date */
+            taxEventDate?: string | null;
+            branch?: number | null;
+            partnerId?: string | null;
+            partnerName?: string | null;
+            subject?: string | null;
+            operationKind?: string | null;
+            expenseKind?: string | null;
+            amounts: components["schemas"]["VatDecimalMap"];
+            acceptDuplicate: boolean;
+            /** @description Other entries of the entity with the same partner, type and number */
+            duplicates: number;
+            source: components["schemas"]["VatEntrySource"];
+            /** Format: uuid */
+            documentId?: string | null;
+            documentVersion?: number | null;
+            /** Format: uuid */
+            importId?: string | null;
+            needsPerson: string[];
+            /** @description Given when the month is closed */
+            orderNo?: number | null;
+            createdBy: string;
+        };
+        VatEntryCreate: {
+            /** Format: uuid */
+            periodId: string;
+            ledger: components["schemas"]["VatLedgerKey"];
+            /**
+             * @description The pack's code of the document type
+             * @example 01
+             */
+            documentType: string;
+            documentNumber?: string;
+            /** Format: date */
+            documentDate?: string | null;
+            /** Format: date */
+            taxEventDate?: string | null;
+            branch?: number | null;
+            partnerId?: string | null;
+            partnerName?: string | null;
+            subject?: string | null;
+            operationKind?: string | null;
+            expenseKind?: string | null;
+            amounts?: components["schemas"]["VatDecimalMap"];
+            acceptDuplicate?: boolean;
+            /** Format: uuid */
+            documentId?: string | null;
+            documentVersion?: number | null;
+        };
+        VatEntryPatch: {
+            ledger?: components["schemas"]["VatLedgerKey"];
+            /**
+             * @description The pack's code of the document type
+             * @example 01
+             */
+            documentType?: string;
+            documentNumber?: string;
+            /** Format: date */
+            documentDate?: string | null;
+            /** Format: date */
+            taxEventDate?: string | null;
+            branch?: number | null;
+            partnerId?: string | null;
+            partnerName?: string | null;
+            subject?: string | null;
+            operationKind?: string | null;
+            expenseKind?: string | null;
+            amounts?: components["schemas"]["VatDecimalMap"];
+            acceptDuplicate?: boolean;
+        };
+        VatEntry: components["schemas"]["RecordEnvelope"] & {
+            data?: components["schemas"]["VatEntryData"];
+            status?: {
+                /** @enum {unknown} */
+                key?: "draft" | "ready" | "excluded";
+            };
+        };
+        VatEntryPage: components["schemas"]["RecordPage"] & {
+            items?: components["schemas"]["VatEntry"][];
+        };
+        VatBulkRequest: {
+            /** @enum {string} */
+            action: "mark_ready" | "exclude" | "mark_draft";
+            ids: string[];
+        };
+        VatBulkEntryResult: {
+            /** Format: uuid */
+            id: string;
+            status?: string | null;
+            problem?: string | null;
+        };
+        VatBulkResult: {
+            done: number;
+            failed: number;
+            results: components["schemas"]["VatBulkEntryResult"][];
+        };
+        VatPostingPartner: {
+            country?: string | null;
+            vatNumber?: string | null;
+            identifier?: string | null;
+            name?: string | null;
+        };
+        VatPostingLine: {
+            rate?: string | null;
+            base: components["schemas"]["VatDecimal"];
+            vat?: components["schemas"]["VatDecimal"] | null;
+            noVatReason?: string | null;
+        };
+        /** @description A confirmed document's facts in the codes of tax-engine's `VatPostingRequest` */
+        VatPostingRequest: {
+            /** Format: uuid */
+            documentId: string;
+            documentVersion: number;
+            /** @description The document kind of tax-engine `VatPostingRequest` */
+            kind: string;
+            side: string;
+            documentNumber: string;
+            /** Format: date */
+            documentDate: string;
+            /** Format: date */
+            taxEventDate?: string | null;
+            partner: components["schemas"]["VatPostingPartner"];
+            subject?: string | null;
+            supply?: string | null;
+            privateUse?: boolean | null;
+            operationKind?: string | null;
+            credit?: string | null;
+            expenseKind?: string | null;
+            lines: components["schemas"]["VatPostingLine"][];
+            protocolNumber?: string | null;
+            /** Format: date */
+            protocolDate?: string | null;
+            /** @description Only show the proposal */
+            dryRun?: boolean | null;
+        };
+        VatRowFields: {
+            ledger: components["schemas"]["VatLedgerKey"];
+            /**
+             * @description The pack's code of the document type
+             * @example 01
+             */
+            documentType: string;
+            documentNumber: string;
+            /** Format: date */
+            documentDate?: string | null;
+            /** Format: date */
+            taxEventDate?: string | null;
+            branch?: number | null;
+            partnerId?: string | null;
+            partnerName?: string | null;
+            subject?: string | null;
+            operationKind?: string | null;
+            expenseKind?: string | null;
+            amounts: components["schemas"]["VatDecimalMap"];
+            acceptDuplicate?: boolean;
+        };
+        VatProposedRow: {
+            fields: components["schemas"]["VatRowFields"];
+            month?: components["schemas"]["VatMonthKey"] | null;
+            reasons: components["schemas"]["VatText"][];
+            legalRefs: string[];
+            /** @description The rule behind it is not confirmed yet */
+            verify: boolean;
+        };
+        VatPostedDocument: {
+            currency: string;
+            packVersion: string;
+            rows: components["schemas"]["VatProposedRow"][];
+            protocolRequired: boolean;
+            needsPerson: boolean;
+            personReasons: components["schemas"]["VatEngineNote"][];
+            entries: components["schemas"]["VatEntry"][];
+        };
+        VatSourceFile: {
+            name: string;
+            contentBase64: string;
+        };
+        VatImportRequest: {
+            files: components["schemas"]["VatSourceFile"][];
+        };
+        VatFinding: {
+            code: string;
+            /** @enum {string} */
+            severity: "blocks_filing" | "warning";
+            ledger?: string | null;
+            row?: number | null;
+            entryId?: string | null;
+            column?: string | null;
+            cell?: string | null;
+            file?: string | null;
+            text: components["schemas"]["VatText"];
+            legalRef?: string | null;
+        };
+        VatImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            periodId: string;
+            checksum: string;
+            files: string[];
+            entries: number;
+            duplicates: number;
+            declaredCells: components["schemas"]["VatDecimalMap"];
+            findings: components["schemas"]["VatFinding"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VatReturnCell: {
+            cell: string;
+            name: components["schemas"]["VatText"];
+            amount: components["schemas"]["VatDecimal"];
+            /** @description A person gave it */
+            entered: boolean;
+            explanation: components["schemas"]["VatText"];
+            verify: boolean;
+        };
+        VatLedgerTotals: {
+            rows: number;
+            columns: components["schemas"]["VatDecimalMap"];
+        };
+        VatViesLine: {
+            number: number;
+            partnerVatNumber: string;
+            goods: components["schemas"]["VatDecimal"];
+            triangular: components["schemas"]["VatDecimal"];
+            services: components["schemas"]["VatDecimal"];
+        };
+        VatReturnOutcome: {
+            outcome: string;
+            payable: components["schemas"]["VatDecimal"];
+            refundRequested: components["schemas"]["VatDecimal"];
+            carriedBefore: components["schemas"]["VatDecimal"];
+            carriedAfter: components["schemas"]["VatDecimal"];
+        };
+        /** @description The return as tax-engine computed it; nothing here is computed by this service */
+        VatReturn: {
+            /** @example EUR */
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            /** @description A finding blocks filing */
+            blocked: boolean;
+            cells: components["schemas"]["VatReturnCell"][];
+            sales: components["schemas"]["VatLedgerTotals"];
+            purchases: components["schemas"]["VatLedgerTotals"];
+            viesRequired: boolean;
+            vies: components["schemas"]["VatViesLine"][];
+            outcome: components["schemas"]["VatReturnOutcome"];
+            findings: components["schemas"]["VatFinding"][];
+            verify: components["schemas"]["VatEngineNote"][];
+            notChecked: components["schemas"]["VatEngineNote"][];
+        };
+        /** @description One ledger; totals are the plain sums of the ready entries */
+        VatLedgerSummary: {
+            /** @description Entries by status */
+            counts: {
+                [key: string]: number;
+            };
+            duplicates: number;
+            totals: components["schemas"]["VatDecimalMap"];
+        };
+        VatMissingItem: {
+            /** @description Open list: draft_entries, duplicate_entries, previous_month_open, representative, no_entries */
+            code: string;
+            count: number;
+            /** @description The month cannot be checked without it */
+            blocking: boolean;
+        };
+        VatMonthView: {
+            period: components["schemas"]["VatPeriod"];
+            sales: components["schemas"]["VatLedgerSummary"];
+            purchases: components["schemas"]["VatLedgerSummary"];
+            missing: components["schemas"]["VatMissingItem"][];
+            return: components["schemas"]["VatReturn"] | null;
+            engineProblem?: string | null;
+            snapshotRevision?: number | null;
+        };
+        VatSnapshotFileInfo: {
+            name: string;
+            records: number;
+            sha256: string;
+        };
+        VatSnapshot: {
+            revision: number;
+            packVersion: string;
+            packChecksum: string;
+            currency: string;
+            /** @description SHA-256 over the cells and the files */
+            checksum: string;
+            /** Format: date-time */
+            closedAt: string;
+            closedBy: string;
+            files: components["schemas"]["VatSnapshotFileInfo"][];
+            return: components["schemas"]["VatReturn"];
+        };
+        VatSnapshotList: {
+            items: components["schemas"]["VatSnapshot"][];
+        };
+        /** @enum {string} */
+        VatLedgerName: "SALES" | "PURCHASES";
+        /** @description A code with its name */
+        VatCode: {
+            code: string;
+            name: components["schemas"]["VatText"];
+            verify: boolean;
+        };
+        VatColumn: {
+            /** @description Printed column (`8а` has a Cyrillic letter) */
+            column: string;
+            /** @example 02-11 */
+            field: string;
+            name: components["schemas"]["VatText"];
+            /** @description true: a key of `amounts` */
+            amount: boolean;
+            /** @description Return cell the column goes into */
+            cell: string | null;
+            /** @description Total column of the same row this one is part of */
+            inTotalOf: string | null;
+            verify: boolean;
+        };
+        VatDocumentType: {
+            code: string;
+            name: components["schemas"]["VatText"];
+            /** @description Where the type may stand */
+            ledgers: components["schemas"]["VatLedgerName"][];
+            /** @description Where its rows count in the return */
+            returnLedgers: components["schemas"]["VatLedgerName"][];
+            /** @description Last month (`YYYY-MM`) it was used in; null: in use */
+            until: string | null;
+            verify: boolean;
+        };
+        VatOperationKind: {
+            code: string;
+            name: components["schemas"]["VatText"];
+            ledgers: components["schemas"]["VatLedgerName"][];
+            until: string | null;
+            verify: boolean;
+        };
+        VatCellLayout: {
+            cell: string;
+            field: string;
+            name: components["schemas"]["VatText"];
+            entered: boolean;
+            explanation: components["schemas"]["VatText"];
+            verify: boolean;
+        };
+        VatRate: {
+            /** @description Percent */
+            rate: string;
+            name: components["schemas"]["VatText"];
+            legalRef: string;
+        };
+        VatRule: {
+            code: string;
+            /** @enum {string} */
+            severity: "BLOCKS_FILING" | "WARNING";
+            text: components["schemas"]["VatText"];
+            legalRef: string | null;
+        };
+        VatLayout: {
+            taxYear: number;
+            currency: string;
+            packVersion: string;
+            packChecksum: string;
+            /** @description First month these rules are for */
+            firstPeriod: string;
+            /** @description Last month the ledgers exist for (2028-06) */
+            lastPeriod: string;
+            sales: components["schemas"]["VatColumn"][];
+            purchases: components["schemas"]["VatColumn"][];
+            documentTypes: components["schemas"]["VatDocumentType"][];
+            operationKinds: components["schemas"]["VatOperationKind"][];
+            cells: components["schemas"]["VatCellLayout"][];
+            rates: components["schemas"]["VatRate"][];
+            registrationKinds: components["schemas"]["VatCode"][];
+            /** @description Kinds of purchase that give no credit unless an exception is stated */
+            expenseKinds: components["schemas"]["VatCode"][];
+            noVatReasons: components["schemas"]["VatCode"][];
+            rules: components["schemas"]["VatRule"][];
+            verify: components["schemas"]["VatEngineNote"][];
+        };
+        /** @description The last day to file the return of a month, from the rule pack */
+        VatDue: {
+            /**
+             * Format: date
+             * @description Moved to a working day when the pack has a calendar
+             */
+            date: string;
+            /**
+             * Format: date
+             * @description The day the law names
+             */
+            statutory: string;
+            /** @description The rule is not checked against the primary source yet */
+            verify: boolean;
+        };
+        /** @description The last day of one month's return; `due` null when it is not known */
+        VatMonthDue: {
+            period: components["schemas"]["VatMonthKey"];
+            due: components["schemas"]["VatDue"] | null;
+        };
+        VatMonthResult: {
+            outcome: components["schemas"]["VatReturnOutcome"] | null;
+            currency: string | null;
+            missing: components["schemas"]["VatMissingItem"][];
+            /** @description Findings that block filing */
+            blockingFindings: number;
+            warnings: number;
+            /** @description Why there is no computed return */
+            engineProblem: string | null;
+        };
+        VatMonthItem: {
+            /** Format: uuid */
+            id: string;
+            period: components["schemas"]["VatMonthKey"];
+            status: components["schemas"]["Status"];
+            due: components["schemas"]["VatDue"] | null;
+            /** @description How often it was closed */
+            closes: number;
+            result: components["schemas"]["VatMonthResult"] | null;
+        };
+        VatMonthList: {
+            items: components["schemas"]["VatMonthItem"][];
+            nextCursor: string | null;
+        };
+        VatFirmMonthRow: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: uuid */
+            clientId: string;
+            /** @description Null when practice-service did not answer */
+            entityName: string | null;
+            vatNumber: string | null;
+            /**
+             * Format: uuid
+             * @description Null: nobody has opened the month
+             */
+            periodId: string | null;
+            status: components["schemas"]["Status"] | null;
+            /** @description Member id of who sent it to review */
+            checkedBy: string | null;
+        };
+        VatFirmMonth: {
+            period: components["schemas"]["VatMonthKey"];
+            due: components["schemas"]["VatDue"] | null;
+            items: components["schemas"]["VatFirmMonthRow"][];
+            truncated: boolean;
+        };
+        VatPreviewRow: {
+            /** @description Its number in the file */
+            number: number;
+            documentType: string;
+            documentNumber: string;
+            /** Format: date */
+            documentDate: string | null;
+            partnerId: string | null;
+            partnerName: string | null;
+            amounts: components["schemas"]["VatDecimalMap"];
+            /** @description The same document is there already, or twice in the file: it would come in as a draft */
+            alreadyThere: boolean;
+        };
+        VatPreviewSums: {
+            /** @description Entries that count in the return */
+            ready: number;
+            totals: components["schemas"]["VatDecimalMap"];
+        };
+        VatPreviewLedger: {
+            rowsInFile: number;
+            alreadyThere: number;
+            now: components["schemas"]["VatPreviewSums"];
+            after: components["schemas"]["VatPreviewSums"];
+            /** @description Those already there first, then in the order of the file */
+            rows: components["schemas"]["VatPreviewRow"][];
+        };
+        VatImportPreview: {
+            /** @description The month the package names */
+            period: string | null;
+            vatNumber: string | null;
+            registrantName: string | null;
+            currency: string;
+            refusals: ("other_period" | "other_vat_number" | "not_vat_registered")[];
+            sales: components["schemas"]["VatPreviewLedger"];
+            purchases: components["schemas"]["VatPreviewLedger"];
+            declaredCells: components["schemas"]["VatDecimalMap"];
+            findings: components["schemas"]["VatFinding"][];
+            comparedAll: boolean;
+        };
     };
     responses: {
+        /** @description Try again shortly: `audit_unavailable`, `practice_unavailable` or `engine_unavailable` (accounting-service, TX15) */
+        AccountingUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description `audit_unavailable`: the record of this access decision could not be written; the request is refused, try again shortly (contracts/events/audit.md) */
         AuditUnavailable: {
             headers: {
@@ -14628,6 +15883,1204 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmListAccountingProfiles: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "active" | "archived";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfilePage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmCreateAccountingProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingProfileCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetAccountingProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateAccountingProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["AccountingProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description The updated profile */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionAccountingProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The profile in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListAccountingProfileHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetAccountingProfileOnDay: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts that hold on the day; null where none does */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingProfileOnDay"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetAccountingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSettings"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmChangeAccountingSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description The settings as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSettings"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListVatPeriods: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                status?: "open" | "checked" | "approved" | "closed" | "filed";
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of months */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPeriodPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmOpenVatPeriod: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatPeriodCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatPeriod: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPeriod"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteVatPeriod: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateVatPeriod: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["VatPeriodPatch"];
+            };
+        };
+        responses: {
+            /** @description The updated month */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionVatPeriod: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The month in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPeriod"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListVatPeriodHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatMonthView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month as its screen shows it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatMonthView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmBulkVatEntries: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description How it ended for each entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatBulkResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmPostVatDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Required unless `dryRun` */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatPostingRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposal and the drafts made from it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatPostedDocument"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmImportVatFiles: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatImportRequest"];
+            };
+        };
+        responses: {
+            /** @description What was read */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatImport"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListVatSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatSnapshotList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatSnapshotFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+                revision: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListVatEntries: {
+        parameters: {
+            query?: {
+                /** @description Client group id */
+                client?: string;
+                /** @description Entity id of practice-service */
+                entity?: string;
+                /** @description VAT month id */
+                period?: string;
+                ledger?: components["schemas"]["VatLedgerKey"];
+                status?: "draft" | "ready" | "excluded";
+                source?: components["schemas"]["VatEntrySource"];
+                /** @description Part of a document number, partner name or partner number */
+                q?: string;
+                /** @description Only entries with a twin */
+                duplicates?: boolean;
+                limit?: number;
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatEntryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmCreateVatEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatEntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Created (a draft) */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatEntry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmDeleteVatEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmUpdateVatEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["VatEntryPatch"];
+            };
+        };
+        responses: {
+            /** @description The updated entry */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmTransitionVatEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description The entry in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatEntry"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmListVatEntryHistory: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: components["schemas"]["VatMonthKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatMonthDue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    firmGetVatLayout: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatLayout"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    firmListVatMonths: {
+        parameters: {
+            query: {
+                /** @description Entity id of practice-service */
+                entity: string;
+                limit?: number;
+                /** @description The `nextCursor` of the previous page (opaque) */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of months */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatMonthList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmGetVatFirmMonth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `bg` or `en`; picks the language of the `label` fields the BFF adds (default `bg`) */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
+            path: {
+                period: components["schemas"]["VatMonthKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatFirmMonth"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AccountingUnavailable"];
+        };
+    };
+    firmPreviewVatImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VatImportRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatImportPreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["AccountingUnavailable"];
         };
     };
 }
