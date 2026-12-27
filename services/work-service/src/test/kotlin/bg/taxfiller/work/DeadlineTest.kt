@@ -85,6 +85,7 @@ class DeadlineTest : WorkTestBase() {
                     "2031-01",
                     LocalDate.parse("2031-02-17"),
                     statutoryDue = LocalDate.parse("2031-02-15"),
+                    title = "Справка-декларация по ЗДДС",
                 ),
                 RuleDeadline("example-annual", setOf("annual_accounts"), null, LocalDate.parse("2031-06-30")),
             )
@@ -103,7 +104,7 @@ class DeadlineTest : WorkTestBase() {
         // 15 February 2031 is a Saturday: the last day is the Monday, and the date of the act stays visible
         made[0]["data"]["due"].asText() shouldBe "2031-02-17"
         made[0]["data"]["statutoryDue"].asText() shouldBe "2031-02-15"
-        made[0]["data"]["title"].asText() shouldBe "example-vat 2031-01"
+        made[0]["data"]["title"].asText() shouldBe "Справка-декларация по ЗДДС · 2031-01"
         get("deadlines/${made[0]["id"].asText()}/history", partner).body!!["items"][0]["actorId"].asText() shouldBe partner.sub
         post("deadlines/generate?year=2032", partner, emptyMap<String, Any>()).body!!["created"].asInt() shouldBe 0
         post("deadlines/generate?year=1999", partner, emptyMap<String, Any>()).status shouldBe 400

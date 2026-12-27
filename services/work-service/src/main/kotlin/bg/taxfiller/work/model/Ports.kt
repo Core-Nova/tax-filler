@@ -164,6 +164,8 @@ data class RuleDeadline(
     val once: Boolean = false,
     val services: Map<String, ServiceTerms> = emptyMap(),
     val statutoryDue: LocalDate = due,
+    /** The rule's name in the rule pack, in the language of the country; null: the pack gives none. */
+    val title: String? = null,
 )
 
 /** One comparison with a fact of the rule pack (`net_sales gt 130000.00`); only `entity_kind` can be decided here. */

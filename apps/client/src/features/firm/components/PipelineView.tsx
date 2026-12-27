@@ -61,12 +61,12 @@ function JobCard({
       <Tap
         testID={`open-${job.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${titleOf(job)}. ${copyOf('firm.pipeline.open')}`}
+        accessibilityLabel={`${titleOf(job, lang)}. ${copyOf('firm.pipeline.open')}`}
         onPress={onOpen}
         onLongPress={onPick}
         delayLongPress={350}
       >
-        <Text variant="answer">{titleOf(job)}</Text>
+        <Text variant="answer">{titleOf(job, lang)}</Text>
         {due ? (
           <Text variant="caption" color={colors.textSecondary}>
             {due}

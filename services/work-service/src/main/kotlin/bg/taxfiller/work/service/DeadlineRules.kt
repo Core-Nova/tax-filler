@@ -239,9 +239,15 @@ class DeadlineGenerator(
             put(RULE_KEY, deadline.ruleKey)
             put(YEAR, year)
             deadline.period?.let { put(PERIOD, it) }
-            put(TITLE, listOfNotNull(deadline.ruleKey, deadline.period).joinToString(" "))
+            put(TITLE, titleOf(deadline))
             put(DUE, deadline.due.toString())
         }
+
+    /** What a person reads in every list: the rule's name with its period; the key only when the pack names no rule. */
+    private fun titleOf(deadline: RuleDeadline): String {
+        val period = deadline.period?.let { " · $it" }.orEmpty()
+        return (deadline.title ?: deadline.ruleKey).take(MAX_TITLE - period.length) + period
+    }
 
     /** The read-only fields of a generated deadline: `generated`, the date of the act when a day off moved it, and the pack's fine when `firm.penalty_risk` is on. */
     private fun serverData(
@@ -263,6 +269,7 @@ class DeadlineGenerator(
     private companion object {
         const val MIN_YEAR = 2020
         const val MAX_YEAR = 2100
+        const val MAX_TITLE = 200
         const val ENTITY_ID = "entityId"
         const val RULE_KEY = "ruleKey"
         const val YEAR = "year"

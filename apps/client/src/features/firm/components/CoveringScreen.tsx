@@ -25,10 +25,11 @@ const SECTION_TITLE: Record<CoveredType, string> = {
 function CoveredRow({ type, item }: Readonly<{ type: CoveredType; item: RecordEnvelope }>) {
   const copyOf = useCopy();
   const colors = useColors();
+  const { lang } = useI18n();
   const openRecord = useOpenRecord();
   return (
     <View accessibilityRole="listitem" style={{ gap: space.xs }}>
-      <Text>{titleOf(item)}</Text>
+      <Text>{titleOf(item, lang)}</Text>
       <Text variant="caption" color={colors.textSecondary}>
         {item.status.label ?? item.status.key}
       </Text>

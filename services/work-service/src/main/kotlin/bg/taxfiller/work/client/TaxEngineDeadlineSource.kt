@@ -95,6 +95,7 @@ class TaxEngineDeadlineSource(
             once = deadline.once == true,
             services = if (deadline.conditions == null) emptyMap() else termsOf(deadline.ruleKey, answer.obligations),
             statutoryDue = deadline.due,
+            title = listOf("bg", "en").firstNotNullOfOrNull { deadline.title[it]?.takeIf(String::isNotBlank) },
         )
     }
 

@@ -195,6 +195,20 @@ describe('rows, fields and overview', () => {
     expect(titleOf(record({ data: {} }))).toHaveLength(8);
   });
 
+  it('a job the system titled with codes is named after its service, a title a person wrote stays', () => {
+    const made = { title: 'vat_monthly 2026-12', serviceKey: 'vat_monthly', period: '2026-12' };
+    const row = rowOf(record({ data: made }), 'bg');
+    expect(row.title).toBe('Месечно ДДС обслужване · 2026-12');
+    expect(row.subtitle).toBeUndefined();
+    expect(titleOf(record({ data: made }), 'en')).toBe('Monthly VAT · 2026-12');
+    expect(titleOf(record({ data: { ...made, title: 'ДДС декември' } }), 'bg')).toBe(
+      'ДДС декември',
+    );
+    // a service of the firm's own has no name here
+    const own = { title: 'own_service', serviceKey: 'own_service' };
+    expect(titleOf(record({ data: own }), 'bg')).toBe('own_service');
+  });
+
   it('known types have their own fields; others list their scalar data read-only without ids', () => {
     const job = record();
     expect(fieldsFor('jobs', job).map((f) => f.key)).toContain('due');

@@ -17,6 +17,7 @@ import { useOpenRecord } from '../hooks/useOpenRecord';
 /** Reads each listed record's title; one that cannot be read keeps a short id (no title is invented). */
 function useRows(targets: Pick<HandBackRow, 'type' | 'id'>[]): HandBackRow[] {
   const { api } = useFirm();
+  const { lang } = useI18n();
   const [rows, setRows] = useState<HandBackRow[]>([]);
   const key = targets.map((t) => t.id).join(',');
   useEffect(() => {
@@ -25,7 +26,7 @@ function useRows(targets: Pick<HandBackRow, 'type' | 'id'>[]): HandBackRow[] {
       targets.map((t) =>
         api
           .get(t.type, t.id)
-          .then((record) => ({ ...t, title: titleOf(record) }))
+          .then((record) => ({ ...t, title: titleOf(record, lang) }))
           .catch(() => ({ ...t, title: t.id.slice(0, 8) })),
       ),
     ).then((done) => alive && setRows(done));
@@ -33,7 +34,7 @@ function useRows(targets: Pick<HandBackRow, 'type' | 'id'>[]): HandBackRow[] {
       alive = false;
     };
     // `key` stands for the list of targets
-  }, [api, key]);
+  }, [api, key, lang]);
   return rows;
 }
 

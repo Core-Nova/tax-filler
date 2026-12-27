@@ -23,9 +23,18 @@ function text(data: Record<string, unknown>, keys: string[]): string | undefined
   return undefined;
 }
 
-/** The title of a record: its own `title` or `name`, else a short form of the id. */
-export function titleOf(record: RecordEnvelope): string {
-  return text(record.data, TITLE_KEYS) ?? record.id.slice(0, 8);
+/**
+ * The title of a record: its own `title` or `name`, else a short form of the id. With [lang], a title the system wrote
+ * from codes (a job of a signed proposal: `vat_monthly 2026-12`) is said with the name of the service.
+ */
+export function titleOf(record: RecordEnvelope, lang?: Language): string {
+  const title = text(record.data, TITLE_KEYS) ?? record.id.slice(0, 8);
+  const service = text(record.data, ['serviceKey']);
+  if (!lang || !service) return title;
+  const period = text(record.data, ['period']);
+  if (title !== [service, period].filter(Boolean).join(' ')) return title;
+  const name = copyOrUndefined(lang, `firm.doctype.service.${service}`);
+  return name ? [name, period].filter(Boolean).join(' · ') : title;
 }
 
 /** The second line of a row: the sender, the service by its name (a service of the firm's own by its key), or the kind. */
@@ -40,7 +49,7 @@ function secondLineOf(data: Record<string, unknown>, lang: Language): string | u
 /** The card row of a record: title, a second line, the due date and the status chip. */
 export function rowOf(record: RecordEnvelope, lang: Language): RecordRow {
   const data = record.data;
-  const title = titleOf(record);
+  const title = titleOf(record, lang);
   const second = secondLineOf(data, lang);
   const due = text(data, ['due', 'dueDate', 'receivedAt']);
   const row: RecordRow = {
@@ -49,7 +58,7 @@ export function rowOf(record: RecordEnvelope, lang: Language): RecordRow {
     statusLabel: record.status.label ?? record.status.key,
     tone: record.status.tone,
   };
-  if (second && second !== title) row.subtitle = second;
+  if (second && !title.startsWith(second)) row.subtitle = second;
   if (due) row.due = formatDate(due, lang);
   return row;
 }

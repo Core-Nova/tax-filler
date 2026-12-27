@@ -59,8 +59,9 @@ class TaxEngineDeadlineSourceTest {
                     "2026-01",
                     LocalDate.parse("2026-02-14"),
                     RulePenalty("vat_return_late", "ЗДДС чл. 179", java.math.BigDecimal("5112.92"), "EUR", true),
+                    title = "ДДС",
                 ),
-                RuleDeadline("annual_personal_return", setOf("personal_return"), "2026", LocalDate.parse("2027-04-30")),
+                RuleDeadline("annual_personal_return", setOf("personal_return"), "2026", LocalDate.parse("2027-04-30"), title = "ГДД"),
             )
         seen.single() shouldBe "/v1/BG/2026/deadlines Bearer tok"
     }

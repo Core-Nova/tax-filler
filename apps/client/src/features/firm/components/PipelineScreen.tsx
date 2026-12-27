@@ -3,7 +3,7 @@ import type { RecordEnvelope } from '@taxfiller/api-types';
 import { ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
-import { useColors } from '../../../providers';
+import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
@@ -51,6 +51,7 @@ function PipelineHead({ onNewJob }: Readonly<{ onNewJob: () => void }>) {
  */
 export function PipelineScreen() {
   const openRecord = useOpenRecord();
+  const { lang } = useI18n();
   const copyOf = useCopy();
   const colors = useColors();
   const { me } = useFirm();
@@ -120,7 +121,7 @@ export function PipelineScreen() {
               ) : null}
               {picked ? (
                 <View style={{ gap: space.xs }} testID="board-picked">
-                  <Text>{copyOf('firm.pipeline.pickUp', { title: titleOf(picked) })}</Text>
+                  <Text>{copyOf('firm.pipeline.pickUp', { title: titleOf(picked, lang) })}</Text>
                   <LinkButton
                     testID="board-cancel-pick"
                     align="flex-start"
