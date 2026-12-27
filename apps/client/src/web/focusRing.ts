@@ -2,9 +2,13 @@ import { Platform } from 'react-native';
 
 const STYLE_ID = 'tf-focus-ring';
 
-/** The rule: a clear ring on whatever has keyboard focus, in the brand colour of the theme. */
+/** Fields one types in: as wide as what scrolls them, so a ring outside their border would lose its sides. */
+const FIELDS = ':is(input:not([type=checkbox], [type=radio]), textarea):focus-visible';
+
+/** The rule: a clear ring on whatever has keyboard focus, in the brand colour of the theme; inside the border of a field. */
 export function focusRingCss(color: string): string {
-  return `:focus-visible { outline: 3px solid ${color} !important; outline-offset: 2px !important; }`;
+  return `:focus-visible { outline: 3px solid ${color} !important; outline-offset: 2px !important; }
+${FIELDS} { outline-offset: -3px !important; }`;
 }
 
 /**
