@@ -13,6 +13,7 @@
     "budget:hermes": "node scripts/hermes-budget.mjs",
     "check:unused-exports": "node scripts/unused-exports.mjs",
     "test:scripts": "node --test scripts/lib/bundleBudget.test.mjs scripts/lib/unusedExports.test.mjs",
+    "types:generate": "expo customize tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run test:web && pnpm run test:native",
     "test:web": "vitest run",

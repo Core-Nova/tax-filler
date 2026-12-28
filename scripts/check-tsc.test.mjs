@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compare, countErrors } from './check-tsc.mjs';
 
@@ -33,4 +34,17 @@ test('countErrors counts errors without a file under (global)', () => {
       'apps/x|(global)|TS2688': 1,
     },
   );
+});
+
+function read(path) {
+  return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+}
+
+test('CI generates the ignored Expo types before it lints and type-checks a package', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  const generate = workflow.indexOf('run --if-present types:generate');
+  assert.ok(generate > 0);
+  assert.ok(generate < workflow.indexOf('pnpm exec eslint "$DIR"'));
+  assert.ok(generate < workflow.indexOf('run typecheck'));
+  assert.ok(JSON.parse(read('apps/client/package.json')).scripts['types:generate']);
 });

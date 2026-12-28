@@ -24,6 +24,7 @@ started](../../README.md#getting-started).
 ```
 pnpm --filter @taxfiller/client web      # web on port 8082 (never set CI=1)
 pnpm --filter @taxfiller/client test     # vitest: logic and component tests
+pnpm --filter @taxfiller/client types:generate   # once in a clean copy, and after adding a route
 pnpm --filter @taxfiller/client typecheck
 pnpm --filter @taxfiller/client depcruise  # layer rules and cycles (CE03), baseline in .dependency-cruiser-known-violations.json
 ```

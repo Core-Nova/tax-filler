@@ -49,6 +49,19 @@ export function compare(found, baseline) {
   return failures;
 }
 
+/** Writes the types git ignores (expo-env.d.ts, the typed routes), which a clean checkout does not have. */
+function generateClientTypes() {
+  const client = join(root, 'apps/client');
+  const expo = createRequire(join(client, 'package.json')).resolve('expo/bin/cli');
+  const r = spawnSync(process.execPath, [expo, 'customize', 'tsconfig.json'], {
+    cwd: client,
+    encoding: 'utf8',
+    env: { ...process.env, EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' },
+  });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(`Expo could not generate the client types: ${r.stderr}`);
+}
+
 function runTsc(pkg) {
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
   const r = spawnSync(process.execPath, [tsc, '--noEmit', '-p', '.'], {
@@ -63,6 +76,7 @@ function runTsc(pkg) {
 function main() {
   const file = join(root, 'scripts/tsc-baseline.json');
   const found = {};
+  generateClientTypes();
   for (const pkg of packages) Object.assign(found, countErrors(pkg, runTsc(pkg)));
   if (process.argv.includes('--update')) {
     writeFileSync(file, `${JSON.stringify(found, null, 2)}\n`);

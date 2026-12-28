@@ -137,6 +137,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # git ignores the types Expo generates (expo-env.d.ts, .expo/types); without them lint and type check fail
+      - name: Generated types
+        run: pnpm --filter "${{ matrix.name }}" run --if-present types:generate
       - name: Lint
         env:
           DIR: ${{ matrix.dir }}
