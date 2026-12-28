@@ -490,7 +490,7 @@ answer shown.
 
 ## Configuration
 
-`E2E_TARGET=local` (default) or `cluster` derives every URL, the session cookie name and Mailpit
+`E2E_TARGET=local` (default), `stack` (the containers of `pnpm stack:up -- --e2e`) or `cluster` derives every URL, the session cookie name and Mailpit
 (`tests/env.ts`). Cluster mode starts a `kubectl port-forward` to Mailpit in `global-setup.ts` and runs
 with one worker because Kong limits `/login`. Details and caveats: [repository README](../../README.md),
 section End-to-end tests. The HTML report goes to `playwright-report/` (git-ignored).

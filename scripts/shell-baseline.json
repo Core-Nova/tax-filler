@@ -1,5 +1,4 @@
 [
-  "scripts/docker-smoke.sh",
   "scripts/vm-argo-restart-probe.sh",
   "scripts/vm-chaos-restore.sh",
   "scripts/vm-check.sh",

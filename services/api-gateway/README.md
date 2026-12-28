@@ -58,9 +58,10 @@ The audience check is a `post-function` (Kong OSS has no audience option on `jwt
 
 ## Run it locally
 
-With Docker (in the VM, see CLAUDE.md): `pnpm infra:up`, then `pnpm gateway:up`. This starts the `kong` service of
+With everything as containers: `pnpm stack:up -- --gateway`; Kong then finds the services in the container network. With the
+services as processes: `pnpm infra:up`, then `pnpm gateway:up`. This starts the `kong` service of
 `docker-compose.yml` (profile `gateway`, not part of `infra:up`) on `localhost:8000` with the same `kong.yml`. The names
-in it resolve to the host running Docker: `bff.taxfiller.svc` to port 8080, `identity-service.taxfiller.svc` to port
+in it resolve to the host running Docker (on a Mac to the Mac itself, `GATEWAY_HOST`): `bff.taxfiller.svc` to port 8080, `identity-service.taxfiller.svc` to port
 8081, `redis.taxfiller-data.svc` to the compose Redis. Health check: `kong health`; ready state at `:8100/status/ready`
 inside the container (the status port is not published). Fill the key block first (`pnpm gateway:keys`) or bearer
 calls get 401.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the container images on the Linux host (run with: pnpm vm docker-build-all.sh [--push] [name ...]).
 #   docker-build-all.sh [--push] [--pull] [name ...]    --pull: fetch fresh base images first (scripts/scan.mjs does: P03)
-# names: identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service accounting-service insights-service billing-service bff client admin-web (default: all)
+# names: identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service accounting-service insights-service billing-service admin-service audit-service bff client admin-web (default: all)
 #   document-worker-<cc> is the scanner worker of one country (CY14): the document-service Dockerfile, target worker-<cc>
 # Every image gets these tags under taxfiller/<name>:
 #   dev                 the local tag the manifests in deploy/k8s/base use (kept)
@@ -13,7 +13,7 @@
 set -euo pipefail
 SRC="${SRC:-${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 WORK="${WORK:-$HOME/build/tax-filler}"
-ALL="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service accounting-service insights-service billing-service bff client admin-web"
+ALL="identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service practice-service work-service conversation-service compliance-service accounting-service insights-service billing-service admin-service audit-service bff client admin-web"
 PUSH=0
 PULL=0
 NAMES=()
@@ -41,6 +41,7 @@ cd "$WORK"
 dockerfile() { case "$1" in
   bff) echo apps/bff/Dockerfile ;; client) echo apps/client/Dockerfile ;; admin-web) echo apps/admin/Dockerfile ;;
   admin-service | audit-service | practice-service | work-service | conversation-service | compliance-service | accounting-service | insights-service | billing-service) echo "services/$1/Dockerfile" ;;
+  mail-sandbox-check) echo scripts/mail-sandbox-check/Dockerfile ;; # the staging CronJob only, so not in ALL
   document-worker-*) echo services/document-service/Dockerfile ;;
   identity-service | tax-engine | filing-service | submission-service | document-service | notification-service) echo "services/$1/Dockerfile" ;;
   *)

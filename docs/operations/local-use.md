@@ -23,6 +23,12 @@ From the repository root, each in its own terminal:
    ([services/admin-service/SKILL.md](../../services/admin-service/SKILL.md), "Development flags").
 4. Optional, the staff admin panel: `pnpm --filter @taxfiller/admin dev`
 
+**Or as containers, with nothing to build by hand:** `pnpm stack:up -- --e2e` instead of steps 2 to 4. It starts the data stores,
+every service, the web app and the admin panel as Docker containers, waits until each is healthy and prints the addresses,
+which are the same as below. The first time it builds the images (about 20 minutes, less later). Stop it with
+`pnpm stack:down`; `pnpm stack:logs -- <name>` shows a service's output. Accounts and files are shared with `dev:stack`, but only
+one of the two can run at a time. On a Mac, create the Linux VM first: [deploy/vm/README.md](../../deploy/vm/README.md).
+
 Open **<http://localhost:8082>** once the web app says it is ready. Ctrl+C in the `dev:stack` terminal stops everything.
 To check the start without clicking: `pnpm stack:smoke -- --keep` starts the same stack, waits for all 16 health
 checks, runs the smoke tests and leaves the stack running.
