@@ -157,6 +157,8 @@ class RestartSurvivalTest : IdentityTestBase() {
 
     @Test
     fun `the stored authorization carries no password hash and the purge keeps live sessions and drops expired ones`() {
+        // what other tests left behind may have expired meanwhile on a slow machine
+        sessionRepository.purgeExpired(Instant.now()) // test-quality: allow-clock as below
         val (id, email) = createUser()
         val first = bffTokens(email)["refresh_token"].asText()
         refresh(first).andExpect { status { isOk() } } // leaves a rotated token behind

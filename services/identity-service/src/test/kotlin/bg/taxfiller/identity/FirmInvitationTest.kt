@@ -114,7 +114,7 @@ class FirmInvitationTest : FirmTestBase() {
         removed["absenceId"].asText() shouldBe ownId
         removed["memberId"].asText() shouldBe staffMembership
         removed["actorId"].asText() shouldBe staff.toString()
-        val event = outbox("identity.member.absence_set.v1", firm).first()
+        val event = outbox("identity.member.absence_set.v1", firm).single { it["absenceId"].asText() == ownId }
         event["memberId"].asText() shouldBe staffMembership
         LocalDate.parse(event["fromDate"].asText()) shouldBe LocalDate.parse("2026-12-21")
         event["coverMemberId"].asText() shouldBe partnerMembership
