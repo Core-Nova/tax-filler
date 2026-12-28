@@ -84,10 +84,12 @@ With 24 samples a p99 is the slowest request: treat these as a check that the ro
   is unparked: run `pnpm k8s:mem` first and park dev and staging (`pnpm k8s:park dev`, `pnpm k8s:park staging`).
 - prod: 2 replicas per service, HPA 2 to 3 at 70% CPU, priority class `taxfiller-prod` 1000 (evicted last). k6 runs on the
   Windows host, outside the VM, so its own CPU is not taken from the cluster.
-- PostgreSQL: the manifests set `max_connections=200` (`deploy/k8s/base/data/postgres.yaml`, CloudNativePG cluster the same
-  value), not the 400 the task brief assumed; confirm the live value with `SHOW max_connections` before the run and
-  adjust the note below. Connections used = replicas x pool size per service; watch `SELECT count(*) FROM pg_stat_activity`
-  and stop when it passes 80% of the limit.
+- PostgreSQL: the manifests set `max_connections=300` (`deploy/k8s/base/data/postgres.yaml`, CloudNativePG cluster the same
+  value); confirm the live value with `SHOW max_connections` before the run. Each copy of a service opens at most 5
+  connections and keeps 1 when idle, so an idle prod uses about 30. At the worst (3 copies of everything, a rollout of
+  everything at that moment, 10 reserved) the pools ask for exactly 300; `scripts/db-connections.test.mjs` fails when a new
+  service or a larger pool breaks that. Watch `SELECT count(*) FROM pg_stat_activity` and `hikaricp_connections_pending`, and stop
+  when the count passes 80% of the limit.
 - NATS: slow consumers and pending messages (`/healthz`, `/connz?subs=1` on the monitoring port), mainly during `user` runs
   that start scans and notifications.
 - Pods: `kubectl top pods -n taxfiller-prod` (CPU against requests, memory against limits), restarts and OOM kills

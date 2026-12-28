@@ -637,7 +637,7 @@ def build_sandbox(settings: Settings) -> ScanSandbox | None:
 async def amain() -> None:
     settings = Settings()
     configure_logging(settings.log_level)
-    db = Database(settings.database_url, settings.db_schema)
+    db = Database(settings.database_url, settings.db_schema, settings.db_pool_max)
     await to_thread.run_sync(db.open)
     bus = Bus(settings)
     await bus.connect()

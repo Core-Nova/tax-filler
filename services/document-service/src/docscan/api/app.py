@@ -82,7 +82,8 @@ def build_components(
     settings: Settings | None = None, verifier: TokenVerifier | None = None
 ) -> Components:
     s = settings or Settings()
-    db, storage, bus = Database(s.database_url, s.db_schema), Storage(s), Bus(s)
+    db = Database(s.database_url, s.db_schema, s.db_pool_max)
+    storage, bus = Storage(s), Bus(s)
     verifier = verifier or TokenVerifier(
         s.issuer, s.audience, jwks_uri=s.jwks_uri, service_audience=s.service_name
     )

@@ -24,6 +24,10 @@ personal numbers, IBANs, emails and bearer tokens. Wired by `WebAutoConfiguratio
   (`micrometer-registry-prometheus`, BOM version) is a runtime dependency of this library. Rules and the scrape set-up:
   [deploy/platform/monitoring/README.md](../../deploy/platform/monitoring/README.md). Tests: `MetricsEndpointTest`,
   `MetricTagGuardTest`.
+- Database connections (`database/`): `DatabasePoolEnvironment` gives every service with a database a pool of at most 5
+  connections (1 kept open, idle ones closed after 2 minutes, a request waits at most 5 seconds for a free one). A
+  service's own `spring.datasource.hikari.*` wins, but the sum over all services must fit PostgreSQL's limit:
+  `scripts/db-connections.test.mjs` adds it up. Test: `DatabasePoolEnvironmentTest`.
 - Error reports (OP01c, `errors/`, [ADR 0005](../../docs/adr/0005-error-tracking.md)): unexpected errors go to the
   self-hosted GlitchTip ([deploy/platform/glitchtip](../../deploy/platform/glitchtip/README.md)) with the guarantees of
   the BFF's reporter. Two switches: the DSN, `taxfiller.error-tracking.dsn` or the environment variable

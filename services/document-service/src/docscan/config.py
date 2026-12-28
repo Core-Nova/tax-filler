@@ -32,6 +32,9 @@ class Settings:
         )
     )
     db_schema: str = field(default_factory=lambda: _env("DOCUMENT_DB_SCHEMA", "public"))
+    # most connections of one process, as in the Kotlin services (libs/web DatabasePoolEnvironment):
+    # all pools together must fit the server (scripts/db-connections.test.mjs)
+    db_pool_max: int = field(default_factory=lambda: int(_env("DOCUMENT_DB_POOL_MAX", "5")))
     s3_endpoint: str = field(default_factory=lambda: _env("S3_ENDPOINT", "http://localhost:8333"))
     # Address the BROWSER can reach, used only to sign upload URLs; unset = s3_endpoint. Server-side
     # reads and writes always use s3_endpoint.

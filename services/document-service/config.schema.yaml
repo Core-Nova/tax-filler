@@ -19,6 +19,7 @@ keys:
       secret: true,
     }
   DOCUMENT_DB_SCHEMA: { type: string, default: 'public', binding: env, reader: docscan/config.py }
+  DOCUMENT_DB_POOL_MAX: { type: int, default: '5', binding: env, reader: docscan/config.py }
   S3_ENDPOINT:
     { type: url, default: 'http://localhost:8333', binding: env, reader: docscan/config.py }
   S3_PUBLIC_ENDPOINT: { type: string, default: '', binding: env, reader: docscan/config.py }

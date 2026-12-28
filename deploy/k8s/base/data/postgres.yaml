@@ -59,8 +59,8 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
-          # every service keeps a pool of 10 connections: with the firm services the default of 100 is used up
-          args: [-c, max_connections=200]
+          # room for every pool at its limit with all copies running (scripts/db-connections.test.mjs counts them)
+          args: [-c, max_connections=300]
           ports:
             - { name: postgres, containerPort: 5432 }
           env:

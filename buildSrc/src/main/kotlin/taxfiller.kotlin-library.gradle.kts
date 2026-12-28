@@ -66,6 +66,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("spring.datasource.hikari.maximum-pool-size", "3")
     systemProperty("spring.datasource.hikari.minimum-idle", "0")
     systemProperty("spring.datasource.hikari.idle-timeout", "10000")
+    // many contexts share one busy server here: wait longer than the 5 s of a deployed service
+    systemProperty("spring.datasource.hikari.connection-timeout", "30000")
     systemProperty("spring.test.context.cache.maxSize", "8")
     // One test JVM per module at a time: Gradle's own --max-workers decides how many modules run side by side.
     maxParallelForks = 1

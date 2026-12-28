@@ -48,7 +48,7 @@ def one(row: DictRow | None) -> DictRow:
 
 
 class Database:
-    def __init__(self, conninfo: str, schema: str = "public", max_size: int = 10):
+    def __init__(self, conninfo: str, schema: str = "public", max_size: int = 5):
         self.schema = check_schema(schema)
         self.conninfo = conninfo
         self.pool: ConnectionPool[Connection[DictRow]] = ConnectionPool(

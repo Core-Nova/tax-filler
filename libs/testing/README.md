@@ -51,13 +51,14 @@ test context keeps its own Hikari pool, alive as long as the context sits in Spr
 The `taxfiller.kotlin-library` convention (`buildSrc`, `tasks.withType<Test>`) therefore sets, as system properties of
 every test JVM (they win over a service's `application.properties`; production configuration is unchanged):
 
-| Property                                     | Value | Effect                                                   |
-| -------------------------------------------- | ----- | -------------------------------------------------------- |
-| `spring.datasource.hikari.maximum-pool-size` | 3     | at most 3 connections per context                        |
-| `spring.datasource.hikari.minimum-idle`      | 0     | an idle context holds no open connection                 |
-| `spring.datasource.hikari.idle-timeout`      | 10000 | idle connections are closed after 10 seconds             |
-| `spring.test.context.cache.maxSize`          | 8     | at most 8 contexts alive (least recently used is closed) |
-| `maxParallelForks`                           | 1     | one test JVM per module                                  |
+| Property                                      | Value | Effect                                                                            |
+| --------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
+| `spring.datasource.hikari.maximum-pool-size`  | 3     | at most 3 connections per context                                                 |
+| `spring.datasource.hikari.minimum-idle`       | 0     | an idle context holds no open connection                                          |
+| `spring.datasource.hikari.idle-timeout`       | 10000 | idle connections are closed after 10 seconds                                      |
+| `spring.datasource.hikari.connection-timeout` | 30000 | a test waits for a free connection; a service gives up after 5 seconds (libs/web) |
+| `spring.test.context.cache.maxSize`           | 8     | at most 8 contexts alive (least recently used is closed)                          |
+| `maxParallelForks`                            | 1     | one test JVM per module                                                           |
 
 Budget per test JVM: 8 contexts x 3 = 24 connections, plus the one short connection of `TestDatabase` (schema create and
 drop) and Flyway, which uses the context's pool. Gradle runs one test JVM per module at a time, so a run holds at most

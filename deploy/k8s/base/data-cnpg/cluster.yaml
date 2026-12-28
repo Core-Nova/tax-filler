@@ -38,8 +38,8 @@ spec:
     limits: { cpu: '1', memory: 768Mi }
   postgresql:
     parameters:
-      # every service keeps a pool of 10 connections and prod runs two to three replicas of each (the old server had 200)
-      max_connections: '200'
+      # room for every pool at its limit with all copies running (scripts/db-connections.test.mjs counts them)
+      max_connections: '300'
       shared_buffers: 128MB
       work_mem: 4MB
       archive_timeout: 5min # bounds the data loss on a total failure: at most five minutes of WAL are not archived
@@ -65,7 +65,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-filing }
       - name: document_svc
         ensure: present
@@ -74,7 +74,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-document }
       - name: submission_svc
         ensure: present
@@ -83,7 +83,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-submission }
       - name: audit_svc
         ensure: present
@@ -92,7 +92,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-audit }
       - name: notification_svc
         ensure: present
@@ -101,7 +101,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-notification }
       - name: admin_svc
         ensure: present
@@ -110,7 +110,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-admin }
       - name: practice_svc
         ensure: present
@@ -119,7 +119,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-practice }
       - name: work_svc
         ensure: present
@@ -128,7 +128,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-work }
       - name: conversation_svc
         ensure: present
@@ -137,7 +137,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-conversation }
       - name: compliance_svc
         ensure: present
@@ -146,7 +146,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-compliance }
       - name: accounting_svc
         ensure: present
@@ -155,7 +155,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-accounting }
       - name: billing_svc
         ensure: present
@@ -164,7 +164,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-billing }
       - name: insights_svc
         ensure: present
@@ -173,7 +173,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-insights }
       - name: engine_svc
         ensure: present
@@ -182,7 +182,7 @@ spec:
         createdb: false
         createrole: false
         inherit: false
-        connectionLimit: 60
+        connectionLimit: 30
         passwordSecret: { name: pg-role-engine }
   plugins:
     - name: barman-cloud.cloudnative-pg.io
