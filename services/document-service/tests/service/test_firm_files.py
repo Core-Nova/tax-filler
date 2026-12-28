@@ -257,7 +257,13 @@ async def test_restricted_clients_are_404_for_members_not_assigned(
 ):
     f = await stored(client, member(), sample.pdf, clientId=SECRET_CLIENT)
     follower = build_access_follower(comps.settings, comps.db)
-    event = {"firmId": FIRM, "clientId": SECRET_CLIENT, "restricted": True, "memberIds": []}
+    event = {
+        "firmId": FIRM,
+        "clientId": SECRET_CLIENT,
+        "restricted": True,
+        "memberIds": [],
+        "occurredAt": "2026-12-01T10:00:00Z",
+    }
     assert follower.handle("practice.client.access_changed.v1", json.dumps(event).encode())
     r = await client.get(f"/v1/files/{f['id']}", headers=member())
     assert r.status_code == 404
@@ -283,7 +289,12 @@ async def test_roles_second_factor_and_deactivation(client, on, member, token, s
     assert r.status_code == 403
     assert r.json()["code"] == "second_factor_required"
     follower = build_access_follower(comps.settings, comps.db)
-    gone = {"firmId": FIRM, "userId": ACCOUNTANT, "memberId": str(uuid.uuid4())}
+    gone = {
+        "firmId": FIRM,
+        "userId": ACCOUNTANT,
+        "memberId": str(uuid.uuid4()),
+        "occurredAt": "2026-12-01T10:00:00Z",
+    }
     assert follower.handle("identity.member.deactivated.v1", json.dumps(gone).encode())
     r = await client.get(url, headers=member())
     assert r.status_code == 403
@@ -293,8 +304,11 @@ async def test_roles_second_factor_and_deactivation(client, on, member, token, s
     assert not follower.handle("practice.client.status_changed.v1", b"{}")
 
 
-def _portal(comps, rights: list[str], active: bool = True) -> None:
+def _portal(
+    comps, rights: list[str], active: bool = True, at: str = "2026-12-01T10:00:00Z"
+) -> None:
     grant = {
+        "occurredAt": at,
         "firmId": FIRM,
         "portalAccessId": str(uuid.UUID(int=500)),
         "clientId": CLIENT,
@@ -306,6 +320,37 @@ def _portal(comps, rights: list[str], active: bool = True) -> None:
     }
     follower = build_access_follower(comps.settings, comps.db)
     assert follower.handle("practice.portal.access_changed.v1", json.dumps(grant).encode())
+
+
+def _send(comps, subject: str, at: str, **fields: object) -> None:
+    """An access event of this firm, as its follower gets it."""
+    payload = {"firmId": FIRM, "occurredAt": at, **fields}
+    follower = build_access_follower(comps.settings, comps.db)
+    assert follower.handle(subject, json.dumps(payload).encode())
+
+
+async def test_an_access_event_that_comes_late_changes_nothing(client, on, member, contact, sample):
+    """A failed event is retried after newer ones were applied: it must not give access back."""
+    comps = on
+    early, late = "2026-12-01T10:00:00Z", "2026-12-01T10:05:00Z"
+
+    f = await stored(client, member(), sample.pdf, clientId=SECRET_CLIENT, shared=True)
+    url = f"/v1/files/{f['id']}"
+    access = "practice.client.access_changed.v1"
+    _send(comps, access, late, clientId=SECRET_CLIENT, restricted=True, memberIds=[])
+    _send(comps, access, early, clientId=SECRET_CLIENT, restricted=False, memberIds=[])
+    assert (await client.get(url, headers=member())).status_code == 404
+
+    _portal(comps, ["upload"], active=False, at=late)
+    _portal(comps, ["upload"], at=early)
+    assert (await create(client, contact, sample.pdf)).status_code == 404
+
+    _send(comps, "identity.member.deactivated.v1", late, userId=ACCOUNTANT)
+    _send(comps, "identity.member.joined.v1", early, userId=ACCOUNTANT)
+    listed = await client.get("/v1/files", headers=member())
+    assert listed.json()["code"] == "member_inactive"
+    _send(comps, "identity.member.joined.v1", "2026-12-01T10:06:00Z", userId=ACCOUNTANT)
+    assert (await client.get("/v1/files", headers=member())).status_code == 200
 
 
 async def test_portal_contacts_upload_only_with_portal_upload(client, on, member, contact, sample):

@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 from urllib.parse import quote
 
 from docscan.clients.storage import ObjectMissingError, Storage
+from docscan.repositories.db import one
 
 from .repository import FirmDatabase
 
@@ -70,6 +72,24 @@ class ExportStore:
                 yield json.loads(self.storage.get(key))
             except (ObjectMissingError, ValueError):
                 continue  # removed meanwhile, or not ours: skipped
+
+    @contextmanager
+    def alone(self, export_id: str) -> Iterator[bool]:
+        """Whether this worker may work on the export now: a database lock held while the block runs
+        and gone with the connection when a worker dies. False: another worker is on it."""
+        with self.fdb.db.pool.connection() as c:
+            key = f"client-export:{export_id}"
+            row = one(
+                c.execute(
+                    "select pg_try_advisory_lock(hashtextextended(%s, 0)) as mine", (key,)
+                ).fetchone()
+            )
+            c.commit()  # the lock belongs to the session: no transaction stays open for the build
+            try:
+                yield bool(row["mine"])
+            finally:
+                if row["mine"]:
+                    c.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
 
     # parts and bytes ---------------------------------------------------------------------
     def put_part(self, firm: str, export_id: str, name: str, data: bytes) -> None:

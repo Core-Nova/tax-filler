@@ -67,7 +67,13 @@ def _rows(text: str, delimiter: str = ",") -> list[dict[str, str]]:
 
 def _restrict(comps, client: str) -> None:
     follower = build_access_follower(comps.settings, comps.db)
-    event = {"firmId": FIRM, "clientId": client, "restricted": True, "memberIds": []}
+    event = {
+        "firmId": FIRM,
+        "clientId": client,
+        "restricted": True,
+        "memberIds": [],
+        "occurredAt": "2026-12-01T10:00:00Z",
+    }
     assert follower.handle("practice.client.access_changed.v1", json.dumps(event).encode())
 
 

@@ -116,7 +116,9 @@ async def decisions(comps) -> list[dict]:
 
 
 def restrict(comps, client_id: str, members: list[str]) -> None:
-    comps.files.access.access.client_access_changed(FIRM, client_id, True, members)
+    comps.files.access.access.client_access_changed(
+        FIRM, client_id, True, members, datetime(2026, 12, 1, 10, tzinfo=UTC)
+    )
 
 
 async def test_every_route_is_404_while_the_flag_is_off(client, comps, partner):

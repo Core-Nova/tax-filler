@@ -300,15 +300,30 @@ def _viewer_filter(viewer: Viewer) -> tuple[list[sql.Composable], list[Any]]:
 
 class AccessRepository:
     """The service's copy of client_access, member_status and portal_access (libs/records
-    AccessProjection), fed from practice-service's and identity-service's events."""
+    AccessProjection), fed from practice-service's and identity-service's events. Every write takes
+    the event's time ``at`` and changes nothing when a newer event about the same member, client or
+    access was applied (``projection_time``, libs/records ProjectionClock)."""
 
     def __init__(self, firm_db: FirmDatabase):
         self.fdb = firm_db
 
+    @staticmethod
+    def _newest(c: Connection[DictRow], firm_id: str, kind: str, key: str, at: datetime) -> bool:
+        """Moves the clock of ``key`` to ``at``; False when something newer was applied."""
+        moved = c.execute(
+            """insert into projection_time (firm_id, kind, key, at) values (%s,%s,%s,%s)
+               on conflict (firm_id, kind, key) do update set at = excluded.at
+               where projection_time.at <= excluded.at""",
+            (firm_id, kind, str(key), at),
+        )
+        return moved.rowcount == 1
+
     def client_access_changed(
-        self, firm_id: str, client_id: str, restricted: bool, members: list[str]
+        self, firm_id: str, client_id: str, restricted: bool, members: list[str], at: datetime
     ) -> None:
         with self.fdb.bound(firm_id) as c:
+            if not self._newest(c, firm_id, "client_access", client_id, at):
+                return
             c.execute(
                 """insert into client_access (firm_id, client_id, restricted, members)
                    values (%s,%s,%s,%s) on conflict (firm_id, client_id) do update set
@@ -316,19 +331,25 @@ class AccessRepository:
                 (firm_id, client_id, restricted, sorted(members)),
             )
 
-    def member_status_changed(self, firm_id: str, member_sub: str, active: bool) -> None:
+    def member_status_changed(
+        self, firm_id: str, member_sub: str, active: bool, at: datetime
+    ) -> None:
         with self.fdb.bound(firm_id) as c:
+            if not self._newest(c, firm_id, "member_status", member_sub, at):
+                return
             c.execute(
                 """insert into member_status (firm_id, member_sub, active) values (%s,%s,%s)
                    on conflict (firm_id, member_sub) do update set active = excluded.active""",
                 (firm_id, member_sub, active),
             )
 
-    def portal_access_changed(self, firm_id: str, grant: dict[str, Any]) -> None:
+    def portal_access_changed(self, firm_id: str, grant: dict[str, Any], at: datetime) -> None:
         """An active access with an account is kept (replacing the earlier one); anything else
         (invited, removed, deleted) gives no access any more."""
         sub = grant.get("accountId")
         with self.fdb.bound(firm_id) as c:
+            if not self._newest(c, firm_id, "portal_access", grant["portalAccessId"], at):
+                return
             if not grant.get("active") or not sub:
                 c.execute(
                     "delete from portal_access where firm_id = %s and access_id = %s",

@@ -323,7 +323,8 @@ and runs in a transaction bound with `set_config('app.firm_id', …, true)`; mig
 members `client.read` / `job.write`, contacts `portal.read` (shared files and own uploads) / `portal.upload`; restricted
 clients and anything unseen are 404; each decision is an `audit.decision.v1` record with `firmId`. The worker keeps
 the access projection from `identity.member.joined|deactivated.v1` (MEMBERS) and `practice.client|portal.access_changed.v1`
-(PRACTICE). A file for a request item publishes `document.received` (ids only). Search feed (AX12): the file's `name` (as the file list shows it; never the note or the content) goes to `search.doc.upserted.v1` (type `file`, state = status) when the file is completed and when its name, status or client changes, and `search.doc.removed.v1` when it goes to the bin, published straight to the bus (stream `SEARCH`, `SEARCH_STREAM` / `SEARCH_SUBJECT_PREFIX`; no outbox here, so a failed publish is logged and never fails the change). Test: `tests/service/test_firm_files.py`. The flag is read through
+(PRACTICE); an event older than the newest one applied to the same member, client or access changes nothing
+(`projection_time`, 0017). A file for a request item publishes `document.received` (ids only). Search feed (AX12): the file's `name` (as the file list shows it; never the note or the content) goes to `search.doc.upserted.v1` (type `file`, state = status) when the file is completed and when its name, status or client changes, and `search.doc.removed.v1` when it goes to the bin, published straight to the bus (stream `SEARCH`, `SEARCH_STREAM` / `SEARCH_SUBJECT_PREFIX`; no outbox here, so a failed publish is logged and never fails the change). Test: `tests/service/test_firm_files.py`. The flag is read through
 `docscan/flags.py` (`FlagStore`, the libs/flags evaluation, shared vectors). An environment turns flags on with
 `DOCUMENT_FLAGS_ENABLED` (comma-separated keys, default none; `FlagStore.enable` takes only the flags this service
 reads and ignores other keys with a warning, as the Kotlin services' `*_FLAGS_ENABLED` do): `firm.files` is on in
@@ -481,7 +482,9 @@ No migration: an export lives in the object store only, under `client-exports/<f
   column, those in `data` and those beside it: a payment has no `data`; cells that start with `= + - @` are made inert), and
   `files/<entity or group>/<year>/<id>-<name>`: the current version of each file of the client that is not binned,
   uploading, rejected or confidential (V23). Streamed through a spooled temporary file; the parts are deleted once the zip is stored.
-  `ready` with `expiresAt` 7 days on (`CLIENT_EXPORT_TTL_DAYS`); an error is `failed` (`build_failed`).
+  `ready` with `expiresAt` 7 days on (`CLIENT_EXPORT_TTL_DAYS`); an error is `failed` (`build_failed`). One worker at a time
+  works on an export (`ExportStore.alone`, a database lock per export) and reads `job.json` again under the lock: during a
+  rollout two workers run, and the second must not rebuild or fail what the first finished.
 - **Download.** `POST /{id}/link`: a pre-signed GET of 15 minutes, `attachment; filename=client-export-<date>.zip`; each
   link is a decision record. An expired export loses its zip (`expired`).
 - Every call is decided and recorded on the client group (resource `client`, `firmId`, `clientId`); responses are

@@ -112,8 +112,11 @@ class ExportBuilder:
     def sweep(self) -> SweepResult:
         """Blocking: call it in a thread."""
         built = failed = expired = 0
-        for job in self.store.every():
-            outcome = self._one(job)
+        for listed in self.store.every():
+            with self.store.alone(listed["id"]) as mine:
+                # read again under the lock: another worker may have finished it since the listing
+                job = self.store.load(listed["firmId"], listed["id"]) if mine else None
+                outcome = self._one(job) if job else None
             built += outcome == READY
             failed += outcome == FAILED
             expired += outcome == EXPIRED

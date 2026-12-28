@@ -41,6 +41,8 @@ PARTS = (
     "corporate",
 )
 
+EVENT_AT = datetime(2026, 12, 1, 10, tzinfo=UTC)
+
 
 @pytest.fixture
 def on(comps):
@@ -153,7 +155,7 @@ async def test_a_partner_exports_a_restricted_client_they_are_not_assigned_to(
     """Partners hold client.restricted.read; the restriction is decided like any file read."""
     event = {"firmId": FIRM, "clientId": SECRET_CLIENT, "restricted": True, "memberIds": []}
     comps.files.access.access.client_access_changed(
-        FIRM, SECRET_CLIENT, event["restricted"], event["memberIds"]
+        FIRM, SECRET_CLIENT, event["restricted"], event["memberIds"], EVENT_AT
     )
     job = await open_export(client, partner, SECRET_CLIENT)
     assert job["clientId"] == SECRET_CLIENT
@@ -231,6 +233,30 @@ async def test_a_ready_export_expires_and_its_zip_is_deleted(client, on, comps, 
     r = await client.post(f"/v1/client-exports/{job['id']}/link", headers=partner)
     assert r.status_code == 409
     assert r.json()["code"] == "export_expired"
+
+
+async def test_two_workers_never_build_or_close_the_same_export(
+    client, on, comps, partner, monkeypatch
+):
+    """The second worker listed the job before the first finished it: it reads the job again under
+    the lock and leaves the finished zip alone."""
+    job = await open_export(client, partner)
+    await send_parts(client, partner, job["id"])
+    assert (
+        await client.post(f"/v1/client-exports/{job['id']}/build", headers=partner)
+    ).status_code in (200, 202)
+    slow = build_export_builder(comps.settings, comps.db, comps.storage)
+    listed = list(slow.store.every())
+    with slow.store.alone(job["id"]) as mine:
+        assert mine
+        sweep(comps)  # held by another worker: skipped
+        assert slow.store.load(FIRM, job["id"])["status"] == "building"
+    sweep(comps)
+    assert slow.store.load(FIRM, job["id"])["status"] == "ready"
+    monkeypatch.setattr(slow.store, "every", lambda: listed)
+    slow.sweep()
+    assert slow.store.load(FIRM, job["id"])["status"] == "ready"
+    assert comps.storage.get(slow.store.zip_key(FIRM, job["id"]))
 
 
 async def test_an_export_left_collecting_fails_and_a_cancel_deletes_its_parts(

@@ -42,6 +42,11 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _at(payload: dict[str, Any]) -> datetime:
+    """When the event happened; a payload without it is malformed (the contract requires it)."""
+    return datetime.fromisoformat(payload["occurredAt"])
+
+
 def is_contact(principal: Principal) -> bool:
     """A portal contact: ``contact`` in ws_roles and no firm role."""
     return CONTACT_ROLE in principal.ws_roles and not any(
@@ -184,16 +189,16 @@ class AccessFollower:
         return True
 
     def _joined(self, p: dict[str, Any]) -> None:
-        self.access.member_status_changed(p["firmId"], p["userId"], True)
+        self.access.member_status_changed(p["firmId"], p["userId"], True, _at(p))
 
     def _deactivated(self, p: dict[str, Any]) -> None:
-        self.access.member_status_changed(p["firmId"], p["userId"], False)
+        self.access.member_status_changed(p["firmId"], p["userId"], False, _at(p))
 
     def _client_access(self, p: dict[str, Any]) -> None:
         members = [str(m) for m in p["memberIds"]]
         self.access.client_access_changed(
-            p["firmId"], p["clientId"], bool(p["restricted"]), members
+            p["firmId"], p["clientId"], bool(p["restricted"]), members, _at(p)
         )
 
     def _portal_access(self, p: dict[str, Any]) -> None:
-        self.access.portal_access_changed(p["firmId"], p)
+        self.access.portal_access_changed(p["firmId"], p, _at(p))
