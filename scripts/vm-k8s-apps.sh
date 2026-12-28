@@ -32,6 +32,9 @@ for f in secrets.env app-secrets.env nats-secrets.env; do
   done <"$OVERLAY/$f.example"
 done
 
+# a Job cannot be changed in place, so an apply after its manifest changed fails: the finished one is removed and
+# made again by the apply (it creates the buckets that are missing and leaves the others)
+kubectl -n taxfiller-data delete job seaweedfs-buckets --ignore-not-found
 kubectl apply -k "$OVERLAY"
 
 # the init script of postgres runs only on an empty volume: run it again (it is idempotent) so a service
