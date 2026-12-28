@@ -31,6 +31,8 @@ The build uses the files in the folder as they are. If someone's unfinished work
 not start, run the stack from a clean copy of `main`: `git worktree add --detach ../tax-filler-main main`, then in that
 folder `pnpm install` and `uv sync` in `services/document-service`, and start as above. Copy `dev-admins.env` into
 that folder first: without it identity gives the staff accounts new passwords and writes them there.
+Copy `services/document-service/tessdata` too (or run `pnpm ocr:data` there): it is git-ignored as well, and without it
+no photo or scan can be read.
 
 ## Addresses
 
