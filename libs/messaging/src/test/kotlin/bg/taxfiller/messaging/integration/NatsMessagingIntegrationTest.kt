@@ -134,6 +134,34 @@ class NatsMessagingIntegrationTest {
     }
 
     @Test
+    fun `a consumer left by an older release with a delivery limit is taken over and its limit lifted`() {
+        publisher().use { pub ->
+            val old =
+                ConsumerConfiguration
+                    .builder()
+                    .durable(names.durable("upgrade"))
+                    .filterSubject(names.subject("upgrade"))
+                    .ackPolicy(AckPolicy.Explicit)
+                    .ackWait(Duration.ofSeconds(10))
+                    .maxDeliver(2)
+                    .build()
+            server.connect("it-old").jetStreamManagement().addOrUpdateConsumer(names.stream, old)
+            pub.publish(names.subject("upgrade"), "m-upgrade", "{}".toByteArray())
+            val deliveries = CopyOnWriteArrayList<Long>()
+            val endless = settings("upgrade").copy(maxDeliveries = null)
+            consumerOn(server.connect("it-consumer"), endless) {
+                deliveries.add(it.deliveries)
+                check(it.deliveries > 3) { "fails longer than the old limit" }
+            }.use {
+                awaitTrue { deliveries.size >= 4 }
+                awaitTrue { pendingAndUnacked("upgrade") == 0L to 0 }
+            }
+            val now = server.connect("it-info").jetStreamManagement().getConsumerInfo(names.stream, names.durable("upgrade"))
+            now.consumerConfiguration.maxDeliver shouldBe -1
+        }
+    }
+
+    @Test
     fun `an unacknowledged message comes back after the ack wait`() {
         publisher().use { pub ->
             pub.publish(names.subject("timeout"), "m-timeout", "{}".toByteArray())
@@ -181,7 +209,7 @@ class NatsMessagingIntegrationTest {
     }
 
     @Test
-    fun `a failed handler forgets its id so the retry runs`() {
+    fun `a failed handler leaves its id unhandled so the retry runs`() {
         publisher().use { pub ->
             val attempts = CopyOnWriteArrayList<Long>()
             pub.publish(names.subject("forget"), "m-forget", "{}".toByteArray())

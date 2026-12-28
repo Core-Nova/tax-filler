@@ -64,7 +64,7 @@ class EmailConsumerLifecycle(
             consumer =
                 DurableConsumer(
                     nc,
-                    ConsumerSettings(props.stream, props.durable, props.subject),
+                    ConsumerSettings(props.stream, props.durable, props.subject, maxDeliveries = MAX_DELIVERIES),
                     onGiveUp = listener::onGiveUp,
                     handler = listener::onEvent,
                 ).start()
@@ -92,5 +92,8 @@ class EmailConsumerLifecycle(
 
     private companion object {
         const val RETRY_MILLIS = 5_000L
+
+        /** Nearly four hours of retries: a provider outage is ridden out, an older message is no longer worth sending. */
+        const val MAX_DELIVERIES = 10
     }
 }

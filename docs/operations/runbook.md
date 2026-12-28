@@ -647,6 +647,9 @@ rule engine works.
 | `TaxfillerOutboxStuck` (critical)                                       | a service's oldest unpublished outbox row is older than 5 min (for 1 min)                                | NATS first, then `outbox event not published` in the service log; rows are kept, nothing is lost                          |
 | `TaxfillerOutboxRelayFailing` (warning)                                 | 3 or more failed outbox publishes (`kind=publish`) or relay passes (`kind=pass`) in 5 min, for 2 min     | `publish`: NATS; `pass`: the service's database                                                                           |
 | `TaxfillerConsumerLagHigh` / `TaxfillerConsumerLagGrowing` (warning)    | over 100 messages wait for a consumer for 5 min / the backlog never reached 0 in 10 min and grew         | the consuming service's log (`consumer ... will retry`), what its handler calls, NATS                                     |
+| `TaxfillerEventParked` (critical)                                       | a consumer failed one event at every step of the backoff (about 45 min); it is retried every hour        | 6.2a; the log line `message parked` names the subject and the error                                                       |
+| `TaxfillerEventGivenUp` (warning)                                       | an e-mail (after nearly 4 h) or a phone code (after 2.5 min) was given up                                | the mail or text provider; `message_log` has the message as `dead`                                                        |
+| `TaxfillerDatabasePoolExhausted` (warning)                              | a request or event waited over 5 s for a database connection                                             | the database and its slow queries (`log_lock_waits`), then the count in [capacity.md](capacity.md)                        |
 | `TaxfillerNatsClientDisconnected` (critical)                            | a service's NATS client is disconnected, or failed to connect 3 times in 2 min, for 1 min                | NATS itself (`TaxfillerStatefulSetDown`), else the NATS user and password (5.5) and the NetworkPolicy                     |
 | `TaxfillerPodRestartingOften` (warning)                                 | 3 or more container restarts in 30 min                                                                   | OOMKilled in `describe pod`, a failing probe, logs `--previous`                                                           |
 | `TaxfillerContainerNearMemoryLimit` (warning)                           | memory working set above 90% of the limit for 10 min                                                     | `pnpm k8s:mem`; raise the limit in `scripts/k8s-gen-overlays.mjs` or find the leak                                        |
@@ -662,6 +665,25 @@ rule engine works.
 
 An alert marked "waits for" has no data until the service exports the metric, so it stays silent: silence there is not proof
 of health. The "service down", restart, memory, node, volume, certificate and clamd alerts do not depend on service metrics.
+
+### 6.2a A parked event
+
+An event is never dropped because its handler failed. It waits 1 s, 5 s, 30 s, 2 min, 10 min, 30 min and then an hour between
+tries, for as long as its stream keeps it (30 days, IDENTITY 7 days). While only the database is away the consumer holds the
+event and asks again every 5 s, so an outage parks nothing.
+
+1. Find the cause in the service's log (`message parked`: consumer, subject, deliveries, error class). Fix it and deploy.
+2. Nothing to replay by hand: the next hourly try handles it. To try at once, restart the service's pods after the ack wait
+   (30 s).
+3. An event that can never be handled (a bug in the sender) keeps the alert on. Handlers drop malformed payloads themselves;
+   make the handler do so for this one too, do not delete it from the stream.
+4. Later events overtook the parked one. That is safe: each service keeps the time of the newest event it applied
+   (`projection_time`, libs/records `ProjectionClock`) and a late one changes nothing newer.
+
+**Rolling back** to an image from before 28 December 2026: that release cannot take over a consumer without a delivery limit and
+its consumers stay down (`existing consumer cannot be modified`). Delete the service's consumers first
+(`nats consumer rm <stream> <durable>`); the old release creates them again and reads the stream from the start, and repeats
+are recognised by event id.
 
 ### 6.4 Logs: Loki and Alloy (Y13)
 
@@ -1156,9 +1178,10 @@ services today; a different maximum per service is **to be scripted** (the gener
 
 **9.1.3 Database.** Prod uses the CloudNativePG cluster `pg` (section 7) only after the cutover (7.8); check
 `kubectl -n taxfiller-prod-data get cluster pg` and that `cutover` is on. Season settings in `deploy/k8s/base/data-cnpg/cluster.yaml`:
-2 instances, 1 CPU and 768 Mi memory limit each, `max_connections` 200, `shared_buffers` 128MB. Each service pool is
-10 connections per replica and a role is limited to 60. Work it out before raising replicas: replicas times 10 for every
-service must stay below 200 with room for the operator and for backups (7.11 has the check query). If the sum does not fit,
+2 instances, 1 CPU and 768 Mi memory limit each, `max_connections` 300, `shared_buffers` 128MB. Each copy of a service opens
+at most 5 connections and keeps 1 when idle (libs/web `DatabasePoolEnvironment`); a role is limited to 30. Before raising
+replicas change the number and run `node --test scripts/db-connections.test.mjs`: it adds up every pool at the autoscaler's
+maximum, one more copy during a rollout and 10 for the operator and backups (7.11 has the check query). If the sum does not fit,
 raise `max_connections` and the memory limit together (the file, then sync) or lower the pool; a pooler (PgBouncer) is not
 installed. Volumes are `local-path` and cannot grow in place (7.11): size the database for the season before it starts, with
 `TaxfillerPvcFillingUp` as a late warning only. Take a base backup and run the restore test of 7.5 before 1 March.

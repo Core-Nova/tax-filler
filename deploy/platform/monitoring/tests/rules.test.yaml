@@ -257,3 +257,65 @@ tests:
               summary: 'The synthetic check through the database fails in taxfiller-prod'
               description: 'GET /api/v1/health/deep answered only 503 for 2 minutes: identity-service or its database is down. kubectl -n taxfiller-prod logs deploy/identity-service; then the data namespace.'
               runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_messaging_consumer_parked_total{environment="taxfiller-prod",service="work-service",stream="PRACTICE",consumer="work-client-access"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerEventParked
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TaxfillerEventParked
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: critical,
+                environment: taxfiller-prod,
+                service: work-service,
+                stream: PRACTICE,
+                consumer: work-client-access,
+              }
+            exp_annotations:
+              summary: 'work-client-access on PRACTICE (taxfiller-prod) cannot handle an event'
+              description: 'The event failed at every step of the backoff (about 45 minutes) and is now retried every hour, never dropped. The log of work-service (message parked) names the subject and the error; the fix is usually in the handler or in what it calls. The alert ends when the retries succeed.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'taxfiller_messaging_consumer_given_up_total{environment="taxfiller-prod",service="notification-service",stream="NOTIFY",consumer="notification-email"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerEventGivenUp
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: TaxfillerEventGivenUp
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: warning,
+                environment: taxfiller-prod,
+                service: notification-service,
+                stream: NOTIFY,
+                consumer: notification-email,
+              }
+            exp_annotations:
+              summary: 'notification-email on NOTIFY (taxfiller-prod) gave a message up'
+              description: 'Only e-mails and phone codes have a last try. The message is marked dead in message_log of notification-service; check the mail or text provider.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'
+  - interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_timeout_total{environment="taxfiller-prod",service="work-service",pool="HikariPool-1"}'
+        values: '0x10 0+3x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaxfillerDatabasePoolExhausted
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: TaxfillerDatabasePoolExhausted
+        exp_alerts:
+          - exp_labels: { severity: warning, environment: taxfiller-prod, service: work-service }
+            exp_annotations:
+              summary: 'work-service (taxfiller-prod): requests waited over 5 seconds for a database connection'
+              description: 'The database is away or slow, or a transaction waits for something else while it holds a connection. Before raising the pool, run the count in docs/operations/capacity.md.'
+              runbook: 'docs/operations/runbook.md#6-read-alerts'

@@ -191,6 +191,6 @@ Mailpit and identity-service only. `/dev/templates` needs the `dev` Spring profi
 - A refused request (unknown template, bad locale, parameter not allowed, bad link) is logged as
   `refused` and acknowledged: retrying cannot help.
 - A provider failure is retried in process (3 attempts, doubling waits), then the message returns
-  to the queue (5 deliveries with backoff), then it is marked `dead`.
+  to the queue (10 deliveries with growing waits, nearly four hours; phone codes 5, two and a half minutes), then it is marked `dead`.
 - `message_log` stores template, locale, user id, status, provider id, attempt count and times.
   No email address and no body, ever. Logs carry message ids and codes only.

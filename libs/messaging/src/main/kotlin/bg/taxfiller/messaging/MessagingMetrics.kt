@@ -45,6 +45,18 @@ interface MessagingMetrics {
         ackPending: Long,
     )
 
+    /** A delivery failed and its message now waits the last backoff step (parked); counted again at each failed try. */
+    fun deliveryParked(
+        stream: String,
+        consumer: String,
+    )
+
+    /** A message was terminated after its last allowed delivery (only consumers with a delivery limit). */
+    fun deliveryGivenUp(
+        stream: String,
+        consumer: String,
+    )
+
     /** A live connection of [client] lost its server (it reconnects by itself). */
     fun natsDisconnected(client: String)
 
@@ -104,11 +116,24 @@ class MicrometerMessagingMetrics(
         val (waiting, unacked) =
             consumers.computeIfAbsent(stream to consumer) {
                 val tags = Tags.of(STREAM, it.first, CONSUMER, it.second)
+                // present from the start with 0: an alert on growth would miss a counter that first appears as 1
+                counter(CONSUMER_PARKED, tags)
+                counter(CONSUMER_GIVEN_UP, tags)
                 gauge(CONSUMER_PENDING, tags) to gauge(CONSUMER_ACK_PENDING, tags)
             }
         waiting.set(pending)
         unacked.set(ackPending)
     }
+
+    override fun deliveryParked(
+        stream: String,
+        consumer: String,
+    ) = counter(CONSUMER_PARKED, Tags.of(STREAM, stream, CONSUMER, consumer)).increment()
+
+    override fun deliveryGivenUp(
+        stream: String,
+        consumer: String,
+    ) = counter(CONSUMER_GIVEN_UP, Tags.of(STREAM, stream, CONSUMER, consumer)).increment()
 
     override fun natsDisconnected(client: String) {
         disconnectedOf(client).incrementAndGet()
@@ -154,6 +179,8 @@ class MicrometerMessagingMetrics(
         const val OUTBOX_OLDEST_SECONDS = "taxfiller.outbox.oldest.unpublished.seconds"
         const val CONSUMER_PENDING = "taxfiller.messaging.consumer.pending"
         const val CONSUMER_ACK_PENDING = "taxfiller.messaging.consumer.ack_pending"
+        const val CONSUMER_PARKED = "taxfiller.messaging.consumer.parked"
+        const val CONSUMER_GIVEN_UP = "taxfiller.messaging.consumer.given_up"
         const val NATS_DISCONNECTED = "taxfiller.messaging.nats.disconnected"
         const val NATS_DISCONNECTS = "taxfiller.messaging.nats.disconnects"
         const val NATS_CONNECT_FAILURES = "taxfiller.messaging.nats.connect.failures"
@@ -207,6 +234,16 @@ object MessagingMeters : MessagingMetrics {
         pending: Long,
         ackPending: Long,
     ) = safely { consumerPending(stream, consumer, pending, ackPending) }
+
+    override fun deliveryParked(
+        stream: String,
+        consumer: String,
+    ) = safely { deliveryParked(stream, consumer) }
+
+    override fun deliveryGivenUp(
+        stream: String,
+        consumer: String,
+    ) = safely { deliveryGivenUp(stream, consumer) }
 
     override fun natsDisconnected(client: String) = safely { natsDisconnected(client) }
 

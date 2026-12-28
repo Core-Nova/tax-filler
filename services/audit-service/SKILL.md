@@ -39,8 +39,8 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
 - **Idempotent** on `decisionId` (checked under the lock, backed by the primary key). Acknowledged after commit.
 - **Tolerant reader.** Unknown fields are ignored (and not hashed); `schemaVersion` other than 1, a missing required
   field, an invalid time, result or decision id: dropped with a warning naming the reason, never the payload.
-- **Consumer** `audit-service-decisions` on `audit.decision.v1` (stream AUDIT): up to 10 000 deliveries with backoff up
-  to 2 minutes, so a database outage loses nothing within the stream's 30 days.
+- **Consumer** `audit-service-decisions` on `audit.decision.v1` (stream AUDIT): retried until it is stored (backoff
+  up to an hour, libs/messaging), so a database outage loses nothing within the stream's 30 days.
 - **Chain verification:** `ChainVerificationService` (pages of 1000 rows), the nightly job (previous UTC day, 01:30;
   logs ok or the first broken `seq` and its code `seq_gap`, `prev_mismatch`, `hash_mismatch`) and
   `GET /v1/audit/chain/{day}` (`audit.read.all`).

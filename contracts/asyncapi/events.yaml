@@ -35,8 +35,11 @@ info:
 
     **Delivery.** At-least-once. Publishers set the `Nats-Msg-Id` header (the message id below) so the
     stream de-duplicates within its window (120 s). Consumers are durable pull consumers with explicit
-    acknowledgement. Kotlin consumers (`libs/messaging` `ConsumerSettings`): five deliveries, backoff
-    1 s, 5 s, 30 s, 2 min. document-service's Python consumers (`api/bus.py`) have their own settings
+    acknowledgement. Kotlin consumers (`libs/messaging` `ConsumerSettings`) retry until the event is
+    handled: after 1 s, 5 s, 30 s, 2 min, 10 min, 30 min, then every hour (an alert from there on). Only
+    `notify.email.requested` (10 deliveries) and the SMS and Viber commands (5) are given up on. A retried event arrives
+    after newer ones, so a consumer that keeps a state compares `occurredAt` and ignores the older.
+    document-service's Python consumers (`api/bus.py`) have their own settings
     (scan job: ack wait 300 s, `max_deliveries + 2` deliveries). Consumers must be idempotent. Publishers of usage events publish after their
     database transaction commits; a lost event costs one count and nobody retries it (identity-service's account events
     are the exception: since D17 they go through its outbox and are published at least once).

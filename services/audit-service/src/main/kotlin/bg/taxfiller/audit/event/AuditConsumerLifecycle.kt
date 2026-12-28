@@ -13,7 +13,6 @@ import com.fasterxml.jackson.core.JacksonException
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.context.SmartLifecycle
-import java.time.Duration
 
 /**
  * The two durable consumers, started with the application (connecting is retried until NATS answers):
@@ -62,17 +61,8 @@ class AuditConsumerLifecycle(
     }
 
     private companion object {
-        /** About two weeks of retries at the last backoff step: a record is never given up on quickly. */
-        const val DECISION_MAX_DELIVERIES = 10_000
-
-        val DECISIONS =
-            ConsumerSettings(
-                AuditEvents.STREAM,
-                "audit-service-decisions",
-                AuditEvents.DECISION,
-                maxDeliveries = DECISION_MAX_DELIVERIES,
-                backoff = listOf(Duration.ofSeconds(1), Duration.ofSeconds(10), Duration.ofMinutes(1), Duration.ofMinutes(2)),
-            )
+        /** No delivery limit: a decision record is never given up on. */
+        val DECISIONS = ConsumerSettings(AuditEvents.STREAM, "audit-service-decisions", AuditEvents.DECISION)
 
         val USER_DELETED = ConsumerSettings(ErasureEvents.STREAM, "audit-service-user-deleted", ErasureEvents.USER_DELETED)
     }

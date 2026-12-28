@@ -71,13 +71,25 @@ libs/security on the outbox: an allow joins the caller's transaction, a deny is 
 (PV08, [contracts/events/audit.md](../../contracts/events/audit.md)). `JetStreamCommandPublisher` takes more streams to
 make sure of (`alsoStreams`), so a relay can publish decision records beside its own events.
 Never log message data: events can carry personal data.
+
+**When a handler fails** (`DurableConsumer`, `ConsumerSettings`): the event comes back after 1 s, 5 s, 30 s, 2 min, 10 min, 30 min
+and then every hour until it is handled; there is no last try unless the consumer sets `maxDeliveries`. Only commands that lose
+their point do: e-mails (10 tries, nearly 4 hours) and phone codes (5 tries, 2.5 minutes); `onGiveUp` then runs, and the message
+ends only when that succeeded. From the last step on the event is _parked_: counted at each failed try and alerted on
+(`TaxfillerEventParked`). When only the database is away (`databaseAway`) the consumer keeps the event, asks again every 5 s and
+tells the server it is still at work, so an outage of minutes costs no tries. `IdempotencyStore` remembers an event after its
+handler returned, never before. A changed setting reaches a consumer an older release created (add or update, then bind).
+Because a failed event comes back after later ones, a handler that writes a state must ask libs/records `ProjectionClock` (or
+compare the time in its own row) before it does.
+
 Metrics (OP19, `MessagingMetrics.kt`): the port `MessagingMetrics`, its Micrometer adapter `MicrometerMessagingMetrics` and the
 process-wide `MessagingMeters` (Micrometer's global registry, which Spring Boot binds to the service's registry; a test
 `install`s its own, a throwing recorder is ignored). `OutboxRelay` counts `taxfiller.outbox.published` and
 `taxfiller.outbox.publish.failures` (`kind` `publish` or `pass`) and, at most every `OutboxSettings.backlogEvery` (15 s), sets
 `taxfiller.outbox.unpublished` and `taxfiller.outbox.oldest.unpublished.seconds` from `OutboxStore.backlog` (implemented by
 `JdbcOutboxStore`; other stores report none); tag `outbox` is `OutboxSettings.name`. `DurableConsumer` samples
-`taxfiller.messaging.consumer.pending` and `.ack_pending` (tags `stream`, `consumer`) every 30 s (`ConsumerLagSampler`).
+`taxfiller.messaging.consumer.pending` and `.ack_pending` (tags `stream`, `consumer`) every 30 s (`ConsumerLagSampler`) and
+counts `.parked` and `.given_up`.
 `Bus.connect` counts `taxfiller.messaging.nats.connect.failures` and its `NatsConnectionMeter` keeps
 `taxfiller.messaging.nats.disconnected` (connections of that `client` without a server) and `.disconnects`. Tags are names
 fixed in code, never a subject with an id, a message id or a payload. Alerts: `deploy/platform/monitoring/rules.yaml`
@@ -88,7 +100,7 @@ fixed in code, never a subject with an id, a message id or a payload. Alerts: `d
 - Integration tests (TP04g): `src/test/kotlin/bg/taxfiller/messaging/integration/NatsMessagingIntegrationTest` run the lib's
   `Bus`, `JetStreamCommandPublisher`, `DurableConsumer`, `ConsumerRunner` and `RevokedGrantFeed` against the real server of
   `pnpm infra:up`: delivery with message id and stamped `schemaVersion`, dedup by message id, redelivery after a throwing
-  handler and after the ack wait, give-up after the maximum deliveries, the idempotency store (also after a failure), request
+  handler and after the ack wait, give-up after the maximum deliveries where one is set, a consumer of an older release taken over, the idempotency store (also after a failure), request
   and reply with the `_INBOX.<user>.` prefix, the ordered feed and the tolerant reader (newer version, unknown fields). Address
   `NATS_URL` (default `nats://localhost:4222`), credentials `NATS_USER` / `NATS_PASSWORD` (anonymous compose `dev` user when
   unset; the inbox test logs in as `filing-service` with its development password from `infra/nats/nats.conf`). Without

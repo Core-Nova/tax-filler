@@ -170,7 +170,7 @@ class TextCommandRuntimeConfig {
                 props.nats.url,
                 "notification-service-texts",
                 NotifyContract.streamSpec,
-                ConsumerSettings(NotifyContract.STREAM, props.texts.durable, SMS_REQUESTED),
+                ConsumerSettings(NotifyContract.STREAM, props.texts.durable, SMS_REQUESTED, maxDeliveries = SMS_MAX_DELIVERIES),
                 listener::onEvent,
             ),
         )
@@ -178,5 +178,8 @@ class TextCommandRuntimeConfig {
     companion object {
         /** identity-service's phone verification code (AF21); stream NOTIFY takes `notify.>`. */
         const val SMS_REQUESTED = "notify.sms.requested"
+
+        /** About two and a half minutes of retries: a code that comes later than that is of no use to anyone. */
+        const val SMS_MAX_DELIVERIES = 5
     }
 }

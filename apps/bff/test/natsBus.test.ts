@@ -3,13 +3,20 @@ import { EventEmitter, once } from 'node:events';
 import { jetstream, jetstreamManager } from '@nats-io/jetstream';
 import { connect } from '@nats-io/transport-node';
 import { describe, expect, it } from 'vitest';
-import { connectionOptions, NatsFirmBus } from '../src/clients/natsBus.js';
+import { connectionOptions, NatsFirmBus, retryDelay } from '../src/clients/natsBus.js';
 import { loadConfig } from '../src/config.js';
 import {
   CHAT_EVENT_SUBJECTS,
   FIRM_EVENT_SUBJECTS,
   FIRM_EVENT_TYPES,
 } from '../src/models/firmEvents.js';
+
+describe('retry of a failed event', () => {
+  it('waits longer each time and never gives up', () => {
+    const waits = [1, 2, 3, 4, 5, 500].map(retryDelay);
+    expect(waits).toEqual([5_000, 30_000, 120_000, 600_000, 600_000, 600_000]);
+  });
+});
 
 describe('NATS connection (P06a)', () => {
   it('connects as its user, with its own reply inbox', () => {

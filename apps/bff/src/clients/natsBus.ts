@@ -14,6 +14,11 @@ const PORTAL_SUBJECT = 'practice.portal.access_changed.v1';
 /** One durable consumer shared by every BFF replica: each portal access change is applied once, to Redis. */
 const PORTAL_CONSUMER = 'bff-portal-access';
 const RETRY_MS = 30_000;
+/** Waits between the tries of one event; the last one repeats. Never given up: a lost event would leave old rights. */
+const BACKOFF_MS = [5_000, 30_000, 120_000, 600_000];
+/** The wait after failed delivery number `delivery` (from 1). */
+export const retryDelay = (delivery: number): number =>
+  BACKOFF_MS[Math.min(Math.max(delivery, 1), BACKOFF_MS.length) - 1] ?? RETRY_MS;
 
 /** The BFF's NATS user (P06a); empty user: anonymous. */
 export interface NatsAuth {
@@ -54,7 +59,7 @@ function parsed(data: Uint8Array): unknown {
  * The BFF's NATS reader. Firm events: a plain subscription per subject and replica, new messages only, so every replica
  * sees every event for its own open streams (P06a: not an ordered JetStream consumer, whose random name would need a
  * permission to pull from any consumer of the stream). Portal access: one durable consumer for all replicas, from the
- * start of the stream, acknowledged after the store applied it.
+ * start of the stream, acknowledged after the store applied it and retried until it does.
  */
 export class NatsFirmBus implements FirmEventBus, PortalAccessFeed {
   private closed = false;
@@ -83,13 +88,14 @@ export class NatsFirmBus implements FirmEventBus, PortalAccessFeed {
   async consumePortalAccess(apply: (event: PortalAccessChanged) => Promise<void>): Promise<void> {
     try {
       const jsm = await jetstreamManager(this.nc);
-      await jsm.consumers.add(PORTAL_STREAM, {
+      // add or update: a consumer an earlier release created takes these settings too
+      await jsm.consumers.addOrUpdate(PORTAL_STREAM, {
         durable_name: PORTAL_CONSUMER,
         filter_subject: PORTAL_SUBJECT,
         ack_policy: AckPolicy.Explicit,
         deliver_policy: DeliverPolicy.All,
         ack_wait: 30 * SECOND_NS,
-        max_deliver: 5,
+        max_deliver: -1,
       });
       const consumer = await this.js.consumers.get(PORTAL_STREAM, PORTAL_CONSUMER);
       const messages = await consumer.consume();
@@ -104,7 +110,7 @@ export class NatsFirmBus implements FirmEventBus, PortalAccessFeed {
               stream: PORTAL_STREAM,
               err: errName(e),
             });
-            m.nak(5000);
+            m.nak(retryDelay(m.info.deliveryCount));
           }
         }
       })();

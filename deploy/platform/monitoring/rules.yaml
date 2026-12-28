@@ -120,6 +120,20 @@ spec:
           annotations:
             summary: '{{ $labels.consumer }} on {{ $labels.stream }} ({{ $labels.environment }}) falls behind: never caught up in 10 minutes'
             runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerEventParked
+          expr: sum by (environment, service, stream, consumer) (increase(taxfiller_messaging_consumer_parked_total[90m])) > 0
+          labels: { severity: critical }
+          annotations:
+            summary: '{{ $labels.consumer }} on {{ $labels.stream }} ({{ $labels.environment }}) cannot handle an event'
+            description: 'The event failed at every step of the backoff (about 45 minutes) and is now retried every hour, never dropped. The log of {{ $labels.service }} (message parked) names the subject and the error; the fix is usually in the handler or in what it calls. The alert ends when the retries succeed.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+        - alert: TaxfillerEventGivenUp
+          expr: sum by (environment, service, stream, consumer) (increase(taxfiller_messaging_consumer_given_up_total[1h])) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.consumer }} on {{ $labels.stream }} ({{ $labels.environment }}) gave a message up'
+            description: 'Only e-mails and phone codes have a last try. The message is marked dead in message_log of {{ $labels.service }}; check the mail or text provider.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
         - alert: TaxfillerNatsClientDisconnected
           expr: |
             max by (environment, service, client) (taxfiller_messaging_nats_disconnected) > 0
@@ -129,6 +143,17 @@ spec:
           annotations:
             summary: '{{ $labels.service }} ({{ $labels.environment }}): NATS client {{ $labels.client }} has no connection'
             description: 'Disconnected or failing to connect for over a minute; the client keeps retrying. TaxfillerStatefulSetDown (statefulset nats) names NATS itself; otherwise check the NATS user and password (runbook 5.5) and the NetworkPolicy.'
+            runbook: 'docs/operations/runbook.md#6-read-alerts'
+    # Every service has a small pool (libs/web DatabasePoolEnvironment); all pools together fit PostgreSQL's max_connections.
+    - name: taxfiller.database
+      rules:
+        - alert: TaxfillerDatabasePoolExhausted
+          expr: sum by (environment, service) (increase(hikaricp_connections_timeout_total[5m])) > 0
+          for: 1m
+          labels: { severity: warning }
+          annotations:
+            summary: '{{ $labels.service }} ({{ $labels.environment }}): requests waited over 5 seconds for a database connection'
+            description: 'The database is away or slow, or a transaction waits for something else while it holds a connection. Before raising the pool, run the count in docs/operations/capacity.md.'
             runbook: 'docs/operations/runbook.md#6-read-alerts'
     - name: taxfiller.red
       rules:

@@ -183,11 +183,11 @@ class MessagingTest {
     }
 
     @Test
-    fun `a failed event can be retried because its id is forgotten`() {
+    fun `an event id counts as handled once it is remembered`() {
         val store = InMemoryIdempotencyStore()
-        store.firstTime("x") shouldBe true
-        store.firstTime("x") shouldBe false
-        store.forget("x")
-        store.firstTime("x") shouldBe true
+        store.handled("x") shouldBe false
+        store.remember("x")
+        store.remember("x")
+        store.handled("x") shouldBe true
     }
 }

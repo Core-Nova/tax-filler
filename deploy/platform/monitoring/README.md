@@ -146,6 +146,7 @@ binds the service's registry; nothing to configure). Tags are names fixed in cod
 | `taxfiller_outbox_unpublished`, `taxfiller_outbox_oldest_unpublished_seconds` (every 15 s)               | `outbox`             | `TaxfillerOutboxStuck` (oldest row over 5 min)            |
 | `taxfiller_outbox_published_total`, `taxfiller_outbox_publish_failures_total`                            | `outbox`, `kind`     | `TaxfillerOutboxRelayFailing`                             |
 | `taxfiller_messaging_consumer_pending`, `taxfiller_messaging_consumer_ack_pending` (every 30 s)          | `stream`, `consumer` | `TaxfillerConsumerLagHigh`, `TaxfillerConsumerLagGrowing` |
+| `taxfiller_messaging_consumer_parked_total`, `taxfiller_messaging_consumer_given_up_total`               | `stream`, `consumer` | `TaxfillerEventParked`, `TaxfillerEventGivenUp`           |
 | `taxfiller_messaging_nats_disconnected`, `..._nats_disconnects_total`, `..._nats_connect_failures_total` | `client`             | `TaxfillerNatsClientDisconnected`                         |
 
 `kind` is `publish` (one row) or `pass` (the relay could not read its table). The alerts **wait for** images built with this
