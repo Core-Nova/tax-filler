@@ -57,8 +57,8 @@ class CryptoConfig {
     ): KeyProvider = KeyProviders.create(props.keys, props.activeKey, issuer)
 
     /**
-     * The cipher every sealed column goes through. The data keys are looked up lazily: the Flyway migration V24 uses this
-     * cipher, and the key service's JDBC beans wait for Flyway, so a direct dependency would be a cycle.
+     * The cipher every sealed column goes through. The data keys are looked up on first use, because the key
+     * service's JDBC beans wait for Flyway. The Flyway migration V24 therefore must not use this cipher (see there).
      */
     @Bean
     fun fieldCipher(

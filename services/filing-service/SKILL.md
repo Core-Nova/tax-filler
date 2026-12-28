@@ -731,7 +731,9 @@ link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on 
   row without a document is read from its columns until the next save. V24 is a Kotlin migration
   (`migration/DetailsDocumentMigration`, a `JavaMigration` bean Spring Boot hands to Flyway, because it needs the field
   keys): it seals a document from the columns for every row without one, in Flyway's transaction (a row it cannot open
-  stops the start). It loads the rows of the table at once (fine for the sizes of the pilot; batch it before a large
+  stops the start). It uses the service-wide field keys only: the taxpayers' data keys come with V26 and their beans wait
+  for Flyway. V25 then updates the same rows, so the V23 trigger clears these documents again and the rows are read from
+  their columns until the next save. It loads the rows of the table at once (fine for the sizes of the pilot; batch it before a large
   table).
 - **Contract (next release, not applied).** `db/next-release/drop_bg_detail_columns.sql` drops the trigger and the
   columns `egn_*`, `iban_*`, `address_*`, `tax_residence`, `children_*`, `spouse_*`, `repaired_home_*`; it fails while a

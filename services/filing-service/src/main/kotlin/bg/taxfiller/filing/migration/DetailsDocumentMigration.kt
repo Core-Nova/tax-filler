@@ -1,9 +1,12 @@
 package bg.taxfiller.filing.migration
 
+import bg.taxfiller.filing.crypto.AesGcmFieldCipher
 import bg.taxfiller.filing.crypto.EncryptedValue
+import bg.taxfiller.filing.crypto.KeyProvider
 import bg.taxfiller.filing.entity.TaxpayerDetailsRow
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.DetailsDocument
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.flywaydb.core.api.MigrationVersion
 import org.flywaydb.core.api.migration.Context
 import org.flywaydb.core.api.migration.JavaMigration
@@ -19,11 +22,18 @@ import java.util.UUID
  * keys, so it is a Spring bean (Spring Boot hands `JavaMigration` beans to Flyway) using [TaxpayerDetailsMapper]. Runs
  * in Flyway's transaction: a row whose columns cannot be opened (a key this deployment lacks) fails the migration and
  * the service does not start, rather than leaving the row half migrated. Logs counts only.
+ *
+ * It seals and opens with the service-wide field keys, never with a taxpayer's data key (AC09): those keys arrived with V26,
+ * so no row is sealed with one here, and the beans that read them wait for Flyway, which is running this. The re-seal job
+ * moves the documents to the data keys later.
  */
 @Component
 class DetailsDocumentMigration(
-    private val mapper: TaxpayerDetailsMapper,
+    keys: KeyProvider,
+    json: ObjectMapper,
 ) : JavaMigration {
+    private val mapper = TaxpayerDetailsMapper(AesGcmFieldCipher(keys), json)
+
     override fun getVersion(): MigrationVersion = MigrationVersion.fromVersion(VERSION)
 
     override fun getDescription(): String = "seal details document"
