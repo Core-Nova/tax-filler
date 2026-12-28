@@ -40,7 +40,8 @@ unassigns) or a move's action key, each id in its own transaction with its own r
   A `jobId` is a job of the same client (`not_job_client`), and every request change recounts the job's
   `documents` {received, expected} (non-cancelled requests; a filed job keeps its count). The reminder goes to the
   client group's portal contacts with the `upload` right (account ids from `portal_access`), event key
-  `work.request.reminder`, refs `requestId` and `clientId`.
+  `work.request.reminder`, refs `requestId` and `clientId`. A scheduled one looks at `lastReminderOn` again on the locked
+  request, so two replicas sweeping at once remind once.
 - **Client approvals and the job.** The job's `request-approval` opens an approval (job's client, entity and title)
   unless one is `sent` already; an approval made by hand needs its job in review or client_approval
   (`not_in_review`), none waiting (409 `duplicate`), and moves a job in review to client_approval. The reviewer goes

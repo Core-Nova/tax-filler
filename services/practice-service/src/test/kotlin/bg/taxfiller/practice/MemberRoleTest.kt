@@ -95,6 +95,17 @@ class MemberRoleTest : JourneyTestBase() {
     }
 
     @Test
+    fun `an older role change that comes late does not give the earlier roles back`() {
+        val firm = newFirm()
+        val member = accountant(firm)
+        roleChanged(firm, member.sub, listOf("read-only"), FIXED_INSTANT.plusSeconds(60))
+        roleChanged(firm, member.sub, listOf("partner"), FIXED_INSTANT.plusSeconds(30))
+        rolesOf(firm, member.sub) shouldBe "{read-only}"
+        roleChanged(firm, member.sub, listOf("partner"), FIXED_INSTANT.plusSeconds(90))
+        rolesOf(firm, member.sub) shouldBe "{partner}"
+    }
+
+    @Test
     fun `the page's lead owner and members to tell may be any member seen active, by the join event or by their token`() {
         val firm = newFirm()
         val partner = partner(firm)

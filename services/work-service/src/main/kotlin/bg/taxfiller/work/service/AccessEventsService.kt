@@ -10,7 +10,7 @@ import bg.taxfiller.work.repository.BookingStore
 /**
  * Keeps this service's copy of who may see what from practice-service's events: `client_access` (restricted clients
  * and their assigned members) and `portal_access` (portal contacts' rights). Each write replaces what the projection
- * held for the client or access, so a redelivery is harmless. The client's team (lead, backup and assigned members) is kept
+ * held for the client or access, unless a newer event did, so a redelivery is harmless. The client's team (lead, backup and assigned members) is kept
  * too for the booking link (AF17, `client_team`).
  */
 class AccessEventsService(
@@ -20,8 +20,9 @@ class AccessEventsService(
 ) {
     fun clientAccessChanged(event: ClientAccessChanged) =
         transactions.inFirm(event.firmId) {
-            projection.clientAccessChanged(event.firmId, event.clientId, event.restricted, event.memberIds.toSet())
-            teams?.saveTeam(event.firmId, event.clientId, ClientTeam(event.leadId, event.backupId, event.memberIds.toSet()))
+            val current =
+                projection.clientAccessChanged(event.firmId, event.clientId, event.restricted, event.memberIds.toSet(), event.occurredAt)
+            if (current) teams?.saveTeam(event.firmId, event.clientId, ClientTeam(event.leadId, event.backupId, event.memberIds.toSet()))
         }
 
     fun portalAccessChanged(event: PortalAccessChanged) =
@@ -35,6 +36,6 @@ class AccessEventsService(
                     event.entityIds.toSet(),
                     event.active,
                 )
-            projection.portalAccessChanged(event.firmId, grant)
+            projection.portalAccessChanged(event.firmId, grant, event.occurredAt)
         }
 }

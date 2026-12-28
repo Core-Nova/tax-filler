@@ -48,7 +48,7 @@ class PortalAccessAnnouncer(
                 entityIds = data.path(ENTITY_IDS).map { UUID.fromString(it.asText()) }.toSet(),
                 active = status == PortalAccessKind.ACTIVE,
             )
-        projection.portalAccessChanged(access.firmId, grant)
+        projection.portalAccessChanged(access.firmId, grant, at = null)
         val origin = data.path(PortalAccessKind.ORIGIN).asText(PracticeEventRecorder.ORIGIN_INVITATION)
         events.portalAccessChanged(access.firmId, actorId, uuidIn(data, PortalAccessKind.CONTACT_ID)!!, grant, status, origin)
     }

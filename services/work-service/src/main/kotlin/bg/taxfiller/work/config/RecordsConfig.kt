@@ -6,6 +6,7 @@ import bg.taxfiller.records.ActivityLog
 import bg.taxfiller.records.FirmScope
 import bg.taxfiller.records.FirmScopedFacts
 import bg.taxfiller.records.IdempotencyStore
+import bg.taxfiller.records.ProjectionClock
 import bg.taxfiller.security.FirmClaims
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.CataloguePolicyDecider
@@ -79,6 +80,10 @@ class RecordsConfig {
     /** Client access, member status and (this service owns it) the portal contacts' access. */
     @Bean
     fun accessProjection(jdbc: JdbcClient): AccessProjection = AccessProjection(jdbc, portal = true)
+
+    /** The newest event applied per projected record, so an event retried late changes nothing. */
+    @Bean
+    fun projectionClock(jdbc: JdbcClient): ProjectionClock = ProjectionClock(jdbc)
 
     /** The guard's firm facts: the projection, read with the decision's firm bound (row-level security). */
     @Bean

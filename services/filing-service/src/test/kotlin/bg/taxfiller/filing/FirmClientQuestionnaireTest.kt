@@ -258,6 +258,9 @@ class FirmClientQuestionnaireTest : FirmClientTestBase() {
         contacts.isActiveContact(UUID.fromString(other), firm, client) shouldBe true
         erasure.erase(UUID.fromString(other))
         contacts.isActiveContact(UUID.fromString(other), firm, client) shouldBe false
+        // an access event read after the erasure must not bring the erased person's id back
+        contactOf(other, at = EVENT_TIME.plusSeconds(60))
+        contacts.isActiveContact(UUID.fromString(other), firm, client) shouldBe false
     }
 
     @Test

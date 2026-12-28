@@ -72,8 +72,8 @@ class JdbcSlotRepository(
             case,
             "?",
             "null",
-            "on conflict (case_id) do update set prepared_at = coalesce(slot_use.prepared_at, excluded.prepared_at) " +
-                "where slot_use.freed_at is null",
+            // read after `freed`: a prepared case keeps its slot whatever order the events come in
+            "on conflict (case_id) do update set prepared_at = coalesce(slot_use.prepared_at, excluded.prepared_at), freed_at = null",
         )
     }
 

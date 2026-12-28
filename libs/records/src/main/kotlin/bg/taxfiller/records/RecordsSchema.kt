@@ -46,10 +46,18 @@ object RecordsSchema {
             active     boolean not null,
             primary key (firm_id, member_sub)
         );
+
+        create table projection_time (
+            firm_id uuid not null,
+            kind    text not null,
+            key     text not null,
+            at      timestamptz not null,
+            primary key (firm_id, kind, key)
+        );
         """.trimIndent()
 
     /** The tables above that hold a `firm_id`, for [rowLevelSecurity]. */
-    val FIRM_TABLES = listOf("record_activity", "idempotency_key", "client_access", "member_status")
+    val FIRM_TABLES = listOf("record_activity", "idempotency_key", "client_access", "member_status", "projection_time")
 
     /**
      * The portal contacts' access (`practice.portal.access_changed.v1`), for a service that serves portal contacts and

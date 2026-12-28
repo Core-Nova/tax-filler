@@ -1,5 +1,6 @@
 package bg.taxfiller.work.config
 
+import bg.taxfiller.records.ProjectionClock
 import bg.taxfiller.security.Scopes
 import bg.taxfiller.security.service.ClientCredentialsTokens
 import bg.taxfiller.security.service.HttpTokenEndpoint
@@ -20,6 +21,7 @@ import bg.taxfiller.work.repository.JdbcReturnSyncStore
 import bg.taxfiller.work.repository.PortalDirectory
 import bg.taxfiller.work.repository.ReturnSyncStore
 import bg.taxfiller.work.service.ApprovalAnswerService
+import bg.taxfiller.work.service.CaseLockTimes
 import bg.taxfiller.work.service.JobServerFields
 import bg.taxfiller.work.service.PersonalReturnPlanner
 import bg.taxfiller.work.service.PortalReturnFiledNotice
@@ -131,6 +133,9 @@ class ReturnJourneyConfig {
     }
 
     @Bean
+    fun caseLockTimes(clock: ProjectionClock): CaseLockTimes = CaseLockTimes(clock)
+
+    @Bean
     fun jobServerFields(core: RecordCore): JobServerFields = JobServerFields(core)
 
     @Bean
@@ -143,16 +148,19 @@ class ReturnJourneyConfig {
         consumed: ConsumedEvents,
         flags: FeatureFlags,
         props: WorkProperties,
-    ): ReturnCaseEvents = ReturnCaseEvents(core, ReturnCasePorts(cases, sync, jobs, consumed, flags, props.returns.serviceKey))
+        lockTimes: CaseLockTimes,
+    ): ReturnCaseEvents = ReturnCaseEvents(core, ReturnCasePorts(cases, sync, jobs, consumed, flags, props.returns.serviceKey, lockTimes))
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun returnApprovals(
         core: RecordCore,
         transitions: RecordTransitionService,
         answers: ApprovalAnswerService,
         consumed: ConsumedEvents,
         flags: FeatureFlags,
-    ): ReturnApprovals = ReturnApprovals(core, ReturnApprovalPorts(transitions, answers, consumed, flags))
+        lockTimes: CaseLockTimes,
+    ): ReturnApprovals = ReturnApprovals(core, ReturnApprovalPorts(transitions, answers, consumed, flags, lockTimes))
 
     @Bean
     fun returnHolds(

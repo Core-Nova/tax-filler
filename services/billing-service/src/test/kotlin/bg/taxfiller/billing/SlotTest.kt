@@ -194,6 +194,14 @@ class SlotTest : BillingTestBase() {
         cases.onCreated(event(ws, client, kept))
         cases.onDeleted(event(ws, client, kept))
         counts(ws).first shouldBe 1
+        // the preparation event failed and is read only after the deletion that followed it
+        val other = someone()
+        val late = someone()
+        cases.onCreated(event(ws, other, late))
+        cases.onDeleted(event(ws, other, late))
+        counts(ws).first shouldBe 1
+        cases.onPrepared(event(ws, other, late))
+        counts(ws).first shouldBe 2
     }
 
     @Test

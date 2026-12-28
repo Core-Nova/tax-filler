@@ -19,6 +19,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.isNull
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -153,7 +154,7 @@ class AssignmentRulesTest {
             savedChange("""{"clientId":"${client.id}","restricted":true,"leadId":"zed","backupId":"amy","teamIds":["zed","bob",""]}"""),
         )
         val members: ArgumentCaptor<Set<String>> = ArgumentCaptor.forClass(Set::class.java) as ArgumentCaptor<Set<String>>
-        verify(projection).clientAccessChanged(anyK(), anyK(), org.mockito.ArgumentMatchers.anyBoolean(), members.captureK())
+        verify(projection).clientAccessChanged(anyK(), anyK(), org.mockito.ArgumentMatchers.anyBoolean(), members.captureK(), isNull())
         members.value.toList() shouldBe listOf("amy", "bob", "zed")
     }
 
@@ -177,7 +178,7 @@ class AssignmentRulesTest {
     fun `a deleted assignment leaves the client unrestricted with nobody assigned`() {
         val before = aRecord("active", """{"clientId":"${client.id}","restricted":true,"leadId":"zed"}""", clientId = client.id)
         rules.saved(RecordChange(caller, before, null))
-        verify(projection).clientAccessChanged(before.firmId, before.clientId, false, emptySet())
+        verify(projection).clientAccessChanged(before.firmId, before.clientId, false, emptySet(), null)
     }
 
     @Test

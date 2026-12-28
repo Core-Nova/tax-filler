@@ -1,6 +1,7 @@
 package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.CaseEvents
+import bg.taxfiller.records.ProjectionClock
 import bg.taxfiller.work.dto.FilingCaseEvent
 import bg.taxfiller.work.model.CaseStatuses
 import bg.taxfiller.work.model.FeatureFlags
@@ -9,6 +10,7 @@ import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.repository.ClientCase
 import bg.taxfiller.work.repository.ClientCaseStore
 import bg.taxfiller.work.repository.ConsumedEvents
+import java.time.Instant
 import java.util.UUID
 
 /** What the case events use besides the record core. */
@@ -20,7 +22,41 @@ data class ReturnCasePorts(
     val flags: FeatureFlags,
     /** The catalogue service of a personal return job (`taxfiller.work.returns.service-key`). */
     val serviceKey: String,
+    val lockTimes: CaseLockTimes,
 )
+
+/**
+ * When a case last went to the client or further ([CaseStatuses.LOCKED]) and when it last came back, by its
+ * `case.status_changed` events. The three case consumers are read independently and a failed event is retried for hours,
+ * so what an event may still do depends on whether the case came back after it, not on what was read last.
+ */
+class CaseLockTimes(
+    private val clock: ProjectionClock,
+) {
+    /** Keeps the event's time, also for a case not linked yet; true when no newer status is known. */
+    fun changed(
+        firmId: UUID,
+        caseId: UUID,
+        locked: Boolean,
+        at: Instant,
+    ): Boolean {
+        val key = caseId.toString()
+        clock.advance(firmId, if (locked) LOCKED else REOPENED, key, at)
+        return !clock.passed(firmId, LOCKED, key, at) && !clock.passed(firmId, REOPENED, key, at)
+    }
+
+    /** The case went back to work after [at]: an approval step from before no longer counts. */
+    fun reopenedSince(
+        firmId: UUID,
+        caseId: UUID,
+        at: Instant,
+    ): Boolean = clock.passed(firmId, REOPENED, caseId.toString(), at)
+
+    private companion object {
+        const val LOCKED = "case_locked"
+        const val REOPENED = "case_reopened"
+    }
+}
 
 /**
  * filing-service's case events for a firm's client's return (AF58, AF59). `case.created` with `firmId` and
@@ -67,8 +103,10 @@ class ReturnCaseEvents(
         val to = event.to ?: return
         if (!work(firmId)) return
         transactions.inFirm(firmId) {
-            val case = ports.cases.find(firmId, event.caseId) ?: return@inFirm
             val locked = to in CaseStatuses.LOCKED
+            val newest = event.occurredAt?.let { ports.lockTimes.changed(firmId, event.caseId, locked, it) } ?: true
+            if (!newest) return@inFirm
+            val case = ports.cases.find(firmId, event.caseId) ?: return@inFirm
             if (locked == case.locked) return@inFirm
             ports.cases.lock(firmId, event.caseId, locked)
             if (!locked) ports.sync.schedule(firmId, event.caseId)

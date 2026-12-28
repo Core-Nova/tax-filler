@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -32,6 +33,7 @@ class ProposalIntake(
     fun handle(
         subject: String,
         data: ByteArray,
+        readAt: Instant? = null,
     ) {
         val body =
             try {
@@ -51,13 +53,13 @@ class ProposalIntake(
                 val docType = body["docType"]?.takeIf { it.isTextual }?.asText() ?: return drop("no_doc_type", documentId)
                 val fields = body["fields"]?.takeIf { it.isArray } ?: return drop("no_fields", documentId)
                 proposals.savePending(
-                    ScannedDocument(documentId, caseId, docType, fields, body["templateSetVersion"]?.asText()),
+                    ScannedDocument(documentId, caseId, docType, fields, body["templateSetVersion"]?.asText(), readAt),
                     warningsFor(fields, case.taxYear),
                 )
                 reminders.waiting(caseId, case.taxpayerId, documentId)
                 arrivals.added(caseId, documentId, docType)
             }
-            SUBJECT_FAILED -> proposals.saveFailed(documentId, caseId, body["reason"]?.asText()?.take(64) ?: "failed")
+            SUBJECT_FAILED -> proposals.saveFailed(documentId, caseId, body["reason"]?.asText()?.take(64) ?: "failed", readAt)
             else -> drop("unknown_subject", documentId)
         }
     }

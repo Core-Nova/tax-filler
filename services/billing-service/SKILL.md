@@ -84,7 +84,8 @@ collection with its idempotency key, the provider's reference, the collection da
   `debit_scheduled` and `notify.requested` `billing.invoice.debit_notice` (the pre-notification; no amount in the
   notice, the portal shows it); on the day it collects `min(open, notified amount)` with the attempt id as idempotency
   key, or cancels the attempt when the mandate is gone (`method_removed`) or nothing is open. An unreachable provider
-  leaves it scheduled for the next run. A failed collection is not retried by itself; a cancelled one may be scheduled
+  leaves it scheduled for the next run. Two replicas may sweep at once: an attempt moves only from the status its mover
+  expects (`AttemptStore.move(…, from)`), so one of them takes it and the provider is asked once. A failed collection is not retried by itself; a cancelled one may be scheduled
   again.
 - **Settings.** `debitNoticeDays` (1–30, default 14 `[verify]` against the SEPA rulebook and the firm's mandate text).
 - The fake provider (`fake_setup_<id>`, `fake_charge_<attempt>` references, pages under
@@ -210,7 +211,7 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   (`used` = distinct taxpayers), so a second case, a correction or another country takes none and deleting one of two
   cases keeps the slot. `case.created` takes it, `case.prepared` keeps it for good, `case.deleted` before preparation
   frees it. The three handlers write the same row (insert or conflict), so redeliveries and any arrival order give the
-  same count. Cases without `workspaceId` and `taxpayerId` (personal ones) are skipped.
+  same count; a preparation read after the deletion takes the freed slot back. Cases without `workspaceId` and `taxpayerId` (personal ones) are skipped.
 - **Events**: durables `billing-filing-case-created|prepared|deleted` on stream FILING. `workspaceId` and `taxpayerId`
   are new optional fields of the case events and `case.deleted` is a new event (contracts/asyncapi/events.yaml): filing
   does not publish them yet (nothing writes `tax_case.workspace_id` before AC06), so today nothing arrives.

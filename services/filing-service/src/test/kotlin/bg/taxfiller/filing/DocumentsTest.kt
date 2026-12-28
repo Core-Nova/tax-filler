@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -199,6 +200,22 @@ class DocumentsTest : DocumentsTestBase() {
         intake.handle("document.extracted", extractedEvent(case, doc))
         proposalStatus(doc) shouldBe "pending"
         itemCount(case.id) shouldBe 0
+    }
+
+    @Test
+    fun `a scan result that comes late does not replace the result of a newer scan`() {
+        val case = newCase(user())
+        val doc = UUID.randomUUID()
+        val read = Instant.parse("2026-11-20T10:00:00Z")
+        val ids = mapOf("documentId" to doc, "ownerId" to case.taxpayerId, "caseId" to case.id, "taxYear" to case.taxYear)
+        val failed = json.writeValueAsBytes(ids + ("reason" to "unreadable"))
+        intake.handle("document.extracted", extractedEvent(case, doc), read)
+        intake.handle("document.failed", failed, read.minusSeconds(60))
+        proposalStatus(doc) shouldBe "pending"
+        intake.handle("document.failed", failed, read.plusSeconds(60))
+        proposalStatus(doc) shouldBe "failed"
+        intake.handle("document.extracted", extractedEvent(case, doc), read)
+        proposalStatus(doc) shouldBe "failed"
     }
 
     @Test
@@ -559,13 +576,13 @@ class DocumentsTest : DocumentsTestBase() {
     }
 
     @Test
-    fun `the idempotency store accepts an id once and forgets it on request`() {
+    fun `the idempotency store knows an id once it is remembered, also when it is remembered twice`() {
         val store = JdbcIdempotencyStore(dataSource)
         val id = "test:" + UUID.randomUUID()
-        store.firstTime(id) shouldBe true
-        store.firstTime(id) shouldBe false
-        store.forget(id)
-        store.firstTime(id) shouldBe true
+        store.handled(id) shouldBe false
+        store.remember(id)
+        store.remember(id)
+        store.handled(id) shouldBe true
     }
 }
 

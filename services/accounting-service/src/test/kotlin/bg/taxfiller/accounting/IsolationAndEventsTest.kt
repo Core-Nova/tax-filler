@@ -105,6 +105,19 @@ class IsolationAndEventsTest : AccountingTestBase() {
     }
 
     @Test
+    fun `a client status that comes late does not replace a newer one, also when the newer one was a repeat`() {
+        val firm = newFirm()
+        val client = someone()
+        val status = { inFirm(firm) { jdbc.sql("select status from client_status").query(String::class.java).single() } }
+        clientStatus(firm, client, "former", "2026-01-10T10:00:00Z")
+        clientStatus(firm, client, "former", "2026-01-10T12:00:00Z")
+        clientStatus(firm, client, "client", "2026-01-10T11:00:00Z")
+        status() shouldBe "former"
+        clientStatus(firm, client, "client", "2026-01-10T13:00:00Z")
+        status() shouldBe "client"
+    }
+
+    @Test
     fun `an erasure shows first, waits for the retention and then leaves nothing of the entity`() {
         val firm = newFirm()
         val partner = partner(firm)

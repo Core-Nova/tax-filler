@@ -1,6 +1,7 @@
 package bg.taxfiller.accounting.repository
 
 import bg.taxfiller.accounting.entity.ClientStatusRow
+import bg.taxfiller.records.ProjectionClock
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.sql.Timestamp
 import java.time.Instant
@@ -28,6 +29,8 @@ interface ClientStatusStore {
 class JdbcClientStatusRepository(
     private val jdbc: JdbcClient,
 ) : ClientStatusStore {
+    private val clock = ProjectionClock(jdbc)
+
     override fun find(
         firmId: UUID,
         clientId: UUID,
@@ -40,6 +43,15 @@ class JdbcClientStatusRepository(
             .orElse(null)
 
     override fun record(
+        firmId: UUID,
+        clientId: UUID,
+        status: String,
+        at: Instant,
+    ): Boolean =
+        // the clock moves with every event, also one that repeats the status: `since` alone would let an older one win
+        clock.advance(firmId, "client_status", clientId.toString(), at) && write(firmId, clientId, status, at)
+
+    private fun write(
         firmId: UUID,
         clientId: UUID,
         status: String,

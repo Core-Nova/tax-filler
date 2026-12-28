@@ -2,6 +2,7 @@ package bg.taxfiller.work.config
 
 import bg.taxfiller.common.CurrencyCalendar
 import bg.taxfiller.records.AbsenceProjection
+import bg.taxfiller.records.ProjectionClock
 import bg.taxfiller.security.authz.ResourceOwnerLoader
 import bg.taxfiller.web.authz.PermissionGuard
 import bg.taxfiller.work.controller.RecordEndpoints
@@ -126,7 +127,8 @@ class WorkConfig {
         holds: BillingHolds,
         consumed: ConsumedEvents,
         flags: FeatureFlags,
-    ): JobHolds = JobHolds(core, HoldPorts(holds, consumed, flags))
+        projections: ProjectionClock,
+    ): JobHolds = JobHolds(core, HoldPorts(holds, consumed, flags, projections))
 
     @Bean
     fun jobDocuments(

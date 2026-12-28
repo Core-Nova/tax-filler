@@ -22,19 +22,20 @@ class HealthConsentRepository(
 
     /**
      * Keeps [consent] unless a newer decision is already stored (events may arrive out of order); a redelivery of the
-     * stored one writes it again. True when [consent] is now the stored decision.
+     * stored one writes it again; nothing is kept for an erased person. True when [consent] is now the stored decision.
      */
     fun record(consent: HealthConsent): Boolean =
         jdbc
             .sql(
                 """
-                insert into health_consent (taxpayer_id, decision, version, decided_at) values (?, ?, ?, ?)
+                insert into health_consent (taxpayer_id, decision, version, decided_at)
+                select ?, ?, ?, ?::timestamptz where not exists (select 1 from erased_user where user_id = ?)
                 on conflict (taxpayer_id) do update
                    set decision = excluded.decision, version = excluded.version, decided_at = excluded.decided_at,
                        recorded_at = now()
                  where health_consent.decided_at <= excluded.decided_at
                 """.trimIndent(),
-            ).params(consent.taxpayerId, consent.decision, consent.version, Timestamp.from(consent.decidedAt))
+            ).params(consent.taxpayerId, consent.decision, consent.version, Timestamp.from(consent.decidedAt), consent.taxpayerId)
             .update() == 1
 
     private fun map(rs: ResultSet) =

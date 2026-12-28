@@ -6,6 +6,7 @@ import bg.taxfiller.security.authz.Subject
 import bg.taxfiller.web.authz.FirmContext
 import bg.taxfiller.web.authz.FirmFacts
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Instant
 import java.util.UUID
 
 /** One portal access as practice-service announces it (`practice.portal.access_changed.v1`). */
@@ -41,18 +42,26 @@ object PortalRights {
  * answers the decision function's firm facts, so a deactivated member or an unassigned person is refused at once,
  * without waiting for their token to run out. With [portal] (the service has [RecordsSchema.PORTAL_TABLES]) it also
  * answers a portal contact's rights on the record's client, from `practice.portal.access_changed.v1`.
+ *
+ * Every write takes the time of the event it comes from and changes nothing (false) when a newer event about the same
+ * member, client or access was applied ([ProjectionClock]). The service that owns the record passes null: its own
+ * transactions are the order.
  */
 class AccessProjection(
     private val jdbc: JdbcClient,
     private val portal: Boolean = false,
 ) : FirmFacts {
+    private val clock = ProjectionClock(jdbc)
+
     /** practice-service changed who may see [clientId]: [members] are the subs assigned when it is [restricted]. */
     fun clientAccessChanged(
         firmId: UUID,
         clientId: UUID,
         restricted: Boolean,
         members: Set<String>,
-    ) {
+        at: Instant?,
+    ): Boolean {
+        if (isLate(firmId, CLIENT_ACCESS, clientId.toString(), at)) return false
         jdbc
             .sql(
                 """
@@ -61,6 +70,7 @@ class AccessProjection(
                 """.trimIndent(),
             ).params(firmId, clientId, restricted, members.sorted().toTypedArray())
             .update()
+        return true
     }
 
     /** identity: [memberSub] joined ([active] true) or was deactivated (false) in [firmId]. */
@@ -68,7 +78,9 @@ class AccessProjection(
         firmId: UUID,
         memberSub: String,
         active: Boolean,
-    ) {
+        at: Instant?,
+    ): Boolean {
+        if (isLate(firmId, MEMBER_STATUS, memberSub, at)) return false
         jdbc
             .sql(
                 """
@@ -77,6 +89,7 @@ class AccessProjection(
                 """.trimIndent(),
             ).params(firmId, memberSub, active)
             .update()
+        return true
     }
 
     /**
@@ -86,12 +99,14 @@ class AccessProjection(
     fun portalAccessChanged(
         firmId: UUID,
         grant: PortalGrant,
-    ) {
+        at: Instant?,
+    ): Boolean {
         check(portal) { "this projection keeps no portal access (AccessProjection(jdbc, portal = true))" }
+        if (isLate(firmId, PORTAL_ACCESS, grant.accessId.toString(), at)) return false
         val sub = grant.accountSub
         if (!grant.active || sub.isNullOrBlank()) {
             jdbc.sql("delete from portal_access where firm_id = ? and access_id = ?").params(firmId, grant.accessId).update()
-            return
+            return true
         }
         jdbc
             .sql(
@@ -111,7 +126,15 @@ class AccessProjection(
                     .sorted()
                     .toTypedArray(),
             ).update()
+        return true
     }
+
+    private fun isLate(
+        firmId: UUID,
+        kind: String,
+        key: String,
+        at: Instant?,
+    ): Boolean = at != null && !clock.advance(firmId, kind, key, at)
 
     /** The facts for one decision: is this caller deactivated here, who may see the record's client, a contact's rights. */
     override fun of(
@@ -205,5 +228,11 @@ class AccessProjection(
                 .list()
         if (grants.isEmpty()) return emptyMap()
         return mapOf(sub to mapOf(client to PortalRights.permissions(grants.flatten())))
+    }
+
+    private companion object {
+        const val CLIENT_ACCESS = "client_access"
+        const val MEMBER_STATUS = "member_status"
+        const val PORTAL_ACCESS = "portal_access"
     }
 }

@@ -455,8 +455,10 @@ class JdbcFactRepository(
             insert into today_item (firm_id, kind, ref_id, client_id, member_id, state, due, updated_at)
             values (:firm, :kind, :ref, cast(:client as uuid), cast(:member as text), :state, cast(:due as date), :at)
             on conflict (firm_id, kind, ref_id) do update set
-                client_id = coalesce(excluded.client_id, today_item.client_id),
-                member_id = coalesce(excluded.member_id, today_item.member_id),
+                client_id = case when today_item.updated_at <= excluded.updated_at
+                      then coalesce(excluded.client_id, today_item.client_id) else coalesce(today_item.client_id, excluded.client_id) end,
+                member_id = case when today_item.updated_at <= excluded.updated_at
+                      then coalesce(excluded.member_id, today_item.member_id) else coalesce(today_item.member_id, excluded.member_id) end,
                 state = case when today_item.updated_at <= excluded.updated_at then excluded.state else today_item.state end,
                 due = case when today_item.updated_at <= excluded.updated_at then coalesce(excluded.due, today_item.due)
                       else today_item.due end,

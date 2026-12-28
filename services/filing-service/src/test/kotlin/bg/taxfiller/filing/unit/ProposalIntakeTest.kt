@@ -95,9 +95,9 @@ class ProposalIntakeTest {
     fun `a failed scan is stored with its reason cut at 64 characters or a default`() {
         known()
         intake.handle(ProposalIntake.SUBJECT_FAILED, event(extra = """"reason":"${"r".repeat(100)}""""))
-        verify(proposals).saveFailed(docId, case.id, "r".repeat(64))
+        verify(proposals).saveFailed(docId, case.id, "r".repeat(64), null)
         intake.handle(ProposalIntake.SUBJECT_FAILED, event(extra = """"x":1"""))
-        verify(proposals).saveFailed(docId, case.id, "failed")
+        verify(proposals).saveFailed(docId, case.id, "failed", null)
     }
 
     private fun dropped(
@@ -106,7 +106,7 @@ class ProposalIntakeTest {
     ) {
         intake.handle(subject, data)
         verify(proposals, never()).savePending(anyK(), anyK())
-        verify(proposals, never()).saveFailed(anyK(), anyK(), anyK())
+        verify(proposals, never()).saveFailed(anyK(), anyK(), anyK(), anyK())
         verifyNoInteractions(reminders)
         arrivals.added shouldBe emptyList()
     }

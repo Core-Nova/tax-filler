@@ -8,21 +8,24 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.Instant
 import java.util.UUID
 
 /** billing-service's "pause on overdue" (AX10): an overdue invoice holds its client group's new jobs until paid or credited. */
 class BillingHoldTest : WorkTestBase() {
     @Autowired lateinit var billing: BillingEventsListener
 
+    @Suppress("LongParameterList") // the parts of the event a test varies, all but three with a default
     private fun event(
         firm: String,
         client: String,
         invoice: UUID,
         pauseWork: Boolean? = null,
         days: Int? = null,
+        at: Instant = TEST_NOW,
     ) = FirmInvoiceEvent(
         UUID.randomUUID(),
-        TEST_NOW,
+        at,
         UUID.fromString(firm),
         null,
         invoice,
@@ -68,6 +71,19 @@ class BillingHoldTest : WorkTestBase() {
         line["actorId"].asText() shouldBe "system"
         line["changes"].map { it.asText() } shouldContainExactly listOf("billingHold")
         newJob(partner, client).body!!["data"].has("billingHold") shouldBe false
+    }
+
+    @Test
+    fun `an overdue event that comes after the payment it is older than holds nothing`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val invoice = UUID.randomUUID()
+        paid(event(firm, client, invoice, at = TEST_NOW.plusSeconds(60)))
+        overdue(event(firm, client, invoice, pauseWork = true, days = 3))
+        newJob(partner, client).body!!["data"].has("billingHold") shouldBe false
+        overdue(event(firm, client, UUID.randomUUID(), pauseWork = true, days = 3))
+        newJob(partner, client).body!!["data"]["billingHold"].asBoolean() shouldBe true
     }
 
     @Test

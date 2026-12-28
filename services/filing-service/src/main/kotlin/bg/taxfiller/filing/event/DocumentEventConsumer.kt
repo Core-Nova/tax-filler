@@ -64,7 +64,7 @@ class DocumentEventConsumer(
                                 ConsumerSettings(STREAM, "${props.consumerPrefix}-" + subject.replace('.', '-'), subject),
                                 store,
                                 idOf = ::idOf,
-                            ) { intake.handle(it.subject, it.data) }.start()
+                            ) { intake.handle(it.subject, it.data, it.storedAt) }.start()
                     }
                 }
                 log.info("document event consumers started")

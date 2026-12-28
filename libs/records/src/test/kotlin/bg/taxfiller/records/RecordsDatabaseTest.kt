@@ -90,12 +90,12 @@ class RecordsDatabaseTest {
             absences.coverFor(firmA, "anna", client, now) shouldBe null
             absences.membershipKnown(firmA, boris, "boris")
             absences.coverFor(firmA, "anna", client, now) shouldBe "boris"
-            access.clientAccessChanged(firmA, client, restricted = true, members = setOf("anna"))
+            access.clientAccessChanged(firmA, client, restricted = true, members = setOf("anna"), at = null)
             absences.coverFor(firmA, "anna", client, now) shouldBe null
             absences.coverFor(firmA, "anna", null, now) shouldBe "boris"
-            access.memberStatusChanged(firmA, "boris", active = false)
+            access.memberStatusChanged(firmA, "boris", active = false, at = null)
             absences.coverFor(firmA, "anna", null, now) shouldBe null
-            access.memberStatusChanged(firmA, "boris", active = true)
+            access.memberStatusChanged(firmA, "boris", active = true, at = null)
         }
         inFirm(firmB) { absences.coverFor(firmA, "anna", null, now) } shouldBe null
         inFirm(firmA) {
@@ -157,9 +157,9 @@ class RecordsDatabaseTest {
         val client = UUID.randomUUID()
         val job = Resource("job", "j-1", owner = null, firm = firmA.toString(), client = client.toString())
         inFirm(firmA) {
-            projection.memberStatusChanged(firmA, "m-gone", active = false)
-            projection.memberStatusChanged(firmA, "m-1", active = true)
-            projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-1"))
+            projection.memberStatusChanged(firmA, "m-gone", active = false, at = null)
+            projection.memberStatusChanged(firmA, "m-1", active = true, at = null)
+            projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-1"), at = null)
         }
         inFirm(firmA) { projection.of(Subject.Person("m-gone"), job) } shouldBe
             FirmContext(inactiveMembers = setOf("m-gone"), restrictedClients = mapOf(client.toString() to setOf("m-1")))
@@ -172,7 +172,7 @@ class RecordsDatabaseTest {
         val projection = AccessProjection(jdbc)
         val client = UUID.randomUUID()
         val job = Resource("job", "j-2", owner = null, firm = firmA.toString(), client = client.toString())
-        inFirm(firmA) { projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-7")) }
+        inFirm(firmA) { projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-7"), at = null) }
         projection.of(Subject.Person("m-8"), job) shouldBe FirmContext()
         val scoped = FirmScopedFacts(projection, FirmScope(jdbc), tx)
         scoped.of(Subject.Person("m-8"), job).restrictedClients shouldBe mapOf(client.toString() to setOf("m-7"))
@@ -188,7 +188,7 @@ class RecordsDatabaseTest {
         val contact = Subject.Person("c-1", ws = firmA.toString(), wsRoles = setOf(PortalRights.CONTACT_ROLE))
         val job = Resource("job", "j-3", owner = null, firm = firmA.toString(), client = client.toString())
         val grant = PortalGrant(access, client, "c-1", setOf("sign", "upload"), emptySet(), active = true)
-        inFirm(firmA) { projection.portalAccessChanged(firmA, grant) }
+        inFirm(firmA) { projection.portalAccessChanged(firmA, grant, at = null) }
         inFirm(firmA) { projection.of(contact, job).portalAccess } shouldBe
             mapOf(
                 "c-1" to
@@ -201,8 +201,47 @@ class RecordsDatabaseTest {
         inFirm(firmA) { projection.of(contact, job.copy(client = UUID.randomUUID().toString())).portalAccess } shouldBe emptyMap()
         inFirm(firmB) { projection.of(contact, job.copy(firm = firmB.toString())).portalAccess } shouldBe emptyMap()
         inFirm(firmA) { AccessProjection(jdbc).of(contact, job).portalAccess } shouldBe emptyMap()
-        inFirm(firmA) { projection.portalAccessChanged(firmA, grant.copy(active = false)) }
+        inFirm(firmA) { projection.portalAccessChanged(firmA, grant.copy(active = false), at = null) }
         inFirm(firmA) { projection.of(contact, job).portalAccess } shouldBe emptyMap()
-        shouldThrow<IllegalStateException> { inFirm(firmA) { AccessProjection(jdbc).portalAccessChanged(firmA, grant) } }
+        shouldThrow<IllegalStateException> { inFirm(firmA) { AccessProjection(jdbc).portalAccessChanged(firmA, grant, at = null) } }
+    }
+
+    @Test
+    fun `an event that comes late changes nothing, not even after the access was removed`() {
+        val projection = AccessProjection(jdbc, portal = true)
+        val client = UUID.randomUUID()
+        val job = Resource("job", "j-4", owner = null, firm = firmA.toString(), client = client.toString())
+        val contact = Subject.Person("c-9", ws = firmA.toString(), wsRoles = setOf(PortalRights.CONTACT_ROLE))
+        val grant = PortalGrant(UUID.randomUUID(), client, "c-9", setOf("sign"), emptySet(), active = true)
+        val older = fixedAt.minusSeconds(300)
+        inFirm(firmA) {
+            projection.clientAccessChanged(firmA, client, restricted = true, members = setOf("m-1"), at = fixedAt) shouldBe true
+            projection.clientAccessChanged(firmA, client, restricted = false, members = emptySet(), at = older) shouldBe false
+            projection.memberStatusChanged(firmA, "m-left", active = false, at = fixedAt) shouldBe true
+            projection.memberStatusChanged(firmA, "m-left", active = true, at = older) shouldBe false
+            projection.portalAccessChanged(firmA, grant.copy(active = false), at = fixedAt) shouldBe true
+            projection.portalAccessChanged(firmA, grant, at = older) shouldBe false
+        }
+        val facts = inFirm(firmA) { projection.of(Subject.Person("m-left"), job) }
+        facts.inactiveMembers shouldBe setOf("m-left")
+        facts.restrictedClients shouldBe mapOf(client.toString() to setOf("m-1"))
+        inFirm(firmA) { projection.of(contact, job).portalAccess } shouldBe emptyMap()
+        inFirm(firmA) { projection.memberStatusChanged(firmA, "m-left", active = true, at = fixedAt.plusSeconds(1)) } shouldBe true
+        inFirm(firmA) { projection.of(Subject.Person("m-left"), job).inactiveMembers } shouldBe emptySet()
+    }
+
+    @Test
+    fun `the projection clock moves forward only, takes the same event again and is kept per firm`() {
+        val clock = ProjectionClock(jdbc)
+        inFirm(firmA) {
+            clock.passed(firmA, "thing", "k", fixedAt) shouldBe false
+            clock.advance(firmA, "thing", "k", fixedAt) shouldBe true
+            clock.advance(firmA, "thing", "k", fixedAt) shouldBe true
+            clock.advance(firmA, "thing", "k", fixedAt.minusMillis(1)) shouldBe false
+            clock.passed(firmA, "thing", "k", fixedAt.minusMillis(1)) shouldBe true
+            clock.passed(firmA, "thing", "k", fixedAt) shouldBe false
+            clock.advance(firmA, "other", "k", fixedAt.minusMillis(1)) shouldBe true
+        }
+        inFirm(firmB) { clock.passed(firmB, "thing", "k", fixedAt.minusMillis(1)) } shouldBe false
     }
 }

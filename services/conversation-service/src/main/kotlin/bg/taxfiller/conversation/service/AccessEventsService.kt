@@ -9,7 +9,7 @@ import bg.taxfiller.records.PortalGrant
 /**
  * Keeps this service's copy of who may see what from practice-service's events: `client_access` (restricted clients
  * and their assigned members) and `portal_access` (portal contacts' rights). Each write replaces what the projection
- * held for the client or access, so a redelivery is harmless. The client's lead (AF05) and backup (AF04) are kept too (`client_lead`).
+ * held for the client or access, unless a newer event did, so a redelivery is harmless. The client's lead (AF05) and backup (AF04) are kept too (`client_lead`).
  */
 class AccessEventsService(
     private val projection: AccessProjection,
@@ -18,8 +18,9 @@ class AccessEventsService(
 ) {
     fun clientAccessChanged(event: ClientAccessChanged) =
         transactions.inFirm(event.firmId) {
-            projection.clientAccessChanged(event.firmId, event.clientId, event.restricted, event.memberIds.toSet())
-            leads.leadChanged(event.firmId, event.clientId, event.leadId, event.backupId)
+            val current =
+                projection.clientAccessChanged(event.firmId, event.clientId, event.restricted, event.memberIds.toSet(), event.occurredAt)
+            if (current) leads.leadChanged(event.firmId, event.clientId, event.leadId, event.backupId)
         }
 
     fun portalAccessChanged(event: PortalAccessChanged) =
@@ -33,6 +34,6 @@ class AccessEventsService(
                     event.entityIds.toSet(),
                     event.active,
                 )
-            projection.portalAccessChanged(event.firmId, grant)
+            projection.portalAccessChanged(event.firmId, grant, event.occurredAt)
         }
 }

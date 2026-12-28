@@ -3,6 +3,7 @@ package bg.taxfiller.work.service
 import bg.taxfiller.messaging.FirmInvoiceEvent
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
+import bg.taxfiller.records.ProjectionClock
 import bg.taxfiller.records.RecordRef
 import bg.taxfiller.work.model.Actor
 import bg.taxfiller.work.model.FeatureFlags
@@ -16,6 +17,8 @@ data class HoldPorts(
     val holds: BillingHolds,
     val consumed: ConsumedEvents,
     val flags: FeatureFlags,
+    /** When each invoice was last settled: an `overdue` from before it holds nothing. */
+    val clock: ProjectionClock,
 )
 
 /**
@@ -38,7 +41,10 @@ class JobHolds(
         subject: String,
     ) {
         if (event.pauseWork != true) return
-        handleOnce(event, subject) { ports.holds.hold(event.firmId, event.clientId, event.invoiceId, clock.instant()) }
+        handleOnce(event, subject) {
+            val settledSince = ports.clock.passed(event.firmId, SETTLED, event.invoiceId.toString(), event.occurredAt)
+            if (!settledSince) ports.holds.hold(event.firmId, event.clientId, event.invoiceId, clock.instant())
+        }
     }
 
     /** `paid` or `credited`: the invoice no longer holds its client group. */
@@ -47,6 +53,7 @@ class JobHolds(
         subject: String,
     ) {
         handleOnce(event, subject) {
+            ports.clock.advance(event.firmId, SETTLED, event.invoiceId.toString(), event.occurredAt)
             val clientId = ports.holds.release(event.firmId, event.invoiceId)
             if (clientId != null && !ports.holds.held(event.firmId, clientId)) {
                 ports.holds.heldJobs(event.firmId, clientId).forEach { unmark(event.firmId, it) }
@@ -77,5 +84,9 @@ class JobHolds(
         store.writer.update(JobKind.table, store.rows.toRow(updated))
         val line = HistoryLine(now, Actor.SYSTEM_ID, HistoryKind.EDITED, changes = listOf(JobKind.BILLING_HOLD))
         store.activity.add(RecordRef(firmId, JobKind.type, jobId), line)
+    }
+
+    private companion object {
+        const val SETTLED = "invoice_settled"
     }
 }

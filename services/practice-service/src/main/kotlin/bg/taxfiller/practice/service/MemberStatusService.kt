@@ -30,7 +30,7 @@ class MemberStatusService(
         roles: List<String>,
         at: Instant,
     ) = transactions.inFirm(firmId) {
-        projection.memberStatusChanged(firmId, userId.toString(), active = true)
+        projection.memberStatusChanged(firmId, userId.toString(), active = true, at)
         this.roles.directory.rolesChanged(firmId, userId.toString(), roles, at)
         this.roles.sync.forget(firmId, userId.toString())
     }
@@ -51,7 +51,7 @@ class MemberStatusService(
         userId: UUID,
         at: Instant,
     ) = transactions.inFirm(firmId) {
-        projection.memberStatusChanged(firmId, userId.toString(), active = false)
+        projection.memberStatusChanged(firmId, userId.toString(), active = false, at)
         this.roles.directory.announced(firmId, userId.toString(), at)
         this.roles.sync.forget(firmId, userId.toString())
     }

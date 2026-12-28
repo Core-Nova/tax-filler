@@ -21,6 +21,7 @@ data class ReturnApprovalPorts(
     val answers: ApprovalAnswerService,
     val consumed: ConsumedEvents,
     val flags: FeatureFlags,
+    val lockTimes: CaseLockTimes,
 )
 
 /**
@@ -31,7 +32,8 @@ data class ReturnApprovalPorts(
  * `case.approved` answers that approval `approved` on behalf of the case's actor (the client, in person in filing) and
  * moves the job to ready_to_file. The two events come through two consumers, so `case.approved` can be read first: the job
  * then takes both steps at once, and the late `case.awaiting_approval` finds it past that step. Each event once per firm;
- * a case without a job, or a job already past the step, changes nothing.
+ * a case without a job, or a job already past the step, changes nothing. Neither does an event from before the case last
+ * came back for changes ([CaseLockTimes]): the client approved, or was asked about, a version that is no longer the return.
  */
 class ReturnApprovals(
     core: RecordCore,
@@ -77,6 +79,7 @@ class ReturnApprovals(
         val firmId = event.firmId ?: return
         if (!on(firmId)) return
         transactions.inFirm(firmId) {
+            if (event.occurredAt?.let { ports.lockTimes.reopenedSince(firmId, event.caseId, it) } == true) return@inFirm
             if (ports.consumed.firstTime(firmId, event.eventId, subject, clock.instant())) {
                 jobOf(firmId, event.caseId)?.let { work(firmId, it) }
             }

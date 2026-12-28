@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
+import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 
 /** The `proposal` table: what the scanner read from each document of a case, until the user confirms or replaces it. */
@@ -15,7 +17,7 @@ class ProposalRepository(
     private val jdbc: JdbcClient,
     private val json: ObjectMapper,
 ) {
-    /** Stores a scan result as pending; a proposal the user already confirmed is never replaced. */
+    /** Stores a scan result as pending; one the user confirmed, or a newer scan's, is never replaced. */
     fun savePending(
         scan: ScannedDocument,
         warnings: JsonNode = json.createArrayNode(),
@@ -23,12 +25,13 @@ class ProposalRepository(
         jdbc
             .sql(
                 """
-                insert into proposal (document_id, case_id, doc_type, fields, template_set_version, warnings, status)
-                values (?, ?, ?, ?::jsonb, ?, ?::jsonb, 'pending')
+                insert into proposal (document_id, case_id, doc_type, fields, template_set_version, warnings, status, received_at)
+                values (?, ?, ?, ?::jsonb, ?, ?::jsonb, 'pending', coalesce(?::timestamptz, now()))
                 on conflict (document_id) do update
                    set doc_type = excluded.doc_type, fields = excluded.fields, template_set_version = excluded.template_set_version,
-                       warnings = excluded.warnings, status = 'pending', reason = null, received_at = now()
+                       warnings = excluded.warnings, status = 'pending', reason = null, received_at = excluded.received_at
                  where proposal.status <> 'confirmed' and proposal.case_id = excluded.case_id
+                   and proposal.received_at <= excluded.received_at
                 """.trimIndent(),
             ).params(
                 scan.documentId,
@@ -37,6 +40,7 @@ class ProposalRepository(
                 json.writeValueAsString(scan.fields),
                 scan.templateSetVersion,
                 json.writeValueAsString(warnings),
+                scan.readAt?.let(Timestamp::from),
             ).update()
     }
 
@@ -44,15 +48,19 @@ class ProposalRepository(
         documentId: UUID,
         caseId: UUID,
         reason: String,
+        readAt: Instant?,
     ) {
         jdbc
             .sql(
                 """
-                insert into proposal (document_id, case_id, fields, reason, status) values (?, ?, '[]'::jsonb, ?, 'failed')
-                on conflict (document_id) do update set status = 'failed', reason = excluded.reason, received_at = now()
+                insert into proposal (document_id, case_id, fields, reason, status, received_at)
+                values (?, ?, '[]'::jsonb, ?, 'failed', coalesce(?::timestamptz, now()))
+                on conflict (document_id) do update
+                   set status = 'failed', reason = excluded.reason, received_at = excluded.received_at
                  where proposal.status <> 'confirmed' and proposal.case_id = excluded.case_id
+                   and proposal.received_at <= excluded.received_at
                 """.trimIndent(),
-            ).params(documentId, caseId, reason)
+            ).params(documentId, caseId, reason, readAt?.let(Timestamp::from))
             .update()
     }
 

@@ -309,6 +309,14 @@ class TodayTest : InsightsTestBase() {
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, done)
         deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assigned)
         today(me).count("myWork.triage") shouldBe 0
+        // reassigned to someone else, then an older assignment is read late: it stays with the newer member
+        val second = UUID.randomUUID()
+        val assign = { to: String, at: Long ->
+            TriageItemChanged(UUID.randomUUID(), TEST_NOW.plusSeconds(at), f, me.sub, second, "assigned", to, null)
+        }
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assign(someone(), 9))
+        deliver(ConversationEvents.TRIAGE_ITEM_CHANGED, assign(me.sub, 5))
+        today(me).count("myWork.triage") shouldBe 0
 
         val entry = timeLogged(firm, EntrySpec(me.sub, today, 90))
         timeLogged(firm, EntrySpec(me.sub, today, 30))

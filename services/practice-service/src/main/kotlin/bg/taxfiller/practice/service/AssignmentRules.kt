@@ -75,7 +75,7 @@ class AssignmentRules(
                 ?.path(RESTRICTED)
                 ?.asBoolean(false) ?: false
         val members = change.after?.let(::members).orEmpty()
-        projection.clientAccessChanged(record.firmId, record.clientId, restricted, members.toSet())
+        projection.clientAccessChanged(record.firmId, record.clientId, restricted, members.toSet(), at = null)
         val facts = AccessFacts(restricted, members, idIn(change.after, LEAD_ID), idIn(change.after, BACKUP_ID))
         events.clientAccessChanged(record.firmId, change.caller.actorId, record.clientId, facts)
     }

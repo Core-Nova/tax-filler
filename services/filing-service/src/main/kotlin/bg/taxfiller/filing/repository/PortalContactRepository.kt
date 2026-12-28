@@ -12,13 +12,13 @@ import java.util.UUID
 class PortalContactRepository(
     private val jdbc: JdbcClient,
 ) : PortalContacts {
-    /** Keeps [change] unless a newer event for the same portal access is already kept; true when it was written. */
+    /** Keeps [change] unless a newer event for the same portal access is already kept or its person was erased; true when it was written. */
     fun apply(change: PortalAccessChange): Boolean =
         jdbc
             .sql(
                 """
                 insert into portal_contact_access (portal_access_id, firm_id, client_id, account_id, active, occurred_at)
-                values (?, ?, ?, ?, ?, ?)
+                select ?, ?, ?, ?::uuid, ?, ?::timestamptz where not exists (select 1 from erased_user where user_id = ?::uuid)
                 on conflict (portal_access_id) do update
                     set firm_id = excluded.firm_id, client_id = excluded.client_id, account_id = excluded.account_id,
                         active = excluded.active, occurred_at = excluded.occurred_at
@@ -31,6 +31,7 @@ class PortalContactRepository(
                 change.accountId,
                 change.active,
                 Timestamp.from(change.occurredAt),
+                change.accountId,
             ).update() == 1
 
     override fun isActiveContact(

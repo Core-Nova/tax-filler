@@ -212,6 +212,31 @@ class ReturnJobTest : ReturnTestBase() {
     }
 
     @Test
+    fun `an approval step from before the case came back for changes moves nothing`() {
+        val firm = newFirm()
+        val client = someone()
+        clientStatus(firm, client, "prospect", "client")
+        val caseId = caseCreated(firm, client)
+        signed(firm, client)
+        val before = jobsOf(firm, client).single()["status"]["key"].asText()
+        val owner = someone()
+        val at = { seconds: Long, extra: Map<String, Any?> ->
+            caseEvent(caseId, firm, extra + ("occurredAt" to TEST_NOW.plusSeconds(seconds).toString()))
+        }
+        val back = mapOf("from" to "approved", "to" to "in_progress", "version" to 6, "actorId" to owner)
+        returns.onCaseStatusChanged(event("case.status_changed", at(60, back)))
+        returns.onCaseAwaitingApproval(event("case.awaiting_approval", at(10, mapOf("taxpayerId" to owner, "version" to 4))))
+        val given = mapOf("taxpayerId" to owner, "version" to 5, "actorId" to owner)
+        returns.onCaseApproved(event("case.approved", at(20, given)))
+        val job = jobsOf(firm, client).single()
+        job["status"]["key"].asText() shouldBe before
+        outboxWhere("work.approval.requested.v1", "jobId", job["id"].asText()).shouldBeEmpty()
+
+        returns.onCaseApproved(event("case.approved", at(90, given + ("version" to 7))))
+        jobsOf(firm, client).single()["status"]["key"].asText() shouldBe "ready_to_file"
+    }
+
+    @Test
     fun `an approval the firm opened by hand is reused, not doubled`() {
         val firm = newFirm()
         val client = someone()

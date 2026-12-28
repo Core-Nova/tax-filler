@@ -63,6 +63,8 @@ data class ScannedDocument(
     val docType: String,
     val fields: JsonNode,
     val templateSetVersion: String?,
+    /** When the scanner's result reached the message bus; null: now. A result older than the stored one is dropped. */
+    val readAt: Instant? = null,
 )
 
 /** How many fields a confirmed proposal held and how many of them the user changed. Counts only. */

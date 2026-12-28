@@ -73,9 +73,10 @@ class JdbcMemberDirectory(
     ) {
         jdbc
             .sql(
-                "insert into member_role (firm_id, member_sub, roles) values (?, ?, ?::text[]) " +
+                "insert into member_role (firm_id, member_sub, roles) select ?, ?, ?::text[] where not exists " +
+                    "(select 1 from member_event_at where firm_id = ? and member_sub = ? and at > ?) " +
                     "on conflict (firm_id, member_sub) do update set roles = excluded.roles",
-            ).params(firmId, memberSub, roles.distinct().sorted().toTypedArray())
+            ).params(firmId, memberSub, roles.distinct().sorted().toTypedArray(), firmId, memberSub, Timestamp.from(at))
             .update()
         announced(firmId, memberSub, at)
     }

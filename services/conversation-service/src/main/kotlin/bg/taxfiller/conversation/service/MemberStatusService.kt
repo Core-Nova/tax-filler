@@ -5,13 +5,14 @@ import bg.taxfiller.messaging.MemberAbsenceSet
 import bg.taxfiller.records.AbsenceProjection
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.AnnouncedAbsence
+import java.time.Instant
 import java.util.UUID
 
 /**
  * Keeps the `member_status` projection from identity's member events: a deactivated member is refused at once
  * (`member_inactive`), without waiting for their token to run out; joining (or rejoining) lets them in again.
  * Also the memberships (membership id to account id) and the absences with their cover, for who takes the triage items
- * of a member who is away (AF05). Repeated events change nothing, so redeliveries are harmless.
+ * of a member who is away (AF05). Repeated and late events change nothing, so redeliveries are harmless.
  */
 class MemberStatusService(
     private val projection: AccessProjection,
@@ -22,8 +23,9 @@ class MemberStatusService(
         firmId: UUID,
         membershipId: UUID,
         userId: UUID,
+        at: Instant,
     ) = transactions.inFirm(firmId) {
-        projection.memberStatusChanged(firmId, userId.toString(), active = true)
+        projection.memberStatusChanged(firmId, userId.toString(), active = true, at)
         absences.membershipKnown(firmId, membershipId, userId.toString())
     }
 
@@ -48,5 +50,6 @@ class MemberStatusService(
     fun deactivated(
         firmId: UUID,
         userId: UUID,
-    ) = transactions.inFirm(firmId) { projection.memberStatusChanged(firmId, userId.toString(), active = false) }
+        at: Instant,
+    ) = transactions.inFirm(firmId) { projection.memberStatusChanged(firmId, userId.toString(), active = false, at) }
 }
