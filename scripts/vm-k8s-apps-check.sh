@@ -18,7 +18,9 @@ c() { curl -sS -m 15 --cacert "$CA" --resolve taxfiller.localhost:443:127.0.0.1 
 echo "== pods"
 kubectl -n taxfiller get pods
 NOT_READY="$(kubectl -n taxfiller get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2] || $3!="Running") print $1}')"
-for a in identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service bff client kong; do
+for a in identity-service tax-engine filing-service submission-service document-service document-worker-bg notification-service \
+  practice-service work-service conversation-service compliance-service accounting-service insights-service billing-service \
+  admin-service audit-service bff client admin-web kong; do
   kubectl -n taxfiller get pods -l app=$a --no-headers | grep -q Running || NOT_READY="$NOT_READY $a(missing)"
 done
 [ -z "$NOT_READY" ] && ok "all app pods Ready" || bad "not ready: $NOT_READY"
@@ -52,9 +54,10 @@ OUT="$(c -o /dev/null -w '%{http_code}' $BASE/api/admin/me)"
 [ "$OUT" = 404 ] && ok "/api/admin on the taxpayer host is 404" || bad "taxpayer host /api/admin -> $OUT"
 
 echo "== network policy"
+# a new pod can reach anything, or nothing, for an instant until its rules are programmed: wait before the attempt
 probe() { # namespace, host, port, [pod labels]
   kubectl -n "$1" run "probe-$RANDOM" --rm -i --restart=Never --quiet --image=redis:7-alpine ${4:+--labels=$4} --command -- \
-    sh -c "nc -z -w 4 $2 $3 && echo OPEN || echo CLOSED" </dev/null 2>/dev/null | grep -Eo 'OPEN|CLOSED' | tail -1
+    sh -c "sleep 2; nc -z -w 4 $2 $3 && echo OPEN || echo CLOSED" </dev/null 2>/dev/null | grep -Eo 'OPEN|CLOSED' | tail -1
 }
 r="$(probe default bff.taxfiller.svc 8080)"
 [ "$r" = CLOSED ] && ok "default -> bff:8080 blocked" || bad "default -> bff:8080 got '$r'"
@@ -71,7 +74,7 @@ for _ in 1 2 3; do
 done
 [ "$r" = OPEN ] && ok "kong pod -> bff allowed" || bad "kong -> bff got '$r'"
 r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=bff)"
-[ "$r" = CLOSED ] && ok "bff -> tax-engine blocked" || bad "bff -> tax-engine got '$r'"
+[ "$r" = OPEN ] && ok "bff -> tax-engine allowed" || bad "bff -> tax-engine got '$r'"
 r=CLOSED
 for _ in 1 2 3; do
   r="$(probe taxfiller tax-engine.taxfiller.svc 8083 app=filing-service)"
@@ -104,22 +107,22 @@ done
 [ "$r" = OPEN ] && ok "bff -> document-service allowed" || bad "bff -> document-service got '$r'"
 r="$(probe taxfiller document-service.taxfiller.svc 8085 app=filing-service)"
 [ "$r" = CLOSED ] && ok "filing -> document-service blocked" || bad "filing -> document-service got '$r'"
-# the worker pod: only PostgreSQL, NATS and S3 are open to it; other pods cannot reach it (it listens on nothing)
+# the worker pod (its egress rule goes by the scan-country label): PostgreSQL, NATS, S3 and the flag snapshot are open to it; other pods cannot reach it (it listens on nothing)
 r=CLOSED
 for _ in 1 2 3; do
-  r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker-bg)"
+  r="$(probe taxfiller postgres.taxfiller-data.svc 5432 app=document-worker-bg,taxfiller.io/scan-country=BG)"
   [ "$r" = OPEN ] && break
 done
 [ "$r" = OPEN ] && ok "document-worker-bg -> postgres allowed" || bad "document-worker-bg -> postgres got '$r'"
-r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker-bg)"
+r="$(probe taxfiller nats.taxfiller-data.svc 4222 app=document-worker-bg,taxfiller.io/scan-country=BG)"
 [ "$r" = OPEN ] && ok "document-worker-bg -> nats allowed" || bad "document-worker-bg -> nats got '$r'"
-r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker-bg)"
+r="$(probe taxfiller seaweedfs.taxfiller-data.svc 8333 app=document-worker-bg,taxfiller.io/scan-country=BG)"
 [ "$r" = OPEN ] && ok "document-worker-bg -> s3 allowed" || bad "document-worker-bg -> s3 got '$r'"
-r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker-bg)"
+r="$(probe taxfiller redis.taxfiller-data.svc 6379 app=document-worker-bg,taxfiller.io/scan-country=BG)"
 [ "$r" = CLOSED ] && ok "document-worker-bg -> redis blocked" || bad "document-worker-bg -> redis got '$r'"
-r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker-bg)"
-[ "$r" = CLOSED ] && ok "document-worker-bg -> identity blocked" || bad "document-worker-bg -> identity got '$r'"
-r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker-bg)"
+r="$(probe taxfiller identity-service.taxfiller.svc 8081 app=document-worker-bg,taxfiller.io/scan-country=BG)"
+[ "$r" = OPEN ] && ok "document-worker-bg -> identity allowed (flag snapshot token)" || bad "document-worker-bg -> identity got '$r'"
+r="$(probe taxfiller bff.taxfiller.svc 8080 app=document-worker-bg,taxfiller.io/scan-country=BG)"
 [ "$r" = CLOSED ] && ok "document-worker-bg -> bff blocked" || bad "document-worker-bg -> bff got '$r'"
 
 r=CLOSED
@@ -140,7 +143,9 @@ for _ in 1 2 3; do
 done
 [ "$r" = CLOSED ] && ok "notification-service -> redis blocked" || bad "notification-service -> redis got '$r'"
 r="$(probe taxfiller notification-service.taxfiller.svc 8086 app=bff)"
-[ "$r" = CLOSED ] && ok "bff -> notification-service blocked (no ingress rule)" || bad "bff -> notification-service got '$r'"
+[ "$r" = OPEN ] && ok "bff -> notification-service allowed" || bad "bff -> notification-service got '$r'"
+r="$(probe taxfiller notification-service.taxfiller.svc 8086 app=tax-engine)"
+[ "$r" = CLOSED ] && ok "tax-engine -> notification-service blocked" || bad "tax-engine -> notification-service got '$r'"
 r="$(probe default seaweedfs.taxfiller-data.svc 8333)"
 [ "$r" = CLOSED ] && ok "default -> seaweedfs:8333 blocked" || bad "default -> seaweedfs:8333 got '$r'"
 
