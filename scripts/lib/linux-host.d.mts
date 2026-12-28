@@ -26,3 +26,4 @@ export function linuxScript(
 export function runRepoScript(name: string, args?: string[], options?: SpawnSyncOptions): number;
 export function keepAlive(): () => void;
 export function dockerArgv(args: string[]): [string, string[]];
+export function dockerPath(file: string): string;

@@ -4,7 +4,7 @@
 # Targets are localhost only; the script refuses anything else. Defaults (override with the variables):
 #   ZAP_WEB_URL=http://localhost:8082   ZAP_BFF_URL=http://localhost:8080   ZAP_IDENTITY_URL=http://localhost:8081
 # The VM cannot reach the Windows host as "localhost" (WSL 2 NAT), so the host name is replaced by the address
-# the VM routes to the host (its default gateway); on Linux and macOS and in CI "localhost" is used with --network host.
+# the VM routes to the host (its default gateway); in a Mac's Lima VM through host.lima.internal; on Linux and in CI "localhost" is used with --network host.
 # Rules: .zap/rules.tsv (all targets) and .zap/rules.<target>.tsv (accepted findings, each with its reason). Reports: build/zap/<target>.html and .json (git-ignored).
 # Exit: 0 clean (every alert fixed or accepted in the rules file), 1 otherwise. Needs the stack running; starts nothing.
 set -uo pipefail
@@ -31,6 +31,9 @@ NET=(--network host)
 if grep -qi microsoft /proc/version 2>/dev/null && ! curl -s -m 2 -o /dev/null "${URLS[bff]}"; then
   HOST_ADDR="$(ip route show default | awk '{print $3}')"
   NET=()
+elif MAC_ADDR="$(getent ahostsv4 host.lima.internal | awk 'NR==1{print $1}')" && [ -n "$MAC_ADDR" ] &&
+  ! curl -s -m 2 -o /dev/null "${URLS[bff]}"; then
+  HOST_ADDR="$MAC_ADDR" # a Mac's Lima VM: the app runs as processes of the Mac
 fi
 
 status=0

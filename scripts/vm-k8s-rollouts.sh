@@ -13,12 +13,13 @@ export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 R="$REPO/deploy/platform/argo-rollouts"
 MIN_FREE_GB="${MIN_FREE_GB:-3}"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}" # helm-v4.3.3-linux-amd64.tar.gz
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 CHART_VERSION=2.44.1
 CHART_SHA256=2bb1ec95c88266adf1ca9b532fcfbd5eddacf029cdf78c5c504f38a6741920ae # argo-rollouts-2.44.1.tgz
 PLUGIN_VERSION=v1.11.0
-PLUGIN_SHA256=92df089d553c103842471212928b4f041619f0e6efbe86ebdf3f53298b6f41c6 # kubectl-argo-rollouts-linux-amd64 of v1.11.0
+# argo-rollouts-checksums.txt of the release, amd64 and arm64
+PLUGIN_SHA256="$(by_arch 92df089d553c103842471212928b4f041619f0e6efbe86ebdf3f53298b6f41c6 e8eabd941bf3322368b94421afcfbedd4a1ea54330e242759a5d0ecc60892d7a)"
 MODE="${1:-all}"
 case "$MODE" in all | --plugin) ;; *)
   echo "usage: vm-k8s-rollouts.sh [--plugin]" >&2
@@ -37,17 +38,9 @@ check_cluster() {
   free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
   echo "free on the repository disk: ${free_c} GB"
   if ! kubectl get ns argo-rollouts >/dev/null 2>&1 && [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then
-    echo "not enough disk space on C: for the Argo Rollouts image, stopping" >&2
+    echo "not enough disk space for the Argo Rollouts image, stopping" >&2
     exit 1
   fi
-}
-
-ensure_helm() {
-  command -v helm >/dev/null 2>&1 && return 0
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  sudo install -m 0755 "$TMP/linux-amd64/helm" /usr/local/bin/helm
 }
 
 install_controller() {
@@ -61,7 +54,7 @@ install_controller() {
 }
 
 install_plugin() {
-  curl -fsSL "https://github.com/argoproj/argo-rollouts/releases/download/${PLUGIN_VERSION}/kubectl-argo-rollouts-linux-amd64" -o "$TMP/kubectl-argo-rollouts"
+  curl -fsSL "https://github.com/argoproj/argo-rollouts/releases/download/${PLUGIN_VERSION}/kubectl-argo-rollouts-linux-$(vm_arch)" -o "$TMP/kubectl-argo-rollouts"
   echo "$PLUGIN_SHA256  $TMP/kubectl-argo-rollouts" | sha256sum -c -
   sudo install -m 0755 "$TMP/kubectl-argo-rollouts" /usr/local/bin/kubectl-argo-rollouts
   kubectl argo rollouts version --short || true

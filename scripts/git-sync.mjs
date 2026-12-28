@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { linuxBash } from './lib/linux-host.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const URL_ = process.env.GITEA_URL ?? 'https://git.taxfiller.localhost/taxfiller/tax-filler.git';
@@ -60,7 +61,7 @@ function credentials() {
   const cmd =
     'kubectl -n gitea get secret gitea-admin -o go-template=' +
     '\'{{range $k,$v := .data}}{{$k}}={{$v | base64decode}}{{"\\n"}}{{end}}\'';
-  const r = spawnSync('wsl', ['-d', 'Ubuntu-24.04', '--', 'bash', '-c', cmd], { encoding: 'utf8' });
+  const r = linuxBash(cmd, { encoding: 'utf8' });
   if (r.status !== 0)
     throw new Error('no admin.env and the Secret gitea/gitea-admin is unreadable');
   return parseEnv(r.stdout);

@@ -18,7 +18,6 @@
   "binaries|package.json|uv": 1,
   "binaries|package.json|k6": 1,
   "binaries|scripts/k8s-render-overlays.mjs|kubectl": 1,
-  "binaries|scripts/git-sync.mjs|wsl": 1,
   "binaries|scripts/lint.mjs|uv": 1,
   "binaries|scripts/check-python-baseline.mjs|uv": 1,
   "binaries|scripts/contracts-diff.mjs|oasdiff": 1,

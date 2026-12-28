@@ -11,8 +11,8 @@
 set -euo pipefail
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 M="$REPO/deploy/platform/monitoring"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}"
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 CHART_VERSION=96.6.0
 CHART_SHA256=126cc78bfd5fc34bd54e1d4532338cc0d17109b0ac279511d77153233c50e8ba
 PROMTOOL_IMAGE="${PROMTOOL_IMAGE:-quay.io/prometheus/prometheus:v3.17.0}"
@@ -21,12 +21,7 @@ TMP="$(mktemp -d)"
 chmod 755 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
-if ! command -v helm >/dev/null 2>&1; then
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  export PATH="$TMP/linux-amd64:$PATH"
-fi
+ensure_helm_in "$TMP"
 curl -fsSL "https://github.com/prometheus-community/helm-charts/releases/download/kube-prometheus-stack-${CHART_VERSION}/kube-prometheus-stack-${CHART_VERSION}.tgz" -o "$TMP/chart.tgz"
 echo "$CHART_SHA256  $TMP/chart.tgz" | sha256sum -c -
 

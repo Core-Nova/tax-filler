@@ -14,8 +14,8 @@
 set -euo pipefail
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 R="$REPO/deploy/platform/argo-rollouts"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}"
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 CHART_VERSION=2.44.1
 CHART_SHA256=2bb1ec95c88266adf1ca9b532fcfbd5eddacf029cdf78c5c504f38a6741920ae
 KYVERNO_CLI="${KYVERNO_CLI:-reg.kyverno.io/kyverno/kyverno-cli:v1.20.0}"
@@ -24,12 +24,7 @@ TMP="$(mktemp -d)"
 chmod 755 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
-if ! command -v helm >/dev/null 2>&1; then
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  export PATH="$TMP/linux-amd64:$PATH"
-fi
+ensure_helm_in "$TMP"
 curl -fsSL "https://github.com/argoproj/argo-helm/releases/download/argo-rollouts-${CHART_VERSION}/argo-rollouts-${CHART_VERSION}.tgz" -o "$TMP/chart.tgz"
 echo "$CHART_SHA256  $TMP/chart.tgz" | sha256sum -c -
 

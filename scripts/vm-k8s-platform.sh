@@ -13,7 +13,7 @@ free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
 echo "free on the repository disk: ${free_c} GB"
 kubectl apply -k "$REPO/deploy/platform/priorityclasses"
 if ! kubectl get ns headlamp >/dev/null 2>&1 && [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then
-  echo "not enough disk space on C: for the Headlamp image, stopping" >&2
+  echo "not enough disk space for the Headlamp image, stopping" >&2
   exit 1
 fi
 kubectl apply -k "$REPO/deploy/platform/headlamp"

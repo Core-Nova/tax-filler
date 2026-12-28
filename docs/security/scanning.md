@@ -98,7 +98,7 @@ pnpm security:zap              # web, bff and identity (or: pnpm security:zap we
   2026-12-17, ZAP 2.17.1) as `zap-baseline.py` in a throw-away container (`--rm`; Docker Engine in the VM, never
   Docker Desktop). Targets are localhost only (`ZAP_WEB_URL`, `ZAP_BFF_URL`, `ZAP_IDENTITY_URL` change the port;
   the script refuses any other host). From the WSL VM the Windows host is reached through the VM's default gateway
-  (WSL 2 NAT: `localhost` in the VM is not the host); on Linux and macOS it uses `localhost` with `--network host`.
+  (WSL 2 NAT: `localhost` in the VM is not the host); in the Lima VM of a Mac through `host.lima.internal`; on Linux it uses `localhost` with `--network host`.
 - Reports: `build/zap/<target>.html` and `.json` (git-ignored). The run fails (exit 1) when a FAIL or WARN is left
   after the rules files. Not part of CI yet (it needs the whole stack); run it before a release and after changing
   headers, cookies or the sign-in pages.

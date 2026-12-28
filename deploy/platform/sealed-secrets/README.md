@@ -53,14 +53,13 @@ objects (`deploy/argocd/apps/appproject.yaml`); `SealedSecret` (group `bitnami.c
 
 ## Pin the downloads (before the first install)
 
-`scripts/vm-k8s-sealed-secrets.sh` checks the chart and the `kubeseal` archive by SHA-256 and refuses while the pins are
-empty. They are not filled in yet because computing them means downloading the files; the owner does it once:
+`scripts/vm-k8s-sealed-secrets.sh` checks the chart and the `kubeseal` archive by SHA-256 and refuses while a pin is
+empty. The `kubeseal` sums (amd64 and arm64) are the ones the release publishes. The chart's is not filled in yet because
+computing it means downloading the file; the owner does it once:
 
-1. From the GitHub release `v0.41.2` of `bitnami-labs/sealed-secrets`, take the line for `kubeseal-0.41.2-linux-amd64.tar.gz`
-   from `sealed-secrets_0.41.2_checksums.txt` (optionally verify the archive's `.sig` with the release's `cosign.pub`).
-2. From the release `helm-v2.22.0`, download `sealed-secrets-2.22.0.tgz` and run `sha256sum` on it; compare with
+1. From the release `helm-v2.22.0`, download `sealed-secrets-2.22.0.tgz` and run `sha256sum` on it; compare with
    `helm pull sealed-secrets --repo https://bitnami-labs.github.io/sealed-secrets --version 2.22.0` (same file, same sum).
-3. Write both into `CHART_SHA256` and `KUBESEAL_SHA256` in the script (or pass them as environment variables once).
+2. Write it into `CHART_SHA256` in the script (or pass it as an environment variable once).
 
 ## Checks without a cluster
 

@@ -1,34 +1,25 @@
-// Starts and stops local infrastructure with Docker Engine inside the WSL 2 VM.
-// On Linux or macOS it calls docker directly.
+// Starts and stops the local infrastructure (PostgreSQL, Redis, NATS, S3, Mailpit) with Docker Compose, on the machine
+// that runs the containers: the engine inside the VM on Windows (WSL) and macOS (Lima), this machine's docker elsewhere
+// (scripts/lib/linux-host.mjs, TAXFILLER_LINUX).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { dockerArgv, dockerPath, linuxArgv, root, target } from './lib/linux-host.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const isWindows = process.platform === 'win32';
-const distro = process.env.TAXFILLER_WSL_DISTRO ?? 'Ubuntu-24.04';
+// Where the gateway finds services that run as processes of a Mac: Lima's fixed address of the Mac inside its VM.
+const GATEWAY_ENV = target().kind === 'lima' ? ['GATEWAY_HOST=192.168.5.2'] : [];
 
-/** Windows path -> path inside the VM (C:\a\b -> /mnt/c/a/b). */
-function vmPath(p) {
-  if (!isWindows) return p;
-  const m = /^([A-Za-z]):\\(.*)$/.exec(p);
-  if (!m) throw new Error(`cannot map path ${p}`);
-  return `/mnt/${m[1].toLowerCase()}/${m[2].replaceAll('\\', '/')}`;
-}
-
-function docker(args, { capture = false } = {}) {
-  const cmd = isWindows ? 'wsl' : 'docker';
-  const full = isWindows ? ['-d', distro, '--', 'docker', ...args] : args;
+function docker(args, { capture = false, env = [] } = {}) {
+  const [cmd, full] = env.length ? linuxArgv(['env', ...env, 'docker', ...args]) : dockerArgv(args);
   const r = spawnSync(cmd, full, { stdio: capture ? 'pipe' : 'inherit', encoding: 'utf8' });
   if (r.error) throw r.error;
   return r;
 }
 
 function compose(args, opts) {
-  const base = ['compose', '-f', vmPath(resolve(root, 'docker-compose.yml'))];
+  const base = ['compose', '-f', dockerPath(resolve(root, 'docker-compose.yml'))];
   const envFile = resolve(root, '.env.local');
-  if (existsSync(envFile)) base.push('--env-file', vmPath(envFile));
+  if (existsSync(envFile)) base.push('--env-file', dockerPath(envFile));
   return docker([...base, ...args], opts);
 }
 
@@ -155,7 +146,10 @@ switch (action) {
     process.exit(compose(['down', '-v']).status ?? 1);
     break;
   case 'gateway-up': // Kong (profile gateway); the config names bff:8080 and identity:8081 on the host
-    process.exit(compose(['--profile', 'gateway', 'up', '-d', '--wait', 'kong']).status ?? 1);
+    process.exit(
+      compose(['--profile', 'gateway', 'up', '-d', '--wait', 'kong'], { env: GATEWAY_ENV })
+        .status ?? 1,
+    );
     break;
   case 'status':
     process.exit(compose(['ps']).status ?? 1);

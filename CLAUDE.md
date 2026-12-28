@@ -32,7 +32,8 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 - Multi-line shell for the VM goes in a script file under `scripts/` and is run
   with `pnpm vm <script>.sh [args]` (`scripts/lib/linux-host.mjs`; the same command works on macOS and Linux);
   inline quoting through PowerShell breaks. `pnpm vm vm-check.sh` verifies the VM.
-- Other machines: the repository also runs on macOS and Linux (README, "Getting started"). Never hard-code
+- Other machines: the repository also runs on macOS and Linux (README, "Getting started"); on a Mac the VM is Lima
+  (`lima:taxfiller`, `pnpm vm:create`, [deploy/vm/README.md](deploy/vm/README.md)), and new images and tool downloads must have an ARM build. Never hard-code
   `/mnt/c/...` or `C:\...` paths in scripts; take them from `scripts/lib/linux-host.mjs` or `$REPO`.
 - Windows host: git 2.51, Node 22.20, npm, pnpm 12, JDK 21 (Temurin), Python 3.13,
   uv, k6, Tesseract 5.4 (Bulgarian data in `services/document-service/tessdata`,
@@ -60,21 +61,22 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 
 ## Commands (from the repository root)
 
-| What                                                               | Command                                                                                                                                           |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Containers for local work (PostgreSQL, Redis, NATS, Mailpit, S3)   | `pnpm infra:up` / `infra:down` / `infra:status`                                                                                                   |
-| Everything: lint and all tests                                     | `pnpm lint`, then `pnpm test` (= `test:ts`, `test:kotlin`, `test:python`)                                                                         |
-| One Kotlin service or lib (build, tests, ktlint, detekt, ArchUnit) | `.\gradlew.bat :services:<name>:check` (`:libs:<name>:check`)                                                                                     |
-| Run a Kotlin service locally                                       | `.\gradlew.bat :services:<name>:bootRun`                                                                                                          |
-| BFF, client, admin app                                             | `pnpm --filter @taxfiller/bff start` · `pnpm --filter @taxfiller/client web` · `pnpm --filter @taxfiller/admin dev`                               |
-| TypeScript tests of one package                                    | `pnpm --filter @taxfiller/<pkg> test`                                                                                                             |
-| document-service                                                   | in `services/document-service`: `uv run pytest`, API `uv run python -m docscan.api`, worker `uv run python -m docscan.worker`; `pnpm lint:python` |
-| End-to-end (needs the local stack running)                         | `pnpm e2e`                                                                                                                                        |
-| Contracts, docs, flags, secrets                                    | `pnpm contracts:lint` · `pnpm docs:api` (API portal in build/api-docs, internal) · `pnpm docs:check` · `pnpm flags:check` · `pnpm check:secrets`  |
-| Offline contract check (run by `pnpm lint`)                        | `pnpm contracts:check`                                                                                                                            |
-| Jobs CI would run for the current changes                          | `pnpm ci:affected`                                                                                                                                |
-| Cluster in the VM                                                  | `pnpm k8s:up`, `pnpm k8s:check`, `pnpm k8s:smoke`; local-vm apps: `scripts/vm-k8s-apps.sh` (run in the VM)                                        |
-| Images                                                             | `scripts/docker-build-all.sh --push <service>` (run in the VM)                                                                                    |
+| What                                                               | Command                                                                                                                                                   |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Containers for local work (PostgreSQL, Redis, NATS, Mailpit, S3)   | `pnpm infra:up` / `infra:down` / `infra:status`                                                                                                           |
+| Everything as containers (`localhost:8082`, admin panel 8088)      | `pnpm stack:up` (`-- --e2e` all features on, `-- --build bff`) / `stack:down` / `stack:status`; `pnpm stack:gen` after a change in `deploy/k8s/base/apps` |
+| Everything: lint and all tests                                     | `pnpm lint`, then `pnpm test` (= `test:ts`, `test:kotlin`, `test:python`)                                                                                 |
+| One Kotlin service or lib (build, tests, ktlint, detekt, ArchUnit) | `.\gradlew.bat :services:<name>:check` (`:libs:<name>:check`)                                                                                             |
+| Run a Kotlin service locally                                       | `.\gradlew.bat :services:<name>:bootRun`                                                                                                                  |
+| BFF, client, admin app                                             | `pnpm --filter @taxfiller/bff start` · `pnpm --filter @taxfiller/client web` · `pnpm --filter @taxfiller/admin dev`                                       |
+| TypeScript tests of one package                                    | `pnpm --filter @taxfiller/<pkg> test`                                                                                                                     |
+| document-service                                                   | in `services/document-service`: `uv run pytest`, API `uv run python -m docscan.api`, worker `uv run python -m docscan.worker`; `pnpm lint:python`         |
+| End-to-end (needs the local stack running)                         | `pnpm e2e`                                                                                                                                                |
+| Contracts, docs, flags, secrets                                    | `pnpm contracts:lint` · `pnpm docs:api` (API portal in build/api-docs, internal) · `pnpm docs:check` · `pnpm flags:check` · `pnpm check:secrets`          |
+| Offline contract check (run by `pnpm lint`)                        | `pnpm contracts:check`                                                                                                                                    |
+| Jobs CI would run for the current changes                          | `pnpm ci:affected`                                                                                                                                        |
+| Cluster in the VM                                                  | `pnpm k8s:up`, `pnpm k8s:check`, `pnpm k8s:smoke`; local-vm apps: `scripts/vm-k8s-apps.sh` (run in the VM)                                                |
+| Images                                                             | `scripts/docker-build-all.sh --push <service>` (run in the VM)                                                                                            |
 
 - Not installed: Android SDK and emulator, Maestro, GitHub CLI, Kong (will run
   as a container), Prometheus/Loki/CloudNativePG/Kyverno/Tempo (not installed yet; values in

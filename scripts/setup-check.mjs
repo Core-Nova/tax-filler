@@ -1,6 +1,7 @@
 // Checks that the tools for local development are installed, on macOS, Linux or Windows.
 //   pnpm setup:check           tools for infra, services, apps and tests
 //   pnpm setup:check -- --k8s  also the tools for the local k3s cluster
+// On macOS all of them come from one file: brew bundle (Brewfile).
 // Prints PASS / FAIL / WARN per tool with an install hint for this operating system. Exits 1 if a required
 // tool is missing. Checks versions only; it installs nothing.
 import { spawnSync } from 'node:child_process';
@@ -28,7 +29,7 @@ const HINTS = {
     win: 'winget install astral-sh.uv',
   },
   docker: {
-    mac: 'OrbStack (brew install --cask orbstack), Colima or Docker Desktop',
+    mac: 'brew install lima, then pnpm vm:create (the engine runs in that VM)',
     linux: 'Docker Engine: https://docs.docker.com/engine/install/',
     win: 'Docker Engine inside WSL (Docker Desktop does not work on this machine; see CLAUDE.md)',
   },
@@ -44,12 +45,12 @@ const HINTS = {
     win: 'winget install Git.Git',
   },
   kubectl: {
-    mac: 'brew install kubectl',
+    mac: 'brew install kubernetes-cli',
     linux: 'installed with k3s on the Linux host',
     win: 'winget install Kubernetes.kubectl',
   },
   linuxHost: {
-    mac: 'orb create ubuntu:noble taxfiller (OrbStack), or set TAXFILLER_LINUX=lima:<instance>',
+    mac: 'brew install lima, then pnpm vm:create',
     linux: 'nothing to do: this machine is the Linux host',
     win: 'wsl --install -d Ubuntu-24.04',
   },

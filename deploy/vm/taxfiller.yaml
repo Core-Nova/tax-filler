@@ -1,0 +1,17 @@
+# The Linux machine of a Mac for tax-filler (Lima, https://lima-vm.io): one VM for everything, as the WSL machine is on
+# Windows. Docker Engine for the containers (pnpm infra:up, pnpm stack:up), the image builds, and k3s (pnpm k8s:up).
+# Created by `pnpm vm:create`, which adds the mount of this repository (at the same path as on the Mac) and then runs
+# scripts/vm-provision.sh for the packages. Sizes for a Mac with 36 GB: the rest stays for macOS, the IDE, Gradle and
+# the browser. Other sizes: pnpm vm:create -- --cpus 6 --memory 16 --disk 100 (README in this folder).
+minimumLimaVersion: '2.0.0'
+base:
+  - template:_images/ubuntu-24.04
+vmType: vz # Apple's own virtualization, no emulation: the VM has the processor type of the Mac
+cpus: 8
+memory: 20GiB
+disk: 200GiB # grows as it is used
+# Docker Engine comes from vm-provision.sh, as in the WSL machine; Lima's own containerd stays off
+containerd:
+  system: false
+  user: false
+# Ports: Lima forwards every port a program in the VM listens on to 127.0.0.1 of the Mac by itself, 80 and 443 too.

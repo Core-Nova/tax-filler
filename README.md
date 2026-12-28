@@ -6,11 +6,11 @@ Design, task list and assumptions live in the design document linked from `CLAUD
 
 The repository runs on **macOS, Linux and Windows**. Pick one of three ways to run it:
 
-| Way                           | What runs where                                                                                              | Use it for                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| **A. Local development**      | Data stores in Docker containers; every service, the BFF and the web app as normal processes on your machine | Day-to-day work, unit and end-to-end tests             |
-| **B. Container images**       | Each service as its own Docker image                                                                         | Checking a Dockerfile before deploying                 |
-| **C. Local Kubernetes (k3s)** | The whole stack in a single-node k3s cluster on a Linux host, with HTTPS, Kong, Argo CD and Gitea            | Testing deployment, GitOps and production-like set-ups |
+| Way                           | What runs where                                                                                                             | Use it for                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **A. Local development**      | Data stores in Docker containers; every service, the BFF and the web app as normal processes on your machine                | Day-to-day work, unit and end-to-end tests                                     |
+| **B. Containers**             | Everything in Docker containers: every service, the BFF, the web app, the admin panel and the data stores (`pnpm stack:up`) | Using the whole app without a build set-up, checking an image before deploying |
+| **C. Local Kubernetes (k3s)** | The whole stack in a single-node k3s cluster on a Linux host, with HTTPS, Kong, Argo CD and Gitea                           | Testing deployment, GitOps and production-like set-ups                         |
 
 Most people only need **A**. It needs Docker for the data stores and nothing else from the container world.
 
@@ -18,15 +18,15 @@ Most people only need **A**. It needs Docker for the data stores and nothing els
 
 ### 1. Install the tools
 
-| Tool                | Version | macOS (Homebrew)                                                                            | Linux (Ubuntu/Debian)                                    | Windows                                         |
-| ------------------- | ------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
-| Git                 | 2.x     | `xcode-select --install`                                                                    | `sudo apt install git`                                   | `winget install Git.Git`                        |
-| Node.js             | 22+     | `brew install node@22`                                                                      | [nodejs.org](https://nodejs.org) or `nvm install 22`     | `winget install OpenJS.NodeJS.LTS`              |
-| pnpm                | 12      | `corepack enable` (the version comes from `package.json`)                                   | `corepack enable`                                        | `corepack enable`                               |
-| JDK                 | 21      | `brew install --cask temurin@21`                                                            | `sudo apt install openjdk-21-jdk`                        | `winget install EclipseAdoptium.Temurin.21.JDK` |
-| uv (Python 3.12)    | any     | `brew install uv`                                                                           | `curl -LsSf https://astral.sh/uv/install.sh \| sh`       | `winget install astral-sh.uv`                   |
-| Docker with Compose | 24+     | [OrbStack](https://orbstack.dev) (`brew install --cask orbstack`), Colima or Docker Desktop | [Docker Engine](https://docs.docker.com/engine/install/) | Docker Engine inside WSL 2 (see below)          |
-| Tesseract 5         | 5.x     | `brew install tesseract`                                                                    | `sudo apt install tesseract-ocr`                         | `winget install UB-Mannheim.TesseractOCR`       |
+| Tool                | Version | macOS (Homebrew)                                          | Linux (Ubuntu/Debian)                                    | Windows                                         |
+| ------------------- | ------- | --------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
+| Git                 | 2.x     | `xcode-select --install`                                  | `sudo apt install git`                                   | `winget install Git.Git`                        |
+| Node.js             | 22+     | `brew install node@22`                                    | [nodejs.org](https://nodejs.org) or `nvm install 22`     | `winget install OpenJS.NodeJS.LTS`              |
+| pnpm                | 12      | `corepack enable` (the version comes from `package.json`) | `corepack enable`                                        | `corepack enable`                               |
+| JDK                 | 21      | `brew install --cask temurin@21`                          | `sudo apt install openjdk-21-jdk`                        | `winget install EclipseAdoptium.Temurin.21.JDK` |
+| uv (Python 3.12)    | any     | `brew install uv`                                         | `curl -LsSf https://astral.sh/uv/install.sh \| sh`       | `winget install astral-sh.uv`                   |
+| Docker with Compose | 24+     | `brew install lima`, then `pnpm vm:create` (see below)    | [Docker Engine](https://docs.docker.com/engine/install/) | Docker Engine inside WSL 2 (see below)          |
+| Tesseract 5         | 5.x     | `brew install tesseract`                                  | `sudo apt install tesseract-ocr`                         | `winget install UB-Mannheim.TesseractOCR`       |
 
 Gradle is not installed: `./gradlew` (macOS, Linux) or `.\gradlew.bat` (Windows) downloads it. Python is not installed
 by hand either: `uv` fetches 3.12. Tesseract needs only the program: its Bulgarian, English and orientation data (16 MB, not
@@ -34,11 +34,12 @@ versioned) is fetched by `pnpm setup` or `pnpm ocr:data` into `services/document
 checked by SHA-256. Without it every scan of a photo fails; the scanner and its tests use it.
 
 **Windows:** Docker runs inside WSL 2, not Docker Desktop: `wsl --install -d Ubuntu-24.04`, then install Docker Engine in
-that Ubuntu. `pnpm infra:*` calls `docker` through `wsl` (distribution name in `TAXFILLER_WSL_DISTRO`, default
-`Ubuntu-24.04`). Details for the owner's machine are in `CLAUDE.md`, section Environment.
+that Ubuntu. `pnpm infra:*` and `pnpm stack:*` call `docker` through `wsl` (distribution in `TAXFILLER_LINUX`, default
+`wsl:Ubuntu-24.04`). Details for the owner's machine are in `CLAUDE.md`, section Environment.
 
-**Apple Silicon:** everything used here has arm64 builds (JDK, Node, uv, the container images, k3s). Not yet tried on a
-Mac by the team; report anything that differs.
+**Mac with Apple silicon:** `brew bundle` installs all of the above, `pnpm vm:create` makes the Linux VM that runs the containers
+(Ubuntu 24.04 with Docker Engine, sized for a Mac with 36 GB). Steps, memory table and the alternatives:
+[deploy/vm/README.md](deploy/vm/README.md). Every image and tool has an ARM build; the set-up has not been run on a real Mac yet.
 
 ### 2. Clone and set up
 
@@ -103,9 +104,9 @@ On Windows write `.\gradlew.bat` for `./gradlew`.
 
 ### Troubleshooting
 
-- **A port is taken** (5432, 6379, 4222, 8025, 8333 or 8080–8090): another PostgreSQL or app is running. Stop it, or
+- **A port is taken** (5432, 6379, 4222, 8025, 8333 or 8080–8097): another PostgreSQL or app is running. Stop it, or
   move the container ports in `.env.local` (`POSTGRES_PORT=…`) and point the services at them.
-- **`docker` not found or not running**: start OrbStack, Colima or Docker Desktop (macOS) or the Docker service (Linux),
+- **`docker` not found or not running**: start the VM (`pnpm vm:start` on macOS) or the Docker service (Linux),
   then `pnpm setup:check`.
 - **Start again from empty databases**: `pnpm infra:reset`, then `pnpm infra:up`.
 - **The web app shows an old screen after new route files**: stop it and run it with `--clear` (see `apps/client`).
@@ -114,22 +115,30 @@ On Windows write `.\gradlew.bat` for `./gradlew`.
 
 ## The parts and their ports
 
-| Part                                                            | Language         | Port | README                                              |
-| --------------------------------------------------------------- | ---------------- | ---- | --------------------------------------------------- |
-| [BFF](apps/bff/README.md)                                       | TypeScript       | 8080 | API for the apps, sessions, calls the services      |
-| [identity-service](services/identity-service/README.md)         | Kotlin           | 8081 | accounts, sign-in, tokens                           |
-| [web app / client](apps/client/README.md)                       | TypeScript, Expo | 8082 | the taxpayer and accountant app (web, iOS, Android) |
-| [tax-engine](services/tax-engine/README.md)                     | Kotlin           | 8083 | questions and tax rules per year (stateless)        |
-| [filing-service](services/filing-service/README.md)             | Kotlin           | 8084 | tax cases, answers, details                         |
-| [document-service](services/document-service/README.md)         | Python           | 8085 | upload and scan documents (API and worker)          |
-| [notification-service](services/notification-service/README.md) | Kotlin           | 8086 | emails                                              |
-| [admin-service](services/admin-service/README.md)               | Kotlin           | 8087 | feature flags and admin data                        |
-| [admin panel](apps/admin/README.md)                             | TypeScript       | 8088 | staff web app                                       |
-| [submission-service](services/submission-service/README.md)     | Kotlin           | 8089 | prepared return (PDF, XML) and submission           |
-| [audit-service](services/audit-service/README.md)               | Kotlin           | 8090 | who saw or changed what                             |
-| [api-gateway](services/api-gateway/README.md)                   | Kong (config)    | –    | the edge in Kubernetes; not used in way A           |
-| [billing-service](services/billing-service/README.md)           | Kotlin           | 8096 | firm invoicing and payments (AX10)                  |
-| [insights-service](services/insights-service/README.md)         | Kotlin           | 8095 | read models: Today, reports, planner, search (AX12) |
+| Part                                                            | Language         | Port | README                                                     |
+| --------------------------------------------------------------- | ---------------- | ---- | ---------------------------------------------------------- |
+| [BFF](apps/bff/README.md)                                       | TypeScript       | 8080 | API for the apps, sessions, calls the services             |
+| [identity-service](services/identity-service/README.md)         | Kotlin           | 8081 | accounts, sign-in, tokens                                  |
+| [web app / client](apps/client/README.md)                       | TypeScript, Expo | 8082 | the taxpayer and accountant app (web, iOS, Android)        |
+| [tax-engine](services/tax-engine/README.md)                     | Kotlin           | 8083 | questions and tax rules per year (stateless)               |
+| [filing-service](services/filing-service/README.md)             | Kotlin           | 8084 | tax cases, answers, details                                |
+| [document-service](services/document-service/README.md)         | Python           | 8085 | upload and scan documents (API and worker)                 |
+| [notification-service](services/notification-service/README.md) | Kotlin           | 8086 | emails                                                     |
+| [admin-service](services/admin-service/README.md)               | Kotlin           | 8087 | feature flags and admin data                               |
+| [admin panel](apps/admin/README.md)                             | TypeScript       | 8088 | staff web app                                              |
+| [submission-service](services/submission-service/README.md)     | Kotlin           | 8089 | prepared return (PDF, XML) and submission                  |
+| [audit-service](services/audit-service/README.md)               | Kotlin           | 8090 | who saw or changed what                                    |
+| [practice-service](services/practice-service/README.md)         | Kotlin           | 8091 | firms, their clients, engagement letters                   |
+| [work-service](services/work-service/README.md)                 | Kotlin           | 8092 | jobs, tasks, meetings and deadlines of a firm              |
+| [conversation-service](services/conversation-service/README.md) | Kotlin           | 8093 | messages, comments and mail of a firm                      |
+| [compliance-service](services/compliance-service/README.md)     | Kotlin           | 8094 | client due diligence of a firm                             |
+| [insights-service](services/insights-service/README.md)         | Kotlin           | 8095 | read models: Today, reports, planner, search (AX12)        |
+| [billing-service](services/billing-service/README.md)           | Kotlin           | 8096 | firm invoicing and payments (AX10)                         |
+| [accounting-service](services/accounting-service/README.md)     | Kotlin           | 8097 | bookkeeping, payroll and corporate tax of a firm's clients |
+| [api-gateway](services/api-gateway/README.md)                   | Kong (config)    | 8000 | the edge in Kubernetes; optional in ways A and B           |
+
+Every service has the same four pieces, checked by `scripts/service-setup.test.mjs`: a Dockerfile in its folder, an entry in
+the image build, a container in `docker-compose.apps.yml` and a Deployment in `deploy/k8s/base/apps`.
 
 Shared code: `libs/` (Kotlin), `packages/` (TypeScript). Every folder's README is listed in [docs/README.md](docs/README.md).
 
@@ -141,6 +150,7 @@ Shared code: `libs/` (Kotlin), `packages/` (TypeScript). Every folder's README i
 | `pnpm infra:reset`             | Stop and delete all local data                    |
 | `pnpm infra:status`            | List containers                                   |
 | `pnpm dev:stack`               | Run every service and the web app (way A)         |
+| `pnpm stack:up` / `stack:down` | Run / stop everything as containers (way B)       |
 | `pnpm mobile:dev`              | Expo for a real phone, pointed at this machine    |
 | `pnpm mobile:web`              | Web app on the LAN address for a phone browser    |
 | `pnpm setup:check`             | Check the installed tools                         |
@@ -180,23 +190,32 @@ skills/            Tax-law and design skills
 Each deployable builds into its own image; the build context is always the repository root,
 so shared code (`libs/`, `buildSrc/`) is copied into the build stage of each service.
 
-| Image                            | Dockerfile                                                                | Port |
-| -------------------------------- | ------------------------------------------------------------------------- | ---- |
-| `taxfiller/identity-service:dev` | `services/identity-service/Dockerfile`                                    | 8081 |
-| `taxfiller/tax-engine:dev`       | `services/tax-engine/Dockerfile`                                          | 8083 |
-| `taxfiller/filing-service:dev`   | `services/filing-service/Dockerfile`                                      | 8084 |
-| `taxfiller/bff:dev`              | `apps/bff/Dockerfile`                                                     | 8080 |
-| `taxfiller/client:dev`           | `apps/client/Dockerfile` (nginx config: `infra/docker/client-nginx.conf`) | 8080 |
+Every service in `services/` has a `Dockerfile` in its folder, as do `apps/bff`, `apps/client` and `apps/admin` (image
+`admin-web`); the scanner worker `document-worker-bg` is a target of document-service's. All images are named
+`taxfiller/<name>:dev`, run without root and build for Intel, AMD and ARM.
 
-**Way B.** Build on the Linux host (all images, or the named ones; `--push` also pushes to `localhost:5000` if a
-registry answers). On Linux that is this machine; on Windows and macOS see "The Linux host" below.
+**Way B.** Run all of them, with the data stores:
+
+```bash
+pnpm stack:up                  # builds the images that are missing, starts everything, waits until each is healthy
+pnpm stack:up -- --e2e         # the same with every feature switched on, as dev:stack -- --e2e
+pnpm stack:up -- --build bff   # after a change: build these images again (no name: all of them)
+pnpm stack:status              # state per container; pnpm stack:logs -- <name> for its output
+pnpm stack:down                # stops the applications, keeps the data stores and all data
+```
+
+The app is on <http://localhost:8082>, the admin panel on <http://localhost:8088>. Also `-- --gateway` (Kong on 8000) and
+`-- --scan` (malware scan of uploads with ClamAV). It uses the ports and the databases of way A, so run one of the two.
+The containers are described in `docker-compose.apps.yml`, which `pnpm stack:gen` writes from the cluster manifests, so a new
+setting is made once, in `deploy/k8s/base/apps`.
+
+Only build (all images, or the named ones; `--push` also pushes to the cluster's registry `localhost:5000`):
 
 ```bash
 pnpm vm docker-build-all.sh [--push] [name ...]
 ```
 
 The client's API address is a build argument: `EXPO_PUBLIC_BFF_URL` (default empty = same origin).
-`scripts/docker-smoke.sh` runs all five images on ports 18080-18090 and checks their health.
 
 ## Kubernetes (way C: k3s on the Linux host)
 
@@ -208,19 +227,18 @@ cluster data stores are ClusterIP only).
 k3s needs Linux with systemd. Every Kubernetes command (`pnpm k8s:*`, `pnpm vm <script>`) runs its shell scripts there
 through `scripts/lib/linux-host.mjs`, chosen by `TAXFILLER_LINUX`:
 
-| Your machine | Linux host                                     | `TAXFILLER_LINUX` (default first) | Create it once                                                                                            |
-| ------------ | ---------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Linux        | this machine                                   | `local`                           | nothing                                                                                                   |
-| Windows      | WSL 2 distribution                             | `wsl:Ubuntu-24.04`                | `wsl --install -d Ubuntu-24.04`, enable systemd, install Docker Engine in it                              |
-| macOS        | [OrbStack](https://orbstack.dev) Linux machine | `orb:taxfiller`                   | `orb create ubuntu:noble taxfiller`, then in it: `curl -fsSL https://get.docker.com \| sudo sh`           |
-| macOS        | [Lima](https://lima-vm.io) instance            | `lima:taxfiller`                  | `limactl start --name taxfiller --mount-writable template://ubuntu-lts`, then install Docker Engine in it |
+| Your machine | Linux host                                     | `TAXFILLER_LINUX` (default first) | Create it once                                                             |
+| ------------ | ---------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------- |
+| Linux        | this machine                                   | `local`                           | nothing                                                                    |
+| Windows      | WSL 2 distribution                             | `wsl:Ubuntu-24.04`                | `wsl --install -d Ubuntu-24.04`, enable systemd, `pnpm vm vm-provision.sh` |
+| macOS        | [Lima](https://lima-vm.io) virtual machine     | `lima:taxfiller`                  | `brew install lima`, `pnpm vm:create`                                      |
+| macOS        | or an [OrbStack](https://orbstack.dev) machine | `orb:taxfiller`                   | the same with `TAXFILLER_LINUX=orb:taxfiller` set                          |
 
 The repository must be visible inside the Linux host at a path the helper knows: WSL sees `C:\…` as `/mnt/c/…`;
-OrbStack and Lima mount your home folder at the same path, so keep the clone under your home folder (Lima needs the
-mount to be writable, because the scripts write the git-ignored secret files). `pnpm vm --where` prints the target and
-path; `pnpm setup:check -- --k8s` checks that it answers. The cluster's ports 80 and 443 reach your `localhost` through
-WSL's or OrbStack's port forwarding. **The macOS set-ups are written from the tools' documentation and not yet tried by
-the team**; the Windows set-up is the one in daily use.
+Lima gets this repository, writable, at the same path (nothing else of your files), OrbStack your home folder. `pnpm vm --where`
+prints the target and path; `pnpm setup:check -- --k8s` checks that it answers. The cluster's ports 80 and 443 reach your
+`localhost` through the port forwarding of WSL, Lima or OrbStack. Sizes and details: [deploy/vm/README.md](deploy/vm/README.md).
+**The macOS set-up is written from the tools' documentation and not yet tried on a Mac**; the Windows set-up is in daily use.
 
 Kubernetes extras on your machine: `kubectl` (for `pnpm k8s:render`); `kubeconform` is used from the Linux host when not
 installed locally.
@@ -277,7 +295,7 @@ and validate the overlays. Details, credentials locations and URLs: [deploy/READ
 
 ### Applications
 
-The five images plus Kong run in namespace `taxfiller`; `https://taxfiller.localhost` is the only
+All images plus Kong run in namespace `taxfiller`; `https://taxfiller.localhost` is the only
 public address (ingress-nginx terminates TLS with `taxfiller-tls`).
 
 ```
@@ -319,7 +337,7 @@ pnpm k8s:smoke                      # full sign-in over HTTPS from your machine 
   Notes:
 
 - Ports 80 and 443 are held by a small systemd service (`taxfiller-port-holder`) because ServiceLB
-  only adds iptables rules and WSL (or OrbStack) forwards a port only when something listens on it.
+  only adds iptables rules and WSL, Lima or OrbStack forwards a port only when something listens on it.
 - The CA certificate is exported to `deploy/k8s/local-ca.crt` (public part, git-ignored). Trusting
   it is a manual step if you want browsers to accept `https://taxfiller.localhost`: on Windows import it into
   "Trusted Root Certification Authorities"; on macOS
@@ -411,7 +429,7 @@ pnpm e2e                                                        # mobile and des
 ```
 
 The same suite also runs against the k3s cluster at `https://taxfiller.localhost` (it must be up,
-see `pnpm k8s:check`). One switch, `E2E_TARGET=local` (default) or `cluster`, derives
+see `pnpm k8s:check`). One switch, `E2E_TARGET=local` (default), `stack` (the containers of `pnpm stack:up`) or `cluster`, derives
 every URL, the session cookie name (`tf_session` vs `__Host-tf_session`, Secure) and Mailpit.
 
 ```

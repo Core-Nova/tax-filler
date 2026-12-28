@@ -2,8 +2,8 @@
 // (scripts/vm-*.sh, scripts/docker-build-all.sh) live.
 //
 //   Windows  WSL 2 distribution            TAXFILLER_LINUX=wsl:Ubuntu-24.04   (default)
-//   macOS    OrbStack Linux machine         TAXFILLER_LINUX=orb:taxfiller      (default)
-//            or a Lima instance             TAXFILLER_LINUX=lima:taxfiller
+//   macOS    Lima virtual machine           TAXFILLER_LINUX=lima:taxfiller     (default; made by `pnpm vm:create`)
+//            or an OrbStack machine         TAXFILLER_LINUX=orb:taxfiller
 //   Linux    this machine                   TAXFILLER_LINUX=local              (default)
 //
 // CLI (also `pnpm vm …`):
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const root = path.resolve(here, '../..');
 
-const DEFAULTS = { win32: 'wsl:Ubuntu-24.04', darwin: 'orb:taxfiller' };
+const DEFAULTS = { win32: 'wsl:Ubuntu-24.04', darwin: 'lima:taxfiller' };
 
 /** The configured target as {kind, name}: kind is wsl, orb, lima or local. */
 export function target() {
@@ -31,7 +31,7 @@ export function target() {
   return { kind, name };
 }
 
-/** The repository path as the Linux host sees it (WSL mounts C:\ at /mnt/c; OrbStack and Lima mount the home folder at the same path). */
+/** The repository path as the Linux host sees it (WSL mounts C:\ at /mnt/c; OrbStack mounts the home folder and `pnpm vm:create` mounts the repository in Lima, both at the same path). */
 export function repoPath() {
   if (target().kind !== 'wsl') return root;
   const m = /^([A-Za-z]):[\\/](.*)$/.exec(root);
@@ -98,9 +98,20 @@ export function keepAlive() {
   };
 }
 
-/** docker on the machine that runs the local containers (pnpm infra:*): WSL on Windows, docker itself elsewhere. */
+/**
+ * docker on the machine that runs the local containers (pnpm infra:*, stack:*): the engine inside the VM for WSL and Lima,
+ * the `docker` of this machine otherwise (OrbStack brings its own engine; Linux; TAXFILLER_LINUX=local with another one).
+ */
 export function dockerArgv(args) {
-  return process.platform === 'win32' ? linuxArgv(['docker', ...args]) : ['docker', args];
+  return ['wsl', 'lima'].includes(target().kind)
+    ? linuxArgv(['docker', ...args])
+    : ['docker', args];
+}
+
+/** A path of this repository (absolute, on this machine) as the machine of dockerArgv sees it. */
+export function dockerPath(file) {
+  if (target().kind !== 'wsl') return file;
+  return `${repoPath()}/${path.relative(root, file).replaceAll('\\', '/')}`;
 }
 
 function prelude() {

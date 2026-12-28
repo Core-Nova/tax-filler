@@ -12,8 +12,8 @@
 set -euo pipefail
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 M="$REPO/deploy/platform/monitoring"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}"
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 LOKI_CHART_VERSION=7.7.0
 LOKI_CHART_SHA256=174c803546f65879a5b4dac60d2780621fd69bc790c1e66de936046e43ccbc43 # loki-7.7.0.tgz
 ALLOY_CHART_VERSION=1.17.0
@@ -27,12 +27,7 @@ TMP="$(mktemp -d)"
 chmod 755 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
-if ! command -v helm >/dev/null 2>&1; then
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  export PATH="$TMP/linux-amd64:$PATH"
-fi
+ensure_helm_in "$TMP"
 curl -fsSL "https://github.com/grafana/helm-charts/releases/download/helm-loki-${LOKI_CHART_VERSION}/loki-${LOKI_CHART_VERSION}.tgz" -o "$TMP/loki.tgz"
 echo "$LOKI_CHART_SHA256  $TMP/loki.tgz" | sha256sum -c -
 curl -fsSL "https://github.com/grafana/helm-charts/releases/download/alloy-${ALLOY_CHART_VERSION}/alloy-${ALLOY_CHART_VERSION}.tgz" -o "$TMP/alloy.tgz"

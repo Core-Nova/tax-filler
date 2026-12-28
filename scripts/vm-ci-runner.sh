@@ -28,6 +28,9 @@ CI_HOME="/home/$CI_USER"
 CI_MEMORY_MAX="${CI_MEMORY_MAX:-5G}" # the runner's Docker (all jobs) may use this much of the VM's memory
 # shellcheck disable=SC1091
 . "$D/versions.env"
+# shellcheck disable=SC1091 # vm_arch, by_arch
+. "$REPO/scripts/lib/vm-tools.sh"
+ACT_RUNNER_SHA256="$(by_arch "$ACT_RUNNER_SHA256" "$ACT_RUNNER_SHA256_ARM64")"
 IMAGE="$IMAGE_NAME:$IMAGE_TAG"
 
 die() {
@@ -132,7 +135,8 @@ ensure_rootless_docker() {
 install_runner_binary() {
   say "act_runner $ACT_RUNNER_VERSION"
   if command -v act_runner >/dev/null && act_runner --version 2>/dev/null | grep -q "$ACT_RUNNER_VERSION"; then return 0; fi
-  local url="https://dl.gitea.com/act_runner/$ACT_RUNNER_VERSION/act_runner-$ACT_RUNNER_VERSION-linux-amd64"
+  local url
+  url="https://dl.gitea.com/act_runner/$ACT_RUNNER_VERSION/act_runner-$ACT_RUNNER_VERSION-linux-$(vm_arch)"
   local tmp got pub
   tmp="$(mktemp -d)"
   curl -fsSL -o "$tmp/act_runner" "$url"

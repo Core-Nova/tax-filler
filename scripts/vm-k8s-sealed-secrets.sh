@@ -17,12 +17,13 @@ S="$REPO/deploy/platform/sealed-secrets"
 NS=sealed-secrets
 NAME=sealed-secrets-controller
 KEY_LABEL=sealedsecrets.bitnami.com/sealed-secrets-key
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}" # helm-v4.3.3-linux-amd64.tar.gz
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 CHART_VERSION=2.22.0
 CHART_SHA256="${CHART_SHA256:-}" # sealed-secrets-2.22.0.tgz, release helm-v2.22.0
 KUBESEAL_VERSION=0.41.2
-KUBESEAL_SHA256="${KUBESEAL_SHA256:-}" # kubeseal-0.41.2-linux-amd64.tar.gz, from sealed-secrets_0.41.2_checksums.txt
+# sealed-secrets_0.41.2_checksums.txt of the release, amd64 and arm64
+KUBESEAL_SHA256="${KUBESEAL_SHA256-$(by_arch 666b5db6788ad1dedb56e2d97064e1cc3779aa77bbd6f4b56b62beeb1941ed79 8a73c0b252f6c0e8752a7a749da51f55a6e99dc5603e3bd29ed3c00ff9e82db2)}"
 MODE="${1:-install}"
 FILE="${2:-}"
 TMP="$(mktemp -d)"
@@ -37,14 +38,6 @@ need_pin() { # name value
   [ -n "$2" ] && return 0
   echo "$1 is not pinned yet: check the SHA-256 against the release (deploy/platform/sealed-secrets/README.md) and set it" >&2
   exit 1
-}
-
-ensure_helm() {
-  command -v helm >/dev/null 2>&1 && return 0
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  sudo install -m 0755 "$TMP/linux-amd64/helm" /usr/local/bin/helm
 }
 
 install_controller() {
@@ -65,7 +58,7 @@ install_controller() {
 
 install_kubeseal() {
   need_pin KUBESEAL_SHA256 "$KUBESEAL_SHA256"
-  curl -fsSL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz" -o "$TMP/kubeseal.tgz"
+  curl -fsSL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-$(vm_arch).tar.gz" -o "$TMP/kubeseal.tgz"
   echo "$KUBESEAL_SHA256  $TMP/kubeseal.tgz" | sha256sum -c -
   tar -xzf "$TMP/kubeseal.tgz" -C "$TMP" kubeseal
   sudo install -m 0755 "$TMP/kubeseal" /usr/local/bin/kubeseal
