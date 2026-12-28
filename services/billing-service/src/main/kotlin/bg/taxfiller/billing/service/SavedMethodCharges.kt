@@ -77,6 +77,7 @@ class SavedMethodCharges(
                         firm,
                         plan.attempt.id,
                         AttemptChange(AttemptStatus.FAILED, clock.instant(), FailureReasons.PROVIDER_UNAVAILABLE),
+                        AttemptStatus.AWAITING_PROVIDER,
                     )
                 }
                 throw e

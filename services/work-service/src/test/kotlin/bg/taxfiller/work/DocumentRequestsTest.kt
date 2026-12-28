@@ -5,9 +5,12 @@ import bg.taxfiller.messaging.DocumentReceived
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.work.event.WorkCommandListener
+import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.service.ReminderCadence
+import bg.taxfiller.work.service.RequestItemService
 import bg.taxfiller.work.service.RequestReminderService
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -18,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /** Document requests per job (AF09, `firm.document_requests` on): lines, the job's waiting status, scheduled reminders, the portal list. */
 @SpringBootTest(properties = [CONSUMERS_OFF, RELAY_OFF, "taxfiller.work.flags.enabled=firm.work,firm.document_requests", SWEEP_OFF])
@@ -27,6 +31,8 @@ class DocumentRequestsTest : WorkTestBase() {
     @Autowired lateinit var documents: WorkCommandListener
 
     @Autowired lateinit var reminders: RequestReminderService
+
+    @Autowired lateinit var items: RequestItemService
 
     private fun lines(vararg extra: Map<String, Any?>): List<Map<String, Any?>> =
         listOf(
@@ -199,6 +205,29 @@ class DocumentRequestsTest : WorkTestBase() {
         inFirm(firm) { jdbc.sql("update doc_request set data = data - 'lastReminderOn'").update() }
         reminders.sweep() shouldBe 0
     }
+
+    @Test
+    fun `two replicas that find the same request due remind once`() {
+        val firm = newFirm()
+        val who = accountant(firm)
+        val client = someone()
+        contact(firm, client, listOf("upload"))
+        val request = requestFor(who, client, null)
+        sentOn(firm, request.id, today.minusDays(3))
+        // both sweeps read the request before either reminded: each calls this once
+        val sent =
+            (1..2)
+                .map { CompletableFuture.supplyAsync { remindScheduled(firm, request.id) } }
+                .map { it.join() }
+        sent shouldContainExactlyInAnyOrder listOf(true, false)
+        remindedFor(request.id).size shouldBe 1
+        get("requests/${request.id}", who).body!!["data"]["autoReminders"].asInt() shouldBe 1
+    }
+
+    private fun remindScheduled(
+        firm: String,
+        request: String,
+    ): Boolean = items.remind(Caller.system(UUID.fromString(firm)), UUID.fromString(request), scheduled = true)
 
     @Test
     fun `a nudge by hand counts for the day and the cadence only moves with scheduled reminders`() {

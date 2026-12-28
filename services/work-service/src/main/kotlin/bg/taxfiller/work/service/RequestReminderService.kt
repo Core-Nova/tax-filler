@@ -92,11 +92,8 @@ class RequestReminderService(
             val client = request.clientId
             val key = keyOf(request, firm, today)
             val go = client != null && client !in reminded && key != null
-            if (go) {
-                items.remind(Caller.system(firm.id), request.id, scheduled = true, eventKey = key!!)
-                reminded.add(client!!)
-            }
-            go
+            if (go) reminded.add(client!!)
+            go && items.remind(Caller.system(firm.id), request.id, scheduled = true, eventKey = key!!)
         }
     }
 

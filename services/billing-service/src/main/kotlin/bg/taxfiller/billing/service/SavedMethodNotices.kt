@@ -134,7 +134,8 @@ class SavedMethodNotices(
         val method = if (attempt.kind == AttemptKinds.COLLECTION) PaymentMethods.DIRECT_DEBIT else PaymentMethods.CARD
         val entry = PaymentEntry(attempt.amount, attempt.currency, LocalDate.ofInstant(notice.at, SOFIA), method, null)
         parts.settlement.record(Caller.system(firm), invoice, entry, PaymentOrigin(PaymentSources.PROVIDER, attempt.providerRef))
-        parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.SUCCEEDED, clock.instant()))
+        val change = AttemptChange(AttemptStatus.SUCCEEDED, clock.instant())
+        check(parts.attempts.move(firm, attempt.id, change, AttemptStatus.AWAITING_PROVIDER)) { "a locked attempt changed its status" }
     }
 
     private fun enabled(

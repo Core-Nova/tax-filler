@@ -108,6 +108,7 @@ class RequestItemService(
     /**
      * Reminds the client group. By hand it counts in `reminders`; [scheduled] (the sweep, AF09) counts in
      * `autoReminders` instead, so the cadence is not moved by someone's nudge. Both note the day in `lastReminderOn`.
+     * False when a scheduled one finds the request reminded today already: two replicas sweep at the same moment.
      * [eventKey] is `work.request.reminder`, or `work.request.missing` for a return's request (AF58).
      */
     fun remind(
@@ -115,17 +116,19 @@ class RequestItemService(
         id: UUID,
         scheduled: Boolean = false,
         eventKey: String = REMINDER_KEY,
-    ) {
+    ): Boolean =
         transactions.inFirm(caller.firmId) {
             val current = writer.locked(caller, id)
+            val today = LocalDate.ofInstant(clock.instant(), AbsenceCover.FIRM_ZONE).toString()
+            if (scheduled && current.data.path(RequestKind.LAST_REMINDER_ON).asText("") == today) return@inFirm false
             if (current.status !in RequestKind.OPEN) throw TransitionNotAllowedException(current.status, REMIND)
             val counter = if (scheduled) RequestKind.AUTO_REMINDERS else RequestKind.REMINDERS
             val data = current.data.deepCopy().put(counter, current.data.path(counter).asInt(0) + 1)
-            data.put(RequestKind.LAST_REMINDER_ON, LocalDate.ofInstant(clock.instant(), AbsenceCover.FIRM_ZONE).toString())
+            data.put(RequestKind.LAST_REMINDER_ON, today)
             writer.save(caller, current, current.status, data)
             notifyContacts(caller, current, eventKey)
+            true
         }
-    }
 
     /** `notify.requested` [eventKey] to the request's client contacts who may upload; refs `requestId` and `clientId`. */
     fun notifyContacts(

@@ -155,18 +155,24 @@ class DirectDebitSweepService(
             val token = mandate?.providerToken
             when {
                 mandate?.status != MethodStatus.ACTIVE || token == null -> {
-                    parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.CANCELLED, now, FailureReasons.METHOD_REMOVED))
+                    parts.attempts.move(
+                        firm,
+                        attempt.id,
+                        AttemptChange(AttemptStatus.CANCELLED, now, FailureReasons.METHOD_REMOVED),
+                        AttemptStatus.WAITING,
+                    )
                     null
                 }
                 invoice == null || open == null || open.signum() <= 0 -> {
-                    parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.CANCELLED, now))
+                    parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.CANCELLED, now), AttemptStatus.WAITING)
                     null
                 }
                 else -> {
                     val amount = open.min(attempt.amount)
-                    parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.PENDING, now, amount = amount))
+                    val change = AttemptChange(AttemptStatus.PENDING, now, amount = amount)
+                    val mine = parts.attempts.move(firm, attempt.id, change, AttemptStatus.WAITING)
                     val reference = invoice.data.path(InvoiceKind.NUMBER).asText(invoice.id.toString())
-                    DueCollection(attempt.copy(amount = amount), token, reference)
+                    if (mine) DueCollection(attempt.copy(amount = amount, status = AttemptStatus.PENDING), token, reference) else null
                 }
             }
         }
@@ -192,7 +198,8 @@ class DirectDebitSweepService(
             transactions.inFirm(firm) { parts.outcomes.afterCharge(attempt, result) }
             true
         } catch (_: ProviderUnavailableException) {
-            transactions.inFirm(firm) { parts.attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.SCHEDULED, clock.instant())) }
+            val again = AttemptChange(AttemptStatus.SCHEDULED, clock.instant())
+            transactions.inFirm(firm) { parts.attempts.move(firm, attempt.id, again, AttemptStatus.AWAITING_PROVIDER) }
             false
         }
     }

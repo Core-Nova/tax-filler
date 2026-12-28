@@ -89,6 +89,9 @@ object AttemptStatus {
 
     /** Waiting for the provider's notice: a webhook outcome is taken only in these. */
     val AWAITING_PROVIDER = setOf(PENDING, REQUIRES_ACTION)
+
+    /** Waiting for its collection day; the sweep that moves it to [PENDING] is the one that asks the provider. */
+    val WAITING = setOf(SCHEDULED)
 }
 
 /** Why an attempt failed or was cancelled (codes only; the provider's own text is never kept). */

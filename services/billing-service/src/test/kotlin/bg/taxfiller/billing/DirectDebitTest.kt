@@ -1,14 +1,20 @@
 package bg.taxfiller.billing
 
+import bg.taxfiller.billing.model.AttemptStatus
+import bg.taxfiller.billing.repository.AttemptChange
+import bg.taxfiller.billing.repository.AttemptStore
 import bg.taxfiller.billing.service.DirectDebitSweepService
 import bg.taxfiller.messaging.NotifyContract
 import com.fasterxml.jackson.databind.JsonNode
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
 
 /**
  * Direct debit (AF40): a mandate makes the sweep schedule a collection of each unpaid invoice of the client group,
@@ -16,6 +22,8 @@ import java.time.ZoneId
  */
 class DirectDebitTest : SavedMethodTestBase() {
     @Autowired lateinit var sweep: DirectDebitSweepService
+
+    @Autowired lateinit var store: AttemptStore
 
     private fun today(): LocalDate = LocalDate.now(ZoneId.of("Europe/Sofia"))
 
@@ -87,6 +95,28 @@ class DirectDebitTest : SavedMethodTestBase() {
         get("invoices/${soon.id}/history", partner).body!!["items"][0]["note"].asText() shouldBe "payment_failed:insufficient_funds"
         sweep.runOnce(500)
         attempts(soon, payer).map { it["status"].asText() } shouldContainExactly listOf("failed")
+    }
+
+    @Test
+    fun `a due collection is taken by one replica only, and a settled attempt never moves again`() {
+        val firm = newFirm()
+        val partner = partner(firm)
+        val client = someone()
+        val payer = contact(firm, client, listOf("pay"))
+        activeMandate(payer, client)
+        val invoice = dueIn(partner, client, 1)
+        sweep.runOnce(500)
+        val id = attempts(invoice, payer).single()["id"].asText()
+        val move = { to: String, from: Set<String> ->
+            inFirm(firm) { store.move(UUID.fromString(firm), UUID.fromString(id), AttemptChange(to, FIXED_INSTANT), from) }
+        }
+        // both replicas listed it as due before either took it
+        (1..2)
+            .map { CompletableFuture.supplyAsync { move(AttemptStatus.PENDING, AttemptStatus.WAITING) } }
+            .map { it.join() } shouldContainExactlyInAnyOrder listOf(true, false)
+        webhook(chargeNotice(id, "charge.succeeded")).status shouldBe 204
+        move(AttemptStatus.FAILED, AttemptStatus.AWAITING_PROVIDER) shouldBe false
+        attempts(invoice, payer).single()["status"].asText() shouldBe "succeeded"
     }
 
     @Test

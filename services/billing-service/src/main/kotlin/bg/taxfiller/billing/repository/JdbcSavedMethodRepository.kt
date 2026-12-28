@@ -189,12 +189,14 @@ class JdbcSavedMethodRepository(
         firmId: UUID,
         id: UUID,
         change: AttemptChange,
-    ) {
+        from: Set<String>,
+    ): Boolean =
         jdbc
             .sql(
                 "update payment_attempt set status = ?, updated_at = ?, failure_reason = coalesce(?, failure_reason), " +
                     "provider_ref = coalesce(?, provider_ref), amount = coalesce(?, amount), " +
-                    "action_url = case when ? = 'requires_action' then coalesce(?, action_url) end where firm_id = ? and id = ?",
+                    "action_url = case when ? = 'requires_action' then coalesce(?, action_url) end " +
+                    "where firm_id = ? and id = ? and status = any(?)",
             ).params(
                 change.status,
                 Timestamp.from(change.at),
@@ -205,8 +207,8 @@ class JdbcSavedMethodRepository(
                 change.actionUrl,
                 firmId,
                 id,
-            ).update()
-    }
+                from.sorted().toTypedArray(),
+            ).update() == 1
 
     override fun collectionsDue(
         firmId: UUID,

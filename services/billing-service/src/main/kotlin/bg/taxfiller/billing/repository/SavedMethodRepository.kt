@@ -90,12 +90,16 @@ interface AttemptStore {
         limit: Int,
     ): List<PaymentAttempt>
 
-    /** Moves the attempt as [change] says. */
+    /**
+     * Moves the attempt as [change] says when its status is one of [from]; false when it is not (any more): another
+     * replica or the provider's webhook was first, and the caller does nothing further with it.
+     */
     fun move(
         firmId: UUID,
         id: UUID,
         change: AttemptChange,
-    )
+        from: Set<String>,
+    ): Boolean
 
     /** Scheduled collections whose day has come, earliest first. */
     fun collectionsDue(

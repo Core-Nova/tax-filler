@@ -41,10 +41,12 @@ class AttemptOutcomes(
     fun fail(
         attempt: PaymentAttempt,
         reason: String,
+        providerRef: String? = null,
     ) {
         val firm = attempt.firmId
         val now = clock.instant()
-        attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.FAILED, now, reason))
+        val failed = AttemptChange(AttemptStatus.FAILED, now, reason, providerRef)
+        if (!attempts.move(firm, attempt.id, failed, AttemptStatus.AWAITING_PROVIDER)) return // settled already: told once
         if (reason == FailureReasons.MANDATE_REVOKED) methods.find(firm, attempt.methodId)?.let { retire(it, now) }
         val invoice = store.reader.find(InvoiceKind.table, firm, attempt.invoiceId)?.let(store.rows::toModel) ?: return
         val line = HistoryLine(now, Caller.system(firm).actorId, HistoryKind.SYSTEM, note = "$FAILED_NOTE:$reason")
@@ -59,7 +61,7 @@ class AttemptOutcomes(
      * The provider's first answer to [attempt]'s charge (OP14), in the firm's transaction: pending waits for the
      * webhook; declined fails the attempt at once with the provider's code ([fail]); action required waits for the
      * customer's step on the provider's page, except for a direct-debit collection, which nobody is there to finish
-     * (`authentication_failed`). Returns the attempt as it now stands.
+     * (`authentication_failed`). An attempt the webhook settled meanwhile keeps its result. Returns the attempt as it now stands.
      */
     fun afterCharge(
         attempt: PaymentAttempt,
@@ -68,28 +70,27 @@ class AttemptOutcomes(
         val firm = attempt.firmId
         val now = clock.instant()
         val ref = result.providerRef
-        return when {
+        when {
             result.outcome == ChargeResult.DECLINED -> {
-                attempts.move(firm, attempt.id, AttemptChange(attempt.status, now, providerRef = ref))
-                val reason = FailureReasons.of(result.failureCode)
-                fail(attempt, reason)
-                attempt.copy(status = AttemptStatus.FAILED, providerRef = ref, failureReason = reason, updatedAt = now)
+                fail(attempt, FailureReasons.of(result.failureCode), ref)
             }
             result.outcome == ChargeResult.ACTION_REQUIRED && attempt.kind == AttemptKinds.CHARGE && result.actionUrl != null -> {
                 val change = AttemptChange(AttemptStatus.REQUIRES_ACTION, now, providerRef = ref, actionUrl = result.actionUrl)
-                attempts.move(firm, attempt.id, change)
-                attempt.copy(status = AttemptStatus.REQUIRES_ACTION, providerRef = ref, actionUrl = result.actionUrl, updatedAt = now)
+                attempts.move(firm, attempt.id, change, AttemptStatus.AWAITING_PROVIDER)
             }
             result.outcome == ChargeResult.ACTION_REQUIRED -> {
-                attempts.move(firm, attempt.id, AttemptChange(attempt.status, now, providerRef = ref))
-                fail(attempt, FailureReasons.AUTHENTICATION_FAILED)
-                attempt.copy(status = AttemptStatus.FAILED, providerRef = ref, failureReason = FailureReasons.AUTHENTICATION_FAILED)
+                fail(attempt, FailureReasons.AUTHENTICATION_FAILED, ref)
             }
             else -> {
-                attempts.move(firm, attempt.id, AttemptChange(AttemptStatus.PENDING, now, providerRef = ref))
-                attempt.copy(status = AttemptStatus.PENDING, providerRef = ref, updatedAt = now)
+                attempts.move(
+                    firm,
+                    attempt.id,
+                    AttemptChange(AttemptStatus.PENDING, now, providerRef = ref),
+                    AttemptStatus.AWAITING_PROVIDER,
+                )
             }
         }
+        return attempts.attemptForUpdate(firm, attempt.id) ?: attempt
     }
 
     /** An active method is no longer used: removed by the system, its scheduled collections cancelled. */
