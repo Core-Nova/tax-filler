@@ -1,6 +1,6 @@
 // Static memory budget of the cluster, from the rendered manifests (no cluster access).
 //   pnpm k8s:budget                 table per environment, the platform and which combinations fit
-//   pnpm k8s:budget -- --vm-gb 22   VM memory in GiB (default 15; or the variable TAXFILLER_VM_GB)
+//   pnpm k8s:budget -- --vm-gb 22   VM memory in GiB (default 15, on macOS 20; or the variable TAXFILLER_VM_GB)
 //   pnpm k8s:budget -- -v           also every workload of every environment
 // Figures are memory requests x replicas (HPA minReplicas where there is an HPA); "lim" is the same with
 // limits, the worst case. Platform = Gitea, Headlamp (rendered) and Argo CD (estimate); the system share is

@@ -1,7 +1,9 @@
 // S20: the static memory budget (pure parts: quantities, replicas and HPA, LimitRange defaults, combinations,
 // unpark decision, environment states, argument parsing). Made-up manifests, no cluster, no kubectl.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   envStates,
   fitTable,
@@ -17,6 +19,7 @@ import {
   totalOf,
   unparkDecision,
   vmMibFrom,
+  DEFAULT_VM_GB,
   workloadsOf,
 } from './lib/k8s-budget.mjs';
 
@@ -183,7 +186,7 @@ test('parseParkArgs, vmMibFrom, parkMessage and stateText', () => {
     check: false,
   });
   assert.equal(parseParkArgs(['--check', 'unpark', 'dev']).check, true);
-  assert.equal(vmMibFrom(undefined, undefined), 15 * 1024);
+  assert.equal(vmMibFrom(undefined, undefined), DEFAULT_VM_GB * 1024);
   assert.equal(vmMibFrom(undefined, '22'), 22 * 1024);
   assert.equal(vmMibFrom('22.5', '15'), 22.5 * 1024);
   assert.throws(() => vmMibFrom('abc', undefined), /positive number/);
@@ -199,4 +202,11 @@ test('parseParkArgs, vmMibFrom, parkMessage and stateText', () => {
 test('without a LimitRange a request defaults to the limit', () => {
   const [w] = workloadsOf([workload('Deployment', 'x', 'n', [container(undefined, '300Mi')])]);
   assert.deepEqual([w.requestMib, w.limitMib], [300, 300]);
+});
+
+test('k8s-park.mjs starts: without an environment it prints its usage and changes nothing', () => {
+  const script = fileURLToPath(new URL('./k8s-park.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /usage: k8s-park\.mjs park\|unpark dev\|staging\|prod\|local-vm/);
 });

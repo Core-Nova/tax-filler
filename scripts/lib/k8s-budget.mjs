@@ -192,8 +192,11 @@ export function parkMessage(env, envs) {
   return `budget freed by parking ${env}: ${gibText(e.requestMib)} requests (${gibText(e.limitMib)} limits).`;
 }
 
-/** VM memory in MiB from an argument (GiB, "15" or "22.5") or the TAXFILLER_VM_GB variable; default 15. */
-export function vmMibFrom(arg, envValue, fallbackGb = 15) {
+/** Memory of the VM when nothing says otherwise: the WSL machine has 15 GiB, `pnpm vm:create` gives a Mac's VM 20. */
+export const DEFAULT_VM_GB = process.platform === 'darwin' ? 20 : 15;
+
+/** VM memory in MiB from an argument (GiB, "15" or "22.5") or the TAXFILLER_VM_GB variable; else DEFAULT_VM_GB. */
+export function vmMibFrom(arg, envValue, fallbackGb = DEFAULT_VM_GB) {
   const raw = arg ?? envValue;
   const gb = raw === undefined || raw === '' ? fallbackGb : Number(raw);
   if (!Number.isFinite(gb) || gb <= 0)

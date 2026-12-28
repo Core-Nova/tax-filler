@@ -3,7 +3,7 @@
 //   pnpm k8s:up                   install, build and push images, data, apps, checks, smoke test
 //   pnpm k8s:up -- --skip-build   same, without rebuilding the images
 // Before the steps it prints which environments run or are parked and whether local-vm fits next to them (static
-// budget, pnpm k8s:budget; VM memory TAXFILLER_VM_GB, default 15); a warning never stops the run.
+// budget, pnpm k8s:budget; VM memory TAXFILLER_VM_GB, default 15, on macOS 20); a warning never stops the run.
 // Stops at the first failing step. On WSL a background `sleep` keeps the VM from stopping during the run.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

@@ -26,7 +26,7 @@ const ENV_TARGETS = {
   staging: ['deploy/k8s/overlays/staging/apps', 'deploy/k8s/overlays/staging/data'],
   prod: ['deploy/k8s/overlays/prod/apps', 'deploy/k8s/overlays/prod/data'],
 };
-const ENV_NAMESPACES = {
+export const ENV_NAMESPACES = {
   'local-vm': ['taxfiller', 'taxfiller-data'],
   dev: ['taxfiller-dev', 'taxfiller-dev-data'],
   staging: ['taxfiller-staging', 'taxfiller-staging-data'],

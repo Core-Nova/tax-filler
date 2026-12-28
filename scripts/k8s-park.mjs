@@ -4,7 +4,7 @@
 //   pnpm k8s:park <env>      env: dev | staging | prod | local-vm
 //   pnpm k8s:unpark <env>    refuses when the environments that run plus <env> do not fit the VM memory
 //                            (static budget, pnpm k8s:budget); --force overrides; --check only prints the verdict.
-//                            VM memory: TAXFILLER_VM_GB, default 15.
+//                            VM memory: TAXFILLER_VM_GB, default 15, on macOS 20.
 // Argo CD ignores /spec/replicas (see deploy/argocd/apps/applicationset.yaml), so selfHeal does not
 // undo a park. Parking apps comes before data; unparking starts data first.
 import { linuxScript } from './lib/linux-host.mjs';
