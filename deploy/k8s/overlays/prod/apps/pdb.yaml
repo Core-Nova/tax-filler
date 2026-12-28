@@ -131,6 +131,26 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: admin-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: admin-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: audit-service
+  annotations: { argocd.argoproj.io/sync-wave: '5' }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: audit-service }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: bff
   annotations: { argocd.argoproj.io/sync-wave: '5' }
 spec:

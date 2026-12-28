@@ -127,6 +127,8 @@ const DEPLOYMENTS = {
   'accounting-service': 1,
   'insights-service': 1,
   'billing-service': 1,
+  'admin-service': 1,
+  'audit-service': 1,
   bff: 2,
   client: 2,
   'admin-web': 2,
@@ -182,9 +184,8 @@ export const ENVS = {
     errorTracking: false,
     // OP03: product analytics with the self-hosted Umami (deploy/platform/umami). true hands the BFF (the sender of
     // POST /api/analytics/view) and admin-service (the reader) the in-cluster address and the optional Secret keys below;
-    // nothing is sent or read without them and the flag ops.product_analytics. Refused while admin-service is not
-    // deployed by the overlays (analyticsPatch): its folder is in base/apps but not listed in base/apps/kustomization.yaml
-    // nor in DEPLOYMENTS (deploy/README.md, "Not yet in the base").
+    // nothing is sent or read without them and the flag ops.product_analytics. Refused where admin-service is not
+    // deployed by the overlays (analyticsPatch).
     analytics: false,
     adminAllow: ADMIN_ALLOW,
     healthDataConsent: false, // V34: set true to switch consent.health_data on here (owner's decision; plus the client flag)
@@ -376,9 +377,7 @@ function firmUrl(app, name, port) {
 }
 
 /** Config patches of the seven firm services (AX06 to AX12, TX09): database, NATS, identity keys and the hops between them. */
-function firmConfigPatches(app, data, issuer, jwks, pg) {
-  const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
-  const common = [issuer, jwks, nats];
+function firmConfigPatches(app, data, common, pg, webUrl) {
   return [
     firmPatch(
       'practice',
@@ -397,6 +396,7 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
         ...common,
         replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
         replaceOp('/data/FILING_URL', firmUrl(app, 'filing', 8084)),
+        replaceOp('/data/WORK_WEB_BASE', webUrl),
         replaceOp('/data/WORK_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
         replaceOp('/data/WORK_TOKEN_URL', `${firmUrl(app, 'identity', 8081)}/oauth2/token`),
       ],
@@ -449,6 +449,8 @@ function firmConfigPatches(app, data, issuer, jwks, pg) {
       'billing',
       [
         ...common,
+        replaceOp('/data/BILLING_IDENTITY_URL', firmUrl(app, 'identity', 8081)),
+        replaceOp('/data/BILLING_PLAN_RETURN_URL', `${webUrl}/account`),
         replaceOp('/data/BILLING_PRACTICE_URL', firmUrl(app, 'practice', 8091)),
         replaceOp('/data/BILLING_DOCUMENT_URL', firmUrl(app, 'document', 8085)),
       ],
@@ -467,6 +469,9 @@ function bffPatches(env, app, data, issuer, identity) {
       issuer,
       replaceOp('/data/IDENTITY_INTERNAL_URL', identity),
       replaceOp('/data/FILING_URL', `http://filing-service.${app}.svc:8084`),
+      replaceOp('/data/TAX_ENGINE_URL', `http://tax-engine.${app}.svc:8083`),
+      replaceOp('/data/ADMIN_URL', `http://admin-service.${app}.svc:8087`),
+      replaceOp('/data/AUDIT_URL', `http://audit-service.${app}.svc:8090`),
       replaceOp('/data/SUBMISSION_URL', `http://submission-service.${app}.svc:8089`),
       replaceOp('/data/DOCUMENT_URL', `http://document-service.${app}.svc:8085`),
       replaceOp('/data/NOTIFICATION_URL', `http://notification-service.${app}.svc:8086`),
@@ -522,6 +527,8 @@ function configPatches(env, app, data) {
   const identity = `http://identity-service.${app}.svc:8081`;
   const issuer = replaceOp('/data/IDENTITY_ISSUER', url);
   const jwks = replaceOp('/data/IDENTITY_JWKS_URI', `${identity}/oauth2/jwks`);
+  const nats = replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`);
+  const common = [issuer, jwks, nats];
   return [
     ...bffPatches(env, app, data, issuer, identity),
     jsonPatch({ kind: 'ConfigMap', name: 'filing-service-config' }, [
@@ -573,6 +580,7 @@ function configPatches(env, app, data) {
       replaceOp('/data/MAIL_HOST', `mailpit.${data}.svc`),
       replaceOp('/data/MAIL_FROM', `Tax Filler <no-reply@${env.host}>`),
       replaceOp('/data/NOTIFICATION_LINK_HOSTS', `${env.host},${adminHost(env)}`),
+      replaceOp('/data/NOTIFICATION_WEB_BASE', url),
       replaceOp('/data/NOTIFICATION_PUBLIC_BASE_URL', url),
     ]),
     jsonPatch({ kind: 'ConfigMap', name: 'identity-service-config' }, [
@@ -593,7 +601,10 @@ function configPatches(env, app, data) {
       replaceOp('/data/NATS_URL', `nats://nats.${data}.svc:4222`),
       replaceOp('/data/S3_ENDPOINT', `http://seaweedfs.${data}.svc:8333`),
     ]),
-    ...firmConfigPatches(app, data, issuer, jwks, pg),
+    ...firmConfigPatches(app, data, common, pg, url),
+    // the flag snapshot and the staff panel's data; "who saw my data" and the decision log
+    firmPatch('admin', 'admin', common, pg),
+    firmPatch('audit', 'audit', common, pg),
     ...ingressPatches(env),
   ].join('');
 }

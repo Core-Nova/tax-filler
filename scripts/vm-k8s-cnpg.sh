@@ -20,8 +20,8 @@ P="$REPO/deploy/platform/cnpg"
 APP_NS="${APP_NS:-taxfiller-prod}"
 DATA_NS="${DATA_NS:-taxfiller-prod-data}"
 MIN_FREE_GB="${MIN_FREE_GB:-3}"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}" # helm-v4.3.3-linux-amd64.tar.gz
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 OPERATOR_CHART_VERSION=0.29.2
 OPERATOR_CHART_SHA256=9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960 # cloudnative-pg-0.29.2.tgz
 PLUGIN_CHART_VERSION=0.9.0
@@ -76,19 +76,14 @@ if [ "$MODE" = all ]; then
   free_c="$(df -BG --output=avail "$REPO" | tail -1 | tr -dc '0-9')"
   echo "free on the repository disk: ${free_c} GB"
   if ! kubectl get ns cnpg-system >/dev/null 2>&1 && [ "$((free_c - 1))" -lt "$MIN_FREE_GB" ]; then
-    echo "not enough disk space on C: for the CloudNativePG images, stopping" >&2
+    echo "not enough disk space for the CloudNativePG images, stopping" >&2
     exit 1
   fi
   kubectl get crd certificates.cert-manager.io >/dev/null 2>&1 || {
     echo "cert-manager is not installed (the plugin needs it)" >&2
     exit 1
   }
-  if ! command -v helm >/dev/null 2>&1; then
-    curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-    echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-    tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-    sudo install -m 0755 "$TMP/linux-amd64/helm" /usr/local/bin/helm
-  fi
+  ensure_helm
   REL="https://github.com/cloudnative-pg/charts/releases/download"
   curl -fsSL "$REL/cloudnative-pg-v${OPERATOR_CHART_VERSION}/cloudnative-pg-${OPERATOR_CHART_VERSION}.tgz" -o "$TMP/operator.tgz"
   echo "$OPERATOR_CHART_SHA256  $TMP/operator.tgz" | sha256sum -c -

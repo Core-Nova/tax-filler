@@ -53,10 +53,9 @@ retention, erasure), `repository/` (`JdbcDecisionRecordRepository`, INSERT and S
 
 ## Deployment
 
-`deploy/k8s/base/apps/audit-service/` holds a ConfigMap, Deployment and Service (port 8090). Like admin-service it is
-not yet listed in `deploy/k8s/base/apps/kustomization.yaml`, so no environment runs it: list it there, add its
-ConfigMap patches (DB URL, NATS, issuer, JWKS) in `scripts/k8s-gen-overlays.mjs` and a NetworkPolicy hop from the BFF,
-then `pnpm k8s:gen`, once the image is pushed (`scripts/docker-build-all.sh --push audit-service`).
+`deploy/k8s/base/apps/audit-service/` holds a ConfigMap, Deployment and Service (port 8090), part of the
+base of every environment since 2026-12-28; the database, NATS and identity addresses per environment come from
+`scripts/k8s-gen-overlays.mjs`. As a container next to the others: `pnpm stack:up`.
 
 Error reports (OP01c): the service has a flag client now (`config/FlagConfig.kt`, the configured snapshot as in
 filing-service: `AUDIT_FLAGS_ENABLED`, `TAXFILLER_ENVIRONMENT`), so with `ERROR_TRACKING_DSN` set and

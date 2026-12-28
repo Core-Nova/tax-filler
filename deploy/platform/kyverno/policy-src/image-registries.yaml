@@ -26,7 +26,7 @@ spec:
       expression: 'object.spec.containers + object.spec.?initContainers.orValue([])'
     - name: allowed
       expression: >-
-        ['localhost:5000/taxfiller/', 'clamav/clamav:', 'chrislusf/seaweedfs:', 'redis:', 'postgres:', 'nats:',
+        ['localhost:5000/taxfiller/', 'clamav/clamav-debian:', 'chrislusf/seaweedfs:', 'redis:', 'postgres:', 'nats:',
         'kong:', 'axllent/mailpit:', 'gitea/gitea:', 'ghcr.io/headlamp-k8s/headlamp:', 'docker.io/grafana/grafana:',
         'quay.io/kiwigrid/k8s-sidecar:', 'quay.io/prometheus-operator/', 'quay.io/prometheus/prometheus:',
         'registry.k8s.io/kube-state-metrics/kube-state-metrics:', 'ghcr.io/cloudnative-pg/',

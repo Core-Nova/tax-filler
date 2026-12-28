@@ -16,6 +16,8 @@ resources:
   - accounting-service
   - insights-service
   - billing-service
+  - admin-service
+  - audit-service
   - bff
   - client
   - admin-web

@@ -26,6 +26,8 @@ replicas:
   - { name: accounting-service, count: 1 }
   - { name: insights-service, count: 1 }
   - { name: billing-service, count: 1 }
+  - { name: admin-service, count: 1 }
+  - { name: audit-service, count: 1 }
   - { name: bff, count: 1 }
   - { name: client, count: 1 }
   - { name: admin-web, count: 1 }
@@ -62,6 +64,21 @@ patches:
           "op": "replace",
           "path": "/data/FILING_URL",
           "value": "http://filing-service.taxfiller-staging.svc:8084"
+        },
+        {
+          "op": "replace",
+          "path": "/data/TAX_ENGINE_URL",
+          "value": "http://tax-engine.taxfiller-staging.svc:8083"
+        },
+        {
+          "op": "replace",
+          "path": "/data/ADMIN_URL",
+          "value": "http://admin-service.taxfiller-staging.svc:8087"
+        },
+        {
+          "op": "replace",
+          "path": "/data/AUDIT_URL",
+          "value": "http://audit-service.taxfiller-staging.svc:8090"
         },
         {
           "op": "replace",
@@ -313,6 +330,11 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/NOTIFICATION_WEB_BASE",
+          "value": "https://staging.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
           "path": "/data/NOTIFICATION_PUBLIC_BASE_URL",
           "value": "https://staging.taxfiller.localhost"
         }
@@ -446,6 +468,11 @@ patches:
           "op": "replace",
           "path": "/data/FILING_URL",
           "value": "http://filing-service.taxfiller-staging.svc:8084"
+        },
+        {
+          "op": "replace",
+          "path": "/data/WORK_WEB_BASE",
+          "value": "https://staging.taxfiller.localhost"
         },
         {
           "op": "replace",
@@ -624,6 +651,16 @@ patches:
         },
         {
           "op": "replace",
+          "path": "/data/BILLING_IDENTITY_URL",
+          "value": "http://identity-service.taxfiller-staging.svc:8081"
+        },
+        {
+          "op": "replace",
+          "path": "/data/BILLING_PLAN_RETURN_URL",
+          "value": "https://staging.taxfiller.localhost/account"
+        },
+        {
+          "op": "replace",
           "path": "/data/BILLING_PRACTICE_URL",
           "value": "http://practice-service.taxfiller-staging.svc:8091"
         },
@@ -631,6 +668,54 @@ patches:
           "op": "replace",
           "path": "/data/BILLING_DOCUMENT_URL",
           "value": "http://document-service.taxfiller-staging.svc:8085"
+        }
+      ]
+  - target: { kind: ConfigMap, name: admin-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/ADMIN_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-staging-data.svc:5432/admin"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://staging.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-staging.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-staging-data.svc:4222"
+        }
+      ]
+  - target: { kind: ConfigMap, name: audit-service-config }
+    patch: |-
+      [
+        {
+          "op": "replace",
+          "path": "/data/AUDIT_DB_URL",
+          "value": "jdbc:postgresql://postgres.taxfiller-staging-data.svc:5432/audit"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_ISSUER",
+          "value": "https://staging.taxfiller.localhost"
+        },
+        {
+          "op": "replace",
+          "path": "/data/IDENTITY_JWKS_URI",
+          "value": "http://identity-service.taxfiller-staging.svc:8081/oauth2/jwks"
+        },
+        {
+          "op": "replace",
+          "path": "/data/NATS_URL",
+          "value": "nats://nats.taxfiller-staging-data.svc:4222"
         }
       ]
   - target: { kind: Ingress, name: taxfiller }
@@ -720,6 +805,12 @@ patches:
   - target: { kind: Deployment, name: billing-service }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"billing-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: admin-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"admin-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
+  - target: { kind: Deployment, name: audit-service }
+    patch: |-
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"audit-service","annotations":{"argocd.argoproj.io/sync-wave":"1"}}}
   - target: { kind: Deployment, name: bff }
     patch: |-
       {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"bff","annotations":{"argocd.argoproj.io/sync-wave":"2"}}}

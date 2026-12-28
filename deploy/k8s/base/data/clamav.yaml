@@ -1,6 +1,7 @@
 # ClamAV for the malware scan of uploads (P08): document-service streams every upload to clamd (INSTREAM, TCP 3310)
 # before it parses it, while the flag document.malware_scan is on (DOCUMENT_FLAGS_ENABLED, on in every cluster
-# environment). No PVC: the image ships the signatures, an init container copies them into an emptyDir, freshclam
+# environment). clamav-debian, not clamav/clamav: only the Debian image also has an arm64 build (Macs with Apple
+# silicon). No PVC: the image ships the signatures, an init container copies them into an emptyDir, freshclam
 # (sidecar) keeps them current and clamd reloads them (SelfCheck). Non-root, read-only root file system, so it runs
 # under the restricted Pod Security level. clamd holds about 1 GB of signatures in memory; ConcurrentDatabaseReload
 # is off, so a reload does not double that but pauses scans for under a minute (document-service then answers 503
@@ -67,13 +68,13 @@ spec:
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
-        runAsUser: 100 # clamav in the image
-        runAsGroup: 101
-        fsGroup: 101
+        runAsUser: 1000 # clamav in the image
+        runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         - name: seed-signatures # the signatures the image ships, so clamd starts without a download
-          image: clamav/clamav:1.5.5
+          image: clamav/clamav-debian:1.5.5
           command: [sh, -c, 'cp -r /var/lib/clamav/. /db/']
           resources:
             requests: { cpu: 10m, memory: 32Mi }
@@ -86,7 +87,7 @@ spec:
             - { name: db, mountPath: /db }
       containers:
         - name: clamd
-          image: clamav/clamav:1.5.5
+          image: clamav/clamav-debian:1.5.5
           command: [clamd, --config-file=/etc/clamav-k8s/clamd.conf]
           ports:
             - { name: clamd, containerPort: 3310 }
@@ -115,7 +116,7 @@ spec:
             - { name: config, mountPath: /etc/clamav-k8s, readOnly: true }
             - { name: tmp, mountPath: /tmp }
         - name: freshclam
-          image: clamav/clamav:1.5.5
+          image: clamav/clamav-debian:1.5.5
           command:
             [
               freshclam,

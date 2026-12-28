@@ -55,12 +55,7 @@ pnpm vm vm-k8s-umami.sh               # env file, Secret, workload, replace the 
 4. Put `UMAMI_WEBSITE_ID`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` into the environment's `app-secrets.env` (Secret
    `app-credentials`, optional keys) and set `analytics: true` for that environment in `scripts/k8s-gen-overlays.mjs`, then
    `pnpm k8s:gen`: the BFF gets `UMAMI_URL` and `UMAMI_WEBSITE_ID` (`analyticsSenderPatch`), admin-service also the
-   account (`analyticsReaderPatch`). The generator refuses the switch while the overlays do not deploy admin-service: its
-   folder is in `deploy/k8s/base/apps/admin-service`, but it is not listed in `base/apps/kustomization.yaml` and not in
-   `DEPLOYMENTS` of the generator (deploy/README.md, "Not yet in the base"). Owner, once, before step 4: list
-   `admin-service` in `base/apps/kustomization.yaml` and in `DEPLOYMENTS` (wave 1) and in `scripts/k8s-gen-overlays.mjs`
-   give it a replica count, then `pnpm k8s:gen`, `pnpm k8s:render`; only then the switch is accepted and the reader part
-   applies. Before switching on, run `pnpm k8s:render:analytics`: it builds all three environments with the switch on into a
+   account (`analyticsReaderPatch`). Before switching on, run `pnpm k8s:render:analytics`: it builds all three environments with the switch on into a
    scratch folder, validates them (kubeconform in the VM) and checks the built objects; the committed overlays stay as they are.
 5. Turn on `ops.product_analytics` in the admin panel (Flags) for that environment.
 

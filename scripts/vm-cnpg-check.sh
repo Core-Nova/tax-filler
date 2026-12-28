@@ -12,8 +12,8 @@
 set -euo pipefail
 REPO="${REPO:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 P="$REPO/deploy/platform/cnpg"
-HELM_VERSION="${HELM_VERSION:-v4.3.3}"
-HELM_SHA256="${HELM_SHA256:-6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656}"
+# shellcheck disable=SC1091 # tool downloads for amd64 and arm64
+. "$REPO/scripts/lib/vm-tools.sh"
 OPERATOR_CHART_VERSION=0.29.2
 OPERATOR_CHART_SHA256=9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960
 PLUGIN_CHART_VERSION=0.9.0
@@ -24,12 +24,7 @@ TMP="$(mktemp -d)"
 chmod 755 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
-if ! command -v helm >/dev/null 2>&1; then
-  curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o "$TMP/helm.tgz"
-  echo "$HELM_SHA256  $TMP/helm.tgz" | sha256sum -c -
-  tar -xzf "$TMP/helm.tgz" -C "$TMP" linux-amd64/helm
-  export PATH="$TMP/linux-amd64:$PATH"
-fi
+ensure_helm_in "$TMP"
 REL="https://github.com/cloudnative-pg/charts/releases/download"
 curl -fsSL "$REL/cloudnative-pg-v${OPERATOR_CHART_VERSION}/cloudnative-pg-${OPERATOR_CHART_VERSION}.tgz" -o "$TMP/operator.tgz"
 echo "$OPERATOR_CHART_SHA256  $TMP/operator.tgz" | sha256sum -c -

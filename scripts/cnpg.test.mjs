@@ -177,7 +177,6 @@ test('the install scripts pin the same versions and checksums', () => {
     'OPERATOR_CHART_SHA256',
     'PLUGIN_CHART_VERSION',
     'PLUGIN_CHART_SHA256',
-    'HELM_SHA256',
   ]) {
     const a = install.match(new RegExp(`^${key}=(?:"\\$\\{${key}:-)?([0-9A-Za-z.]+)`, 'm'));
     const b = check.match(new RegExp(`^${key}=(?:"\\$\\{${key}:-)?([0-9A-Za-z.]+)`, 'm'));
@@ -185,6 +184,8 @@ test('the install scripts pin the same versions and checksums', () => {
     assert.equal(a[1], b[1], key);
     if (key.endsWith('SHA256')) assert.match(a[1], /^[0-9a-f]{64}$/, key);
   }
+  for (const script of [install, check])
+    assert.match(script, /^\. "\$REPO\/scripts\/lib\/vm-tools\.sh"$/m);
   assert.match(install, /sha256sum -c -/);
   assert.match(install, /helm upgrade --install/, 'idempotent');
 });
@@ -242,9 +243,8 @@ test('with the cutover flag every service database URL names pg-rw, in the data 
     assert.match(u, /^jdbc:postgresql:\/\/pg-rw\.taxfiller-prod-data\.svc:5432\/[a-z]+$/, u);
     names.add(u.split('/').pop());
   }
-  // admin-service and audit-service are not in the base kustomization yet (deploy/README): no overlay patch to switch;
   // document-service takes a libpq string (asserted below)
-  for (const s of SERVICES.filter((s) => !['admin', 'audit', 'document'].includes(s)))
+  for (const s of SERVICES.filter((s) => s !== 'document'))
     assert.ok(names.has(s), `${s} has a URL`);
   assert.match(
     out,

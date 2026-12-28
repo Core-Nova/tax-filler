@@ -1178,7 +1178,7 @@ services today; a different maximum per service is **to be scripted** (the gener
 
 **9.1.3 Database.** Prod uses the CloudNativePG cluster `pg` (section 7) only after the cutover (7.8); check
 `kubectl -n taxfiller-prod-data get cluster pg` and that `cutover` is on. Season settings in `deploy/k8s/base/data-cnpg/cluster.yaml`:
-2 instances, 1 CPU and 768 Mi memory limit each, `max_connections` 300, `shared_buffers` 128MB. Each copy of a service opens
+2 instances, 1 CPU and 768 Mi memory limit each, `max_connections` 320, `shared_buffers` 128MB. Each copy of a service opens
 at most 5 connections and keeps 1 when idle (libs/web `DatabasePoolEnvironment`); a role is limited to 30. Before raising
 replicas change the number and run `node --test scripts/db-connections.test.mjs`: it adds up every pool at the autoscaler's
 maximum, one more copy during a rollout and 10 for the operator and backups (7.11 has the check query). If the sum does not fit,

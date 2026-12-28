@@ -341,11 +341,12 @@ test('OP03: the analytics preview forces the switch on, skips the reader only wh
   for (const [n, e] of Object.entries(envs)) {
     assert.equal(e.analytics, true);
     assert.notEqual(ENVS[n].analytics, true, `${n}: the committed default stays off`);
-    // admin-service is not in DEPLOYMENTS: the BFF part only, and the overlay builds
+    // both parts: the BFF sends, admin-service reads
     const apps = files(n, e)['apps/kustomization.yaml'];
     assert.match(apps, /name: bff-config/);
     assert.match(apps, /UMAMI_WEBSITE_ID/);
-    assert.doesNotMatch(apps, /admin-service-config|UMAMI_(USERNAME|PASSWORD)/);
+    assert.match(apps, /UMAMI_USERNAME/);
+    assert.match(apps, /UMAMI_PASSWORD/);
   }
   const on = { ...envs.prod, name: 'prod' };
   assert.equal(analyticsReaderPatch(on, { bff: 2 }), '');

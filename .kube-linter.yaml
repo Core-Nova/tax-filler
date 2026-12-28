@@ -9,3 +9,5 @@ checks:
     - unset-memory-requirements
     # Service accounts are per-environment concerns of the overlays.
     - default-service-account
+    # The two bucket jobs are part of the base: a job that deletes itself would be made again by every sync.
+    - job-ttl-seconds-after-finished

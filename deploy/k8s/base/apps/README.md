@@ -15,8 +15,8 @@ document-worker-bg`
   exists only under the `dev` Spring profile, which no manifest sets. Image:
   `scripts/docker-build-all.sh --push notification-service`
 - `admin-web/`: Deployment, Service for the admin panel (static files, nginx); its Ingress is `ingress/admin-ingress.yaml`
-- `admin-service/`: Deployment, Service, ConfigMap; not yet listed in `base/kustomization.yaml` (add it once the image is built and the first service reads flags from it)
-- `audit-service/`: Deployment, Service, ConfigMap (port 8090, database `audit`); not yet listed in `base/kustomization.yaml` (add it with its overlay patches in `scripts/k8s-gen-overlays.mjs` and a NetworkPolicy hop from the BFF once the image is pushed)
+- `admin-service/`: Deployment, Service, ConfigMap (port 8087, database `admin`)
+- `audit-service/`: Deployment, Service, ConfigMap (port 8090, database `audit`)
 - `practice-service/`: Deployment, Service, ConfigMap (port 8091, database `practice`, AX06; asks identity-service for portal invitations at `PRACTICE_IDENTITY_URL`)
 - `work-service/`: Deployment, Service, ConfigMap (port 8092, database `work`, AX07)
 - `conversation-service/`: Deployment, Service, ConfigMap (port 8093, database `conversation`, AX08); needs `CONVERSATION_BODY_KEYS` and `CONVERSATION_BODY_KEY_ACTIVE` in `app-credentials` and the optional secrets `conversation-inbound` and `conversation-delivery` (each with `SIGNING_SECRET`)

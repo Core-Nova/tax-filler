@@ -20,6 +20,8 @@ data:
   MAIL_FROM: Tax Filler <no-reply@taxfiller.localhost>
   NOTIFICATION_LINK_HOSTS: taxfiller.localhost,admin.taxfiller.localhost
   # U11: the one-click unsubscribe link in e-mail is <this>/v1/email/unsubscribe/<token>; Kong routes it (route email-unsubscribe)
+  # the web app the links in e-mails and notices open
+  NOTIFICATION_WEB_BASE: https://taxfiller.localhost
   NOTIFICATION_PUBLIC_BASE_URL: https://taxfiller.localhost
   # M14: GET /v1/users/me/export verifies the caller's token against identity's keys
   IDENTITY_ISSUER: https://taxfiller.localhost

@@ -13,6 +13,9 @@ data:
   IDENTITY_ISSUER: https://taxfiller.localhost
   IDENTITY_INTERNAL_URL: http://identity-service.taxfiller.svc:8081
   FILING_URL: http://filing-service.taxfiller.svc:8084
+  TAX_ENGINE_URL: http://tax-engine.taxfiller.svc:8083
+  ADMIN_URL: http://admin-service.taxfiller.svc:8087
+  AUDIT_URL: http://audit-service.taxfiller.svc:8090
   SUBMISSION_URL: http://submission-service.taxfiller.svc:8089
   DOCUMENT_URL: http://document-service.taxfiller.svc:8085
   NOTIFICATION_URL: http://notification-service.taxfiller.svc:8086

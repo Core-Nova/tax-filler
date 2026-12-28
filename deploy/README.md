@@ -1,6 +1,6 @@
 # deploy
 
-Everything that runs tax-filler in the k3s cluster inside the WSL VM. Nothing here is pushed to
+Everything that runs tax-filler in the k3s cluster inside the Linux VM (WSL on Windows, Lima on a Mac: [vm/README.md](vm/README.md)). Nothing here is pushed to
 GitHub (there is none); git lives in the cluster's own Gitea and Argo CD deploys from it.
 
 ## Layout
@@ -120,7 +120,7 @@ pnpm k8s:mem               # measured memory and CPU per namespace (metrics-serv
 ```
 
 Env is `dev`, `staging`, `prod` or `local-vm`. An HPA stops acting while its target is at 0 replicas.
-The VM has 15 GB (`TAXFILLER_VM_GB` or `--vm-gb` for another size, such as 22). `k8s:unpark` reads which environments
+The VM has 15 GB on Windows and 20 GB on a Mac (`TAXFILLER_VM_GB` or `--vm-gb` for another size, such as 22). `k8s:unpark` reads which environments
 run (read-only `kubectl get`), adds the static request budget of the environment to unpark and the platform and
 system share, and refuses with the figures when the sum is above the VM memory; `--force` overrides, and so does a
 cluster that cannot be read only with `--force`. A partly parked environment counts at its full size.
@@ -273,12 +273,12 @@ Without the key nothing is fetched and the service runs on `DOCUMENT_FLAGS_ENABL
 `CHANGE_ME` in every `app-secrets.env.example`, so `scripts/vm-k8s-env-secrets.sh <env>` (local-vm: `scripts/vm-k8s-apps.sh`)
 adds it; restart identity-service and document-service (API and `document-worker-<cc>`) after that. The scan workers' egress
 policy allows identity-service (8081) and admin-service (8087) for it, and the generated ingress policies admit them as
-document-service (`workers` in the call map). While admin-service is not deployed (below) a configured fetch fails, is logged
-once per outage and keeps the registry defaults.
+document-service (`workers` in the call map). While admin-service does not answer, a configured
+fetch fails, is logged once per outage and keeps the registry defaults.
 
-Not yet in the base: `admin-service` (the BFF's `ADMIN_URL` flag snapshot source) is still unlisted in
-`base/kustomization.yaml`, so the flag screens have nothing to call in the cluster until it is added. The same holds for
-`audit-service` (PV09; the BFF's `AUDIT_URL` for "who saw my data"): base manifests exist, no environment lists it yet.
+Every service is in the base since 2026-12-28, `admin-service` (feature flags and staff data) and `audit-service` ("who saw my
+data") too; the BFF finds them at `ADMIN_URL` and `AUDIT_URL`, rewritten per environment by the generator.
+`scripts/service-setup.test.mjs` fails when a service folder has no Deployment or is not listed.
 
 ## Service-to-service calls (P06)
 

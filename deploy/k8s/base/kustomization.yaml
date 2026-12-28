@@ -24,6 +24,8 @@ resources:
   - apps/accounting-service
   - apps/insights-service
   - apps/billing-service
+  - apps/admin-service
+  - apps/audit-service
   - apps/bff
   - apps/client
   - apps/admin-web

@@ -15,6 +15,9 @@ data:
   IDENTITY_JWKS_URI: http://identity-service.taxfiller.svc:8081/oauth2/jwks
   IDENTITY_ISSUER: https://taxfiller.localhost
   # engagement fees of invoice lines are read from practice-service with the caller's token
+  BILLING_IDENTITY_URL: http://identity-service.taxfiller.svc:8081
+  # where a person lands after paying for a plan (the web app of this environment)
+  BILLING_PLAN_RETURN_URL: https://taxfiller.localhost/account
   BILLING_PRACTICE_URL: http://practice-service.taxfiller.svc:8091
   # AF41c: the firm's own bank statement is read from document-service with the partner's token
   BILLING_DOCUMENT_URL: http://document-service.taxfiller.svc:8085

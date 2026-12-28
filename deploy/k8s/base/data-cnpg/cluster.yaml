@@ -39,7 +39,7 @@ spec:
   postgresql:
     parameters:
       # room for every pool at its limit with all copies running (scripts/db-connections.test.mjs counts them)
-      max_connections: '300'
+      max_connections: '320'
       shared_buffers: 128MB
       work_mem: 4MB
       archive_timeout: 5min # bounds the data loss on a total failure: at most five minutes of WAL are not archived
