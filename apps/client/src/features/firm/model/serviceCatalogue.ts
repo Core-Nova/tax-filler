@@ -16,12 +16,12 @@ export const isOnDemand = (recurrence: string | undefined): boolean =>
   recurrence === 'once' || recurrence === 'event';
 
 /** What the firm has of a ready-made service: nothing, the service in its catalogue, or one it retired. */
-export type Owned = 'none' | 'live' | 'retired';
+type Owned = 'none' | 'live' | 'retired';
 
 export const ownedOf = (service: Pick<CatalogueService, 'firmService'>): Owned =>
   service.firmService?.status ?? 'none';
 
-export interface CatalogueFilter {
+interface CatalogueFilter {
   text: string;
   /** A group key, or '' for all. */
   group: string;
@@ -84,7 +84,7 @@ export function toggledKey(chosen: ReadonlySet<string>, key: string): Set<string
 }
 
 /** One sentence about an addition: its copy key and values. */
-export interface ResultLine {
+interface ResultLine {
   key: string;
   values?: Record<string, string>;
   tone: 'ok' | 'warn';

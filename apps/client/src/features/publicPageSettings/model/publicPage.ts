@@ -20,7 +20,7 @@ export interface PublicPageForm {
   poaWithProposal: boolean;
 }
 
-export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 export function formOf(page: PublicPage): PublicPageForm {
   return {

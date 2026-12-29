@@ -6,14 +6,14 @@ import { size, space, stroke } from '../../../../theme/tokens';
 import { useIsPhone } from '../../components/AreaTabs';
 import { Cell } from '../../accounting/components/TableParts';
 
-export interface BookColumn {
+interface BookColumn {
   key: string;
   label: string;
   width: number;
   right?: boolean;
 }
 
-export interface BookRow {
+interface BookRow {
   key: string;
   cells: Record<string, ReactNode>;
   strong?: boolean;

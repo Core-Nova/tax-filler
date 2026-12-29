@@ -43,7 +43,7 @@ export function discountOf(value: unknown): PayDiscount | null {
 export const holdsAml = (view: ReturnView) => view.job?.holds.includes('aml') ?? false;
 
 /** The case status in which she may approve. */
-export const AWAITING_APPROVAL = 'awaiting_client_approval';
+const AWAITING_APPROVAL = 'awaiting_client_approval';
 
 /** An amount (a decimal string, never parsed to a number) with the currency's label. */
 export function moneyText(amount: string, currency: string | null, lang: 'bg' | 'en'): string {

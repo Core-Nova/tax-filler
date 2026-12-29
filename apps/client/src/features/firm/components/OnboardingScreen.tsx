@@ -48,7 +48,7 @@ interface StepDeps {
 }
 
 /** Takes a card's next step through the flow that already exists for it. */
-export function takeStep(card: OnboardingCard, step: NextStep, deps: StepDeps): void {
+function takeStep(card: OnboardingCard, step: NextStep, deps: StepDeps): void {
   const { lead, clientId } = card;
   if (step.kind === 'prospect') {
     void deps.run(() => deps.api.transition('leads', lead.id, lead.version, moveBody(step.action)));

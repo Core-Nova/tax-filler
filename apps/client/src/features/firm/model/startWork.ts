@@ -53,7 +53,7 @@ export interface StartForm {
   send: boolean;
 }
 
-export type StartProblem = 'template' | 'client' | 'entity' | 'date' | null;
+type StartProblem = 'template' | 'client' | 'entity' | 'date' | null;
 
 /** The first thing the form still lacks, in the order the fields are shown. */
 export function startProblem(form: StartForm): StartProblem {

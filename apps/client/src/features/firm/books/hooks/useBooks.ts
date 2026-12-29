@@ -8,5 +8,3 @@ export const useBooksApi = (): BooksCalls => useApiOf(booksCalls);
 
 /** Runs the writes of a books screen one at a time; a refused one leaves its sentence as the notice. */
 export const useBookCalls = () => useCalls(bookNotice);
-
-export type BookCallsState = ReturnType<typeof useBookCalls>;

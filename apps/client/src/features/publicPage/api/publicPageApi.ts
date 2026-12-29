@@ -4,7 +4,7 @@ import type { PublicFirmPage } from '../model/publicPage';
 type Requester = Pick<Api, 'request'>;
 
 /** What the sign-up form sends (`FirmSignUpRequest`). */
-export interface SignUpBody {
+interface SignUpBody {
   email: string;
   password: string;
   displayName: string;

@@ -29,7 +29,7 @@ import { Caption, ChoiceRow, Section } from './FileParts';
 import { ChipButton, FirmFrame, PartialNote } from './FirmParts';
 import { ServicePreview } from './ServicePreview';
 
-export const SERVICES_HREF = '/firm/engagements?tab=services';
+const SERVICES_HREF = '/firm/engagements?tab=services';
 
 /** The name with its tick box; what the firm has already is said in words instead of a box. */
 function ChooseLine({

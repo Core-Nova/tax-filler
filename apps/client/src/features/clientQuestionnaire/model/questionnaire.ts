@@ -17,8 +17,6 @@ export type LockReason = 'sent_for_approval' | 'approved' | 'filed';
 
 /** The BFF's code while she has not started (the first screen shows). */
 export const NOT_STARTED = 'questionnaire_not_started';
-/** The firm side: no live grant or no case of this client. */
-export const NOT_FOUND = 'questionnaire_not_found';
 export const LOCKED = 'answers_locked';
 
 /** Where her questionnaire lives in the portal. */

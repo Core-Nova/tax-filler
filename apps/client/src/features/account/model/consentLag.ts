@@ -8,7 +8,7 @@ import { HEALTH_CONSENT_REQUIRED } from './healthConsent';
  */
 export const CONSENT_LAG = { tries: 4, delayMs: 750 } as const;
 
-export interface ConsentLagDeps {
+interface ConsentLagDeps {
   /** True when identity says the consent is given (read fresh, not from the cache). */
   isGiven: () => Promise<boolean>;
   /** Resolves after the delay, or at once when the screen is gone. */

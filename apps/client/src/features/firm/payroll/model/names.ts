@@ -15,7 +15,3 @@ export function termsOn(contract: Contract, day: string): ContractTerms | undefi
   const terms = [...contract.data.terms].sort((a, b) => a.from.localeCompare(b.from));
   return terms.findLast((t) => t.from <= day) ?? terms[0];
 }
-
-/** Whether a contract is in force in a month (`YYYY-MM`). */
-export const inMonth = ({ data }: Contract, month: string): boolean =>
-  data.startedOn.slice(0, 7) <= month && (!data.endedOn || data.endedOn.slice(0, 7) >= month);

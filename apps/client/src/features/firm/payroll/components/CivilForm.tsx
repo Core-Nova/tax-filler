@@ -22,7 +22,7 @@ import { fullName } from '../model/names';
 import type { CivilPayment, ListedPerson, PayrollLayout } from '../model/types';
 import { Hint, PayrollNoticeLine } from './PayrollParts';
 
-export interface CivilFormProps {
+interface CivilFormProps {
   payment: CivilPayment | null;
   people: ListedPerson[];
   layout: PayrollLayout | null;

@@ -5,11 +5,11 @@ type Schemas = BffFirmApi.components['schemas'];
 /** The return's document request as the portal reads it (AF58, `PortalReturnRequest` of bff-firm.yaml). */
 export type ReturnRequest = Schemas['PortalReturnRequest'];
 export type ReturnLine = Schemas['PortalReturnLine'];
-export type LineState = NonNullable<ReturnLine['state']>;
+type LineState = NonNullable<ReturnLine['state']>;
 export type RejectCode = NonNullable<ReturnLine['rejectReason']>['code'];
 
 /** The longest the firm waits: "not available yet" may name a day at most this many months ahead. */
-export const MAX_MONTHS_AHEAD = 12;
+const MAX_MONTHS_AHEAD = 12;
 
 export const REJECT_CODES: readonly string[] = [
   'unreadable',
@@ -37,12 +37,12 @@ export const canReopen = (state: LineState) =>
 /** Only a line nobody withdrew can be asked about. */
 export const canAsk = (state: LineState) => state !== 'withdrawn';
 
-export type LaterProblem = 'invalid_date' | 'past' | 'too_far';
+type LaterProblem = 'invalid_date' | 'past' | 'too_far';
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A real calendar day written YYYY-MM-DD as milliseconds at UTC midnight, else undefined. */
-export function dayMillis(text: string): number | undefined {
+function dayMillis(text: string): number | undefined {
   const m = DAY.exec(text.trim());
   if (!m) return undefined;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];

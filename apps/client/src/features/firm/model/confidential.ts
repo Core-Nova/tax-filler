@@ -23,7 +23,7 @@ export interface AmlDocumentBody {
 }
 
 /** The evidence body to send, or why it cannot be sent yet (`invalid`: the expiry is not a `YYYY-MM-DD` day). */
-export type EvidenceBody = { ok: true; body: AmlDocumentBody } | { ok: false };
+type EvidenceBody = { ok: true; body: AmlDocumentBody } | { ok: false };
 
 /**
  * The evidence body of a file. The expiry is optional and kept only for an `id_card` (compliance-service refuses it on

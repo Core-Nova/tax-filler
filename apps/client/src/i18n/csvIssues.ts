@@ -1,5 +1,6 @@
 import { copy, copyOrUndefined } from './copy';
 import type { Language } from './messages';
+import './csvCatalog';
 
 /** One problem of a refused CSV file: its place and a code, never the text of a cell. */
 export interface CsvIssue {

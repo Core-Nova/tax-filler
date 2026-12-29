@@ -1,7 +1,7 @@
 import { type FlagKey, flagValue } from '../../flags/useFlag';
 
 /** Firm pages that exist only while their flag is on; every other page is not listed here. */
-export const PAGE_FLAGS = {
+const PAGE_FLAGS = {
   'service-catalogue': 'firm.service_catalogue',
   'start-work': 'firm.service_catalogue',
   registrations: 'firm.registrations',

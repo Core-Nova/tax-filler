@@ -81,10 +81,7 @@ function Intro({
 }
 
 /** Locked: her answers read only, with the plain line that says why they cannot change. */
-export function LockedAnswers({
-  api,
-  reason,
-}: Readonly<{ api: QuestionnaireApi; reason: LockReason }>) {
+function LockedAnswers({ api, reason }: Readonly<{ api: QuestionnaireApi; reason: LockReason }>) {
   const copyOf = useCopy();
   const { state, reload } = useLoad(() => api.review());
   return (

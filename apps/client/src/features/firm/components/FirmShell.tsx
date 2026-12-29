@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 // the firm workspace's text: loaded with the firm area, not with the app (MB07)
 import '../../../i18n/firmCatalog';
+import '../../../i18n/firmPortalCatalog';
 import { PrimaryButton, Screen } from '../../../components/ui';
 import { usePlatform } from '../../../platform';
 import { useAuth, useColors } from '../../../providers';

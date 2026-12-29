@@ -11,8 +11,6 @@ export type PlanPurchaseBody = Schemas['PlanPurchaseInput'];
 /** One plan on offer (`GET /api/v1/plans`, V31): key, price as a decimal string, term in days, version of its terms. */
 export type PlanOffer = Schemas['PlanOffer'];
 export type PlanWithdrawalBody = Schemas['PlanWithdrawalInput'];
-/** Where paying for a purchase through the payment provider stands (V31): `due` or `paid`; absent when none is taken. */
-export type PlanPayment = Schemas['PlanPayment'];
 
 /** The two boxes of the purchase consent: both ticked starts the service at once, neither starts it after the period. */
 export interface PurchaseConsentValue {

@@ -19,7 +19,7 @@ import {
 import { HomeReturns } from './HomeReturns';
 import { HomeProgress } from './HomeStages';
 
-export interface HomeBodyProps extends HomeLinkActions {
+interface HomeBodyProps extends HomeLinkActions {
   me: { id: string; roles: string[]; email?: unknown };
   home: HomeData | null;
   /** The return Home is about (picked or just started here); absent means the server's own return. */

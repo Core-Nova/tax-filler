@@ -82,7 +82,7 @@ export function framesPath(pathname: string): boolean {
     .some((h) => under(pathname, h));
 }
 
-export interface FrameInput {
+interface FrameInput {
   width: number;
   os: string;
   pathname: string;

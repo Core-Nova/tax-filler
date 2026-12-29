@@ -8,7 +8,7 @@ export const CONTRACT_STEPS = ['contract', 'insurance', 'pay'] as const;
 export type ContractStep = (typeof CONTRACT_STEPS)[number];
 
 /** What an agreement can change, as typed. */
-export interface TermsDraft {
+interface TermsDraft {
   agreementNumber: string;
   basicPay: string;
   statutoryDailyHours: string;
@@ -36,7 +36,7 @@ export interface ContractDraft extends TermsDraft {
   main: boolean;
 }
 
-export type ContractProblem = 'required' | 'date' | 'amount' | 'hours' | 'digits' | 'order';
+type ContractProblem = 'required' | 'date' | 'amount' | 'hours' | 'digits' | 'order';
 export type ContractProblems = Partial<Record<keyof ContractDraft, ContractProblem>>;
 
 const FIELDS: Record<ContractStep, readonly (keyof ContractDraft)[]> = {

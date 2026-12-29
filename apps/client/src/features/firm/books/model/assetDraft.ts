@@ -28,7 +28,7 @@ export interface AssetDraft {
 }
 
 export type AssetField = Exclude<keyof AssetDraft, 'depreciated' | 'taxed'>;
-export type AssetProblem = 'required' | 'date' | 'month' | 'amount' | 'account' | 'months' | 'rate';
+type AssetProblem = 'required' | 'date' | 'month' | 'amount' | 'account' | 'months' | 'rate';
 export type AssetProblems = Partial<Record<AssetField, AssetProblem>>;
 
 export const EMPTY_ASSET: AssetDraft = {

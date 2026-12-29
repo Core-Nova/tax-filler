@@ -1,9 +1,12 @@
 import { configure } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { setRemoteFlags } from '../src/features/flags/model/flagStore';
-// Screens of the firm workspace are rendered here without the firm shell, which loads their text in the app (MB07).
+// Screens of the firm workspace and the portal are rendered here without their shells, which load their text in the
+// app (MB07).
 // test/firmCatalog.test.ts checks the split itself on fresh modules.
 import '../src/i18n/firmCatalog';
+import '../src/i18n/firmPortalCatalog';
+import '../src/i18n/portalCatalog';
 import { guardLists } from './support/listGuard';
 
 /**

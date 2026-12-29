@@ -22,7 +22,7 @@ import {
 } from '../model/returnDocuments';
 import { AskForm, DontHaveForm, LaterForm, type Panel } from './LineForms';
 
-export interface LineMoves {
+interface LineMoves {
   busy: boolean;
   error: string | undefined;
   onDontHave: (note: string) => void;

@@ -9,6 +9,7 @@ import { space } from '../../../theme/tokens';
 import { useFlag } from '../../flags/useFlag';
 import { type BrokerNotice, useBrokerCsv } from '../hooks/useBrokerCsv';
 import { BROKER_COLUMNS } from '../model/brokerCsv';
+import '../../../i18n/csvCatalog';
 
 /** At most this many problems are listed; the service sends at most 50. */
 const SHOWN_ISSUES = 20;

@@ -28,7 +28,7 @@ export interface EntryDraft {
 }
 
 export type LineField = 'account' | 'debit' | 'credit' | 'dueOn';
-export type LineProblem = 'account' | 'amount' | 'side' | 'date';
+type LineProblem = 'account' | 'amount' | 'side' | 'date';
 export interface EntryProblems {
   entryDate: boolean;
   description: boolean;

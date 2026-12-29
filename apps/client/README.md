@@ -292,6 +292,11 @@ layout and index chunks and the shared chunks they need) went from 677 KB to 466
 - The firm workspace's text (`i18n/firmTables.ts`, 20 tables) is added to `messages` by `i18n/firmCatalog.ts`, which the
   firm shell imports; `test/firmCatalog.test.ts` checks that no module a non-firm route imports uses one of its keys.
 
+**More area text out of the first load (2026-12-29).** The same pattern now covers the portal (`portalCatalog.ts`), the
+text the firm workspace and the portal share (`firmPortalCatalog.ts`) and the text about CSV files (`csvCatalog.ts`):
+first load 528,799 to 510,730 bytes gzip. `totalGzipBytes` and the two Hermes budgets were set again to the measured
+size plus 10 %, after the firm workspace and portal features.
+
 Next candidate: the English text (about 25 KB gzip of the first load) could load when someone switches language.
 
 **Start-up re-measured (R09, 2026-12-19).** `expo export --platform web` (offline, works) gives, on the current tree: first

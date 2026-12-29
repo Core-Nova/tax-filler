@@ -46,7 +46,6 @@ export type EntryBody = Pick<
 export type PostingRule = Schemas['PostingRule'];
 export type PostingRuleChange = Omit<Schemas['PostingRuleChange'], 'entityId'>;
 export type ProposalRequest = Omit<Schemas['BookProposalRequest'], 'entityId'>;
-export type ProposalSource = ProposalRequest['source'];
 export type Skipped = Schemas['BookProposalSkipped'];
 export interface ProposalResult {
   entries: JournalEntry[];
@@ -66,7 +65,6 @@ export type StatementTaken = Schemas['BookStatementTaken'];
 export type FixedAsset = RecordOf<Schemas['FixedAssetData'], 'active' | 'disposed'>;
 export type AssetBody = Omit<Schemas['FixedAssetCreate'], 'entityId'>;
 export type AssetPlans = Schemas['FixedAssetPlans'];
-export type PlanYear = Schemas['PlanYear'];
 export type AssetCategories = Schemas['BookAssetCategories'];
 
 export type PeriodStatus = 'open' | 'checked' | 'approved' | 'closed' | 'filed';

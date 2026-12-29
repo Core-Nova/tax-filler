@@ -1,7 +1,7 @@
 /**
  * What is wrong in a refused CSV file, in words (the trades of a broker, K19; the journal, AF41). document-service sends
  * a row, a column and a code (`docscan.pipeline.brokercsv`, `docscan.firm.journal_csv`), never the text of a cell; a
- * test keeps the codes here complete. Column names stay as the file has them. Merged into `messages` in messages.ts.
+ * test keeps the codes here complete. Column names stay as the file has them. Merged into `messages` through csvTables.ts.
  * Keys built at run time: `csv.issue.<code>`.
  */
 export const csvIssueMessages = {

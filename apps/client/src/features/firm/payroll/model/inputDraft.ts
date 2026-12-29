@@ -13,7 +13,7 @@ export const NUMBERS = {
 } as const;
 export type NumberName = keyof typeof NUMBERS;
 export const AMOUNTS = ['insurableElsewhere', 'garnishmentLimit'] as const;
-export type AmountName = (typeof AMOUNTS)[number];
+type AmountName = (typeof AMOUNTS)[number];
 
 /** The numbers of one contract in a month, as typed. An amount belongs to a kind of the rule pack. */
 export interface InputDraft {
@@ -27,7 +27,7 @@ export interface InputDraft {
   changeExplained: boolean;
 }
 
-export type InputProblem = 'number' | 'amount' | 'averaging';
+type InputProblem = 'number' | 'amount' | 'averaging';
 /** By field: a number, an amount, `item:<kind>` or `deduction:<kind>`. */
 export type InputProblems = Record<string, InputProblem>;
 

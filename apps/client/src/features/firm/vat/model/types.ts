@@ -11,7 +11,6 @@ export type VatColumn = Schemas['VatColumn'];
 export type VatFinding = Schemas['VatFinding'];
 export type VatReturn = Schemas['VatReturn'];
 export type VatReturnCell = Schemas['VatReturnCell'];
-export type VatNote = Schemas['VatEngineNote'];
 export type VatMissing = Schemas['VatMissingItem'];
 export type VatSnapshot = Schemas['VatSnapshot'];
 export type VatDue = Schemas['VatDue'];

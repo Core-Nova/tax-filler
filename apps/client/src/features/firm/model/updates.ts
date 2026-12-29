@@ -3,9 +3,6 @@ import { openableType } from '../../../api/openableTypes';
 import { resolveLink } from '../../links';
 import { recordHref } from './recordSheet';
 
-/** The tab a notice names itself (from the notification catalogue): `all` is All only; an older server sends none. */
-export type NoticeAudience = 'team' | 'clients' | 'all';
-
 export type NotificationInboxItem = NotificationInbox['items'][number];
 
 /** The search parameter that carries the open Updates sheet: `updates=<all|team|clients>` (AF45). */
@@ -50,8 +47,7 @@ export function updatesOf(items: NotificationInboxItem[], tab: UpdateTab): Notif
 }
 
 /** Where a notice leads: a record (its sheet or full screen) or a firm screen. */
-export type NoticeTarget =
-  { kind: 'record'; type: string; id: string } | { kind: 'route'; href: string };
+type NoticeTarget = { kind: 'record'; type: string; id: string } | { kind: 'route'; href: string };
 
 /** Firm screens a catalogue link names that the deep link resolver does not know (each is a route file of the firm area). */
 const SCREEN_PATHS = new Set(['/firm/registers', '/firm/calendar']);

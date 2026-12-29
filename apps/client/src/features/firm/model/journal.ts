@@ -10,13 +10,8 @@ export type JournalImportPage = Schemas['JournalImportPage'];
 export type JournalLine = Schemas['JournalLine'];
 export type JournalLinePage = Schemas['JournalLinePage'];
 
-/** The layout the import reads and its columns, shown in the card's help line. */
-export const JOURNAL_LAYOUT = 'taxfiller.journal.v1';
-export const JOURNAL_COLUMNS =
-  'entry_date, document_number, debit_account, credit_account, amount, currency, counterparty_eik, description';
-
 /** document-service's limit for a journal file; a larger one never leaves the device. */
-export const MAX_JOURNAL_BYTES = 5 * 1024 * 1024;
+const MAX_JOURNAL_BYTES = 5 * 1024 * 1024;
 
 const ACCOUNT_CODE = /^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$/;
 

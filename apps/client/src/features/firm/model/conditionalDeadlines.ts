@@ -7,7 +7,7 @@ export type Condition = ConditionalDeadline['conditions'][number];
 export type Period = ConditionalDeadline['periods'][number];
 
 /** One condition in words: a copy key with its values. */
-export interface ConditionLine {
+interface ConditionLine {
   key: string;
   values: Record<string, string>;
 }
@@ -72,7 +72,7 @@ export const optionId = (entry: ConditionalDeadline, period: Period): string =>
 
 export const entryId = (entry: ConditionalDeadline): string => `${entry.entityId}|${entry.ruleKey}`;
 
-export interface ClientDeadlines {
+interface ClientDeadlines {
   clientId: string;
   entries: ConditionalDeadline[];
 }

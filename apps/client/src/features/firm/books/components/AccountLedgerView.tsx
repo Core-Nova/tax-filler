@@ -20,7 +20,7 @@ import { BookNoticeLine, MoreRows } from './BookParts';
 import { BookTable } from './BookTable';
 
 /** A balance in words: its side and the amount, or that there is none. */
-export function useSideText(currency: string): (sides: Sides) => string {
+function useSideText(currency: string): (sides: Sides) => string {
   const copyOf = useCopy();
   const { lang } = useI18n();
   return ({ debit, credit }) => {

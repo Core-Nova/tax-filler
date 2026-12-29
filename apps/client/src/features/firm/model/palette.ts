@@ -151,7 +151,7 @@ export function commandEntries(me: FirmMe, label: Label, on: PageOn = pageOn): P
 type Hit = FirmSearchResult['items'][number];
 
 /** What a hit shows beyond the server's own text: a thread's client name and state, in the member's language. */
-export interface HitCopy {
+interface HitCopy {
   /** The client's name for a thread hit; absent when it cannot be resolved (the label then stands alone). */
   clientName?: string;
   /** A thread's state as words (`Open`, `Archived`); absent for an unknown state. */

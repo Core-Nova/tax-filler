@@ -12,7 +12,6 @@ export const PROPOSAL_STATUSES = [
   'withdrawn',
   'expired',
 ] as const;
-export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 
 /** The list's filters: still out (draft, sent, viewed), signed, ended (declined, withdrawn, expired), all. */
 export const PROPOSAL_FILTERS = ['open', 'signed', 'ended', 'all'] as const;
@@ -61,7 +60,7 @@ interface ProposalData {
 }
 
 /** One line of a proposal as the detail page shows it. */
-export interface ProposalLine {
+interface ProposalLine {
   serviceKey: string;
   entityId: string | null;
   from: string;
@@ -96,10 +95,10 @@ export function proposalFacts(record: RecordEnvelope) {
 }
 
 /** The steps of the e-signature path, in order. */
-export const SIGN_STEPS = ['draft', 'sent', 'viewed', 'signed'] as const;
+const SIGN_STEPS = ['draft', 'sent', 'viewed', 'signed'] as const;
 export type SignStepKey = (typeof SIGN_STEPS)[number];
 
-export interface SignPath {
+interface SignPath {
   steps: { key: SignStepKey; done: boolean; at: string }[];
   /** How it ended when it did not end signed: declined, withdrawn or expired. */
   ended: 'declined' | 'withdrawn' | 'expired' | null;

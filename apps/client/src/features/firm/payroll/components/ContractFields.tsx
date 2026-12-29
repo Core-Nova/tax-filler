@@ -7,7 +7,7 @@ import type { ContractDraft, ContractProblems, ContractStep } from '../model/con
 import type { PayrollCode, PayrollLayout } from '../model/types';
 import { Hint } from './PayrollParts';
 
-export type ContractFieldsProps = Readonly<{
+type ContractFieldsProps = Readonly<{
   draft: ContractDraft;
   set: (patch: Partial<ContractDraft>) => void;
   problems: ContractProblems;

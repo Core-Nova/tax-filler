@@ -4,7 +4,7 @@ import type { CaseInfo } from '../../../interview/types';
 import { chooseCase, chosenCase, unchooseCase } from '../../questionnaire';
 import { type HomeData, focusCase } from '../model/home';
 
-export interface HomeFocus {
+interface HomeFocus {
   /** The return Home is about (see `focusCase`); null before the person has any. */
   focus: CaseInfo | null;
   /** Makes a return the one the interview, documents and review work on, and the one Home is about. */

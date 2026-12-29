@@ -85,7 +85,7 @@ export const paperParts = (lines: readonly CorporateLine[]) =>
 const minus = (amount: string): string => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`);
 const total = (amounts: string[]): string => sumAmounts(amounts) || '0.00';
 
-export interface AssetLine {
+interface AssetLine {
   ref: string;
   accounting: string;
   /** The tax depreciation of the last computation; null while the asset is not in it. */

@@ -26,42 +26,35 @@ import { historyMessages } from './historyMessages';
 import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
-import { bookingMessages } from './bookingMessages';
-import { feeLetterMessages } from './feeLetterMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
 import { emailUnsubscribeMessages } from './emailUnsubscribeMessages';
 import { buttonMessages } from './buttonMessages';
-import { jobRequestMessages } from './jobRequestMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { taxpayerFrameMessages } from './taxpayerFrameMessages';
 import { portalMessages } from './portalMessages';
-import { portalQuestionnaireMessages } from './portalQuestionnaireMessages';
 import { publicPageMessages } from './publicPageMessages';
-import { firmPublicPageMessages } from './firmPublicPageMessages';
-import { portalJourneyMessages } from './portalJourneyMessages';
-import { portalNoticesMessages } from './portalNoticesMessages';
-import { portalReturnDocsMessages } from './portalReturnDocsMessages';
-import { firmReturnItemsMessages } from './firmReturnItemsMessages';
-import { portalReturnSummaryMessages } from './portalReturnSummaryMessages';
-import { paymentMethodMessages } from './paymentMethodMessages';
 import { brandingMessages } from './brandingMessages';
 import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
 import { uploadQueueMessages } from './uploadQueueMessages';
-import { brokerCsvMessages } from './brokerCsvMessages';
-import { csvIssueMessages } from './csvIssueMessages';
-import { chatMessages } from './chatMessages';
 import { themeMessages } from './themeMessages';
 import { cookieConsentMessages } from './cookieConsentMessages';
 import { lockMessages } from './lockMessages';
 import { shortcutMessages } from './shortcutMessages';
 import { workspaceMessages } from './workspaceMessages';
 import type { FirmTables } from './firmTables';
+import type { CsvTables } from './csvTables';
+import type { FirmPortalTables } from './firmPortalTables';
+import type { PortalTables } from './portalTables';
 
-/** Text every visitor downloads. The firm workspace adds its own tables (firmCatalog.ts) when its area loads. */
+/**
+ * Text every visitor downloads. The firm workspace and the portal add their own tables when their area loads
+ * (firmCatalog.ts, portalCatalog.ts, firmPortalCatalog.ts); the text of CSV files arrives with the screens that read
+ * them (csvCatalog.ts).
+ */
 const core = {
   bg: {
     'app.name': 'Данък',
@@ -332,27 +325,13 @@ const core = {
     ...firmMessages.bg,
     ...firmCalendarMessages.bg,
     ...emailUnsubscribeMessages.bg,
-    ...bookingMessages.bg,
-    ...feeLetterMessages.bg,
     ...buttonMessages.bg,
-    ...jobRequestMessages.bg,
     ...portalMessages.bg,
-    ...portalQuestionnaireMessages.bg,
     ...publicPageMessages.bg,
-    ...firmPublicPageMessages.bg,
-    ...portalJourneyMessages.bg,
-    ...portalNoticesMessages.bg,
-    ...portalReturnDocsMessages.bg,
-    ...firmReturnItemsMessages.bg,
-    ...portalReturnSummaryMessages.bg,
-    ...paymentMethodMessages.bg,
     ...brandingMessages.bg,
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
     ...uploadQueueMessages.bg,
-    ...brokerCsvMessages.bg,
-    ...csvIssueMessages.bg,
-    ...chatMessages.bg,
     ...captureMessages.bg,
     ...updateMessages.bg,
     ...errorMessages.bg,
@@ -628,27 +607,13 @@ const core = {
     ...firmMessages.en,
     ...firmCalendarMessages.en,
     ...emailUnsubscribeMessages.en,
-    ...bookingMessages.en,
-    ...feeLetterMessages.en,
     ...buttonMessages.en,
-    ...jobRequestMessages.en,
     ...portalMessages.en,
-    ...portalQuestionnaireMessages.en,
     ...publicPageMessages.en,
-    ...firmPublicPageMessages.en,
-    ...portalJourneyMessages.en,
-    ...portalNoticesMessages.en,
-    ...portalReturnDocsMessages.en,
-    ...firmReturnItemsMessages.en,
-    ...portalReturnSummaryMessages.en,
-    ...paymentMethodMessages.en,
     ...brandingMessages.en,
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
     ...uploadQueueMessages.en,
-    ...brokerCsvMessages.en,
-    ...csvIssueMessages.en,
-    ...chatMessages.en,
     ...captureMessages.en,
     ...updateMessages.en,
     ...errorMessages.en,
@@ -659,18 +624,24 @@ const core = {
   },
 } as const;
 
-type Catalogue = { [L in keyof typeof core]: (typeof core)[L] & FirmTables[L] };
+type Catalogue = {
+  [L in keyof typeof core]: (typeof core)[L] &
+    FirmTables[L] &
+    PortalTables[L] &
+    FirmPortalTables[L] &
+    CsvTables[L];
+};
 
 /**
- * All interface text by language. The keys of the firm tables are typed here but present only once firmCatalog.ts has
- * loaded (the firm shell imports it); every other key is always present.
+ * All interface text by language. The keys of the area tables are typed here but present only once their catalogue
+ * module has loaded (the firm and portal shells import them); every other key is always present.
  */
 export const messages = core as Catalogue;
 
 export type Language = keyof typeof messages;
 export type MessageKey = keyof (typeof messages)['bg'];
 
-/** Adds tables loaded with an area of the app (firmCatalog.ts). Keys already present keep their text. */
+/** Adds tables loaded with an area of the app (the *Catalog.ts modules). Keys already present keep their text. */
 export function registerMessages(extra: { [L in Language]: Record<string, string> }): void {
   for (const lang of Object.keys(extra) as Language[]) {
     const table = messages[lang] as Record<string, string>;

@@ -18,7 +18,7 @@ export interface PublicPageSettingsApi {
 
 const PAGE = '/api/firm/v1/settings/public-page';
 
-export class HttpPublicPageSettingsApi implements PublicPageSettingsApi {
+class HttpPublicPageSettingsApi implements PublicPageSettingsApi {
   constructor(private readonly api: Requester) {}
 
   read() {

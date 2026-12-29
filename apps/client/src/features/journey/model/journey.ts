@@ -2,7 +2,7 @@ import type { JourneyStep, PortalJourney, PortalPoa } from './types';
 
 export const POAS_PATH = '/portal/poas';
 export const QUESTIONNAIRE_PATH = '/portal/return/questionnaire';
-export const DOCUMENTS_PATH = '/portal/documents';
+const DOCUMENTS_PATH = '/portal/documents';
 
 /** Where a step of the stepper leads; `undefined`: nothing to open (the step waits or is not offered). */
 export function stepPath(step: JourneyStep): string | undefined {

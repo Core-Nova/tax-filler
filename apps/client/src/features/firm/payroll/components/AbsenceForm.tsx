@@ -22,7 +22,7 @@ import { nameOf } from '../model/names';
 import type { Absence, Contract, ListedPerson, PayrollLayout } from '../model/types';
 import { Hint, PayrollNoticeLine } from './PayrollParts';
 
-export interface AbsenceFormProps {
+interface AbsenceFormProps {
   absence: Absence | null;
   contracts: Contract[];
   people: ListedPerson[];

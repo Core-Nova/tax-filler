@@ -7,7 +7,7 @@ import { titleOf } from '../model/rows';
 import { useFirm } from './FirmProvider';
 
 /** The thread an inbox address names: none asked for, being read, not available to this member, or the thread. */
-export type ThreadFocus =
+type ThreadFocus =
   | { status: 'none' }
   | { status: 'loading' }
   | { status: 'unavailable' }

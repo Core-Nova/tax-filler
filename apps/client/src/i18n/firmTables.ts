@@ -37,6 +37,8 @@ import { conditionalDeadlineMessages } from './conditionalDeadlineMessages';
 import { registrationMessages } from './registrationMessages';
 import { serviceCatalogueMessages } from './serviceCatalogueMessages';
 import { templateLibraryMessages } from './templateLibraryMessages';
+import { firmPublicPageMessages } from './firmPublicPageMessages';
+import { firmReturnItemsMessages } from './firmReturnItemsMessages';
 import { vatMessages } from './vatMessages';
 import { workflowMessages } from './workflowMessages';
 
@@ -78,6 +80,8 @@ export const firmTables = {
     ...firmDocTypeMessages.bg,
     ...corporateMessages.bg,
     ...bookMessages.bg,
+    ...firmReturnItemsMessages.bg,
+    ...firmPublicPageMessages.bg,
   },
   en: {
     ...firmWorkMessages.en,
@@ -116,6 +120,8 @@ export const firmTables = {
     ...firmDocTypeMessages.en,
     ...corporateMessages.en,
     ...bookMessages.en,
+    ...firmReturnItemsMessages.en,
+    ...firmPublicPageMessages.en,
   },
 } as const;
 

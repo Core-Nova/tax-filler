@@ -1132,7 +1132,11 @@ Firm-wide export of every client's files (AF27, `FirmExportCard` in Settings, Po
   Run by the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
 - **What stays out of the first load (MB07).** Granular chunking (`app.json` `experiments.chunking`) keeps code used
   only by some routes in their chunks. Text used only in the firm workspace goes in `i18n/firmTables.ts` (registered
-  by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`. `test/firmCatalog.test.ts` checks it. `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
+  by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`. Likewise text only the portal shows goes in
+  `i18n/portalTables.ts` (`portalCatalog.ts`, imported by `PortalShell`), text only the firm workspace and the portal show
+  in `i18n/firmPortalTables.ts` (`firmPortalCatalog.ts`, both shells) and text about CSV files in `i18n/csvTables.ts`
+  (`csvCatalog.ts`, imported by the modules that show it). `test/firmCatalog.test.ts` checks them all.
+  `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
 - **Hermes budget (MB07).** `pnpm --filter @taxfiller/client budget:hermes` (`scripts/hermes-budget.mjs`, pure parts and
   their test in `scripts/lib/bundleBudget.*`, run by `test:scripts`) exports `--platform android` (the Hermes bytecode
   `.hbc`; no Android SDK needed, 20 s on Windows), and compares its size and gzip with `hermesBytes` and

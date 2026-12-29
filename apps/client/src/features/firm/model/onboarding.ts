@@ -18,9 +18,7 @@ export const ONBOARDING_STAGES = [
 export type OnboardingStage = (typeof ONBOARDING_STAGES)[number] | 'lost';
 
 /** The stages of the "open" view: everything not yet an active client and not lost. */
-export const OPEN_STAGES: readonly OnboardingStage[] = ONBOARDING_STAGES.filter(
-  (s) => s !== 'active',
-);
+const OPEN_STAGES: readonly OnboardingStage[] = ONBOARDING_STAGES.filter((s) => s !== 'active');
 
 /** The next step a card offers, through the existing flows. */
 export type NextStep =
@@ -115,11 +113,7 @@ export function stageOf(
 const amlApproved = (aml: RecordEnvelope | undefined) => aml?.status.key === 'approved';
 
 /** What a card offers next; null when nothing is left or the member may not take the step. */
-export function nextStepOf(
-  stage: OnboardingStage,
-  lead: RecordEnvelope,
-  joined: Joined,
-): NextStep | null {
+function nextStepOf(stage: OnboardingStage, lead: RecordEnvelope, joined: Joined): NextStep | null {
   const hasClient = leadView(lead).clientId !== '';
   switch (stage) {
     case 'enquiry': {
@@ -152,7 +146,7 @@ function proposalStep(proposal: RecordEnvelope): NextStep {
 }
 
 /** The record a card opens: the one its stage is about, else the lead itself. */
-export function openTarget(
+function openTarget(
   stage: OnboardingStage,
   lead: RecordEnvelope,
   joined: Joined,

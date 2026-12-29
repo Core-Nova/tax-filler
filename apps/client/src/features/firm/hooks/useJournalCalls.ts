@@ -9,7 +9,7 @@ export interface JournalNotice {
   problem: JournalProblem;
 }
 
-export type JournalResult<T> = { ok: true; value: T } | { ok: false; problem: JournalProblem };
+type JournalResult<T> = { ok: true; value: T } | { ok: false; problem: JournalProblem };
 
 function problemOf(e: ApiError): JournalProblem {
   const issues = e.details['issues'];

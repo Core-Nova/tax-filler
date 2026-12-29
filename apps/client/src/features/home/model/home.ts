@@ -83,7 +83,7 @@ export function signedInLabel(me: { email?: unknown }): string | null {
 }
 
 /** One column with the actions pinned at the foot on a phone; from the tablet column on, cards side by side. */
-export type HomeLayout = 'phone' | 'wide';
+type HomeLayout = 'phone' | 'wide';
 
 export function homeLayoutFor(contentWidth: number): HomeLayout {
   return contentWidth >= size.tabletColumn ? 'wide' : 'phone';

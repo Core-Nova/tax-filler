@@ -5,7 +5,7 @@ import type { AccountingProfile, ProfileData } from '../../vat/model/types';
 type Facts = ProfileData['payroll'][number];
 
 /** Whether the company has employees and its main activity for the accident fund, as typed. */
-export interface EmployerDraft {
+interface EmployerDraft {
   hasEmployees: boolean;
   activityCode: string;
   from: string;

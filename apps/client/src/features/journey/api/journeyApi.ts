@@ -12,7 +12,7 @@ import type {
 export type { PortalJourney, JourneyStep, PortalPoa, NewsConsent, NewsDecision };
 
 /** What she types when she signs a power of attorney: the tick, the name as the signature, the hash of the text read. */
-export interface SignBody {
+interface SignBody {
   consent: true;
   signerName: string;
   contentHash: string;
@@ -31,7 +31,7 @@ const BASE = '/api/portal/v1';
 const READ = { retries: 0 } as const;
 const query = (client?: string) => (client ? `?client=${encodeURIComponent(client)}` : '');
 
-export class HttpJourneyApi implements JourneyApi {
+class HttpJourneyApi implements JourneyApi {
   constructor(private readonly api: Pick<Api, 'request'>) {}
 
   journey(client?: string) {

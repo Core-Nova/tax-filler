@@ -7,14 +7,14 @@ import type { ConfirmManyResult } from '@taxfiller/api-types';
 import type { CsvIssue } from '../../../i18n/csvIssues';
 
 /** document-service's limit (2 MiB); the BFF refuses a larger body too. */
-export const MAX_BROKER_CSV_BYTES = 2 * 1024 * 1024;
+const MAX_BROKER_CSV_BYTES = 2 * 1024 * 1024;
 /** filing-service confirms at most this many documents per call. */
-export const CONFIRM_SLICE = 500;
+const CONFIRM_SLICE = 500;
 export const TEMPLATE_NAME = 'taxfiller-trades-template.csv';
 /** What the picker offers: some systems call a CSV file Excel or plain text. */
 export const CSV_TYPES = ['text/csv', 'application/vnd.ms-excel', 'text/plain'] as const;
 
-export type BrokerFileProblem = 'type' | 'size' | 'empty';
+type BrokerFileProblem = 'type' | 'size' | 'empty';
 
 /** A file the service would refuse anyway, told before it is sent; null when it may go. */
 export function brokerFileProblem(file: {

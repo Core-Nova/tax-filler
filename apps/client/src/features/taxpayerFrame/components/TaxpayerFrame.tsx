@@ -53,7 +53,7 @@ function TopBar({ pathname }: Readonly<{ pathname: string }>) {
   );
 }
 
-export interface TaxpayerFrameViewProps {
+interface TaxpayerFrameViewProps {
   framed: boolean;
   pathname: string;
   /** The sidebar entries behind a flag that are offered (TX20, TX23). */

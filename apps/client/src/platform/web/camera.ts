@@ -2,10 +2,10 @@ import type { Camera } from '../types';
 import { chooseWithInput } from './files';
 
 /** What a photo from the phone's camera app may come back as; both are upload types. */
-export const CAMERA_PHOTO_TYPES = ['image/jpeg', 'image/png'] as const;
+const CAMERA_PHOTO_TYPES = ['image/jpeg', 'image/png'] as const;
 
 /** The parts of `navigator` and `matchMedia` the phone check reads (injectable for tests). */
-export interface BrowserTraits {
+interface BrowserTraits {
   userAgent: string;
   maxTouchPoints: number;
   coarsePointer: boolean;

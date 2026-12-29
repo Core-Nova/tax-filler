@@ -17,6 +17,8 @@ import { usePortalAccess } from '../hooks/usePortalAccess';
 import { usePortalUnread } from '../hooks/usePortalUnread';
 import type { PortalApi } from '../api/portalApi';
 import { PortalHeader } from './PortalHeader';
+import '../../../i18n/firmPortalCatalog';
+import '../../../i18n/portalCatalog';
 
 export const TABS = [
   { name: 'index', title: 'portal.tab.home' },
