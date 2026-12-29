@@ -162,6 +162,14 @@ jobs:
         run: node scripts/check-knip.mjs --workspace "$DIR"
       - name: Script tests
         run: pnpm --filter "${{ matrix.name }}" run --if-present test:scripts
+      # as for the Kotlin modules: detected from the package's tests by scripts/ci-affected.mjs (the BFF's session store: redis)
+      - name: Start the containers the tests need
+        if: matrix.needs != ''
+        env:
+          NEEDS: ${{ matrix.needs }}
+        run: |
+          read -ra services <<< "$NEEDS"
+          docker compose up -d --wait "${services[@]}"
       - name: Test
         if: matrix.test
         run: pnpm --filter "${{ matrix.name }}" run test
@@ -299,7 +307,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.python != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40 # the whole suite with coverage; one worker did not finish in 20 minutes on 2026-12-29
     strategy:
       fail-fast: false
       matrix:
@@ -332,8 +340,9 @@ jobs:
       - run: uv run ruff check .
       - run: uv run python ../../scripts/check-code-shape.py
       - run: uv run --with import-linter lint-imports
-      # TP03: coverage with the fail_under of pyproject.toml; pytest-cov is added for the run (not in uv.lock)
-      - run: uv run --with pytest-cov pytest -q --cov --cov-report=term --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+      # TP03: coverage with the fail_under of pyproject.toml; pytest-cov is added for the run (not in uv.lock). Four workers
+      # (pytest-xdist, the cores of the runner); loadfile keeps the tests of one file together, so files stay independent.
+      - run: uv run --with pytest-cov --with pytest-xdist pytest -q -n 4 --dist loadfile --cov --cov-report=term --cov-report=xml:coverage.xml --cov-report=json:coverage.json
       - name: Coverage summary
         if: always()
         working-directory: ${{ github.workspace }}
@@ -536,6 +545,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # uv gives Semgrep its own Python 3.12 (the script says why)
+      - uses: astral-sh/setup-uv@v5
       - run: bash scripts/vm-semgrep-install.sh
       - run: node scripts/scan.mjs semgrep
 

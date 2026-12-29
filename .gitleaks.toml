@@ -41,7 +41,7 @@ regexes = [
 [[allowlists]]
 description = "deadline rule keys in rule packs"
 targetRules = ["generic-api-key"]
-paths = ['''rulepacks/(.+/)?deadlines\.yaml$''', '''DeadlinesTest\.kt$''']
+paths = ['''rulepacks/(.+/)?(deadlines|obligations)\.yaml$''', '''DeadlinesTest\.kt$''']
 
 # the fake credentials that the secret checker's own test feeds to it
 [[allowlists]]
@@ -55,3 +55,14 @@ paths = ['''^scripts/check-secrets\.test\.mjs$''']
 description = "synthetic unsubscribe token in the Kong configuration test"
 targetRules = ["generic-api-key"]
 paths = ['''^scripts/kong-config\.test\.mjs$''']
+
+# found by the full-history scan of the first CI run after the push of 2026-12-29
+[[allowlists]]
+description = "unsigned token (alg none, subject and signature 'synthetic') in the tests of the error scrubber"
+regexTarget = "match"
+regexes = ['''eyJhbGciOiJub25lIn0\.eyJzdWIiOiJzeW50aGV0aWMifQ\.c3ludGhldGlj''']
+
+[[allowlists]]
+description = "an obligation's rule key in a payroll fixture, and the webhook placeholder of the local e2e stack"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/bff/test/payrollFixtures\.ts$''', '''^scripts/lib/dev-stack-env\.mjs$''']

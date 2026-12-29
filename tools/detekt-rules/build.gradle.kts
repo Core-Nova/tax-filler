@@ -4,6 +4,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     kotlin("jvm")
+    // CI asks every module for koverXmlReport; there is no minimum here (tools have no type in service-types.yaml)
+    id("org.jetbrains.kotlinx.kover")
 }
 
 kotlin {

@@ -58,7 +58,10 @@ const TREE = {
     'budget:startup': 'node budget.mjs',
   }),
   'apps/bff/package.json': pkg('@taxfiller/bff', ['@taxfiller/flags', '@taxfiller/test-data']),
+  'apps/bff/test/session.test.ts':
+    "const redis = new Redis('redis://:dev-redis@localhost:6379', {});",
   'packages/flags/package.json': pkg('@taxfiller/flags', []),
+  'packages/flags/test/text.test.ts': "const url = 'redis://localhost:6379';",
   'packages/test-data/package.json': pkg('@taxfiller/test-data', []),
   'packages/e2e/package.json': JSON.stringify({
     name: '@taxfiller/e2e',
@@ -129,7 +132,7 @@ test('the detekt rules project and the detekt config reach every Kotlin project'
 test('a client-only change runs the client alone', () => {
   const result = affected('apps/client/src/app/index.tsx');
   assert.deepEqual(result.ts, [
-    { name: '@taxfiller/client', dir: 'apps/client', typecheck: true, test: true },
+    { name: '@taxfiller/client', dir: 'apps/client', typecheck: true, test: true, needs: '' },
   ]);
   assert.deepEqual(result.budget, [{ name: '@taxfiller/client', dir: 'apps/client' }]);
   assert.deepEqual(result.kotlin, []);
@@ -163,7 +166,7 @@ test('MB09: the budget job exists for every selected package with a budget:start
 test('the end-to-end package is type-checked but its Playwright tests are not run in CI', () => {
   const result = affected('packages/e2e/tests/a.spec.ts');
   assert.deepEqual(result.ts, [
-    { name: '@taxfiller/e2e', dir: 'packages/e2e', typecheck: true, test: false },
+    { name: '@taxfiller/e2e', dir: 'packages/e2e', typecheck: true, test: false, needs: '' },
   ]);
 });
 
@@ -225,6 +228,16 @@ test('document-service is the only Python job and takes its containers from its 
     { name: 'document-service', dir: 'services/document-service', needs: 'postgres s3' },
   ]);
   assert.deepEqual(result.kotlin, []);
+});
+
+test('a TypeScript package gets Redis when its tests connect to it, not for an address in a text', () => {
+  const bff = affected('apps/bff/package.json').ts.find((p) => p.name === '@taxfiller/bff');
+  assert.equal(bff.needs, 'redis');
+  const flags = affected('packages/flags/package.json').ts.find(
+    (p) => p.name === '@taxfiller/flags',
+  );
+  assert.equal(flags.needs, '');
+  assert.deepEqual(tsNames(affected('docker-compose.yml')), ['@taxfiller/bff']);
 });
 
 test('a change to the compose file or infra reruns every project that needs a container', () => {

@@ -53,6 +53,16 @@ entries:
     reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
     expires: 2027-04-30
   # Pinned in gradle/libs.versions.toml or by identity-service
+  - id: 'GHSA-96vf-qc2m-7q49'
+    scanner: deps
+    package: 'org.springframework:spring-beans'
+    reason: 'Denial of service in data binding of user-supplied property paths; fixed only in Spring Framework 7 (Spring Boot 4), no fix for 6.x listed. No @ModelAttribute, @InitBinder or data binder found in the services: requests arrive as JSON bodies and single parameters. Goes with the Spring Boot upgrade.'
+    expires: 2027-04-30
+  - id: 'CVE-2026-59282'
+    scanner: image
+    package: 'org.springframework:spring-beans'
+    reason: 'Denial of service in data binding of user-supplied property paths; fixed only in Spring Framework 7 (Spring Boot 4), no fix for 6.x listed. No @ModelAttribute, @InitBinder or data binder found in the services: requests arrive as JSON bodies and single parameters. Goes with the Spring Boot upgrade.'
+    expires: 2027-04-30
   - id: '*'
     scanner: [deps, image]
     package: 'org.postgresql:postgresql'
@@ -409,3 +419,23 @@ entries:
     path: '*: Node.js'
     reason: 'Packages bundled with npm in the node base image (/usr/local/lib/node_modules); the bff runtime does not call npm. Removing npm from the runtime stage is the fix (Dockerfile change, apps/bff).'
     expires: 2027-02-28
+  - id: 'GHSA-qxc2-j82w-r537'
+    scanner: deps
+    package: '@faker-js/faker'
+    reason: 'Development tool: comes with @redocly/cli 1.x (contracts:lint), never shipped; the template it evaluates is ours. Goes with the move to @redocly/cli 2.'
+    expires: 2027-03-31
+  - id: 'GHSA-wp8c-jm64-5g84'
+    scanner: deps
+    package: 'parse5'
+    reason: 'Test tool: comes with jsdom 25, never shipped. Goes with the vitest and jsdom upgrade.'
+    expires: 2027-02-28
+  - id: 'GHSA-42h4-gpjh-8xhf'
+    scanner: deps
+    package: 'domutils'
+    reason: 'Comes with css-select 5 of react-native-svg in the client, which does not accept domutils 4. The advisories need large untrusted HTML or feeds on a server; the client only passes its own SVG styles.'
+    expires: 2027-03-31
+  - id: 'GHSA-67qx-9g9r-35qr'
+    scanner: deps
+    package: 'domutils'
+    reason: 'Comes with css-select 5 of react-native-svg in the client, which does not accept domutils 4. The advisories need large untrusted HTML or feeds on a server; the client only passes its own SVG styles.'
+    expires: 2027-03-31

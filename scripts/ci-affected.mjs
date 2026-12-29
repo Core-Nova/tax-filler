@@ -31,7 +31,7 @@ const SKIP_DIRS = new Set([
   '.pytest_cache',
   '.ruff_cache',
 ]);
-const SCAN_EXTENSIONS = /\.(kt|kts|yml|yaml|properties|py|toml)$/;
+const SCAN_EXTENSIONS = /\.(kt|kts|ts|yml|yaml|properties|py|toml)$/;
 
 /** Ports and URLs that tell which container of docker-compose.yml a project's tests need. */
 const CONTAINER_HINTS = [
@@ -315,6 +315,18 @@ function workspaceDeps(json) {
   return deps;
 }
 
+/**
+ * The containers a package's tests connect to: only those they really open a connection to. The BFF tests name NATS and
+ * PostgreSQL addresses as plain text (fake transports), so the general hints would start containers nobody uses.
+ */
+function tsContainers(root, dir) {
+  const files = [];
+  scanFiles(root, `${dir}/test`, files);
+  return files.some((file) => /new Redis\(\s*['"`]redis:\/\//.test(readText(root, file)))
+    ? ['redis']
+    : [];
+}
+
 function tsPackage(root, dir) {
   const file = `${dir}/package.json`;
   if (!existsSync(join(root, file))) return null;
@@ -327,6 +339,7 @@ function tsPackage(root, dir) {
     deps: workspaceDeps(json),
     typecheck: Boolean(scripts.typecheck),
     test: Boolean(scripts.test) && !/playwright/.test(scripts.test),
+    needs: tsContainers(root, dir),
     budget: Boolean(scripts['budget:startup']),
   };
 }
@@ -473,9 +486,16 @@ function selectTs(state, model) {
     state.all || state.allTs
       ? new Set(model.ts.map((p) => p.key))
       : withDependents(state.ts, model.ts);
+  if (state.infra) model.ts.filter((p) => p.needs.length > 0).forEach((p) => keys.add(p.key));
   return model.ts
     .filter((p) => keys.has(p.key))
-    .map((p) => ({ name: p.name, dir: p.dir, typecheck: p.typecheck, test: p.test }));
+    .map((p) => ({
+      name: p.name,
+      dir: p.dir,
+      typecheck: p.typecheck,
+      test: p.test,
+      needs: p.needs.join(' '),
+    }));
 }
 
 function selectPython(state, model) {

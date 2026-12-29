@@ -10,6 +10,7 @@ types:
   - worker
   - client app
   - library
+  - generated code
   - scripts
 
 folders:
@@ -33,8 +34,8 @@ folders:
   services/tax-engine: rules engine
   services/work-service: REST service
   libs/common: library
-  libs/contract-clients: library
-  libs/contract-servers: library
+  libs/contract-clients: generated code # by scripts/contract-clients.mjs
+  libs/contract-servers: generated code # by scripts/contract-servers.mjs
   libs/flags: library
   libs/jurisdiction: library
   libs/messaging: library
@@ -58,7 +59,7 @@ folders:
 # below its type's minimum fails `pnpm --filter <pkg> test`); document-service's `fail_under` (lines, REST service) in
 # pyproject.toml must equal it (scripts/coverage-thresholds.test.mjs). Set at or just under the figure measured on
 # 2026-12-18 (see skills/design/testing/SKILL.md), so a figure may only be raised. Types without a line have no measured
-# module yet. Kotlin: Kover enforces `lines` and `branches` of the type for every module of a folder with that type
+# module yet, and generated code has none: `pnpm contracts:check` compares it with its contract. Kotlin: Kover enforces `lines` and `branches` of the type for every module of a folder with that type
 # (buildSrc CoverageMinimums.kt); statements and functions apply to Vitest only.
 coverage:
   library: { lines: 88, statements: 88, functions: 85, branches: 85 }
@@ -69,7 +70,18 @@ coverage:
 # A module measured below the minimum of its type is listed here with the figures of the day (lines and branches, percent,
 # floor of the measurement) instead of lowering the type: `<folder>: { lines, branches, measured: <date> }`. Kover and the
 # type minimum then use these figures for that module; an entry is raised when the module improves and deleted when it
-# reaches the type. Measured so far: audit-service and the BFF meet their type (2026-12-19). In CI and with -Pcoverage the
+# reaches the type. All Kotlin modules are measured since 2026-12-29 (with the containers their tests need, as in CI). In CI and with -Pcoverage the
 # minimum is enforced (koverVerify); a local check only measures, so a module not yet measured fails CI first, not every run.
 coverage-exceptions:
   libs/records: { lines: 95, branches: 80, measured: 2026-12-19 }
+  libs/flags: { lines: 85, branches: 75, measured: 2026-12-29 }
+  libs/jurisdiction: { lines: 73, branches: 85, measured: 2026-12-29 }
+  # event classes and the JDBC stores, which only the services' tests use
+  libs/messaging: { lines: 45, branches: 72, measured: 2026-12-29 }
+  libs/pdf: { lines: 88, branches: 73, measured: 2026-12-29 }
+  libs/service-catalogue: { lines: 88, branches: 67, measured: 2026-12-29 }
+  # test helpers (the layer rules) that the services' tests run
+  libs/testing: { lines: 56, branches: 56, measured: 2026-12-29 }
+  libs/web: { lines: 88, branches: 77, measured: 2026-12-29 }
+  jurisdictions/bg: { lines: 88, branches: 82, measured: 2026-12-29 }
+  jurisdictions/xt: { lines: 88, branches: 59, measured: 2026-12-29 }

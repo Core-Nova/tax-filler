@@ -59,6 +59,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # uv gives Semgrep its own Python 3.12 (the script says why)
+      - uses: astral-sh/setup-uv@v5
       - run: bash scripts/vm-semgrep-install.sh
       - run: node scripts/scan.mjs semgrep
 

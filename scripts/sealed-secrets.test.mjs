@@ -87,8 +87,8 @@ function workspace() {
     path.join(src, 'secrets.env.example'),
     'POSTGRES_SUPERUSER=postgres\nEXTRA_KEY=CHANGE_ME\n',
   );
-  writeFileSync(path.join(bin, 'kubeseal'), FAKE_KUBESEAL);
-  writeFileSync(path.join(bin, 'kubectl'), FAKE_KUBECTL);
+  writeFileSync(path.join(bin, 'kubeseal'), FAKE_KUBESEAL, { mode: 0o755 });
+  writeFileSync(path.join(bin, 'kubectl'), FAKE_KUBECTL, { mode: 0o755 });
   writeFileSync(
     path.join(dir, 'cert.pem'),
     '-----BEGIN CERTIFICATE-----\nnot-a-real-cert\n-----END CERTIFICATE-----\n',
@@ -332,7 +332,7 @@ test(
   () => {
     const ws = workspace();
     // a kubectl that fails: nothing below may reach the cluster
-    writeFileSync(path.join(ws.bin, 'kubectl'), '#!/bin/sh\nexit 99\n');
+    writeFileSync(path.join(ws.bin, 'kubectl'), '#!/bin/sh\nexit 99\n', { mode: 0o755 });
     assert.equal(run(INSTALL, ['--bogus'], ws).status, 2);
     const inside = run(INSTALL, ['--backup', posix(path.join(here, 'sealed-key-backup.yaml'))], ws);
     assert.equal(inside.status, 1);
@@ -380,7 +380,7 @@ test(
     ]);
     assert.equal(made.status, 0, 'could not make the throwaway certificate');
     // the real kubeseal, not the fake: drop the fake from the workspace's bin
-    writeFileSync(path.join(ws.bin, 'kubeseal'), '#!/bin/sh\nexit 99\n');
+    writeFileSync(path.join(ws.bin, 'kubeseal'), '#!/bin/sh\nexit 99\n', { mode: 0o755 });
     const r = seal(ws, ['prod', '--cert', cert, '--out', posix(ws.out)], {
       KUBESEAL: 'kubeseal',
       FAKE_BIN: posix(ws.dir),

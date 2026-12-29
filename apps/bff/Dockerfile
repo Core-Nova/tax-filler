@@ -11,13 +11,15 @@ COPY apps/client/package.json apps/client/package.json
 COPY packages/authz/package.json packages/authz/package.json
 COPY packages/flags/package.json packages/flags/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter @taxfiller/bff...
+    pnpm install --frozen-lockfile --prod --filter @taxfiller/bff...
 
 FROM node:22-slim AS runtime
-RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+# Only node itself runs here: without the package managers of the base image, their advisories do not concern this image.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
-# tsx is a devDependency but is kept: the BFF runs TypeScript directly (simplest, robust).
+# The BFF runs TypeScript directly with tsx (simplest, robust), so tsx is a dependency; no other tooling is installed.
 COPY --from=deps --chown=10001:10001 /src/node_modules ./node_modules
 COPY --chown=10001:10001 package.json ./
 COPY --chown=10001:10001 tsconfig.base.json ./

@@ -107,10 +107,10 @@ check_sealed() {
 
 # Seals every Secret of the map whose sealed file is $1 into that file (written through a temporary file).
 write_sealed_file() {
-  local rel="$1" target="$OUT/$1" tmp ns name envf out count=0 sources=()
+  local rel="$1" target="$OUT/$1" ns name envf out count=0 sources=()
   mkdir -p "$(dirname "$target")"
   tmp="$(mktemp "$target.XXXXXX")"
-  trap 'rm -f "$tmp"' EXIT
+  trap 'rm -f "$tmp"' EXIT # tmp is not local: the trap runs after the function's variables are gone
   printf '# SealedSecrets of environment "%s", made by scripts/vm-k8s-seal-secrets.sh (S13). Safe to commit; re-run\n' "$ENV_NAME" >"$tmp"
   printf '# the script after changing an env file. Only the controller of the cluster can decrypt them.\n' >>"$tmp"
   while read -r ns name envf out; do
