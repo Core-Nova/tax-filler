@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pypdfium2 as pdfium
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from docscan.pipeline.pdfdoc import open_pdf
 from docscan_bg import identifiers as ids
 
 RENDER_DPI = 150
@@ -283,11 +283,8 @@ def render_pdf(sheet: Sheet) -> bytes:
 
 
 def render_image(pdf_bytes: bytes, dpi: int = RENDER_DPI) -> np.ndarray:
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with open_pdf(pdf_bytes) as pdf:
         pil = pdf[0].render(scale=dpi / 72).to_pil().convert("L")
-    finally:
-        pdf.close()
     return np.asarray(pil)
 
 

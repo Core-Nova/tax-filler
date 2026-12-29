@@ -17,11 +17,11 @@ from typing import Protocol
 
 import cv2
 import numpy as np
-import pypdfium2 as pdfium
 
 from docscan.pipeline import imaging, ocr, textlayer
 from docscan.pipeline.engine import ScanError
 from docscan.pipeline.ocr import OcrError
+from docscan.pipeline.pdfdoc import open_pdf
 from docscan.pipeline.sandbox import ScanSandbox
 from docscan.pipeline.upload_check import render_scale, sniff_kind
 from docscan.pipeline.words import PageWords, group_lines
@@ -52,16 +52,13 @@ def _lines(pages: list[PageWords]) -> str:
 
 
 def _render_first_pages(pdf_bytes: bytes) -> list[np.ndarray]:
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with open_pdf(pdf_bytes) as pdf:
         out = []
         for index in range(min(len(pdf), MAX_PAGES)):
             width, height = pdf[index].get_size()
             pil = pdf[index].render(scale=render_scale(width, height, RENDER_DPI)).to_pil()
             out.append(np.asarray(pil.convert("L")))
         return out
-    finally:
-        pdf.close()
 
 
 def _ocr(images: list[np.ndarray]) -> TextRead:

@@ -24,6 +24,7 @@ from docscan.pipeline.content_check import (
     is_object_stream,
     refuse_active_names,
 )
+from docscan.pipeline.pdfdoc import open_pdf
 from docscan.pipeline.upload_errors import UploadRejected
 
 __all__ = ["UploadRejected", "inspect_upload", "limit_decoders", "render_scale", "sniff_kind"]
@@ -81,19 +82,12 @@ def _inspect_pdf(data: bytes, max_pages: int) -> int:
     check_pdf_syntax(data)
     _check_inflation(data)
     try:
-        pdf = pdfium.PdfDocument(data)
-    except Exception as exc:  # pypdfium2 raises PdfiumError, and others on odd input
-        raise UploadRejected("unreadable_file", "The PDF could not be read") from exc
-    try:
-        pages = _check_pdfium_pages(pdf, max_pages)
+        with open_pdf(data) as pdf:
+            return _check_pdfium_pages(pdf, max_pages)
     except UploadRejected:
         raise
-    except Exception as exc:
+    except Exception as exc:  # pypdfium2 raises PdfiumError, and others on odd input
         raise UploadRejected("unreadable_file", "The PDF could not be read") from exc
-    else:
-        return pages
-    finally:
-        pdf.close()
 
 
 def _check_pdfium_pages(pdf: pdfium.PdfDocument, max_pages: int) -> int:

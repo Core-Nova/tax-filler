@@ -12,7 +12,6 @@ from datetime import date
 from functools import lru_cache
 from typing import Any
 
-import pypdfium2 as pdfium
 from anyio import to_thread
 from PIL import Image
 
@@ -30,6 +29,7 @@ from docscan.pipeline.adapters import current_adapter
 from docscan.pipeline.engine import sniff
 from docscan.pipeline.packs import pack_template_files
 from docscan.pipeline.pagepng import to_png as _png
+from docscan.pipeline.pdfdoc import open_pdf
 from docscan.pipeline.upload_check import render_scale
 from docscan.repositories.db import FINAL_STATUSES, Database, one
 from docscan.repositories.revoked_grants import RevokedGrantCache
@@ -464,13 +464,10 @@ class DocumentService:
 # ------------------------------------------------------------------------- rendering helpers
 def render_page_png(data: bytes, n: int) -> bytes:
     if file_kind(data) == "pdf":
-        pdf = pdfium.PdfDocument(data)
-        try:
+        with open_pdf(data) as pdf:
             width, height = pdf[n].get_size()  # a huge page is drawn smaller (K24), not in full
             scale = render_scale(width, height, PAGE_DPI)
             return _png(pdf[n].render(scale=scale).to_pil().convert("RGB"))
-        finally:
-            pdf.close()
     return _png(Image.open(io.BytesIO(data)).convert("RGB"))
 
 

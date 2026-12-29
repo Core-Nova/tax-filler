@@ -2,7 +2,7 @@
   {
     "rule": "import-untyped",
     "path": "services/document-service/src/docscan_bg/samples/core.py",
-    "count": 5,
+    "count": 4,
     "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
   },
   {
@@ -19,13 +19,7 @@
   },
   {
     "rule": "import-untyped",
-    "path": "services/document-service/src/docscan/firmsort/read.py",
-    "count": 1,
-    "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
-  },
-  {
-    "rule": "import-untyped",
-    "path": "services/document-service/src/docscan/pipeline/engine.py",
+    "path": "services/document-service/src/docscan/pipeline/pdfdoc.py",
     "count": 1,
     "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
   },
@@ -33,12 +27,6 @@
     "rule": "import-untyped",
     "path": "services/document-service/src/docscan/pipeline/upload_check.py",
     "count": 2,
-    "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
-  },
-  {
-    "rule": "import-untyped",
-    "path": "services/document-service/src/docscan/services/documents.py",
-    "count": 1,
     "reason": "third-party stub gap (CE11 2026-12-19): pypdfium2, reportlab and boto3/botocore ship no type information and stub packages are not dependencies; following their sources adds untyped-call errors instead"
   }
 ]

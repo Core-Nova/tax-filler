@@ -11,7 +11,6 @@ from typing import Any, NamedTuple, Self
 
 import cv2
 import numpy as np
-import pypdfium2 as pdfium
 
 from docscan.pipeline import barcodes, checkbox, imaging, ocr, textlayer
 from docscan.pipeline.adapters import current_adapter
@@ -19,6 +18,7 @@ from docscan.pipeline.checks import CheckOutcome, corroborated_fields, run_check
 from docscan.pipeline.classify import UNKNOWN, Classification, classify
 from docscan.pipeline.extract import ExtractResult, FieldResult, cap_unverified, extract
 from docscan.pipeline.packs import templates_for
+from docscan.pipeline.pdfdoc import open_pdf
 from docscan.pipeline.readtext import carries_health_data, only_words_in, read_text, withheld
 from docscan.pipeline.templates import TEXT_FIELDS_ONLY, OcrHints, Template
 from docscan.pipeline.upload_check import UploadRejected, inspect_upload, render_scale, sniff_kind
@@ -120,16 +120,13 @@ def sniff(data: bytes) -> str:
 
 
 def render_pdf_pages(pdf_bytes: bytes, dpi: int = RENDER_DPI) -> list[np.ndarray]:
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
+    with open_pdf(pdf_bytes) as pdf:
         out = []
         for i in range(min(len(pdf), MAX_PAGES)):
             width, height = pdf[i].get_size()
             pil = pdf[i].render(scale=render_scale(width, height, dpi)).to_pil().convert("L")
             out.append(np.asarray(pil))
         return out
-    finally:
-        pdf.close()
 
 
 def _ocr_images(images: list[np.ndarray]) -> tuple[list[PageWords], list[np.ndarray]]:
