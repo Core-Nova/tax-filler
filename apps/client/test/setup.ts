@@ -1,4 +1,4 @@
-import { configure } from '@testing-library/react';
+import { configure, getConfig } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { setRemoteFlags } from '../src/features/flags/model/flagStore';
 // Screens of the firm workspace and the portal are rendered here without their shells, which load their text in the
@@ -14,6 +14,25 @@ import { guardLists } from './support/listGuard';
  * take longer than the library's one second. Waiting longer costs nothing when the element appears at once.
  */
 configure({ asyncUtilTimeout: 8_000 });
+
+/**
+ * On a busy machine React runs the effects of a render one turn after the render shows, and `waitFor` could return in
+ * between. A button takes over `disabled` in such an effect, so a click right after `waitFor` was sometimes dropped.
+ * React queued that turn before the wait ended, so one more turn lets the effects run first. The timer function is kept
+ * from here because a test may replace it with a fake one.
+ */
+const nextTurn = globalThis.setImmediate;
+const library = getConfig();
+configure({
+  asyncWrapper: (work) =>
+    library.asyncWrapper(async () => {
+      const result: unknown = await work();
+      await new Promise<void>((resolve) => {
+        nextTurn(resolve);
+      });
+      return result;
+    }),
+});
 
 /**
  * No test reaches a running BFF: a test that does not stub `fetch` itself gets this guard. The flags endpoint answers an

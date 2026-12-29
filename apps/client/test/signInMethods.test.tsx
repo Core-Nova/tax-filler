@@ -86,10 +86,19 @@ const open = async (ready = 'signin-section') => {
 };
 
 describe('sign-in methods section', () => {
-  it('shows a loading indicator first', async () => {
+  it('shows a loading indicator until the methods arrive', async () => {
+    const answer = globalThis.fetch;
+    const arrival = Promise.withResolvers<undefined>();
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (new URL(url).pathname === METHODS) await arrival.promise;
+      return answer(url, init);
+    });
     renderDom(<AccountScreen />);
-    await waitFor(() => expect(screen.getByTestId('signin-section')).toBeTruthy());
+    await waitFor(() => screen.getByTestId('signin-section'));
     expect(within(screen.getByTestId('signin-section')).getByLabelText('Зареждане')).toBeTruthy();
+    arrival.resolve(undefined);
+    await waitFor(() => screen.getByTestId('signin-password'));
+    expect(within(screen.getByTestId('signin-section')).queryByLabelText('Зареждане')).toBeNull();
   });
 
   it('not available (404): the section is not on the page', async () => {
