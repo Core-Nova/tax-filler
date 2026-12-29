@@ -10,10 +10,10 @@ and the install was tried in a throwaway k3s container that was removed afterwar
 | Policy (file in `policy-src/`)                      | Rule                                                                                                              |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `tf-disallow-latest-tag` (`image-tags`)             | every image has a tag other than `latest`, or a digest; init containers too; `localhost:5000/x` is untagged       |
-| `tf-restrict-image-registries` (`image-registries`) | `localhost:5000/taxfiller/*` or a named upstream image (list in the file; mirror it and drop the entry later)     |
+| `tf-restrict-image-registries` (`image-registries`) | `localhost:5000/taxfiller/*`, our GHCR, or a named upstream image (list in the file; mirror it and drop it later) |
 | `tf-require-resources` (`resources`)                | cpu and memory requests and a memory limit on every container (a CPU limit is not required: it only throttles)    |
 | `tf-pod-security` (`pod-security`)                  | runAsNonRoot (pod or container), allowPrivilegeEscalation false, not privileged, readOnlyRootFilesystem, drop ALL |
-| `tf-verify-image-signatures` (`verify-images`)      | cosign signature of every `localhost:5000/taxfiller/*` image; **Audit everywhere** (see "Image signatures")       |
+| `tf-verify-image-signatures` (`verify-images`)      | cosign signature of every image of ours; **Audit everywhere** (see "Image signatures")                            |
 
 Pod Security Admission (`restricted`, enforced in staging and prod) overlaps with the non-root, escalation and
 capability rules; Kyverno adds the read-only root file system, the same set in dev (where PSA only warns), a message that
@@ -84,7 +84,9 @@ cosign-public-key --from-file=cosign.pub`).
 5. Then switch the policy on per environment: remove the `@@AUDIT_ONLY@@` marker so the generator writes the Deny copy for
    staging and prod too, and set `required` images to digests.
 
-A local registry has no transparency log, so the policy checks the key only (`insecureIgnoreTlog`). Keyless signing
-(Fulcio and Rekor) needs a CI identity and the public log and does not fit a registry on localhost. Kyverno evaluates image
+A local registry has no transparency log, so the policy checks the key only (`insecureIgnoreTlog`). Images of GHCR are signed
+without a key by `.github/workflows/images.yml` once the repository variable `SIGN_IMAGES` is `keyless` (S07; off, because the
+public log then names this private repository); the policy asks for a certificate of that workflow on `main`. The packages are
+private, so Kyverno also needs a pull Secret in its own namespace, named in `spec.credentials.secrets` [verify]. Kyverno evaluates image
 verification at admission only, so Audit results appear for pods created after the policy exists, not for running ones.
 The CEL attestor key expression and registry access were not exercised against real signatures.

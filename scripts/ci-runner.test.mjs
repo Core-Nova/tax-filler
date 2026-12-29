@@ -37,12 +37,31 @@ const LABELS = readFileSync(join(RUNNER, 'config.yaml.tpl'), 'utf8')
   .map((line) => /^\s+- '([^:]+):docker:\/\//.exec(line)?.[1])
   .filter(Boolean);
 
+/**
+ * S06: a workflow that only makes sense on GitHub (GHCR, pull requests). Every job without `needs` must test the server, so
+ * on Gitea the whole workflow is skipped and may use what the runner does not know.
+ */
+const SERVER_TEST = "github.server_url == 'https://github.com'";
+function isGitHubOnly(doc) {
+  const first = Object.values(doc.jobs).filter((job) => !job.needs);
+  return first.length > 0 && first.every((job) => String(job.if ?? '').includes(SERVER_TEST));
+}
+
 function workflows() {
+  return allWorkflows().filter((w) => !isGitHubOnly(w.doc));
+}
+
+function allWorkflows() {
   return readdirSync(WORKFLOWS)
     .filter((f) => /\.ya?ml$/.test(f))
     .map((f) => ({ file: f, text: readFileSync(join(WORKFLOWS, f), 'utf8') }))
     .map((w) => ({ ...w, doc: parse(w.text) }));
 }
+
+test('the workflows that run on both servers stay in the check', () => {
+  const shared = workflows().map((w) => w.file);
+  for (const file of ['ci.yml', 'security-nightly.yml']) assert.ok(shared.includes(file), file);
+});
 
 test('every action a workflow uses is on the known list', () => {
   for (const { file, text } of workflows()) {

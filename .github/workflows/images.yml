@@ -1,0 +1,168 @@
+# After a green `ci` run on main (S06, S07, S15): builds the images main needs and the registry does not have yet, pushes
+# them to GHCR as sha-<12 characters of the commit>, and commits which build dev runs (deploy/k8s/releases/dev.json and
+# the generated overlay). Nothing is deployed from here: Argo CD reads the commit (deploy/README.md).
+# The plan compares with dev.json, not with the push, so a run that was cancelled or failed is made up by the next one.
+# GitHub only (the owner allowed CI to push on 2026-12-29); on the local Gitea every job is skipped.
+# Repository variables: SIGN_IMAGES=keyless signs each image. Off by default, because a keyless signature puts the name of
+# this private repository, the workflow and the commit into the public Rekor log for good (scripts/README.md, "CI").
+name: images
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Build every image, not only the ones that changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time and never cancelled half-way: a push without its commit would leave dev on the old build.
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/core-nova/tax-filler
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  plan:
+    name: plan
+    if: >-
+      github.server_url == 'https://github.com' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0 # the commits of the recorded builds
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - id: plan
+        env:
+          ALL: ${{ inputs.all }}
+        run: |
+          args=()
+          if [ "$ALL" = true ]; then args+=(--all); fi
+          images=$(node scripts/ci-images.mjs plan "${args[@]}")
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${COMMIT:0:12}" >> "$GITHUB_OUTPUT"
+          echo "$images" | jq -r '"to build: " + (map(.name) | join(" "))'
+
+  build:
+    name: push ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # the certificate of the keyless signature
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
+    env:
+      NAME: ${{ matrix.name }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Language data of the scanner
+        if: startsWith(matrix.name, 'document-')
+        run: node scripts/ocr-data.mjs
+      - name: Sign in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      # the SBOM (made by Syft inside BuildKit) and the provenance are stored in the index of the image
+      - name: Build and push
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          docker buildx create --use --driver docker-container
+          args=(--file "$DOCKERFILE" --tag "$REGISTRY/$NAME:$TAG" --push)
+          if [ -n "$TARGET" ]; then args+=(--target "$TARGET"); fi
+          args+=(--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY")
+          args+=(--label "org.opencontainers.image.revision=$COMMIT")
+          args+=(--sbom=true --provenance=mode=max)
+          args+=(--cache-from "type=registry,ref=$REGISTRY/$NAME:buildcache")
+          args+=(--cache-to "type=registry,ref=$REGISTRY/$NAME:buildcache,mode=max,ignore-error=true")
+          docker buildx build "${args[@]}" --metadata-file "$RUNNER_TEMP/metadata.json" .
+          mkdir -p digests
+          jq -er '."containerimage.digest"' "$RUNNER_TEMP/metadata.json" | tee "digests/$NAME.digest"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: vars.SIGN_IMAGES == 'keyless'
+      - name: Sign the digest
+        if: vars.SIGN_IMAGES == 'keyless'
+        run: cosign sign --yes "$REGISTRY/$NAME@$(cat "digests/$NAME.digest")"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.name }}
+          path: digests
+          retention-days: 3
+
+  # S15: the bot commit. The images that were pushed are recorded even when another one failed.
+  record:
+    name: record the build for dev
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.images != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      # a commit made with the workflow's own token starts no other workflow; [skip ci] says so to people too
+      - name: Commit the tags to overlays/dev
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            node scripts/ci-images.mjs record "$RUNNER_TEMP/digests" "$TAG"
+            pnpm k8s:gen
+            git add deploy/k8s/releases/dev.json deploy/k8s/overlays
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "chore(deploy): dev runs $TAG [skip ci]"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "main moved on (attempt $attempt): starting again from its new head"
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          exit 1

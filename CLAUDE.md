@@ -138,4 +138,6 @@ All documentation is indexed in `docs/README.md`; link every new README or SKILL
 - Services talk only over HTTP and events, never through each other's database.
 - CI is path-filtered (`.github/workflows/ci.yml`, README section "Continuous integration"): `scripts/ci-affected.mjs`
   derives the jobs from the real graphs (Gradle `project()` edges, pnpm `workspace:*`), so a lib change rebuilds its
-  dependents and a new service needs no workflow edit. Never hand-list services in CI; never deploy or push from it.
+  dependents and a new service needs no workflow edit. Never hand-list services in CI. `ci.yml` stays read-only.
+- CI may push images to GHCR and commit release files (owner, 2026-12-29), only from `images.yml`, `release.yml`, `promote.yml` and
+  `registry-cleanup.yml`; it never touches a cluster (Argo CD reads git). This is no leave to push from a local session.

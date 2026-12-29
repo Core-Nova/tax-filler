@@ -1,0 +1,91 @@
+# Tests a deployed environment from inside the VM (S16, S17), on the runner of deploy/platform/actions-runner:
+#   dev      after images.yml has recorded a new build: the smoke tests
+#   staging  after its release pull request is merged: the full Playwright suite, a ZAP baseline and a k6 smoke
+# Skipped until the repository variable VM_RUNNER is "true": without the runner the job would wait for a day and fail.
+# It only reads. The first step waits for Argo CD's commit status argocd/taxfiller-<env>-apps (S21).
+name: environment-tests
+
+on:
+  workflow_run:
+    workflows: [images]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [deploy/k8s/releases/staging.json]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to test
+        type: choice
+        options: [dev, staging]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: environment-tests
+  cancel-in-progress: false
+
+env:
+  TARGET: ${{ inputs.environment || (github.event_name == 'push' && 'staging' || 'dev') }}
+
+jobs:
+  test:
+    name: test the environment
+    if: >-
+      github.server_url == 'https://github.com' && vars.VM_RUNNER == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: taxfiller-vm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # dev syncs by hand: when nobody has pressed Sync there is nothing new to test, which is not a failure
+      - name: Wait until Argo CD has deployed the release
+        id: deployed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci-wait-deployed.mjs "$TARGET"
+      - if: steps.deployed.outputs.deployed == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Mailpit of the environment and the local CA
+        if: steps.deployed.outputs.deployed == 'true'
+        run: |
+          cp /etc/taxfiller/ca/local-ca.crt deploy/k8s/local-ca.crt
+          export FORWARDS="18025=mailpit.taxfiller-$TARGET-data.svc.cluster.local:8025"
+          nohup node /etc/taxfiller/scripts/loopback-forward.mjs > "$RUNNER_TEMP/mailpit-forward.log" 2>&1 &
+          timeout 60 sh -c 'until node /etc/taxfiller/scripts/loopback-forward.mjs --check; do sleep 1; done'
+      - name: Playwright
+        if: steps.deployed.outputs.deployed == 'true'
+        run: |
+          args=()
+          if [ "$TARGET" = dev ]; then args+=(--grep @smoke); fi
+          export E2E_TARGET=cluster E2E_ROLLOUT_URL="https://$TARGET.taxfiller.localhost"
+          pnpm --filter @taxfiller/e2e exec playwright test "${args[@]}"
+      - name: k6 smoke
+        if: ${{ !cancelled() && steps.deployed.outputs.deployed == 'true' && env.TARGET == 'staging' }}
+        run: node scripts/load-k6.mjs smoke --base-url "https://$TARGET.taxfiller.localhost"
+      - name: ZAP baseline
+        if: ${{ !cancelled() && steps.deployed.outputs.deployed == 'true' && env.TARGET == 'staging' }}
+        run: |
+          cat .zap/rules.tsv .zap/rules.web.tsv > /zap/wrk/rules.tsv
+          zap-baseline.py -t "https://$TARGET.taxfiller.localhost/" -c rules.tsv -r web.html -J web.json -m 2 -T 10
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && steps.deployed.outputs.deployed == 'true' }}
+        with:
+          name: environment-tests
+          path: |
+            packages/e2e/playwright-report
+            /zap/wrk/web.html
+          if-no-files-found: ignore

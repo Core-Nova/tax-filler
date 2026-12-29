@@ -3,9 +3,9 @@
 //   node scripts/k8s-gen-overlays.mjs           write the overlays
 //   node scripts/k8s-gen-overlays.mjs --check   fail if the committed files differ (CI, k8s:check)
 //
-// Releases: when deploy/k8s/releases/prod.json exists (service -> sha256 digest of the image), the prod
-// apps overlay pins those images by digest (`name@sha256:...`) through a kustomize `images` block.
-// Without the file the prod output is the same as before. See deploy/k8s/releases/README.md.
+// Releases: when deploy/k8s/releases/<env>.json exists (written by CI: S15, S17, S18), the apps overlay of that
+// environment pins those images by digest (`name@sha256:...`) through a kustomize `images` block, and images from GHCR
+// get the pull Secret. Without the file the output names the base images. See deploy/k8s/releases/README.md.
 //
 // Canary (OP05, opt-in, off): an environment with `canary: ['bff']` (and `canaryPrometheus: true` for the Prometheus
 // analysis) also gets apps/canary.yaml, see scripts/lib/k8s-canary.mjs and runbook section 11. Without it nothing changes.
@@ -37,9 +37,10 @@ import {
   natsUsers,
   secretsExample,
 } from './lib/nats-auth.mjs';
+import { GHCR, LOCAL_REGISTRY, PULL_SECRET, readRelease } from './lib/releases.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const RELEASE_FILE = path.join(root, 'deploy/k8s/releases/prod.json');
+const releaseFile = (env) => path.join(root, 'deploy/k8s/releases', `${env}.json`);
 const checkOnly = process.argv.includes('--check');
 
 // Scanner workers (CY14): one Deployment `document-worker-<cc>` and one image `document-worker-<cc>` per country, each
@@ -110,7 +111,6 @@ const IMAGE_SERVICES = [
   'billing-service',
   'insights-service',
 ];
-const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 const DEPLOYMENTS = {
   'identity-service': 0,
@@ -668,29 +668,27 @@ spec:
   issuerRef: { name: taxfiller-ca, kind: ClusterIssuer }
 `;
 
-/** Digests of the released images (service -> sha256:...), or null when there is no release file. */
-export function loadReleaseDigests(file = RELEASE_FILE) {
-  if (!existsSync(file)) return null;
-  const map = JSON.parse(readFileSync(file, 'utf8'));
-  if (!map || typeof map !== 'object' || Array.isArray(map)) {
-    throw new Error(`${file}: expected an object mapping service to digest`);
-  }
-  for (const [svc, digest] of Object.entries(map)) {
-    if (!IMAGE_SERVICES.includes(svc)) throw new Error(`${file}: unknown service "${svc}"`);
-    if (typeof digest !== 'string' || !DIGEST.test(digest)) {
-      throw new Error(`${file}: ${svc} needs a digest of the form sha256:<64 hex characters>`);
-    }
-  }
-  return map;
+/** The release an environment runs (scripts/lib/releases.mjs), or null when it has no release file. */
+export function loadRelease(env, file = releaseFile(env)) {
+  return readRelease(file, IMAGE_SERVICES);
 }
 
 /** Kustomize `images` block that pins each released image by digest, or '' without a release. */
-export function imagesBlock(digests) {
-  if (!digests) return '';
-  const entries = Object.entries(digests).map(
-    ([svc, digest]) => `  - name: localhost:5000/taxfiller/${svc}\n    digest: ${digest}\n`,
+export function imagesBlock(release) {
+  if (!release) return '';
+  const entries = Object.entries(release.images).map(
+    ([svc, { tag, digest }]) =>
+      `  - name: ${LOCAL_REGISTRY}/${svc} # ${tag}\n    newName: ${release.registry}/${svc}\n    digest: ${digest}\n`,
   );
   return `images:\n${entries.join('')}`;
+}
+
+/** The pull Secret on every Deployment when the released images come from GHCR (S14), else ''. */
+export function pullSecretPatch(release) {
+  if (release?.registry !== GHCR) return '';
+  return smPatch('Deployment', {
+    spec: { template: { spec: { imagePullSecrets: [{ name: PULL_SECRET }] } } },
+  });
 }
 
 const names = Object.keys(DEPLOYMENTS);
@@ -1021,14 +1019,14 @@ resources:
 ${files.map((f) => `  - ${f}`).join('\n')}
 labels:
   - pairs: { taxfiller.io/env: ${env.name} }
-${imagesBlock(env.digests)}replicas:
+${imagesBlock(env.release)}replicas:
 ${names.map((n) => `  - { name: ${n}, count: ${SINGLE.has(n) ? 1 : env.replicas} }`).join('\n')}
 configMapGenerator:
   - name: kong-declarative-config
     behavior: replace
     files: [kong.yml]
 patches:
-${configPatches(env, app, data)}${envFlagPatch(env)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${sealedSecretsParts(env).patch}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
+${configPatches(env, app, data)}${pullSecretPatch(env.release)}${envFlagPatch(env)}${errorTrackingPatch(env)}${analyticsPatch(env)}${priority}${waves}${sealedSecretsParts(env).patch}${annotate('Ingress', 'taxfiller', 4)}${annotate('Ingress', 'taxfiller-events', 4)}${annotate('Ingress', 'taxfiller-admin', 4)}`;
 }
 
 /** Resources and patches for the CloudNativePG cluster of an environment (Y09), or empty strings without `env.cnpg`. */
@@ -1100,10 +1098,10 @@ patches:
 ${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-from-taxfiller' }, [ns])}${jsonPatch({ kind: 'NetworkPolicy', name: 'allow-document-service-to-clamav' }, [ns])}${priority}${jobWave}${s3Patches}${s3Waves}${cnpg.patches}${sealed.patch}`;
 }
 
-export function files(name, env, digests = null) {
+export function files(name, env, release = null) {
   const app = `taxfiller-${name}`;
   const data = `taxfiller-${name}-data`;
-  const e = { ...env, name, digests };
+  const e = { ...env, name, release };
   const kongBase = readFileSync(path.join(root, 'deploy/k8s/base/apps/kong/kong.yml'), 'utf8');
   const kong = kongBase
     .replaceAll('.taxfiller-data.svc', `.${data}.svc`)
@@ -1359,12 +1357,9 @@ export function analyticsPreviewEnvs(argv, envs = ENVS) {
 
 /** Writes the overlays of `envs` below `out` (deploy/k8s/overlays/<name>); returns the number of files. */
 function writeOverlays(out, envs) {
-  const releases = loadReleaseDigests();
   let count = 0;
   for (const [name, env] of Object.entries(envs)) {
-    for (const [rel, content] of Object.entries(
-      files(name, env, name === 'prod' ? releases : null),
-    )) {
+    for (const [rel, content] of Object.entries(files(name, env, loadRelease(name)))) {
       const file = path.join(out, 'deploy/k8s/overlays', name, rel);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, content);
@@ -1475,12 +1470,9 @@ function main() {
     console.log(`canary preview: ${writeCanaryPreview(dir, previewEnv)} files in ${dir}`);
     return;
   }
-  const releases = loadReleaseDigests();
   let stale = 0;
   for (const [name, env] of Object.entries(ENVS)) {
-    for (const [rel, content] of Object.entries(
-      files(name, env, name === 'prod' ? releases : null),
-    )) {
+    for (const [rel, content] of Object.entries(files(name, env, loadRelease(name)))) {
       if (emit(`deploy/k8s/overlays/${name}/${rel}`, content)) stale++;
     }
   }

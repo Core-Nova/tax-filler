@@ -447,9 +447,12 @@ The HTML report lands in `packages/e2e/playwright-report/` (git-ignored).
 
 ## Continuous integration
 
-GitHub Actions, `.github/workflows/ci.yml`, on pull requests and pushes to `main` (it runs once the
-repository is on GitHub; Gitea has no workflow yet). CI never deploys and needs no secrets: delivery is
-GitOps (see `deploy/README.md`).
+GitHub Actions, `.github/workflows/ci.yml`, on pull requests and pushes to `main`. It only reads and needs no
+secrets. Four more workflows deliver, on GitHub only: `images.yml` pushes the changed images to GHCR after a green run on
+`main` and commits which build dev runs, `release.yml` and `promote.yml` open the pull requests for staging and prod, and
+`registry-cleanup.yml` removes old builds. None of them touches a cluster: deployment is GitOps (`deploy/README.md`;
+[scripts/README.md](scripts/README.md), section "CI delivery"; runbook, section 13). After a bot commit your next push
+needs a pull first.
 
 A `changes` job runs `scripts/ci-affected.mjs` on `git diff --name-only <base>...HEAD` and prints the jobs to
 run as JSON; the other jobs fan out over it, so a change builds only what it can affect:

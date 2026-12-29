@@ -1,0 +1,63 @@
+# A release (S17): pushing a tag v1.4.0 on main gives the images dev runs the tag 1.4.0 and opens the pull request that
+# puts exactly these digests on staging (deploy/k8s/releases/staging.json and the generated overlay). Merging it is the
+# release to staging. It fails when an image of the tagged commit was not built yet (scripts/ci-images.mjs stage).
+# GitHub only. Needs the repository setting "Allow GitHub Actions to create and approve pull requests".
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/core-nova/tax-filler
+
+jobs:
+  staging:
+    name: pull request for staging
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The bot commit with the digests comes after the commit that was built, so the record is read from main; the
+      # plan then proves that it is the build of the tagged commit.
+      - name: The images of the tagged commit
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main || { echo "the tag is not on main" >&2; exit 1; }
+          git checkout origin/main -- deploy/k8s/releases
+          node scripts/ci-images.mjs stage "${GITHUB_REF_NAME#v}"
+          cp deploy/k8s/releases/staging.json "$RUNNER_TEMP/staging.json"
+      - name: Give the images the version as a tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          node scripts/ci-images.mjs list staging > "$RUNNER_TEMP/images.txt"
+          while read -r name _ digest; do
+            docker buildx imagetools create --tag "$REGISTRY/$name:${GITHUB_REF_NAME#v}" "$REGISTRY/$name@$digest"
+            tagged=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$REGISTRY/$name:${GITHUB_REF_NAME#v}" | jq -r .digest)
+            [ "$tagged" = "$digest" ] || { echo "$name: the version tag names $tagged, not $digest" >&2; exit 1; }
+          done < "$RUNNER_TEMP/images.txt"
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci-release-pr.sh staging "$RUNNER_TEMP/staging.json"

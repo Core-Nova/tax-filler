@@ -1,11 +1,13 @@
-# Y11: image signatures. AUDIT EVERYWHERE until images are signed (the build does not sign yet): the marker below makes
+# Y11, S07: image signatures. AUDIT EVERYWHERE until images are signed (the switch is off, see below): the marker makes
 # the generator write only the Audit copy, for every environment. What signing needs, and how to switch this on, is in
 # deploy/platform/kyverno/README.md ("Image signatures").
 #   - the build signs every pushed image: `cosign sign --key <private key> localhost:5000/taxfiller/<name>@<digest>`
 #   - the matching public key is the ConfigMap `cosign-public-key` (key `cosign.pub`) in namespace kyverno
 #   - the admission controller may talk plain HTTP to localhost:5000 (values.yaml: allowInsecureRegistry)
 #   - a local registry has no transparency log, so the key is checked without Rekor (ctlog.insecureIgnoreTlog)
-# Keyless (Fulcio/Rekor) needs a CI identity and a public log; not applicable to a local registry.
+# Images of GHCR (S06) are signed without a key by .github/workflows/images.yml, when the repository variable SIGN_IMAGES is
+# "keyless": the certificate names that workflow on main, and the public Rekor log proves the time. No key is stored.
+# The attestor fields were not tried against a real signature [verify].
 # @@AUDIT_ONLY@@
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -16,7 +18,8 @@ metadata:
     policies.kyverno.io/category: Supply chain
     policies.kyverno.io/severity: high
     policies.kyverno.io/description: >-
-      Images of the local registry must carry a cosign signature made with the project key.
+      Images of the local registry must carry a cosign signature made with the project key; images of GHCR one made by
+      the images workflow on main.
 spec:
   # @@ACTIONS@@
   failurePolicy: Ignore # fail open when Kyverno is down (see values.yaml)
@@ -30,6 +33,7 @@ spec:
       - { apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
   matchImageReferences:
     - glob: 'localhost:5000/taxfiller/*'
+    - glob: 'ghcr.io/core-nova/tax-filler/*'
   attestors:
     - name: project-key
       cosign:
@@ -38,7 +42,16 @@ spec:
         ctlog:
           insecureIgnoreTlog: true
           insecureIgnoreSCT: true
+    - name: images-workflow
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/Core-Nova/tax-filler/.github/workflows/images.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
   validations:
     - expression: >-
-        images.containers.map(image, verifyImageSignatures(image, [attestors['project-key']])).all(e, e > 0)
-      message: The image has no valid cosign signature from the project key.
+        images.containers.map(image, verifyImageSignatures(image, image.startsWith('ghcr.io/')
+        ? [attestors['images-workflow']] : [attestors['project-key']])).all(e, e > 0)
+      message: The image has no valid cosign signature from the project key or the images workflow.

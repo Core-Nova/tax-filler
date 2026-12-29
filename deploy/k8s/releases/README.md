@@ -1,31 +1,41 @@
-# Releases: digest pins for prod
+# Releases: which image build an environment runs
 
-`scripts/docker-build-all.sh` tags every image as `taxfiller/<service>:sha-<12 chars>` (the commit) and,
-with `RELEASE_VERSION=1.4.0`, also as `taxfiller/<service>:1.4.0`. Tags can be moved; a digest cannot.
-Prod pins the released images by digest.
+One file per environment, `dev.json`, `staging.json` and `prod.json`, each optional. The overlay generator pins the images of
+that environment by digest from it. Tags can be moved; a digest cannot. The files are committed because Argo CD renders the
+overlays from git. CI writes them; nobody edits them by hand.
 
-## The file
+| File           | Written by                                                | When                                                |
+| -------------- | --------------------------------------------------------- | --------------------------------------------------- |
+| `dev.json`     | the bot commit of `.github/workflows/images.yml` (S15)    | after a green `ci` run on `main`                    |
+| `staging.json` | the pull request of `.github/workflows/release.yml` (S17) | a tag `v1.4.0` is pushed; merging it is the release |
+| `prod.json`    | the pull request of `.github/workflows/promote.yml` (S18) | started by hand; copies `staging.json` unchanged    |
 
-`deploy/k8s/releases/prod.json` is optional. When a release is cut it is committed with the release
-commit, because Argo CD renders the overlays from git. It maps each service to the sha256 digest of its
-pushed image. Example of the format (not a real release):
+None of them exists yet: until the first run on GitHub every environment uses the images the base names
+(`localhost:5000/taxfiller/<name>:dev`), as before.
+
+## The format
 
 ```json
 {
-  "bff": "sha256:<64 hex characters>",
-  "tax-engine": "sha256:<64 hex characters>"
+  "registry": "ghcr.io/core-nova/tax-filler",
+  "version": "1.4.0",
+  "images": {
+    "bff": { "tag": "sha-0123456789ab", "digest": "sha256:<64 hex characters>" }
+  }
 }
 ```
 
-Keys are service names from `IMAGE_SERVICES` in `scripts/k8s-gen-overlays.mjs`. Any other key, or a value
-that is not a `sha256:` digest, makes `pnpm k8s:gen` fail. A service that is not listed keeps its tag.
+- `registry`: our GHCR, or `localhost:5000/taxfiller` for images built in the VM.
+- `version`: staging and prod only.
+- `images`: names from `IMAGE_SERVICES` in `scripts/k8s-gen-overlays.mjs`. A service that is not listed keeps the image of
+  the base. An unknown name, a value that is not a digest or a foreign registry makes `pnpm k8s:gen` fail
+  (`scripts/lib/releases.mjs`).
 
 ## What the generator does
 
-- No `prod.json`: `deploy/k8s/overlays/prod` is the same as before (images come from the base, `:dev`).
-- `prod.json` present: `deploy/k8s/overlays/prod/apps/kustomization.yaml` gets an `images:` block, so the
-  Deployments run `localhost:5000/taxfiller/<service>@sha256:...`. Dev and staging are not affected.
-
-After changing the file run `pnpm k8s:gen`, then `pnpm k8s:render`, then commit.
+`deploy/k8s/overlays/<env>/apps/kustomization.yaml` gets an `images:` block (new name and digest, the build as a comment).
+Images from GHCR also get `imagePullSecrets: ghcr-pull` on every Deployment. **The Secret must exist before Argo CD syncs such
+an environment**, because the packages are private: `scripts/vm-k8s-ghcr-pull-secret.sh <env>`
+([deploy/platform/ghcr](../../platform/ghcr/README.md)). Steps and rollback: [runbook, section 13](../../../docs/operations/runbook.md).
 
 Index of every document: [docs/README.md](../../../docs/README.md). Deployment overview: [deploy/README.md](../../README.md).

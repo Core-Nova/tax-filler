@@ -19,6 +19,15 @@ spec:
     - { server: https://kubernetes.default.svc, namespace: taxfiller-prod-data }
   clusterResourceWhitelist:
     - { group: '', kind: Namespace }
+  # S18: Argo CD applies commits to prod by itself only in the evening; at any other time a person presses Sync (a hot fix
+  # or a rollback need not wait). Without a window for them, dev and staging sync at any time.
+  syncWindows:
+    - kind: allow
+      schedule: '0 20 * * *'
+      duration: 3h
+      timeZone: Europe/Sofia
+      applications: ['taxfiller-prod-*']
+      manualSync: true
   # Secrets are created outside git (scripts/vm-k8s-env-secrets.sh) and are not managed here.
   namespaceResourceBlacklist:
     - { group: '', kind: Secret }

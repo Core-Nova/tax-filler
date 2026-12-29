@@ -4,53 +4,72 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  ENVS,
   SCAN_COUNTRIES,
   SCAN_WORKERS,
   checkScanWorkers,
+  files,
   imagesBlock,
-  loadReleaseDigests,
+  loadRelease,
   namespacesByMode,
   policyCopies,
+  pullSecretPatch,
 } from './k8s-gen-overlays.mjs';
+import { GHCR, LOCAL_REGISTRY } from './lib/releases.mjs';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
+const TAG = 'sha-0123456789ab';
+const release = (images, registry = GHCR) => ({ registry, images });
 
 function releaseFile(content) {
   const dir = mkdtempSync(join(tmpdir(), 'release-'));
-  const file = join(dir, 'prod.json');
-  writeFileSync(file, content);
+  const file = join(dir, 'dev.json');
+  writeFileSync(file, JSON.stringify(content));
   return { file, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test('no release file means no digests and no images block', () => {
-  assert.equal(loadReleaseDigests(join(tmpdir(), 'no-such-release', 'prod.json')), null);
+test('no release file means no images block and no pull Secret', () => {
+  assert.equal(loadRelease('dev', join(tmpdir(), 'no-such-release', 'dev.json')), null);
   assert.equal(imagesBlock(null), '');
+  assert.equal(pullSecretPatch(null), '');
 });
 
-test('a release file pins each service by digest, never by tag', () => {
-  const { file, cleanup } = releaseFile(JSON.stringify({ bff: DIGEST, 'tax-engine': DIGEST }));
+test('a release file pins each service by digest in its registry; GHCR images get the pull Secret', () => {
+  const { file, cleanup } = releaseFile(release({ bff: { tag: TAG, digest: DIGEST } }));
   try {
-    const block = imagesBlock(loadReleaseDigests(file));
+    const loaded = loadRelease('dev', file);
     assert.equal(
-      block,
-      `images:\n  - name: localhost:5000/taxfiller/bff\n    digest: ${DIGEST}\n` +
-        `  - name: localhost:5000/taxfiller/tax-engine\n    digest: ${DIGEST}\n`,
+      imagesBlock(loaded),
+      `images:\n  - name: localhost:5000/taxfiller/bff # ${TAG}\n    newName: ${GHCR}/bff\n    digest: ${DIGEST}\n`,
     );
-    assert.doesNotMatch(block, /:dev|tag/);
+    assert.match(pullSecretPatch(loaded), /"imagePullSecrets":\[\{"name":"ghcr-pull"\}\]/);
+    assert.equal(pullSecretPatch(release({}, LOCAL_REGISTRY)), '');
   } finally {
     cleanup();
   }
 });
 
-test('an unknown service or a tag instead of a digest is refused', () => {
-  const unknown = releaseFile(JSON.stringify({ nope: DIGEST }));
-  const tag = releaseFile(JSON.stringify({ bff: '1.4.0' }));
-  try {
-    assert.throws(() => loadReleaseDigests(unknown.file), /unknown service "nope"/);
-    assert.throws(() => loadReleaseDigests(tag.file), /needs a digest/);
-  } finally {
-    unknown.cleanup();
-    tag.cleanup();
+test('only the environment with a release changes, and only in its apps kustomization', () => {
+  const pinned = files('dev', ENVS.dev, release({ bff: { tag: TAG, digest: DIGEST } }));
+  const plain = files('dev', ENVS.dev);
+  const changed = Object.keys(plain).filter((name) => plain[name] !== pinned[name]);
+  assert.deepEqual(changed, ['apps/kustomization.yaml']);
+});
+
+test('an unknown service, a tag instead of a digest and a foreign registry are refused', () => {
+  const cases = [
+    [release({ nope: { tag: TAG, digest: DIGEST } }), /unknown service "nope"/],
+    [release({ bff: { tag: TAG, digest: '1.4.0' } }), /needs a digest/],
+    [release({ bff: { tag: 'dev', digest: DIGEST } }), /needs a tag/],
+    [release({}, 'docker.io/someone'), /registry must be/],
+  ];
+  for (const [content, message] of cases) {
+    const { file, cleanup } = releaseFile(content);
+    try {
+      assert.throws(() => loadRelease('dev', file), message);
+    } finally {
+      cleanup();
+    }
   }
 });
 

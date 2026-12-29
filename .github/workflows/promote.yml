@@ -1,0 +1,58 @@
+# Promotion to prod (S18), started by hand: opens the pull request that copies staging.json to prod.json, so prod gets the
+# very digests staging was tested with. The job waits for the reviewers of the GitHub environment `prod`; Argo CD applies
+# the merge inside the sync window of deploy/argocd/apps/appproject.yaml. Rollback: revert the merge commit (runbook 13).
+# GitHub only.
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      untested_reason:
+        description: Only when the staging tests did not run or failed - why prod may still get this release
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prod:
+    name: pull request for prod
+    if: github.server_url == 'https://github.com' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: prod
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: The staging tests passed on this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REASON: ${{ inputs.untested_reason }}
+        run: |
+          commit=$(git log -1 --first-parent --format=%H -- deploy/k8s/releases/staging.json)
+          passed=$(gh run list --workflow environment-tests.yml --commit "$commit" --status success --json databaseId --jq length)
+          if [ "$passed" -gt 0 ]; then echo "staging tests passed on $commit"; exit 0; fi
+          [ -n "$REASON" ] || { echo "no green run of environment-tests on $commit; give a reason to go on" >&2; exit 1; }
+          echo "PR_NOTE=Staging tests: not green on $commit. Reason given: ${REASON//[$'\r\n']/ }" >> "$GITHUB_ENV"
+      - run: node scripts/ci-images.mjs promote
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp deploy/k8s/releases/prod.json "$RUNNER_TEMP/prod.json"
+          bash scripts/ci-release-pr.sh prod "$RUNNER_TEMP/prod.json"
