@@ -1,0 +1,16 @@
+# The end-to-end tests read the sign-up mail from Mailpit of staging. Lets only the runner pods in, and only to Mailpit's port 8025.
+# Applied by scripts/vm-k8s-actions-runner.sh when the namespace exists. There is no such file for prod, on purpose.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-vm-runner-to-mailpit
+  namespace: taxfiller-staging-data
+spec:
+  podSelector:
+    matchLabels: { app: mailpit }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: arc-runners } }
+      ports:
+        - { protocol: TCP, port: 8025 }

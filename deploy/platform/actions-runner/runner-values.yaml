@@ -1,0 +1,107 @@
+# The scale set `taxfiller-vm` (chart gha-runner-scale-set 0.15.1), values for scripts/vm-k8s-actions-runner.sh (S16).
+# A workflow asks for it with `runs-on: taxfiller-vm`. Each job gets a new pod that is deleted afterwards.
+# containerMode stays unset: "dind" needs a privileged container and "kubernetes" gives jobs rights on the cluster API.
+# So a job here has no Docker, no `services:`, no `container:` and no container actions.
+githubConfigUrl: https://github.com/Core-Nova/tax-filler
+githubConfigSecret: arc-github-app
+runnerScaleSetName: taxfiller-vm
+minRunners: 0
+maxRunners: 1
+
+controllerServiceAccount:
+  namespace: arc-system
+  name: arc-controller
+
+listenerTemplate:
+  spec:
+    priorityClassName: taxfiller-platform
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      seccompProfile: { type: RuntimeDefault }
+    containers:
+      - name: listener
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 128Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: { drop: [ALL] }
+
+template:
+  spec:
+    # lowest priority: under memory pressure a test run is evicted before any environment
+    priorityClassName: taxfiller-dev
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    # Browsers resolve every *.localhost name to 127.0.0.1 themselves, so the pod answers there: the sidecar `loopback`
+    # forwards 127.0.0.1:443 to ingress-nginx. These entries give Node, curl and k6 the same view. prod is left out.
+    hostAliases:
+      - ip: 127.0.0.1
+        hostnames:
+          - dev.taxfiller.localhost
+          - admin.dev.taxfiller.localhost
+          - s3.dev.taxfiller.localhost
+          - staging.taxfiller.localhost
+          - admin.staging.taxfiller.localhost
+          - s3.staging.taxfiller.localhost
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      fsGroup: 1001
+      seccompProfile: { type: RuntimeDefault }
+      sysctls:
+        # a "safe" sysctl, allowed by Pod Security restricted: the sidecar listens on 443 without any capability
+        - { name: net.ipv4.ip_unprivileged_port_start, value: '0' }
+    initContainers:
+      - name: loopback
+        image: localhost:5000/taxfiller/vm-runner:1
+        restartPolicy: Always # a sidecar: starts before the runner and ends with it
+        command: [node, /etc/taxfiller/scripts/loopback-forward.mjs]
+        env:
+          # Mailpit is not here: a job forwards the one of its own environment (README, "What a job finds")
+          - name: FORWARDS
+            value: 443=ingress-nginx-controller.ingress-nginx.svc.cluster.local:443
+        startupProbe:
+          exec: { command: [node, /etc/taxfiller/scripts/loopback-forward.mjs, --check] }
+          periodSeconds: 2
+          failureThreshold: 15
+        resources:
+          requests: { cpu: 10m, memory: 48Mi }
+          limits: { memory: 128Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: [ALL] }
+        volumeMounts:
+          - { name: scripts, mountPath: /etc/taxfiller/scripts, readOnly: true }
+    containers:
+      - name: runner
+        image: localhost:5000/taxfiller/vm-runner:1
+        command: [/home/runner/run.sh]
+        env:
+          # refuses a job of another repository, a pull request or another branch before its first step
+          - { name: ACTIONS_RUNNER_HOOK_JOB_STARTED, value: /etc/taxfiller/scripts/job-started.sh }
+          - { name: NODE_EXTRA_CA_CERTS, value: /etc/taxfiller/ca/local-ca.crt }
+        resources:
+          requests: { cpu: 500m, memory: 1536Mi }
+          limits: { memory: 4Gi }
+        # the runner writes its work folder and diagnostics into its own (throw-away) file system
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: { drop: [ALL] }
+        volumeMounts:
+          - { name: scripts, mountPath: /etc/taxfiller/scripts, readOnly: true }
+          - { name: local-ca, mountPath: /etc/taxfiller/ca, readOnly: true }
+          - { name: work, mountPath: /home/runner/_work }
+          - { name: shm, mountPath: /dev/shm }
+    volumes:
+      - name: scripts
+        configMap: { name: runner-scripts, defaultMode: 0555 }
+      - name: local-ca
+        configMap: { name: taxfiller-local-ca }
+      - name: work
+        emptyDir: { sizeLimit: 8Gi }
+      - name: shm # Chromium needs more shared memory than the 64 MB default
+        emptyDir: { medium: Memory, sizeLimit: 1Gi }

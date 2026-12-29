@@ -1,0 +1,17 @@
+# What the self-hosted runner (S16) needs beside its two Helm releases: namespaces, quota, network policies and the two
+# small scripts the runner pod mounts. Written and checked offline, NOT installed (scripts/vm-k8s-actions-runner.sh).
+# The GitHub App Secret `arc-github-app` and the ConfigMap `taxfiller-local-ca` are made by the installer, not kept here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - quota.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: runner-scripts
+    namespace: arc-runners
+    files:
+      - job-started.sh
+      - loopback-forward.mjs
+generatorOptions:
+  disableNameSuffixHash: true

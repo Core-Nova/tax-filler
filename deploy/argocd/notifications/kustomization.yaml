@@ -1,0 +1,25 @@
+# Argo CD notifications controller and its configuration (S21). Written and checked offline, NOT installed: the owner turns
+# it on with scripts/vm-k8s-argocd-notifications.sh, which also makes the Secret argocd-notifications-secret from the
+# git-ignored notifications.env. deploy/argocd/install stays without the controller.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - controller.yaml
+  - config.yaml
+patches:
+  - target: { kind: Deployment, name: argocd-notifications-controller }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+      spec:
+        template:
+          spec:
+            priorityClassName: taxfiller-platform
+            containers:
+              - name: argocd-notifications-controller
+                resources:
+                  requests: { cpu: 10m, memory: 64Mi }
+                  limits: { memory: 192Mi }

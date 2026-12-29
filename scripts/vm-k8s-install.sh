@@ -34,12 +34,11 @@ echo
 log "registries.yaml"
 sudo mkdir -p /etc/rancher/k3s
 REG_TMP="$(mktemp)"
-cat >"$REG_TMP" <<'YAML'
-mirrors:
-  "localhost:5000":
-    endpoint:
-      - "http://localhost:5000"
-YAML
+# shellcheck source=lib/k3s-registries.sh
+. "${REPO:-$(git rev-parse --show-toplevel)}/scripts/lib/k3s-registries.sh"
+MIRROR="" # the ghcr.io cache (S14, vm-ghcr-proxy.sh mirror-on) is kept when the owner has switched it on
+if has_ghcr_mirror /etc/rancher/k3s/registries.yaml; then MIRROR=ghcr; fi
+registries_yaml "$MIRROR" >"$REG_TMP"
 REG_CHANGED=0
 if ! sudo cmp -s "$REG_TMP" /etc/rancher/k3s/registries.yaml 2>/dev/null; then
   sudo install -m 0644 "$REG_TMP" /etc/rancher/k3s/registries.yaml

@@ -1,0 +1,17 @@
+# arc-system: the controller and the listener (they talk to the Kubernetes API and to GitHub; no job runs here).
+# arc-runners: the ephemeral runner pods and the GitHub App Secret of the scale set.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arc-system
+  labels:
+    taxfiller.io/tier: platform
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arc-runners
+  labels:
+    taxfiller.io/tier: platform
+    pod-security.kubernetes.io/enforce: restricted

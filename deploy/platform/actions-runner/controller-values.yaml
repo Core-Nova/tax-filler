@@ -1,0 +1,27 @@
+# actions-runner-controller 0.15.1, chart gha-runner-scale-set-controller, values for scripts/vm-k8s-actions-runner.sh (S16).
+# The chart version and SHA-256 are pinned in that script. One replica; it watches the namespace arc-runners only.
+fullnameOverride: arc-controller
+replicaCount: 1
+image:
+  repository: ghcr.io/actions/gha-runner-scale-set-controller
+  tag: 0.15.1
+  pullPolicy: IfNotPresent
+serviceAccount:
+  create: true
+  name: arc-controller
+priorityClassName: taxfiller-platform
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 192Mi }
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile: { type: RuntimeDefault }
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+flags:
+  logLevel: info
+  logFormat: json
+  watchSingleNamespace: arc-runners

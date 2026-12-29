@@ -1,0 +1,11 @@
+# One job at a time (maxRunners 1); the second pod is the replacement that may start while the finished one is removed.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: runners
+  namespace: arc-runners
+spec:
+  hard:
+    pods: '2'
+    requests.memory: 4Gi
+    limits.memory: 9Gi

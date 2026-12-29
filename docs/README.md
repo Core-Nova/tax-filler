@@ -139,8 +139,11 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 ## Deployment
 
 - [Kubernetes apps](../deploy/k8s/base/apps/README.md)
-- [Release digest pins (prod)](../deploy/k8s/releases/README.md)
+- [Releases: which image build an environment runs](../deploy/k8s/releases/README.md)
 - [CI runner for the workflows on Gitea Actions (Y05)](../deploy/ci-runner/README.md)
+- [Self-hosted GitHub runner in the cluster for e2e, k6 and ZAP (S16)](../deploy/platform/actions-runner/README.md)
+- [Images from GHCR: pull Secret and pull-through cache (S14)](../deploy/platform/ghcr/README.md)
+- [Argo CD notifications: deploy status on GitHub commits (S21)](../deploy/argocd/notifications/README.md)
 - [Kyverno admission policies (Y11)](../deploy/platform/kyverno/README.md)
 - [Monitoring: Prometheus, Grafana, dashboards, alerts (Y12)](../deploy/platform/monitoring/README.md)
 - [Uptime Kuma: status page and uptime checks (OP02)](../deploy/platform/uptime-kuma/README.md)

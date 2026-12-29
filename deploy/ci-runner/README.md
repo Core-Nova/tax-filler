@@ -41,6 +41,10 @@ Rejected. Chosen: the engine and the runner live outside the cluster, as one unp
   request from a stranger cannot exist. If that changes, set `[automount] options = "metadata,umask=027"` in the VM's
   `/etc/wsl.conf` or keep the checkout on the VM's own disk.
 
+The runner for GitHub (S16, label `taxfiller-vm`) is a pod in the cluster and does not contradict this: it runs only jobs that
+need no container engine (e2e, k6, ZAP against dev and staging). Comparison:
+[deploy/platform/actions-runner](../platform/actions-runner/README.md#two-runners-two-jobs).
+
 ## What the job image has, and where jobs differ from GitHub's runner
 
 - Labels `ubuntu-latest` and `ubuntu-24.04` map to `taxfiller-ci-runner:<tag>`, built in the runner's own daemon

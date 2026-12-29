@@ -163,8 +163,8 @@ to GitHub or Gitea. What this means in practice:
 3. Commit locally. Run the checks CI would run: `pnpm lint`, `pnpm test`, `pnpm ci:affected`.
 4. New Secret keys first: if the release needs new keys, run `pnpm vm vm-k8s-env-secrets.sh <env>` before Argo CD syncs,
    else identity, the BFF and notification-service stop at `CreateContainerConfigError`.
-5. Images: build and push (2.2 step 1). For a prod release pin digests: write `deploy/k8s/releases/prod.json`
-   (service to `sha256:` digest, see `deploy/k8s/releases/README.md`), run `pnpm k8s:gen` and `pnpm k8s:render`, commit.
+5. Images: GitHub Actions builds them and writes the digests of each environment to `deploy/k8s/releases/<env>.json`
+   (section 13). Without such a file an environment uses the `:dev` images of the VM's registry (2.2 step 1).
 6. Only with the owner's go-ahead: `pnpm git:sync`. Argo CD watches branch `main` of
    `http://gitea-http.gitea.svc:3000/taxfiller/tax-filler.git` and syncs within 3 minutes.
 7. Watch: `wsl -d Ubuntu-24.04 -- kubectl -n argocd get applications`, or the Argo CD UI.
@@ -200,8 +200,8 @@ Argo CD only deploys what is in git, and prod has automatic sync with self-heal:
 would be undone at the next sync. So roll back in git.
 
 1. Preferred, when git sync is on: revert the commit locally (`git revert <sha>`; never rewrite history), run
-   `pnpm k8s:gen` and `pnpm k8s:render`, commit, and sync with the owner's go-ahead (2.3). For images, change the digest in
-   `deploy/k8s/releases/prod.json` back to the previous release's digest.
+   `pnpm k8s:gen` and `pnpm k8s:render`, commit, and sync with the owner's go-ahead (2.3). For images, revert the merge
+   commit of the release (section 13.4).
 2. Emergency, in the UI or CLI: Argo CD, Application `taxfiller-prod-apps`, History and Rollback. Rollback needs automatic sync
    switched off for that Application first (Argo CD refuses a rollback while auto-sync is on); switch it back on after the
    revert has reached git. Exact CLI and UI steps for this installation: **unverified** (the repository has no recorded
@@ -1564,3 +1564,112 @@ leaves a decision record (`audit.decision.v1`, permission `plans.refunds`) for e
 The same three calls exist on billing-service for staff tokens (`GET /v1/admin/plan-refunds`,
 `GET /v1/admin/accounts/{accountId}/plan-purchases`, `POST .../plan-purchases/{id}/refund-payment`; contracts/openapi/billing.yaml).
 A real provider's refunds (OP14) will replace step 3 and 4 for card payments; `failed` then marks the ones still to pay by hand.
+
+## 13. Delivery from GitHub
+
+Images and releases travel through git; no workflow reaches a cluster. The workflows are described in
+[scripts/README.md](../../scripts/README.md), section "CI delivery", and the files in
+[deploy/k8s/releases](../../deploy/k8s/releases/README.md). **Not yet run on GitHub**: checked offline with a rehearsal of
+record, stage and promote in a throwaway clone, and with a build against a throwaway registry.
+
+### 13.1 Before the first run (owner)
+
+1. Push `main` from GitHub Desktop. After a green `ci`, `images.yml` builds all images once (19 of them, private packages of
+   Core-Nova that count against the plan's storage and Actions minutes) and commits `dev.json` to `main`. From then on fetch
+   and pull before you push.
+2. Settings, Actions, General: "Allow GitHub Actions to create and approve pull requests" (`release.yml`, `promote.yml`).
+3. Settings, Environments: create `prod` with yourself as required reviewer. For a private repository this depends on the
+   GitHub plan [verify]; without it `promote.yml` runs without waiting, and merging its pull request is the only gate.
+4. If branch protection is switched on (S02), let `github-actions[bot]` bypass it for `main`, or the bot commit is refused.
+5. Per environment, before Argo CD gets a release file: the pull Secret `ghcr-pull`
+   ([deploy/platform/ghcr](../../deploy/platform/ghcr/README.md)). Without it the pods stop at `ImagePullBackOff`.
+6. Argo CD reads the local Gitea. The commits of CI arrive there through `pnpm git:sync` (off, section 2.1).
+7. Optional: signatures, with the repository variable `SIGN_IMAGES=keyless`. The public Rekor log then names this repository.
+
+A pull request opened by a workflow does not start `ci` by itself. If a check is required, close and reopen it.
+
+### 13.2 Release to staging
+
+1. Wait until `images.yml` is green for the newest commit of `main`, then tag that commit `v1.4.0` and push the tag.
+2. `release.yml` opens "release: staging runs v1.4.0". It fails when the tagged commit is not what `dev.json` records: tag the
+   newest commit of `main` instead.
+3. Merge it. Argo CD syncs staging; `environment-tests.yml` tests it, when the runner in the VM exists.
+
+### 13.3 Promote to prod
+
+1. Actions, `promote`, Run workflow. It needs a green staging test of this very release, or a written reason, which goes into
+   the pull request.
+2. Merge "release: prod runs v1.4.0". Prod runs the same digests as staging.
+3. Argo CD applies it between 20:00 and 23:00 Sofia time (`syncWindows` in `deploy/argocd/apps/appproject.yaml`, in force
+   once that file is applied). At any other time press Sync. Outside the window self-heal of prod waits too.
+
+### 13.4 Roll back a release
+
+Revert the merge commit of the release (`git revert -m 1 <merge>`, or plain `git revert` after a squash merge) and get it to
+Argo CD the same way; outside the window press Sync. The old digests are still in GHCR: the clean-up keeps every release.
+Database migrations are not reverted (3.4). Not rehearsed on staging yet (S18).
+
+## 14. Images from GHCR: pull Secret and cache (S14)
+
+**State: written and tested offline, nothing installed.** Details and the scope of the token:
+[deploy/platform/ghcr](../../deploy/platform/ghcr/README.md).
+
+1. Token: classic, only `read:packages`, with an expiry date, best of a machine account. Copy
+   `deploy/platform/ghcr/ghcr-pull.env.example` to `ghcr-pull.env` and fill it in.
+2. For each environment that pulls from GHCR: `pnpm vm vm-k8s-ghcr-pull-secret.sh <env>`. The namespace must exist
+   (`vm-k8s-env-secrets.sh <env>` makes it).
+3. Check with a pod that has to pull: `kubectl -n taxfiller-<env> get events --field-selector reason=Failed` shows no
+   `401` or `403` from ghcr.io.
+4. Optional cache: `pnpm vm vm-ghcr-proxy.sh up`, then `pnpm vm vm-ghcr-proxy.sh mirror-on` (restarts k3s; running pods stay).
+5. Check: after a pull `pnpm vm vm-ghcr-proxy.sh status` lists the repository. Stop the container
+   (`docker stop taxfiller-ghcr-proxy`), pull another image, start it again: the pull must have worked directly.
+
+**Rotate** (before the expiry date, or at once when the token leaked): new token on GitHub, replace it in `ghcr-pull.env`, step 2
+for every environment, `vm-ghcr-proxy.sh up` if the cache is used, then delete the old token on GitHub. Running pods are not
+affected.
+
+**Remove:** `vm-ghcr-proxy.sh mirror-off`, `vm-ghcr-proxy.sh down`, `sudo rm -r /etc/taxfiller/ghcr-proxy`,
+`docker volume rm taxfiller-ghcr-proxy`; `kubectl -n taxfiller-<env> delete secret ghcr-pull`.
+
+## 15. Self-hosted GitHub runner in the cluster (S16)
+
+Another runner than the one in section 8: it serves GitHub and runs only e2e, k6 and ZAP against dev and staging. **Owner-run
+and not installed.** Design, comparison and limits: [deploy/platform/actions-runner](../../deploy/platform/actions-runner/README.md).
+
+1. GitHub, repository Settings, Actions, General: "Run workflows from fork pull requests" is off.
+2. GitHub App without webhook, repository permissions Administration (read and write) and Metadata (read), installed on
+   `tax-filler` only; private key on the Linux host outside the repository. Copy
+   `deploy/platform/actions-runner/arc-app.env.example` to `arc-app.env` and fill it in.
+3. `pnpm k8s:mem`: a job may use up to 4 GB; park an environment that is not tested when it does not fit.
+4. `pnpm vm vm-k8s-actions-runner.sh --image` (several GB of downloads the first time), then `pnpm vm vm-k8s-actions-runner.sh`.
+   Run the second one again when dev or staging is created later (it opens their Mailpit to the runner).
+5. Check: `kubectl -n arc-system get pods` shows `arc-controller` and a `taxfiller-vm-...-listener`, both Running; GitHub,
+   Settings, Actions, Runners lists the scale set `taxfiller-vm`. Start the workflow by hand; `kubectl -n arc-runners get pods -w`
+   shows one pod come and go. No pod: `kubectl -n arc-runners get events` and the log of the listener.
+6. Monthly: raise the runner version (README, "Pins"). A job that stays "queued" usually means the runner is too old or the
+   VM is off.
+
+**Rotate the key:** new private key in the App's settings, change the file, run the script again, delete the old key on GitHub.
+**Remove:** `pnpm vm vm-k8s-actions-runner.sh --remove`, then delete the App on GitHub.
+
+## 16. Deploy status on GitHub commits (S21)
+
+**State: written and tested offline, off.** Guide and the condition it depends on:
+[deploy/argocd/notifications](../../deploy/argocd/notifications/README.md).
+
+1. Make sure the synced commit exists on GitHub with the same SHA; otherwise nothing appears and no error is shown:
+
+   ```bash
+   kubectl -n argocd get application taxfiller-dev-apps -o jsonpath='{.status.sync.revision}{"\n"}'
+   git ls-remote https://github.com/Core-Nova/tax-filler.git refs/heads/main
+   ```
+
+2. GitHub, organisation settings, Developer settings, GitHub Apps: new App without webhook, repository permissions Commit
+   statuses (read and write) and Metadata (read); install it on `tax-filler` only; generate a private key and store it on the
+   Linux host outside the repository.
+3. Copy `deploy/argocd/notifications/notifications.env.example` to `notifications.env`, fill it in, then
+   `pnpm vm vm-k8s-argocd-notifications.sh`.
+4. `kubectl apply -k deploy/argocd/apps` (the annotations on the Applications), sync dev, and look for
+   `argocd/taxfiller-dev-apps` on the commit. Log: `kubectl -n argocd logs deploy/argocd-notifications-controller`.
+
+Off: `pnpm vm vm-k8s-argocd-notifications.sh --remove`; uninstall the App on GitHub.

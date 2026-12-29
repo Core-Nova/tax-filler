@@ -1,0 +1,50 @@
+# What the notifications controller sends (S21): one GitHub commit status per Application that asks for it.
+# Subscriptions are annotations on the Applications (deploy/argocd/apps/applicationset.yaml). The label argocd/<application> is a
+# contract: .github/workflows/environment-tests.yml waits for argocd/taxfiller-<env>-apps.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+data:
+  # $name is read from the Secret argocd-notifications-secret (made by scripts/vm-k8s-argocd-notifications.sh)
+  service.github: |
+    appID: $github-appID
+    installationID: $github-installationID
+    privateKey: $github-privateKey
+  context: |
+    argocdUrl: https://argocd.taxfiller.localhost
+    repoUrl: https://github.com/Core-Nova/tax-filler.git
+
+  # repoURLPath is fixed to GitHub because Argo CD reads the local Gitea, whose address GitHub does not know. The status
+  # goes to the commit that was synced, so that commit must exist on GitHub under the same SHA (README, "Before it is useful").
+  template.deployed: |
+    message: "{{.app.metadata.name}}: deployed and healthy"
+    github:
+      repoURLPath: "{{.context.repoUrl}}"
+      revisionPath: "{{.app.status.operationState.syncResult.revision}}"
+      status:
+        state: success
+        label: "argocd/{{.app.metadata.name}}"
+        targetURL: "{{.context.argocdUrl}}/applications/{{.app.metadata.name}}?operation=true"
+  template.sync-failed: |
+    message: "{{.app.metadata.name}}: sync {{.app.status.operationState.phase}}, see Argo CD"
+    github:
+      repoURLPath: "{{.context.repoUrl}}"
+      revisionPath: "{{.app.status.operationState.syncResult.revision}}"
+      status:
+        state: failure
+        label: "argocd/{{.app.metadata.name}}"
+        targetURL: "{{.context.argocdUrl}}/applications/{{.app.metadata.name}}?operation=true"
+
+  # oncePer the start of the sync, not the revision: a second sync of the same commit replaces an earlier failure.
+  trigger.on-sync-succeeded: |
+    - description: the sync succeeded and the resources are healthy
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+      oncePer: app.status.operationState.startedAt
+      send: [deployed]
+  # syncResult is empty when a sync fails before it has a revision; there is no commit to mark then
+  trigger.on-sync-failed: |
+    - description: the sync failed
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed'] and app.status.operationState.syncResult != nil
+      oncePer: app.status.operationState.startedAt
+      send: [sync-failed]

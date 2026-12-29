@@ -1,6 +1,7 @@
 # Argo CD, non-HA, pinned. Dex (single sign-on) and the notifications controller are dropped to save
-# memory and disk; sign-in is the built-in admin user. TLS ends at ingress-nginx, so the server runs
-# with --insecure (server.insecure in argocd-cmd-params-cm).
+# memory and disk (the owner can add the second from ../notifications, S21); sign-in is the built-in
+# admin user. TLS ends at ingress-nginx, so the server runs with --insecure (server.insecure in
+# argocd-cmd-params-cm).
 #   kubectl apply --server-side --force-conflicts -k deploy/argocd/install     (scripts/vm-k8s-argocd.sh)
 # Server-side apply is needed: the ApplicationSet CRD is too large for client-side apply.
 apiVersion: kustomize.config.k8s.io/v1beta1

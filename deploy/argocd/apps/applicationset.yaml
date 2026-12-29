@@ -39,6 +39,10 @@ spec:
       labels:
         taxfiller.io/env: '{{.env}}'
         taxfiller.io/tier: '{{.tier}}'
+      annotations:
+        # S21: a GitHub commit status per finished sync. No effect until the notifications controller runs (../notifications).
+        notifications.argoproj.io/subscribe.on-sync-succeeded.github: ''
+        notifications.argoproj.io/subscribe.on-sync-failed.github: ''
     spec:
       project: taxfiller
       source:

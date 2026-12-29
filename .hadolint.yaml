@@ -7,6 +7,7 @@ trustedRegistries:
   - gcr.io
   - registry.k8s.io
   - quay.io
+  - mcr.microsoft.com
   - localhost:5000
 ignored:
   # DL3008/DL3018 (pin apt/apk package versions) and DL3059 (merge consecutive RUN) would force Dockerfile
