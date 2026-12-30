@@ -210,12 +210,14 @@ class RecordCommandService(
     }
 
     /** The record locked for this transaction, at the version the caller read and not locked against changes. */
-    fun lockedForChange(target: ChangeTarget): StoredRecord {
+    fun lockedForChange(target: ChangeTarget): StoredRecord = atVersion(target).also { views.requireUnlocked(target.kind, it) }
+
+    /** As [lockedForChange] in any status: for what is not part of the review itself (how long a file is kept). */
+    fun atVersion(target: ChangeTarget): StoredRecord {
         val kind = target.kind
         val current =
             store.reader.findForUpdate(kind.table, target.caller.firmId, target.id)?.let(store.rows::toModel) ?: throw NotFoundException()
         IfMatch.require(target.ifMatch, current.version)
-        views.requireUnlocked(kind, current)
         return current
     }
 

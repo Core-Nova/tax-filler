@@ -55,6 +55,8 @@ taxfiller:
       # [verify] How long a former client's AML files are kept after the relationship ends (the design says 5 years);
       # the period and its legal basis are to be checked against ЗМИП. The sweep then deletes them.
       period: ${COMPLIANCE_RETENTION_PERIOD:P5Y}
+      # [verify] The most a partner may add to that period for one file (ЗМИП чл. 67, ал. 6: two years).
+      max-extension: ${COMPLIANCE_RETENTION_MAX_EXTENSION:P2Y}
     sweep:
       # the re-review reminders and the retention sweep
       enabled: ${COMPLIANCE_SWEEP_ENABLED:true}

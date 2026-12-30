@@ -78,7 +78,7 @@ class JdbcIdExpiryStore(
             select f.firm_id, f.id, min(d.value ->> 'expiresOn') as first_expiry
             from aml_file f cross join lateral jsonb_array_elements(f.data -> 'documents') d
             where d.value ->> 'kind' = 'id_card' and d.value ->> 'expiresOn' is not null
-              and d.value ->> 'expiresOn' <= :until
+              and d.value ->> 'expiresOn' <= :until and d.value ->> 'supersededAt' is null
               and not exists (
                 select 1 from aml_id_alert a
                 where a.firm_id = f.firm_id and a.aml_file_id = f.id and a.document_id::text = d.value ->> 'documentId'

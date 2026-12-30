@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.compliance
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -16,4 +17,6 @@ data class BeneficialOwner(
     val sharePercent: String,
     val control: String? = null,
     val id: UUID,
+    val supersededAt: Instant? = null,
+    val supersededBy: String? = null,
 )

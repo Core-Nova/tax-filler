@@ -24,7 +24,7 @@ interface SweepReader {
         limit: Int,
     ): List<SweptFile>
 
-    /** Files whose `keepUntil` lies before [today] (the retention period of a former client is over); at most [limit]. */
+    /** Files whose `keepUntil` lies before [today] (the period of a former client is over) and nobody holds; at most [limit]. */
     fun pastRetention(
         today: LocalDate,
         limit: Int,
@@ -46,7 +46,7 @@ interface ReminderStore {
         at: Instant,
     )
 
-    /** Every reminder of a file (the file is being deleted). */
+    /** Every reminder and identity document alert of a file (the file is being deleted). */
     fun deleteFor(
         firmId: UUID,
         fileId: UUID,
@@ -104,6 +104,7 @@ class JdbcSweepRepository(
         return jdbc
             .sql(
                 "select f.firm_id, f.id from aml_file f where (f.data ->> 'keepUntil') is not null and f.data ->> 'keepUntil' < :today " +
+                    "and (f.data -> 'hold') is null " +
                     "order by f.data ->> 'keepUntil', f.id limit :limit",
             ).param("today", today.toString())
             .param("limit", limit)
@@ -141,6 +142,7 @@ class JdbcSweepRepository(
         fileId: UUID,
     ) {
         jdbc.sql("delete from aml_review_reminder where firm_id = ? and aml_file_id = ?").params(firmId, fileId).update()
+        jdbc.sql("delete from aml_id_alert where firm_id = ? and aml_file_id = ?").params(firmId, fileId).update()
     }
 
     override fun among(

@@ -325,6 +325,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/bookkeeping/journal-imports/{importId}/confirm` | `firm.read`; document-service decides (`job.write` on the client, recorded). | not compared |
 | GET | `/api/firm/v1/timesheets/{memberId}/{week}` | `firm.read`; work-service decides: a member reads their own week; another member's week needs `time.approve`. | not compared |
 | POST | `/api/firm/v1/timesheets/{memberId}/{week}/{action}` | `firm.read`; work-service decides: `submit` is the member's own week (`time.submit`); `approve` and `sendback` need `time.approve`. A week that is not in the right status is 409 `transition_not_allowed`. | not compared |
+| GET | `/api/firm/v1/aml-files/{id}/rounds` | `firm.read`; compliance-service decides (`aml.read`). | not compared |
+| PUT | `/api/firm/v1/aml-files/{id}/retention` | `firm.read`; compliance-service decides (`aml.approve`, a partner). | not compared |
+| PUT | `/api/firm/v1/aml-files/{id}/hold` | `firm.read`; compliance-service decides (`aml.approve`, a partner). | not compared |
+| DELETE | `/api/firm/v1/aml-files/{id}/hold` | `firm.read`; compliance-service decides (`aml.approve`, a partner). | not compared |
 | PUT | `/api/firm/v1/aml-files/{id}/answers` | `firm.read`; compliance-service decides (`aml.write`); a submitted, approved or rejected file is 409 `record_locked`. | not compared |
 | PUT | `/api/firm/v1/aml-files/{id}/checks/{key}` | `firm.read`; compliance-service decides (`aml.write`). A done `reg` check needs the extract's `evidenceDate`; one older than 6 months is 422 `extract_too_old` `[verify]`. The `partner` check is set by approval, not here. | not compared |
 | POST | `/api/firm/v1/aml-files/{id}/owners` | `firm.read`; compliance-service decides (`aml.write`); owner details are encrypted at rest and never come back in events or logs. | not compared |
@@ -716,6 +720,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/tier/upgrade` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/tier/downgrade` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/account/email` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/account/consents` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/account/sign-in-methods` | `account.manage` (in person) | not compared |
@@ -888,6 +893,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/aml-files/{id}` | `aml.write` | @Requires |
 | POST | `/v1/aml-files/{id}/transitions` | `aml.write` | @Requires |
 | GET | `/v1/aml-files/{id}/history` | `aml.read` | @Requires |
+| GET | `/v1/aml-files/{id}/rounds` | `aml.read` | @Requires |
+| PUT | `/v1/aml-files/{id}/retention` | `aml.approve` | @Requires |
+| PUT | `/v1/aml-files/{id}/hold` | `aml.approve` | @Requires |
+| DELETE | `/v1/aml-files/{id}/hold` | `aml.approve` | @Requires |
 | PUT | `/v1/aml-files/{id}/answers` | `aml.write` | @Requires |
 | PUT | `/v1/aml-files/{id}/checks/{key}` | `aml.write` | @Requires |
 | POST | `/v1/aml-files/{id}/owners` | `aml.write` | @Requires |

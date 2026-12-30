@@ -1,5 +1,9 @@
 package bg.taxfiller.compliance.mapper
 
+import bg.taxfiller.compliance.dto.AmlFileData
+import bg.taxfiller.compliance.dto.AmlRoundList
+import bg.taxfiller.compliance.dto.AmlRoundView
+import bg.taxfiller.compliance.model.AmlRound
 import bg.taxfiller.compliance.model.Caller
 import bg.taxfiller.compliance.model.RecordFilters
 import bg.taxfiller.compliance.model.RecordPageView
@@ -57,6 +61,9 @@ class RecordDtoMapper(
         page: RecordPageView,
         dataClass: Class<D>,
     ): RecordPage<D> = RecordPage(page.items.map { envelope(it, dataClass) }, page.nextCursor, page.counts)
+
+    fun rounds(rounds: List<AmlRound>): AmlRoundList =
+        AmlRoundList(rounds.map { AmlRoundView(it.round, it.closedAt, it.closedBy, json.treeToValue(it.data, AmlFileData::class.java)) })
 
     /** A request body as a JSON tree (nulls left out by the DTO's `NON_NULL`). */
     fun data(body: Any): ObjectNode = json.valueToTree(body)

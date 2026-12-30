@@ -107,6 +107,20 @@ class IdExpiryTest : ComplianceTestBase() {
     }
 
     @Test
+    fun `an identity document that was superseded is not announced`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val expires = today.plusDays(200)
+        val (file, document) = approvedWithId(preparer, reviewer, expires)
+        val path = "aml-files/${file.id}"
+        val open = move(path, reviewer, get(path, reviewer).ifMatch(), "rereview")
+        delete("$path/documents/$document", preparer, open.ifMatch()).status shouldBe 200
+        runOn(expires)
+        notices(file.id).size shouldBe 0
+    }
+
+    @Test
     fun `the thresholds are 30 days, 7 days and the day itself`() {
         val day = LocalDate.parse("2031-01-31")
         IdExpiryThreshold.reached(day, day.minusDays(31)) shouldBe null

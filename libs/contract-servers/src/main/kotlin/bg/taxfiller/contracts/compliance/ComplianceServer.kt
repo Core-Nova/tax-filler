@@ -90,6 +90,35 @@ interface GetAmlFileEndpoint {
     ): ResponseEntity<AmlFile>
 }
 
+/** `PUT /v1/aml-files/{id}/hold` of compliance-service (`holdAmlFile`). */
+interface HoldAmlFileEndpoint {
+    @PutMapping("/aml-files/{id}/hold")
+    fun holdAmlFile(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: AmlHoldInput,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<AmlFile>
+}
+
+/** `PUT /v1/aml-files/{id}/retention` of compliance-service (`lengthenAmlRetention`). */
+interface LengthenAmlRetentionEndpoint {
+    @PutMapping("/aml-files/{id}/retention")
+    fun lengthenAmlRetention(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: AmlRetentionInput,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<AmlFile>
+}
+
+/** `DELETE /v1/aml-files/{id}/hold` of compliance-service (`liftAmlHold`). */
+interface LiftAmlHoldEndpoint {
+    @DeleteMapping("/aml-files/{id}/hold")
+    fun liftAmlHold(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<AmlFile>
+}
+
 /** `GET /v1/aml-files/{id}/history` of compliance-service (`listAmlFileHistory`). */
 interface ListAmlFileHistoryEndpoint {
     @GetMapping("/aml-files/{id}/history")
@@ -114,6 +143,14 @@ interface ListAmlFilesEndpoint {
         @RequestParam("limit", required = false) limit: Int?,
         @RequestParam("cursor", required = false) cursor: String?,
     ): AmlFilePage
+}
+
+/** `GET /v1/aml-files/{id}/rounds` of compliance-service (`listAmlRounds`). */
+interface ListAmlRoundsEndpoint {
+    @GetMapping("/aml-files/{id}/rounds")
+    fun listAmlRounds(
+        @PathVariable("id") id: UUID,
+    ): AmlRoundList
 }
 
 /** `GET /v1/record-kinds` of compliance-service (`listRecordKinds`). */

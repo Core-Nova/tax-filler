@@ -32,16 +32,43 @@ class SealedFields(
     ) {
         val kept = json.createObjectNode()
         kind.sealedFields.forEach { field -> data.get(field)?.takeUnless(JsonNode::isNull)?.let { kept.set<JsonNode>(field, it) } }
-        val sealed = cipher.seal(json.writeValueAsString(kept), binding(firmId, kind.type, id))
-        store.put(SealedRow(firmId, kind.type, id, sealed.keyId, sealed.payload))
+        put(firmId, kind.type, id, kept)
     }
+
+    /** Seals [content] whole for [id] of [type] (a record's sealed fields, a closed review round). */
+    fun put(
+        firmId: UUID,
+        type: String,
+        id: UUID,
+        content: ObjectNode,
+    ) {
+        val sealed = cipher.seal(json.writeValueAsString(content), binding(firmId, type, id))
+        store.put(SealedRow(firmId, type, id, sealed.keyId, sealed.payload))
+    }
+
+    /** What was sealed for [ids] of [type], opened, by id. */
+    fun open(
+        firmId: UUID,
+        type: String,
+        ids: List<UUID>,
+    ): Map<UUID, ObjectNode> =
+        store.find(firmId, type, ids).mapValues { (_, row) ->
+            json.readTree(cipher.open(SealedValue(row.keyId, row.payload), binding(row.firmId, row.recordType, row.recordId))) as ObjectNode
+        }
 
     /** Erases what was sealed for [kind] [id] (a deleted draft): it cannot be opened again. */
     fun erase(
         kind: RecordKind,
         firmId: UUID,
         id: UUID,
-    ) = store.delete(firmId, kind.type, id)
+    ) = erase(firmId, kind.type, id)
+
+    /** As above for [id] of [type]. */
+    fun erase(
+        firmId: UUID,
+        type: String,
+        id: UUID,
+    ) = store.delete(firmId, type, id)
 
     /** [records] with their sealed fields put back into `data` (copies; the stored records are not touched). */
     fun reveal(
@@ -49,12 +76,9 @@ class SealedFields(
         records: List<StoredRecord>,
     ): List<StoredRecord> {
         if (kind.sealedFields.isEmpty() || records.isEmpty()) return records
-        val opened =
-            store.find(records.first().firmId, kind.type, records.map { it.id }).mapValues { (_, row) ->
-                json.readTree(cipher.open(SealedValue(row.keyId, row.payload), binding(row.firmId, row.recordType, row.recordId)))
-            }
+        val opened = open(records.first().firmId, kind.type, records.map { it.id })
         return records.map { record ->
-            val values = opened[record.id] as? ObjectNode ?: return@map record
+            val values = opened[record.id] ?: return@map record
             val data = record.data.deepCopy()
             data.setAll<ObjectNode>(values)
             record.copy(data = data)

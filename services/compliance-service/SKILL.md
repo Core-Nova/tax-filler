@@ -1,6 +1,6 @@
 ---
 name: svc-compliance-service
-description: Contract and rules for compliance-service, the firm's AML (ЗМИП) files (AX09) — one file per client group and review round with risk answers and the rating they give, the checks (identity, register extract, beneficial owners, source of funds, PEP and sanctions screening, rating, partner approval for high risk), beneficial owners, document references, submit/approve/reject/re-review with the partner-only and reviewer-must-differ guards, review dates, answers and owners sealed at rest, the events practice-service waits for before a prospect becomes a client, the staff training log, re-review reminders and the retention of former clients' files. Use when changing an AML file, its checks, scoring, sealing, the review rules, the training log, the sweeps or the compliance events.
+description: Contract and rules for compliance-service, the firm's AML (ЗМИП) files (AX09) — one file per client group and review round with risk answers and the rating they give, the checks (identity, register extract, beneficial owners, source of funds, PEP and sanctions screening, rating, partner approval for high risk), beneficial owners, document references, submit/approve/reject/re-review with the partner-only and reviewer-must-differ guards, review dates, earlier review rounds, how long a file is kept and the partner's hold, answers and owners sealed at rest, the events practice-service waits for before a prospect becomes a client, the staff training log, re-review reminders and the retention of former clients' files. Use when changing an AML file, its checks, scoring, sealing, the review rules, the training log, the sweeps or the compliance events.
 ---
 
 # compliance-service
@@ -42,7 +42,11 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   `aml.write` (a hidden restricted client is 400 `not_found` on `clientId`); a group with a `draft`, `submitted` or
   `rereview` file is 409 `duplicate` (also a partial unique index). The client never changes.
 - **Rating.** `RiskScoring` (`PlaceholderRiskScoring`, the demo's `riskOf` `[verify]`): country other than BG 2, cash
-  business 2, PEP 3, complex ownership 2; ≥4 `high`, ≥2 `medium`, else `low`. `ratingReasons` are the answer keys that
+  business 2, PEP 3, complex ownership 2; ≥4 `high`, ≥2 `medium`, else `low`. A politically exposed person (`pep` = `yes`: the
+  client, a beneficial owner, or somebody related to one) is always `high`, whatever the score (ЗМИП чл. 35, 36, 38), so
+  a partner approves, on a re-review too. Submitting, approving and reopening rate the file again from its sealed
+  answers, so a rating stored by an earlier release never decides who approves. High-risk countries have no list yet
+  (counsel decides it). `ratingReasons` are the answer keys that
   scored. Every change derives rating and reasons from the answers; without answers there is no rating.
 - **Checks.** `id`, `reg`, `ubo`, `funds`, `pep`, `rating`, and `partner` exactly while the rating is high. A done check
   keeps `doneAt` and `doneBy`; `reg` done needs `evidenceDate` no older than the extract age (422 `extract_too_old`);
@@ -52,6 +56,24 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   catalogue): the state machine refuses with `partner_only` and the approval asks the decision function for
   `aml.approve` too, so the decision is recorded. Approving sets `approvedBy`, `lastReview` (today, Europe/Sofia) and
   `nextReview` (+ the rating's interval).
+- **Earlier rounds** (V7, `AmlRounds`, `aml_round`). A re-review works on the same file; when it opens (by a member or
+  the review sweep) the round before it is kept whole as it stood: answers, checks, owners, documents, rating, preparer,
+  `submittedAt`, `approvedBy`, `approvedAt`, dates, note. The content is one sealed object in `sealed_content` (type
+  `aml_round`, so the re-seal job covers it); the row has no update policy. `GET /{id}/rounds` (`aml.read`) reads them,
+  newest first. How long the file is kept is not part of a round. Files approved before V7 have no `approvedAt`.
+- **Superseded, not removed.** Taking an owner or a document off a file that was ever submitted marks it
+  `supersededAt`/`supersededBy`; only a draft forgets it. A superseded part no longer changes, does not count as a
+  duplicate and is not announced by the expiry alerts, but its owner is still found by `q`.
+- **Kept longer, and held** (`AmlRetentionController`, `AmlRetentionService`, `RetentionPolicy`; `aml.approve`, any status, `If-Match`).
+  `PUT /{id}/retention` only lengthens: `longer_term` sets a later end, at most `retention.max-extension` (2 years, ЗМИП
+  чл. 67, ал. 6 `[verify]`) after the ordinary end, once for all requests; `calendar_year` counts the period from a 1
+  January no later than next year's (ал. 4 and 5), also while the client is active. `keepUntil` is the later of what
+  applies; `retention` holds the parts. `PUT|DELETE /{id}/hold` places and lifts a hold (`firm_decision`,
+  `legal_claim`): a held file is hidden from the sweep by its policy, checked again before the delete, and a held draft is
+  not deletable (`on_hold`). The hold is per file and survives the client coming back and leaving again.
+- **No tipping-off** (ЗМИП чл. 80): codes, field names, history lines and error codes about keeping or holding a file say
+  which date changed, never why; there is no free text, no event and no notice. Do not add a code or a comment in a
+  response that names the reason (`NoTippingOffGuardTest`).
 - **Sealed personal data.** The risk answers and the beneficial owners (names, identifiers, dates of birth, country,
   share) are never in `data`, history lines, events or logs: one JSON object per file in `sealed_content`,
   AES-256-GCM under the field key (`COMPLIANCE_FIELD_KEYS`, `kid:base64` like conversation-service; the development
@@ -100,8 +122,9 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   flag-off case in `RemindersAndRetentionTest`.
 - **Retention** (`RetentionService`): `practice.client.status_changed.v1` to `former` sets `keepUntil` = that day
   (Europe/Sofia) + `retention.period` (`P5Y` `[verify]`) on every file of the client, by the system with a history
-  line; back from `former` removes it; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
-  passed, with its sealed answers and owners, its reminders and its history lines. The status and its event time are kept
+  line; back from `former` removes it, while a partner's later start or end and a hold stay for the next time; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
+  passed and that nobody holds, with its sealed answers and owners, its earlier rounds, its reminders and identity document
+  alerts and its history lines. The evidence files stay in document-service: nothing tells it yet that a file is gone. The status and its event time are kept
   in `client_status` (V4, older or repeated events change nothing), so a file created for a client already former gets
   the same `keepUntil` on create, whichever of event and file came first (clients that became former before V4 are unknown).
 - **Sweeps across firms.** Like work-service's automation sweep: each names itself for the transaction
@@ -120,7 +143,7 @@ the move to re-review by the system, `keepUntil` set and removed by practice's e
 sealed fields and history, the sweep policies read-only), `AmlFileTest` (create, retry, duplicate, permissions, other firm and restricted clients, header edits, submit and its
 missing checks, locks, both guards, approval dates, high risk and the partner, rejection, re-review, delete rule,
 events), `AmlPartsTest` (answers and rating, checks and the extract's age, owners sealed and found by index, idempotent
-adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `AmlFileIntegrationTest` (TP04a: races on approve, submit and a client's second file, writes by another firm and reception, four eyes for partners, rating moves with answers; one case `@Disabled` for a known 500 in the second-file race), `FlagOffTest`,
+adds, documents), `IsolationAndEventsTest` (RLS, member events, portal contacts, relay), `AmlFileIntegrationTest` (TP04a: races on approve, submit and a client's second file, writes by another firm and reception, four eyes for partners, rating moves with answers; one case `@Disabled` for a known 500 in the second-file race), `AmlRetentionTest` (longer only, the limit, the calendar year, the hold and the sweep, no event), `RetentionDatesTest` (the dates alone), `AmlRoundsTest` (rounds read, sealed and unchangeable, superseded parts, everything gone with the file), `FlagOffTest`,
 `ServedContractTest`, `ArchitectureTest` (layers, `@Requires`, the placeholder scoring, manual screening). Against the local PostgreSQL
 `compliance` database, each JVM in a throwaway schema; made-up names, identifiers of zeros and random UUIDs only.
 

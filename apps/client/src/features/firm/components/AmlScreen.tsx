@@ -20,6 +20,8 @@ import {
   ownerBody,
   ownerProblem,
 } from '../model/aml';
+import { keepingOf } from '../model/amlKeeping';
+import { KeepingPart, RoundsPart } from './AmlKeeping';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';
@@ -65,6 +67,7 @@ function AnswersForm({ row, ctx }: { row: AmlRow; ctx: ListContext }) {
       <YesNo id={`ans-cash-${row.id}`} value={form.cash} onChange={(v) => set({ cash: v })} />
       <Caption text={copyOf('firm.aml.pep')} />
       <YesNo id={`ans-pep-${row.id}`} value={form.pep} onChange={(v) => set({ pep: v })} />
+      <Text variant="caption">{copyOf('firm.aml.pepHint')}</Text>
       <Caption text={copyOf('firm.aml.structure')} />
       <ChoiceRow
         id={`ans-owners-${row.id}`}
@@ -200,7 +203,15 @@ function OwnerFormView({ row, ctx }: { row: AmlRow; ctx: ListContext }) {
   );
 }
 
-function Parts({ record, ctx }: { record: Parameters<typeof amlRow>[0]; ctx: ListContext }) {
+function Parts({
+  record,
+  ctx,
+  memberName,
+}: {
+  record: Parameters<typeof amlRow>[0];
+  ctx: ListContext;
+  memberName: (id: string) => string;
+}) {
   const copyOf = useCopy();
   const colors = useColors();
   const [open, setOpen] = useState(false);
@@ -225,6 +236,12 @@ function Parts({ record, ctx }: { record: Parameters<typeof amlRow>[0]; ctx: Lis
           <OwnerFormView row={row} ctx={ctx} />
         </>
       ) : null}
+      {open ? (
+        <>
+          <RoundsPart record={record} memberName={memberName} />
+          <KeepingPart record={record} ctx={ctx} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -241,6 +258,7 @@ export function AmlScreen({ onOpen }: { onOpen: (type: string, id: string) => vo
       const checks = r.checks
         .map((c) => `${copyOf(`firm.aml.check.${c.key}`)} ${c.done ? '✓' : '·'}`)
         .join('  ');
+      const keeping = keepingOf(record);
       const needsPartner = r.rating === 'high' && r.statusKey !== 'approved';
       return {
         title: r.clientId ? directory.clientName(r.clientId) : record.id.slice(0, 8),
@@ -251,6 +269,8 @@ export function AmlScreen({ onOpen }: { onOpen: (type: string, id: string) => vo
           ].join(' · '),
           checks,
           r.nextReview ? copyOf('firm.aml.nextReview', { date: r.nextReview }) : '',
+          keeping.keepUntil ? copyOf('firm.aml.keep.until', { date: keeping.keepUntil }) : '',
+          keeping.hold ? copyOf('firm.aml.hold.held') : '',
         ],
         warn: needsPartner
           ? copyOf('firm.aml.needsPartner')
@@ -278,7 +298,9 @@ export function AmlScreen({ onOpen }: { onOpen: (type: string, id: string) => vo
           onOpen={onOpen}
           keyOf={(p) => ({ key: amlProblemKey(p), reload: p.status === 409 || p.status === 428 })}
           empty={copyOf('firm.aml.empty')}
-          rowExtra={(record, ctx) => <Parts record={record} ctx={ctx} />}
+          rowExtra={(record, ctx) => (
+            <Parts record={record} ctx={ctx} memberName={directory.memberName} />
+          )}
           form={(ctx) => (
             <View style={{ gap: space.sm }} testID="aml-new">
               <Caption text={copyOf('firm.aml.new')} />

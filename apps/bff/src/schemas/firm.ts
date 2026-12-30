@@ -300,6 +300,18 @@ export const AmlDocumentBody = z
 
 export const AmlDocumentParams = z.object({ id: Uuid, documentId: Uuid });
 
+/** A partner keeps an AML file longer: a later end or a later start (compliance-service checks which date it needs). */
+export const AmlRetentionBody = z
+  .object({
+    reason: z.enum(['longer_term', 'calendar_year']),
+    keepUntil: IsoDate.optional(),
+    countFrom: IsoDate.optional(),
+  })
+  .strict();
+
+/** A partner's hold on an AML file: a neutral code, no free text. */
+export const AmlHoldBody = z.object({ reason: z.enum(['firm_decision', 'legal_claim']) }).strict();
+
 /** V23: why a firm file is confidential; `aml_evidence` is set by attaching it to an AML file. */
 export const ConfidentialBody = z
   .object({ reason: z.enum(['firm', 'aml_evidence']).optional() })

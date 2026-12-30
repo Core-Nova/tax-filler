@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.compliance
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -17,9 +18,13 @@ data class AmlFileData(
     val owners: List<BeneficialOwner>? = null,
     val documents: List<AmlDocumentRef>? = null,
     val preparedBy: String? = null,
+    val submittedAt: Instant? = null,
     val approvedBy: String? = null,
+    val approvedAt: Instant? = null,
     val lastReview: LocalDate? = null,
     val nextReview: LocalDate? = null,
     val keepUntil: LocalDate? = null,
+    val retention: AmlRetention? = null,
+    val hold: AmlHold? = null,
     val note: String? = null,
 )

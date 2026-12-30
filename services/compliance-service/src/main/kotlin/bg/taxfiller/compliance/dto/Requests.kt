@@ -2,6 +2,7 @@ package bg.taxfiller.compliance.dto
 
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.time.LocalDate
 import java.util.UUID
@@ -32,4 +33,16 @@ data class AmlCheckInput(
     @field:NotNull val done: Boolean? = null,
     val evidenceDate: LocalDate? = null,
     @field:Size(max = 500) val note: String? = null,
+)
+
+/** `AmlRetentionInput`: a later end (`longer_term` with `keepUntil`) or a later start (`calendar_year` with `countFrom`). */
+data class AmlRetentionInput(
+    @field:NotNull @field:Pattern(regexp = "longer_term|calendar_year") val reason: String? = null,
+    val keepUntil: LocalDate? = null,
+    val countFrom: LocalDate? = null,
+)
+
+/** `AmlHoldInput`: why the file is held (a neutral code, no free text). */
+data class AmlHoldInput(
+    @field:NotNull @field:Pattern(regexp = "firm_decision|legal_claim") val reason: String? = null,
 )

@@ -94,6 +94,23 @@ class KeyRotationTest : ComplianceTestBase() {
     }
 
     @Test
+    fun `a sealed review round moves to the new key with the file`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val file = newFile(preparer, low)
+        val path = "aml-files/${file.id}"
+        val submitted = move(path, preparer, completeChecks(file, preparer).ifMatch(), "submitted")
+        move(path, reviewer, move(path, reviewer, submitted.ifMatch(), "approved").ifMatch(), "rereview").status shouldBe 200
+        val firmId = UUID.fromString(firm)
+        usage(firmId) shouldBe mapOf(k1 to 2L)
+        val both = AesGcmFieldCipher(Ring(mapOf(k1 to DevelopmentKeyProvider.key(k1)!!, "k2" to k2Key), "k2"))
+        val source = SealedContentReseal(OneFirm(firmId, JdbcResealRepository(jdbc)), both, transactions, json)
+        KeyRotationJob("compliance-service", listOf(source), "k2", batch = 10).resealAll() shouldBe 2
+        usage(firmId) shouldBe mapOf("k2" to 2L)
+    }
+
+    @Test
     fun `a value that no configured key opens is counted and left as it is`() {
         val firm = newFirm()
         newFile(accountant(firm), low)

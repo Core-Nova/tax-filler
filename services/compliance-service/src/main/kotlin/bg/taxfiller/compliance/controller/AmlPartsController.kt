@@ -105,7 +105,7 @@ class AmlPartsController(
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @Valid @RequestBody body: AmlDocumentRef,
     ): ResponseEntity<RecordEnvelope<AmlFileData>> {
-        val reference = body.copy(addedAt = null)
+        val reference = body.copy(addedAt = null, supersededAt = null, supersededBy = null)
         return records.created(parts.addDocument(target(principal, id, ifMatch), added(idempotencyKey, reference)), AmlFileData::class.java)
     }
 

@@ -60,6 +60,8 @@ keys:
     { property: taxfiller.compliance.review.reminder-lead, type: string, default: 'P30D' }
   COMPLIANCE_RETENTION_PERIOD:
     { property: taxfiller.compliance.retention.period, type: string, default: 'P5Y' }
+  COMPLIANCE_RETENTION_MAX_EXTENSION:
+    { property: taxfiller.compliance.retention.max-extension, type: string, default: 'P2Y' }
   COMPLIANCE_SWEEP_ENABLED:
     { property: taxfiller.compliance.sweep.enabled, type: boolean, default: 'true' }
   COMPLIANCE_SWEEP_INTERVAL_MS:

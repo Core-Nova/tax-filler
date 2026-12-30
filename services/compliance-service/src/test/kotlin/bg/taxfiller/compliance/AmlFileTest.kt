@@ -188,6 +188,70 @@ class AmlFileTest : ComplianceTestBase() {
     }
 
     @Test
+    fun `a politically exposed person alone needs the partner, on the first review and on a re-review`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val partner = partner(firm)
+        val pep = low + ("pep" to "yes")
+        val first = newFile(preparer, pep)
+        first.body!!["data"]["rating"].asText() shouldBe "high"
+        checkKeys(first).last() shouldBe "partner"
+        val submitted = move("aml-files/${first.id}", preparer, completeChecks(first, preparer).ifMatch(), "submitted")
+        move("aml-files/${first.id}", reviewer, submitted.ifMatch(), "approved").code shouldBe "partner_only"
+        move("aml-files/${first.id}", partner, submitted.ifMatch(), "approved").status shouldBe 200
+
+        val ordinary = newFile(preparer, low)
+        val path = "aml-files/${ordinary.id}"
+        val sent = move(path, preparer, completeChecks(ordinary, preparer).ifMatch(), "submitted")
+        val reopened = move(path, reviewer, move(path, reviewer, sent.ifMatch(), "approved").ifMatch(), "rereview")
+        val changed = put("$path/answers", preparer, reopened.ifMatch(), pep)
+        changed.body!!["data"]["rating"].asText() shouldBe "high"
+        val again = move(path, preparer, completeChecks(changed, preparer).ifMatch(), "submitted")
+        move(path, reviewer, again.ifMatch(), "approved").code shouldBe "partner_only"
+        val approved = move(path, partner, again.ifMatch(), "approved")
+        approved.status shouldBe 200
+        val partnerCheck = approved.body!!["data"]["checks"].first { it["key"].asText() == "partner" }
+        partnerCheck["doneBy"].asText() shouldBe partner.sub
+    }
+
+    @Test
+    fun `a file rated before the rule is rated again when it is submitted or approved`() {
+        val firm = newFirm()
+        val preparer = accountant(firm)
+        val reviewer = accountant(firm)
+        val partner = partner(firm)
+        val file = newFile(preparer, low + ("pep" to "yes"))
+        val path = "aml-files/${file.id}"
+        val ready = completeChecks(file, preparer)
+        storedAsMedium(firm, file)
+        val submitted = move(path, preparer, ready.ifMatch(), "submitted")
+        submitted.body!!["data"]["rating"].asText() shouldBe "high"
+        checkKeys(submitted).last() shouldBe "partner"
+
+        storedAsMedium(firm, file)
+        move(path, reviewer, submitted.ifMatch(), "approved").status shouldBe 403
+        val approved = move(path, partner, submitted.ifMatch(), "approved")
+        approved.status shouldBe 200
+        approved.body!!["data"]["rating"].asText() shouldBe "high"
+    }
+
+    /** The stored rating as an earlier release left it: `medium`, no `partner` check. */
+    private fun storedAsMedium(
+        firm: String,
+        file: Answer,
+    ) {
+        inFirm(firm) {
+            jdbc
+                .sql(
+                    "update aml_file set data = jsonb_set(jsonb_set(data, '{rating}', '\"medium\"'), '{checks}', " +
+                        "jsonb_path_query_array(data, '$.checks[*] ? (@.key != \"partner\")')) where id = cast(? as uuid)",
+                ).param(file.id)
+                .update()
+        }
+    }
+
+    @Test
     fun `a rejection needs a comment, is final, and a re-review starts the checks again`() {
         val firm = newFirm()
         val preparer = accountant(firm)

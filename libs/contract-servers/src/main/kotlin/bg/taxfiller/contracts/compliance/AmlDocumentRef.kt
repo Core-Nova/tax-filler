@@ -14,4 +14,6 @@ data class AmlDocumentRef(
     val kind: String,
     val addedAt: Instant? = null,
     val expiresOn: LocalDate? = null,
+    val supersededAt: Instant? = null,
+    val supersededBy: String? = null,
 )

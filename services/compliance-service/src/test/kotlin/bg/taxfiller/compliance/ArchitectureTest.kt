@@ -34,10 +34,24 @@ class ArchitectureTest {
         val scoring = PlaceholderRiskScoring()
         scoring.rate(RiskAnswers("bg", "no", "no", "simple")).rating shouldBe "low"
         scoring.rate(RiskAnswers("NL", "no", "no", "simple")).rating shouldBe "medium"
-        scoring.rate(RiskAnswers("BG", "no", "yes", "simple")).rating shouldBe "medium"
         val high = scoring.rate(RiskAnswers("NL", "yes", "no", "complex"))
         high.rating shouldBe "high"
         high.reasons shouldContainExactly listOf("country", "cash", "owners")
+    }
+
+    @Test
+    fun `a politically exposed person is always a high rating, whatever the other answers score`() {
+        val scoring = PlaceholderRiskScoring()
+        val alone = scoring.rate(RiskAnswers("BG", "no", "yes", "simple"))
+        alone.rating shouldBe "high"
+        alone.reasons shouldContainExactly listOf("pep")
+        for (country in listOf("BG", "NL")) {
+            for (cash in listOf("no", "yes")) {
+                for (owners in listOf("simple", "complex")) {
+                    scoring.rate(RiskAnswers(country, cash, "yes", owners)).rating shouldBe "high"
+                }
+            }
+        }
     }
 
     @Test

@@ -98,7 +98,7 @@ object RiskRatings {
 /**
  * AML (ЗМИП) file of a client group (contract statuses): draft → submitted (`submit`, every check done and a rating
  * set) → approved (`approve`) or rejected (`reject`, with a comment); approved → rereview (`rereview`, a new review
- * round: the checks start again) → submitted. A high rating is approved only by a role holding `aml.approve`
+ * round: the one before is kept, the checks start again) → submitted. A high rating is approved only by a role holding `aml.approve`
  * (`partner_only`); the preparer never decides their own file (`reviewer_must_differ`). Submitted, approved and
  * rejected files no longer change. Answers and owners are personal data and stay sealed.
  */
@@ -120,7 +120,15 @@ object AmlFileKind : RecordKind {
     const val APPROVED_BY = "approvedBy"
     const val LAST_REVIEW = "lastReview"
     const val NEXT_REVIEW = "nextReview"
+    const val SUBMITTED_AT = "submittedAt"
+    const val APPROVED_AT = "approvedAt"
     const val KEEP_UNTIL = "keepUntil"
+
+    /** What `keepUntil` comes from once a partner changed it ([RetentionDates]). */
+    const val RETENTION = "retention"
+
+    /** A partner's hold: while it is there the retention sweep leaves the file alone. */
+    const val HOLD = "hold"
     const val OWNER_INDEX = "ownerIndex"
     const val COMMENT = "comment"
 
@@ -135,7 +143,8 @@ object AmlFileKind : RecordKind {
     override val indexFields = setOf(OWNER_INDEX)
     override val movesWhenLocked = true
     override val readOnlyFields =
-        setOf(CLIENT_ID, RATING, RATING_REASONS, ANSWERS, CHECKS, OWNERS, DOCUMENTS, PREPARED_BY, APPROVED_BY, KEEP_UNTIL, OWNER_INDEX)
+        setOf(CLIENT_ID, RATING, RATING_REASONS, ANSWERS, CHECKS, OWNERS, DOCUMENTS, PREPARED_BY, APPROVED_BY, OWNER_INDEX) +
+            setOf(SUBMITTED_AT, APPROVED_AT, KEEP_UNTIL, RETENTION, HOLD)
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -224,24 +233,6 @@ data class ReviewPolicy(
     companion object {
         const val DEFAULT_REMINDER_LEAD_DAYS = 30
     }
-}
-
-/**
- * How long the files of a former client are kept `[verify]`: the design says 5 years after the relationship ends; the
- * period and its legal basis are to be checked against ЗМИП before a firm relies on it. Set in config
- * (`taxfiller.compliance.retention.period`); the service names no legal basis.
- */
-data class RetentionPolicy(
-    val period: Period,
-) {
-    /** The day a file is kept until when the relationship ended at [since]: that calendar day in [zone] plus the period. */
-    fun keepUntil(
-        since: java.time.Instant,
-        zone: java.time.ZoneId,
-    ): java.time.LocalDate =
-        java.time.LocalDate
-            .ofInstant(since, zone)
-            .plus(period)
 }
 
 /** The client statuses of practice-service this service reacts to (`practice.client.status_changed.v1`). */

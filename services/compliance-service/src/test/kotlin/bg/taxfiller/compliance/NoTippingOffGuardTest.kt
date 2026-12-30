@@ -1,6 +1,12 @@
 package bg.taxfiller.compliance
 
+import bg.taxfiller.compliance.dto.AmlHold
+import bg.taxfiller.compliance.dto.AmlRetention
+import bg.taxfiller.compliance.model.AmlFileKind
+import bg.taxfiller.compliance.model.HoldReasons
 import bg.taxfiller.compliance.model.RecordKinds
+import bg.taxfiller.compliance.model.RetentionReasons
+import bg.taxfiller.compliance.service.AmlFileRules
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
 import io.kotest.assertions.withClue
@@ -44,6 +50,16 @@ class NoTippingOffGuardTest {
                 .filterNot { (_, requires) -> requires.resource == ResourceTypes.ACTIVE_FIRM && requires.value.all { it == "firm.read" } }
                 .map { (method, requires) -> "${method.declaringClass.simpleName}.${method.name} ${requires.value.toList()}" }
         outside.shouldBeEmpty()
+    }
+
+    @Test
+    fun `the codes for keeping a file longer or holding it say nothing of the authorities`() {
+        val codes =
+            RetentionReasons.ALL + HoldReasons.ALL + listOf(AmlFileKind.HOLD, AmlFileKind.RETENTION, AmlFileRules.ON_HOLD) +
+                AmlRetention::class.java.declaredFields.map { it.name } + AmlHold::class.java.declaredFields.map { it.name }
+        val telling =
+            Regex("disclos|report|authorit|directorate|instruct|order|suspic|investigat|agency|police|state", RegexOption.IGNORE_CASE)
+        codes.filter { telling.containsMatchIn(it) }.shouldBeEmpty()
     }
 
     @Test

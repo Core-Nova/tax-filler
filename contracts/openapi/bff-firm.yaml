@@ -3061,6 +3061,123 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/rounds:
+    get:
+      tags: [firm-records]
+      operationId: listAmlRounds
+      summary: 'The earlier review rounds of an AML file, as they were approved'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.read`).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+      responses:
+        '200':
+          description: As compliance-service answers (contracts/openapi/compliance.yaml `AmlRoundList`), newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AmlRound' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/retention:
+    put:
+      tags: [firm-records]
+      operationId: lengthenAmlRetention
+      summary: 'Keep an AML file longer; never shorter'
+      description: |
+        `reason` says which date changes, never what led to it:
+        `longer_term` (needs `keepUntil`): a later end, at most two years after the ordinary one (`baseUntil`); only for
+        a file that has an end date (the client is `former`), else 400 `no_end_date`.
+        `calendar_year` (needs `countFrom`, a 1 January no later than next year's): the period is counted from the
+        start of that calendar year when that ends later; it may be set while the client is still active.
+        Neither ever shortens the time (400 `not_later`); past the limit is 400 `too_late`, another day than 1 January
+        400 `not_year_start`, a missing date 400 `required`.
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.approve`, a partner).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlRetentionInput' }
+      responses:
+        '200':
+          description: The file with its new dates
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /api/firm/v1/aml-files/{id}/hold:
+    put:
+      tags: [firm-records]
+      operationId: holdAmlFile
+      summary: 'Hold an AML file: it is not deleted until the hold is lifted'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.approve`, a partner).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AmlHoldInput' }
+      responses:
+        '200':
+          description: The held file
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [firm-records]
+      operationId: liftAmlHold
+      summary: 'Lift the hold of an AML file'
+      x-permission: firm.read
+      x-permission-note: 'compliance-service decides (`aml.approve`, a partner).'
+      parameters:
+        - $ref: '#/components/parameters/RecordId'
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: The file without the hold
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordEnvelope' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /api/firm/v1/aml-files/{id}/answers:
     put:
       tags: [firm-records]
@@ -3197,7 +3314,7 @@ paths:
     delete:
       tags: [firm-records]
       operationId: removeAmlDocument
-      summary: 'Remove a firm file from an AML file (V23: the file stays confidential)'
+      summary: 'Remove a firm file from an AML file (V23: the file stays confidential); once submitted, the reference stays, superseded'
       x-permission: firm.read
       x-permission-note: 'compliance-service decides (`aml.write`).'
       parameters:
@@ -10903,8 +11020,28 @@ components:
       properties:
         country: { type: string, pattern: '^[A-Z]{2}$', description: Main country of the client (ISO 3166) }
         cash: { type: string, enum: ['yes', 'no'] }
-        pep: { type: string, enum: ['yes', 'no'] }
+        pep: { type: string, enum: ['yes', 'no'], description: 'The client or a beneficial owner is a politically exposed person or related to one; `yes` always rates the file `high`' }
         owners: { type: string, enum: [simple, complex] }
+    AmlRetentionInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [longer_term, calendar_year], description: Which date changes (a neutral code) }
+        keepUntil: { type: string, format: date, description: 'With `longer_term`: the new end' }
+        countFrom: { type: string, format: date, description: 'With `calendar_year`: the 1 January the period is counted from' }
+    AmlHoldInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [firm_decision, legal_claim], description: A neutral code; there is no free text }
+    AmlRound:
+      type: object
+      required: [round, closedAt, closedBy, data]
+      properties:
+        round: { type: integer, minimum: 1 }
+        closedAt: { type: string, format: date-time, description: When the next review began }
+        closedBy: { type: string, description: Member id or `system` }
+        data: { type: object, additionalProperties: true, description: 'The file as it stood: `AmlFileData` of compliance.yaml' }
     AmlCheckInput:
       type: object
       required: [done]
@@ -13377,6 +13514,7 @@ components:
         period: { $ref: '#/components/schemas/VatMonthKey' }
         enteredCells: { $ref: '#/components/schemas/VatDecimalMap' }
         carriedCredit: { oneOf: [{ $ref: '#/components/schemas/VatDecimal' }, { type: 'null' }], description: Null means the amount the previous month's close carried on }
+        carriedCreditMonth: { oneOf: [{ $ref: '#/components/schemas/VatMonthKey' }, { type: 'null' }], description: 'The month `carriedCredit` arose in: it is deducted in the next two months only' }
         checked: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
         approved: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
         closed: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
@@ -13395,6 +13533,7 @@ components:
       properties:
         enteredCells: { $ref: '#/components/schemas/VatDecimalMap' }
         carriedCredit: { oneOf: [{ $ref: '#/components/schemas/VatDecimal' }, { type: 'null' }] }
+        carriedCreditMonth: { oneOf: [{ $ref: '#/components/schemas/VatMonthKey' }, { type: 'null' }], description: 'An earlier month than the period' }
     VatPeriod:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -13666,6 +13805,14 @@ components:
         refundRequested: { $ref: '#/components/schemas/VatDecimal' }
         carriedBefore: { $ref: '#/components/schemas/VatDecimal' }
         carriedAfter: { $ref: '#/components/schemas/VatDecimal' }
+        openCredits: { type: array, items: { $ref: '#/components/schemas/VatOpenCredit' }, description: 'The credit carried on by the month it arose in' }
+    VatOpenCredit:
+      type: object
+      description: VAT to recover of one month's return that is still open
+      required: [month, amount]
+      properties:
+        month: { $ref: '#/components/schemas/VatMonthKey' }
+        amount: { $ref: '#/components/schemas/VatDecimal' }
     VatReturn:
       type: object
       description: "The return as tax-engine computed it; nothing here is computed by this service"
@@ -14435,6 +14582,7 @@ components:
         capLeft: { type: string, description: 'What earlier grounds left of the cap' }
         amount: { $ref: '#/components/schemas/VatDecimal' }
         reason: { type: string }
+        outsideFloor: { $ref: '#/components/schemas/VatDecimal', description: 'The part of `pay` that comes on top of the minimum: social expenses' }
     PayrollIncomeTax:
       type: object
       required: [taxable, contributions, relief, base, percent, amount, withheld, explanation, legalRef]
@@ -14506,6 +14654,7 @@ components:
         payerContributions: { $ref: '#/components/schemas/VatDecimal' }
         paidOut: { $ref: '#/components/schemas/VatDecimal' }
         payerCost: { $ref: '#/components/schemas/VatDecimal' }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' }, description: What a person has to decide }
         verify: { type: array, items: { $ref: '#/components/schemas/VatEngineNote' } }
         notChecked: { type: array, items: { $ref: '#/components/schemas/VatEngineNote' } }
     Payslip:
@@ -15748,6 +15897,7 @@ components:
       required: [expense]
       properties:
         expense: { $ref: '#/components/schemas/Decimal' }
+        allExpense: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Every interest expense, that of banks and leases too; not below `expense`' }
         income: { $ref: '#/components/schemas/Decimal' }
         averageDebt: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
         averageEquity: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
@@ -16243,6 +16393,10 @@ components:
         periods:
           type: array
           items: { $ref: '#/components/schemas/CorporateWithholdingPeriod' }
+        yearly:
+          type: array
+          description: What the whole year brings besides, the declaration of treaty relief applied without a request
+          items: { $ref: '#/components/schemas/CorporateDue' }
         amount: { $ref: '#/components/schemas/Decimal' }
         tax: { $ref: '#/components/schemas/Decimal' }
         net: { $ref: '#/components/schemas/Decimal' }
@@ -16288,7 +16442,9 @@ components:
         category: { type: [string, 'null'] }
         publicInterest: { type: boolean }
         publicBenefit: { type: boolean }
+        adoptionMediation: { type: boolean, description: 'A public-benefit organisation that mediates in international adoption: always audited' }
         financingReceived:
+          description: Received in the year plus what earlier years left unused on 31 December
           oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }]
     CorporateYearEnd:
       type: object

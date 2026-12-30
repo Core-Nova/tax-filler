@@ -41,7 +41,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a draft file
-         * @description Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`. The sealed answers and owners are erased with it. Files are otherwise kept until the retention sweep deletes them (`keepUntil` passed).
+         * @description Only a `draft` (a draft was never submitted); anything else is 409 `delete_not_allowed` with `reason` `not_draft`, and a held draft with `on_hold`. The sealed answers and owners are erased with it. Files are otherwise kept until the retention sweep deletes them (`keepUntil` passed).
          */
         delete: operations["deleteAmlFile"];
         options?: never;
@@ -65,7 +65,7 @@ export interface paths {
         /**
          * Submit, approve, reject or reopen a file for review
          * @description `to` is one of the file's `actions`: `submitted` (all checks done, rating set), `approved` or `rejected` (needs `input.comment`), `rereview` (reopen an approved file).
-         *     A file rated `high` is approved only with `aml.approve`: a member without it gets 403 `partner_only`; the preparer approving their own file gets 403 `reviewer_must_differ`. Approving sets `lastReview` and `nextReview` (low: 2 years, medium: 1 year, high: 6 months `[verify]`). Submitting emits `aml.submitted` (and `aml.high_risk` for a high rating); approving emits `aml.approved`. A move the state machine does not allow is 409 `transition_not_allowed`; open checks are 422 `checks_incomplete` (member `missing`: the check keys not done, and `rating` while the file has none); `submitted` is offered in `actions` only once nothing is missing. Rejecting needs `input.comment` (the history line's note). `rereview` starts every check again.
+         *     A file rated `high` is approved only with `aml.approve`: a member without it gets 403 `partner_only`; the preparer approving their own file gets 403 `reviewer_must_differ`. Approving sets `lastReview` and `nextReview` (low: 2 years, medium: 1 year, high: 6 months `[verify]`). Submitting emits `aml.submitted` (and `aml.high_risk` for a high rating); approving emits `aml.approved`. A move the state machine does not allow is 409 `transition_not_allowed`; open checks are 422 `checks_incomplete` (member `missing`: the check keys not done, and `rating` while the file has none); `submitted` is offered in `actions` only once nothing is missing. Rejecting needs `input.comment` (the history line's note). `rereview` keeps the round as it was approved (`/rounds`) and starts every check again. Submitting, approving and reopening rate the file again from its answers.
          */
         post: operations["transitionAmlFile"];
         delete?: never;
@@ -91,6 +91,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/aml-files/{id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The earlier review rounds of one AML file
+         * @description A re-review works on the same file; the round before it is kept as it stood (answers, checks, owners, document
+         *     references, rating, who prepared and approved it and when), sealed at rest and read only, until the file itself
+         *     is deleted. Newest first; empty for a file that was never reviewed again.
+         */
+        get: operations["listAmlRounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/aml-files/{id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep a file longer (partner)
+         * @description `reason` says which date changes, never what led to it:
+         *     `longer_term` (needs `keepUntil`): a later end, at most two years after the ordinary one (`baseUntil`); only for
+         *     a file that has an end date (the client is `former`), else 400 `no_end_date`.
+         *     `calendar_year` (needs `countFrom`, a 1 January no later than next year's): the period is counted from the
+         *     start of that calendar year when that ends later; it may be set while the client is still active.
+         *     Neither ever shortens the time (400 `not_later`); past the limit is 400 `too_late`, another day than 1 January
+         *     400 `not_year_start`, a missing date 400 `required`.
+         *     Works in every status, a locked file too. No event and no notice is sent.
+         */
+        put: operations["lengthenAmlRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/aml-files/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hold a file (partner)
+         * @description While a file is held it is not deleted, whatever its `keepUntil`: the retention sweep leaves it alone and a held
+         *     draft cannot be deleted (409 `delete_not_allowed`, `reason` `on_hold`). The hold stays until a partner lifts it,
+         *     also when the client comes back and leaves again. Works in every status. Holding it again for the same reason
+         *     changes nothing. No event and no notice is sent.
+         */
+        put: operations["holdAmlFile"];
+        post?: never;
+        /**
+         * Lift the hold of a file (partner)
+         * @description A file whose `keepUntil` has passed is then deleted by the next retention sweep. Lifting where there is no hold changes nothing.
+         */
+        delete: operations["liftAmlHold"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/aml-files/{id}/answers": {
         parameters: {
             query?: never;
@@ -101,7 +177,7 @@ export interface paths {
         get?: never;
         /**
          * Set the risk answers; the rating follows
-         * @description Replaces the answers and recomputes `rating` and `ratingReasons` with the rule pack of the firm (country, cash, politically exposed person, ownership structure). A rating change on a `submitted` file is refused (409 `record_locked`).
+         * @description Replaces the answers and recomputes `rating` and `ratingReasons` with the rule pack of the firm (country, cash, politically exposed person, ownership structure); a politically exposed person gives `high` whatever the other answers. A rating change on a `submitted` file is refused (409 `record_locked`).
          */
         put: operations["setAmlAnswers"];
         post?: never;
@@ -161,7 +237,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a beneficial owner */
+        /**
+         * Remove a beneficial owner
+         * @description A draft forgets the owner. Once the file was submitted the owner stays on it, marked `supersededAt` and `supersededBy`, and no longer changes (404).
+         */
         delete: operations["removeBeneficialOwner"];
         options?: never;
         head?: never;
@@ -181,7 +260,7 @@ export interface paths {
         /**
          * Attach a document reference (the file itself stays in document-service)
          * @description Holds the document id and its kind only (`addedAt` is set by the service), and for an `id_card` the day the
-         *     identity document expires (`expiresOn`, AF33; on another kind 400 `not_allowed`). The same document twice is 409 `duplicate`. The caller must be allowed to read the document (checked by document-service when it is opened).
+         *     identity document expires (`expiresOn`, AF33; on another kind 400 `not_allowed`). The same document twice is 409 `duplicate` (a superseded reference does not count). The caller must be allowed to read the document (checked by document-service when it is opened).
          */
         post: operations["addAmlDocument"];
         delete?: never;
@@ -200,7 +279,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a document reference */
+        /**
+         * Remove a document reference
+         * @description A draft forgets the reference. Once the file was submitted the reference stays, marked `supersededAt` and `supersededBy`.
+         */
         delete: operations["removeAmlDocument"];
         options?: never;
         head?: never;
@@ -394,7 +476,7 @@ export interface components {
             /** @enum {string} */
             code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate";
             lockReason?: components["schemas"]["LockReason"];
-            /** @description Why a delete is not allowed (`not_draft`) */
+            /** @description Why a delete is not allowed (`not_draft`, `on_hold`) */
             reason?: string;
             /** @description With `record_changed` */
             currentVersion?: number;
@@ -515,7 +597,7 @@ export interface components {
              */
             cash: "yes" | "no";
             /**
-             * @description A politically exposed person is involved
+             * @description The client or a beneficial owner is a politically exposed person or related to one; `yes` always rates the file `high`
              * @enum {string}
              */
             pep: "yes" | "no";
@@ -569,6 +651,13 @@ export interface components {
         BeneficialOwner: components["schemas"]["BeneficialOwnerData"] & {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: date-time
+             * @description Set when the owner was taken off a file that had been submitted
+             */
+            supersededAt?: string;
+            /** @description Member id */
+            supersededBy?: string;
         };
         AmlDocumentRef: {
             /** Format: uuid */
@@ -582,6 +671,13 @@ export interface components {
              * @description AF33, `id_card` only. The day the identity document expires; the expiry alerts read it
              */
             expiresOn?: string;
+            /**
+             * Format: date-time
+             * @description Set by the service when the reference was taken off a file that had been submitted
+             */
+            supersededAt?: string;
+            /** @description Member id */
+            supersededBy?: string;
         };
         AmlFileCreate: {
             /**
@@ -607,18 +703,95 @@ export interface components {
             documents?: components["schemas"]["AmlDocumentRef"][];
             /** @description Member id */
             preparedBy?: string;
+            /**
+             * Format: date-time
+             * @description When this round was submitted
+             */
+            submittedAt?: string;
             /** @description Member id of the reviewer */
             approvedBy?: string;
+            /**
+             * Format: date-time
+             * @description When this round was approved
+             */
+            approvedAt?: string;
             /** Format: date */
             lastReview?: string;
             /** Format: date */
             nextReview?: string;
             /**
              * Format: date
-             * @description Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date.
+             * @description Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date unless it is held; a partner may set a later one (`/retention`).
              */
             keepUntil?: string;
+            retention?: components["schemas"]["AmlRetention"];
+            hold?: components["schemas"]["AmlHold"];
             note?: string;
+        };
+        /** @description What `keepUntil` comes from, once a partner changed it (read only) */
+        AmlRetention: {
+            /**
+             * Format: date
+             * @description The end of the ordinary period; absent while the client is active
+             */
+            baseUntil?: string;
+            /**
+             * Format: date
+             * @description The 1 January the period is counted from
+             */
+            countFrom?: string;
+            /**
+             * Format: date
+             * @description The later end a partner set
+             */
+            longerUntil?: string;
+        };
+        /** @description The file is not deleted while it is held (read only) */
+        AmlHold: {
+            /** @enum {string} */
+            reason: "firm_decision" | "legal_claim";
+            /** Format: date-time */
+            placedAt: string;
+            /** @description Member id */
+            placedBy: string;
+        };
+        AmlRetentionInput: {
+            /**
+             * @description Which date changes (a neutral code)
+             * @enum {string}
+             */
+            reason: "longer_term" | "calendar_year";
+            /**
+             * Format: date
+             * @description With `longer_term`: the new end
+             */
+            keepUntil?: string;
+            /**
+             * Format: date
+             * @description With `calendar_year`: the 1 January the period is counted from
+             */
+            countFrom?: string;
+        };
+        AmlHoldInput: {
+            /**
+             * @description A neutral code; there is no free text
+             * @enum {string}
+             */
+            reason: "firm_decision" | "legal_claim";
+        };
+        AmlRound: {
+            round: number;
+            /**
+             * Format: date-time
+             * @description When the next review began
+             */
+            closedAt: string;
+            /** @description Member id or `system` */
+            closedBy: string;
+            data: components["schemas"]["AmlFileData"];
+        };
+        AmlRoundList: {
+            items: components["schemas"]["AmlRound"][];
         };
         AmlFile: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["AmlFileData"];
@@ -959,6 +1132,138 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listAmlRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed rounds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmlRoundList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    lengthenAmlRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmlRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description The file with its new dates */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmlFile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    holdAmlFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmlHoldInput"];
+            };
+        };
+        responses: {
+            /** @description The held file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmlFile"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    liftAmlHold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file without the hold */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmlFile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     setAmlAnswers: {
         parameters: {
             query?: never;
@@ -1091,7 +1396,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file without the owner */
+            /** @description The file without the owner, or with it superseded */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
@@ -1203,7 +1508,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file without the reference */
+            /** @description The file without the reference, or with it superseded */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

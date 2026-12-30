@@ -34,7 +34,7 @@ enum class IdExpiryThreshold(
 
 /**
  * The daily expiry alerts of identity documents in AML files (AF33, flag `firm.aml_id_expiry`, per firm): an `id_card`
- * reference with `expiresOn` in a file that is submitted, approved or in re-review warns the file's preparer and
+ * reference with `expiresOn` that is not superseded, in a file that is submitted, approved or in re-review warns the file's preparer and
  * reviewer (identity's deactivated members left out) 30 days and 7 days before and on the day or later, once each,
  * through `notify.requested` (keys `compliance.aml.id_expiring_30|_7|_expired`, refs `amlFileId`, `clientId`, members
  * only). A pass that finds a document already past a threshold sends the sharpest one only; `aml_id_alert` makes a repeat
@@ -73,7 +73,7 @@ class IdExpiryService(
         if (recipients.isEmpty()) return 0
         return current.data
             .path(AmlFileKind.DOCUMENTS)
-            .filter { it.path(KIND).asText() == ID_CARD }
+            .filter { it.path(KIND).asText() == ID_CARD && AmlPartsService.isCurrent(it) }
             .count { announce(current, it, recipients, today) }
     }
 

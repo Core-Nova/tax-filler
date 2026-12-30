@@ -42,6 +42,7 @@ import type {
 } from '@taxfiller/api-types';
 import type { FeeLetter } from '../../feeLetter';
 import type { AmlDocumentBody } from '../model/confidential';
+import type { AmlRetentionBody, AmlRound, HoldReason } from '../model/amlKeeping';
 import type { AccessLogFilters } from '../model/accessFilter';
 import type { FirmExport } from '../model/firmExport';
 import type {
@@ -286,6 +287,17 @@ export interface FirmApi {
     version: number,
   ): Promise<RecordEnvelope>;
   setAmlAnswers(id: string, version: number, body: AmlAnswers): Promise<RecordEnvelope>;
+  /** The earlier review rounds of an AML file, newest first (`GET /aml-files/{id}/rounds`). */
+  amlRounds(id: string): Promise<{ items: AmlRound[] }>;
+  /** A partner keeps an AML file longer, never shorter (`PUT /aml-files/{id}/retention`). */
+  lengthenAmlRetention(
+    id: string,
+    version: number,
+    body: AmlRetentionBody,
+  ): Promise<RecordEnvelope>;
+  /** A partner holds an AML file: it is not deleted until the hold is lifted (`PUT /aml-files/{id}/hold`). */
+  holdAmlFile(id: string, version: number, reason: HoldReason): Promise<RecordEnvelope>;
+  liftAmlHold(id: string, version: number): Promise<RecordEnvelope>;
   setAmlCheck(
     id: string,
     key: string,
@@ -931,6 +943,35 @@ export class HttpFirmApi implements FirmApi {
       ifMatch: `"${version}"`,
       language: this.language(),
     });
+  }
+
+  amlRounds(id: string) {
+    return this.read<{ items: AmlRound[] }>(`/aml-files/${seg(id)}/rounds`);
+  }
+
+  lengthenAmlRetention(id: string, version: number, body: AmlRetentionBody) {
+    return this.api.request<RecordEnvelope>('PUT', `${BASE}/aml-files/${seg(id)}/retention`, body, {
+      ifMatch: `"${String(version)}"`,
+      language: this.language(),
+    });
+  }
+
+  holdAmlFile(id: string, version: number, reason: HoldReason) {
+    return this.api.request<RecordEnvelope>(
+      'PUT',
+      `${BASE}/aml-files/${seg(id)}/hold`,
+      { reason },
+      { ifMatch: `"${String(version)}"`, language: this.language() },
+    );
+  }
+
+  liftAmlHold(id: string, version: number) {
+    return this.api.request<RecordEnvelope>(
+      'DELETE',
+      `${BASE}/aml-files/${seg(id)}/hold`,
+      undefined,
+      { ifMatch: `"${String(version)}"`, language: this.language() },
+    );
   }
 
   setAmlCheck(id: string, key: string, version: number, body: AmlCheckInput) {

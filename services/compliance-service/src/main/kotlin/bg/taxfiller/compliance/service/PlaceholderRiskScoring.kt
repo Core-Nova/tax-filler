@@ -10,7 +10,9 @@ import java.util.Locale
  * The demo's risk scoring (`riskOf`), a placeholder `[verify]` until the weights and thresholds are checked against
  * ЗМИП and its rules: a main country other than Bulgaria 2, a cash-intensive business 2, a politically exposed person
  * 3, a complex ownership structure 2; 4 or more is `high`, 2 or more `medium`, else `low`. The reasons are the answer
- * keys that added to the score.
+ * keys that added to the score. One answer is not a matter of points: with a politically exposed person (the client, a
+ * beneficial owner, or somebody related to one) the rating is `high` whatever the score, since ЗМИП чл. 35, т. 1 and
+ * чл. 36 ask for the enhanced checks and чл. 38 for the approval of senior management.
  */
 class PlaceholderRiskScoring : RiskScoring {
     override fun rate(answers: RiskAnswers): RiskResult {
@@ -24,7 +26,7 @@ class PlaceholderRiskScoring : RiskScoring {
         val score = weights.sumOf { it.second }
         val rating =
             when {
-                score >= HIGH_FROM -> RiskRatings.HIGH
+                answers.pep == YES || score >= HIGH_FROM -> RiskRatings.HIGH
                 score >= MEDIUM_FROM -> RiskRatings.MEDIUM
                 else -> RiskRatings.LOW
             }

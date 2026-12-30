@@ -46,6 +46,8 @@ data class ComplianceProperties(
     /** `[verify]`: how long a former client's files are kept after the relationship ends (the design says 5 years). */
     data class Retention(
         val period: Period = Period.ofYears(5),
+        /** The most a partner may add to it for one file (ЗМИП чл. 67, ал. 6). */
+        val maxExtension: Period = Period.ofYears(2),
     )
 
     /** The re-review reminders and the retention sweep; tests switch the timer off and call the services. */

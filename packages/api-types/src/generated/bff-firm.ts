@@ -1930,6 +1930,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/aml-files/{id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The earlier review rounds of an AML file, as they were approved */
+        get: operations["listAmlRounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/aml-files/{id}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep an AML file longer; never shorter
+         * @description `reason` says which date changes, never what led to it:
+         *     `longer_term` (needs `keepUntil`): a later end, at most two years after the ordinary one (`baseUntil`); only for
+         *     a file that has an end date (the client is `former`), else 400 `no_end_date`.
+         *     `calendar_year` (needs `countFrom`, a 1 January no later than next year's): the period is counted from the
+         *     start of that calendar year when that ends later; it may be set while the client is still active.
+         *     Neither ever shortens the time (400 `not_later`); past the limit is 400 `too_late`, another day than 1 January
+         *     400 `not_year_start`, a missing date 400 `required`.
+         */
+        put: operations["lengthenAmlRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/aml-files/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Hold an AML file: it is not deleted until the hold is lifted */
+        put: operations["holdAmlFile"];
+        post?: never;
+        /** Lift the hold of an AML file */
+        delete: operations["liftAmlHold"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/aml-files/{id}/answers": {
         parameters: {
             query?: never;
@@ -2014,7 +2075,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a firm file from an AML file (V23: the file stays confidential) */
+        /** Remove a firm file from an AML file (V23: the file stays confidential); once submitted, the reference stays, superseded */
         delete: operations["removeAmlDocument"];
         options?: never;
         head?: never;
@@ -6908,10 +6969,51 @@ export interface components {
             country: string;
             /** @enum {string} */
             cash: "yes" | "no";
-            /** @enum {string} */
+            /**
+             * @description The client or a beneficial owner is a politically exposed person or related to one; `yes` always rates the file `high`
+             * @enum {string}
+             */
             pep: "yes" | "no";
             /** @enum {string} */
             owners: "simple" | "complex";
+        };
+        AmlRetentionInput: {
+            /**
+             * @description Which date changes (a neutral code)
+             * @enum {string}
+             */
+            reason: "longer_term" | "calendar_year";
+            /**
+             * Format: date
+             * @description With `longer_term`: the new end
+             */
+            keepUntil?: string;
+            /**
+             * Format: date
+             * @description With `calendar_year`: the 1 January the period is counted from
+             */
+            countFrom?: string;
+        };
+        AmlHoldInput: {
+            /**
+             * @description A neutral code; there is no free text
+             * @enum {string}
+             */
+            reason: "firm_decision" | "legal_claim";
+        };
+        AmlRound: {
+            round: number;
+            /**
+             * Format: date-time
+             * @description When the next review began
+             */
+            closedAt: string;
+            /** @description Member id or `system` */
+            closedBy: string;
+            /** @description The file as it stood: `AmlFileData` of compliance.yaml */
+            data: {
+                [key: string]: unknown;
+            };
         };
         AmlCheckInput: {
             done: boolean;
@@ -9319,6 +9421,8 @@ export interface components {
             enteredCells: components["schemas"]["VatDecimalMap"];
             /** @description Null means the amount the previous month's close carried on */
             carriedCredit?: components["schemas"]["VatDecimal"] | null;
+            /** @description The month `carriedCredit` arose in: it is deducted in the next two months only */
+            carriedCreditMonth?: components["schemas"]["VatMonthKey"] | null;
             checked?: components["schemas"]["VatStep"] | null;
             approved?: components["schemas"]["VatStep"] | null;
             closed?: components["schemas"]["VatStep"] | null;
@@ -9337,6 +9441,8 @@ export interface components {
         VatPeriodPatch: {
             enteredCells?: components["schemas"]["VatDecimalMap"];
             carriedCredit?: components["schemas"]["VatDecimal"] | null;
+            /** @description An earlier month than the period */
+            carriedCreditMonth?: components["schemas"]["VatMonthKey"] | null;
         };
         VatPeriod: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["VatPeriodData"];
@@ -9601,6 +9707,13 @@ export interface components {
             refundRequested: components["schemas"]["VatDecimal"];
             carriedBefore: components["schemas"]["VatDecimal"];
             carriedAfter: components["schemas"]["VatDecimal"];
+            /** @description The credit carried on by the month it arose in */
+            openCredits?: components["schemas"]["VatOpenCredit"][];
+        };
+        /** @description VAT to recover of one month's return that is still open */
+        VatOpenCredit: {
+            month: components["schemas"]["VatMonthKey"];
+            amount: components["schemas"]["VatDecimal"];
         };
         /** @description The return as tax-engine computed it; nothing here is computed by this service */
         VatReturn: {
@@ -10430,6 +10543,8 @@ export interface components {
             capLeft: string;
             amount: components["schemas"]["VatDecimal"];
             reason: string;
+            /** @description The part of `pay` that comes on top of the minimum: social expenses */
+            outsideFloor?: components["schemas"]["VatDecimal"];
         };
         PayrollIncomeTax: {
             taxable: components["schemas"]["VatDecimal"];
@@ -10495,6 +10610,8 @@ export interface components {
             payerContributions: components["schemas"]["VatDecimal"];
             paidOut: components["schemas"]["VatDecimal"];
             payerCost: components["schemas"]["VatDecimal"];
+            /** @description What a person has to decide */
+            findings?: components["schemas"]["PayrollFinding"][];
             verify: components["schemas"]["VatEngineNote"][];
             notChecked: components["schemas"]["VatEngineNote"][];
         };
@@ -11718,6 +11835,8 @@ export interface components {
         /** @description Interest that counts for thin capitalisation; the equity can be negative */
         CorporateInterest: {
             expense: components["schemas"]["Decimal"];
+            /** @description Every interest expense, that of banks and leases too; not below `expense` */
+            allExpense?: components["schemas"]["Decimal"] | null;
             income?: components["schemas"]["Decimal"];
             averageDebt?: components["schemas"]["Decimal"] | null;
             averageEquity?: components["schemas"]["Decimal"] | null;
@@ -12111,6 +12230,8 @@ export interface components {
         CorporateWithholdingComputed: {
             payments: components["schemas"]["CorporatePaymentTax"][];
             periods: components["schemas"]["CorporateWithholdingPeriod"][];
+            /** @description What the whole year brings besides, the declaration of treaty relief applied without a request */
+            yearly?: components["schemas"]["CorporateDue"][];
             amount: components["schemas"]["Decimal"];
             tax: components["schemas"]["Decimal"];
             net: components["schemas"]["Decimal"];
@@ -12144,6 +12265,9 @@ export interface components {
             category?: string | null;
             publicInterest?: boolean;
             publicBenefit?: boolean;
+            /** @description A public-benefit organisation that mediates in international adoption: always audited */
+            adoptionMediation?: boolean;
+            /** @description Received in the year plus what earlier years left unused on 31 December */
             financingReceived?: components["schemas"]["Decimal"] | null;
         };
         /** @description The three figures of a year end */
@@ -16279,6 +16403,153 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The timesheet in its new status */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listAmlRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description As compliance-service answers (contracts/openapi/compliance.yaml `AmlRoundList`), newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AmlRound"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    lengthenAmlRetention: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmlRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description The file with its new dates */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    holdAmlFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AmlHoldInput"];
+            };
+        };
+        responses: {
+            /** @description The held file */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    liftAmlHold: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file without the hold */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

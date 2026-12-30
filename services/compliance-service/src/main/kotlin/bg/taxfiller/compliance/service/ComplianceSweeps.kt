@@ -14,23 +14,31 @@ import bg.taxfiller.compliance.repository.ReminderStore
 import bg.taxfiller.compliance.repository.SweepReader
 import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.RecipientAudience
+import com.fasterxml.jackson.databind.JsonNode
 import java.time.LocalDate
 import java.util.UUID
 
-/** What the sweeps read and keep besides the files: what is due, the reminders sent, inactive members, history lines. */
+/** What the sweeps read and keep besides the files: what is due, the notices sent, inactive members, history lines, rounds. */
 data class SweepPorts(
     val found: SweepReader,
     val reminders: ReminderStore,
     val inactive: InactiveMembers,
     val history: HistoryEraser,
+    val rounds: AmlRounds,
 )
 
 /** The date of [field] of a file's `data`, or null when it has none. */
 internal fun dateIn(
     record: StoredRecord,
     field: String,
+): LocalDate? = dateOf(record.data, field)
+
+/** The ISO date in [data]'s [field], or null when it has none. */
+internal fun dateOf(
+    data: JsonNode,
+    field: String,
 ): LocalDate? =
-    record.data
+    data
         .path(field)
         .takeIf { it.isTextual }
         ?.let { runCatching { LocalDate.parse(it.asText()) }.getOrNull() }

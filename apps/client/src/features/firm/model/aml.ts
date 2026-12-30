@@ -36,7 +36,7 @@ const LOCKED = ['submitted', 'approved', 'rejected'];
 /** A row of the AML list: rating, checks, owners and what is missing before it can go to approval. */
 export function amlRow(record: RecordEnvelope): AmlRow {
   const d = record.data as Partial<AmlFileData> & {
-    owners?: { id: string; name?: string; sharePercent?: string }[];
+    owners?: { id: string; name?: string; sharePercent?: string; supersededAt?: string }[];
   };
   const byKey = new Map((d.checks ?? []).map((c) => [c.key, c]));
   const keys: string[] = d.rating === 'high' ? [...AML_CHECKS, 'partner'] : [...AML_CHECKS];
@@ -45,7 +45,9 @@ export function amlRow(record: RecordEnvelope): AmlRow {
     done: byKey.get(key as never)?.done === true,
     evidenceDate: byKey.get(key as never)?.evidenceDate,
   }));
-  const owners = (d.owners ?? []).map((o) => ({
+  // an owner taken off a file that was submitted stays on it, superseded: it no longer counts here
+  const current = (d.owners ?? []).filter((o) => o.supersededAt === undefined);
+  const owners = current.map((o) => ({
     id: o.id,
     name: o.name ?? o.id.slice(0, 8),
     share: o.sharePercent ?? '',

@@ -19,6 +19,7 @@ import bg.taxfiller.compliance.model.RiskRatings
 import bg.taxfiller.compliance.model.RiskScoring
 import bg.taxfiller.compliance.model.ScreeningProvider
 import bg.taxfiller.compliance.repository.ClientStatusStore
+import bg.taxfiller.compliance.repository.JdbcAmlRoundRepository
 import bg.taxfiller.compliance.repository.JdbcClientStatusRepository
 import bg.taxfiller.compliance.repository.JdbcIdExpiryStore
 import bg.taxfiller.compliance.repository.JdbcRecordRepository
@@ -28,6 +29,8 @@ import bg.taxfiller.compliance.repository.SealedStore
 import bg.taxfiller.compliance.service.AmlFileParts
 import bg.taxfiller.compliance.service.AmlFileRules
 import bg.taxfiller.compliance.service.AmlPartsService
+import bg.taxfiller.compliance.service.AmlRetentionService
+import bg.taxfiller.compliance.service.AmlRounds
 import bg.taxfiller.compliance.service.ClientReferences
 import bg.taxfiller.compliance.service.FirmTransactions
 import bg.taxfiller.compliance.service.IdExpiryService
@@ -110,9 +113,10 @@ class ComplianceConfig {
             props.review.reminderLead,
         )
 
-    /** `[verify]`: the retention period of a former client's files, from config. */
+    /** `[verify]`: the retention period of a former client's files and the most a partner may add, from config. */
     @Bean
-    fun retentionPolicy(props: ComplianceProperties): RetentionPolicy = RetentionPolicy(props.retention.period)
+    fun retentionPolicy(props: ComplianceProperties): RetentionPolicy =
+        RetentionPolicy(props.retention.period, props.retention.maxExtension)
 
     /** PEP and sanctions screening by hand; a list provider would replace this bean. */
     @Bean
@@ -123,9 +127,17 @@ class ComplianceConfig {
         store: RecordStore,
         clients: ClientReferences,
         scoring: RiskScoring,
-        sealed: SealedFields,
+        rounds: AmlRounds,
         events: ComplianceEventRecorder,
-    ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, sealed, events)
+    ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, rounds, events)
+
+    /** The earlier review rounds of AML files, sealed like the files' answers. */
+    @Bean
+    fun amlRounds(
+        jdbc: JdbcClient,
+        transactions: FirmTransactions,
+        sealed: SealedFields,
+    ): AmlRounds = AmlRounds(JdbcAmlRoundRepository(jdbc), transactions, sealed)
 
     /** What practice-service last reported about each client's status. */
     @Bean
@@ -195,6 +207,14 @@ class ComplianceConfig {
         json: ObjectMapper,
     ): AmlPartsService = AmlPartsService(core, commands, policy, screening, json)
 
+    /** How long a partner has a file kept: a later date, a hold. */
+    @Bean
+    fun amlRetentionService(
+        core: RecordCore,
+        commands: RecordCommandService,
+        policy: RetentionPolicy,
+    ): AmlRetentionService = AmlRetentionService(core, commands, policy)
+
     @Bean
     fun trainingLogService(
         jdbc: JdbcClient,
@@ -206,9 +226,12 @@ class ComplianceConfig {
         TrainingLogService(TrainingLogPorts(JdbcTrainingLogRepository(jdbc), store.idempotency, store.activity), transactions, json, clock)
 
     @Bean
-    fun sweepPorts(jdbc: JdbcClient): SweepPorts {
+    fun sweepPorts(
+        jdbc: JdbcClient,
+        rounds: AmlRounds,
+    ): SweepPorts {
         val sweeps = JdbcSweepRepository(jdbc)
-        return SweepPorts(sweeps, sweeps, sweeps, sweeps)
+        return SweepPorts(sweeps, sweeps, sweeps, sweeps, rounds)
     }
 
     @Bean

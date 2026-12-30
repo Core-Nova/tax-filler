@@ -35,9 +35,11 @@ data class AmlFileParts(
     val reader: RecordReader,
     val clients: ClientReferences,
     val scoring: RiskScoring,
-    val sealed: SealedFields,
+    val rounds: AmlRounds,
     val events: ComplianceEventRecorder,
-)
+) {
+    val sealed: SealedFields get() = rounds.sealed
+}
 
 /**
  * AML files: a new file names a client group the caller may write AML for (the decision function decides it; a hidden
@@ -46,7 +48,9 @@ data class AmlFileParts(
  * while the rating is high, and indexes the owners' names and identifiers for `q`. Submitting needs every check and a
  * rating (422 `checks_incomplete`); approving sets the reviewer and the review dates (`[verify]` intervals) and, for a
  * high rating, asks the decision function for `aml.approve` and ticks the `partner` check; a rejection needs a
- * comment; a re-review starts the checks again. A file for a client who is already former gets `keepUntil` on create. Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
+ * comment; a re-review keeps the round before it ([AmlRounds]) and starts the checks again. A move rates the file again
+ * from its answers, so a rating stored under an earlier rule never decides who approves. A file under a hold is not
+ * deleted, not even a draft. A file for a client who is already former gets `keepUntil` on create. Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
  */
 class AmlFileRules(
     private val parts: AmlFileParts,
@@ -82,6 +86,8 @@ class AmlFileRules(
             AmlFileKind.LAST_REVIEW,
             AmlFileKind.NEXT_REVIEW,
             AmlFileKind.KEEP_UNTIL,
+            AmlFileKind.RETENTION,
+            AmlFileKind.HOLD,
         ).forEach { data.remove(it) }
         keepUntilOfFormerClient(draft.caller.firmId, clientId)?.let { data.put(AmlFileKind.KEEP_UNTIL, it.toString()) }
         data.put(AmlFileKind.PREPARED_BY, draft.caller.sub)
@@ -105,15 +111,7 @@ class AmlFileRules(
 
     /** Rating and reasons from the answers, the `partner` check while high, and the owners' search index. */
     private fun derive(data: ObjectNode) {
-        val answers = data.get(AmlFileKind.ANSWERS)?.takeIf { it.isObject }
-        if (answers == null) {
-            data.remove(listOf(AmlFileKind.RATING, AmlFileKind.RATING_REASONS))
-        } else {
-            val result = parts.scoring.rate(json.treeToValue(answers, RiskAnswers::class.java))
-            data.put(AmlFileKind.RATING, result.rating)
-            data.set<JsonNode>(AmlFileKind.RATING_REASONS, json.valueToTree(result.reasons))
-        }
-        syncPartner(data)
+        rate(data, data)
         val index =
             data
                 .path(AmlFileKind.OWNERS)
@@ -122,6 +120,22 @@ class AmlFileRules(
                 .map { parts.sealed.textIndex(it.asText()) }
                 .distinct()
         if (index.isEmpty()) data.remove(AmlFileKind.OWNER_INDEX) else data.set<JsonNode>(AmlFileKind.OWNER_INDEX, json.valueToTree(index))
+    }
+
+    /** Sets the rating, its reasons and the `partner` check of [data] from the answers in [opened]. */
+    private fun rate(
+        data: ObjectNode,
+        opened: ObjectNode,
+    ) {
+        val answers = opened.get(AmlFileKind.ANSWERS)?.takeIf { it.isObject }
+        if (answers == null) {
+            data.remove(listOf(AmlFileKind.RATING, AmlFileKind.RATING_REASONS))
+        } else {
+            val result = parts.scoring.rate(json.treeToValue(answers, RiskAnswers::class.java))
+            data.put(AmlFileKind.RATING, result.rating)
+            data.set<JsonNode>(AmlFileKind.RATING_REASONS, json.valueToTree(result.reasons))
+        }
+        syncPartner(data)
     }
 
     /** The `partner` check is on the list exactly while the rating is high (kept as it was when it stays). */
@@ -142,22 +156,31 @@ class AmlFileRules(
     ): ObjectNode {
         val data = context.record.data.deepCopy()
         val caller = context.caller
+        // the stored rating may come from an earlier release's rule; a closed round keeps the rating it was approved with
+        if (move.to != AmlFileKind.REJECTED) rate(data, openedDataOf(context.record))
         when (move.to) {
             AmlFileKind.SUBMITTED -> {
                 missingForSubmit(data).takeIf { it.isNotEmpty() }?.let { throw ChecksIncompleteException(it) }
                 data.put(AmlFileKind.PREPARED_BY, caller.sub)
-                data.remove(AmlFileKind.APPROVED_BY)
+                data.put(AmlFileKind.SUBMITTED_AT, clock.instant().toString())
+                data.remove(listOf(AmlFileKind.APPROVED_BY, AmlFileKind.APPROVED_AT))
             }
             AmlFileKind.APPROVED -> approving(context, data)
             AmlFileKind.REJECTED -> commentOf(context)
             AmlFileKind.REREVIEW -> {
                 data.set<JsonNode>(AmlFileKind.CHECKS, freshChecks())
-                data.remove(AmlFileKind.APPROVED_BY)
+                data.remove(listOf(AmlFileKind.APPROVED_BY, AmlFileKind.APPROVED_AT, AmlFileKind.SUBMITTED_AT))
                 syncPartner(data)
             }
         }
         return data
     }
+
+    private fun openedDataOf(record: StoredRecord): ObjectNode =
+        parts.sealed
+            .reveal(AmlFileKind, listOf(record))
+            .first()
+            .data
 
     /** The reviewer, the review dates and (high rating) the partner's own decision and the ticked `partner` check. */
     private fun approving(
@@ -165,7 +188,7 @@ class AmlFileRules(
         data: ObjectNode,
     ) {
         val caller = context.caller
-        val rating = AmlFileKind.ratingOf(context.record)
+        val rating = AmlFileKind.ratingOf(context.record.copy(data = data))
         if (rating == RiskRatings.HIGH) {
             caller.principal?.let {
                 parts.clients.guard.require(it, Permission.AML_APPROVE, ClientReferences.resourceOf(AmlFileKind, context.record))
@@ -184,6 +207,7 @@ class AmlFileRules(
         }
         val today = today()
         data.put(AmlFileKind.APPROVED_BY, caller.sub)
+        data.put(AmlFileKind.APPROVED_AT, clock.instant().toString())
         data.put(AmlFileKind.LAST_REVIEW, today.toString())
         data.put(AmlFileKind.NEXT_REVIEW, today.plus(policy.intervalFor(rating)).toString())
     }
@@ -199,7 +223,9 @@ class AmlFileRules(
 
     override fun saved(change: RecordChange) {
         val after = change.after ?: return
-        if (change.before?.status == after.status) return
+        val before = change.before
+        if (before?.status == after.status) return
+        if (before != null && after.status == AmlFileKind.REREVIEW) parts.rounds.close(before, change.caller, after.updatedAt)
         val facts = AmlFileFacts(after.firmId, after.id, after.clientId!!, AmlFileKind.ratingOf(after))
         val actor = change.caller.eventActorId
         when (after.status) {
@@ -211,7 +237,12 @@ class AmlFileRules(
         }
     }
 
-    override fun deleteBlocker(record: StoredRecord): String? = if (record.status == AmlFileKind.DRAFT) null else NOT_DRAFT
+    override fun deleteBlocker(record: StoredRecord): String? =
+        when {
+            record.status != AmlFileKind.DRAFT -> NOT_DRAFT
+            record.data.hasNonNull(AmlFileKind.HOLD) -> ON_HOLD
+            else -> null
+        }
 
     override fun offers(
         record: StoredRecord,
@@ -247,6 +278,7 @@ class AmlFileRules(
     companion object {
         const val SUBMIT = "submit"
         const val NOT_DRAFT = "not_draft"
+        const val ON_HOLD = "on_hold"
         const val KEY = "key"
         const val DONE = "done"
         const val DONE_AT = "doneAt"

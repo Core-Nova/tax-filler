@@ -6,7 +6,9 @@ import {
   AmlCheckParams,
   AmlDocumentBody,
   AmlDocumentParams,
+  AmlHoldBody,
   AmlOwnerBody,
+  AmlRetentionBody,
   BillingSettingsBody,
   IdempotencyKey,
   IfMatch,
@@ -68,6 +70,7 @@ export function registerFirmPartRoutes(app: FastifyInstance, records: RecordProx
   registerFirmJournalRoutes(app, records);
   registerFirmStatementMatchingRoutes(app, records);
   registerAmlRoutes(app, records);
+  registerAmlRetentionRoutes(app, records);
   registerInvoiceRoutes(app, records);
   registerRequestRoutes(app, records);
 }
@@ -213,6 +216,63 @@ function registerAmlRoutes(app: FastifyInstance, records: RecordProxy) {
     const call: RecordCall = {
       method: 'DELETE',
       path: `/v1/aml-files/${params.data.id}/documents/${params.data.documentId}`,
+      headers: { 'if-match': ifMatch },
+    };
+    return send(req, reply, records, 'compliance', call);
+  });
+}
+
+/**
+ * How long an AML file is kept (a partner's decision: a later date, a hold) and its earlier review rounds. Passed on
+ * to compliance-service, which checks the permission; nothing here is recorded or sent anywhere else.
+ */
+function registerAmlRetentionRoutes(app: FastifyInstance, records: RecordProxy) {
+  app.get('/api/firm/v1/aml-files/:id/rounds', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const path = `/v1/aml-files/${params.data.id}/rounds`;
+    const call: RecordCall = { method: 'GET', path, headers: {} };
+    return send(req, reply, records, 'compliance', call);
+  });
+
+  app.put('/api/firm/v1/aml-files/:id/retention', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = AmlRetentionBody.safeParse(req.body);
+    const ifMatch = ifMatchOf(req);
+    if (!body.success || !ifMatch) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'PUT',
+      path: `/v1/aml-files/${params.data.id}/retention`,
+      body: body.data,
+      headers: { 'if-match': ifMatch },
+    };
+    return send(req, reply, records, 'compliance', call);
+  });
+
+  app.put('/api/firm/v1/aml-files/:id/hold', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = AmlHoldBody.safeParse(req.body);
+    const ifMatch = ifMatchOf(req);
+    if (!body.success || !ifMatch) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'PUT',
+      path: `/v1/aml-files/${params.data.id}/hold`,
+      body: body.data,
+      headers: { 'if-match': ifMatch },
+    };
+    return send(req, reply, records, 'compliance', call);
+  });
+
+  app.delete('/api/firm/v1/aml-files/:id/hold', async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const ifMatch = ifMatchOf(req);
+    if (!ifMatch) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'DELETE',
+      path: `/v1/aml-files/${params.data.id}/hold`,
       headers: { 'if-match': ifMatch },
     };
     return send(req, reply, records, 'compliance', call);

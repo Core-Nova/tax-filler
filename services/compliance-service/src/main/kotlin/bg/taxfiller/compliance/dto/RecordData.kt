@@ -46,7 +46,7 @@ data class BeneficialOwnerData(
     @field:Pattern(regexp = "shares|voting|other") val control: String? = null,
 )
 
-/** `BeneficialOwner`: an owner of the file, with the id the service gave it. */
+/** `BeneficialOwner`: an owner of the file, with the id the service gave it; superseded when taken off a submitted file. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class BeneficialOwner(
     @field:NotNull val id: UUID? = null,
@@ -56,6 +56,8 @@ data class BeneficialOwner(
     @field:Pattern(regexp = "[A-Za-z]{2}") val country: String? = null,
     @field:NotNull @field:Pattern(regexp = "[0-9]{1,3}([.][0-9]{1,2})?") val sharePercent: String? = null,
     @field:Pattern(regexp = "shares|voting|other") val control: String? = null,
+    val supersededAt: Instant? = null,
+    val supersededBy: String? = null,
 )
 
 /**
@@ -68,6 +70,24 @@ data class AmlDocumentRef(
     @field:NotNull @field:Pattern(regexp = "id_card|register_extract|ownership_declaration|funds_evidence|other") val kind: String? = null,
     val addedAt: Instant? = null,
     val expiresOn: LocalDate? = null,
+    val supersededAt: Instant? = null,
+    val supersededBy: String? = null,
+)
+
+/** `AmlRetention`: what `keepUntil` comes from once a partner changed it (the ordinary end, a later start, a later end). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AmlRetention(
+    val baseUntil: LocalDate? = null,
+    val countFrom: LocalDate? = null,
+    val longerUntil: LocalDate? = null,
+)
+
+/** `AmlHold`: a partner's hold; the file is not deleted while it is there. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AmlHold(
+    @field:NotNull @field:Pattern(regexp = "firm_decision|legal_claim") val reason: String? = null,
+    @field:NotNull val placedAt: Instant? = null,
+    @field:NotNull val placedBy: String? = null,
 )
 
 /** `AmlFileCreate`: the client group the file is for, and optionally its first answers and a note. */
@@ -80,7 +100,8 @@ data class AmlFileCreate(
 
 /**
  * `AmlFileData`: the file. `PATCH` changes [lastReview], [nextReview] and [note] only; the rest is kept by the service
- * or changed by the parts' own operations. [keepUntil] is set when the relationship ends (retention, a later slice).
+ * or changed by the parts' own operations. [keepUntil] is set when the relationship ends; a partner may set a later one
+ * ([retention]) or a [hold].
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class AmlFileData(
@@ -92,9 +113,26 @@ data class AmlFileData(
     @field:Valid val owners: List<BeneficialOwner>? = null,
     @field:Valid val documents: List<AmlDocumentRef>? = null,
     val preparedBy: String? = null,
+    val submittedAt: Instant? = null,
     val approvedBy: String? = null,
+    val approvedAt: Instant? = null,
     val lastReview: LocalDate? = null,
     val nextReview: LocalDate? = null,
     val keepUntil: LocalDate? = null,
+    @field:Valid val retention: AmlRetention? = null,
+    @field:Valid val hold: AmlHold? = null,
     @field:Size(max = 500) val note: String? = null,
+)
+
+/** `AmlRound`: an earlier review round, as the file stood when it closed (read only). */
+data class AmlRoundView(
+    @field:NotNull val round: Int,
+    @field:NotNull val closedAt: Instant,
+    @field:NotNull val closedBy: String,
+    @field:NotNull val data: AmlFileData,
+)
+
+/** `AmlRounds`: the closed rounds of a file, newest first. */
+data class AmlRoundList(
+    @field:NotNull val items: List<AmlRoundView>,
 )
